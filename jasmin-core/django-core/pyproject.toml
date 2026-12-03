@@ -61,7 +61,7 @@ sqlparse = ">=0.6.0"
 # defenses). Already present transitively via py-serializable; pinned directly
 # so the e-invoice upload path can't lose it if that transitive edge changes.
 defusedxml = "^0.7.1"
-sentry-sdk = "^2.20.0"
+sentry-sdk = ">=2.20,<4.0"
 # Two-factor auth (TOTP + recovery codes). The base ``django-otp``
 # pulls in the ORM models; ``django-otp-totp`` adds the RFC 6238
 # 30-second TOTP plugin used by Google Authenticator, 1Password,
