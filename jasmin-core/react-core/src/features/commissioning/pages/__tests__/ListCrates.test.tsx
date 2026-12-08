@@ -253,10 +253,10 @@ async function renderLoaded() {
 
 const TITLE = "commissioning.list_crates";
 const ACTIVE = "commissioning.is_active";
-const NUMBER = "#";
-const NAME = "resellers.name";
+const NUMBER = "commissioning.article_number";
+const NAME = "commissioning.name";
 const SHORT_NAME = "resellers.short_name";
-const NOTE = "resellers.note";
+const NOTE = "commissioning.note";
 const PRICES = "commissioning.prices";
 const DUPLICATE_NAME = "validation.unique.name — table.save_failed_hint";
 

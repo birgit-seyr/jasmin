@@ -17,8 +17,7 @@ export type InputType =
   | "positive_decimal3"
   | "decimal2"
   | "decimal3"
-  | "kw"
-  | "optional";
+  | "kw";
 
 // ─── Select Option ──────────────────────────────────────────────────────────
 export interface SelectOption {

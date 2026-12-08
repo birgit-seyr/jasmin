@@ -80,6 +80,8 @@
   "notify_member": "Notify member",
   "offered": "Offered — awaiting reply",
   "offered_until": "Offered — reply by {{date}}",
+  "offer_declined": "Offer declined",
+  "offer_expired": "Offer expired",
   "availability_variation_full": "Size still full",
   "availability_station_full": "Station still full",
   "availability_waiting": "Waiting",
@@ -88,7 +90,7 @@
   "offer_station_full": "The delivery station just filled up — no spot to offer.",
   "offer_failed": "Could not send the offer.",
   "offer_modal_title": "Review & send offer",
-  "offer_modal_intro": "\"Notify member\" holds the place for 7 days and emails the member a link to accept or decline. The price here is the price the member sees and pays; it's prefilled with today's reference price. Once accepted, the subscription is approved under \"Subscriptions\"; after a decline or no reply the entry leaves the list.",
+  "offer_modal_intro": "\"Notify member\" holds the place for 7 days and emails the member a link to accept or decline. The price here is the price the member sees and pays; it's prefilled with today's reference price. Once accepted, the subscription is approved under \"Subscriptions\"; after a decline or no reply the entry stays at the bottom of the list as \"Offer declined\" or \"Offer expired\" until it is deleted.",
   "offer_page": {
     "title": "Hi {{name}}, a spot is available",
     "intro": "A place has opened up for the subscription you're on the waiting list for. Would you like to take it?",

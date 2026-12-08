@@ -86,7 +86,10 @@
     "app_icon_saved": "App icon saved"
   },
   "email": "Email",
-  "email_desc": "Which address reaches the farm? It appears in the legal notice, the privacy policy and on offers, delivery notes and invoices, and the office notices go to it, e.g. when a member cancels, withdraws a consent, asks for data deletion or subscriptions couldn't be renewed. Left empty, those notices are lost.",
+  "email_desc": "Which address reaches the farm? It appears in the legal notice, the privacy policy and on offers, delivery notes and invoices.",
+  "email_desc_without_documents": "Which address reaches the farm? It appears in the legal notice and the privacy policy.",
+  "email_notices_desc": "The office notices go to it, e.g. when a member cancels, withdraws a consent, asks for data deletion or subscriptions couldn't be renewed. Left empty, those notices are lost.",
+  "email_notices_imported_desc": "The office notice goes to it when someone asks for their data to be deleted. Left empty, that notice is lost.",
   "email_for_orders": "Email for orders",
   "email_for_orders_desc": "Should offers, delivery notes and invoices to resellers show a separate address for orders? Enter it here; it replaces the farm's email on them.",
   "phone_number": "Phone"

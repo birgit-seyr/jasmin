@@ -280,7 +280,7 @@ function renderPage() {
 
 const ACTIONS = "table.actions";
 const ARTICLE = "commissioning.share_articles";
-const UNIT = "commissioning.default_movement_unit";
+const UNIT = "commissioning.unit";
 
 /** The title of a variation's column: its share type, then its size. */
 const column = (shareType: string, size: string) => `${shareType} commissioning.${size}`;

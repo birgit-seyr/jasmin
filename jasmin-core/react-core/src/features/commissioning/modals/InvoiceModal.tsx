@@ -15,16 +15,12 @@ import {
 import type { CommissioningCrateContentsInvoiceDestroyParams } from "@shared/api/generated/models/commissioningCrateContentsInvoiceDestroyParams";
 import type { CrateInvoiceContentWriteRequest } from "@shared/api/generated/models/crateInvoiceContentWriteRequest";
 import type { InvoiceResellerContent } from "@shared/api/generated/models/invoiceResellerContent";
-import {
-  computeLineNetto,
-  itemLineNetto,
-  type LineNettoInput,
-} from "@shared/utils/lineNetto";
+import { computeLineNetto, type LineNettoInput } from "@shared/utils/lineNetto";
 import { formatAmountForUnit } from "@shared/utils";
 import { makeContentCustomEdit, makeFkCustomSave } from "./resellerContentTableCallbacks";
 import { withUpstreamDiffs } from "./upstreamDiffColumns";
-import { useCurrency, useDateFormat, useDefaultTaxRates, useNumberFormat, useTenant, useUnitOptions } from '@hooks/index';
-import { useAmountUnitSizeColumns, useOfferTiers, useShareArticleColumn } from '@features/commissioning/hooks';
+import { useCurrency, useDateFormat, useDefaultTaxRates, useNumberFormat, useTenant } from '@hooks/index';
+import { useAmountUnitSizeColumns, useLinePriceColumns, useOfferTiers, useShareArticleColumn, useVarietyColumn } from '@features/commissioning/hooks';
 import { useDocumentCrateTable } from "@features/commissioning/hooks/useDocumentCrateTable";
 import { FinalizedNotice, InvoiceSendStatus } from '@features/commissioning/components';
 // InvoicePDFGenerator statically imports @react-pdf/renderer (it
@@ -49,7 +45,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { DiffCell, ToolTipIcon } from "@shared/ui";
+import { ToolTipIcon } from "@shared/ui";
 import { useRoles } from "@shared/auth";
 
 type InvoiceContentRecord = InvoiceResellerContent & TableRecord;
@@ -135,7 +131,6 @@ export default function InvoiceModal({
     invalidateInvoice();
   }, [invalidateInvoice]);
 
-  const { getUnitLabel } = useUnitOptions();
   // Tier thresholds for live price-per-unit on amount entry. Single-tier
   // mode (``[1]``) when the tenant hasn't configured tiers — only
   // ``price_1`` is ever picked, no quantity-based escalation.
@@ -153,8 +148,15 @@ export default function InvoiceModal({
       autofillContext: "reseller",
       finalTiers,
     });
-  const { currencySymbol, formatCurrency } = useCurrency();
+  const { formatCurrency } = useCurrency();
   const { format } = useNumberFormat();
+  const varietyColumn = useVarietyColumn();
+  // A credit line may carry a negative price.
+  const linePriceColumns = useLinePriceColumns({
+    withDiffs: true,
+    priceWithUnit: true,
+    allowNegativePrice: true,
+  });
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     overrides: {
@@ -163,7 +165,7 @@ export default function InvoiceModal({
       },
       amount: {
         title: t("commissioning.invoiced_amount"),
-        width: "6em",
+        width: "7em",
         inputType: "positive_decimal3",
         onFieldChange: handleAmountChange,
         render: (value: unknown, record: InvoiceContentRecord) => {
@@ -174,61 +176,6 @@ export default function InvoiceModal({
       },
     },
   });
-
-  const columnsPrices = useMemo<EditableColumnConfig<InvoiceContentRecord>[]>(
-    () => [
-      {
-        title: <>{t("commissioning.rabatt")}</>,
-        dataIndex: "rabatt",
-        key: "rabatt",
-        inputType: "positive_integer",
-        required: false,
-        suffix: "%",
-        align: "center",
-        width: "7em",
-        render: (_, record) => (
-          <DiffCell
-            value={record.rabatt ? `${record.rabatt} %` : ""}
-            differs={record.rabatt_differs}
-            original={record.original_rabatt}
-            originalSuffix=" %"
-          />
-        ),
-      },
-      {
-        title: <>{t("commissioning.line_netto")}</>,
-        dataIndex: "line_netto",
-        key: "line_netto",
-        inputType: "positive_decimal2",
-        required: false,
-        readOnly: true,
-        disabled: true,
-        align: "right",
-        width: "8em",
-        render: (_, record) => {
-          const finalPrice = itemLineNetto(record as unknown as LineNettoInput);
-          return (
-            <span>{formatCurrency(finalPrice)}</span>
-          );
-        },
-      },
-      {
-        title: <span className="text-xs">{t("commissioning.ust")}</span>,
-        dataIndex: "tax_rate",
-        key: "tax_rate",
-        inputType: "positive_decimal2",
-        required: false,
-        align: "center",
-        width: "6em",
-        render: (_, record) => (
-          <span className="text-xs">
-            {record.tax_rate ? `${format(Number(record.tax_rate), 2)} %` : ""}
-          </span>
-        ),
-      },
-    ],
-    [t, formatCurrency, format],
-  );
 
   const customSave = useMemo(
     () => makeFkCustomSave("invoice", invoiceId),
@@ -283,50 +230,19 @@ export default function InvoiceModal({
         ...shareArticleColumn,
         disabled: (record) => record.key !== -1,
       },
-      {
-        title: <>{t("commissioning.sort")}</>,
-        dataIndex: "sort",
-        key: "sort",
-        inputType: "optional",
-        required: false,
-        width: "8em",
-      },
+      varietyColumn,
       ...withUpstreamDiffs(amountUnitSizeColumns, format),
-      {
-        title: <>{t("commissioning.single_price")}</>,
-        dataIndex: "price_per_unit",
-        key: "price_per_unit",
-        inputType: "decimal2",
-        required: false,
-        suffix: currencySymbol,
-        align: "center",
-        width: "11em",
-        render: (_, record) => (
-          <DiffCell
-            value={
-              record.price_per_unit
-                ? `${formatCurrency(Number(record.price_per_unit))}/${getUnitLabel(
-                    record.unit,
-                  )}`
-                : ""
-            }
-            differs={record.price_per_unit_differs}
-            original={record.original_price_per_unit}
-            formatOriginal={(o) => formatCurrency(Number(o))}
-          />
-        ),
-      },
-      ...columnsPrices,
+      linePriceColumns.pricePerUnit,
+      linePriceColumns.rabatt,
+      linePriceColumns.lineNetto,
+      linePriceColumns.taxRate,
     ],
     [
       shareArticleColumn,
+      varietyColumn,
       amountUnitSizeColumns,
       format,
-      columnsPrices,
-      getUnitLabel,
-      t,
-      currencySymbol,
-      formatCurrency,
+      linePriceColumns,
     ],
   );
 

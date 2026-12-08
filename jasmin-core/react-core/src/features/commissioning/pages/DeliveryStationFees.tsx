@@ -133,6 +133,7 @@ export default function DeliveryStationFees() {
         title: t("commissioning.delivery_station"),
         dataIndex: "delivery_station_name",
         key: "delivery_station_name",
+        width: "16em",
         render: (value, record) => (
           <>
             {(value as string | null) ?? record.delivery_station}

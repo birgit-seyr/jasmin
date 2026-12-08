@@ -52,7 +52,7 @@ export function usePackingBaseColumns(
   const { t } = useTranslation();
   const { getUnitLabel } = useUnitOptions();
   const { getVegetableSizeLabel } = useVegetableSizeOptions();
-  const { noteColumn } = useNoteColumn();
+  const { noteColumn } = useNoteColumn({ disabled: true });
 
   const { shareArticleColumn } = useShareArticleColumn({
     filters: options.shareArticleFilters ?? HARVEST_ARTICLE_FILTERS,
@@ -110,15 +110,6 @@ export function usePackingBaseColumns(
     [shareArticleColumn, amountUnitSizeColumns, getUnitLabel, getVegetableSizeLabel, t],
   );
 
-  const endNoteColumn = useMemo<EditableColumnConfig<TableRecord>>(
-    () => ({
-      ...noteColumn,
-      inputType: "optional",
-      disabled: true,
-    }),
-    [noteColumn],
-  );
-
   const withUnitSizeLabels = useCallback(
     <T extends TableRecord>(rows: T[]): T[] =>
       rows.map((item) => ({
@@ -129,5 +120,5 @@ export function usePackingBaseColumns(
     [getUnitLabel, getVegetableSizeLabel],
   );
 
-  return { baseColumns, noteColumn: endNoteColumn, withUnitSizeLabels };
+  return { baseColumns, noteColumn, withUnitSizeLabels };
 }

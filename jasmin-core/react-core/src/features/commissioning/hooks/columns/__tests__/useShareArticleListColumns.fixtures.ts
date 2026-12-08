@@ -43,10 +43,14 @@ const passThroughNumber: NumberRenderer = (decimals) => (value) =>
 
 const noPriceModalColumn: EditableColumnConfig<TableRecord> | null = null;
 
+const getUnitLabel = (value: string) =>
+  unitOptions.find((option) => option.value === value)?.label ?? value;
+
 export const baseArgs = {
   isActiveColumn,
   priceModalColumn: noPriceModalColumn,
   unitOptions,
+  getUnitLabel,
   crates,
   visibleShareOptions: shareOptions,
   activeFilter: "all",

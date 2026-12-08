@@ -61,6 +61,10 @@ _BOOL_PARAMS = {
     "is_preparation_lists": "Filter by short-term storage (preparation lists)",
     "current": "Filter for current prices (valid_until is null)",
     "get_price_info": "Include price information in response",
+    "waiting_list_offer_declined_or_expired": (
+        "true: only the unconfirmed subscriptions whose waiting-list offer was "
+        "declined or expired; false: every subscription but those"
+    ),
 }
 # The same, without a description: the name says it, or an endpoint adds one.
 _UNDESCRIBED_BOOL_PARAMS = (

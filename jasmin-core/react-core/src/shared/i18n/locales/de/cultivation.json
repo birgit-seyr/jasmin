@@ -136,7 +136,6 @@
   "batch_planting_lines": "Reihen",
   "week_when_fleece_is_removed": "Vlies ab KW",
   "is_final": "Final",
-  "note": "Notiz",
   "weight_beds_per_batch_description": "0 lassen: erzwingt man beetgenaue Starts, bleiben die Restzellen jedes Beetes leer. Eine Kultur darf in das nächste Beet weiterlaufen.",
   "carryover_label": "{{crop}} (Vorjahr)",
   "drag_feasibility_hint": "Umrandete Zellen sind mögliche Startpunkte — geprüft über den gesamten Belegungszeitraum der Kultur, nicht nur die angezeigte Woche. Abgeblendete Zellen sind irgendwann in diesem Zeitraum belegt.",

@@ -25,6 +25,7 @@ import { useFinalColumn } from "./useFinalColumn";
 import { useNoteColumn } from "@hooks/columns/useNoteColumn";
 import { useAmountUnitSizeColumns } from "./useAmountUnitSizeColumns";
 import { useShareArticleColumn } from "./useShareArticleColumn";
+import { useVarietyColumn } from "./useVarietyColumn";
 import { useWashingCleaningColumns } from "./useWashingCleaningColumns";
 
 type OffersData = ReturnType<typeof useOffersData>;
@@ -32,6 +33,12 @@ type OffersData = ReturnType<typeof useOffersData>;
 /** A tier price: the base less the offer group's discount percent, in cents. */
 const discountedPrice = (base: number, discountPercent: number): number =>
   roundHalfUp((base * (100 - discountPercent)) / 100);
+
+const isFinalizedRow = (record: TableRecord) => record.is_finalized === true;
+
+/** What a reseller ordered from stays as it was ordered. */
+const isOrderedOrFinalizedRow = (record: TableRecord) =>
+  (record.amount_ordered as number) > 0 || record.is_finalized === true;
 
 export function useOffersColumns({
   shareArticleFilters,
@@ -49,7 +56,8 @@ export function useOffersColumns({
   const { currencySymbol, formatCurrency } = useCurrency();
   const { format } = useNumberFormat();
   const { washingCleaningColumns } = useWashingCleaningColumns();
-  const { noteColumn } = useNoteColumn();
+  const { noteColumn } = useNoteColumn({ disabled: isFinalizedRow });
+  const varietyColumn = useVarietyColumn({ disabled: isOrderedOrFinalizedRow });
 
   // Tenant-configured price tiers (shared with the orders + offer-group
   // tier columns via useOfferTiers).
@@ -241,31 +249,21 @@ export function useOffersColumns({
       // A published offer lets only its available amount change.
       ...washingCleaningColumns.map((column) => ({
         ...column,
-        disabled: (record: TableRecord) => record.is_finalized === true,
+        disabled: isFinalizedRow,
       })),
       {
         ...shareArticleColumn,
         disabled: editableOnlyOnCreate,
       },
       ...amountUnitSizeColumns,
-      {
-        title: <>{t("commissioning.sort")}</>,
-        dataIndex: "sort",
-        key: "sort",
-        inputType: "text",
-        disabled: (record: TableRecord) =>
-          (record.amount_ordered as number) > 0 || record.is_finalized === true,
-        required: false,
-        width: "10em",
-      },
+      varietyColumn,
       {
         title: <>{t("commissioning.description")}</>,
         dataIndex: "description",
         key: "description",
         inputType: "text",
         required: false,
-        disabled: (record: TableRecord) =>
-          (record.amount_ordered as number) > 0 || record.is_finalized === true,
+        disabled: isOrderedOrFinalizedRow,
         width: "12em",
       },
       {
@@ -276,8 +274,7 @@ export function useOffersColumns({
         required: true,
         align: "center",
         width: "6em",
-        disabled: (record: TableRecord) =>
-          (record.amount_ordered as number) > 0 || record.is_finalized === true,
+        disabled: isOrderedOrFinalizedRow,
         render: renderNumber(format, 2),
       },
       {
@@ -295,9 +292,8 @@ export function useOffersColumns({
         // orders from the offer then carry no deposit crates.
         options: crates,
         required: false,
-        disabled: (record: TableRecord) =>
-          (record.amount_ordered as number) > 0 || record.is_finalized === true,
-        width: "8em",
+        disabled: isOrderedOrFinalizedRow,
+        width: "9em",
         foreignKey: {
           valueField: "used_crate",
           displayField: "used_crate_name",
@@ -367,12 +363,7 @@ export function useOffersColumns({
         },
       },
       ...tierColumns,
-      {
-        ...noteColumn,
-        inputType: "optional",
-        width: "25em",
-        disabled: (record: TableRecord) => record.is_finalized === true,
-      },
+      noteColumn,
     ];
 
     return baseColumns;
@@ -384,6 +375,7 @@ export function useOffersColumns({
     finalColumn,
     crates,
     noteColumn,
+    varietyColumn,
     washingCleaningColumns,
     format,
   ]);

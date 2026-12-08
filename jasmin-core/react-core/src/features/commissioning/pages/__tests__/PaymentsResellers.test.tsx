@@ -262,6 +262,7 @@ vi.mock("@shared/tables", async () => {
     }) => {
       const rows = initialData ?? [];
       const actionsCol = columns?.find((c) => c.key === "actions");
+      const invoiceNumberCol = columns?.find((c) => c.key === "invoice_number");
       return (
         <div data-testid="editable-table">
           <button
@@ -280,6 +281,11 @@ vi.mock("@shared/tables", async () => {
           {rows[0] && actionsCol?.render && (
             <div data-testid="row-actions">
               {actionsCol.render(undefined, rows[0])}
+            </div>
+          )}
+          {rows[0] && invoiceNumberCol?.render && (
+            <div data-testid="row-invoice-number">
+              {invoiceNumberCol.render(undefined, rows[0])}
             </div>
           )}
         </div>
@@ -461,6 +467,20 @@ describe("per-row Set-to-paid button", () => {
     };
     expect(arg.ids).toEqual(["ord-1"]);
     expect(arg.model).toBe("invoice");
+  });
+
+  it("marks a cancelled invoice in its number with the cancellation's number, without a 'set to paid' button", () => {
+    ordersOverviewHookMock.mockReturnValue({
+      data: [makeRow({ invoice_cancelled_by: "inv-9", invoice_storno_number: "ST-2026-004" })],
+      refetch: vi.fn(),
+    });
+    renderPage();
+    expect(screen.getByTestId("row-invoice-number")).toHaveTextContent(
+      "RE-2026-001commissioning.storno_short ST-2026-004",
+    );
+    expect(
+      within(screen.getByTestId("row-actions")).queryByText("commissioning.set_to_paid"),
+    ).not.toBeInTheDocument();
   });
 });
 

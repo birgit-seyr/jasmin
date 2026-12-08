@@ -427,7 +427,12 @@ def _get_share_contents_for_composite_ids(
     if not q_filter:
         return [], errors
 
-    objects = list(ShareContent.objects.filter(q_filter))
+    # Finalizing reads the article's and the station's packing buffers.
+    objects = list(
+        ShareContent.objects.filter(q_filter).select_related(
+            "share_article", "delivery_station"
+        )
+    )
     return objects, errors
 
 

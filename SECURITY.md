@@ -35,15 +35,18 @@ long, we agree on a disclosure date with you.
 
 ## Supported versions
 
-Jasmin has no versioned releases. Fixes land on `main`, and the hosted platform
-is deployed from it.
+Fixes land on `main`, and the hosted platform is deployed from it. Releases are
+dated tags on `main` (`vYYYY.MM.DD`), and [CHANGELOG.md](CHANGELOG.md) lists what
+changed between them. A fix ships with the next release; older releases get no
+backports.
 
 | Version | Security fixes |
 | ------- | -------------- |
 | `main` | yes |
-| any older commit | no — update to the latest `main` |
+| the latest release | with the next release |
+| any older release or commit | no — update to the latest release or `main` |
 
-If you run your own copy, keep it on the latest `main`.
+If you run your own copy, keep it on the latest release or on `main`.
 
 ## Testing rules
 

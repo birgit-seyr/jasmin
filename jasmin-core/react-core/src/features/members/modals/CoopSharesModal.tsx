@@ -325,16 +325,6 @@ export default function CoopSharesModal({
         render: (value: unknown) => formatDate(value as string | null),
       },
       {
-        title: <>{t("members.pay_in_monthly_rates")}</>,
-        dataIndex: "pay_in_monthly_rates",
-        key: "pay_in_monthly_rates",
-        inputType: "checkbox",
-        required: false,
-        align: "center",
-        disabled: (record: CoopShareRecord) =>
-          !!record.is_trial || !!record.admin_confirmed,
-      },
-      {
         title: t("members.is_increase"),
         dataIndex: "is_increase",
         key: "is_increase",

@@ -258,12 +258,8 @@ describe("usePlanningHarvestSharesColumns column set", () => {
     expect(ids).toContain("note");
   });
 
-  it("titles the note for the planning grid, keeping the page's note field", () => {
-    const col = column("note");
-
-    expect(titleText(col.title).trim()).toBe("commissioning.note");
-    expect(col.dataIndex).toBe("note");
-    expect(col.width).toBe("16em");
+  it("ends with the page's note column as it is", () => {
+    expect(column("note")).toBe(noteColumn);
   });
 });
 

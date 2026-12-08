@@ -18,7 +18,8 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { useIsActiveColumn } from "@features/commissioning/hooks";
+import { useIsActiveColumn } from "@hooks/index";
+import { useNumberColumn } from "@features/commissioning/hooks";
 
 type MarketProductGroupRow = MarketProductGroup & TableRecord;
 
@@ -34,6 +35,7 @@ export default function ListMarketProductGroups() {
   const { t } = useTranslation();
   const { isOffice } = useRoles();
   const isActiveColumn = useIsActiveColumn();
+  const numberColumn = useNumberColumn({ title: "#", required: true });
   const permissions = useMemo(
     () => permissionsWithDeletable(isOffice),
     [isOffice],
@@ -42,28 +44,19 @@ export default function ListMarketProductGroups() {
   const columns = useMemo<EditableColumnConfig<MarketProductGroupRow>[]>(
     () => [
       isActiveColumn,
-      {
-        title: "#",
-        dataIndex: "number",
-        key: "number",
-        inputType: "positive_integer",
-        required: true,
-        width: "5em",
-        align: "right",
-        sortable: true,
-      },
+      numberColumn,
       {
         title: <>{t("commissioning.name")}</>,
         dataIndex: "name",
         key: "name",
         inputType: "text",
         required: true,
-        width: "18em",
+        width: "16em",
         align: "left",
         sortable: true,
       },
     ],
-    [isActiveColumn, t],
+    [isActiveColumn, numberColumn, t],
   );
 
   return (

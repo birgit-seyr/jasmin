@@ -157,6 +157,7 @@ export function makeShare(
     Partial<Share>,
 ): Share {
   return {
+    share_type_id: "",
     share_type_name: "",
     share_type_variation_size: "",
     share_type_variation_target_weight: null,

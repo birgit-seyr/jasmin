@@ -16,6 +16,7 @@ import type {
   ShareDeliveryOverview,
 } from "@shared/api/generated/models";
 import { MemberSelector, WeekSelector } from "@shared/selectors";
+import OpenDeliveryStationButton from "@features/commissioning/components/OpenDeliveryStationButton";
 import { DeliveryStationSelector } from "@features/commissioning/selectors";
 import {
   EditableTable,
@@ -95,6 +96,18 @@ export default function ShareDeliveries() {
   );
   const { deliveryStationDays } = useDeliveryStationDays(
     deliveryStationDayParams,
+  );
+  // A delivery row knows its station-day only; the station's arrow needs the
+  // station itself.
+  const stationIdByStationDay = useMemo(
+    () =>
+      new Map(
+        deliveryStationDays.map((stationDay) => [
+          stationDay.value,
+          stationDay.delivery_station,
+        ]),
+      ),
+    [deliveryStationDays],
   );
 
   const customEdit = useCallback(
@@ -311,6 +324,16 @@ export default function ShareDeliveries() {
           valueField: "delivery_station_day",
           displayField: "delivery_station_day_string",
         },
+        render: (value: unknown, record: ShareDeliveryRecord) => (
+          <>
+            {value as string}
+            <OpenDeliveryStationButton
+              deliveryStationId={stationIdByStationDay.get(
+                record.delivery_station_day ?? "",
+              )}
+            />
+          </>
+        ),
       },
       {
         title: t("members.delivery_date"),
@@ -394,6 +417,7 @@ export default function ShareDeliveries() {
     [
       t,
       deliveryStationDays,
+      stationIdByStationDay,
       uses_jokers,
       formatDate,
       selectedYear,

@@ -1,7 +1,6 @@
 import { Input, Select } from "antd";
 import { ReadOnlyReportTable } from "@shared/tables";
 import { ExplainerText, PageHeader } from "@shared/ui";
-import type { ColumnsType } from "antd/es/table";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -13,8 +12,7 @@ import {
   useNotificationsEmailLogsList,
   useNotificationsEmailLogsPurposes,
 } from "@shared/api/generated/notifications/notifications";
-import { useTimeFormat } from "@hooks/index";
-import EmailStatusTag from "../components/EmailStatusTag";
+import { useEmailLogColumns } from "../hooks/columns/useEmailLogColumns";
 import { useEmailPurposeLabel } from "../hooks/useEmailPurposeLabel";
 
 // The API closes this set: typing the list against the generated enum keeps a
@@ -29,7 +27,6 @@ const ALL_STATUSES: readonly NotificationsEmailLogsListStatus[] = [
 
 export default function EmailLog() {
   const { t } = useTranslation();
-  const { formatDateTime } = useTimeFormat();
   const purposeLabel = useEmailPurposeLabel();
 
   const [recipientFilter, setRecipientFilter] = useState("");
@@ -70,53 +67,7 @@ export default function EmailLog() {
     [loggedPurposes, purposeLabel],
   );
 
-  const columns = useMemo<ColumnsType<EmailLog>>(
-    () => [
-      {
-        title: t("logging.created"),
-        dataIndex: "created_at",
-        key: "created_at",
-        width: "11em",
-        defaultSortOrder: "descend",
-        sorter: (a, b) =>
-          (a.created_at ?? "").localeCompare(b.created_at ?? ""),
-        render: (value: string) => formatDateTime(value),
-      },
-      {
-        title: t("email_matrix.recipient"),
-        dataIndex: "recipient",
-        key: "recipient",
-        ellipsis: true,
-      },
-      {
-        title: t("email_matrix.subject"),
-        dataIndex: "subject",
-        key: "subject",
-        ellipsis: true,
-      },
-      {
-        title: t("email_matrix.purpose"),
-        dataIndex: "purpose",
-        key: "purpose",
-        render: (value: string) => purposeLabel(value),
-      },
-      {
-        title: t("email_matrix.status_col"),
-        dataIndex: "status",
-        key: "status",
-        width: "9em",
-        render: (value: string) => <EmailStatusTag status={value} />,
-      },
-      {
-        title: t("email_matrix.sent_at"),
-        dataIndex: "sent_at",
-        key: "sent_at",
-        width: "11em",
-        render: (value: string | null) => (value ? formatDateTime(value) : "—"),
-      },
-    ],
-    [t, formatDateTime, purposeLabel],
-  );
+  const columns = useEmailLogColumns<EmailLog>({ showRecipient: true });
 
   return (
     <div>

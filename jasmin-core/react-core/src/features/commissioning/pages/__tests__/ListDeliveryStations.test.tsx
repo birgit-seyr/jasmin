@@ -433,6 +433,19 @@ describe("ListDeliveryStations rows", () => {
     });
   });
 
+  it("sorts the stations by their number as numbers, station 9 before station 10", async () => {
+    serverStations = [
+      FARM_SHOP,
+      station({ id: "st-market", number: 10, short_name: "Market", address: "Marktplatz 1" }),
+      station({ id: "st-bakery", number: 9, short_name: "Bakery", address: "Brotgasse 3" }),
+    ];
+    const { user } = await renderLoaded();
+
+    await user.click(screen.getByRole("columnheader", { name: /^#/ }));
+
+    expect(shownNames()).toEqual(["Farm shop", "Bakery", "Market"]);
+  });
+
   it("ticks whether each station is active and also a reseller", async () => {
     await renderLoaded();
 
@@ -652,8 +665,9 @@ describe("ListDeliveryStations editing and deleting", () => {
 
     await updatedOnce();
     expect(api.updateStation.mock.calls[0][0]).toBe("st-school");
+    // A number cell edits, and so saves, its value as text.
     expect(updated()).toEqual({
-      ...SCHOOL, phone: "+43 732 299", email: "kanzlei@schule.example", is_also_reseller: true,
+      ...SCHOOL, number: "2", phone: "+43 732 299", email: "kanzlei@schule.example", is_also_reseller: true,
     });
     expect(await screen.findByText("kanzlei@schule.example")).toBeInTheDocument();
     expect(cellOf(rowOf("School"), contact("phone"))).toHaveTextContent("+43 732 299");
@@ -677,7 +691,7 @@ describe("ListDeliveryStations editing and deleting", () => {
 
     await updatedOnce();
     expect(api.updateStation.mock.calls[0][0]).toBe("st-farm-shop");
-    expect(updated()).toEqual({ ...FARM_SHOP, email: "laden@hofladen.example" });
+    expect(updated()).toEqual({ ...FARM_SHOP, number: "1", email: "laden@hofladen.example" });
   });
 
   it("lets the office drop the reseller link while nothing depends on the reseller", async () => {

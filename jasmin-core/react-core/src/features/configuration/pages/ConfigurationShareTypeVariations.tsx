@@ -332,7 +332,7 @@ export default function ConfigurationShareTypeVariations() {
           inputType: "text",
           required: true,
           align: "left",
-          width: "10em",
+          width: "16em",
           disabled: !offersShareTypes,
         },
         {

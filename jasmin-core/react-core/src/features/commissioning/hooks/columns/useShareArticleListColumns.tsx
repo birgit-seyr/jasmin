@@ -15,6 +15,7 @@ import type {
 } from "@shared/tables/BasicEditableTable/types";
 import { ToolTipIcon } from "@shared/ui";
 import { useNumberFormat } from "@hooks/useNumberFormat";
+import { useNumberColumn } from "./useNumberColumn";
 import { useOrganicStatusColumn } from "./useOrganicStatusColumn";
 import type { CrateOption } from "../useCrates";
 import { decimalsOf, packingStep } from "../../utils/packingStep";
@@ -196,6 +197,7 @@ interface UseShareArticleListColumnsArgs {
   /** The prices button column; null leaves it out. */
   priceModalColumn: EditableColumnConfig<TableRecord> | null;
   unitOptions: UnitOptionLite[];
+  getUnitLabel: (value: string) => string;
   crates: CrateOption[];
   visibleShareOptions: ShareOptionLite[];
   activeFilter: string;
@@ -219,6 +221,7 @@ export function useShareArticleListColumns({
   isActiveColumn,
   priceModalColumn,
   unitOptions,
+  getUnitLabel,
   crates,
   visibleShareOptions,
   activeFilter,
@@ -234,30 +237,25 @@ export function useShareArticleListColumns({
   const { t } = useTranslation();
   const { format } = useNumberFormat();
   const organicStatusColumn = useOrganicStatusColumn();
+  const numberColumn = useNumberColumn({
+    dataIndex: "article_number",
+    inputType: "text",
+    fixed: true,
+  });
 
   return useMemo(
     () =>
       (
       [
         isActiveColumn,
-        {
-          title: <>{t("commissioning.article_number")}</>,
-          dataIndex: "article_number",
-          key: "article_number",
-          inputType: "text",
-          required: false,
-          width: "6em",
-          align: "left",
-          fixed: true,
-          sortable: true,
-        },
+        numberColumn,
         {
           title: <>{t("commissioning.name")}</>,
           dataIndex: "name",
           key: "name",
           inputType: "text",
           required: true,
-          width: "14em",
+          width: "16em",
           align: "left",
           fixed: true,
           sortable: true,
@@ -279,14 +277,7 @@ export function useShareArticleListColumns({
           fixed: true,
           options: unitOptions,
           disabled: isFieldDisabled,
-
-          render: (value: unknown) => {
-            const unitOption = unitOptions.find(
-              (option: { value: string; label: string }) =>
-                option.value === value,
-            );
-            return unitOption ? unitOption.label : String(value ?? "");
-          },
+          render: (value: unknown) => getUnitLabel(value as string),
         },
         {
           title: <>{t("commissioning.is_purchased")}</>,
@@ -475,13 +466,7 @@ export function useShareArticleListColumns({
           className: "column-group-start",
           modalSection: t("commissioning.resellers"),
           hidden: !sells_to_resellers,
-          render: (value: unknown) => {
-            const unitOption = unitOptions.find(
-              (option: { value: string; label: string }) =>
-                option.value === value,
-            );
-            return unitOption ? unitOption.label : String(value ?? "");
-          },
+          render: (value: unknown) => getUnitLabel(value as string),
         },
         ...puAmountColumns(t, {
           use: "reseller",
@@ -526,6 +511,7 @@ export function useShareArticleListColumns({
       format,
       isActiveColumn,
       number_packing_stations,
+      numberColumn,
       organicStatusColumn,
       packingBulk,
       priceModalColumn,
@@ -536,6 +522,7 @@ export function useShareArticleListColumns({
       show_size_column,
       t,
       unitOptions,
+      getUnitLabel,
       visibleShareOptions,
     ],
   );

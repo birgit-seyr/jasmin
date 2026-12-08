@@ -156,7 +156,7 @@ describe("usePackingBaseColumns columns", () => {
   it("ends with a read-only note column", () => {
     const { noteColumn } = columnsFor();
 
-    expect(noteColumn).toMatchObject({ dataIndex: "note", inputType: "optional", disabled: true });
+    expect(noteColumn).toMatchObject({ dataIndex: "note", inputType: "text", disabled: true });
   });
 });
 

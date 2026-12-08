@@ -18,6 +18,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
+import { useNumberFormat } from "@hooks/index";
 
 type ScaleTaxCodeRow = ScaleTaxCode & TableRecord;
 
@@ -35,6 +36,7 @@ const NEW_ROW_DEFAULTS: Record<string, unknown> = {};
 
 export default function ListScaleTaxCodes() {
   const { t } = useTranslation();
+  const { format } = useNumberFormat();
   const { isOffice } = useRoles();
   const permissions = useMemo(
     () => permissionsWithDeletable(isOffice),
@@ -52,7 +54,8 @@ export default function ListScaleTaxCodes() {
         suffix: "%",
         width: "8em",
         align: "right",
-        render: (value: unknown) => (value == null ? "" : `${value} %`),
+        render: (value: unknown) =>
+          value == null ? "" : `${format(Number(value), 2)} %`,
       },
       {
         title: <>{t("commissioning.scale_tax_code")}</>,
@@ -64,7 +67,7 @@ export default function ListScaleTaxCodes() {
         align: "right",
       },
     ],
-    [t],
+    [t, format],
   );
 
   return (

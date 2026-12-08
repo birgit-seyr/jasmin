@@ -2,12 +2,15 @@ import {
   useBoxCombinationColumns,
   usePlanningAxes,
 } from "@features/commissioning/hooks";
+import {
+  type BoxMatrixRow,
+  useBoxMatrixLabelColumn,
+} from "@features/commissioning/hooks/columns/useBoxMatrixLabelColumn";
 import { useTenant, useYearWeekState } from "@hooks/index";
 import { useCommissioningShareDeliveryBoxCombinationMatrixRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import type {
   CommissioningShareDeliveryBoxCombinationMatrixRetrieveParams,
   PackingBoxesMatrixColumn,
-  WeeklyComboMatrixRow,
 } from "@shared/api/generated/models";
 import { WeekSelector } from "@shared/selectors";
 import {
@@ -18,25 +21,11 @@ import {
 } from "@shared/ui";
 import { ReadOnlyReportTable } from "@shared/tables";
 import type { ColumnsType } from "antd/es/table";
-import type { TFunction } from "i18next";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-// Box-matrix rows carry dynamic ``combo_<key>`` counts on top of the declared
-// fields; the combination columns read those by dataIndex.
-type BoxMatrixRow = WeeklyComboMatrixRow & Record<string, unknown>;
-
 interface AmountShareTypeVariationsProps {
   jokerMode?: boolean;
-}
-
-// The left "which delivery" label for a box-matrix row: the weekday, plus the
-// tour or the delivery station when the row is split that way.
-function boxRowLabel(row: WeeklyComboMatrixRow, t: TFunction): string {
-  const day = t(`commissioning.weekdays.${row.day_number}`);
-  if (row.tour != null) return `${day} · T${row.tour}`;
-  if (row.delivery_station_name) return `${day} · ${row.delivery_station_name}`;
-  return day;
 }
 
 export default function AmountShareTypeVariations({
@@ -119,23 +108,15 @@ export default function AmountShareTypeVariations({
     () => (boxMatrix?.rows ?? []) as BoxMatrixRow[],
     [boxMatrix],
   );
+  const labelColumn = useBoxMatrixLabelColumn();
   const comboColumns = useBoxCombinationColumns(matrixColumns);
 
   const boxColumns = useMemo<ColumnsType<BoxMatrixRow>>(
     () => [
-      {
-        title: t("commissioning.delivery_day"),
-        key: "__day_label",
-        align: "left" as const,
-        width: "14em",
-        fixed: "left" as const,
-        render: (_: unknown, row: BoxMatrixRow) => (
-          <strong>{boxRowLabel(row, t)}</strong>
-        ),
-      },
+      labelColumn,
       ...(comboColumns as unknown as ColumnsType<BoxMatrixRow>),
     ],
-    [comboColumns, t],
+    [labelColumn, comboColumns],
   );
 
   // No box combinations this week (e.g. a past / empty week): surface the

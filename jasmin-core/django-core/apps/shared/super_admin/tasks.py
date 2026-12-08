@@ -1,17 +1,10 @@
-"""Huey periodic tasks for the super_admin app.
-
-Currently a single task: ``email_overdue_ops_items`` — weekly digest
-of overdue ``OpsChecklistItem`` rows.
-
-Bootstrap reminder: nothing in this file runs until the ``HUEY`` config
-block in ``config/settings.py`` is uncommented and a worker process
-starts. The decorator below registers the task at import time but the
-scheduler needs to be alive to fire it.
-"""
+"""Huey periodic tasks for the super_admin app: ``email_overdue_ops_items``,
+the weekly digest of overdue ``OpsChecklistItem`` rows."""
 
 from __future__ import annotations
 
 import logging
+import textwrap
 
 from django.core.mail import mail_admins
 from huey import crontab
@@ -55,7 +48,7 @@ def email_overdue_ops_items() -> None:
             f"\n    last run: {last_run_date}"
             f"\n    due:      {item.next_due_at:%Y-%m-%d}"
             f"\n    interval: every {item.interval_days} days"
-            f"\n    runbook:  {item.description.splitlines()[0] if item.description else '-'}"
+            f"\n    runbook:\n{textwrap.indent(item.description or '-', ' ' * 6)}"
         )
         log.info(
             "ops.checklist.overdue kind=%s next_due=%s last_run=%s",

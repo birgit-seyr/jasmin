@@ -8,6 +8,7 @@ import type {
 import {
   useCapability,
   useContactColumns,
+  useIsActiveColumn,
   useNoteColumn,
   useTenant,
 } from "@hooks/index";
@@ -44,6 +45,15 @@ export function useResellerListColumns(
   const { t } = useTranslation();
   const { getSetting } = useTenant();
   const { noteColumn } = useNoteColumn();
+  const isActiveOptions = useMemo(
+    () => ({
+      dataIndex: "is_active_reseller",
+      key: "is_active_reseller",
+      tooltipTitle: t("tooltip.is_active_resellers"),
+    }),
+    [t],
+  );
+  const isActiveColumn = useIsActiveColumn(isActiveOptions);
   const { offerGroups, offerGroupsCount } = useOfferGroups();
   const hasDifferentOfferGroups = offerGroupsCount > 0;
   const offersDeliveryStations = useCapability("delivery_stations");
@@ -65,14 +75,7 @@ export function useResellerListColumns(
   return useMemo<EditableColumnConfig<ResellerRow>[]>(
     () => [
       ...pageColumns.leading,
-      {
-        title: <>{t("resellers.is_active")}</>,
-        dataIndex: "is_active_reseller",
-        key: "is_active_reseller",
-        inputType: "checkbox",
-        required: false,
-        sortable: true,
-      },
+      isActiveColumn,
       ...(pageColumns.userStatus ? [pageColumns.userStatus] : []),
       ...(offersDeliveryStations
         ? ([
@@ -127,31 +130,14 @@ export function useResellerListColumns(
             },
           ] satisfies EditableColumnConfig<ResellerRow>[])
         : []),
-      {
-        title: <>{t("resellers.offer_via_email")}</>,
-        dataIndex: "offer_via_email",
-        key: "offer_via_email",
-        inputType: "checkbox",
-        required: false,
-      },
-      {
-        title: <>{t("resellers.delivery_note_via_email")}</>,
-        dataIndex: "delivery_note_via_email",
-        key: "delivery_note_via_email",
-        inputType: "checkbox",
-        required: false,
-      },
-      {
-        ...noteColumn,
-        inputType: "optional",
-        width: "25em",
-      },
+      noteColumn,
     ],
     [
       pageColumns,
       contactColumns,
       hasDifferentOfferGroups,
       hasPurchases,
+      isActiveColumn,
       noteColumn,
       offerGroups,
       offersDeliveryStations,

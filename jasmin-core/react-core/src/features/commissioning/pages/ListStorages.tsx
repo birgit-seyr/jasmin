@@ -45,7 +45,7 @@ export default function ListStorages() {
         key: "name",
         inputType: "text",
         required: true,
-        width: "12em",
+        width: "16em",
         align: "left",
       },
       {

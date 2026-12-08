@@ -78,6 +78,11 @@ vi.mock("@hooks/configuration/useTenant", async () => {
 
 vi.mock("@hooks/configuration/useIsMobile", () => ({ useIsMobile: () => false }));
 
+vi.mock("@shared/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/auth")>()),
+  useRoles: () => ({ isOffice: true }),
+}));
+
 const api = vi.hoisted(() => ({
   deliveryDays: vi.fn(), shareSizes: vi.fn(), boxMatrix: vi.fn(),
 }));
@@ -290,6 +295,7 @@ const NO_BASE = "commissioning.no_base_combination";
 const NO_DELIVERIES = "commissioning.packing_list_no_columns";
 const SHOW_TOURS = "commissioning.show_tours";
 const SHOW_STATIONS = "commissioning.show_delivery_stations";
+const OPEN_STATION = "commissioning.edit_delivery_station";
 const EXPLAINER = "explainers.amount_share_type_variations";
 const JOKER_EXPLAINER = "explainers.amount_jokers";
 
@@ -529,6 +535,7 @@ describe("AmountShareTypeVariations splitting the days", () => {
     );
     expect(lastMatrixRequest()).toEqual(requestFor(41, { for_tours: true }));
     expect(toursSwitch()).toBeChecked();
+    expect(screen.queryByRole("button", { name: OPEN_STATION })).not.toBeInTheDocument();
   });
 
   it("splits each day per delivery station when the stations are shown", async () => {
@@ -546,6 +553,8 @@ describe("AmountShareTypeVariations splitting the days", () => {
       ]),
     );
     expect(lastMatrixRequest()).toEqual(requestFor(41, { for_stations: true }));
+    // Each station opens from the arrow after its name.
+    expect(screen.getAllByRole("button", { name: OPEN_STATION })).toHaveLength(4);
   });
 
   it("splits the days per tour or per station, never both at once", async () => {

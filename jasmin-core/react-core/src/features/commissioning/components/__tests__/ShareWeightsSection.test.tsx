@@ -161,6 +161,7 @@ const share = (
   delivery_day: day.id!,
   delivery_day_number: day.day_number,
   share_type_variation: `var-${of.shareType.toLowerCase()}-${of.size}`,
+  share_type_id: `type-${of.shareType.toLowerCase()}`,
   share_type_name: of.shareType,
   share_type_variation_size: of.size,
   share_type_variation_target_weight: of.target,

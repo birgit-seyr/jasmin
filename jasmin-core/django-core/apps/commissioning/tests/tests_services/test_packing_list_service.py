@@ -1424,6 +1424,68 @@ class TestGetPackingListBulk:
         assert totals[generous.id] == pytest.approx(39.0)
         assert totals[plain.id] == pytest.approx(36.0)
 
+    @patch(
+        "apps.commissioning.services.packing_list_service.batch_get_physical_variation_totals_for_week"
+    )
+    def test_a_finalized_row_keeps_the_buffer_it_was_finalized_with(
+        self, mock_variation_totals, tenant
+    ):
+        variation = ShareTypeVariationFactory()
+        delivery_day = SharesDeliveryDayFactory(day_number=2, default_packing_day=2)
+        station = DeliveryStationDayFactory(
+            delivery_day=delivery_day,
+            delivery_station__percentage_added_to_bulk_packing_list=10,
+        ).delivery_station
+
+        share = ShareFactory(
+            year=2026,
+            delivery_week=15,
+            delivery_day=delivery_day,
+            share_type_variation=variation,
+        )
+        share.packing_day = 2
+        share.save()
+
+        finalized_article = ShareArticleFactory(
+            percentage_added_to_bulk_packing_list=20
+        )
+        open_article = ShareArticleFactory(percentage_added_to_bulk_packing_list=20)
+        for article in (finalized_article, open_article):
+            content = ShareContentFactory(
+                share=share,
+                share_article=article,
+                delivery_station=station,
+                amount=Decimal("3"),
+                unit="KG",
+                size="M",
+            )
+            if article is finalized_article:
+                content.finalize()
+        # Both buffers are dropped after the finalized row was finalized.
+        for article in (finalized_article, open_article):
+            article.percentage_added_to_bulk_packing_list = 0
+            article.save(update_fields=["percentage_added_to_bulk_packing_list"])
+        station.percentage_added_to_bulk_packing_list = None
+        station.save(update_fields=["percentage_added_to_bulk_packing_list"])
+
+        mock_variation_totals.return_value = _bulk_station_totals(
+            delivery_day, {station.id: {variation.pk: 10}}
+        )
+
+        result = PackingListService.get_packing_list_bulk(
+            year=2026,
+            delivery_week=15,
+            day_number=2,
+            share_type=str(variation.share_type_id),
+            is_past=False,
+        )
+
+        totals = {row["share_article"]: row["total_amount"] for row in result}
+        # 3 KG × 10 boxes × (1 + 20 % + 10 %) as finalized; the open row
+        # follows its article and station down to no buffer.
+        assert totals[finalized_article.id] == pytest.approx(39.0)
+        assert totals[open_article.id] == pytest.approx(30.0)
+
 
 # ---------------------------------------------------------------------------
 # Default-content materialization → packing-list visibility

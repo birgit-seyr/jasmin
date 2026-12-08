@@ -23,7 +23,7 @@ from rest_framework.test import APIRequestFactory
 from apps.commissioning import schemas as commissioning_schemas
 from apps.commissioning.models.choices import ShareOptions
 from apps.commissioning.models.days import DeliveryStationDay
-from apps.commissioning.models.shares import ShareContent
+from apps.commissioning.models.share_contents import ShareContent
 from apps.commissioning.services.packing_list_boxes_matrix_service import (
     PackingListBoxesMatrixService,
 )

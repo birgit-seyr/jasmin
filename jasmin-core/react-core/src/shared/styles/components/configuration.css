@@ -48,7 +48,7 @@
 /* The picker above the share option cards that starts a new one; drawn in the
    primary colour so it reads as an action, not as an empty field. */
 .add-share-option-select {
-  width: 16em;
+  width: 20em;
 }
 
 .add-share-option-select.ant-select .ant-select-selector {

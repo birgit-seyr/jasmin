@@ -25,6 +25,7 @@ import {
 import type { StationPageData } from "@features/commissioning/pdfs/exports/DeliveryStationDetailsPDF";
 import { DaySelector, WeekSelector } from "@shared/selectors";
 import { DeliveryStationSelector } from "@features/commissioning/selectors";
+import OpenMemberButton from "@features/members/components/OpenMemberButton";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import {
   EmptyHint,
@@ -292,7 +293,12 @@ export default function DeliveryStationsDetails() {
         align: "left",
         width: "15em",
         fixed: "left",
-        render: (text: string) => <strong>{text || "-"}</strong>,
+        render: (text: string, record: { id?: string }) => (
+          <>
+            <strong>{text || "-"}</strong>
+            <OpenMemberButton memberId={record.id} />
+          </>
+        ),
       },
     ];
 

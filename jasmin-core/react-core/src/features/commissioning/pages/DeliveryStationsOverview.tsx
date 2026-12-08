@@ -147,7 +147,7 @@ function TourTable({
         dataIndex: "delivery_station_short_name",
         key: "delivery_station_short_name",
         align: "left",
-        width: "12em",
+        width: "16em",
         fixed: "left",
         render: (text: string, record: StationOverview) => (
           <>

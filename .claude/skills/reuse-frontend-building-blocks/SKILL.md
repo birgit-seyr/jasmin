@@ -25,13 +25,28 @@ defect. This is the catalogue; reference page: `src/features/commissioning/pages
 
 ## Column definitions — `use*Column(s)` hooks
 
-Don't inline column objects that already have a hook. Shared:
-`useTimeBoundColumns` (valid_from Monday-only / valid_until Sunday-only
-datepickers), `useActiveStatusColumn` (active/upcoming/expired from
-valid_from/valid_until). Commissioning: `useSellerColumn`, `useShareArticleColumn`,
-`useNoteColumn`, `useAmountUnitSizeColumns`, `useIsActiveColumn`, … (barrel:
-`@features/commissioning/hooks`). Function `disabled: (record) => …` is evaluated
+Don't inline column objects that already have a hook. Shared (barrel
+`@hooks/index`): `useTimeBoundColumns` (valid_from Monday-only / valid_until
+Sunday-only datepickers), `useActiveStatusColumn` (active/upcoming/expired from
+valid_from/valid_until), `useIsActiveColumn` (an `is_active` checkbox; pass the
+list's `tooltipTitle`, and `dataIndex`/`key` for a scoped flag),
+`useNoteColumn`, `useContactColumns`. Commissioning (barrel
+`@features/commissioning/hooks`): `useNumberColumn` (article number, `#` or
+PLU), `useVarietyColumn`, `useLinePriceColumns` (a document line's price,
+discount, net total and VAT), `useResellerDocumentColumns` (the order
+overview's document dates, numbers, net total and sent flags),
+`useSellerColumn`, `useShareArticleColumn`,
+`useAmountUnitSizeColumns`, `useExpectedActualColumns` (a documentation
+row's expected and actual amount), …. Members
+(`@features/members/hooks/columns/useEmailLogColumns`): `useEmailLogColumns`
+(a list of logged emails; `showRecipient` for everyone's). Builders in
+`@shared/tables`: `adminConfirmationColumn` and `userStatusColumn` (the
+admin-confirmation and login status buttons of a member or reseller row). Function
+`disabled: (record) => …` is evaluated
 LIVE against in-edit form values (see the `editable-table-reactive-disabled` skill).
+
+A list's name column has no hook, only a rule: `16em`, left-aligned, titled
+from the list's own namespace, and `fixed` where the list scrolls sideways.
 
 ## Dates
 

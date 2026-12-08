@@ -172,6 +172,47 @@ class TestWaitingListCreateApi:
         assert str(normal.id) not in ids_true
         assert {str(waiting_listed.id), str(normal.id)} <= ids_all
 
+    def test_list_filter_separates_declined_and_expired_offers(
+        self, api_client, tenant
+    ):
+        """A declined or expired offer leaves an unconfirmed draft off the list;
+        the filter keeps it apart from the other drafts, until the office
+        confirms it."""
+        dsd = _make_dsd(capacity=5)
+        term = {
+            "default_delivery_station_day": dsd,
+            "valid_from": VALID_FROM,
+            "valid_until": VALID_UNTIL,
+        }
+        declined = SubscriptionFactory(
+            **term, waiting_list_status=Subscription.WaitingListStatus.DECLINED
+        )
+        expired = SubscriptionFactory(
+            **term, waiting_list_status=Subscription.WaitingListStatus.EXPIRED
+        )
+        confirmed_after_decline = SubscriptionFactory(
+            **term,
+            waiting_list_status=Subscription.WaitingListStatus.DECLINED,
+            admin_confirmed=True,
+        )
+        draft = SubscriptionFactory(**term)
+
+        closed = api_client.get(
+            ABOS_URL, {"waiting_list_offer_declined_or_expired": "true"}
+        )
+        others = api_client.get(
+            ABOS_URL, {"waiting_list_offer_declined_or_expired": "false"}
+        )
+
+        assert closed.status_code == status.HTTP_200_OK, closed.data
+        closed_ids = {row["id"] for row in closed.data}
+        other_ids = {row["id"] for row in others.data}
+        assert {str(declined.id), str(expired.id)} <= closed_ids
+        assert str(confirmed_after_decline.id) not in closed_ids
+        assert str(draft.id) not in closed_ids
+        assert {str(confirmed_after_decline.id), str(draft.id)} <= other_ids
+        assert not {str(declined.id), str(expired.id)} & other_ids
+
     def test_member_subscribe_with_flag_waiting_lists(self, member_user, tenant):
         dsd = _make_dsd(capacity=1)
         _occupy_slot(dsd)

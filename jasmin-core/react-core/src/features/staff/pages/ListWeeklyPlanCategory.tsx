@@ -1,4 +1,3 @@
-import { useIsActiveColumn } from "@features/commissioning/hooks";
 import type { WeeklyPlanCategory } from "@shared/api/generated/models";
 import {
   getStaffWeeklyPlanCategoriesListQueryKey,
@@ -17,6 +16,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
+import { useIsActiveColumn } from "@hooks/index";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -64,7 +64,7 @@ export default function ListWeeklyPlanCategory() {
         key: "name",
         inputType: "text",
         required: true,
-        width: "18em",
+        width: "16em",
         align: "left",
       },
       {

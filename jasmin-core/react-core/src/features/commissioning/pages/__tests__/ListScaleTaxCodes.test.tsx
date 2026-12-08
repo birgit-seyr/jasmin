@@ -112,15 +112,15 @@ describe("ListScaleTaxCodes", () => {
   it("lists each VAT rate with the scale's code", async () => {
     renderList();
 
-    await screen.findByText("7.00 %");
-    expect(within(rowOf("7.00 %")).getByText("1")).toBeInTheDocument();
-    expect(within(rowOf("19.00 %")).getByText("2")).toBeInTheDocument();
+    await screen.findByText("7,00 %");
+    expect(within(rowOf("7,00 %")).getByText("1")).toBeInTheDocument();
+    expect(within(rowOf("19,00 %")).getByText("2")).toBeInTheDocument();
     expect(screen.getByText("explainers.list_scale_tax_codes")).toBeInTheDocument();
   });
 
   it("adds the code of another rate", async () => {
     const { user } = renderList();
-    await screen.findByText("7.00 %");
+    await screen.findByText("7,00 %");
 
     await user.click(screen.getByRole("button", { name: /table\.add_record/ }));
     const [rate, code] = editedInputs();
@@ -136,20 +136,20 @@ describe("ListScaleTaxCodes", () => {
 
   it("offers no delete for a code PLUs still sell under", async () => {
     renderList();
-    await screen.findByText("7.00 %");
+    await screen.findByText("7,00 %");
 
     expect(
-      within(rowOf("7.00 %")).queryByRole("button", { name: "table.delete" }),
+      within(rowOf("7,00 %")).queryByRole("button", { name: "table.delete" }),
     ).not.toBeInTheDocument();
     expect(
-      within(rowOf("19.00 %")).getByRole("button", { name: "table.delete" }),
+      within(rowOf("19,00 %")).getByRole("button", { name: "table.delete" }),
     ).toBeInTheDocument();
   });
 
   it("shows the codes read-only to staff", async () => {
     auth.roles = ["staff"];
     renderList();
-    await screen.findByText("7.00 %");
+    await screen.findByText("7,00 %");
 
     expect(
       screen.queryByRole("button", { name: /table\.add_record/ }),

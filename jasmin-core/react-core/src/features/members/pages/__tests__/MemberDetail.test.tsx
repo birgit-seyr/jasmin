@@ -430,7 +430,14 @@ describe("MemberDetail (integration)", () => {
       MEMBER_ID,
     );
     expect(new URL(abosCall!.url).searchParams.get("member")).toBe(MEMBER_ID);
-    expect(new URL(abosCall!.url).searchParams.get("is_trial")).toBe("false");
+    // Trial subscriptions are the member's too.
+    expect(new URL(abosCall!.url).searchParams.has("is_trial")).toBe(false);
+    // A declined or expired waiting-list offer isn't.
+    expect(
+      new URL(abosCall!.url).searchParams.get(
+        "waiting_list_offer_declined_or_expired",
+      ),
+    ).toBe("false");
   });
 
   // Member editing lives in the top-right ``UserMenu`` → "Meine Daten", not

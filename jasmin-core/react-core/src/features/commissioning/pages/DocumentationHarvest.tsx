@@ -33,16 +33,15 @@ import {
   PageHeader,
 } from "@shared/ui";
 import { AddShareArticleEntry } from "@features/commissioning/components";
-import { formatAmountForUnit } from "@shared/utils";
 
 import {
   useIsMobile,
   useNoteColumn,
-  useNumberFormat,
   useTableRowSelection,
 } from "@hooks/index";
 import {
   useAmountUnitSizeColumns,
+  useExpectedActualColumns,
   useFinalColumn,
   useShareArticleColumn,
   useShareArticles,
@@ -61,6 +60,13 @@ const expectedHarvest = (row: DocumentationSummaryRecord) =>
   (row.theoretical_harvest_amount ?? 0) +
   (row.additional_theoretical_harvest_amount ?? 0);
 
+/** The list shows no expected harvest while the plan expects none. */
+const expectedHarvestOrNone = (row: TableRecord) => {
+  const amount = expectedHarvest(row as DocumentationSummaryRecord);
+  return amount > 0 ? amount : null;
+};
+const recordedHarvest = (row: TableRecord) => row.harvest_amount;
+
 export default function DocumentationHarvest() {
   const { isStaff } = useRoles();
   const [csvExportVisible, setCsvExportVisible] = useState(false);
@@ -70,7 +76,6 @@ export default function DocumentationHarvest() {
 
   const { finalColumn } = useFinalColumn();
   const { noteColumn } = useNoteColumn();
-  const { format } = useNumberFormat();
 
   const { shareArticleColumn } = useShareArticleColumn({
     filters: shareArticleFilters,
@@ -92,6 +97,14 @@ export default function DocumentationHarvest() {
         },
       },
     },
+  });
+
+  const { expectedColumn, actualColumn } = useExpectedActualColumns({
+    expectedKey: "theoretical_harvest",
+    expectedTitleKey: "commissioning.expected_harvest",
+    expectedAmount: expectedHarvestOrNone,
+    actualTitleKey: "commissioning.actual_harvest",
+    actualAmount: recordedHarvest,
   });
 
   const { refetch: refetchShareArticles } =
@@ -206,61 +219,18 @@ export default function DocumentationHarvest() {
         disabled: (record: TableRecord) => record.key != -1,
       },
       ...amountUnitSizeColumns,
-      ...(!isLongTermStorage
-        ? ([
-            {
-              title: <>{t("commissioning.expected_harvest")}</>,
-              dataIndex: "theoretical_harvest",
-              key: "theoretical_harvest",
-              inputType: "text",
-              required: false,
-              width: "8em",
-              align: "center",
-              disabled: true,
-              readOnly: true,
-              render: (_: unknown, record: TableRecord) => {
-                const row = record as DocumentationSummaryRecord;
-                const totalAmount = expectedHarvest(row);
-                return totalAmount > 0
-                  ? formatAmountForUnit(totalAmount, row.unit, format)
-                  : "";
-              },
-            },
-          ] satisfies EditableColumnConfig<TableRecord>[])
-        : []),
-      {
-        title: <>{t("commissioning.actual_harvest")}</>,
-        dataIndex: "amount",
-        key: "amount",
-        inputType: "positive_decimal2",
-        required: false,
-        width: "8em",
-        align: "center",
-        disabled: false,
-        readOnly: false,
-        render: (_: unknown, record: Record<string, unknown>) =>
-          record.harvest_amount == null || record.harvest_amount === ""
-            ? ""
-            : formatAmountForUnit(
-                Number(record.harvest_amount),
-                record.unit as string,
-                format,
-              ),
-      },
-      {
-        ...noteColumn,
-        inputType: "optional",
-        width: "25em",
-      },
+      ...(!isLongTermStorage ? [expectedColumn] : []),
+      actualColumn,
+      noteColumn,
     ],
     [
       finalColumn,
       shareArticleColumn,
       amountUnitSizeColumns,
       isLongTermStorage,
-      t,
+      expectedColumn,
+      actualColumn,
       noteColumn,
-      format,
     ],
   );
 

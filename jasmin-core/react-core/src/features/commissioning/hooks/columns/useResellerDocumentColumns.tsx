@@ -1,0 +1,188 @@
+import { useMemo, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { CombinedOrderOverview } from "@shared/api/generated/models";
+import { DownloadIcon, FinalizedIcon } from "@shared/icons";
+import type {
+  EditableColumnConfig,
+  TableRecord,
+} from "@shared/tables/BasicEditableTable/types";
+import { StatusTag, ToolTipIcon } from "@shared/ui";
+import { useCurrency, useDateFormat } from "@hooks/index";
+import DeliveryNotePDFButtons from "@features/commissioning/pdfs/forResellers/DeliveryNotePDFButtons";
+
+type DocumentOverviewRow = CombinedOrderOverview & TableRecord;
+type DocumentColumn = EditableColumnConfig<DocumentOverviewRow>;
+
+interface ResellerDocumentColumnsOptions {
+  /** Puts a download button for the delivery note's stored PDF beside its number. */
+  withDeliveryNoteDownload?: boolean;
+}
+
+// Shown, sorted, never edited: a row's save leaves these out.
+const DISPLAY_ONLY = { readOnly: true, disabled: true, sortable: true } as const;
+
+/**
+ * The order overview's columns that the delivery-note, invoice and payment
+ * pages share: each document's date and number, the net total, and whether
+ * the document went to the reseller or to accounting. A page lists the ones
+ * it needs.
+ */
+export const useResellerDocumentColumns = ({
+  withDeliveryNoteDownload = false,
+}: ResellerDocumentColumnsOptions = {}) => {
+  const { t } = useTranslation();
+  const { formatDate } = useDateFormat();
+  const { formatCurrency } = useCurrency();
+
+  return useMemo(() => {
+    const dateColumn = (
+      dataIndex: "order_date" | "delivery_note_date" | "invoice_date",
+      title: string,
+    ): DocumentColumn => ({
+      title,
+      dataIndex,
+      key: dataIndex,
+      inputType: "date",
+      width: "10em",
+      align: "center",
+      ...DISPLAY_ONLY,
+      render: (_: unknown, record) => formatDate(record[dataIndex]),
+    });
+
+    const numberColumn = (
+      dataIndex: "order_number" | "delivery_note_number" | "invoice_number",
+      title: string,
+      renderCell: (record: DocumentOverviewRow) => ReactNode,
+    ): DocumentColumn => ({
+      title,
+      dataIndex,
+      key: dataIndex,
+      inputType: "text",
+      width: "12em",
+      align: "left",
+      ...DISPLAY_ONLY,
+      render: (_: unknown, record) => renderCell(record),
+    });
+
+    // A document that isn't finalized yet carries a provisional number.
+    const numberWithMark = (number: string | null, isFinalized: boolean) => (
+      <>
+        {isFinalized ? (
+          <>
+            <FinalizedIcon className="icon-check-success" />
+            <span className="sr-only">{t("commissioning.finalized")}</span>
+          </>
+        ) : (
+          <span className="sr-only">{t("commissioning.not_finalized")}</span>
+        )}
+        {number}
+      </>
+    );
+
+    const sentColumn = (
+      dataIndex:
+        | "delivery_note_has_been_sent_to_reseller"
+        | "invoice_has_been_sent_to_reseller"
+        | "invoice_has_been_sent_to_accounting",
+      title: ReactNode,
+    ): DocumentColumn => ({
+      title,
+      dataIndex,
+      key: dataIndex,
+      inputType: "checkbox",
+      ...DISPLAY_ONLY,
+    });
+
+    const sumNetto: DocumentColumn = {
+      title: t("commissioning.invoice_total_amount_netto"),
+      dataIndex: "sum_netto",
+      key: "sum_netto",
+      inputType: "decimal2",
+      width: "8em",
+      align: "right",
+      ...DISPLAY_ONLY,
+      render: (_: unknown, record) =>
+        formatCurrency(parseFloat(record.sum_netto || "0")),
+    };
+
+    return {
+      orderDate: dateColumn("order_date", t("resellers.order_date")),
+      orderNumber: numberColumn(
+        "order_number",
+        t("resellers.order_number"),
+        (record) => numberWithMark(record.order_number, record.order_is_finalized),
+      ),
+      deliveryNoteDate: dateColumn(
+        "delivery_note_date",
+        t("resellers.delivery_note_date"),
+      ),
+      deliveryNoteNumber: numberColumn(
+        "delivery_note_number",
+        t("resellers.delivery_note_number"),
+        (record) => {
+          const number = numberWithMark(
+            record.delivery_note_number,
+            record.delivery_note_is_finalized,
+          );
+          if (!withDeliveryNoteDownload) return number;
+          return (
+            <span className="dn-number-cell">
+              {number}
+              {record.delivery_note_id && (
+                <DeliveryNotePDFButtons
+                  deliveryNoteId={record.delivery_note_id}
+                  buttonSize="small"
+                  buttonType="text"
+                  buttonText=""
+                  ariaLabel={t("commissioning.download_delivery_note_n", {
+                    number: record.delivery_note_number,
+                  })}
+                  icon={<DownloadIcon />}
+                  className="dn-number-download"
+                />
+              )}
+            </span>
+          );
+        },
+      ),
+      invoiceDate: dateColumn(
+        "invoice_date",
+        t("commissioning.invoice_date_short"),
+      ),
+      // A cancelled invoice carries its storno's number.
+      invoiceNumber: numberColumn(
+        "invoice_number",
+        t("resellers.invoice_number"),
+        (record) => (
+          <>
+            {numberWithMark(record.invoice_number, record.has_finalized_invoice)}
+            {record.invoice_cancelled_by ? (
+              <StatusTag state="cancelled" bordered={false}>
+                {t("commissioning.storno_short")}
+                {record.invoice_storno_number
+                  ? ` ${record.invoice_storno_number}`
+                  : ""}
+              </StatusTag>
+            ) : null}
+          </>
+        ),
+      ),
+      sumNetto,
+      deliveryNoteSentToReseller: sentColumn(
+        "delivery_note_has_been_sent_to_reseller",
+        t("resellers.sent_via_email"),
+      ),
+      invoiceSentToReseller: sentColumn(
+        "invoice_has_been_sent_to_reseller",
+        <>
+          {t("resellers.sent_via_email")}{" "}
+          <ToolTipIcon title={t("tooltip.sent_via_email")} />
+        </>,
+      ),
+      invoiceSentToAccounting: sentColumn(
+        "invoice_has_been_sent_to_accounting",
+        t("resellers.has_been_sent_to_accounting"),
+      ),
+    };
+  }, [t, formatDate, formatCurrency, withDeliveryNoteDownload]);
+};

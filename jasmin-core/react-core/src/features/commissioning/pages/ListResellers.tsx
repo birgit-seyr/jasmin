@@ -29,6 +29,7 @@ import {
   type CrudResource,
   permissionsWithDeletable,
   useCrudListPage,
+  userStatusColumn,
 } from "@shared/tables";
 import type {
   EditableColumnConfig,
@@ -39,7 +40,6 @@ import {
   HideInactiveSwitch,
   LinkButton,
   PageHeader,
-  StatusButton,
 } from "@shared/ui";
 import { CsvImportButton } from "@shared/modals";
 import { useTenant, useUserInfoModal } from "@hooks/index";
@@ -280,35 +280,23 @@ export default function ListResellers() {
     [t],
   );
 
-  const userStatusColumn = useMemo<EditableColumnConfig<ResellerRow>>(
-    () => ({
-      title: (
-        <div className="checkbox-column-title">
-          {t("members.user_status")}
-        </div>
-      ),
-      dataIndex: "user_status",
-      key: "user_status",
-      align: "center",
-      width: "4em",
-      disabled: true,
-      render: (_: unknown, record: TableRecord) => {
-        if (isUnsavedNewRow(record)) return null;
-        return (
-          <StatusButton
-            variant={getUserStatus(record).variant}
-            onClick={() => handleOpenUserInfoModal(record)}
-          />
-        );
-      },
-      sorter: getUserStatusSorter,
-    }),
-    [getUserStatus, getUserStatusSorter, handleOpenUserInfoModal, t],
-  );
-
   const pageColumns = useMemo(
-    () => ({ leading: leadingColumns, userStatus: userStatusColumn }),
-    [leadingColumns, userStatusColumn],
+    () => ({
+      leading: leadingColumns,
+      userStatus: userStatusColumn<ResellerRow>({
+        t,
+        getUserStatus,
+        onOpen: handleOpenUserInfoModal,
+        sorter: getUserStatusSorter,
+      }),
+    }),
+    [
+      leadingColumns,
+      t,
+      getUserStatus,
+      handleOpenUserInfoModal,
+      getUserStatusSorter,
+    ],
   );
   const columns = useResellerListColumns(pageColumns);
 

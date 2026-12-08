@@ -86,7 +86,10 @@
     "app_icon_saved": "App-Symbol gespeichert"
   },
   "email": "E-Mail",
-  "email_desc": "Unter welcher Adresse ist der Hof erreichbar? Sie steht im Impressum, in der Datenschutzerklärung und auf Angeboten, Lieferscheinen und Rechnungen, und an sie gehen die Hinweise ans Büro, etwa wenn ein Mitglied kündigt, eine Einwilligung widerruft, seine Daten löschen lassen will oder sich Abos nicht verlängern ließen. Bleibt sie leer, gehen diese Hinweise verloren.",
+  "email_desc": "Unter welcher Adresse ist der Hof erreichbar? Sie steht im Impressum, in der Datenschutzerklärung und auf Angeboten, Lieferscheinen und Rechnungen.",
+  "email_desc_without_documents": "Unter welcher Adresse ist der Hof erreichbar? Sie steht im Impressum und in der Datenschutzerklärung.",
+  "email_notices_desc": "An sie gehen die Hinweise ans Büro, etwa wenn ein Mitglied kündigt, eine Einwilligung widerruft, seine Daten löschen lassen will oder sich Abos nicht verlängern ließen. Bleibt sie leer, gehen diese Hinweise verloren.",
+  "email_notices_imported_desc": "An sie geht der Hinweis ans Büro, wenn jemand seine Daten löschen lassen will. Bleibt sie leer, geht er verloren.",
   "email_for_orders": "E-Mail für Bestellungen",
   "email_for_orders_desc": "Soll auf Angeboten, Lieferscheinen und Rechnungen an Wiederverkäufer eine eigene Adresse für Bestellungen stehen? Dann hier eintragen; sie ersetzt dort die E-Mail des Hofs.",
   "phone_number": "Telefon"

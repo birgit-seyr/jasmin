@@ -86,9 +86,13 @@ vi.mock("@shared/ui", async () => {
   const pageHeader = await vi.importActual<
     typeof import("@shared/ui/PageHeader")
   >("@shared/ui/PageHeader");
+  const toolTipIcon = await vi.importActual<
+    typeof import("@shared/ui/ToolTipIcon")
+  >("@shared/ui/ToolTipIcon");
   return {
     DisabledReasonTooltip: tooltip.default,
     PageHeader: pageHeader.default,
+    ToolTipIcon: toolTipIcon.default,
     ExplainerText: ({ children }: { children?: React.ReactNode }) => (
       <div>{children}</div>
     ),
@@ -235,6 +239,27 @@ describe("ConfigurationUsers resend invitation", () => {
     );
     expect(notify.error).toHaveBeenCalledWith("Turn off onboarding mode first.");
     expect(notify.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("ConfigurationUsers status", () => {
+  it("explains each status beside its badge", () => {
+    api.users = [
+      pendingLogin("office-login", ["office"]),
+      { ...pendingLogin("member-login", ["member"]), account_status: "inactive" },
+    ];
+    renderPage();
+
+    expect(
+      within(screen.getByTestId("user-row-office-login")).getByRole("img", {
+        name: "users.status_pending_invitation_description",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("user-row-member-login")).getByRole("img", {
+        name: "users.status_inactive_description",
+      }),
+    ).toBeInTheDocument();
   });
 });
 

@@ -115,6 +115,29 @@ def waiting_list_entry_closed(subscription: Subscription) -> bool:
     )
 
 
+def filter_declined_or_expired_offers(
+    subscriptions: QuerySet[Subscription], declined_or_expired: bool | None
+) -> QuerySet[Subscription]:
+    """Keep only the drafts whose offer was declined or expired (``True``),
+    leave them out (``False``), or keep every subscription (``None``).
+
+    A declined or expired offer leaves its subscription an unconfirmed draft
+    off the list; one the office confirms anyway is an ordinary subscription.
+    """
+    if declined_or_expired is None:
+        return subscriptions
+    drafts = Q(
+        admin_confirmed=False,
+        waiting_list_status__in=[
+            Subscription.WaitingListStatus.DECLINED,
+            Subscription.WaitingListStatus.EXPIRED,
+        ],
+    )
+    if declined_or_expired:
+        return subscriptions.filter(drafts)
+    return subscriptions.exclude(drafts)
+
+
 @transaction.atomic
 def withdraw_from_waiting_list(subscriptions: QuerySet[Subscription]) -> list[str]:
     """Take the waiting-list entries among ``subscriptions`` off the list and

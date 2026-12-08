@@ -83,6 +83,8 @@
   "notify_member": "Mitglied benachrichtigen",
   "offered": "Angeboten — wartet auf Antwort",
   "offered_until": "Angeboten — Antwort bis {{date}}",
+  "offer_declined": "Angebot abgelehnt",
+  "offer_expired": "Angebot verfallen",
   "availability_variation_full": "$t(terms.share_variation) noch voll",
   "availability_station_full": "$t(terms.station) noch voll",
   "availability_waiting": "Wartet",
@@ -91,7 +93,7 @@
   "offer_station_full": "Kein Platz zum Anbieten, denn $t(terms.the_station) ist gerade voll geworden.",
   "offer_failed": "Angebot konnte nicht gesendet werden.",
   "offer_modal_title": "Angebot prüfen & senden",
-  "offer_modal_intro": "„Mitglied benachrichtigen“ hält den Platz 7 Tage frei und schickt dem Mitglied eine E-Mail mit einem Link zum Zu- oder Absagen. Der Preis hier ist der Preis, den das Mitglied sieht und zahlt; vorbelegt ist der heutige Richtpreis. Nach der Zusage wird das Abo unter „Anteile“ freigegeben; nach einer Absage oder ohne Antwort fällt der Eintrag von der Liste.",
+  "offer_modal_intro": "„Mitglied benachrichtigen“ hält den Platz 7 Tage frei und schickt dem Mitglied eine E-Mail mit einem Link zum Zu- oder Absagen. Der Preis hier ist der Preis, den das Mitglied sieht und zahlt; vorbelegt ist der heutige Richtpreis. Nach der Zusage wird das Abo unter „Anteile“ freigegeben; nach einer Absage oder ohne Antwort bleibt der Eintrag als „Angebot abgelehnt“ oder „Angebot verfallen“ unten auf der Liste, bis er gelöscht wird.",
   "offer_page": {
     "title": "Hallo {{name}}, ein Platz ist frei",
     "intro": "Für das Abo, für das du auf der Warteliste stehst, ist ein Platz frei geworden. Möchtest du ihn nehmen?",

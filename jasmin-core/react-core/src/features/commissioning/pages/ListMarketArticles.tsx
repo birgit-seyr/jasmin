@@ -27,12 +27,14 @@ import {
   ToolTipIcon,
   PageHeader,
 } from "@shared/ui";
+import { useIsActiveColumn } from "@hooks/index";
 import {
   useAmountUnitSizeColumns,
-  useIsActiveColumn,
   useMarketProductGroups,
+  useNumberColumn,
   useScaleTaxCodes,
   useShareArticleColumn,
+  useVarietyColumn,
 } from "@features/commissioning/hooks";
 import { MarketProductGroupSelector } from "@features/commissioning/selectors";
 
@@ -61,6 +63,12 @@ export default function ListMarketArticles() {
   const { t } = useTranslation();
   const { isOffice } = useRoles();
   const isActiveColumn = useIsActiveColumn();
+  const numberColumn = useNumberColumn({
+    title: t("commissioning.plu_number"),
+    dataIndex: "plu_number",
+    required: true,
+  });
+  const varietyColumn = useVarietyColumn();
   const { shareArticleColumn } = useShareArticleColumn({
     filters: ACTIVE_ARTICLES,
     overrides: OPTIONAL_ARTICLE,
@@ -121,16 +129,7 @@ export default function ListMarketArticles() {
   const columns = useMemo<EditableColumnConfig<MarketArticleRow>[]>(
     () => [
       isActiveColumn,
-      {
-        title: <>{t("commissioning.plu_number")}</>,
-        dataIndex: "plu_number",
-        key: "plu_number",
-        inputType: "positive_integer",
-        required: true,
-        width: "6em",
-        align: "right",
-        sortable: true,
-      },
+      numberColumn,
       {
         title: (
           <>
@@ -148,15 +147,7 @@ export default function ListMarketArticles() {
         sortable: true,
       },
       ...amountUnitSizeColumns,
-      {
-        title: <>{t("commissioning.sort")}</>,
-        dataIndex: "sort",
-        key: "sort",
-        inputType: "text",
-        required: false,
-        width: "10em",
-        align: "left",
-      },
+      varietyColumn,
       {
         ...shareArticleColumn,
         title: <>{t("commissioning.market_linked_share_article")}</>,
@@ -221,6 +212,8 @@ export default function ListMarketArticles() {
     ],
     [
       isActiveColumn,
+      numberColumn,
+      varietyColumn,
       shareArticleColumn,
       amountUnitSizeColumns,
       productGroups,

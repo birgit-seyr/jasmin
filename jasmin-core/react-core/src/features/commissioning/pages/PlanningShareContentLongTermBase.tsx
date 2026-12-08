@@ -767,11 +767,7 @@ export default function PlanningShareContentLongTermBase({
           <DeliveryWeeksTimeline record={record} />
         ),
       },
-      {
-        ...noteColumn,
-        align: "center",
-        width: "25em",
-      },
+      noteColumn,
     ],
     [
       shareArticleColumn,

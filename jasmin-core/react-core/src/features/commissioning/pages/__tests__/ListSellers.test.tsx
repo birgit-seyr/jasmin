@@ -339,7 +339,7 @@ const created = () => api.createReseller.mock.lastCall?.[0] as Row | undefined;
 const silenceConsoleErrors = () => vi.spyOn(console, "error").mockImplementation(() => {});
 
 // Column titles, as the mocked `t` returns them.
-const ACTIVE = "resellers.is_active";
+const ACTIVE = "commissioning.is_active";
 const DELIVERY_STATION = "resellers.is_also_delivery_station";
 const RESELLER = "resellers.is_reseller";
 const MEMBER_PAGE_NAME = "resellers.name_for_member_pages";

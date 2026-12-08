@@ -43,12 +43,12 @@ import {
   useInvalidateAfterTableMutation,
   useIsMobile,
   useNoteColumn,
-  useNumberFormat,
   useTableRowSelection,
   useYearWeekState,
 } from "@hooks/index";
 import {
   useAmountUnitSizeColumns,
+  useExpectedActualColumns,
   useFinalColumn,
   useShareArticleColumn,
   useShareArticles,
@@ -57,6 +57,9 @@ import {
 const shareArticleFilters = {
   is_active: true,
 };
+
+const expectedStock = (row: TableRecord) => row.theoretical_current_stock;
+const countedStock = (row: TableRecord) => row.amount;
 
 export default function DocumentationCurrentStock() {
   const { isStaff } = useRoles();
@@ -78,7 +81,6 @@ export default function DocumentationCurrentStock() {
 
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  const { format } = useNumberFormat();
 
   // Finalized here, a count is fixed: the stock ledger builds on it.
   const { finalColumn } = useFinalColumn({
@@ -105,6 +107,15 @@ export default function DocumentationCurrentStock() {
       },
     },
     showAmount: false,
+  });
+  const { expectedColumn, actualColumn } = useExpectedActualColumns({
+    expectedKey: "theoretical_current_stock",
+    expectedTitleKey: "commissioning.expected_stock",
+    expectedTooltipKey: "tooltip.negative_amounts_in_current_stock",
+    expectedAmount: expectedStock,
+    actualTitleKey: "commissioning.actual_stock",
+    actualAmount: countedStock,
+    wholeNumbers: true,
   });
 
   const { refetch: refetchShareArticles } =
@@ -247,43 +258,8 @@ export default function DocumentationCurrentStock() {
         disabled: (record: TableRecord) => record.key != -1,
       },
       ...amountUnitSizeColumns,
-
-      {
-        title: (
-          <>
-            {t("commissioning.expected_stock")}
-            <ToolTipIcon
-              title={t("tooltip.negative_amounts_in_current_stock")}
-            />
-          </>
-        ),
-        dataIndex: "theoretical_current_stock",
-        key: "theoretical_current_stock",
-        required: false,
-        width: "8em",
-        align: "center",
-        disabled: true,
-        readOnly: true,
-        render: (value: unknown) => {
-          if (value === null || value === undefined || value === "") return "-";
-          return format(parseFloat(String(value)), 0);
-        },
-      },
-      {
-        title: <>{t("commissioning.actual_stock")}</>,
-        dataIndex: "amount",
-        key: "amount",
-        inputType: "positive_integer",
-        required: false,
-        width: "8em",
-        align: "center",
-        disabled: false,
-        readOnly: false,
-        render: (value: unknown) => {
-          if (value === null || value === undefined || value === "") return "-";
-          return format(parseFloat(String(value)), 0);
-        },
-      },
+      expectedColumn,
+      actualColumn,
       {
         title: <>{t("commissioning.for_shares")}</>,
         dataIndex: "for_shares",
@@ -312,18 +288,15 @@ export default function DocumentationCurrentStock() {
       //   inputType: "checkbox",
       //   required: false,
       // },
-      {
-        ...noteColumn,
-        inputType: "optional",
-        width: "25em",
-      },
+      noteColumn,
     ],
     [
       finalColumn,
       shareArticleColumn,
       amountUnitSizeColumns,
+      expectedColumn,
+      actualColumn,
       t,
-      format,
       noteColumn,
     ],
   );

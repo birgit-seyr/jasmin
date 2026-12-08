@@ -45,7 +45,7 @@ export default function ListSeedlingsVendors() {
         key: "name",
         inputType: "text",
         required: true,
-        width: "18em",
+        width: "16em",
         align: "left",
       },
       {

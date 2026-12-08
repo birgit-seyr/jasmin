@@ -43,6 +43,7 @@ import {
   adminConfirmationColumn,
   EditableTable,
   gatedByPermission,
+  userStatusColumn,
   wrapApiFunctions,
 } from "@shared/tables";
 import type {
@@ -114,7 +115,7 @@ export default function Members() {
   });
 
   const { formatDate } = useDateFormat();
-  const { noteColumn } = useNoteColumn({ inputType: "optional" });
+  const { noteColumn } = useNoteColumn();
 
   const {
     selectedRowKeys,
@@ -274,29 +275,12 @@ export default function Members() {
         onOpen: handleOpenAdminConfirmationModal,
         sorter: getAdminStatusSorter,
       }),
-      {
-        title: (
-          <div className="checkbox-column-title">
-            {t("members.user_status")}
-          </div>
-        ),
-        dataIndex: "user_status",
-        key: "user_status",
-        align: "center",
-        width: "4em",
-        disabled: true,
-        render: (_: unknown, record: MemberRecord) => {
-          const status = getUserStatus(record);
-          return (
-            <StatusButton
-              variant={status.variant}
-              onClick={() => handleOpenUserInfoModal(record)}
-            />
-          );
-        },
+      userStatusColumn<MemberRecord>({
+        t,
+        getUserStatus,
+        onOpen: handleOpenUserInfoModal,
         sorter: getUserStatusSorter,
-        showSorterTooltip: false,
-      },
+      }),
       {
         title: (
           <>

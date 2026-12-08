@@ -14,6 +14,7 @@ import type {
   CommissioningListResellersEntry,
 } from "@shared/api/generated/models";
 import OpenResellerButton from "@features/commissioning/components/OpenResellerButton";
+import OpenShareArticleButton from "@features/commissioning/components/OpenShareArticleButton";
 import { useLabelFarm } from "@features/commissioning/hooks";
 import { LabelsPDFGenerator } from "@features/commissioning/pdfs";
 import {
@@ -225,12 +226,19 @@ export default function LabelsResellers() {
       title: t("commissioning.share_article"),
       key: "article",
       align: "left",
-      render: (_, row) => orderLineArticleLabel(row.line, getVegetableSizeLabel),
+      width: "18em",
+      render: (_, row) => (
+        <>
+          {orderLineArticleLabel(row.line, getVegetableSizeLabel)}
+          <OpenShareArticleButton shareArticleId={row.line.share_article_id} />
+        </>
+      ),
     },
     {
       title: t("commissioning.per_pu"),
       key: "per_pu",
       align: "center",
+      width: "8em",
       render: (_, row) =>
         Number(row.line.amount_per_pu) > 0
           ? amountText(Number(row.line.amount_per_pu), getUnitLabel(row.line.unit))

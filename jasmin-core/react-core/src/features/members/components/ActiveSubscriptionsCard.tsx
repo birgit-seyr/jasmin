@@ -111,6 +111,9 @@ const ActiveSubscriptionsCard = ({
           {sub.quantity > 1 && (
             <Text type="secondary"> · {sub.quantity}×</Text>
           )}
+          {sub.is_trial && (
+            <Text type="secondary"> · {t("members.trial_subscription")}</Text>
+          )}
         </span>
         <span className="subscription-row__term">
           {sub.valid_until

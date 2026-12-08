@@ -175,7 +175,7 @@ export default function Forecast() {
     shareTypeVariationsCount > 0 && shareTypeVariationsFruitsCount > 0;
 
   const { finalColumn } = useFinalColumn();
-  const { noteColumn } = useNoteColumn();
+  const { noteColumn } = useNoteColumn({ titleKey: "commissioning.note_forecast" });
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     overrides: {

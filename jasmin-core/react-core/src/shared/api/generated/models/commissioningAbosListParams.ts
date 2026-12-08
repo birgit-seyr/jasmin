@@ -42,4 +42,8 @@ share_option?: CommissioningAbosListShareOption;
  * Share type variation ID (Jasmin ID format)
  */
 share_type_variation?: string;
+/**
+ * true: only the unconfirmed subscriptions whose waiting-list offer was declined or expired; false: every subscription but those
+ */
+waiting_list_offer_declined_or_expired?: boolean;
 };

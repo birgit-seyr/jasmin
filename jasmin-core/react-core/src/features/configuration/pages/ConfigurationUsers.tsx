@@ -18,6 +18,7 @@ import {
   ExplainerText,
   PastWarningMessage,
   PageHeader,
+  ToolTipIcon,
 } from "@shared/ui";
 import { getErrorMessage } from "@shared/utils/apiError";
 import {
@@ -245,7 +246,7 @@ export default function ConfigurationUsers() {
         dataIndex: "name",
         key: "name",
         inputType: "text",
-        width: "14em",
+        width: "16em",
         readOnly: true,
         render: (_: unknown, record: TableRecord) => {
           const u = record as UserRow;
@@ -265,7 +266,7 @@ export default function ConfigurationUsers() {
         dataIndex: "account_status",
         key: "account_status",
         inputType: "text",
-        width: "10em",
+        width: "12em",
         sortable: true,
         readOnly: true,
 
@@ -273,7 +274,12 @@ export default function ConfigurationUsers() {
           const status = s as UserRow["account_status"];
           const color = STATUS_BADGE_COLOR[status] ?? "default";
           const label = t(`users.status_${status}`);
-          return <Badge status={color as never} text={label} />;
+          return (
+            <>
+              <Badge status={color as never} text={label} />
+              <ToolTipIcon title={t(`users.status_${status}_description`)} />
+            </>
+          );
         },
       },
       {

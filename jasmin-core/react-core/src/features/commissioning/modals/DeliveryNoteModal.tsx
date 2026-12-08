@@ -22,7 +22,7 @@ import { useDateFormat, useDefaultTaxRates, useNoteColumn, useNumberFormat, useT
 import { formatAmountForUnit } from "@shared/utils";
 import { makeContentCustomEdit, makeFkCustomSave } from "./resellerContentTableCallbacks";
 import { withUpstreamDiffs } from "./upstreamDiffColumns";
-import { useAmountUnitSizeColumns, useShareArticleColumn } from '@features/commissioning/hooks';
+import { useAmountUnitSizeColumns, useShareArticleColumn, useVarietyColumn } from '@features/commissioning/hooks';
 import { useDocumentCrateTable } from "@features/commissioning/hooks/useDocumentCrateTable";
 import { FinalizedNotice } from '@features/commissioning/components';
 import { EditableTable, gatedByPermission, wrapApiFunctions } from "@shared/tables";
@@ -120,13 +120,14 @@ export default function DeliveryNoteModal({
       return { tax_rate: resolved };
     },
   });
-  const { noteColumn } = useNoteColumn({ inputType: "optional" });
+  const { noteColumn } = useNoteColumn();
+  const varietyColumn = useVarietyColumn();
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     overrides: {
       amount: {
         title: t("commissioning.delivered_amount"),
-        width: "6em",
+        width: "7em",
         inputType: "positive_decimal3",
         render: (value: unknown, record: DeliveryNoteContentRecord) => {
           const numValue = Number(value);
@@ -172,14 +173,7 @@ export default function DeliveryNoteModal({
         ...shareArticleColumn,
         disabled: (record) => record.key !== -1,
       },
-      {
-        title: <>{t("commissioning.sort")}</>,
-        dataIndex: "sort",
-        key: "sort",
-        inputType: "optional",
-        required: false,
-        width: "8em",
-      },
+      varietyColumn,
       ...withUpstreamDiffs(amountUnitSizeColumns, format),
 
       noteColumn,
@@ -190,7 +184,7 @@ export default function DeliveryNoteModal({
       // persisted on the row so the OrderableItem NOT NULL
       // constraint is satisfied.
     ],
-    [shareArticleColumn, amountUnitSizeColumns, noteColumn, t, format],
+    [shareArticleColumn, varietyColumn, amountUnitSizeColumns, noteColumn, format],
   );
 
   const customSave = useMemo(

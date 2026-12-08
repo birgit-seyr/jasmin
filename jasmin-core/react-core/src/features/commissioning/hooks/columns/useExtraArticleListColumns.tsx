@@ -4,9 +4,9 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { useUnitOptions } from "@hooks/index";
+import { useIsActiveColumn, useUnitOptions } from "@hooks/index";
 import { isFieldDisabled } from "@shared/utils";
-import { useIsActiveColumn } from "./useIsActiveColumn";
+import { useNumberColumn } from "./useNumberColumn";
 
 /** An extra article is saved as one, in pieces, whatever the form sent. */
 export const saveAsExtraArticle = (transformedData: Record<string, unknown>) => ({
@@ -23,31 +23,26 @@ export function useExtraArticleListColumns(
   priceModalColumn: EditableColumnConfig<TableRecord> | null,
 ): EditableColumnConfig<TableRecord>[] {
   const { t } = useTranslation();
-  const { unitOptions } = useUnitOptions();
+  const { unitOptions, getUnitLabel } = useUnitOptions();
   const isActiveColumn = useIsActiveColumn();
+  const numberColumn = useNumberColumn({
+    dataIndex: "article_number",
+    inputType: "text",
+    fixed: true,
+  });
 
   return useMemo(
     () =>
       [
         isActiveColumn,
-        {
-          title: <>{t("commissioning.article_number")}</>,
-          dataIndex: "article_number",
-          key: "article_number",
-          inputType: "text",
-          required: false,
-          width: "6em",
-          align: "left",
-          fixed: true,
-          sortable: true,
-        },
+        numberColumn,
         {
           title: <>{t("commissioning.name")}</>,
           dataIndex: "name",
           key: "name",
           inputType: "text",
           required: true,
-          width: "20em",
+          width: "16em",
           align: "left",
           sortable: true,
           disabled: isFieldDisabled,
@@ -65,13 +60,7 @@ export function useExtraArticleListColumns(
           // Extras are constrained server-side to PCS only — keep the column
           // visible (so the value is shown), but never editable. The import
           // sets it on every row, so the template leaves it out.
-          render: (value: unknown) => {
-            const unitOption = unitOptions.find(
-              (option: { value: string; label: string }) =>
-                option.value === value,
-            );
-            return unitOption ? unitOption.label : String(value ?? "");
-          },
+          render: (value: unknown) => getUnitLabel(value as string),
         },
         {
           title: <>{t("commissioning.description")}</>,
@@ -81,6 +70,6 @@ export function useExtraArticleListColumns(
           required: false,
         },
       ] as EditableColumnConfig<TableRecord>[],
-    [isActiveColumn, t, priceModalColumn, unitOptions],
+    [isActiveColumn, numberColumn, t, priceModalColumn, unitOptions, getUnitLabel],
   );
 }

@@ -12,6 +12,7 @@ import { isFieldDisabled } from "@shared/utils";
 import {
   useCapability,
   useContactColumns,
+  useIsActiveColumn,
   useOrganicGate,
 } from "@hooks/index";
 
@@ -31,6 +32,15 @@ export function useSellerListColumns(
   // per-row certificate button additionally requires the seller to have one.
   const { enabled: tenantHasOrganicNumber } = useOrganicGate();
   const offersDeliveryStations = useCapability("delivery_stations");
+  const isActiveOptions = useMemo(
+    () => ({
+      dataIndex: "is_active_seller",
+      key: "is_active_seller",
+      tooltipTitle: t("tooltip.is_active_sellers"),
+    }),
+    [t],
+  );
+  const isActiveColumn = useIsActiveColumn(isActiveOptions);
 
   const contactColumns = useContactColumns({
     translationPrefix: "resellers",
@@ -46,14 +56,7 @@ export function useSellerListColumns(
 
   return useMemo<EditableColumnConfig<SellerRow>[]>(
     () => [
-      {
-        title: <>{t("resellers.is_active")}</>,
-        dataIndex: "is_active_seller",
-        key: "is_active_seller",
-        inputType: "checkbox",
-        required: false,
-        sortable: true,
-      },
+      isActiveColumn,
       ...(offersDeliveryStations
         ? [
             {
@@ -146,6 +149,7 @@ export function useSellerListColumns(
     ],
     [
       t,
+      isActiveColumn,
       contactColumns,
       tenantHasOrganicNumber,
       openCertificates,

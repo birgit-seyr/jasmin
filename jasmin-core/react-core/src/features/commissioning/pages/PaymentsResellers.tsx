@@ -14,7 +14,6 @@ import type {
   CommissioningOrdersOverviewListParams,
   PatchedSetInvoiceNoteRequest,
 } from "@shared/api/generated/models";
-import { FinalizedIcon } from "@shared/icons";
 import { JobProgressDrawer } from "@shared/ui/JobProgressDrawer";
 import { ResellerSelector, WeekSelector } from "@shared/selectors";
 import {
@@ -32,17 +31,14 @@ import {
   ExplainerText,
   LabeledSwitch,
   PageHeader,
-  StatusTag,
-  ToolTipIcon,
 } from "@shared/ui";
 import {
-  useCurrency,
-  useDateFormat,
   useInvalidateAfterTableMutation,
   useNoteColumn,
   useTableRowSelection,
   useYearWeekState,
 } from "@hooks/index";
+import { useResellerDocumentColumns } from "@features/commissioning/hooks/columns/useResellerDocumentColumns";
 
 type CombinedOrderOverviewRow = CombinedOrderOverview & TableRecord;
 
@@ -60,12 +56,11 @@ export default function PaymentsResellers() {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const { formatDate } = useDateFormat();
-  const { noteColumn } = useNoteColumn();
-
   const { t } = useTranslation();
-
-  const { formatCurrency } = useCurrency();
+  const { noteColumn } = useNoteColumn({
+    tooltipTitle: t("tooltip.payment_resellers_note"),
+  });
+  const documentColumns = useResellerDocumentColumns();
 
   const listParams = useMemo<CommissioningOrdersOverviewListParams>(
     () => ({
@@ -100,80 +95,11 @@ export default function PaymentsResellers() {
   const columns = useMemo<EditableColumnConfig<CombinedOrderOverviewRow>[]>(
     () =>
       [
-        {
-          title: <>{t("commissioning.invoice_date_short")}</>,
-          dataIndex: "invoice_date",
-          key: "invoice_date",
-          inputType: "date",
-          required: true,
-          width: "10em",
-          align: "left",
-          disabled: true,
-          sortable: true,
-          render: (_: unknown, record) => formatDate(record.invoice_date),
-        },
-        {
-          title: t("commissioning.invoice_number"),
-          dataIndex: "invoice_number",
-          key: "invoice_number",
-          width: "10em",
-          inputType: "text",
-          sortable: true,
-          disabled: true,
-          render: (_: unknown, record) => (
-            <>
-              {record.has_finalized_invoice ? (
-                <>
-                  <FinalizedIcon className="icon-check-success" />
-                  <span className="sr-only">
-                    {t("commissioning.finalized")}
-                  </span>
-                </>
-              ) : (
-                <span className="sr-only">
-                  {t("commissioning.not_finalized")}
-                </span>
-              )}
-              {record.invoice_number}
-            </>
-          ),
-        },
-        {
-          title: t("commissioning.invoice_total_amount_netto"),
-          dataIndex: "sum_netto",
-          key: "sum_netto",
-          width: "12em",
-          align: "right",
-          disabled: true,
-          inputType: "decimal2",
-          sortable: true,
-
-          render: (_: unknown, record) =>
-            formatCurrency(parseFloat(record.sum_netto || "0")),
-        },
-        {
-          title: (
-            <>
-              {t("resellers.sent_via_email")}{" "}
-              <ToolTipIcon title={t("tooltip.sent_via_email")} />
-            </>
-          ),
-          dataIndex: "invoice_has_been_sent_to_reseller",
-          inputType: "checkbox",
-          key: "invoice_has_been_sent_to_reseller",
-          disabled: true,
-          readOnly: true,
-          sortable: true,
-        },
-        {
-          title: <>{t("resellers.has_been_sent_to_accounting")}</>,
-          dataIndex: "invoice_has_been_sent_to_accounting",
-          key: "invoice_has_been_sent_to_accounting",
-          inputType: "checkbox",
-          disabled: true,
-          readOnly: true,
-          sortable: true,
-        },
+        documentColumns.invoiceDate,
+        documentColumns.invoiceNumber,
+        documentColumns.sumNetto,
+        documentColumns.invoiceSentToReseller,
+        documentColumns.invoiceSentToAccounting,
         {
           title: <>{t("resellers.has_been_paid")}</>,
           dataIndex: "has_been_paid",
@@ -191,48 +117,27 @@ export default function PaymentsResellers() {
           width: "15em",
           render: (_: unknown, record) => (
             <div className="button-row">
-              <>
-                {record.invoice_cancelled_by ? (
-                  <StatusTag state="cancelled">
-                    {t("commissioning.cancelled_by")}
-                    {record.invoice_storno_number
-                      ? ` ${record.invoice_storno_number}`
-                      : ""}
-                  </StatusTag>
-                ) : (
-                  !record.has_been_paid && (
-                    <BulkActionButton
-                      selectedIds={[record.id]}
-                      apiFunction={(payload) =>
-                        commissioningBulkSetToPaidDocumentsCreate(payload)
-                      }
-                      buttonText={t("commissioning.set_to_paid")}
-                      buttonProps={{
-                        type: "primary",
-                        className: "bulk-action-button--flush",
-                      }}
-                      onSuccess={invalidateData}
-                      payload={{ model: "invoice" }}
-                    />
-                  )
-                )}
-              </>
+              {!record.invoice_cancelled_by && !record.has_been_paid && (
+                <BulkActionButton
+                  selectedIds={[record.id]}
+                  apiFunction={(payload) =>
+                    commissioningBulkSetToPaidDocumentsCreate(payload)
+                  }
+                  buttonText={t("commissioning.set_to_paid")}
+                  buttonProps={{
+                    type: "primary",
+                    className: "bulk-action-button--flush",
+                  }}
+                  onSuccess={invalidateData}
+                  payload={{ model: "invoice" }}
+                />
+              )}
             </div>
           ),
         },
-        {
-          ...noteColumn,
-          title: (
-            <>
-              {t("commissioning.note")}
-              <ToolTipIcon title={t("tooltip.payment_resellers_note")} />
-            </>
-          ),
-          inputType: "optional",
-          width: "25em",
-        },
+        noteColumn,
       ],
-    [t, formatCurrency, formatDate, invalidateData, noteColumn],
+    [t, documentColumns, invalidateData, noteColumn],
   );
 
   const apiFunctions = useMemo<ApiFunctions>(

@@ -46,6 +46,12 @@ function renderCombinedCell(
   };
 }
 
+/** The note cell: the row's note and its forecast's note in one line. */
+const renderComputedNote = (_: unknown, record: TableRecord) =>
+  record.computed_note_line ? (
+    <div className="text-hint-md">{record.computed_note_line as string}</div>
+  ) : null;
+
 /** ``columns`` without the resellers' amounts (``…_order_content``), for a
  *  farm that doesn't sell to resellers. An amount group left with its share
  *  amount alone becomes that one column, under the group's title and as wide
@@ -102,7 +108,11 @@ export function useHarvestingListColumns({
   const { t } = useTranslation();
   const { getVegetableSizeLabel } = useVegetableSizeOptions();
   const { crates } = useCrates();
-  const { noteColumn } = useNoteColumn();
+  const { noteColumn } = useNoteColumn({
+    className: "column-group-start",
+    disabled: isMobile || isGardenerView,
+    render: renderComputedNote,
+  });
   const { format } = useNumberFormat();
 
   const { shareArticleColumn, handleUnitChange } = useShareArticleColumn({
@@ -411,7 +421,7 @@ export function useHarvestingListColumns({
         inputType: "select",
         options: crates,
         required: false,
-        width: "8em",
+        width: "9em",
         className: "column-group-start",
         foreignKey: {
           valueField: "harvesting_crate",
@@ -419,18 +429,7 @@ export function useHarvestingListColumns({
         },
       },
 
-      {
-        ...noteColumn,
-        inputType: "optional",
-        className: "column-group-start",
-        disabled: isMobile || isGardenerView,
-        render: (_: unknown, record: TableRecord) =>
-          record.computed_note_line ? (
-            <div className="text-hint-md">
-              {record.computed_note_line as string}
-            </div>
-          ) : null,
-      },
+      noteColumn,
       ...(showsPlot
         ? [
             {
@@ -471,7 +470,6 @@ export function useHarvestingListColumns({
       shareArticleColumn,
       amountUnitSizeColumns,
       isGardenerView,
-      isMobile,
       t,
       crates,
       noteColumn,

@@ -332,85 +332,6 @@ REGISTRY: dict[str, EmailTemplateSpec] = {
             "portal_url": "https://app.example.org",
         },
     ),
-    "commissioning.trial_converted": EmailTemplateSpec(
-        slug="commissioning.trial_converted",
-        label="Vollmitgliedschaft erreicht",
-        description=(
-            "Wird gesendet, sobald ein Probemitglied seinen ersten "
-            "Geschäftsanteil erworben hat und damit Mitglied der Genossenschaft wird."
-        ),
-        default_template="commissioning/emails/trial_converted",
-        default_subject="Du bist jetzt Mitglied bei {{ tenant_name }}",
-        default_subject_en="You're now a member of {{ tenant_name }}",
-        category="members",
-        variables=[
-            _TENANT_NAME,
-            EmailVariable(
-                name="member.first_name",
-                label="Vorname Mitglied",
-                description="Vorname des neuen Vollmitglieds.",
-            ),
-            EmailVariable(
-                name="member.member_number",
-                label="Mitgliedsnummer",
-                description=(
-                    "Mit der Umwandlung vergebene laufende "
-                    "Mitgliedsnummer (§ 30 GenG)."
-                ),
-            ),
-            EmailVariable(
-                name="entry_date",
-                label="Eintrittsdatum",
-                description=(
-                    "Lokales Kalenderdatum des Eintritts in die "
-                    "Genossenschaft (Eintrittsdatum nach § 30 GenG)."
-                ),
-            ),
-            EmailVariable(
-                name="portal_url",
-                label="Portal-Link",
-                description="Login-Adresse des Mitgliederportals.",
-            ),
-        ],
-        sample={
-            "tenant_name": "Beispiel-Solawi",
-            "member": {
-                "first_name": "Lukas",
-                "member_number": "204",
-            },
-            "entry_date": "01.06.2026",
-            "portal_url": "https://app.example.org",
-        },
-    ),
-    "commissioning.trial_subscription_started": EmailTemplateSpec(
-        slug="commissioning.trial_subscription_started",
-        label="Probe-Abo bestätigt",
-        description=(
-            "Wird gesendet, sobald das Büro ein Probe-Abo bestätigt hat: "
-            "welcher Anteil probiert wird und von wann bis wann."
-        ),
-        default_template="commissioning/emails/trial_subscription_started",
-        default_subject="Dein Probe-Abo bei {{ tenant_name }}",
-        default_subject_en="Your trial subscription at {{ tenant_name }}",
-        category="members",
-        variables=[*_TRIAL_SUBSCRIPTION_VARIABLES],
-        sample=dict(_TRIAL_SUBSCRIPTION_SAMPLE),
-    ),
-    "commissioning.trial_subscription_ending": EmailTemplateSpec(
-        slug="commissioning.trial_subscription_ending",
-        label="Probe-Abo endet bald",
-        description=(
-            "Wird einmal je Probe-Abo in seiner letzten Woche gesendet, außer "
-            "es dauert nur eine Woche oder ist gekündigt, oder das Mitglied ist "
-            "ausgetreten oder hat schon ein weiteres Abo beantragt."
-        ),
-        default_template="commissioning/emails/trial_subscription_ending",
-        default_subject="Dein Probe-Abo bei {{ tenant_name }} endet bald",
-        default_subject_en="Your trial subscription at {{ tenant_name }} ends soon",
-        category="members",
-        variables=[*_TRIAL_SUBSCRIPTION_VARIABLES],
-        sample=dict(_TRIAL_SUBSCRIPTION_SAMPLE),
-    ),
     "commissioning.waiting_list_offer": EmailTemplateSpec(
         slug="commissioning.waiting_list_offer",
         label="Warteliste: Platz frei",
@@ -460,6 +381,85 @@ REGISTRY: dict[str, EmailTemplateSpec] = {
             "valid_from": "06.07.2026",
             "accept_url": "https://app.example.org/waiting_list-offer/abc123",
             "expires_at": "13.07.2026, 23:59",
+        },
+    ),
+    "commissioning.trial_subscription_started": EmailTemplateSpec(
+        slug="commissioning.trial_subscription_started",
+        label="Probe-Abo bestätigt",
+        description=(
+            "Wird gesendet, sobald das Büro ein Probe-Abo bestätigt hat: "
+            "welcher Anteil probiert wird und von wann bis wann."
+        ),
+        default_template="commissioning/emails/trial_subscription_started",
+        default_subject="Dein Probe-Abo bei {{ tenant_name }}",
+        default_subject_en="Your trial subscription at {{ tenant_name }}",
+        category="members",
+        variables=[*_TRIAL_SUBSCRIPTION_VARIABLES],
+        sample=dict(_TRIAL_SUBSCRIPTION_SAMPLE),
+    ),
+    "commissioning.trial_subscription_ending": EmailTemplateSpec(
+        slug="commissioning.trial_subscription_ending",
+        label="Probe-Abo endet bald",
+        description=(
+            "Wird einmal je Probe-Abo in seiner letzten Woche gesendet, außer "
+            "es dauert nur eine Woche oder ist gekündigt, oder das Mitglied ist "
+            "ausgetreten oder hat schon ein weiteres Abo beantragt."
+        ),
+        default_template="commissioning/emails/trial_subscription_ending",
+        default_subject="Dein Probe-Abo bei {{ tenant_name }} endet bald",
+        default_subject_en="Your trial subscription at {{ tenant_name }} ends soon",
+        category="members",
+        variables=[*_TRIAL_SUBSCRIPTION_VARIABLES],
+        sample=dict(_TRIAL_SUBSCRIPTION_SAMPLE),
+    ),
+    "commissioning.trial_converted": EmailTemplateSpec(
+        slug="commissioning.trial_converted",
+        label="Vollmitgliedschaft erreicht",
+        description=(
+            "Wird gesendet, sobald ein Probemitglied seinen ersten "
+            "Geschäftsanteil erworben hat und damit Mitglied der Genossenschaft wird."
+        ),
+        default_template="commissioning/emails/trial_converted",
+        default_subject="Du bist jetzt Mitglied bei {{ tenant_name }}",
+        default_subject_en="You're now a member of {{ tenant_name }}",
+        category="members",
+        variables=[
+            _TENANT_NAME,
+            EmailVariable(
+                name="member.first_name",
+                label="Vorname Mitglied",
+                description="Vorname des neuen Vollmitglieds.",
+            ),
+            EmailVariable(
+                name="member.member_number",
+                label="Mitgliedsnummer",
+                description=(
+                    "Mit der Umwandlung vergebene laufende "
+                    "Mitgliedsnummer (§ 30 GenG)."
+                ),
+            ),
+            EmailVariable(
+                name="entry_date",
+                label="Eintrittsdatum",
+                description=(
+                    "Lokales Kalenderdatum des Eintritts in die "
+                    "Genossenschaft (Eintrittsdatum nach § 30 GenG)."
+                ),
+            ),
+            EmailVariable(
+                name="portal_url",
+                label="Portal-Link",
+                description="Login-Adresse des Mitgliederportals.",
+            ),
+        ],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "member": {
+                "first_name": "Lukas",
+                "member_number": "204",
+            },
+            "entry_date": "01.06.2026",
+            "portal_url": "https://app.example.org",
         },
     ),
     "commissioning.member_cancelled": EmailTemplateSpec(
@@ -719,43 +719,6 @@ REGISTRY: dict[str, EmailTemplateSpec] = {
             "offer_url": "https://app.example.org/offer/2026-24",
         },
     ),
-    "commissioning.invoice": EmailTemplateSpec(
-        slug="commissioning.invoice",
-        label="Rechnung",
-        description="Wird mit der monatlichen/wöchentlichen Rechnung als PDF an Wiederverkäufer:innen gesendet.",
-        default_template="commissioning/emails/invoice",
-        default_subject="Rechnung {{ invoice.number }} — {{ tenant_name }}",
-        default_subject_en="Invoice {{ invoice.number }} — {{ tenant_name }}",
-        category="resellers",
-        variables=[
-            _TENANT_NAME,
-            _RESELLER_NAME,
-            _INVOICE_NUMBER,
-            EmailVariable(
-                name="invoice.period",
-                label="Abrechnungszeitraum",
-                description="Zeitraum, der mit dieser Rechnung abgerechnet wird.",
-            ),
-            _INVOICE_TOTAL,
-            EmailVariable(
-                name="invoice.due_date",
-                label="Fälligkeitsdatum",
-                description="Bis zu diesem Datum ist die Rechnung zu begleichen.",
-            ),
-            _TENANT_BANK,
-        ],
-        sample={
-            "tenant_name": "Beispiel-Solawi",
-            "reseller": {"name": "Bio Laden Müller"},
-            "invoice": {
-                "number": "2026-0042",
-                "period": "05/2026",
-                "total": "1.234,56 €",
-                "due_date": "30.06.2026",
-            },
-            "tenant": {"bank_details": "DE12 3456 7890 1234 5678 90 — GENODEF1XXX"},
-        },
-    ),
     "commissioning.delivery_note": EmailTemplateSpec(
         slug="commissioning.delivery_note",
         label="Lieferschein",
@@ -799,6 +762,43 @@ REGISTRY: dict[str, EmailTemplateSpec] = {
             },
         },
     ),
+    "commissioning.invoice": EmailTemplateSpec(
+        slug="commissioning.invoice",
+        label="Rechnung",
+        description="Wird mit der monatlichen/wöchentlichen Rechnung als PDF an Wiederverkäufer:innen gesendet.",
+        default_template="commissioning/emails/invoice",
+        default_subject="Rechnung {{ invoice.number }} — {{ tenant_name }}",
+        default_subject_en="Invoice {{ invoice.number }} — {{ tenant_name }}",
+        category="resellers",
+        variables=[
+            _TENANT_NAME,
+            _RESELLER_NAME,
+            _INVOICE_NUMBER,
+            EmailVariable(
+                name="invoice.period",
+                label="Abrechnungszeitraum",
+                description="Zeitraum, der mit dieser Rechnung abgerechnet wird.",
+            ),
+            _INVOICE_TOTAL,
+            EmailVariable(
+                name="invoice.due_date",
+                label="Fälligkeitsdatum",
+                description="Bis zu diesem Datum ist die Rechnung zu begleichen.",
+            ),
+            _TENANT_BANK,
+        ],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "reseller": {"name": "Bio Laden Müller"},
+            "invoice": {
+                "number": "2026-0042",
+                "period": "05/2026",
+                "total": "1.234,56 €",
+                "due_date": "30.06.2026",
+            },
+            "tenant": {"bank_details": "DE12 3456 7890 1234 5678 90 — GENODEF1XXX"},
+        },
+    ),
     "gdpr.deletion_confirm": EmailTemplateSpec(
         slug="gdpr.deletion_confirm",
         label="Löschung bestätigen (DSGVO Art. 17)",
@@ -833,23 +833,6 @@ REGISTRY: dict[str, EmailTemplateSpec] = {
             "user": {"first_name": "Maria"},
             "confirm_url": "https://app.example.org/gdpr/confirm-deletion/abc123",
             "requires_admin_approval": True,
-        },
-    ),
-    "gdpr.deletion_approved": EmailTemplateSpec(
-        slug="gdpr.deletion_approved",
-        label="Löschung abgeschlossen (DSGVO Art. 17)",
-        description=(
-            "Wird gesendet, nachdem das Büro die Löschanfrage freigegeben "
-            "und die Anonymisierung ausgeführt wurde."
-        ),
-        default_template="gdpr/emails/deletion_approved",
-        default_subject="Deine Daten wurden bei {{ tenant_name }} gelöscht",
-        default_subject_en="Your data at {{ tenant_name }} has been deleted",
-        category="office",
-        variables=[_TENANT_NAME, _USER_FIRST],
-        sample={
-            "tenant_name": "Beispiel-Solawi",
-            "user": {"first_name": "Maria"},
         },
     ),
     "gdpr.deletion_pending_admin_office": EmailTemplateSpec(
@@ -891,6 +874,23 @@ REGISTRY: dict[str, EmailTemplateSpec] = {
         sample={
             "tenant_name": "Beispiel-Solawi",
             "review_url": "https://app.example.org/members/data-protection",
+        },
+    ),
+    "gdpr.deletion_approved": EmailTemplateSpec(
+        slug="gdpr.deletion_approved",
+        label="Löschung abgeschlossen (DSGVO Art. 17)",
+        description=(
+            "Wird gesendet, nachdem das Büro die Löschanfrage freigegeben "
+            "und die Anonymisierung ausgeführt wurde."
+        ),
+        default_template="gdpr/emails/deletion_approved",
+        default_subject="Deine Daten wurden bei {{ tenant_name }} gelöscht",
+        default_subject_en="Your data at {{ tenant_name }} has been deleted",
+        category="office",
+        variables=[_TENANT_NAME, _USER_FIRST],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "user": {"first_name": "Maria"},
         },
     ),
     "gdpr.deletion_rejected": EmailTemplateSpec(
@@ -1007,9 +1007,9 @@ def get_spec(slug: str) -> EmailTemplateSpec:
 
 
 def all_specs() -> list[EmailTemplateSpec]:
-    """Return every registered template spec, ordered by category then slug."""
+    """Every spec, by category, then in ``REGISTRY`` order: the order they go out."""
     order = {c: i for i, c in enumerate(CATEGORY_ORDER)}
     return sorted(
         REGISTRY.values(),
-        key=lambda s: (order.get(s.category, len(CATEGORY_ORDER)), s.slug),
+        key=lambda s: order.get(s.category, len(CATEGORY_ORDER)),
     )

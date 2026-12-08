@@ -21,6 +21,7 @@ import type {
 } from "@shared/api/generated/models";
 import BulkSendDocumentsButton from "@features/commissioning/components/BulkSendDocumentsButton";
 import OpenResellerButton from "@features/commissioning/components/OpenResellerButton";
+import { useResellerDocumentColumns } from "@features/commissioning/hooks/columns/useResellerDocumentColumns";
 import { DeliveryNoteModal } from "@features/commissioning/modals";
 import { DeliveryNotePDFButtons } from "@features/commissioning/pdfs";
 // Helper imported directly from its dedicated file — the file has
@@ -29,7 +30,7 @@ import { DeliveryNotePDFButtons } from "@features/commissioning/pdfs";
 // generateDeliveryNotePDF.tsx's docstring for the architecture.
 import { generateAndUploadDeliveryNotePDF } from "@features/commissioning/pdfs/forResellers/generateDeliveryNotePDF";
 import { uploadPdfsWarningOnFailure } from "@features/commissioning/pdfs/forResellers/uploadPdfsWarningOnFailure";
-import { FinalizedIcon, SendIcon } from "@shared/icons";
+import { SendIcon } from "@shared/icons";
 import { ResellerSelector, WeekSelector } from "@shared/selectors";
 import {
   EditableTable,
@@ -49,7 +50,6 @@ import {
   ToolTipIcon,
 } from "@shared/ui";
 import {
-  useDateFormat,
   useTableRowSelection,
   useTenant,
   useYearWeekState,
@@ -77,9 +77,8 @@ export default function DeliveryNotes() {
     string | null
   >(null);
 
-  const { formatDate } = useDateFormat();
-
   const { t } = useTranslation();
+  const documentColumns = useResellerDocumentColumns();
 
   const listParams = useMemo<CommissioningOrdersOverviewListParams>(
     () => ({
@@ -214,50 +213,8 @@ export default function DeliveryNotes() {
 
   const columns = useMemo<EditableColumnConfig<DeliveryNoteOverviewRow>[]>(
     () => [
-      {
-        title: <>{t("resellers.order_date")}</>,
-        dataIndex: "order_date",
-        key: "order_date",
-        readOnly: true,
-        inputType: "date",
-
-        width: "10em",
-        align: "center",
-        disabled: true,
-        sortable: true,
-
-        render: (_: unknown, record) => formatDate(record.order_date),
-      },
-      {
-        title: <>{t("resellers.order_number")}</>,
-        dataIndex: "order_number",
-        key: "order_number",
-        width: "12em",
-        inputType: "text",
-        readOnly: true,
-        align: "left",
-        disabled: true,
-        sortable: true,
-        render: (_: unknown, record) => {
-          return (
-            <>
-              {record.order_is_finalized ? (
-                <>
-                  <FinalizedIcon className="icon-check-success" />
-                  <span className="sr-only">
-                    {t("commissioning.finalized")}
-                  </span>
-                </>
-              ) : (
-                <span className="sr-only">
-                  {t("commissioning.not_finalized")}
-                </span>
-              )}
-              {record.order_number}
-            </>
-          );
-        },
-      },
+      documentColumns.orderDate,
+      documentColumns.orderNumber,
       {
         title: <>{t("resellers.reseller_name")}</>,
         dataIndex: "reseller_name",
@@ -270,50 +227,8 @@ export default function DeliveryNotes() {
         sortable: true,
         render: renderResellerName,
       },
-
-      {
-        title: <>{t("resellers.delivery_note_date")}</>,
-        dataIndex: "delivery_note_date",
-        key: "delivery_note_date",
-        readOnly: true,
-        inputType: "date",
-        width: "9em",
-        align: "center",
-        disabled: true,
-        sortable: true,
-
-        render: (_: unknown, record) => formatDate(record.delivery_note_date),
-      },
-      {
-        title: <>{t("resellers.delivery_note_number")}</>,
-        dataIndex: "delivery_note_number",
-        key: "delivery_note_number",
-        readOnly: true,
-        width: "12em",
-        align: "left",
-        inputType: "text",
-        disabled: true,
-        sortable: true,
-        render: (_: unknown, record) => {
-          return (
-            <>
-              {record.delivery_note_is_finalized ? (
-                <>
-                  <FinalizedIcon className="icon-check-success" />
-                  <span className="sr-only">
-                    {t("commissioning.finalized")}
-                  </span>
-                </>
-              ) : (
-                <span className="sr-only">
-                  {t("commissioning.not_finalized")}
-                </span>
-              )}
-              {record.delivery_note_number}
-            </>
-          );
-        },
-      },
+      documentColumns.deliveryNoteDate,
+      documentColumns.deliveryNoteNumber,
       {
         title: "",
         dataIndex: "actions",
@@ -422,40 +337,15 @@ export default function DeliveryNotes() {
           );
         },
       },
-      {
-        title: <>{t("resellers.sent_via_email")}</>,
-        dataIndex: "delivery_note_has_been_sent_to_reseller",
-        key: "delivery_note_has_been_sent_to_reseller",
-        inputType: "checkbox",
-        required: false,
-        align: "left",
-        disabled: true,
-        sortable: true,
-      },
-      ...(selectedReseller === "none"
-        ? ([
-            {
-              title: <>{t("resellers.resellers")}</>,
-              dataIndex: "reseller_name",
-              key: "reseller_name",
-              inputType: "text",
-              required: false,
-              align: "left",
-              disabled: true,
-              sortable: true,
-              render: renderResellerName,
-            },
-          ] satisfies EditableColumnConfig<DeliveryNoteOverviewRow>[])
-        : []),
+      documentColumns.deliveryNoteSentToReseller,
     ],
     [
       data.length,
-      formatDate,
+      documentColumns,
       handleFinalizeDeliveryNotesSuccess,
       handleOpenModal,
       handleSendDeliveryNoteToReseller,
       refetchOrders,
-      selectedReseller,
       sendingDeliveryNoteId,
       t,
     ],

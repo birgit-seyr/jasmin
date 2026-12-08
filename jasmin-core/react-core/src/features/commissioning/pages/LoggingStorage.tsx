@@ -1,3 +1,4 @@
+import OpenShareArticleButton from "@features/commissioning/components/OpenShareArticleButton";
 import { useAmountUnitSizeColumns } from "@features/commissioning/hooks";
 import {
   ShareArticleSelector,
@@ -53,6 +54,13 @@ const WORKFLOW_SOURCES = [
   { value: "WASH", label: "WASH", color: "purple" },
   { value: "PURCHASE", label: "PURCHASE", color: "cyan" },
 ];
+
+const renderArticle = (name: string, row: { share_article: string }) => (
+  <>
+    {name}
+    <OpenShareArticleButton shareArticleId={row.share_article} />
+  </>
+);
 
 export default function LoggingStorage() {
   // Storage Logging State
@@ -288,10 +296,11 @@ export default function LoggingStorage() {
       onFilter: (value, record) => record.type === value,
     },
     {
-      title: t("commissioning.share_article_name"),
+      title: t("commissioning.share_article"),
       dataIndex: "share_article_name",
       key: "share_article_name",
-      width: "12em",
+      width: "14em",
+      render: renderArticle,
     },
     {
       title: t("commissioning.amount"),
@@ -369,10 +378,11 @@ export default function LoggingStorage() {
       },
     },
     {
-      title: t("commissioning.share_article_name"),
+      title: t("commissioning.share_article"),
       dataIndex: "share_article_name",
       key: "share_article_name",
-      width: "12em",
+      width: "14em",
+      render: renderArticle,
     },
     {
       title: t("commissioning.amount"),

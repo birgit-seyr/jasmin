@@ -27,7 +27,7 @@ from .mixin import (
 
 if TYPE_CHECKING:
     from .resellers import OrderContent
-    from .shares import ShareContent
+    from .share_contents import ShareContent
 
 
 class Season(JasminModel, TimeBoundMixin):

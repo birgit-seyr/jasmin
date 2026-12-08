@@ -47,7 +47,7 @@ export default function ListBedTypes() {
         key: "name",
         inputType: "text",
         required: true,
-        width: "14em",
+        width: "16em",
         align: "left",
       },
       {

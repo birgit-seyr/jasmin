@@ -45,7 +45,7 @@ export default function ListVegetableAggregations() {
         key: "name",
         inputType: "text",
         required: true,
-        width: "20em",
+        width: "16em",
         align: "left",
       },
     ],

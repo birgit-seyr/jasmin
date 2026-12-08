@@ -1312,6 +1312,7 @@ class ShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
 
         queryset = queryset.annotate(
             delivery_day_number=F("delivery_day__day_number"),
+            share_type_id=F("share_type_variation__share_type"),
             share_type_name=F("share_type_variation__share_type__name"),
             share_type_variation_size=F("share_type_variation__size"),
             share_type_variation_target_weight=target_weight_in_row_week(

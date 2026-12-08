@@ -165,6 +165,26 @@ describe("ConfigurationGeneral by what the farm does", () => {
     expect(screen.getByText(FISCAL_YEAR)).toBeInTheDocument();
   });
 
+  it("explains the farm's email by its documents and the members' notices by default", () => {
+    render(<ConfigurationGeneral />);
+
+    expect(
+      screen.getByText("tenant.email_desc tenant.email_notices_desc"),
+    ).toBeInTheDocument();
+  });
+
+  it("explains the farm's email without reseller documents or members' notices where the farm has neither", () => {
+    stable.settings.sells_to_resellers = false;
+    stable.settings.uploads_weekly_share_amount = true;
+    render(<ConfigurationGeneral />);
+
+    expect(
+      screen.getByText(
+        "tenant.email_desc_without_documents tenant.email_notices_imported_desc",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("offers the start of the fiscal year without the economics module, as the dashboards and statistics count from it", () => {
     stable.settings["navigation.show_economics"] = false;
     render(<ConfigurationGeneral />);

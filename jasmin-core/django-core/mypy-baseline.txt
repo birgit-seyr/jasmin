@@ -2,7 +2,7 @@
 # Managed by scripts/mypy_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/mypy_baseline.py freeze
-# 278 finding(s).
+# 274 finding(s).
 
 apps/accounts/services/auth_service.py: Argument 1 to "update_last_login" has incompatible type "None"; expected "type[JasminUser]"  [arg-type]
 apps/commissioning/management/commands/seed_test_users.py: Argument 1 to "_seed_one" of "Command" has incompatible type "object"; expected "dict[str, Any]"  [arg-type]
@@ -57,9 +57,6 @@ apps/commissioning/models/resellers.py: Incompatible types in assignment (expres
 apps/commissioning/models/resellers.py: Need type annotation for "crate_delivery_note_contents"  [var-annotated]
 apps/commissioning/models/resellers.py: Need type annotation for "delivery_note_contents"  [var-annotated]
 apps/commissioning/models/shares.py: Argument 1 to "bulk_update" of "Manager" has incompatible type "list[Share]"; expected "Iterable[Self]"  [arg-type]
-apps/commissioning/models/shares.py: Item "None" of "Forecast | None" has no attribute "share_article_id"  [union-attr]
-apps/commissioning/models/shares.py: Item "None" of "Forecast | None" has no attribute "size"  [union-attr]
-apps/commissioning/models/shares.py: Item "None" of "Forecast | None" has no attribute "unit"  [union-attr]
 apps/commissioning/models/shares.py: Item "None" of "Subscription | None" has no attribute "share_type_variation_id"  [union-attr]
 apps/commissioning/serializers/basics_serializer.py: "Mapping[str, Any]" has no attribute "setdefault"  [attr-defined]
 apps/commissioning/serializers/basics_serializer.py: "Mapping[str, Any]" has no attribute "setdefault"  [attr-defined]
@@ -103,7 +100,6 @@ apps/commissioning/services/order_content_service.py: Argument "delivery_day" to
 apps/commissioning/services/order_content_service.py: Argument "packing_day" to "MovementSourceData" has incompatible type "int | None"; expected "int"  [arg-type]
 apps/commissioning/services/order_content_service.py: Incompatible type for "tax_rate" of "OrderContent" (got "Decimal | int | Any | None", expected "str | float | Decimal | Combinable")  [misc]
 apps/commissioning/services/order_content_service.py: Incompatible types in assignment (expression has type "Offer | None", variable has type "Offer")  [assignment]
-apps/commissioning/services/packing_list_service.py: Argument 1 to "dict" has incompatible type "QuerySet[ShareArticle, tuple[str, int | None]]"; expected "Iterable[tuple[str, int]]"  [arg-type]
 apps/commissioning/services/packing_list_service.py: Incompatible types in assignment (expression has type "QuerySet[ShareContent, TypedDict({'share_article__id': str, 'share_article__name': str, 'unit': Any, 'size': Any, 'amount': Decimal | None, 'share__share_type_variation__id': str, 'share__delivery_day_id': str, 'note': str | None, 'backup_share_article__id': str, 'backup_share_article__name': str, 'backup_unit': Any, 'backup_size': Any, 'backup_amount': Decimal | None, 'packing_station': int})]", variable has type "QuerySet[ShareContent, ShareContent]")  [assignment]
 apps/commissioning/services/packing_list_service.py: Value of type "ShareContent" is not indexable  [index]
 apps/commissioning/services/packing_list_service.py: Value of type "ShareContent" is not indexable  [index]

@@ -250,8 +250,6 @@ export function useForecastColumns({
 
       {
         ...noteColumn,
-        title: <>{t("commissioning.note_forecast")}</>,
-        inputType: "optional",
         ...(countPlots === 0 && { className: "column-group-start" }),
       },
     ] satisfies EditableColumnConfig<TableRecord>[];

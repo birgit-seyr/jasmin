@@ -162,6 +162,7 @@ vi.mock("@shared/tables", () => ({
     key: "admin_confirmed",
     dataIndex: "admin_confirmed",
   }),
+  userStatusColumn: () => ({ key: "user_status", dataIndex: "user_status" }),
 }));
 
 // ── Modals (generic + member-specific) — respect their visible/open prop ──────

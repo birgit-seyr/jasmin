@@ -7,6 +7,102 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+### Before or after deploying
+
+- A new migration adds two columns to the share contents and fills them for
+  the share planning finalized so far, with the articles' and delivery
+  stations' percentages of the day it runs (see below).
+
+### Behaviour changes
+
+- Finalizing the share planning now also fixes the extra percentages the
+  packing lists add: an article's on the commissioning list for packing, and
+  an article's and a delivery station's on the bulk packing list. Changing
+  one of them later no longer changes the lists of a finalized week;
+  unfinalizing lets them follow the article and the station again. Weeks
+  finalized before this release keep the percentages of the day it is
+  deployed.
+
+- Configuration › Users has an info icon beside each account status that
+  says what it means, such as an account that can't sign in until an
+  invitation is accepted. The user info now explains "Pending approval" as a
+  self-registration waiting for the office to approve the member.
+- The description of the farm's email under Configuration › General names only
+  what applies to the farm: the offers, delivery notes and invoices only where
+  it sells to resellers, and the members' notices only where it keeps its own
+  members rather than importing its weekly share amounts.
+- The reseller list no longer shows the "Offer as email" and "Delivery note as
+  email" boxes, which had no effect; the values already set are kept.
+- A member's cooperative shares no longer have the "Pay in monthly
+  installments" box: a tick there was never saved.
+- A member's page now shows their trial subscriptions too, marked "trial
+  subscription", with their deliveries.
+- The email templates under Configuration are listed in the order the emails
+  go out: for members from the registration through the waiting list and the
+  trial subscription to leaving, for resellers the offer, delivery note,
+  invoice and reminder. Before, they were sorted by internal name.
+- A waiting-list offer the member declined or let expire no longer shows as an
+  unapproved subscription under Subscriptions, nor as awaiting confirmation on
+  the member's page. The waiting list keeps it at the bottom, marked "Offer
+  declined" or "Offer expired", until the office deletes it.
+- For the office, the share weights under the boxes packing list have the
+  arrow after a share that opens its share type's sizes, and the pickup lists
+  the arrow after a member that opens the member's page. The crates list heads
+  its number column "Art. no." like the articles, and the default amounts call
+  their unit column "Unit". The tour lists' and the station fees' station
+  column is wider.
+- The delivery stations' "#" column takes only whole numbers and sorts them as
+  numbers, station 9 before station 10; a cleared number is saved as none
+  instead of being refused.
+- Under reseller payments, a cancelled invoice shows "Cancellation" and the
+  cancellation's number beside its own number, as under invoices, rather than
+  in the buttons column.
+- For the office, the share amounts split per delivery station have the arrow
+  after a station that opens it, as the jokers overview has.
+- Every table's note column has the same width, the one the documentation and
+  reseller lists already had: wider on the members, planning, packing and
+  forecast tables, narrower on the waste log. The crates list's note still
+  fills its row. The cultivation batches call it "Note" in English too.
+- Article numbers, PLUs and the "#" of delivery stations, offer groups and
+  product groups share one column: at the left, equally wide, and sortable,
+  whole numbers as numbers. The offer groups can now be sorted by number and
+  the market prices by PLU.
+- The variety column has one width on orders, offers, delivery notes,
+  invoices, PLUs and market prices, with its text at the left.
+- The reseller and supplier lists explain their active flag, as the other
+  lists do: an inactive reseller is left out of the reseller choice and can no
+  longer be linked to a customer login, an inactive supplier out of the
+  supplier choice.
+- The price columns of orders, delivery notes, invoices and purchases have
+  one width each, and a 0 % VAT rate shows as such instead of blank. A line's
+  net total is empty while the line has no amount, and 0.00 once it has one
+  but no price. The scale tax codes show their rates in the farm's number
+  format.
+- The delivery notes, invoices and reseller payments show their dates,
+  document numbers, net totals and sent flags alike, with the dates centered.
+  The invoices can now be sorted by net total, and their accounting flag is
+  called "sent to accounting", as on the payments page. The delivery notes of
+  all resellers no longer show the reseller a second time at the end of the
+  row.
+- For the office, more names have the arrow that opens their record: the
+  delivery station on a member's share deliveries, the article in both tables
+  of the stock log and on the reseller labels, and the share on the delivery
+  exceptions.
+- The crate columns of the offers, the harvest planning, the article list and
+  the sizes have one width, and so do the amount columns of an order, its
+  delivery note and its invoice, and the name column of every list.
+- A member's sent emails list their columns in the email log's order, and
+  the email log can be sorted by purpose too.
+- The login status on the members list shows once a new member is saved, as
+  on the resellers list.
+- The share article list is called "List articles for shares" in English
+  ("Liste Artikel für Anteile" in German) instead of "List vegetables/fruits",
+  and the article dialog and the article choice say "article" instead of
+  "vegetable/fruit" too.
+- The weekly email about overdue ops checklist items carries each item's
+  whole runbook instead of only its first line, and the CSP audit's runbook
+  runs `journalctl` with `sudo`, which reading the container logs needs.
+
 ## v2026.12.07.2
 
 ### Before or after deploying

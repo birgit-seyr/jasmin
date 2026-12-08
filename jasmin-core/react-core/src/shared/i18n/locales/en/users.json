@@ -39,8 +39,8 @@
   "status_no_user": "No user account",
 
   "status_active_description": "This person has an active user account and can sign in.",
-  "status_pending_approval_description": "This person has accepted the invitation but still needs admin approval.",
-  "status_pending_invitation_description": "An invitation email has been sent. Waiting for the recipient to accept it.",
+  "status_pending_approval_description": "This person registered themselves and can sign in once the office approves the member.",
+  "status_pending_invitation_description": "The account becomes active once an invitation is accepted and can't sign in until then.",
   "status_inactive_description": "This user account is deactivated and cannot sign in.",
   "status_no_user_description": "No user account is linked. You can send an invitation to create one.",
 

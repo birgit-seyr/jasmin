@@ -23,6 +23,7 @@ import type {
   SelectOption,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
+import { useNoteColumn } from "@hooks/columns/useNoteColumn";
 import { useNumberFormat } from "@hooks/useNumberFormat";
 
 type BatchRow = CultivationBatch & TableRecord;
@@ -61,6 +62,7 @@ export default function CultivationBatchList({
   const { t } = useTranslation();
   const { canEditCultivation } = useRoles();
   const { format } = useNumberFormat();
+  const { noteColumn } = useNoteColumn();
   const [year, setYear] = useState<number>(new Date().getFullYear());
 
   const permissions = useMemo(
@@ -222,15 +224,7 @@ export default function CultivationBatchList({
         required: false,
         width: "6em",
       },
-      {
-        title: <>{t("cultivation.note")}</>,
-        dataIndex: "note",
-        key: "note",
-        inputType: "text",
-        required: false,
-        width: "12em",
-        align: "left",
-      },
+      noteColumn,
     ],
     [
       t,
@@ -239,6 +233,7 @@ export default function CultivationBatchList({
       bedTypeOptions,
       bedTypeNameById,
       format,
+      noteColumn,
     ],
   );
 

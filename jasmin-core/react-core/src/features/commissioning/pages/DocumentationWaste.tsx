@@ -160,10 +160,7 @@ export default function DocumentationWaste() {
         disabled: (record: TableRecord) => record.key !== -1,
       },
       ...amountUnitSizeColumns,
-      {
-        ...noteColumn,
-        width: "35em",
-      },
+      noteColumn,
     ],
     [shareArticleColumn, amountUnitSizeColumns, noteColumn],
   );

@@ -85,10 +85,9 @@ from .resellers import (
     OrganicCertificate,
     Reseller,
 )
+from .share_contents import DefaultShareContent, ShareContent
 from .shares import (
-    DefaultShareContent,
     Share,
-    ShareContent,
     ShareDelivery,
     ShareType,
     ShareTypeVariation,

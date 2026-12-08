@@ -178,7 +178,7 @@ export default function AdditionalTheoreticalSummaryList(
   const { getVegetableSizeLabel } = useVegetableSizeOptions();
   const { format, separators } = useNumberFormat();
   const { tenantName, logoUrl } = useTenant();
-  const { noteColumn } = useNoteColumn();
+  const { noteColumn } = useNoteColumn({ disabled: isMobile || isGardenerView });
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     showAmount: false,
     overrides: {
@@ -365,10 +365,7 @@ export default function AdditionalTheoreticalSummaryList(
         disabled: true,
         readOnly: true,
       },
-      {
-        ...noteColumn,
-        disabled: isMobile || isGardenerView,
-      },
+      noteColumn,
     ],
     [
       shareArticleColumn,

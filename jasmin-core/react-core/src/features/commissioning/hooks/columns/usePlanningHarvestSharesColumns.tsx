@@ -363,17 +363,7 @@ export function usePlanningHarvestSharesColumns(
           );
         },
       },
-      {
-        ...noteColumn,
-        title: (
-          <>
-            {t("commissioning.note")}{" "}
-            <ToolTipIcon
-              title={t("commissioning.harvest_share_planning_note")}
-            />
-          </>
-        ),
-      },
+      noteColumn,
     ];
 
     return [...baseColumns, ...deliveryDayColumns, ...endColumns];

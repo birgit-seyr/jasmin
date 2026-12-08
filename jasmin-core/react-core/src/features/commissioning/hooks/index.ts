@@ -51,6 +51,9 @@ export { useStorages } from './useStorages';
 // columns
 export { useAmountUnitSizeColumns } from './columns/useAmountUnitSizeColumns';
 export { useBoxCombinationColumns } from './columns/useBoxCombinationColumns';
+export { useBoxMatrixLabelColumn } from './columns/useBoxMatrixLabelColumn';
+export { useExpectedActualColumns } from './columns/useExpectedActualColumns';
+export type { BoxMatrixRow } from './columns/useBoxMatrixLabelColumn';
 export {
   usePackingBaseColumns,
   withBackupSubline,
@@ -60,16 +63,19 @@ export { useDeliveryDayColumns } from './columns/useDeliveryDayColumns';
 export { useFinalColumn } from './columns/useFinalColumn';
 export { useForecastColumns } from './columns/useForecastColumns';
 export { useHarvestingListColumns } from './columns/useHarvestingListColumns';
-export { useIsActiveColumn } from './columns/useIsActiveColumn';
+export { useLinePriceColumns } from './columns/useLinePriceColumns';
 export { useMarketPricesColumns } from './columns/useMarketPricesColumns';
+export { useNumberColumn } from './columns/useNumberColumn';
 export { useOffersColumns } from './columns/useOffersColumns';
 export { useOrganicStatusColumn } from './columns/useOrganicStatusColumn';
 export { useOrderColumns } from './columns/useOrderColumns';
 export { usePlanningHarvestSharesColumns } from './columns/usePlanningHarvestSharesColumns';
+export { useResellerDocumentColumns } from './columns/useResellerDocumentColumns';
 export { useSellerColumn } from './columns/useSellerColumn';
 export { useShareArticleColumn } from './columns/useShareArticleColumn';
 export { useShareArticleListColumns } from './columns/useShareArticleListColumns';
 export { useShareArticlePriceColumn } from './columns/useShareArticlePriceColumn';
+export { useVarietyColumn } from './columns/useVarietyColumn';
 export {
   useShareTypeVariationColumns,
   variationColumnKey,

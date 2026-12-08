@@ -13,6 +13,7 @@ import type {
 } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
 import { ExportCsvShareWeights } from "@features/commissioning/modals";
+import OpenShareTypeVariationsButton from "./OpenShareTypeVariationsButton";
 import {
   EditableTable,
   gatedByPermissionOnlyEdit,
@@ -123,8 +124,16 @@ export default function ShareWeightsSection({
           const sizeLabel = getShareTypeVariationSizeLabel(
             record.share_type_variation_size ?? "",
           );
-          // lint-allow: no-raw-decimal — both args are display strings, not numbers.
-          return `${typeName} ${sizeLabel}`.trim();
+          return (
+            <>
+              {/* lint-allow: no-raw-decimal -- both are display strings, not numbers */}
+              {`${typeName} ${sizeLabel}`.trim()}
+              <OpenShareTypeVariationsButton
+                shareTypeId={record.share_type_id}
+                shareTypeName={typeName}
+              />
+            </>
+          );
         },
       },
       {

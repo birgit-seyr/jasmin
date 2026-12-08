@@ -99,7 +99,10 @@ from ..services.onboarding_policy import (
 )
 from ..services.renewal import term_predecessor
 from ..services.subscription_rejection import reject_subscription
-from ..services.waiting_list_offer_service import offer_price_fits_column
+from ..services.waiting_list_offer_service import (
+    filter_declined_or_expired_offers,
+    offer_price_fits_column,
+)
 from ..utils.query_params import validate_query_params
 from ..utils.validation_utils import parse_body_date, parse_bulk_ids
 from .badge_viewsets import pending_admin_confirmation_q
@@ -853,6 +856,7 @@ def _build_subscription_queryset(
                 "share_option",
                 "active_at_date",
                 "on_waiting_list",
+                "waiting_list_offer_declined_or_expired",
             ],
         )
         if filtered
@@ -948,6 +952,9 @@ def _build_subscription_queryset(
         queryset = queryset.filter(is_trial=is_trial)
     if on_waiting_list is not None:
         queryset = queryset.filter(on_waiting_list=on_waiting_list)
+    queryset = filter_declined_or_expired_offers(
+        queryset, filters.get("waiting_list_offer_declined_or_expired")
+    )
 
     return scope_to_member(queryset, request, path="member")
 
@@ -1028,6 +1035,7 @@ class SubscriptionViewSet(
                 required=False,
                 description="Filter by waiting list status",
             ),
+            catalogue_param("waiting_list_offer_declined_or_expired", required=False),
         ],
         # Stock DRF list — returns the annotated ``_build_subscription_queryset``
         # rows serialized as ``SubscriptionSerializer``. Pagination is opt-in via

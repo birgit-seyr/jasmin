@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import datetime
+import importlib
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
 import time_machine
+from django.apps import apps as django_apps
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -471,6 +473,37 @@ class TestBulkFinalizeShareContentView:
         assert resp.data["finalized_count"] >= 1
         assert "finalization_status" in resp.data
 
+    @pytest.mark.parametrize(
+        ("article_bulk", "station_bulk", "frozen_bulk"),
+        [(20, 10, 30), (None, None, 0)],
+    )
+    def test_freezes_the_packing_buffers_the_row_gets(
+        self, api_client, tenant, article_bulk, station_bulk, frozen_bulk
+    ):
+        """The row keeps its article's commissioning-list buffer, and its
+        article's and station's bulk buffers together."""
+        sc = ShareContentFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=15,
+                share_type_variation=ShareTypeVariationFactory(),
+            ),
+            share_article=ShareArticleFactory(
+                percentage_added_to_commissioning_list_packing=8,
+                percentage_added_to_bulk_packing_list=article_bulk,
+            ),
+            delivery_station__percentage_added_to_bulk_packing_list=station_bulk,
+        )
+
+        resp = api_client.post(
+            URL_FINALIZE_SC, {"ids": [self._make_composite_id(sc)]}, format="json"
+        )
+
+        assert resp.status_code == status.HTTP_200_OK
+        sc.refresh_from_db()
+        assert sc.percentage_added_to_commissioning_list_packing == 8
+        assert sc.percentage_added_to_bulk_packing_list == frozen_bulk
+
     def test_empty_ids_returns_400(self, api_client, tenant):
         resp = api_client.post(URL_FINALIZE_SC, {"ids": []}, format="json")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
@@ -611,6 +644,29 @@ class TestBulkUnfinalizeShareContentView:
         assert resp.status_code == status.HTTP_200_OK
         assert "finalization_status" in resp.data
 
+    def test_lets_the_packing_buffers_follow_the_article_again(
+        self, api_client, tenant
+    ):
+        sc = ShareContentFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=15,
+                share_type_variation=ShareTypeVariationFactory(),
+            ),
+            share_article=ShareArticleFactory(percentage_added_to_bulk_packing_list=20),
+        )
+        sc.finalize()
+
+        resp = api_client.post(
+            URL_UNFINALIZE_SC, {"ids": [self._make_composite_id(sc)]}, format="json"
+        )
+
+        assert resp.status_code == status.HTTP_200_OK
+        sc.refresh_from_db()
+        assert sc.is_finalized is False
+        assert sc.percentage_added_to_commissioning_list_packing is None
+        assert sc.percentage_added_to_bulk_packing_list is None
+
     def test_empty_ids_returns_400(self, api_client, tenant):
         resp = api_client.post(URL_UNFINALIZE_SC, {"ids": []}, format="json")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
@@ -649,6 +705,54 @@ class TestBulkUnfinalizeShareContentView:
         assert len(resp.data["errors"]) == 1
         sc.refresh_from_db()
         assert sc.is_finalized is False
+
+
+@pytest.mark.django_db
+class TestFreezeBuffersOfFinalizedRowsMigration:
+    def test_freezes_todays_buffers_on_the_finalized_rows_only(self, tenant):
+        migration = importlib.import_module(
+            "apps.commissioning.migrations.0048_sharecontent_packing_buffers"
+        )
+        share = ShareFactory(
+            year=2026,
+            delivery_week=15,
+            share_type_variation=ShareTypeVariationFactory(),
+        )
+        article = ShareArticleFactory(
+            percentage_added_to_commissioning_list_packing=8,
+            percentage_added_to_bulk_packing_list=20,
+        )
+        finalized = ShareContentFactory(
+            share=share,
+            share_article=article,
+            delivery_station__percentage_added_to_bulk_packing_list=10,
+        )
+        without_bulk_buffer = ShareContentFactory(
+            share=share,
+            share_article=ShareArticleFactory(
+                percentage_added_to_commissioning_list_packing=0,
+                percentage_added_to_bulk_packing_list=None,
+            ),
+        )
+        still_open = ShareContentFactory(share=share, share_article=article)
+        ShareContent.objects.filter(
+            pk__in=[finalized.pk, without_bulk_buffer.pk]
+        ).update(is_finalized=True)
+
+        migration.freeze_buffers_of_finalized_rows(django_apps, None)
+
+        buffers = {
+            row.pk: (
+                row.percentage_added_to_commissioning_list_packing,
+                row.percentage_added_to_bulk_packing_list,
+            )
+            for row in ShareContent.objects.filter(share=share)
+        }
+        assert buffers == {
+            finalized.pk: (8, 30),
+            without_bulk_buffer.pk: (0, 0),
+            still_open.pk: (None, None),
+        }
 
 
 # ---------------------------------------------------------------------------

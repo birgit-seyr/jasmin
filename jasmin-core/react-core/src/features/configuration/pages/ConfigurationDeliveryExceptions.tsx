@@ -30,6 +30,7 @@ import {
 } from "@hooks/index";
 import { useActiveStatusColumn } from "@hooks/columns/useActiveStatusColumn";
 import { useTimeBoundColumns } from "@hooks/columns/useTimeBoundColumns";
+import OpenShareTypeVariationsButton from "@features/commissioning/components/OpenShareTypeVariationsButton";
 import { useShareTypeVariations } from "@features/commissioning/hooks";
 import { isoWeekRangeLabel } from "@shared/utils";
 
@@ -87,6 +88,13 @@ export default function ConfigurationDeliveryExceptions() {
         value: String(variation.value),
         label: `${variation.share_type_name ?? ""} – ${variation.size}`,
       })),
+    [shareTypeVariations],
+  );
+  const variationById = useMemo(
+    () =>
+      new Map(
+        shareTypeVariations.map((variation) => [variation.value, variation]),
+      ),
     [shareTypeVariations],
   );
 
@@ -155,7 +163,20 @@ export default function ConfigurationDeliveryExceptions() {
           displayField: "share_type_variation_string",
         },
         sortable: true,
-        render: (value: unknown) => variationLabel(value as string),
+        render: (value: unknown, record: TableRecord) => {
+          const variation = variationById.get(
+            record.share_type_variation as string,
+          );
+          return (
+            <>
+              {variationLabel(value as string)}
+              <OpenShareTypeVariationsButton
+                shareTypeId={variation?.share_type}
+                shareTypeName={variation?.share_type_name ?? ""}
+              />
+            </>
+          );
+        },
       },
 
       noteColumn,
@@ -166,6 +187,7 @@ export default function ConfigurationDeliveryExceptions() {
       validFromColumn,
       validUntilColumn,
       variationOptions,
+      variationById,
       noteColumn,
       variationLabel,
     ],

@@ -117,8 +117,15 @@ const MemberDetail = () => {
     [toggleOptin],
   );
 
+  // A waiting-list offer the member declined or let expire leaves a draft
+  // behind that is no longer on its way; the office deletes it on the waiting
+  // list.
+  const subscriptionListParams = useMemo(
+    () => ({ member: id, waiting_list_offer_declined_or_expired: false }),
+    [id],
+  );
   const { data: subscriptionsData } = useCommissioningAbosList(
-    { member: id, is_trial: false },
+    subscriptionListParams,
     { query: { enabled: !!id } },
   );
   const subscriptions = useMemo(
@@ -404,10 +411,7 @@ const MemberDetail = () => {
           setNewSubscriptionModalVisible(false);
           setSubscribeSuccessOpen(true);
           queryClient.invalidateQueries({
-            queryKey: getCommissioningAbosListQueryKey({
-              member: id,
-              is_trial: false,
-            }),
+            queryKey: getCommissioningAbosListQueryKey(subscriptionListParams),
           });
           queryClient.invalidateQueries({
             queryKey: getCommissioningShareDeliveryListQueryKey({

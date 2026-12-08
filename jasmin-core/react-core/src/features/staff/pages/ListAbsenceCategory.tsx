@@ -18,7 +18,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { useIsActiveColumn } from "@features/commissioning/hooks";
+import { useIsActiveColumn } from "@hooks/index";
 
 type AbsenceCategoryRow = AbsenceCategory & TableRecord;
 
@@ -61,7 +61,7 @@ export default function ListAbsenceCategory() {
         key: "name",
         inputType: "text",
         required: true,
-        width: "18em",
+        width: "16em",
         align: "left",
         render: (value, record) =>
           record.is_default

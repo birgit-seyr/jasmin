@@ -6,9 +6,11 @@ import type {
 } from "@shared/tables/BasicEditableTable/types";
 import ToolTipIcon from "@shared/ui/ToolTipIcon";
 import { useCurrency } from "@hooks/configuration/useCurrency";
+import { useIsActiveColumn } from "@hooks/columns/useIsActiveColumn";
 import { useUnitOptions } from "@hooks/useUnitOptions";
 import type { MarketArticleOption } from "../useMarketArticles";
-import { useIsActiveColumn } from "./useIsActiveColumn";
+import { useNumberColumn } from "./useNumberColumn";
+import { useVarietyColumn } from "./useVarietyColumn";
 
 /**
  * Columns of the weekly market price list. The PLU's own fields come with
@@ -29,19 +31,17 @@ export const useMarketPricesColumns = ({
     [t],
   );
   const isActiveColumn = useIsActiveColumn(isActiveOptions);
+  const numberColumn = useNumberColumn({
+    title: t("commissioning.plu_number"),
+    dataIndex: "plu_number",
+    readOnly: true,
+  });
+  const varietyColumn = useVarietyColumn({ readOnly: true });
 
   return useMemo<EditableColumnConfig<TableRecord>[]>(
     () => [
       isActiveColumn,
-      {
-        title: <>{t("commissioning.plu_number")}</>,
-        dataIndex: "plu_number",
-        key: "plu_number",
-        readOnly: true,
-        width: "5em",
-        align: "right",
-        sortable: true,
-      },
+      numberColumn,
       {
         title: <>{t("commissioning.market_label")}</>,
         dataIndex: "name",
@@ -55,14 +55,7 @@ export const useMarketPricesColumns = ({
         disabled: (record: TableRecord) => record.key !== -1,
         sortable: true,
       },
-      {
-        title: <>{t("commissioning.sort")}</>,
-        dataIndex: "sort",
-        key: "sort",
-        readOnly: true,
-        width: "9em",
-        align: "left",
-      },
+      varietyColumn,
       {
         title: <>{t("commissioning.origin")}</>,
         dataIndex: "origin",
@@ -123,6 +116,8 @@ export const useMarketPricesColumns = ({
     ],
     [
       isActiveColumn,
+      numberColumn,
+      varietyColumn,
       t,
       marketArticles,
       getUnitLabel,

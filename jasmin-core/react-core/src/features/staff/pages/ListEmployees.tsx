@@ -11,7 +11,7 @@ import {
 } from "@shared/api/generated/staff/staff";
 import type { Employee } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
-import { useTenant } from "@hooks/index";
+import { useIsActiveColumn, useTenant } from "@hooks/index";
 import {
   CrudListPage,
   type CrudResource,
@@ -23,7 +23,6 @@ import type {
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
 import { notify } from "@shared/utils";
-import { useIsActiveColumn } from "@features/commissioning/hooks";
 import HrSystemSyncButton from "@features/staff/components/HrSystemSyncButton";
 import { useHrSystemSyncRefusal } from "@features/staff/hooks/useHrSystemSyncRefusal";
 

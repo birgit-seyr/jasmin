@@ -200,7 +200,7 @@ function crateColumn(
     inputType: "select",
     options: crates,
     required: false,
-    width: "10em",
+    width: "9em",
     foreignKey: {
       valueField: "used_crate",
       displayField: "used_crate_name",

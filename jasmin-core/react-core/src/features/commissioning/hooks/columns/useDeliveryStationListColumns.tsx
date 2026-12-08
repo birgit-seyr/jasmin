@@ -6,9 +6,9 @@ import type {
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
 import { ToolTipIcon } from "@shared/ui";
-import { useContactColumns, useTenant } from "@hooks/index";
+import { useContactColumns, useIsActiveColumn, useTenant } from "@hooks/index";
 import { isFieldDisabled } from "@shared/utils";
-import { useIsActiveColumn } from "./useIsActiveColumn";
+import { useNumberColumn } from "./useNumberColumn";
 
 export type DeliveryStationRow = DeliveryStation & TableRecord;
 
@@ -29,6 +29,7 @@ export function useDeliveryStationListColumns(
     [t],
   );
   const isActiveColumn = useIsActiveColumn(isActiveOptions);
+  const numberColumn = useNumberColumn({ title: "#" });
   // A station can be a reseller only on a farm that sells to resellers.
   const sellsToResellers = getSetting("sells_to_resellers", true) !== false;
 
@@ -66,16 +67,7 @@ export function useDeliveryStationListColumns(
             },
           ] satisfies EditableColumnConfig<DeliveryStationRow>[])
         : []),
-      {
-        title: "#",
-        dataIndex: "number",
-        key: "number",
-        inputType: "text",
-        required: false,
-        width: "6em",
-        align: "left",
-        sortable: true,
-      },
+      numberColumn,
       {
         title: <>{t("delivery_stations.short_name")}</>,
         dataIndex: "short_name",
@@ -83,7 +75,7 @@ export function useDeliveryStationListColumns(
         inputType: "text",
         required: true,
         width: "9em",
-        align: "center",
+        align: "left",
         sortable: true,
         disabled: isFieldDisabled,
       },
@@ -97,6 +89,13 @@ export function useDeliveryStationListColumns(
       contactColumns.email,
       contactColumns.phone,
     ],
-    [t, isActiveColumn, contactColumns, sellsToResellers, actionColumns],
+    [
+      t,
+      isActiveColumn,
+      numberColumn,
+      contactColumns,
+      sellsToResellers,
+      actionColumns,
+    ],
   );
 }

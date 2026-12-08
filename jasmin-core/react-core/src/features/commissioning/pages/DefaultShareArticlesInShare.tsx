@@ -65,7 +65,7 @@ export default function DefaultShareArticlesInShare() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { isOffice } = useRoles();
-  const { unitOptions } = useUnitOptions();
+  const { unitOptions, getUnitLabel } = useUnitOptions();
 
   // --- Shared column hooks ------------------------------------------------
 
@@ -230,7 +230,7 @@ export default function DefaultShareArticlesInShare() {
 
   const columns = useMemo<EditableColumnConfig<TableRecord>[]>(() => {
     const unitColumn: EditableColumnConfig<TableRecord> = {
-      title: <>{t("commissioning.default_movement_unit")}</>,
+      title: <>{t("commissioning.unit")}</>,
       dataIndex: "default_movement_unit",
       key: "default_movement_unit",
       inputType: "select",
@@ -241,12 +241,7 @@ export default function DefaultShareArticlesInShare() {
       options: unitOptions,
       readOnly: true,
       disabled: true,
-      render: (value) => {
-        const opt = unitOptions.find(
-          (o: { value: string; label: string }) => o.value === value,
-        );
-        return opt ? opt.label : (value as string);
-      },
+      render: (value) => getUnitLabel(value as string),
     };
 
     return [
@@ -254,7 +249,7 @@ export default function DefaultShareArticlesInShare() {
       unitColumn,
       ...variationColumns,
     ];
-  }, [shareArticleColumn, variationColumns, unitOptions, t]);
+  }, [shareArticleColumn, variationColumns, unitOptions, getUnitLabel, t]);
 
   return (
     <div>

@@ -805,6 +805,39 @@ class TestGetShareContentAsFrontendData:
         "apps.commissioning.services.share_content_frontend.StockService.get_theoretical_current_stock",
         return_value={},
     )
+    def test_a_finalized_row_keeps_the_packing_buffer_it_was_finalized_with(
+        self, _mock_stock, tenant
+    ):
+        share = ShareFactory(
+            year=2026,
+            delivery_week=15,
+            share_type_variation=ShareTypeVariationFactory(),
+        )
+        finalized_article, open_article = (
+            ShareArticleFactory(percentage_added_to_commissioning_list_packing=5)
+            for _ in range(2)
+        )
+        finalized = ShareContentFactory(share=share, share_article=finalized_article)
+        ShareContentFactory(share=share, share_article=open_article)
+        finalized.finalize()
+        ShareArticle.objects.filter(
+            pk__in=[finalized_article.pk, open_article.pk]
+        ).update(percentage_added_to_commissioning_list_packing=10)
+
+        rows = ShareContentService().get_share_content_as_frontend_data(
+            ShareContent.objects.filter(share=share)
+        )
+
+        buffers = {
+            row["share_article"]: row["percentage_added_to_commissioning_list_packing"]
+            for row in rows
+        }
+        assert buffers == {finalized_article.pk: 5, open_article.pk: 10}
+
+    @patch(
+        "apps.commissioning.services.share_content_frontend.StockService.get_theoretical_current_stock",
+        return_value={},
+    )
     def test_empty_for_no_data(self, _mock_stock, tenant):
         svc = ShareContentService()
         result = svc.get_share_content_as_frontend_data([])

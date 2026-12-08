@@ -107,7 +107,7 @@ export default function PackingListBulk() {
   const deliveryDayLabel = useDeliveryDayLabel();
   const { getUnitLabel } = useUnitOptions();
   const { getVegetableSizeLabel } = useVegetableSizeOptions();
-  const { noteColumn } = useNoteColumn();
+  const { noteColumn } = useNoteColumn({ disabled: true });
   const { getSetting, tenantName, logoUrl } = useTenant();
   const showSize = Boolean(getSetting("show_size_column"));
 
@@ -277,11 +277,7 @@ export default function PackingListBulk() {
     };
 
     const endColumns: EditableColumnConfig<TableRecord>[] = [
-      {
-        ...noteColumn,
-        inputType: "optional",
-        disabled: true,
-      },
+      noteColumn,
     ];
 
     return [...baseColumns, totalAmountColumn, ...endColumns];

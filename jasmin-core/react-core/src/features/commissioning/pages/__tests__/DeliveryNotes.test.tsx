@@ -73,6 +73,9 @@ vi.mock("@hooks/index", async () => {
     useDateFormat: () => ({
       formatDate: (iso?: string | null) => iso ?? "",
     }),
+    useCurrency: () => ({
+      formatCurrency: (amount: number) => `${amount.toFixed(2)} €`,
+    }),
     useTableRowSelection,
     useYearWeekState,
   };

@@ -18,7 +18,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { useIsActiveColumn } from "@features/commissioning/hooks";
+import { useIsActiveColumn } from "@hooks/index";
 
 type PlotRow = Plot & TableRecord;
 

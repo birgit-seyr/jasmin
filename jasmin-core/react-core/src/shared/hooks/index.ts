@@ -1,6 +1,7 @@
 export { useActiveShareOptions } from './useActiveShareOptions';
 export { useActiveStatusColumn } from './columns/useActiveStatusColumn';
 export { useAllShareTypeVariations } from './useAllShareTypeVariations';
+export { useIsActiveColumn } from './columns/useIsActiveColumn';
 export { useNoteColumn } from './columns/useNoteColumn';
 export { useContactColumns } from './columns/useContactColumns';
 export { useTimeBoundColumns } from './columns/useTimeBoundColumns';

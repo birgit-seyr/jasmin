@@ -18,7 +18,7 @@ import type {
   CommissioningOrdersOverviewListParams,
 } from "@shared/api/generated/models";
 import BulkSendDocumentsButton from "@features/commissioning/components/BulkSendDocumentsButton";
-import InvoiceNumberCell from "@features/commissioning/components/InvoiceNumberCell";
+import { useResellerDocumentColumns } from "@features/commissioning/hooks/columns/useResellerDocumentColumns";
 import { InvoiceModal } from "@features/commissioning/modals";
 import StornoInvoiceModal from "@features/commissioning/modals/StornoInvoiceModal";
 // ``InvoicePDFButtons`` is light (no @react-pdf import) — safe to
@@ -31,10 +31,7 @@ import StornoInvoiceModal from "@features/commissioning/modals/StornoInvoiceModa
 import { InvoicePDFButtons } from "@features/commissioning/pdfs";
 import { generateAndUploadInvoicePDF } from "@features/commissioning/pdfs/forResellers/generateInvoicePDF";
 import { uploadPdfsWarningOnFailure } from "@features/commissioning/pdfs/forResellers/uploadPdfsWarningOnFailure";
-import DeliveryNotePDFButtons from "@features/commissioning/pdfs/forResellers/DeliveryNotePDFButtons";
 import {
-  DownloadIcon,
-  FinalizedIcon,
   GroupByMonthIcon,
   GroupByWeekIcon,
   TableViewIcon,
@@ -116,7 +113,10 @@ export default function Invoices() {
     mutation: { meta: { silent: true } },
   });
 
-  const { formatDate, monthFormat } = useDateFormat();
+  const { monthFormat } = useDateFormat();
+  const documentColumns = useResellerDocumentColumns({
+    withDeliveryNoteDownload: true,
+  });
 
   const listParams = useMemo<CommissioningOrdersOverviewListParams>(
     () => ({
@@ -358,136 +358,22 @@ export default function Invoices() {
 
   const normalColumns = useMemo<EditableColumnConfig<InvoiceOverviewRow>[]>(
     () => [
+      documentColumns.deliveryNoteDate,
+      documentColumns.deliveryNoteNumber,
+      documentColumns.orderDate,
+      documentColumns.orderNumber,
+      documentColumns.invoiceDate,
       {
-        title: t("resellers.delivery_note_date"),
-        dataIndex: "delivery_note_date",
-        key: "delivery_note_date",
-        width: "8em",
-        inputType: "date",
-
-        sortable: true,
-
-        render: (_: unknown, record) => formatDate(record.delivery_note_date),
-      },
-      {
-        title: t("resellers.delivery_note_number"),
-        dataIndex: "delivery_note_number",
-        key: "delivery_note_number",
-        width: "12em",
-        inputType: "text",
-
-        sortable: true,
-
-        render: (_: unknown, record) => (
-          <span className="dn-number-cell">
-            {record.delivery_note_is_finalized ? (
-              <>
-                <FinalizedIcon className="icon-check-success" />
-                <span className="sr-only">{t("commissioning.finalized")}</span>
-              </>
-            ) : (
-              <span className="sr-only">
-                {t("commissioning.not_finalized")}
-              </span>
-            )}
-            {record.delivery_note_number}
-            {record.delivery_note_id && (
-              <DeliveryNotePDFButtons
-                deliveryNoteId={record.delivery_note_id}
-                buttonSize="small"
-                buttonType="text"
-                buttonText=""
-                ariaLabel={t("commissioning.download_delivery_note_n", {
-                  number: record.delivery_note_number,
-                })}
-                icon={<DownloadIcon />}
-                className="dn-number-download"
-              />
-            )}
-          </span>
-        ),
-      },
-      {
-        title: <>{t("commissioning.order_date_short")}</>,
-        dataIndex: "order_date",
-        key: "order_date",
-        required: true,
-        width: "8em",
-        align: "left",
-        inputType: "date",
-
-        disabled: true,
-        sortable: true,
-
-        render: (_: unknown, record) => formatDate(record.order_date),
-      },
-      {
-        title: <>{t("resellers.order_number")}</>,
-        dataIndex: "order_number",
-        key: "order_number",
-        required: true,
-        width: "12em",
-        align: "left",
-        inputType: "text",
-
-        disabled: true,
-        sortable: true,
-
-        render: (_: unknown, record) => (
-          <>
-            {record.order_is_finalized ? (
-              <>
-                <FinalizedIcon className="icon-check-success" />
-                <span className="sr-only">{t("commissioning.finalized")}</span>
-              </>
-            ) : (
-              <span className="sr-only">
-                {t("commissioning.not_finalized")}
-              </span>
-            )}
-            {record.order_number}
-          </>
-        ),
-      },
-      {
-        title: <>{t("commissioning.invoice_date_short")}</>,
-        dataIndex: "invoice_date",
-        key: "invoice_date",
-        required: true,
-        width: "8em",
-        align: "left",
-        inputType: "date",
-
-        disabled: true,
-        sortable: true,
-        render: (_: unknown, record) => formatDate(record.invoice_date),
-      },
-      {
+        ...documentColumns.sumNetto,
+        // Only this page groups by week and month, which the hint explains.
         title: (
           <>
             {t("commissioning.invoice_total_amount_netto")}
             <ToolTipIcon title={t("tooltip.invoice_total_amount_netto")} />
           </>
         ),
-        dataIndex: "sum_netto",
-        key: "sum_netto",
-        width: "8em",
-        align: "right",
-        sortable: true,
-        render: (_: unknown, record) =>
-          formatCurrency(parseFloat(record.sum_netto || "0")),
       },
-      {
-        title: t("commissioning.invoice_number"),
-        dataIndex: "invoice_number",
-        key: "invoice_number",
-        width: "12em",
-        inputType: "text",
-
-        sortable: true,
-        render: (_: unknown, record) => <InvoiceNumberCell row={record} />,
-      },
-
+      documentColumns.invoiceNumber,
       {
         title: "",
         dataIndex: "actions",
@@ -584,32 +470,12 @@ export default function Invoices() {
           </div>
         ),
       },
-      {
-        title: (
-          <>
-            {t("resellers.sent_via_email")}{" "}
-            <ToolTipIcon title={t("tooltip.sent_via_email")} />
-          </>
-        ),
-        dataIndex: "invoice_has_been_sent_to_reseller",
-        inputType: "checkbox",
-        key: "invoice_has_been_sent_to_reseller",
-        disabled: true,
-        sortable: true,
-      },
-      {
-        title: <>{t("resellers.has_been_sent_to_accounting_at")}</>,
-        dataIndex: "invoice_has_been_sent_to_accounting",
-        key: "invoice_has_been_sent_to_accounting",
-        inputType: "checkbox",
-        disabled: true,
-        sortable: true,
-      },
+      documentColumns.invoiceSentToReseller,
+      documentColumns.invoiceSentToAccounting,
     ],
     [
       t,
-      formatCurrency,
-      formatDate,
+      documentColumns,
       handleOpenModal,
       handleOpenStornoModal,
       handleFinalizeInvoicesSuccess,

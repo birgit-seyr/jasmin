@@ -5,6 +5,7 @@ import type {
 } from "@shared/tables/BasicEditableTable/types";
 import {
   useActiveShareOptions,
+  useIsActiveColumn,
   useNumberFormat,
   useTenant,
   useTenantLanguageT,
@@ -14,7 +15,6 @@ import { syncPurchasedName } from "@shared/utils";
 import { useCrates } from "../useCrates";
 import { usePackingStationCount } from "../usePackingStationCount";
 import { useShareOptions } from "../useShareOptions";
-import { useIsActiveColumn } from "./useIsActiveColumn";
 import { useShareArticleListColumns } from "./useShareArticleListColumns";
 
 // Pure row predicates — a row is harvest-only or purchase-only based on
@@ -45,7 +45,7 @@ export function useShareArticleEditing({
   const tenantT = useTenantLanguageT();
   const { getSetting } = useTenant();
   const { format } = useNumberFormat();
-  const { unitOptions } = useUnitOptions();
+  const { unitOptions, getUnitLabel } = useUnitOptions();
   const { crates } = useCrates();
   const { shareOptions } = useShareOptions();
   const { activeShareOptions } = useActiveShareOptions();
@@ -127,6 +127,7 @@ export function useShareArticleEditing({
     isActiveColumn,
     priceModalColumn,
     unitOptions,
+    getUnitLabel,
     crates,
     visibleShareOptions,
     activeFilter,

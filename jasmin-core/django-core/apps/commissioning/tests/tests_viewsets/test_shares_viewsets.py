@@ -681,6 +681,20 @@ class TestShareViewSet:
         resp = api_client.get(self.URL)
         assert len(resp.data) >= 1
 
+    def test_a_share_names_its_share_type(self, api_client, tenant):
+        share = ShareFactory()
+
+        resp = api_client.get(
+            self.URL, {"share_type_variation": share.share_type_variation_id}
+        )
+
+        [row] = resp.data
+        share_type = share.share_type_variation.share_type
+        assert (row["share_type_id"], row["share_type_name"]) == (
+            share_type.pk,
+            share_type.name,
+        )
+
     def test_filter_by_year_and_week(self, api_client, tenant):
         _share = ShareFactory(year=2026, delivery_week=15)
         resp = api_client.get(self.URL, {"year": 2026, "delivery_week": 15})

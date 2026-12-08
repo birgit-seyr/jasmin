@@ -84,6 +84,11 @@ export default function ConfigurationGeneral() {
   const offersLegalNotice = useCapability("legal_notice");
   const offersGdpr = useCapability("gdpr");
   const namesTheFarm = sellsToResellers || offersLegalNotice || offersGdpr;
+  // A farm that imports its weekly share amounts keeps no members, so none of
+  // the members' notices reach its office.
+  const sharesImported = Boolean(
+    getSetting("uploads_weekly_share_amount", false),
+  );
 
   // The logo goes through the shared multipart picture-upload hook — a
   // separate, immediate PATCH decoupled from the JSON autosave of the scalar
@@ -116,7 +121,14 @@ export default function ConfigurationGeneral() {
           {
             key: "email",
             label: t("tenant.email"),
-            description: t("tenant.email_desc"),
+            description: [
+              sellsToResellers
+                ? t("tenant.email_desc")
+                : t("tenant.email_desc_without_documents"),
+              sharesImported
+                ? t("tenant.email_notices_imported_desc")
+                : t("tenant.email_notices_desc"),
+            ].join(" "),
             type: "input",
             defaultValue: "",
           },
@@ -236,7 +248,7 @@ export default function ConfigurationGeneral() {
         ],
       },
     ],
-    [t, namesTheFarm],
+    [t, namesTheFarm, sellsToResellers, sharesImported],
   );
   // A host application publishes its own legal notice.
   const shownCategories = offersLegalNotice

@@ -233,7 +233,7 @@ async function renderLoaded() {
 
 const TITLE = "commissioning.list_offer_groups";
 const NUMBER = "#";
-const NAME = "resellers.name";
+const NAME = "commissioning.name";
 const TIER_3 = "commissioning.rabatt_price_tier 3";
 const TIER_5 = "commissioning.rabatt_price_tier 5";
 const DUPLICATE_NUMBER = "validation.unique.number — table.save_failed_hint";

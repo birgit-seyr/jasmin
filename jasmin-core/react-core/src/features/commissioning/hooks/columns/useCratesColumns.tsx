@@ -5,13 +5,11 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { itemLineNetto } from "@shared/utils/lineNetto";
 import { editableOnlyOnCreate } from "@shared/utils";
-import { useCurrency } from "@hooks/configuration/useCurrency";
 import type { CrateOption } from "../useCrates";
 import { useCrates } from "../useCrates";
-import { useNumberFormat } from "@hooks/useNumberFormat";
 import { useNoteColumn } from "@hooks/columns/useNoteColumn";
+import { useLinePriceColumns } from "./useLinePriceColumns";
 
 /**
  * The fields the crate columns read. An order's crate lines and a delivery
@@ -57,9 +55,13 @@ export const useCratesColumns = (options: CratesColumnOptions = { without_price:
     get_price_info: true,
     price_date: priceDate ?? undefined,
   });
-  const { currencySymbol, formatCurrency } = useCurrency();
-  const { format } = useNumberFormat();
-  const { noteColumn } = useNoteColumn({ inputType: "optional" });
+  const { noteColumn } = useNoteColumn();
+  // A crate line on a document shows what it had before; the crate's VAT
+  // rate is set with the crate (handleCrateChange) and counts as it is.
+  const linePriceColumns = useLinePriceColumns({
+    withDiffs: true,
+    taxRateLocked: true,
+  });
 
   const handleCrateChange = useCallback(
     (crateValue: unknown, record: Record<string, unknown>, form: { setFieldsValue: (values: Record<string, unknown>) => void }) => {
@@ -126,86 +128,10 @@ export const useCratesColumns = (options: CratesColumnOptions = { without_price:
 
     if (!without_price) {
       baseColumns.push(
-        {
-          title: t("commissioning.single_price"),
-          dataIndex: "price_per_unit",
-          key: "price_per_unit",
-          inputType: "positive_decimal2",
-          required: false,
-          suffix: currencySymbol,
-          align: "center",
-          width: "8em",
-          render: (_: unknown, record) => (
-            <DiffCell
-              value={
-                record.price_per_unit
-                  ? formatCurrency(Number(record.price_per_unit))
-                  : ""
-              }
-              differs={record.price_per_unit_differs}
-              original={record.original_price_per_unit}
-              formatOriginal={(o) => formatCurrency(Number(o))}
-            />
-          ),
-        },
-        {
-          title: <>{t("commissioning.rabatt")}</>,
-          dataIndex: "rabatt",
-          key: "rabatt",
-          inputType: "positive_integer",
-          required: false,
-          suffix: "%",
-          align: "center",
-          width: "7em",
-          render: (_: unknown, record) => (
-            <DiffCell
-              value={record.rabatt ? `${record.rabatt} %` : ""}
-              differs={record.rabatt_differs}
-              original={record.original_rabatt}
-              originalSuffix=" %"
-            />
-          ),
-        },
-        {
-          title: <>{t("commissioning.line_netto")}</>,
-          dataIndex: "line_netto",
-          key: "line_netto",
-          inputType: "positive_decimal2",
-          required: false,
-          readOnly: true,
-          disabled: true,
-          align: "right",
-          width: "8em",
-          render: (_: unknown, record) => {
-            // Prefer the backend's canonical line_netto (parsed by
-            // withLineTotals for fetched rows / the recomputed preview for
-            // live edits); fall back to the shared inline computation only
-            // when it's absent.
-            const finalPrice = itemLineNetto(record);
-            return <span>{formatCurrency(finalPrice)}</span>;
-          },
-        },
-        {
-          title: (
- <span className="text-xs">{t("commissioning.ust")}</span>
-          ),
-          dataIndex: "tax_rate",
-          key: "tax_rate",
-          inputType: "positive_decimal2",
-          required: false,
-          // The crate's tax rate is authoritative — set on crate selection
-          // (handleCrateChange) and locked, not user-editable.
-          disabled: true,
-          align: "center",
-          width: "5em",
-          render: (_: unknown, record) => (
-            <div>
- <span className="text-xs">
-                {record.tax_rate ? `${format(Number(record.tax_rate), 2)} %` : ""}
-              </span>
-            </div>
-          ),
-        }
+        linePriceColumns.pricePerUnit,
+        linePriceColumns.rabatt,
+        linePriceColumns.lineNetto,
+        linePriceColumns.taxRate,
       );
     }
 
@@ -223,9 +149,7 @@ export const useCratesColumns = (options: CratesColumnOptions = { without_price:
     disableCrateType,
     noteColumn,
     columnOverrides,
-    currencySymbol,
-    formatCurrency,
-    format,
+    linePriceColumns,
     handleCrateChange,
     without_price,
   ]);

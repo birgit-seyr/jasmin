@@ -510,10 +510,7 @@ export default function PurchaseList() {
       align: "center",
       disabled: true,
     },
-    {
-      ...noteColumn,
-      inputType: "optional",
-    },
+    noteColumn,
   ];
 
   const nextWeek = useMemo(

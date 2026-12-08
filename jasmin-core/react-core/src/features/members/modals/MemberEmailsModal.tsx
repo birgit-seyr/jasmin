@@ -3,13 +3,10 @@ import { useMemo } from "react";
 import { Modal } from "antd";
 import ModalCloseFooter from "@shared/modals/ModalCloseFooter";
 import { ReadOnlyReportTable } from "@shared/tables";
-import type { ColumnsType } from "antd/es/table";
 import { useTranslation } from "react-i18next";
 import { useCommissioningMembersEmailsList } from "@shared/api/generated/commissioning/commissioning";
 import type { MemberEmailLog } from "@shared/api/generated/models";
-import { useTimeFormat } from "@hooks/index";
-import EmailStatusTag from "../components/EmailStatusTag";
-import { useEmailPurposeLabel } from "../hooks/useEmailPurposeLabel";
+import { useEmailLogColumns } from "../hooks/columns/useEmailLogColumns";
 
 interface MemberEmailsModalProps {
   isOpen: boolean;
@@ -25,8 +22,6 @@ const MemberEmailsModal: FC<MemberEmailsModalProps> = ({
   memberName,
 }) => {
   const { t } = useTranslation();
-  const purposeLabel = useEmailPurposeLabel();
-  const { formatDateTime } = useTimeFormat();
 
   // Skip the query until the modal opens. Once the office user opens
   // the modal we keep the result in cache so re-opens are instant.
@@ -45,49 +40,7 @@ const MemberEmailsModal: FC<MemberEmailsModalProps> = ({
 
   const rows = useMemo<MemberEmailLog[]>(() => data ?? [], [data]);
 
-  const columns = useMemo<ColumnsType<MemberEmailLog>>(
-    () => [
-      {
-        title: t("logging.created"),
-        dataIndex: "created_at",
-        key: "created_at",
-        width: "11em",
-        sorter: (a, b) => a.created_at.localeCompare(b.created_at),
-        defaultSortOrder: "descend",
-        render: (value: string) => formatDateTime(value),
-      },
-      {
-        title: t("email_matrix.purpose"),
-        dataIndex: "purpose",
-        key: "purpose",
-        sorter: (a, b) => a.purpose.localeCompare(b.purpose),
-        render: (value: string) => (
-          <span>{purposeLabel(value)}</span>
-        ),
-      },
-      {
-        title: t("email_matrix.subject"),
-        dataIndex: "subject",
-        key: "subject",
-        ellipsis: true,
-      },
-      {
-        title: t("email_matrix.status_col"),
-        dataIndex: "status",
-        key: "status",
-        width: "8em",
-        render: (value: string) => <EmailStatusTag status={value} />,
-      },
-      {
-        title: t("email_matrix.sent_at"),
-        dataIndex: "sent_at",
-        key: "sent_at",
-        width: "11em",
-        render: (value: string | null) => (value ? formatDateTime(value) : "—"),
-      },
-    ],
-    [t, formatDateTime, purposeLabel],
-  );
+  const columns = useEmailLogColumns<MemberEmailLog>();
 
   return (
     <Modal

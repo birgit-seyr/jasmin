@@ -101,9 +101,11 @@ export function useAbosData() {
   // ``isLoading``) so the grid overlay shows on every refetch — with the
   // global ``staleTime: 0`` a cached remount has ``isLoading === false``.
   // WaitingListed drafts are excluded — they live on the WaitingListAbos page
-  // until the office promotes them via confirm.
+  // until the office promotes them via confirm — and so are the drafts of
+  // offers declined or expired, which that page shows for deleting.
   const { data: abosData, isFetching } = useCommissioningAbosList({
     on_waiting_list: false,
+    waiting_list_offer_declined_or_expired: false,
   });
 
   const data = useMemo(

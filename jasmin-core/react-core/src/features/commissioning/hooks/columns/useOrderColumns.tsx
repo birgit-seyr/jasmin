@@ -8,10 +8,8 @@ import {
   useWashingCleaningColumns,
 } from "..";
 import {
-  useCurrency,
   useNoteColumn,
   useNumberFormat,
-  useUnitOptions,
   useWashingCleaningVisibility,
   type WashingCleaningVisibility,
 } from "@hooks/index";
@@ -35,6 +33,8 @@ import { pickTierPrice } from "@shared/utils/tierPrice";
 import type { CrateOption } from "../useCrates";
 import type { CrateOrderContentRow, OrderDays } from "../useOrdersData";
 import { useAmountUnitSizeColumns } from "./useAmountUnitSizeColumns";
+import { useLinePriceColumns } from "./useLinePriceColumns";
+import { useVarietyColumn } from "./useVarietyColumn";
 
 type CrateColumn = EditableColumnConfig<CrateOrderContentRow>;
 
@@ -108,9 +108,7 @@ function orderDaysPayload(
 
 export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
   const { t } = useTranslation();
-  const { currencySymbol, formatCurrency } = useCurrency();
   const { format } = useNumberFormat();
-  const { getUnitLabel } = useUnitOptions();
   const offersParams = useMemo<CommissioningOffersListParams>(
     () => ({
       year: params.year,
@@ -171,6 +169,11 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
   const { cratesColumns: columnsCrates, crates: crateOptions } =
     useCratesColumns({ priceDate });
   const { noteColumn } = useNoteColumn();
+  const varietyColumn = useVarietyColumn();
+  const linePriceColumns = useLinePriceColumns({
+    priceWithUnit: true,
+    priceRequired: true,
+  });
 
   // Offer-based order line: the per-unit price is the SELECTED offer's tier
   // price, picked by the ordered amount — which is already in PU here (the
@@ -209,70 +212,10 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
   );
 
   const columnsPrices: EditableColumnConfig<TableRecord>[] = [
-    {
-      title: <>{t("commissioning.single_price")}</>,
-      dataIndex: "price_per_unit",
-      key: "price_per_unit",
-      inputType: "positive_decimal2",
-      required: true,
-      suffix: currencySymbol,
-      align: "center",
-      width: "8em",
-      render: (_: unknown, record: Record<string, unknown>) => (
-        <span>
-          {record.price_per_unit
-            ? `${formatCurrency(Number(record.price_per_unit))}/${getUnitLabel(record.unit as string)}`
-            : ""}
-        </span>
-      ),
-    },
-    {
-      title: <>{t("commissioning.rabatt")}</>,
-      dataIndex: "rabatt",
-      key: "rabatt",
-      inputType: "positive_integer",
-      required: false,
-      suffix: "%",
-      align: "center",
-      width: "7em",
-      render: (_: unknown, record: Record<string, unknown>) =>
-        record.rabatt ? `${record.rabatt} %` : "",
-    },
-    {
-      title: <>{t("commissioning.line_netto")}</>,
-      dataIndex: "line_netto",
-      key: "line_netto",
-      inputType: "positive_decimal2",
-      required: false,
-      readOnly: true,
-      disabled: true,
-      align: "right",
-      width: "8em",
-      render: (_: unknown, record: Record<string, unknown>) => (
-        <span>
-          {record.line_netto
-            ? formatCurrency(Number(record.line_netto))
-            : ""}
-        </span>
-      ),
-    },
-    {
-      title: <span className="text-xs">{t("commissioning.ust")}</span>,
-      dataIndex: "tax_rate",
-      key: "tax_rate",
-      // Backend stores `DecimalField(max_digits=5, decimal_places=2)`, so
-      // non-integer rates (e.g. historical / reduced 16.5 % regimes) need
-      // a decimal input. `positive_decimal2` matches the backend precision.
-      inputType: "positive_decimal2",
-      required: false,
-      align: "center",
-      width: "4em",
-      render: (_: unknown, record: Record<string, unknown>) => (
-        <span className="text-xs">
-          {record.tax_rate ? `${format(Number(record.tax_rate), 2)} %` : ""}
-        </span>
-      ),
-    },
+    linePriceColumns.pricePerUnit,
+    linePriceColumns.rabatt,
+    linePriceColumns.lineNetto,
+    linePriceColumns.taxRate,
   ];
 
   const columnsOffers: EditableColumnConfig<TableRecord>[] = [
@@ -381,14 +324,7 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
       ...shareArticleColumn,
       disabled: editableOnlyOnCreate,
     },
-    {
-      title: <>{t("commissioning.sort")}</>,
-      dataIndex: "sort",
-      key: "sort",
-      inputType: "text",
-      required: false,
-      width: "10em",
-    },
+    varietyColumn,
     ...amountUnitSizeColumns,
     ...columnsPrices,
     noteColumn,

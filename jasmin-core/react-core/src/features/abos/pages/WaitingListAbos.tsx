@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Space, Tag } from "antd";
 import dayjs from "dayjs";
 import { useCallback, useMemo, useState } from "react";
@@ -7,14 +6,9 @@ import {
   commissioningAbosCreate,
   commissioningAbosDestroy,
   commissioningAbosPartialUpdate,
-  getCommissioningAbosListQueryKey,
-  useCommissioningAbosList,
   useCommissioningAbosOfferSpotCreate,
 } from "@shared/api/generated/commissioning/commissioning";
-import type {
-  CommissioningAbosListParams,
-  Subscription,
-} from "@shared/api/generated/models";
+import type { Subscription } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
 import { AdminConfirmationModalAbos } from "@features/abos/modals/AdminConfirmationModalAbos";
 import { CapacityOverview } from "@features/abos/components/CapacityOverview";
@@ -50,10 +44,18 @@ import {
   useTenant,
 } from "@hooks/index";
 import { useAdminConfirmationModalAbos } from "@features/abos/hooks/modals/useAdminConfirmationModalAbos";
+import { useWaitingListEntries } from "@features/abos/hooks/useWaitingListEntries";
 import { useSharedSubscriptionColumns } from "@features/abos/hooks/columns/useSharedSubscriptionColumns";
 import { notify, toApiDate } from "@shared/utils";
 import { parseDateLoose } from "@shared/utils/endOfTerm";
 import type { SubscriptionRecord } from "./types";
+
+function offerDeclinedOrExpired(record: SubscriptionRecord): boolean {
+  return (
+    record.waiting_list_status === "declined" ||
+    record.waiting_list_status === "expired"
+  );
+}
 
 export default function WaitingListAbos() {
   const { t } = useTranslation();
@@ -71,7 +73,6 @@ export default function WaitingListAbos() {
     () => ({ canAdd: false, canEdit: false, canDelete: isOffice }),
     [isOffice],
   );
-  const queryClient = useQueryClient();
   const { dateFormat, formatDate } = useDateFormat();
 
   const { members } = useMembers();
@@ -231,23 +232,7 @@ export default function WaitingListAbos() {
     confirmSubscription,
   } = useAdminConfirmationModalAbos();
 
-  const listParams = useMemo<CommissioningAbosListParams>(
-    () => ({ on_waiting_list: true }),
-    [],
-  );
-
-  const { data: rawData, isLoading } = useCommissioningAbosList(listParams);
-
-  const data = useMemo(
-    () => (rawData ?? []) as unknown as SubscriptionRecord[],
-    [rawData],
-  );
-
-  const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
-      queryKey: getCommissioningAbosListQueryKey(listParams),
-    });
-  }, [queryClient, listParams]);
+  const { data, isLoading, invalidateData } = useWaitingListEntries();
   const { onSaveSuccess, onDeleteSuccess } =
     useInvalidateAfterTableMutation(invalidateData);
 
@@ -401,7 +386,8 @@ export default function WaitingListAbos() {
     () => [
       {
         // FIFO queue position per station-day — informational; the office may
-        // promote out of order via the normal confirm flow.
+        // promote out of order via the normal confirm flow. A declined or
+        // expired offer keeps its old position, but is no longer queued.
         title: <>{t("abos.waiting_list_position")}</>,
         dataIndex: "waiting_list_position",
         key: "waiting_list_position",
@@ -411,7 +397,12 @@ export default function WaitingListAbos() {
         readOnly: true,
         align: "center",
         width: "5em",
-        sortable: true,
+        render: (value: unknown, record: SubscriptionRecord) =>
+          offerDeclinedOrExpired(record) ? null : (value as number | null),
+        sorter: (a: SubscriptionRecord, b: SubscriptionRecord) =>
+          Number(offerDeclinedOrExpired(a)) - Number(offerDeclinedOrExpired(b)) ||
+          Number(a.waiting_list_position ?? 0) -
+            Number(b.waiting_list_position ?? 0),
         defaultSortOrder: "ascend" as const,
       },
       {
@@ -451,6 +442,13 @@ export default function WaitingListAbos() {
         width: "24em",
         render: (_value: unknown, record: SubscriptionRecord) => {
           if (record.key === -1) return null;
+          if (offerDeclinedOrExpired(record)) {
+            return (
+              <StatusTag state="cancelled">
+                {t(`abos.offer_${record.waiting_list_status}`)}
+              </StatusTag>
+            );
+          }
           if (record.waiting_list_status === "spot_available") {
             return (
               <StatusTag state="pending">

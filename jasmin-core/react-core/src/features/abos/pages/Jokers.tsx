@@ -1,65 +1,24 @@
-import OpenDeliveryStationButton from "@features/commissioning/components/OpenDeliveryStationButton";
 import {
   useBoxCombinationColumns,
   usePlanningAxes,
 } from "@features/commissioning/hooks";
+import {
+  type BoxMatrixRow,
+  useBoxMatrixLabelColumn,
+} from "@features/commissioning/hooks/columns/useBoxMatrixLabelColumn";
 import { useTenant, useYearWeekState } from "@hooks/index";
 import { useCommissioningShareDeliveryBoxCombinationMatrixRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import type {
   CommissioningShareDeliveryBoxCombinationMatrixRetrieveParams,
   PackingBoxesMatrixColumn,
-  WeeklyComboMatrixRow,
 } from "@shared/api/generated/models";
 import { WeekSelector } from "@shared/selectors";
 import { ExplainerText, LabeledSwitch, PageHeader } from "@shared/ui";
 import { ReadOnlyReportTable } from "@shared/tables";
 import type { ColumnsType } from "antd/es/table";
-import type { TFunction } from "i18next";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
-
-// Box-matrix rows carry dynamic ``combo_<key>`` counts on top of the declared
-// fields; the combination columns read those by dataIndex.
-type BoxMatrixRow = WeeklyComboMatrixRow & Record<string, unknown>;
-
-// The left "which delivery" label for a box-matrix row: the weekday, plus the
-// tour or the delivery station when the row is split that way.
-function boxRowLabel(row: WeeklyComboMatrixRow, t: TFunction): string {
-  const day = t(`commissioning.weekdays.${row.day_number}`);
-  if (row.tour != null) return `${day} · T${row.tour}`;
-  if (row.delivery_station_name) return `${day} · ${row.delivery_station_name}`;
-  return day;
-}
-
-// The full box-matrix column set: a fixed weekday/label column plus the dynamic
-// box-combination columns. Shared by the joker and donation-joker tables so both
-// render identically.
-function makeBoxColumns(
-  comboColumns: ReturnType<typeof useBoxCombinationColumns>,
-  t: TFunction,
-): ColumnsType<BoxMatrixRow> {
-  return [
-    {
-      title: t("commissioning.delivery_day"),
-      key: "__day_label",
-      align: "left" as const,
-      width: "14em",
-      fixed: "left" as const,
-      render: (_: unknown, row: BoxMatrixRow) => (
-        <>
-          <strong>{boxRowLabel(row, t)}</strong>
-          {row.tour == null && (
-            <OpenDeliveryStationButton
-              deliveryStationId={row.delivery_station_id}
-            />
-          )}
-        </>
-      ),
-    },
-    ...(comboColumns as unknown as ColumnsType<BoxMatrixRow>),
-  ];
-}
 
 /**
  * Jokers overview: two whole-week box matrices for the selected week — the
@@ -142,10 +101,16 @@ export default function Jokers() {
     () => (jokerMatrix?.rows ?? []) as BoxMatrixRow[],
     [jokerMatrix],
   );
+  // The joker and donation-joker tables share the label column, so both render
+  // alike.
+  const labelColumn = useBoxMatrixLabelColumn();
   const jokerComboColumns = useBoxCombinationColumns(jokerMatrixColumns);
-  const jokerColumns = useMemo(
-    () => makeBoxColumns(jokerComboColumns, t),
-    [jokerComboColumns, t],
+  const jokerColumns = useMemo<ColumnsType<BoxMatrixRow>>(
+    () => [
+      labelColumn,
+      ...(jokerComboColumns as unknown as ColumnsType<BoxMatrixRow>),
+    ],
+    [labelColumn, jokerComboColumns],
   );
 
   const donationMatrixColumns = useMemo<PackingBoxesMatrixColumn[]>(
@@ -157,9 +122,12 @@ export default function Jokers() {
     [donationMatrix],
   );
   const donationComboColumns = useBoxCombinationColumns(donationMatrixColumns);
-  const donationColumns = useMemo(
-    () => makeBoxColumns(donationComboColumns, t),
-    [donationComboColumns, t],
+  const donationColumns = useMemo<ColumnsType<BoxMatrixRow>>(
+    () => [
+      labelColumn,
+      ...(donationComboColumns as unknown as ColumnsType<BoxMatrixRow>),
+    ],
+    [labelColumn, donationComboColumns],
   );
 
   const boxTable = (

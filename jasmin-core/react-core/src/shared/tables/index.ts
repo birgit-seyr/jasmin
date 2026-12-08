@@ -1,6 +1,7 @@
 export { default as EditableTable } from './BasicEditableTable';
 export { adminConfirmationColumn } from './adminConfirmationColumn';
 export type { AdminStatusVariant } from './adminConfirmationColumn';
+export { userStatusColumn } from './userStatusColumn';
 export { wrapApiFunctions } from './BasicEditableTable/wrapApiFunctions';
 export { RowSaveRefused } from './BasicEditableTable/RowSaveRefused';
 export { sameCellValue } from './BasicEditableTable/duplicateErrors';

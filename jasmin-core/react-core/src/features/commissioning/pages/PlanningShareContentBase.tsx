@@ -461,7 +461,7 @@ export default function PlanningShareContentBase({
     [applyArticlePricingDefaults, applyDefaultAmounts, pricingArticlesById],
   );
 
-  const { noteColumn } = useNoteColumn();
+  const { noteColumn } = useNoteColumn({ tooltipTitle: t("commissioning.harvest_share_planning_note") });
 
   const { washingCleaningColumns } = useWashingCleaningColumns();
   const { finalColumn } = useFinalColumn({

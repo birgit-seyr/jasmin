@@ -1,0 +1,186 @@
+/**
+ * WaitingListAbos: the queue of waiting-list entries, and below it the drafts
+ * whose offer the member declined or let expire. Rendered through the real
+ * EditableTable; the generated commissioning client, the data hooks and the
+ * page's modals are the mocking boundary.
+ */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { CommissioningAbosListParams } from "@shared/api/generated/models";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, fallback?: unknown) =>
+      typeof fallback === "string" ? fallback : key,
+    i18n: { language: "de", changeLanguage: () => Promise.resolve() },
+  }),
+  Trans: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  initReactI18next: { type: "3rdParty", init: () => {} },
+}));
+
+vi.mock("@hooks/configuration/useTenant", async () => {
+  const { makeUseTenantMock } = await import("@/test/tenantMock");
+  const tenant = makeUseTenantMock();
+  return { useTenant: () => tenant };
+});
+
+vi.mock("@shared/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "user-office", roles: ["office"] } }),
+}));
+
+vi.mock("@shared/contexts/ModalContext", () => ({
+  useModal: () => ({ isModalMode: false }),
+}));
+
+vi.mock("@hooks/index", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@hooks/index")>()),
+  useMembers: () => ({ members: [] }),
+  usePaymentCycles: () => ({ paymentCycles: [] }),
+  useShareTypes: () => ({ shareTypes: [] }),
+  useAllShareTypeVariations: () => ({ shareTypeVariations: [] }),
+  useDeliveryStationDays: () => ({ deliveryStationDays: [] }),
+}));
+
+const rows = vi.hoisted(() => ({
+  queued: [] as Record<string, unknown>[],
+  declinedOrExpired: [] as Record<string, unknown>[],
+  params: [] as unknown[],
+}));
+vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
+  getCommissioningAbosListQueryKey: (params?: unknown) => ["abos", params],
+  useCommissioningAbosList: (params: CommissioningAbosListParams) => {
+    rows.params.push(params);
+    return {
+      data: params.on_waiting_list ? rows.queued : rows.declinedOrExpired,
+      isLoading: false,
+    };
+  },
+  useCommissioningAbosOfferSpotCreate: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+  }),
+  commissioningAbosCreate: vi.fn(),
+  commissioningAbosPartialUpdate: vi.fn(),
+  commissioningAbosDestroy: vi.fn(),
+}));
+
+vi.mock("@features/abos/hooks/columns/useSharedSubscriptionColumns", () => ({
+  useSharedSubscriptionColumns: () => ({
+    memberColumn: {
+      title: "member",
+      dataIndex: "member_string",
+      key: "member",
+      readOnly: true,
+    },
+    shareTypeVariationColumn: {
+      title: "size",
+      dataIndex: "share_type_variation",
+      key: "share_type_variation",
+      readOnly: true,
+    },
+    quantityColumn: {
+      title: "quantity",
+      dataIndex: "quantity",
+      key: "quantity",
+      readOnly: true,
+    },
+    deliveryStationDayColumn: {
+      title: "station day",
+      dataIndex: "default_delivery_station_day",
+      key: "default_delivery_station_day",
+      readOnly: true,
+    },
+  }),
+}));
+
+vi.mock("@features/abos/hooks/modals/useAdminConfirmationModalAbos", () => ({
+  useAdminConfirmationModalAbos: () => ({
+    isAdminConfirmationModalOpen: false,
+    selectedSubscriptionForConfirmation: null,
+    loading: false,
+    handleCloseAdminConfirmationModal: vi.fn(),
+    confirmSubscription: vi.fn(),
+  }),
+}));
+vi.mock("@features/abos/components/CapacityOverview", () => ({
+  CapacityOverview: () => null,
+}));
+vi.mock("@features/abos/modals/AdminConfirmationModalAbos", () => ({
+  AdminConfirmationModalAbos: () => null,
+}));
+vi.mock("@features/abos/modals/OfferSpotModal", () => ({
+  OfferSpotModal: () => null,
+}));
+
+import WaitingListAbos from "../WaitingListAbos";
+
+const entry = (over: Record<string, unknown>) => ({
+  id: "x",
+  member_string: "Member",
+  created_at: "2026-11-02",
+  valid_from: "2027-01-04",
+  valid_until: "2027-12-26",
+  quantity: 3,
+  on_waiting_list: true,
+  waiting_list_status: "pending",
+  admin_confirmed: false,
+  ...over,
+});
+
+function renderPage() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <WaitingListAbos />
+    </QueryClientProvider>,
+  );
+}
+
+describe("WaitingListAbos", () => {
+  it("lists the declined and expired offers below the queue, without a position", () => {
+    // The declined and expired offers held lower positions than the entries
+    // still queued.
+    rows.queued = [
+      entry({ id: "q2", member_string: "Queued second", waiting_list_position: 5 }),
+      entry({ id: "q1", member_string: "Queued first", waiting_list_position: 4 }),
+    ];
+    rows.declinedOrExpired = [
+      entry({
+        id: "d",
+        member_string: "Declined",
+        on_waiting_list: false,
+        waiting_list_status: "declined",
+        waiting_list_position: 1,
+      }),
+      entry({
+        id: "e",
+        member_string: "Expired",
+        on_waiting_list: false,
+        waiting_list_status: "expired",
+        waiting_list_position: 2,
+      }),
+    ];
+    renderPage();
+
+    expect(rows.params).toContainEqual({ on_waiting_list: true });
+    expect(rows.params).toContainEqual({
+      waiting_list_offer_declined_or_expired: true,
+    });
+
+    const members = screen
+      .getAllByText(/^(Queued first|Queued second|Declined|Expired)$/)
+      .map((cell) => cell.textContent);
+    expect(members.slice(0, 2)).toEqual(["Queued first", "Queued second"]);
+    expect(members.slice(2).sort()).toEqual(["Declined", "Expired"]);
+
+    const declinedRow = screen.getByText("Declined").closest("tr")!;
+    expect(declinedRow).toHaveTextContent("abos.offer_declined");
+    // The position it held in the queue is not shown.
+    expect(within(declinedRow).queryByText("1")).not.toBeInTheDocument();
+    expect(screen.getByText("Expired").closest("tr")).toHaveTextContent(
+      "abos.offer_expired",
+    );
+  });
+});

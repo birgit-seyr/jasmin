@@ -1,8 +1,8 @@
 /**
- * The small shared column hooks: the active flag, the seller select, the
- * tenant-gated organic status and the share-article prices button. Each is
- * read as EditableTable reads it — its config, and the cells its render draws
- * for realistic rows with and without the optional fields.
+ * The small shared column hooks: the seller select, the tenant-gated organic
+ * status, the share-article prices button, the number and the variety. Each
+ * is read as EditableTable reads it — its config, and the cells its render
+ * draws for realistic rows with and without the optional fields.
  */
 import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -63,10 +63,11 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   },
 }));
 
-import { useIsActiveColumn } from "../useIsActiveColumn";
+import { useNumberColumn } from "../useNumberColumn";
 import { useOrganicStatusColumn } from "../useOrganicStatusColumn";
 import { useSellerColumn } from "../useSellerColumn";
 import { useShareArticlePriceColumn } from "../useShareArticlePriceColumn";
+import { useVarietyColumn } from "../useVarietyColumn";
 
 const row = (fields: Record<string, unknown> = {}): TableRecord => ({ key: "r1", id: "r1", ...fields });
 
@@ -82,51 +83,6 @@ beforeEach(() => {
     { id: "rs-anna", company_name: null, name_for_member_pages: null, first_name: "Anna", last_name: "Berger" } as Reseller,
     { id: "rs-markt", company_name: "", name_for_member_pages: "Markthalle" } as Reseller,
   ];
-});
-
-// ── useIsActiveColumn ───────────────────────────────────────────────────────
-
-describe("useIsActiveColumn", () => {
-  it("is an optional, sortable checkbox on is_active with an explained title", async () => {
-    const { result } = renderHook(() => useIsActiveColumn());
-
-    expect(result.current).toMatchObject({
-      dataIndex: "is_active",
-      key: "is_active",
-      inputType: "checkbox",
-      required: false,
-      sortable: true,
-    });
-    render(<>{result.current.title}</>);
-    expect(screen.getByText("commissioning.is_active")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "tooltip.is_active_description" })).toBeInTheDocument();
-  });
-
-  it("lets the caller's options win", () => {
-    const options = { disabled: true, width: "6em", sortable: false };
-    const { result } = renderHook(() => useIsActiveColumn(options));
-
-    expect(result.current).toMatchObject({ dataIndex: "is_active", disabled: true, width: "6em", sortable: false });
-  });
-
-  it("explains the column with the caller's tooltip, which stays out of the column config", () => {
-    const options = { tooltipTitle: "An inactive station gets no amounts." };
-    const { result } = renderHook(() => useIsActiveColumn(options));
-
-    expect(result.current).not.toHaveProperty("tooltipTitle");
-    render(<>{result.current.title}</>);
-    expect(screen.getByRole("img", { name: "An inactive station gets no amounts." })).toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: "tooltip.is_active_description" })).not.toBeInTheDocument();
-  });
-
-  it("hands back the same column on every render without options", () => {
-    const { result, rerender } = renderHook(() => useIsActiveColumn());
-    const first = result.current;
-
-    rerender();
-
-    expect(result.current).toBe(first);
-  });
 });
 
 // ── useSellerColumn ─────────────────────────────────────────────────────────
@@ -330,6 +286,96 @@ describe("useShareArticlePriceColumn", () => {
   it("keeps the column while the handler stays the same", () => {
     const openPrices = vi.fn();
     const { result, rerender } = renderHook(() => useShareArticlePriceColumn(openPrices));
+    const first = result.current;
+
+    rerender();
+
+    expect(result.current).toBe(first);
+  });
+});
+
+// ── useNumberColumn ─────────────────────────────────────────────────────────
+
+describe("useNumberColumn", () => {
+  it("is an article number by default: a whole number at the left that sorts and scrolls with the row", () => {
+    const { result } = renderHook(() => useNumberColumn());
+
+    expect(result.current).toMatchObject({
+      title: "commissioning.article_number",
+      dataIndex: "number",
+      key: "number",
+      inputType: "positive_integer",
+      required: false,
+      width: "6em",
+      align: "left",
+      sortable: true,
+    });
+    expect(result.current).not.toHaveProperty("readOnly");
+    expect(result.current).not.toHaveProperty("fixed");
+  });
+
+  it("stays in view on a list that scrolls sideways", () => {
+    const { result } = renderHook(() => useNumberColumn({ fixed: true }));
+
+    expect(result.current).toMatchObject({ fixed: true });
+  });
+
+  it("takes an article number that may hold letters", () => {
+    const { result } = renderHook(() => useNumberColumn({ dataIndex: "article_number", inputType: "text" }));
+
+    expect(result.current).toMatchObject({ dataIndex: "article_number", key: "article_number", inputType: "text" });
+  });
+
+  it("names a required '#' or a read-only PLU", () => {
+    const { result: record } = renderHook(() => useNumberColumn({ title: "#", required: true }));
+    const { result: plu } = renderHook(() =>
+      useNumberColumn({ title: "PLU", dataIndex: "plu_number", readOnly: true }),
+    );
+
+    expect(record.current).toMatchObject({ title: "#", dataIndex: "number", required: true });
+    expect(plu.current).toMatchObject({ title: "PLU", key: "plu_number", readOnly: true, inputType: "positive_integer" });
+  });
+
+  it("keeps the column across renders with equal options", () => {
+    const { result, rerender } = renderHook(() => useNumberColumn({ title: "#", required: true }));
+    const first = result.current;
+
+    rerender();
+
+    expect(result.current).toBe(first);
+  });
+});
+
+// ── useVarietyColumn ────────────────────────────────────────────────────────
+
+describe("useVarietyColumn", () => {
+  it("is an optional free-text variety at the left", () => {
+    const { result } = renderHook(() => useVarietyColumn());
+
+    expect(result.current).toMatchObject({
+      title: "commissioning.sort",
+      dataIndex: "sort",
+      key: "sort",
+      inputType: "text",
+      required: false,
+      width: "10em",
+      align: "left",
+    });
+    expect(result.current).not.toHaveProperty("disabled");
+    expect(result.current).not.toHaveProperty("readOnly");
+  });
+
+  it("locks the rows the caller names, or the whole column", () => {
+    const isOrdered = (record: TableRecord) => record.amount_ordered === 1;
+    const { result: locked } = renderHook(() => useVarietyColumn({ disabled: isOrdered }));
+    const { result: readOnly } = renderHook(() => useVarietyColumn({ readOnly: true }));
+
+    expect(locked.current.disabled).toBe(isOrdered);
+    expect(readOnly.current.readOnly).toBe(true);
+  });
+
+  it("keeps the column across renders with equal options", () => {
+    const { result, rerender } = renderHook(() => useVarietyColumn({ readOnly: true }));
     const first = result.current;
 
     rerender();

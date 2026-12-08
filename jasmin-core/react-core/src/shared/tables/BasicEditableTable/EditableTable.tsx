@@ -70,9 +70,8 @@ const StyledSummaryCell = Table.Summary.Cell as unknown as FC<
 
 /**
  * Maps an `InputType` to a default sorter for the given dataIndex.
- * Returns `undefined` for input types that have no obvious sort order
- * (e.g. `optional` notes, free-form text fields are still string-sorted;
- * inputs with no inputType are skipped by the caller).
+ * Returns `undefined` for input types that have no obvious sort order;
+ * inputs with no inputType are skipped by the caller.
  */
 const inferSorterForInputType = <T extends Record<string, unknown>>(
   inputType: InputType | undefined,
@@ -81,7 +80,6 @@ const inferSorterForInputType = <T extends Record<string, unknown>>(
   switch (inputType) {
     case "text":
     case "select":
-    case "optional":
     case "time":
       return createStringSorter(dataIndex) as (a: T, b: T) => number;
     case "checkbox":

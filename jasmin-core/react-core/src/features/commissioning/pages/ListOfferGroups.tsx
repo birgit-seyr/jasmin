@@ -18,7 +18,10 @@ import {
 } from "@shared/tables";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import { useDateFormat } from "@hooks/index";
-import { useOfferTiers } from "@features/commissioning/hooks";
+import {
+  useNumberColumn,
+  useOfferTiers,
+} from "@features/commissioning/hooks";
 
 type OfferGroupRow = OfferGroup & TableRecord;
 
@@ -41,6 +44,7 @@ export default function ListOfferGroups() {
   // Same tier source as the offers price columns, so these tier-rabatt columns
   // always match the tiers the tenant actually has.
   const finalTiers = useOfferTiers();
+  const numberColumn = useNumberColumn({ title: "#", required: true });
   const permissions = useMemo(
     () => permissionsWithDeletable(isOffice),
     [isOffice],
@@ -56,17 +60,9 @@ export default function ListOfferGroups() {
 
   const columns = useMemo<any[]>(
     () => [
+      numberColumn,
       {
-        title: "#",
-        dataIndex: "number",
-        key: "number",
-        inputType: "positive_integer",
-        required: true,
-        width: "4em",
-        align: "left",
-      },
-      {
-        title: <>{t("resellers.name")}</>,
+        title: <>{t("commissioning.name")}</>,
         dataIndex: "name",
         key: "name",
         inputType: "text",
@@ -104,7 +100,7 @@ export default function ListOfferGroups() {
         };
       }),
     ],
-    [t, finalTiers],
+    [numberColumn, t, finalTiers],
   );
 
   return (

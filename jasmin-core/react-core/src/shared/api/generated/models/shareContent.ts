@@ -73,6 +73,10 @@ export interface ShareContent {
   /** @nullable */
   washing_backup?: boolean | null;
   /** @nullable */
+  readonly percentage_added_to_commissioning_list_packing: number | null;
+  /** @nullable */
+  readonly percentage_added_to_bulk_packing_list: number | null;
+  /** @nullable */
   readonly created_by: string | null;
   /** @nullable */
   readonly finalized_by: string | null;

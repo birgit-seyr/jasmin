@@ -104,6 +104,10 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
   };
 });
 
+// The article's arrow is the office's way into the article dialog, tested with
+// the button itself.
+vi.mock("@features/commissioning/components/OpenShareArticleButton", () => ({ default: () => null }));
+
 import LoggingStorage from "../LoggingStorage";
 
 // What the server currently holds; the list requests answer from it.
@@ -421,7 +425,7 @@ describe("LoggingStorage storage ledger", () => {
     expect(headers).toEqual([
       "commissioning.date",
       "",
-      "commissioning.share_article_name",
+      "commissioning.share_article",
       "commissioning.amount",
       "commissioning.balance",
       "commissioning.unit",

@@ -597,6 +597,7 @@ class ShareContentSerializer(serializers.ModelSerializer):
 
 class ShareSerializer(serializers.ModelSerializer):
     delivery_day_number = serializers.IntegerField(read_only=True)
+    share_type_id = serializers.CharField(read_only=True)
     share_type_name = serializers.CharField(read_only=True)
     share_type_variation_size = serializers.CharField(read_only=True)
     # The size's target weight in kg in the share's week.
