@@ -53,7 +53,7 @@ export const functionLengthPins = {
   "src/features/commissioning/pages/Orders.tsx": 449,
   "src/features/commissioning/pages/PlanningShareContentBase.tsx": 808,
   "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 484,
-  "src/features/commissioning/pages/PurchaseList.tsx": 465,
+  "src/features/commissioning/pages/PurchaseList.tsx": 463,
   "src/features/members/modals/CoopSharesModal.tsx": 439,
   "src/features/members/pages/Members.tsx": 748,
   "src/shared/tables/BasicEditableTable/EditableTable.tsx": 696,

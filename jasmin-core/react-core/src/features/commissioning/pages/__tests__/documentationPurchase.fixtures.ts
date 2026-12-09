@@ -83,10 +83,9 @@ export const LEEKS_IN_SHED = purchaseRow(LEEKS, PACKING_SHED, {
   purchase_amount: "40.00", price_per_unit: "0.90", ...soldBy(SUNNY_HILL),
 });
 // The expected onions, bought from Riverside: a row of its own beside the
-// expected one, showing the same plan.
+// expected one, which keeps the plan.
 export const ONIONS_FROM_RIVERSIDE = purchaseRow(ONIONS, COLD_STORE, {
-  id: "purchase-onions-riverside", purchase_amount: "20.00", theoretical_purchase_amount: 20,
-  ...soldBy(RIVERSIDE),
+  id: "purchase-onions-riverside", purchase_amount: "20.00", ...soldBy(RIVERSIDE),
 });
 export const CARROTS_WEEK_39 = purchaseRow(CARROTS, COLD_STORE, {
   id: "purchase-carrots-week-39", purchase_amount: "8.00", price_per_unit: "1.70",

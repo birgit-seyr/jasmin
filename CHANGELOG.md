@@ -95,6 +95,15 @@ refactors, tests and tooling stay in the commit log.
   the email log can be sorted by purpose too.
 - The login status on the members list shows once a new member is saved, as
   on the resellers list.
+- An article bought from several suppliers in one week shows its planned
+  purchase once, on the purchase list, in its PDF and on the purchase
+  documentation: on the row of the supplier it is planned with, or, where that
+  supplier has none, on the purchase documented from another one, which shows
+  it under that other supplier's filter too. The stock comes off the article
+  once, shared out over its suppliers' rows. Before, every supplier's row
+  showed the whole plan, and the list asked for it once per supplier, next
+  week's amount included. On the purchase documentation, the row showing the
+  plan can be deleted while the article has another row, which then shows it.
 - The share article list is called "List articles for shares" in English
   ("Liste Artikel für Anteile" in German) instead of "List vegetables/fruits",
   and the article dialog and the article choice say "article" instead of

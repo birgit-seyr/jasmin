@@ -36,10 +36,11 @@ import { useYearWeekState } from "@hooks/useYearWeekState";
 /**
  * A documentation-summary row as the pages consume it: the API row plus the
  * EditableTable bookkeeping fields (``key``) and the client-side
- * ``next_week_theoretical`` augmentation (purchase preparation list only).
+ * ``next_week_theoretical`` and ``stock_taken`` augmentations (purchase
+ * preparation list only).
  */
 export type DocumentationSummaryRecord = DocumentationSummaryRow &
-  TableRecord & { next_week_theoretical?: number };
+  TableRecord & { next_week_theoretical?: number; stock_taken?: number };
 
 export type DocumentationModel =
   | "harvest"

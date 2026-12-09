@@ -745,25 +745,17 @@ describe("DocumentationPurchase deleting a purchase", () => {
     expect(bodyRows()).toHaveLength(3);
   });
 
-  it("deletes a row that shows the expected purchase while another row of its article still does", async () => {
+  it("deletes the row showing the expected purchase while its article has another row to take it", async () => {
     farm.purchases[41].push(ONIONS_FROM_RIVERSIDE);
     renderPage();
     await listed();
-    expect(within(onionsRow(false)).getByRole("button", { name: "table.delete" })).toBeEnabled();
-    await userEvent.click(within(onionsRow(true)).getByRole("button", { name: "table.delete" }));
+    expect(within(onionsRow(true)).getByRole("button", { name: "table.delete" })).toBeEnabled();
+    await userEvent.click(within(onionsRow(false)).getByRole("button", { name: "table.delete" }));
     await userEvent.click(await screen.findByRole("button", { name: "table.yes" }));
-    await waitFor(() => expect(api.destroy).toHaveBeenCalledWith(ONIONS_FROM_RIVERSIDE.id));
+    await waitFor(() => expect(api.destroy).toHaveBeenCalledWith(ONIONS_EXPECTED.id));
   });
 
-  it("keeps the expected row when the article's other row shows no expected purchase", async () => {
-    farm.purchases[41].push({ ...ONIONS_FROM_RIVERSIDE, theoretical_purchase_amount: 0 });
-    renderPage();
-    await listed();
-    const expected = onionsRow(false);
-    expect(within(expected).queryByRole("button", { name: "table.delete" })).not.toBeInTheDocument();
-  });
-
-  it("offers no delete for a row that carries an expected purchase", async () => {
+  it("offers no delete for the only row of an article that carries an expected purchase", async () => {
     renderPage();
     await listed();
     for (const name of ["Carrots", "Onions", "Pumpkins"]) {

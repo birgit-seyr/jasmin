@@ -274,8 +274,8 @@ def _optional_summary_scope(instance: Any) -> dict[str, Any]:
     scope: dict[str, Any] = {}
     if instance.day_number is not None:
         scope["day_number"] = instance.day_number
-    if getattr(instance, "seller", None) is not None:
-        scope["seller"] = instance.seller
+    if getattr(instance, "seller_id", None) is not None:
+        scope["seller"] = instance.seller_id
     return scope
 
 
@@ -694,7 +694,7 @@ class PurchaseViewSet(_MovementSourceDestroyMixin, BaseArchivableViewSet):
             purchase,
             "purchase",
             status.HTTP_201_CREATED,
-            extra={"seller": purchase.seller},
+            extra={"seller": purchase.seller_id},
         )
 
     @extend_schema(
@@ -716,7 +716,7 @@ class PurchaseViewSet(_MovementSourceDestroyMixin, BaseArchivableViewSet):
             purchase,
             "purchase",
             status.HTTP_200_OK,
-            extra={"seller": purchase.seller},
+            extra={"seller": purchase.seller_id},
         )
 
     @extend_schema(

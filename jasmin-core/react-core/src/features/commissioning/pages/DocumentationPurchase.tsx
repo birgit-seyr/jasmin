@@ -55,7 +55,7 @@ const shareArticleFilters = {
 };
 
 /** Rows of the same item: article, unit and size. Suppliers each have a row of
- *  their own; the rows on the plan's slot all show the item's plan. */
+ *  their own, and each planned amount shows on one of them. */
 const isSameItem = (
   row: DocumentationSummaryRecord,
   other: DocumentationSummaryRecord,
@@ -94,16 +94,14 @@ const canTakeOver = (
     (other) => isSameItem(row, other) && Number(other.purchase_amount) > 0,
   );
 
-/** A row showing the plan can go while another row of its item still shows it. */
+/** A row showing a plan can go while its item has another row, which then
+ *  shows the plan. */
 const canDelete = (
   row: DocumentationSummaryRecord,
   rows: DocumentationSummaryRecord[],
 ) =>
   !carriesPlan(row) ||
-  rows.some(
-    (other) =>
-      other.id !== row.id && isSameItem(row, other) && carriesPlan(other),
-  );
+  rows.some((other) => other.id !== row.id && isSameItem(row, other));
 
 export default function DocumentationPurchase() {
   const { isStaff } = useRoles();

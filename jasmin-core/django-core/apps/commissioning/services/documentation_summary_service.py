@@ -34,6 +34,10 @@ from ..services.additional_amounts import additional_writes, refuse_past_day_cha
 from ..services.documentation_service import GenericDocumentationService
 from ..services.documentation_stock import StockKey, calculate_theoretical_stock
 from ..services.purchase_organic import add_organic_status
+from ..services.purchase_plan_rows import (
+    requested_purchase_rows,
+    rows_with_their_plans,
+)
 from ..services.stock_service import StockService
 from ..utils import (
     build_storage_fields,
@@ -127,7 +131,6 @@ class DocumentationSummaryService:
         year: int,
         delivery_week: int,
         day_number: int | None = None,
-        seller: int | None = None,
         is_preparation_lists: bool = False,
     ) -> Q:
         """Build base query filter for harvest/purchase queries."""
@@ -135,9 +138,6 @@ class DocumentationSummaryService:
 
         if day_number is not None:
             base_filter &= Q(day_number=day_number)
-
-        if seller is not None:
-            base_filter &= Q(seller=seller)
 
         if is_preparation_lists:
             short_term_storage = DocumentationSummaryService._get_short_term_storage()
@@ -184,9 +184,11 @@ class DocumentationSummaryService:
                     unit=actual_entry.unit,
                     size=actual_entry.size,
                 )
-                actual_data = actual_manager.filter(id=single_id).select_related(
-                    *actual_select
-                )
+                # Which purchase shows the plan depends on the other suppliers'
+                # rows of its slot; ``get_summary`` keeps the one row after.
+                actual_data = actual_manager.filter(
+                    base_filter if model == "purchase" else Q(id=single_id)
+                ).select_related(*actual_select)
             except (
                 Harvest.DoesNotExist,
                 Purchase.DoesNotExist,
@@ -486,7 +488,7 @@ class DocumentationSummaryService:
         is_past: bool = False,
         single_id: str | None = None,
         include_next_week: bool = False,
-        seller: int | None = None,
+        seller: str | None = None,
         is_preparation_lists: bool = False,
     ) -> list[dict[str, Any]]:
         """
@@ -500,7 +502,8 @@ class DocumentationSummaryService:
             is_past: Whether to include past data
             single_id: Filter to single entry ID
             include_next_week: Include next week's data
-            seller: Filter by seller (purchase only)
+            seller: Keep this seller's rows (purchase only); a row's plan is
+                decided across all suppliers of its slot first
             is_preparation_lists: Filter by short-term storage
 
         Returns:
@@ -515,7 +518,7 @@ class DocumentationSummaryService:
 
         # Build base filter
         base_filter = DocumentationSummaryService._build_base_filter(
-            year, delivery_week, day_number, seller, is_preparation_lists
+            year, delivery_week, day_number, is_preparation_lists
         )
 
         # Get managers
@@ -553,32 +556,12 @@ class DocumentationSummaryService:
             _day,
             storage_id,
         ), data in grouped_data.items():
-            # Calculate sums
-            (
-                theoretical_sum,
-                additional_sum,
-                theoretical_sum_share,
-                theoretical_sum_order,
-                additional_sum_share,
-                additional_sum_order,
-            ) = DocumentationSummaryService._calculate_sums(
-                data["theoretical_entries"], data["additional_entries"], model
-            )
-
-            # Get IDs and forecast info
-            theoretical_id = (
-                data["theoretical_entries"][0].id
-                if data["theoretical_entries"]
-                else None
-            )
-            additional_id = (
-                data["additional_entries"][0].id if data["additional_entries"] else None
-            )
             forecast_info = DocumentationSummaryService._get_forecast_fields(
                 data["theoretical_entries"]
             )
 
-            # Get note from theoretical entries (all share the same note)
+            # The slot's note, which a save writes to all its plans: every row
+            # of the slot shows it, whichever of the plans the row shows.
             theoretical_note = ""
             for theoretical_entry in data["theoretical_entries"]:
                 if theoretical_entry.note:
@@ -590,18 +573,30 @@ class DocumentationSummaryService:
                         theoretical_note = additional_entry.note
                         break
 
-            (
-                theoretical_current_stock,
-                theoretical_current_stock_share,
-                theoretical_current_stock_order,
-            ) = calculate_theoretical_stock(
-                (share_article_id, unit, size, storage_id),
-                theoretical_stock_map,
-                theoretical_sum_share=theoretical_sum_share or 0,
-            )
+            # Process actual entries, each with the plans its row shows
+            for entry, theoretical_entries, additional_entries in rows_with_their_plans(
+                model, data
+            ):
+                (
+                    theoretical_sum,
+                    additional_sum,
+                    theoretical_sum_share,
+                    theoretical_sum_order,
+                    additional_sum_share,
+                    additional_sum_order,
+                ) = DocumentationSummaryService._calculate_sums(
+                    theoretical_entries, additional_entries, model
+                )
+                (
+                    theoretical_current_stock,
+                    theoretical_current_stock_share,
+                    theoretical_current_stock_order,
+                ) = calculate_theoretical_stock(
+                    (share_article_id, unit, size, storage_id),
+                    theoretical_stock_map,
+                    theoretical_sum_share=theoretical_sum_share or 0,
+                )
 
-            # Process actual entries
-            for entry in data["actual_entries"]:
                 harvest_sums = None
                 if model == "harvest":
                     harvest_sums = (
@@ -619,8 +614,12 @@ class DocumentationSummaryService:
                     size=size,
                     theoretical_sum=theoretical_sum,
                     additional_sum=additional_sum,
-                    theoretical_id=theoretical_id,
-                    additional_id=additional_id,
+                    theoretical_id=(
+                        theoretical_entries[0].id if theoretical_entries else None
+                    ),
+                    additional_id=(
+                        additional_entries[0].id if additional_entries else None
+                    ),
                     forecast_info=forecast_info,
                     theoretical_current_stock=theoretical_current_stock,
                     harvest_sums=harvest_sums,
@@ -631,6 +630,9 @@ class DocumentationSummaryService:
                 result.append(result_entry)
 
         add_organic_status(model, result, grouped_data.values())
+        result = requested_purchase_rows(
+            model, result, seller=seller, single_id=single_id
+        )
         return sort_share_articles(result)
 
     @staticmethod

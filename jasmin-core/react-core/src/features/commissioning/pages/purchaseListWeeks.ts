@@ -23,66 +23,104 @@ const hasAmounts = (row: DocumentationSummaryRecord) =>
   );
 
 /**
- * A row for an article line only next week needs, built from next week's row.
- * It keeps next week's PU, stock and seller, but takes an id of its own and
- * this week's amounts and note, which are empty, so a save cannot reach next
- * week's entry.
+ * A supplier's row for an article line only next week needs, built from next
+ * week's row. It keeps next week's PU, stock and seller, but takes an id of
+ * its own and this week's amounts and note, which are empty, so a save cannot
+ * reach next week's entry.
  */
 function nextWeekOnlyRow(
-  line: string,
   nextWeekRow: DocumentationSummaryRecord,
-  nextWeekTheoretical: number,
+  id: string,
 ): DocumentationSummaryRecord {
   return {
     ...nextWeekRow,
-    id: `${NEXT_WEEK_ONLY_ID_PREFIX}${line}`,
+    id,
     theoretical_id: null,
     additional_id: null,
     theoretical_purchase_amount: 0,
     additional_theoretical_purchase_amount: 0,
     purchase_amount: null,
     note: "",
-    next_week_theoretical: nextWeekTheoretical,
   };
 }
 
+const rowsByLine = (rows: DocumentationSummaryRecord[]) => {
+  const byLine = new Map<string, DocumentationSummaryRecord[]>();
+  for (const row of rows) {
+    byLine.set(articleLine(row), [...(byLine.get(articleLine(row)) ?? []), row]);
+  }
+  return byLine;
+};
+
 /**
- * The purchase list's rows: the selected week's rows with an amount, each
- * with next week's theoretical amount of its line, then a row for every other
- * line next week needs. Such a line shows the selected week's own row when
- * the week has one without amounts, so its save updates that entry; only a
- * line the week lacks gets a next-week-only row. `nextWeekRows` is undefined
+ * How much of its line's stock each row takes off its need, this week's and
+ * next week's planned amounts, so the stock comes off a line once however many
+ * suppliers' rows show its plans. The rows take it in turn, each up to its
+ * need, and the line's last row shows what is left. A negative stock counts as
+ * none.
+ */
+export function stockTakenByRow(
+  rows: DocumentationSummaryRecord[],
+): Map<DocumentationSummaryRecord, number> {
+  const taken = new Map<DocumentationSummaryRecord, number>();
+  for (const lineRows of rowsByLine(rows).values()) {
+    let left = Math.max(Number(lineRows[0].theoretical_current_stock) || 0, 0);
+    lineRows.forEach((row, index) => {
+      const need =
+        Number(row.theoretical_purchase_amount ?? 0) +
+        (row.next_week_theoretical ?? 0);
+      const share = index === lineRows.length - 1 ? left : Math.min(left, need);
+      taken.set(row, share);
+      left -= share;
+    });
+  }
+  return taken;
+}
+
+/**
+ * The purchase list's rows, each article line's together: the selected week's
+ * rows with an amount, and a row for each of next week's planned amounts, so
+ * the list asks for it once and from its supplier. That is the supplier's row
+ * of the selected week, an amount-less one included, so a save updates that
+ * entry; a supplier without one gets a next-week-only row. Every row takes its
+ * part of its line's stock (`stock_taken`), shared out over all suppliers'
+ * rows before a picked `seller` keeps its own. `nextWeekRows` is undefined
  * when next week isn't included. Every row is a new object, so the query's
  * cached rows stay as the server sent them.
  */
 export function mergePurchaseListRows(
   currentWeekRows: DocumentationSummaryRecord[] | undefined,
   nextWeekRows: DocumentationSummaryRecord[] | undefined,
+  seller?: string | null,
 ): DocumentationSummaryRecord[] {
   const currentRows = currentWeekRows ?? [];
-  const listedRows = currentRows.filter(hasAmounts);
-  if (!nextWeekRows) {
-    return listedRows.map((row) => ({ ...row, next_week_theoretical: 0 }));
-  }
+  const currentByLine = rowsByLine(currentRows);
+  const onlyNextWeek = new Map<string, DocumentationSummaryRecord>();
+  const onlyNextWeekRow = (nextWeekRow: DocumentationSummaryRecord) => {
+    const id = `${NEXT_WEEK_ONLY_ID_PREFIX}${articleLine(nextWeekRow)}_${nextWeekRow.seller ?? ""}`;
+    const row = onlyNextWeek.get(id) ?? nextWeekOnlyRow(nextWeekRow, id);
+    onlyNextWeek.set(id, row);
+    return row;
+  };
 
-  const nextWeekByLine = new Map<string, DocumentationSummaryRecord>();
-  for (const row of nextWeekRows) nextWeekByLine.set(articleLine(row), row);
-
-  const rows: DocumentationSummaryRecord[] = listedRows.map((row) => ({
-    ...row,
-    next_week_theoretical:
-      nextWeekByLine.get(articleLine(row))?.theoretical_purchase_amount ?? 0,
-  }));
-  const listedLines = new Set(listedRows.map(articleLine));
-  for (const [line, nextWeekRow] of nextWeekByLine) {
-    const nextWeekTheoretical = nextWeekRow.theoretical_purchase_amount ?? 0;
-    if (!nextWeekTheoretical || listedLines.has(line)) continue;
-    const currentWeekRow = currentRows.find((row) => articleLine(row) === line);
-    rows.push(
-      currentWeekRow
-        ? { ...currentWeekRow, next_week_theoretical: nextWeekTheoretical }
-        : nextWeekOnlyRow(line, nextWeekRow, nextWeekTheoretical),
-    );
+  const nextWeekByRow = new Map<DocumentationSummaryRecord, number>();
+  for (const nextWeekRow of nextWeekRows ?? []) {
+    const theoretical = Number(nextWeekRow.theoretical_purchase_amount ?? 0);
+    if (!theoretical) continue;
+    const row =
+      currentByLine
+        .get(articleLine(nextWeekRow))
+        ?.find((current) => current.seller === nextWeekRow.seller) ??
+      onlyNextWeekRow(nextWeekRow);
+    nextWeekByRow.set(row, (nextWeekByRow.get(row) ?? 0) + theoretical);
   }
-  return rows;
+  const listed = [
+    ...currentRows.filter((row) => hasAmounts(row) || nextWeekByRow.has(row)),
+    ...onlyNextWeek.values(),
+  ];
+  const rows = [...rowsByLine(listed).values()]
+    .flat()
+    .map((row) => ({ ...row, next_week_theoretical: nextWeekByRow.get(row) ?? 0 }));
+  for (const [row, taken] of stockTakenByRow(rows)) row.stock_taken = taken;
+  return seller ? rows.filter((row) => row.seller === seller) : rows;
 }

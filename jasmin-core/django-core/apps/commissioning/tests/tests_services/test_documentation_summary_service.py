@@ -37,13 +37,9 @@ class TestBuildBaseFilter:
         assert "year" in str(q)
         assert "delivery_week" in str(q)
 
-    def test_with_day_and_seller(self):
-        q = DocumentationSummaryService._build_base_filter(
-            2026, 15, day_number=2, seller=99
-        )
-        q_str = str(q)
-        assert "day" in q_str
-        assert "seller" in q_str
+    def test_with_day(self):
+        q = DocumentationSummaryService._build_base_filter(2026, 15, day_number=2)
+        assert "day" in str(q)
 
 
 # ---------------------------------------------------------------------------

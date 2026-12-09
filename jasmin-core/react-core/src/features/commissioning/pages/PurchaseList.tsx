@@ -155,7 +155,8 @@ export default function PurchaseList() {
   });
 
   // Next week comes from a query of its own below, so ticking the box leaves
-  // this one's key as it is.
+  // this one's key as it is. Both load every supplier's rows; the merge keeps
+  // the picked supplier's.
   const listParams =
     useMemo<CommissioningDocumentationSummarySummaryRetrieveParams>(
       () => ({
@@ -163,10 +164,9 @@ export default function PurchaseList() {
         delivery_week: selectedWeek,
         is_past: isPast,
         model: "purchase",
-        seller: selectedReseller ?? undefined,
         is_preparation_lists: true,
       }),
-      [selectedYear, selectedWeek, selectedReseller, isPast],
+      [selectedYear, selectedWeek, isPast],
     );
 
   const nextWeekParams =
@@ -177,10 +177,9 @@ export default function PurchaseList() {
         delivery_week: nextWeek.week,
         is_past: isWeekInPast(nextWeek.year, nextWeek.week),
         model: "purchase",
-        seller: selectedReseller ?? undefined,
         is_preparation_lists: true,
       };
-    }, [selectedYear, selectedWeek, selectedReseller]);
+    }, [selectedYear, selectedWeek]);
 
   const { data: rawCurrentWeek, isFetching: currentWeekFetching } =
     useCommissioningDocumentationSummarySummaryRetrieve(listParams);
@@ -202,8 +201,9 @@ export default function PurchaseList() {
         includeNextWeek
           ? (rawNextWeek as DocumentationSummaryRecord[] | undefined)
           : undefined,
+        selectedReseller,
       ),
-    [rawCurrentWeek, rawNextWeek, includeNextWeek],
+    [rawCurrentWeek, rawNextWeek, includeNextWeek, selectedReseller],
   );
 
   // A purchase this week changes the stock next week starts from, so a save
@@ -236,14 +236,13 @@ export default function PurchaseList() {
     return data.map((record) => {
       const theoretical = parseNumber(record.theoretical_purchase_amount);
       const nextWeekTheoretical = parseNumber(record.next_week_theoretical);
-      const inStock = parseNumber(record.theoretical_current_stock);
       const amountPerPu = parseNumber(record.amount_per_pu);
       const additionalPurchase = parseNumber(
         record.additional_theoretical_purchase_amount,
       );
 
-      // Calculate amounts (current week only for stock-related)
-      const stillInStockAmount = Math.max(inStock, 0);
+      // The row's part of its line's stock, so the line's rows take it off once
+      const stillInStockAmount = record.stock_taken ?? 0;
       const toPurchaseAmount = Math.max(theoretical - stillInStockAmount, 0);
 
       // Combined = current + next week

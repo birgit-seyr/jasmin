@@ -1,11 +1,13 @@
 """A purchase's weekly slot, where the office's purchases, the planner's
 placeholders and the bulk "set as expected" meet.
 
-A new purchase without a day takes ``PURCHASE_DAY`` and fills the empty
-placeholder of its supplier and storage instead of adding a second row. The
+A purchase always sits on ``PURCHASE_DAY``, whatever day a client sends, and a
+new one fills the empty placeholder of its supplier and storage instead of
+adding a second row. The
 planner's placeholder never takes over a purchase documented from another
 supplier, nor joins one as an empty row, and "set as expected" writes the
-selected supplier's row only.
+selected supplier's row only. The summary shows each planned amount on one row
+of the slot.
 """
 
 from __future__ import annotations
@@ -33,11 +35,13 @@ from apps.commissioning.services.theoretical_objects import (
     _ensure_purchase_placeholder,
 )
 from apps.commissioning.tests.factories import (
+    AdditionalTheoreticalPurchaseFactory,
     PurchaseFactory,
     ResellerFactory,
     ShareArticleFactory,
     ShareContentFactory,
     StorageFactory,
+    TheoreticalPurchaseFactory,
 )
 
 YEAR, WEEK = 2026, 15
@@ -175,7 +179,7 @@ class TestPlannerPlaceholder:
 
 @pytest.mark.django_db
 class TestOfficePurchase:
-    def _post(self, api_client, article, storage, seller):
+    def _post(self, api_client, article, storage, seller, **extra):
         """What the purchase page sends: a week, a seller, no weekday."""
         return api_client.post(
             PURCHASE_URL,
@@ -188,9 +192,36 @@ class TestOfficePurchase:
                 "amount": "4",
                 "storage": str(storage.id),
                 **({"seller": str(seller.id)} if seller else {}),
+                **extra,
             },
             format="json",
         )
+
+    def test_a_day_the_client_sends_gives_way_to_the_weekly_slot(
+        self, api_client, tenant, article, storage
+    ):
+        resp = self._post(
+            api_client, article, storage, ResellerFactory(), day_number=PURCHASE_DAY + 2
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert Purchase.objects.get(id=resp.data["id"]).day_number == PURCHASE_DAY
+
+    @pytest.mark.parametrize("day_number", [None, PURCHASE_DAY + 2])
+    def test_an_edit_keeps_the_purchase_on_its_weekly_slot(
+        self, api_client, tenant, article, storage, day_number
+    ):
+        purchase = _row(article, storage, ResellerFactory(), Decimal("5"))
+
+        resp = api_client.patch(
+            reverse("purchase-detail", args=[purchase.pk]),
+            {"day_number": day_number, "amount": "6"},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        purchase.refresh_from_db()
+        assert (purchase.day_number, purchase.amount) == (PURCHASE_DAY, Decimal("6"))
 
     def test_without_a_supplier_fills_the_placeholder_without_one(
         self, api_client, tenant, article, storage
@@ -331,6 +362,145 @@ class TestSetAsExpected:
         assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
         placeholder.refresh_from_db()
         assert placeholder.amount is None
+
+
+def _planned(article, storage, seller, amount, note=""):
+    return TheoreticalPurchaseFactory(
+        year=YEAR,
+        delivery_week=WEEK,
+        day_number=PURCHASE_DAY,
+        share_article=article,
+        storage=storage,
+        seller=seller,
+        amount=Decimal(amount),
+        note=note,
+    )
+
+
+def _rows(article, **scope):
+    """The week's purchase rows of ``article``, whatever other tests left."""
+    rows = DocumentationSummaryService.get_summary(YEAR, WEEK, "purchase", **scope)
+    return [row for row in rows if row["share_article"] == article.id]
+
+
+def _summary(article, **scope):
+    return {
+        row["id"]: (
+            row["theoretical_purchase_amount"],
+            row["additional_theoretical_purchase_amount"],
+        )
+        for row in _rows(article, **scope)
+    }
+
+
+@pytest.mark.django_db
+class TestThePlanShowsOnce:
+    def test_on_its_own_suppliers_row_and_on_no_other(self, tenant, article, storage):
+        planned, other = ResellerFactory(), ResellerFactory()
+        placeholder = _row(article, storage, planned, None)
+        bought = _row(article, storage, other, Decimal("5"))
+        _planned(article, storage, planned, "8")
+        AdditionalTheoreticalPurchaseFactory(
+            year=YEAR,
+            delivery_week=WEEK,
+            day_number=PURCHASE_DAY,
+            share_article=article,
+            storage=storage,
+            seller=other,
+            amount=Decimal("2"),
+        )
+
+        assert _summary(article) == {
+            placeholder.id: (Decimal("8"), 0),
+            bought.id: (0, Decimal("2")),
+        }
+
+    def test_without_its_suppliers_row_on_the_documented_purchase(
+        self, tenant, article, storage
+    ):
+        other = ResellerFactory()
+        empty = _row(article, storage, ResellerFactory(), None)
+        bought = _row(article, storage, other, Decimal("5"))
+        _planned(article, storage, ResellerFactory(), "8", note="Bio")
+
+        rows = {row["id"]: row for row in _rows(article)}
+
+        assert rows[bought.id]["theoretical_purchase_amount"] == Decimal("8")
+        assert rows[bought.id]["note"] == "Bio"
+        assert rows[empty.id]["theoretical_purchase_amount"] == 0
+        assert rows[empty.id]["theoretical_id"] is None
+
+    def test_without_a_supplier_on_the_row_without_one(self, tenant, article, storage):
+        bought = _row(article, storage, ResellerFactory(), Decimal("5"))
+        loose = _row(article, storage, None, None)
+        _planned(article, storage, None, "6")
+
+        assert _summary(article) == {bought.id: (0, 0), loose.id: (Decimal("6"), 0)}
+
+    def test_without_a_supplier_or_a_row_without_one_on_the_documented_purchase(
+        self, tenant, article, storage
+    ):
+        empty = _row(article, storage, ResellerFactory(), None)
+        bought = _row(article, storage, ResellerFactory(), Decimal("5"))
+        _planned(article, storage, None, "6")
+
+        assert _summary(article) == {empty.id: (0, 0), bought.id: (Decimal("6"), 0)}
+
+    def test_the_rows_of_a_slot_come_documented_first_then_by_id(
+        self, tenant, article, storage
+    ):
+        """The purchase list shares a line's stock out in this order, so it
+        must not follow the order the database happens to return."""
+        empty_rows = sorted(
+            (_row(article, storage, ResellerFactory(), None) for _ in range(2)),
+            key=lambda row: row.pk,
+        )
+        bought = _row(article, storage, ResellerFactory(), Decimal("5"))
+
+        assert [row["id"] for row in _rows(article)] == [
+            bought.id,
+            *(row.id for row in empty_rows),
+        ]
+
+    def test_the_slots_note_shows_on_every_row(self, tenant, article, storage):
+        planned = ResellerFactory()
+        placeholder = _row(article, storage, planned, None)
+        bought = _row(article, storage, ResellerFactory(), Decimal("5"))
+        _planned(article, storage, planned, "8", note="Bio")
+
+        rows = _rows(article)
+
+        assert {row["id"]: row["note"] for row in rows} == {
+            placeholder.id: "Bio",
+            bought.id: "Bio",
+        }
+
+    def test_a_supplier_sees_the_plan_the_whole_slot_gives_its_row(
+        self, tenant, article, storage
+    ):
+        """Filtered to the planned supplier, whose plan sits on another
+        supplier's purchase, the list has no row for it."""
+        planned, other = ResellerFactory(), ResellerFactory()
+        bought = _row(article, storage, other, Decimal("5"))
+        _planned(article, storage, planned, "8")
+
+        assert _summary(article, seller=other.id) == {bought.id: (Decimal("8"), 0)}
+        assert _summary(article, seller=planned.id) == {}
+
+    def test_a_saved_row_echoes_the_plan_it_shows_in_the_list(
+        self, tenant, article, storage
+    ):
+        planned, other = ResellerFactory(), ResellerFactory()
+        placeholder = _row(article, storage, planned, None)
+        bought = _row(article, storage, other, Decimal("5"))
+        _planned(article, storage, planned, "8")
+
+        assert _summary(article, single_id=bought.id, seller=other.id) == {
+            bought.id: (0, 0)
+        }
+        assert _summary(article, single_id=placeholder.id) == {
+            placeholder.id: (Decimal("8"), 0)
+        }
 
 
 @pytest.mark.django_db

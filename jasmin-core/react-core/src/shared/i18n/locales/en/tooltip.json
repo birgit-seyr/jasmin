@@ -12,7 +12,7 @@
   "additional_theoretical_clean_amount": "Added to \"Actually to clean\" (or taken off with a minus), in whole numbers. On a day before today, the correction and the planned amount stay as they were; the stock can still change.",
   "needed_harvesting_crates": "Here you can see how many and which harvest crates are needed in the field.",
   "weekly_plan_absent_employees": "Staff members absent from Monday to Friday don't appear here.",
-  "still_in_stock_purchase": "Stock in the short-term storage at the end of this week's Monday: counted, otherwise calculated; a negative stock counts as 0. It is taken off the need, only once when the following week is included.",
+  "still_in_stock_purchase": "Stock in the short-term storage at the end of this week's Monday: counted, otherwise calculated; a negative stock counts as 0. It is taken off the need, only once when the following week is included. The rows of an article's suppliers share it: each takes up to its need, and the last shows the rest.",
   "invoice_creation": "Creates the invoice for this delivery note and finalizes the delivery note. For an invoice covering several delivery notes, go to Invoices. The e-PDF contains ZUGFeRD XML, which makes it an electronic invoice.",
   "crates_in_orders": "For an order, the required crates are calculated automatically here, but can be adjusted manually.",
   "offer_creation_button": "Creates non-finalized proposals for every offer group: the harvest forecast (rows for resellers or for the group) plus Monday's stock marked \"For resellers\", minus the share demand, at the article prices. Anything already offered, under one PU, or without a PU amount on the article is skipped. Every group gets the whole amount; with several groups, adjust the amounts.",

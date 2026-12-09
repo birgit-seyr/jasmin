@@ -565,19 +565,6 @@ describe("PurchaseList with next week included", () => {
     expect(api.partialUpdate).not.toHaveBeenCalled();
   });
 
-  it("takes the picked supplier over next week's for a next-week-only row", async () => {
-    renderPage();
-    await userEvent.click(screen.getByRole("button", { name: "pick supplier" }));
-    await includeNextWeek();
-    const beans = rowOf("art-b");
-
-    await save(beans, { ...beans, additional_theoretical_purchase: "1" });
-
-    expect(api.create).toHaveBeenCalledWith(
-      expect.objectContaining({ seller: "seller-picked" }),
-    );
-  });
-
   it("still updates a row of the selected week by its own id", async () => {
     renderPage();
     await includeNextWeek();
@@ -610,6 +597,63 @@ describe("PurchaseList with next week included", () => {
     expect(selectedWeekParams().length).toBeGreaterThan(0);
     for (const params of selectedWeekParams()) {
       expect(params).not.toHaveProperty("include_next_week");
+    }
+  });
+});
+
+describe("PurchaseList with an article from two suppliers", () => {
+  // Apples from two suppliers: 6 kg in stock for 5 and 3 kg planned.
+  const TWO_SUPPLIERS = settled([
+    summaryRow({
+      id: "cur-other",
+      share_article: "art-a",
+      share_article_name: "Apples",
+      seller: "seller-other",
+      theoretical_purchase_amount: 5,
+      theoretical_current_stock: 6,
+    }),
+    summaryRow({
+      id: "cur-picked",
+      share_article: "art-a",
+      share_article_name: "Apples",
+      seller: "seller-picked",
+      theoretical_purchase_amount: 3,
+      theoretical_current_stock: 6,
+    }),
+  ]);
+
+  beforeEach(() => {
+    api.summaryRetrieve.mockImplementation(
+      (_params: unknown, options?: { query?: { enabled?: boolean } }) =>
+        options === undefined ? TWO_SUPPLIERS : IDLE,
+    );
+  });
+
+  const stockAndToPurchase = () =>
+    rowsOf("art-a").map((row) => [
+      row.id,
+      row.computed_still_in_stock,
+      row.computed_to_purchase,
+    ]);
+
+  it("takes the stock off the article once, shared out over its suppliers' rows", async () => {
+    renderPage();
+    await screen.findByText("commissioning.purchase_list");
+
+    expect(stockAndToPurchase()).toEqual([
+      ["cur-other", 5, 0],
+      ["cur-picked", 1, 2],
+    ]);
+  });
+
+  it("shows the picked supplier's rows with their part of the stock", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "pick supplier" }));
+
+    expect(stockAndToPurchase()).toEqual([["cur-picked", 1, 2]]);
+    await includeNextWeek();
+    for (const params of [...selectedWeekParams(), lastNextWeekParams()]) {
+      expect(params).not.toHaveProperty("seller");
     }
   });
 });
