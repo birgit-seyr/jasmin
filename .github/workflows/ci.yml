@@ -92,7 +92,7 @@ jobs:
         continue-on-error: true
 
   backend:
-    name: Backend (pytest, black, ruff, mypy)
+    name: Backend (pytest, ruff, mypy)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -174,8 +174,8 @@ jobs:
           poetry env use "${{ steps.setup-python.outputs.python-path }}"
           poetry install --no-interaction --no-ansi
 
-      - name: Format check (black)
-        run: poetry run black --check apps config core scripts
+      - name: Format check (ruff format)
+        run: poetry run ruff format --check apps config core scripts
 
       - name: Lint (ruff, frozen baseline)
         # Runs the FULL rule set from pyproject.toml and fails on any finding not

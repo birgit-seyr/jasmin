@@ -208,7 +208,8 @@ class OptinService:
             result.append(share_delivery)
         # Sort by delivery date so the card reads chronologically.
         result.sort(
-            key=lambda share_delivery: share_delivery_date(share_delivery)
-            or datetime.date.max
+            key=lambda share_delivery: (
+                share_delivery_date(share_delivery) or datetime.date.max
+            )
         )
         return result

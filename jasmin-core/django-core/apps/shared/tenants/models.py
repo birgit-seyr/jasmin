@@ -811,7 +811,8 @@ class TenantSettings(JasminModel):
             # Deterministic tie-break (defense-in-depth alongside the
             # one-current-per-tenant constraint): never let two same-valid_from
             # rows resolve differently across reads.
-            .order_by("-valid_from", "-created_at", "-id").first()
+            .order_by("-valid_from", "-created_at", "-id")
+            .first()
         )
 
     def to_dict(self) -> dict[str, Any]:

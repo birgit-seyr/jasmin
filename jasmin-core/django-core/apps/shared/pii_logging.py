@@ -94,7 +94,7 @@ class PIIReadLoggingMixin:
             subject_id = url_kwargs.get(self.pii_read_subject_kwarg, "?")
             actor = getattr(request.user, "email", None) or "anonymous"
             logger.info(
-                "pii.read actor=%s subject_kind=%s subject_id=%s " "tenant=%s ip=%s",
+                "pii.read actor=%s subject_kind=%s subject_id=%s tenant=%s ip=%s",
                 sanitize_log_value(actor),
                 subject_kind,
                 sanitize_log_value(subject_id),

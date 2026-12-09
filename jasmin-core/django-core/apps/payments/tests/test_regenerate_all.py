@@ -230,9 +230,9 @@ class TestRegenerateAll:
         large_settings = _table_selects(ctx_large, settings_table)
 
         # Tenant resolved exactly once, regardless of subscription count.
-        assert (
-            small_tenant <= 1
-        ), f"expected <=1 Tenant SELECT for 1 sub, got {small_tenant}"
+        assert small_tenant <= 1, (
+            f"expected <=1 Tenant SELECT for 1 sub, got {small_tenant}"
+        )
         assert large_tenant == small_tenant, (
             "Tenant query fans out across subscriptions: "
             f"1 sub -> {small_tenant} selects, 5 subs -> {large_tenant}"

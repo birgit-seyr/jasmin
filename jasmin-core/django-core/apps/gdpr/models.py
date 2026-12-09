@@ -447,10 +447,7 @@ class DeletionRequest(AdminConfirmableMixin, JasminModel):
             and self.superseded_at < self.requested_at
         ):
             raise ValidationError(
-                {
-                    "superseded_at": "Supersession cannot be before the "
-                    "request was made."
-                }
+                {"superseded_at": "Supersession cannot be before the request was made."}
             )
 
     # ------------------------------------------------------------------ #

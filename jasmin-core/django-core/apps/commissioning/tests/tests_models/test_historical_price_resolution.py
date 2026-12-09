@@ -184,9 +184,10 @@ class TestShareArticlePriceHistoryResolution:
             net_price_for_orders_pieces_1=Decimal("2.00"),
             tax_rate=Decimal("7.00"),
         )
-        with pytest.raises(
-            IntegrityError, match="sharearticlenetprice_no_overlap"
-        ), transaction.atomic():
+        with (
+            pytest.raises(IntegrityError, match="sharearticlenetprice_no_overlap"),
+            transaction.atomic(),
+        ):
             ShareArticleNetPrice.objects.bulk_create([overlapping])
 
     def test_open_ended_window_resolves_for_far_future_dates(self, tenant):

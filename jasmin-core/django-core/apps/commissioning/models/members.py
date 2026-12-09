@@ -524,8 +524,7 @@ class CoopShare(JasminModel, PayableMixin, AdminConfirmableMixin, CancellableMix
             "payback_due_date",
             "cancelled_effective_at",
             message=(
-                "Payback due date must be on or after the effective "
-                "cancellation date."
+                "Payback due date must be on or after the effective cancellation date."
             ),
         )
         validate_nullable_date_order(

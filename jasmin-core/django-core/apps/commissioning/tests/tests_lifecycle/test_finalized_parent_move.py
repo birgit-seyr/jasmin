@@ -448,9 +448,9 @@ class TestLiveTriggerCarriesParentMoveGuard:
             assert row, f"trigger function for {table} not found"
             body = row[0]
             for column, parent_table in _expected_parent_columns(model):
-                assert (
-                    f"NEW.{column} IS DISTINCT FROM OLD.{column}" in body
-                ), f"{table}: trigger lacks the parent-move guard for {column}"
-                assert (
-                    f"FROM %I.{parent_table} WHERE" in body
-                ), f"{table}: trigger does not look up {parent_table}"
+                assert f"NEW.{column} IS DISTINCT FROM OLD.{column}" in body, (
+                    f"{table}: trigger lacks the parent-move guard for {column}"
+                )
+                assert f"FROM %I.{parent_table} WHERE" in body, (
+                    f"{table}: trigger does not look up {parent_table}"
+                )

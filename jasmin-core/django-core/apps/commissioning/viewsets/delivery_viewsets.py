@@ -760,8 +760,7 @@ class DeliveryExceptionPeriodViewSet(RolePermissionsMixin, viewsets.ModelViewSet
         # can't be bypassed by a code path that skips validation.
         if instance.has_started():
             raise DeliveryExceptionPeriodLocked(
-                "This delivery pause has already started and can no longer be "
-                "changed."
+                "This delivery pause has already started and can no longer be changed."
             )
         old_weeks = weeks_in_range(instance.valid_from, instance.valid_until)
         old_variation_id = instance.share_type_variation_id
@@ -797,8 +796,7 @@ class DeliveryExceptionPeriodViewSet(RolePermissionsMixin, viewsets.ModelViewSet
         # re-installs their future weeks' deliveries via the resync below).
         if instance.has_started():
             raise DeliveryExceptionPeriodLocked(
-                "This delivery pause has already started and can no longer be "
-                "deleted."
+                "This delivery pause has already started and can no longer be deleted."
             )
         variation_id = instance.share_type_variation_id
         freed = weeks_in_range(instance.valid_from, instance.valid_until)

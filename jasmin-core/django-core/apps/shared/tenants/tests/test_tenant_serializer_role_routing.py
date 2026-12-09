@@ -114,7 +114,7 @@ class TestTenantSerializerRoleRouting:
         body = response.json()
         for field in OFFICE_ONLY_FIELDS:
             assert field not in body, (
-                f"Customer-role caller received office-only field " f"{field!r}."
+                f"Customer-role caller received office-only field {field!r}."
             )
 
     def test_office_receives_office_only_fields(self, tenant, tenant_host):
@@ -144,9 +144,9 @@ class TestTenantSerializerRoleRouting:
         assert response.status_code == status.HTTP_200_OK
         body = response.json()
         for field in OFFICE_ONLY_FIELDS:
-            assert (
-                field in body
-            ), f"Staff-role caller did NOT receive office field {field!r}."
+            assert field in body, (
+                f"Staff-role caller did NOT receive office field {field!r}."
+            )
 
     def test_admin_receives_office_only_fields(self, tenant, tenant_host):
         """Admin is the role gated by ``write_permission`` — they patch
@@ -160,9 +160,9 @@ class TestTenantSerializerRoleRouting:
         assert response.status_code == status.HTTP_200_OK
         body = response.json()
         for field in OFFICE_ONLY_FIELDS:
-            assert (
-                field in body
-            ), f"Admin-role caller did NOT receive office field {field!r}."
+            assert field in body, (
+                f"Admin-role caller did NOT receive office field {field!r}."
+            )
 
     @pytest.mark.parametrize("roles", [["member"], ["office"]])
     def test_shared_fields_present_for_every_role(self, tenant, tenant_host, roles):

@@ -177,8 +177,7 @@ class MarketPriceViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
 
     @extend_schema(
         description=(
-            "The XLSX the market scales import: the week's active prices by PLU "
-            "number."
+            "The XLSX the market scales import: the week's active prices by PLU number."
         ),
         parameters=[
             catalogue_param("year", required=True),

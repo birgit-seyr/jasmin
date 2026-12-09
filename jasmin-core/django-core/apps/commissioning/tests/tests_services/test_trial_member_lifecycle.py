@@ -64,12 +64,12 @@ class TestPostConfirmGuardsMemberNumber:
         member._post_confirm(admin_user=None)
         member.refresh_from_db()
 
-        assert (
-            member.member_number is None
-        ), "Trial members are not Mitglieder under GenG — no Mitgliedsnummer."
-        assert (
-            member.entry_date is None
-        ), "Trial members are not Mitglieder under GenG — no Eintrittsdatum."
+        assert member.member_number is None, (
+            "Trial members are not Mitglieder under GenG — no Mitgliedsnummer."
+        )
+        assert member.entry_date is None, (
+            "Trial members are not Mitglieder under GenG — no Eintrittsdatum."
+        )
 
     def test_existing_entry_date_is_preserved(self, tenant):
         """Migrated members whose real Eintrittsdatum predates the
@@ -120,12 +120,12 @@ class TestCoopShareTriggersTrialConversion:
         member.refresh_from_db()
         assert member.is_trial is False
         assert member.trial_converted_at is not None
-        assert (
-            member.member_number is not None
-        ), "Conversion must assign the GenG Mitgliedsnummer."
-        assert (
-            member.entry_date == timezone.localdate()
-        ), "Conversion must stamp Eintrittsdatum to today (GenG §30)."
+        assert member.member_number is not None, (
+            "Conversion must assign the GenG Mitgliedsnummer."
+        )
+        assert member.entry_date == timezone.localdate(), (
+            "Conversion must stamp Eintrittsdatum to today (GenG §30)."
+        )
 
     def test_coop_share_on_full_member_preserves_existing_fields(self, tenant):
         """Confirming a CoopShare for a member who was never on trial does
@@ -139,9 +139,9 @@ class TestCoopShareTriggersTrialConversion:
         member.refresh_from_db()
 
         assert member.is_trial is False
-        assert (
-            member.trial_converted_at is None
-        ), "Direct full members should never have a conversion timestamp."
+        assert member.trial_converted_at is None, (
+            "Direct full members should never have a conversion timestamp."
+        )
         assert member.member_number == original_number
         assert member.entry_date == historical
 

@@ -67,7 +67,7 @@ takes `POSTGRES_PASSWORD` out of the backup container:
    (`git apply --check` first; the patch also moves the allowlist file).
 2. Run the gates: `bash scripts/verify_super_admin_allowlist.sh`,
    `sh -n backups/*.sh`, `bash -n scripts/*.sh`, and in
-   `jasmin-core/django-core`: `poetry run black --check config` and
+   `jasmin-core/django-core`: `poetry run ruff format --check config` and
    `poetry run python scripts/module_length.py check`.
 3. Fix the two comments in `.env.example` that name the allowlist path, and add
    `BACKUP_DB_USER=` / `BACKUP_DB_PASSWORD=` to it with a short comment.
@@ -225,7 +225,7 @@ the tree already, so enabling GlitchTip is safe from that side.
 2. Run the gates: `sh -n backups/backup.sh`, `bash -n scripts/*.sh`, and in
    `jasmin-core/django-core`:
    `POSTGRES_PORT=5433 poetry run pytest apps/notifications/tests/test_huey_heartbeat.py`,
-   `poetry run black --check apps`, `poetry run python scripts/ruff_baseline.py check`,
+   `poetry run ruff format --check apps`, `poetry run python scripts/ruff_baseline.py check`,
    `poetry run python scripts/mypy_baseline.py check`.
 3. Add `KUMA_PUSH_BACKUP_URL=`, `KUMA_PUSH_HUEY_URL=` and
    `GLITCHTIP_EMAIL_URL=` with a short comment to `.env.example`, and check its

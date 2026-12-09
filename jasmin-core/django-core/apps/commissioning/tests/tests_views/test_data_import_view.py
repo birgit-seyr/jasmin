@@ -473,12 +473,7 @@ class TestUnreadableRowUpload:
         import."""
         oversized = '"' + "x" * (csv.field_size_limit() + 10) + '"'
         content = (
-            "Name,Number\n"
-            "name,number\n"
-            "text,int\n"
-            "GoodOne,1\n"
-            f"{oversized},2\n"
-            "GoodTwo,3\n"
+            f"Name,Number\nname,number\ntext,int\nGoodOne,1\n{oversized},2\nGoodTwo,3\n"
         )
 
         resp = api_client.post(

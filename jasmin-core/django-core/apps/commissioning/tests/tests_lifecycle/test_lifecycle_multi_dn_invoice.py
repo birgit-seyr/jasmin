@@ -861,12 +861,12 @@ class TestBatchIntegrity:
         assert invoices_created == N_RESELLERS * N_ORDERS_PER_RESELLER
 
         # Global counts.
-        assert (
-            InvoiceResellerContent.objects.count() == seen_articles_total
-        ), "Article-line invoice rows lost somewhere in the chain"
-        assert (
-            CrateContentInvoiceReseller.objects.count() == seen_crates_total
-        ), "Crate invoice rows lost somewhere in the chain"
+        assert InvoiceResellerContent.objects.count() == seen_articles_total, (
+            "Article-line invoice rows lost somewhere in the chain"
+        )
+        assert CrateContentInvoiceReseller.objects.count() == seen_crates_total, (
+            "Crate invoice rows lost somewhere in the chain"
+        )
 
         # Every invoice has a non-zero sum and at least one of each row.
         for invoice in InvoiceReseller.objects.all():

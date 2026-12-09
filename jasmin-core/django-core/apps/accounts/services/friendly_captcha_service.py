@@ -116,8 +116,7 @@ def verify_captcha(solution: str | None, *, scope: str) -> None:
             exc.__class__.__name__,
         )
         _alert_unverifiable(
-            f"The Friendly Captcha API could not be reached "
-            f"({exc.__class__.__name__})."
+            f"The Friendly Captcha API could not be reached ({exc.__class__.__name__})."
         )
         raise CaptchaVerificationFailed(
             "Captcha verification is temporarily unavailable. Please try again."

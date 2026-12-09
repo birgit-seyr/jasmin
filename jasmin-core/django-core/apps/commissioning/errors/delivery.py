@@ -259,8 +259,7 @@ class DonationJokerAllowanceUsedUp(ConflictError):
 
     def __init__(self, *, taken: int, allowed: int) -> None:
         super().__init__(
-            f"This subscription's donation jokers are used up ({taken} of "
-            f"{allowed}).",
+            f"This subscription's donation jokers are used up ({taken} of {allowed}).",
             field="donation_joker_taken",
             details={"taken": taken, "allowed": allowed},
         )

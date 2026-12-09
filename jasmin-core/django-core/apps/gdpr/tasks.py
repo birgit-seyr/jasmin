@@ -264,7 +264,7 @@ def _run_for_current_schema(
                 failed_member_ids.append(member.pk)
         else:
             log.info(
-                "gdpr.ex_member_anonymised member_id=%s " "days_since_cancellation=%s",
+                "gdpr.ex_member_anonymised member_id=%s days_since_cancellation=%s",
                 member.pk,
                 days_since,
             )

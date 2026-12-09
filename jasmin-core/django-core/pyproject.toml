@@ -98,7 +98,6 @@ python-stdnum = "^2.2"
 pytest = "^9.0.3"
 pytest-cov = "^7.1.0"
 pytest-django = "^4.5"
-black = "^26.10.1"
 factory-boy = "^3.3"
 time-machine = "^3.2.0"
 ruff = ">=0.15.13,<0.18.0"
@@ -211,12 +210,15 @@ show_missing = true
 skip_covered = false
 precision = 1
 
-# Ruff replaces flake8/isort/pyupgrade with a single fast tool.
-# Install: `poetry add --group dev ruff`
-# Run:     `poetry run ruff check apps core config`
+# Ruff lints and formats the backend.
+# Run: `poetry run ruff check apps config core scripts`
+#      `poetry run ruff format apps config core scripts`
 [tool.ruff]
-line-length = 100
+# The width the formatter and the import sorter wrap at.
+line-length = 88
 target-version = "py311"
+# Migrations are generated, and makemigrations writes them in its own style:
+# neither linted nor formatted.
 extend-exclude = ["migrations", "venv", "staticfiles", "media"]
 
 [tool.ruff.lint]
@@ -249,7 +251,7 @@ select = [
     "N", "C901", "PLR0913", "PLR0915",
 ]
 ignore = [
-    "E501",  # line-too-long — handled by black
+    "E501",  # line-too-long — the formatter wraps what can be wrapped
     "B008",  # function call in default arg — common in Django (e.g. `models.SET_NULL`)
     # N818 wants every exception class to end in `Error`. The JasminError
     # hierarchy deliberately does the opposite for its LEAF errors: the bases

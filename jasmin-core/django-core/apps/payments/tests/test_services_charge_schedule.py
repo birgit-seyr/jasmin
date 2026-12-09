@@ -409,9 +409,9 @@ class TestSmoothedStrategy:
         # Issued amounts untouched; total never goes below what was collected.
         assert sum(c.expected_amount for c in all_charges) == Decimal("20.00")
         # The over-collection is logged (10€ owed back), not swallowed.
-        assert any(
-            "over-collection" in r.message for r in caplog.records
-        ), "expected a SMOOTHED over-collection WARNING"
+        assert any("over-collection" in r.message for r in caplog.records), (
+            "expected a SMOOTHED over-collection WARNING"
+        )
 
     def test_no_period_after_a_member_exit_is_billed(
         self, tenant, tenant_settings, subscription, caplog
@@ -1204,7 +1204,8 @@ class TestOptinExclusion:
         tenant_settings.save(update_fields=["billing_strategy"])
         subscription = self._optin_subscription(tenant_settings, member)
         deliveries = _make_deliveries_for_subscription(
-            subscription, [(2026, w) for w in range(2, 8)]  # 6 deliveries
+            subscription,
+            [(2026, w) for w in range(2, 8)],  # 6 deliveries
         )
         self._opt_in(deliveries[:3])  # 3 opted in, 3 opted out
 

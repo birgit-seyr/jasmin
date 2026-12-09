@@ -88,9 +88,9 @@ class TestDeliveryStationMemberExposure:
 
         assert response.status_code == 200
         rows = _rows(response)
-        assert (
-            rows
-        ), "fixture produced no stations — the assertions below would be vacuous"
+        assert rows, (
+            "fixture produced no stations — the assertions below would be vacuous"
+        )
         for row in rows:
             # Both the raw key and the value: a masked or absent field is fine,
             # the decrypted account number is not.

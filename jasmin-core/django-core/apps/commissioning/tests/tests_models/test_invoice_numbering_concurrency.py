@@ -100,13 +100,13 @@ class TestInvoiceNumberingConcurrency:
             numbers = sorted(f.result() for f in as_completed(futures))
 
         # No duplicates: every assigned number is unique.
-        assert (
-            len(set(numbers)) == n_workers
-        ), f"Duplicate invoice numbers under concurrency: {numbers}"
+        assert len(set(numbers)) == n_workers, (
+            f"Duplicate invoice numbers under concurrency: {numbers}"
+        )
         # No gaps: the sequence is exactly {1, 2, ..., N}.
-        assert numbers == list(
-            range(1, n_workers + 1)
-        ), f"Gap in invoice number sequence: {numbers}"
+        assert numbers == list(range(1, n_workers + 1)), (
+            f"Gap in invoice number sequence: {numbers}"
+        )
 
     def test_serial_baseline_still_works(self, tenant):
         """Sanity check: the same numbering path also works without

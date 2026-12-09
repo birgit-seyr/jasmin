@@ -226,9 +226,9 @@ class TestShareContentCreateTheoreticalPurchase:
             svc.create_all_theoretical_objects([sc])
 
         tp = TheoreticalPurchase.objects.filter(share_content=sc)
-        assert (
-            tp.exists()
-        ), "TheoreticalPurchase should be created for purchased article"
+        assert tp.exists(), (
+            "TheoreticalPurchase should be created for purchased article"
+        )
         assert tp.first().amount == Decimal("20")  # 5 * 4
 
     def test_creates_theoretical_purchase_movement(self, tenant):
@@ -306,9 +306,9 @@ class TestShareContentCreateTheoreticalCleanAmount:
             svc.create_all_theoretical_objects([sc])
 
         tc = TheoreticalCleanAmount.objects.filter(share_content=sc)
-        assert (
-            tc.exists()
-        ), "TheoreticalCleanAmount should be created when cleaning=True"
+        assert tc.exists(), (
+            "TheoreticalCleanAmount should be created when cleaning=True"
+        )
         assert tc.first().amount == Decimal("15")  # 5 * 3
 
     def test_no_theoretical_clean_when_cleaning_disabled(self, tenant):

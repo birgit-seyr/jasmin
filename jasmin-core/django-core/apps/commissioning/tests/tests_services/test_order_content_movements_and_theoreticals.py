@@ -172,9 +172,9 @@ class TestCreateTheoreticalPurchase:
 
         oc = OrderContent.objects.get(pk=result["id"])
         tp = TheoreticalPurchase.objects.filter(order_content=oc)
-        assert (
-            tp.exists()
-        ), "TheoreticalPurchase should be created for purchased article"
+        assert tp.exists(), (
+            "TheoreticalPurchase should be created for purchased article"
+        )
         assert tp.first().amount == Decimal("20")
 
     def test_creates_theoretical_purchase_movement(self, tenant):
@@ -266,9 +266,9 @@ class TestCreateTheoreticalCleanAmount:
 
         oc = OrderContent.objects.get(pk=result["id"])
         tc = TheoreticalCleanAmount.objects.filter(order_content=oc)
-        assert (
-            tc.exists()
-        ), "TheoreticalCleanAmount should be created when cleaning=True"
+        assert tc.exists(), (
+            "TheoreticalCleanAmount should be created when cleaning=True"
+        )
         assert tc.first().amount == Decimal("12")
 
     def test_no_theoretical_clean_when_cleaning_disabled(self, tenant):
@@ -376,9 +376,9 @@ class TestUpdateRecreatesRelatedObjects:
 
         new_ths = TheoreticalHarvest.objects.filter(order_content_id=oc_id)
         new_th_ids = set(new_ths.values_list("id", flat=True))
-        assert (
-            not old_th_ids & new_th_ids
-        ), "Old theoretical harvests should be replaced"
+        assert not old_th_ids & new_th_ids, (
+            "Old theoretical harvests should be replaced"
+        )
         assert new_ths.first().amount == Decimal("25")
 
     def test_update_recreates_theoretical_purchase(self, tenant):

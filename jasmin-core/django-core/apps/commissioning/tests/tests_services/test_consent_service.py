@@ -119,9 +119,10 @@ class TestGetCurrentDocument:
             version="old",
             valid_from=datetime.date(2026, 1, 1),
         )
-        with pytest.raises(
-            IntegrityError, match="consentdocument_no_overlap"
-        ), transaction.atomic():
+        with (
+            pytest.raises(IntegrityError, match="consentdocument_no_overlap"),
+            transaction.atomic(),
+        ):
             _make_document(
                 kind=ConsentKind.PRIVACY,
                 locale="de",

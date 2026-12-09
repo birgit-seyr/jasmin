@@ -64,11 +64,14 @@ class TestRecomputeReDerivesCorrectionsBeforeAllocating:
             events.append(ALLOCATE)
             return real_create(self, *args, **kwargs)
 
-        with patch.object(
-            theoretical_objects,
-            "recalculate_actual_corrections",
-            _recording_recalc(events, old_pks),
-        ), patch.object(ShareContentService, "create_movements", create):
+        with (
+            patch.object(
+                theoretical_objects,
+                "recalculate_actual_corrections",
+                _recording_recalc(events, old_pks),
+            ),
+            patch.object(ShareContentService, "create_movements", create),
+        ):
             recompute_shares([share_content.share_id])
 
         assert events.index(REDERIVE) < events.index(ALLOCATE)
@@ -89,11 +92,14 @@ class TestRecomputeReDerivesCorrectionsBeforeAllocating:
             events.append(ALLOCATE)
             return real_create(*args, **kwargs)
 
-        with patch.object(
-            theoretical_objects,
-            "recalculate_actual_corrections",
-            _recording_recalc(events, old_pks),
-        ), patch.object(OrderContentService, "create_movements", staticmethod(create)):
+        with (
+            patch.object(
+                theoretical_objects,
+                "recalculate_actual_corrections",
+                _recording_recalc(events, old_pks),
+            ),
+            patch.object(OrderContentService, "create_movements", staticmethod(create)),
+        ):
             OrderContentService().recompute_for_order_contents([order_content])
 
         assert events.index(REDERIVE) < events.index(ALLOCATE)
@@ -119,14 +125,18 @@ class TestRecomputeReDerivesCorrectionsBeforeAllocating:
                 events.append(CASCADE)
                 return real_cascade(movements)
 
-            with patch.object(
-                theoretical_objects,
-                "recalculate_actual_corrections",
-                _recording_recalc(events, set(deleted.values_list("pk", flat=True))),
-            ), patch.object(
-                ShareContentService, "create_movements", create
-            ), patch.object(
-                SnapshotService, "cascade_for_movements", staticmethod(cascade)
+            with (
+                patch.object(
+                    theoretical_objects,
+                    "recalculate_actual_corrections",
+                    _recording_recalc(
+                        events, set(deleted.values_list("pk", flat=True))
+                    ),
+                ),
+                patch.object(ShareContentService, "create_movements", create),
+                patch.object(
+                    SnapshotService, "cascade_for_movements", staticmethod(cascade)
+                ),
             ):
                 DefaultShareContentService.update_default_share_content(
                     year=2026,

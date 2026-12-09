@@ -492,10 +492,13 @@ class TestWhatReachesTheHrSystem:
     def test_connects_to_the_address_it_checked(self, api_client, hr_system_tenant):
         """A second DNS answer can't lead the request elsewhere: the session
         is pinned to the address the internal-network check resolved."""
-        with patch(
-            "apps.staff.services.hr_system.pinned_https_session",
-            wraps=pinned_https_session,
-        ) as session, patch(_GET, return_value=_answer([_entry("hr-1", "A", "B")])):
+        with (
+            patch(
+                "apps.staff.services.hr_system.pinned_https_session",
+                wraps=pinned_https_session,
+            ) as session,
+            patch(_GET, return_value=_answer([_entry("hr-1", "A", "B")])),
+        ):
             api_client.post(reverse(SYNC_URL))
 
         session.assert_called_once_with("hr.example.com", PUBLIC_IP)

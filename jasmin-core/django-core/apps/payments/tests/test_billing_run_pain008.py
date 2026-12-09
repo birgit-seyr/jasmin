@@ -502,7 +502,8 @@ class TestMultiChargeOrdering:
         # first PmtInf only.
         txs = list(root.iter(f"{{{NS}}}DrctDbtTxInf"))
         amounts = [
-            tx.find(f"{{{NS}}}InstdAmt").text for tx in txs  # type: ignore[union-attr]
+            tx.find(f"{{{NS}}}InstdAmt").text  # type: ignore[union-attr]
+            for tx in txs
         ]
         # Earlier due_date first (across whichever PmtInf carries each
         # — sepaxml emits PmtInf blocks in collection-date order).

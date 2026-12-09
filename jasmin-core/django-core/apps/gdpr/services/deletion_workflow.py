@@ -214,7 +214,7 @@ class DeletionWorkflowMixin:
                 state=DeletionRequestState.EXPIRED
             )
             raise DeletionTokenExpired(
-                "The confirmation link has expired. " "Please request deletion again."
+                "The confirmation link has expired. Please request deletion again."
             )
 
         # Step 1 — consume the token and hand the request to the office.
@@ -255,7 +255,7 @@ class DeletionWorkflowMixin:
             update_fields=["email_confirmed_at", "email_confirmed_ip", "state"]
         )
         logger.info(
-            "gdpr.deletion_email_confirmed request_id=%s " "next=pending_admin user=%s",
+            "gdpr.deletion_email_confirmed request_id=%s next=pending_admin user=%s",
             deletion_request.pk,
             deletion_request.requested_email,
         )

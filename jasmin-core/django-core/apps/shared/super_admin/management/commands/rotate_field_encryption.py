@@ -162,13 +162,12 @@ class Command(BaseCommand):
         verb = "Would re-encrypt" if dry_run else "Re-encrypted"
         self.stdout.write(
             self.style.SUCCESS(
-                f"\n{verb} {total_rows} row(s) across {total_models} " f"model(s)."
+                f"\n{verb} {total_rows} row(s) across {total_models} model(s)."
             )
         )
         if dry_run:
             self.stdout.write(
-                "Run again without --dry-run to actually write the "
-                "re-encrypted values."
+                "Run again without --dry-run to actually write the re-encrypted values."
             )
 
     def _rotate_model(

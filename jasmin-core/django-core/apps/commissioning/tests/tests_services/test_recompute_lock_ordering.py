@@ -30,9 +30,9 @@ class TestRecomputeLockOrdering:
             ShareContentService().recompute_for_shares([share])
         locks = _lock_sqls(ctx)
         assert locks, "expected a SELECT ... FOR UPDATE on Share"
-        assert any(
-            "ORDER BY" in sql.upper() for sql in locks
-        ), "the recompute lock must ORDER BY id for deterministic acquisition"
+        assert any("ORDER BY" in sql.upper() for sql in locks), (
+            "the recompute lock must ORDER BY id for deterministic acquisition"
+        )
 
     def test_order_content_recompute_locks_in_id_order(self, tenant):
         order_content = OrderContentFactory()
@@ -40,6 +40,6 @@ class TestRecomputeLockOrdering:
             OrderContentService().recompute_for_order_contents([order_content])
         locks = _lock_sqls(ctx)
         assert locks, "expected a SELECT ... FOR UPDATE on OrderContent"
-        assert any(
-            "ORDER BY" in sql.upper() for sql in locks
-        ), "the recompute lock must ORDER BY id for deterministic acquisition"
+        assert any("ORDER BY" in sql.upper() for sql in locks), (
+            "the recompute lock must ORDER BY id for deterministic acquisition"
+        )

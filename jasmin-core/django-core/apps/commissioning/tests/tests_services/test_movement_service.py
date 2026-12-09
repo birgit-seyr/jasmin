@@ -162,11 +162,14 @@ class TestCreateMovements:
         article = ShareArticleFactory()
         sc = ShareContentFactory(share_article=article)
 
-        with patch(
-            "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
-            return_value=[],
-        ), patch(
-            "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+        with (
+            patch(
+                "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
+                return_value=[],
+            ),
+            patch(
+                "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+            ),
         ):
             movements = create_movements([self._make_source(article, sc)])
 
@@ -185,11 +188,14 @@ class TestCreateMovements:
             {"storage_id": s2.pk, "amount": Decimal("20"), "is_finalized": False},
         ]
 
-        with patch(
-            "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
-            return_value=stocks,
-        ), patch(
-            "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+        with (
+            patch(
+                "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
+                return_value=stocks,
+            ),
+            patch(
+                "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+            ),
         ):
             movements = create_movements(
                 [self._make_source(article, sc, amount=Decimal("8"))]
@@ -214,11 +220,14 @@ class TestCreateMovements:
             {"storage_id": s2.pk, "amount": Decimal("3"), "is_finalized": False},
         ]
 
-        with patch(
-            "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
-            return_value=stocks,
-        ), patch(
-            "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+        with (
+            patch(
+                "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
+                return_value=stocks,
+            ),
+            patch(
+                "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+            ),
         ):
             movements = create_movements(
                 [self._make_source(article, sc, amount=Decimal("10"))]
@@ -251,11 +260,14 @@ class TestCreateMovements:
 
         stocks = [{"storage_id": x.pk, "amount": Decimal("10"), "is_finalized": False}]
 
-        with patch(
-            "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
-            return_value=stocks,
-        ), patch(
-            "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+        with (
+            patch(
+                "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
+                return_value=stocks,
+            ),
+            patch(
+                "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+            ),
         ):
             movements = create_movements(
                 [
@@ -281,11 +293,14 @@ class TestCreateMovements:
 
         stocks = [{"storage_id": x.pk, "amount": Decimal("10"), "is_finalized": False}]
 
-        with patch(
-            "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
-            return_value=stocks,
-        ), patch(
-            "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+        with (
+            patch(
+                "apps.commissioning.services.movements.calculate_current_stock_for_allocation",
+                return_value=stocks,
+            ),
+            patch(
+                "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements",
+            ),
         ):
             movements = create_movements(
                 [

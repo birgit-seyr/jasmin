@@ -116,13 +116,13 @@ class TestMemberNumberingConcurrency:
             numbers = sorted(f.result() for f in as_completed(futures))
 
         # No duplicates: every assigned number is unique.
-        assert (
-            len(set(numbers)) == n_workers
-        ), f"Duplicate member_numbers under concurrency: {numbers}"
+        assert len(set(numbers)) == n_workers, (
+            f"Duplicate member_numbers under concurrency: {numbers}"
+        )
         # No gaps: the sequence continues from the highest number before.
-        assert numbers == list(
-            range(start + 1, start + n_workers + 1)
-        ), f"Gap in member_number sequence: {numbers}"
+        assert numbers == list(range(start + 1, start + n_workers + 1)), (
+            f"Gap in member_number sequence: {numbers}"
+        )
 
     def test_serial_baseline_still_works(self, tenant):
         """Sanity check: the same numbering path also works without

@@ -42,8 +42,7 @@ class Command(BaseCommand):
     def handle(self, *args, dry_run: bool = False, **options) -> None:
         result = rotate("rotate_email_creds", dry_run=dry_run)
         logger.info(
-            "ops.rotation.email_creds.completed actor=cli dry_run=%s "
-            "items_affected=%s",
+            "ops.rotation.email_creds.completed actor=cli dry_run=%s items_affected=%s",
             dry_run,
             result.items_affected,
         )

@@ -130,8 +130,7 @@ def authenticate_for_tenant(
         # so hand back a short-lived, scope-limited enrolment token they can
         # present to those endpoints. Without it the gate is a login deadlock.
         raise TwoFactorEnrolmentRequired(
-            "Your role requires two-factor authentication. Please enrol to "
-            "continue.",
+            "Your role requires two-factor authentication. Please enrol to continue.",
             details={
                 "enrolment_token": two_factor_service.issue_enrolment_token(
                     user=user, tenant_schema=tenant.schema_name

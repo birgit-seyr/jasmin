@@ -236,9 +236,9 @@ class TestShareContentMovementAmount:
                 share_content=sc, movement_type="SHARECONTENT"
             )
         )
-        assert total == Decimal(
-            "0"
-        ), f"Expected 0 movement when nobody subscribed; got {total}."
+        assert total == Decimal("0"), (
+            f"Expected 0 movement when nobody subscribed; got {total}."
+        )
 
 
 # ── 2) TheoreticalHarvest amount ────────────────────────────────────────
@@ -613,9 +613,9 @@ class TestDemandAggregationCountsQuantityNotRows:
         totals = batch_get_physical_variation_totals_for_week([variation], 2026, 30)
         basic = totals["basic"].get((sdd.id, variation.id), 0)
         # Either no entry, or 0 — both acceptable.
-        assert (
-            basic in (0, None) or basic == 0
-        ), f"Orphan ShareDelivery (no subscription) leaked into demand: {basic}"
+        assert basic in (0, None) or basic == 0, (
+            f"Orphan ShareDelivery (no subscription) leaked into demand: {basic}"
+        )
 
 
 # Silence imports lint on Share — referenced only in type hints elsewhere

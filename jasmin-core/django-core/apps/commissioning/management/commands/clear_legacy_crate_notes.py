@@ -112,6 +112,5 @@ class Command(BaseCommand):
                 if not dry_run:
                     CrateContentService.write_rows(draft, {"note": None})
                 self.stdout.write(
-                    f"  {model.__name__}: {verb} {cleared}, "
-                    f"skipped {skipped} finalized"
+                    f"  {model.__name__}: {verb} {cleared}, skipped {skipped} finalized"
                 )

@@ -60,8 +60,7 @@ class _PendingCountViewSet(RolePermissionsMixin, viewsets.ViewSet):
 
     @extend_schema(
         description=(
-            "How many rows still wait for the office's confirmation (the menu "
-            "badge)."
+            "How many rows still wait for the office's confirmation (the menu badge)."
         ),
         responses={200: _COUNT_RESPONSE},
     )

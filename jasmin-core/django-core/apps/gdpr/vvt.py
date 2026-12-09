@@ -157,8 +157,7 @@ ACTIVITIES: list[Activity] = [
         label="SEPA Direct Debit billing",
         purpose="Collecting contributions and equity payments",
         legal_basis=(
-            "Art. 6(1)(b) contract; Art. 6(1)(c) HGB §257 / AO §147 "
-            "(invoice retention)"
+            "Art. 6(1)(b) contract; Art. 6(1)(c) HGB §257 / AO §147 (invoice retention)"
         ),
         data_subjects="Members, resellers",
         personal_data=(
@@ -200,8 +199,7 @@ ACTIVITIES: list[Activity] = [
             "delivers each message"
         ),
         third_country_transfers=(
-            "None by the platform; depends on the mail provider the tenant "
-            "configures"
+            "None by the platform; depends on the mail provider the tenant configures"
         ),
         retention=(
             "EmailLog: 90 days; rows in a status that still needs attention "
@@ -229,7 +227,7 @@ ACTIVITIES: list[Activity] = [
         recipients="Office staff (read-only)",
         third_country_transfers="None",
         retention=(
-            "django-axes: per platform config; auditlog: same as " "member retention"
+            "django-axes: per platform config; auditlog: same as member retention"
         ),
         security_measures=(
             "JWT auth; rate limiting on /login (20/min) + /register "
@@ -294,8 +292,7 @@ TOMS: list[dict[str, str]] = [
     {
         "label": "Audit logging",
         "value": (
-            "django-auditlog on writes; throttle-scope enforcement via "
-            "class attribute"
+            "django-auditlog on writes; throttle-scope enforcement via class attribute"
         ),
     },
     {

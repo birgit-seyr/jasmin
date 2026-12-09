@@ -165,17 +165,23 @@ def _stranded(
     subscriptions its chain stops covering. Estimated demand is replaced by
     the next upload of its week, so it holds no station day back."""
     counts: tuple[Callable[[], int], ...] = (
-        lambda: ShareDelivery.objects.filter(delivery_station_day=station_day)
-        .filter(iso_week_bound(week, lookup, prefix="share__"))
-        .count(),
-        lambda: CapacityReservation.objects.filter(delivery_station_day=station_day)
-        .filter(iso_week_bound(week, lookup, week_field="week"))
-        .count(),
-        lambda: ExternalShareDemand.objects.filter(
-            delivery_station_day=station_day, is_estimate=False
-        )
-        .filter(iso_week_bound(week, lookup))
-        .count(),
+        lambda: (
+            ShareDelivery.objects.filter(delivery_station_day=station_day)
+            .filter(iso_week_bound(week, lookup, prefix="share__"))
+            .count()
+        ),
+        lambda: (
+            CapacityReservation.objects.filter(delivery_station_day=station_day)
+            .filter(iso_week_bound(week, lookup, week_field="week"))
+            .count()
+        ),
+        lambda: (
+            ExternalShareDemand.objects.filter(
+                delivery_station_day=station_day, is_estimate=False
+            )
+            .filter(iso_week_bound(week, lookup))
+            .count()
+        ),
         lambda: _newly_uncovered_subscriptions(station_day, narrowed),
     )
     for count in counts:
@@ -221,7 +227,8 @@ def _newly_uncovered_subscriptions(
                 Subscription.WaitingListStatus.DECLINED,
                 Subscription.WaitingListStatus.EXPIRED,
             ]
-        ).values_list("default_delivery_station_day_id", "valid_from", "valid_until")
+        )
+        .values_list("default_delivery_station_day_id", "valid_from", "valid_until")
         if _covers(windows, default_id, valid_from, valid_until)
         and not _covers(after, default_id, valid_from, valid_until)
     )

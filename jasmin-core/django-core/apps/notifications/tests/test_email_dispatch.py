@@ -148,9 +148,9 @@ class TestEmailDispatch:
             )
 
         assert ok is True
-        assert (
-            seen["language"] == "de"
-        ), f"explicit 'deu' should normalize to 'de', got {seen['language']!r}"
+        assert seen["language"] == "de", (
+            f"explicit 'deu' should normalize to 'de', got {seen['language']!r}"
+        )
 
     def test_no_config_returns_false(self, tenant):
         # No TenantEmailConfig at all → service should bail out, not crash.

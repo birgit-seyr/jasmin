@@ -54,9 +54,9 @@ class TestFinalize:
         with CaptureQueriesContext(connection) as ctx:
             offer.finalize(user=user)
 
-        assert any(
-            "for update" in q["sql"].lower() for q in ctx.captured_queries
-        ), "finalize() did not lock the row with SELECT ... FOR UPDATE"
+        assert any("for update" in q["sql"].lower() for q in ctx.captured_queries), (
+            "finalize() did not lock the row with SELECT ... FOR UPDATE"
+        )
 
     def test_stale_refinalize_is_noop_and_preserves_audit(self, tenant):
         """The TOCTOU guard: a stale in-memory instance (is_finalized still

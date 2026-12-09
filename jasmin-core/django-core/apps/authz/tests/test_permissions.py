@@ -140,18 +140,18 @@ class TestPermissionClasses:
         perm = perm_cls()
         for role in allowed:
             u = JasminUserFactory(roles=[role])
-            assert (
-                perm.has_permission(_request(rf, u), object()) is True
-            ), f"{perm_cls.__name__} should grant {role}"
+            assert perm.has_permission(_request(rf, u), object()) is True, (
+                f"{perm_cls.__name__} should grant {role}"
+            )
 
     def test_rejected_roles_fail(self, tenant, rf, perm_cls, allowed, rejected):
         perm = perm_cls()
         for role in rejected:
             # `member` only auto-attaches if linked to a Member, so it's safe.
             u = JasminUserFactory(roles=[role])
-            assert (
-                perm.has_permission(_request(rf, u), object()) is False
-            ), f"{perm_cls.__name__} should reject {role}"
+            assert perm.has_permission(_request(rf, u), object()) is False, (
+                f"{perm_cls.__name__} should reject {role}"
+            )
 
     def test_user_with_no_roles_is_rejected(
         self, tenant, rf, perm_cls, allowed, rejected

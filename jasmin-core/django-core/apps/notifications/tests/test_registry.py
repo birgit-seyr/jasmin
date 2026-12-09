@@ -95,9 +95,9 @@ def test_default_html_template_exists_in_default_language(spec):
 
 @pytest.mark.parametrize("spec", all_specs(), ids=lambda s: s.slug)
 def test_default_subject_is_non_empty(spec):
-    assert (
-        spec.default_subject.strip()
-    ), f"Slug {spec.slug!r} has an empty default_subject"
+    assert spec.default_subject.strip(), (
+        f"Slug {spec.slug!r} has an empty default_subject"
+    )
 
 
 @pytest.mark.parametrize("spec", all_specs(), ids=lambda s: s.slug)

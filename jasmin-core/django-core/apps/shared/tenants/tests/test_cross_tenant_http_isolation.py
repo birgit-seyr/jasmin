@@ -210,9 +210,9 @@ def test_tenant_a_cannot_retrieve_tenant_b_member_via_http(
         f"CRITICAL: tenant-A request returned {a_resp.status_code} for "
         f"a tenant-B member id; this is a tenant-isolation breach."
     )
-    assert x_first_name not in a_resp.content.decode(
-        "utf-8", errors="ignore"
-    ), "CRITICAL: tenant-A 404 body leaks tenant-B member data."
+    assert x_first_name not in a_resp.content.decode("utf-8", errors="ignore"), (
+        "CRITICAL: tenant-A 404 body leaks tenant-B member data."
+    )
 
 
 def test_tenant_a_list_does_not_include_tenant_b_members(
@@ -243,15 +243,15 @@ def test_tenant_a_list_does_not_include_tenant_b_members(
         f"{resp.content[:200]!r}"
     )
     body_text = resp.content.decode("utf-8", errors="ignore")
-    assert (
-        a_member.pk in body_text
-    ), "Tenant-A list is missing tenant A's own member; the test proves nothing."
-    assert (
-        b_pk not in body_text
-    ), f"CRITICAL: tenant-B member pk {b_pk} appears in tenant-A list."
-    assert (
-        "BMemberFirst" not in body_text
-    ), "CRITICAL: tenant-B member name appears in tenant-A list."
+    assert a_member.pk in body_text, (
+        "Tenant-A list is missing tenant A's own member; the test proves nothing."
+    )
+    assert b_pk not in body_text, (
+        f"CRITICAL: tenant-B member pk {b_pk} appears in tenant-A list."
+    )
+    assert "BMemberFirst" not in body_text, (
+        "CRITICAL: tenant-B member name appears in tenant-A list."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -285,9 +285,9 @@ def test_tenant_a_cannot_retrieve_tenant_b_tenant_row(
         f"CRITICAL: tenant-A request returned {a_resp.status_code} for "
         f"tenant B's tenant row; this is a tenant-isolation breach."
     )
-    assert b_name not in a_resp.content.decode(
-        "utf-8", errors="ignore"
-    ), "CRITICAL: tenant-A 404 body leaks tenant B's tenant row."
+    assert b_name not in a_resp.content.decode("utf-8", errors="ignore"), (
+        "CRITICAL: tenant-A 404 body leaks tenant B's tenant row."
+    )
 
 
 def test_tenant_a_tenant_list_holds_only_tenant_a(
@@ -360,9 +360,9 @@ def test_no_test_host_resolves_to_another_tenants_schema(
         for domain in Domain.objects.select_related("tenant")
     ]
     hostnames = [host for host, _ in rows]
-    assert len(hostnames) == len(
-        set(hostnames)
-    ), f"One hostname with two Domain rows: {sorted(hostnames)}"
+    assert len(hostnames) == len(set(hostnames)), (
+        f"One hostname with two Domain rows: {sorted(hostnames)}"
+    )
 
     owners = dict(rows)
     for host in (tenant_host, tenant_b_host):

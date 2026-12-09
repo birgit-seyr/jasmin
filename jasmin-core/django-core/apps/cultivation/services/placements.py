@@ -129,8 +129,7 @@ def _check_bed_type(
     landed = segment_at(plot, placement.start_cell)
     if not ranges:
         detail = (
-            f"{plot.name} has no block of {wanted} with {cell_count} "
-            f"contiguous cells."
+            f"{plot.name} has no block of {wanted} with {cell_count} contiguous cells."
         )
     elif landed is not None and landed.bed_type_id != batch.used_bed_type_id:
         detail = f"cell {placement.start_cell} is {landed.bed_type_name}, not {wanted}."

@@ -573,8 +573,7 @@ def _measure_disk_space(
         level = disk_space_level(free_percent, warning=warning, critical=critical)
         log.log(
             _DISK_SPACE_LOG_LEVELS[level],
-            "disk.space dir=%s level=%s free_percent=%.1f free_bytes=%s "
-            "total_bytes=%s",
+            "disk.space dir=%s level=%s free_percent=%.1f free_bytes=%s total_bytes=%s",
             directory,
             level or "ok",
             free_percent,

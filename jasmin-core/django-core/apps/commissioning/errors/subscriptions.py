@@ -166,8 +166,7 @@ class CoopShareNotPending(ConflictError):
 
     def __init__(self) -> None:
         super().__init__(
-            "Only a pending coop share (not confirmed, not cancelled) can be "
-            "confirmed."
+            "Only a pending coop share (not confirmed, not cancelled) can be confirmed."
         )
 
 
@@ -417,8 +416,7 @@ class SolidarityPriceBelowMinimum(BadRequestError):
 
     def __init__(self, *, chosen, minimum) -> None:
         super().__init__(
-            f"The chosen price ({chosen}) is below the solidarity minimum "
-            f"({minimum}).",
+            f"The chosen price ({chosen}) is below the solidarity minimum ({minimum}).",
             field="price_per_delivery",
             details={"chosen": str(chosen), "minimum": str(minimum)},
         )

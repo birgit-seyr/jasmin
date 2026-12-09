@@ -681,7 +681,7 @@ def gdpr_deletion_log_view(request: Request) -> Response:
 
 @extend_schema(
     tags=["gdpr"],
-    summary=("Art. 30 Record of Processing Activities (VVT) — structured " "export"),
+    summary=("Art. 30 Record of Processing Activities (VVT) — structured export"),
     description=(
         "Returns the tenant's Record of Processing Activities in the "
         "Art. 30 shape: a controller block (organisation identity), "

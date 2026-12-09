@@ -183,7 +183,7 @@ loaddata-app:
 # =============================================================================
 # Tests, formatters & linters — run INSIDE the running dev containers.
 # The dev stack must be up first:  make dev-up
-#   backend  = Django / pytest / black / ruff  (talks to the postgres service)
+#   backend  = Django / pytest / ruff  (talks to the postgres service)
 #   frontend = Vite / vitest / eslint / tsc
 # =============================================================================
 
@@ -193,13 +193,13 @@ loaddata-app:
 pytest:
 	$(COMPOSE_DEV) exec backend pytest $(ARGS)
 
-.PHONY: black
-black:
-	$(COMPOSE_DEV) exec backend black --check apps config core scripts
+.PHONY: format
+format:
+	$(COMPOSE_DEV) exec backend ruff format --check apps config core scripts
 
-.PHONY: black-fix
-black-fix:
-	$(COMPOSE_DEV) exec backend black apps config core scripts
+.PHONY: format-fix
+format-fix:
+	$(COMPOSE_DEV) exec backend ruff format apps config core scripts
 
 # ruff runs against a frozen baseline, same shape as mypy below: the strict
 # rules (E,F,B,BLE,UP,I) have no baseline entries so they still fail hard, while
@@ -378,7 +378,7 @@ release:
 # roughly the order of their cost, so a cheap failure stops it early. The suite
 # runs on the host (test-local), as in CI's checkout: some tests read repo files
 # outside django-core (scripts/, backups/), which the backend container lacks.
-BACKEND_GATES = black ruff import-contracts module-length mypy migrations-check schema-check audit-backend
+BACKEND_GATES = format ruff import-contracts module-length mypy migrations-check schema-check audit-backend
 FRONTEND_GATES = type-check lint lint-pins audit-frontend
 
 .PHONY: check

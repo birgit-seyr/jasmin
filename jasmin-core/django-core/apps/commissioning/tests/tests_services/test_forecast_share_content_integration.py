@@ -233,9 +233,9 @@ class TestForecastDrivesTheoreticalHarvest:
             svc.create_all_theoretical_objects([sc])
 
         ths = TheoreticalHarvest.objects.filter(share_content=sc)
-        assert (
-            ths.exists()
-        ), "TheoreticalHarvest should be created when ShareContent has forecast + amount > 0"
+        assert ths.exists(), (
+            "TheoreticalHarvest should be created when ShareContent has forecast + amount > 0"
+        )
         assert ths.first().share_article == article
         # amount = 5 * 3 (quantity) = 15
         assert ths.first().amount == Decimal("15")
@@ -277,9 +277,9 @@ class TestForecastDrivesTheoreticalHarvest:
         with _patch_totals(totals):
             svc.create_all_theoretical_objects([sc])
 
-        assert not TheoreticalHarvest.objects.filter(
-            share_content=sc
-        ).exists(), "No TheoreticalHarvest without forecast, even with amount > 0"
+        assert not TheoreticalHarvest.objects.filter(share_content=sc).exists(), (
+            "No TheoreticalHarvest without forecast, even with amount > 0"
+        )
 
     def test_share_content_must_match_linked_forecast_dimensions(self, tenant):
         """A ShareContent tied to a Forecast must share its share_article, unit
@@ -381,9 +381,9 @@ class TestDeleteForecastCascades:
 
         forecast.delete()
 
-        assert not ShareContent.objects.filter(
-            id__in=sc_ids
-        ).exists(), "ShareContents should be cascade-deleted with Forecast"
+        assert not ShareContent.objects.filter(id__in=sc_ids).exists(), (
+            "ShareContents should be cascade-deleted with Forecast"
+        )
 
     def test_deleting_forecast_cascade_deletes_theoretical_harvests(self, tenant):
         """TheoreticalHarvests linked via ShareContent → Forecast cascade."""
@@ -440,9 +440,9 @@ class TestDeleteForecastCascades:
 
         forecast.delete()
 
-        assert not TheoreticalHarvest.objects.filter(
-            id__in=th_ids
-        ).exists(), "TheoreticalHarvests should be cascade-deleted with Forecast"
+        assert not TheoreticalHarvest.objects.filter(id__in=th_ids).exists(), (
+            "TheoreticalHarvests should be cascade-deleted with Forecast"
+        )
 
 
 # ═══════════════════════════════════════════════════════
@@ -470,9 +470,9 @@ class TestDeleteShareContentKeepsForecast:
             sc.delete()
 
         # Forecast must still exist
-        assert Forecast.objects.filter(
-            pk=forecast_id
-        ).exists(), "Forecast should NOT be deleted when ShareContents are deleted"
+        assert Forecast.objects.filter(pk=forecast_id).exists(), (
+            "Forecast should NOT be deleted when ShareContents are deleted"
+        )
 
     def test_deleting_one_share_content_keeps_others_and_forecast(self, tenant):
         """Deleting one ShareContent linked to a Forecast keeps the rest intact."""
@@ -833,9 +833,9 @@ class TestUpdateRecomputesAffectedShares:
             ShareContentService().create_all_theoretical_objects(scs)
 
         harvests_before = TheoreticalHarvest.objects.filter(forecast=forecast).count()
-        assert (
-            harvests_before > 0
-        ), "expected harvest theoreticals to be materialised for the setup"
+        assert harvests_before > 0, (
+            "expected harvest theoreticals to be materialised for the setup"
+        )
 
         # Heavy update with the recompute SUPPRESSED — observe the state the
         # recompute WOULD see: the harvest theoreticals (and their cascaded
@@ -942,9 +942,9 @@ class TestAdoptedForecastlessSharesAreRecomputed:
                     )
 
             sc.refresh_from_db()
-            assert (
-                sc.forecast_id == forecast.pk
-            ), "the create should adopt the matching forecastless ShareContent"
+            assert sc.forecast_id == forecast.pk, (
+                "the create should adopt the matching forecastless ShareContent"
+            )
             assert mock_recompute.called, (
                 "create scheduled no recompute — the adopted forecastless "
                 "ShareContent's harvest theoretical would never be created"
@@ -993,12 +993,12 @@ class TestAdoptedForecastlessSharesAreRecomputed:
                     svc.update_forecast_with_related_objects(forecast, update_data)
 
             sc2.refresh_from_db()
-            assert (
-                sc2.forecast_id == forecast.pk
-            ), "the update should adopt the matching forecastless ShareContent"
-            assert str(share2.pk) in self._scheduled_ids(
-                mock_recompute
-            ), "update dropped the newly-adopted share from the recompute set"
+            assert sc2.forecast_id == forecast.pk, (
+                "the update should adopt the matching forecastless ShareContent"
+            )
+            assert str(share2.pk) in self._scheduled_ids(mock_recompute), (
+                "update dropped the newly-adopted share from the recompute set"
+            )
 
     def test_recompute_actually_builds_harvest_for_adopted_share(self, tenant):
         """After a Forecast adopts a forecastless ShareContent, running the

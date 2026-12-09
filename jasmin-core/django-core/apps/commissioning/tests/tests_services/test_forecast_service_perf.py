@@ -125,9 +125,9 @@ class TestForecastUpdatePerf:
             )
         )
 
-        assert (
-            elapsed < 80
-        ), f"sort_order-only update took {elapsed:.0f}ms, expected <80ms."
+        assert elapsed < 80, (
+            f"sort_order-only update took {elapsed:.0f}ms, expected <80ms."
+        )
 
         forecast.refresh_from_db()
         assert forecast.sort_order == 42
@@ -144,9 +144,9 @@ class TestForecastUpdatePerf:
             )
         )
 
-        assert (
-            elapsed < 80
-        ), f"bed_number-only update took {elapsed:.0f}ms, expected <80ms."
+        assert elapsed < 80, (
+            f"bed_number-only update took {elapsed:.0f}ms, expected <80ms."
+        )
 
         forecast.refresh_from_db()
         assert forecast.bed_number == 7

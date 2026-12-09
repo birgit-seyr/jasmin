@@ -83,9 +83,9 @@ def test_every_timebound_model_is_classified_for_close_hazard():
     )
 
     stale = set(_CLOSE_HAZARD_CLASSIFICATION) - names
-    assert (
-        not stale
-    ), f"Stale TimeBound classification entries (no such model): {sorted(stale)}"
+    assert not stale, (
+        f"Stale TimeBound classification entries (no such model): {sorted(stale)}"
+    )
 
     bad_buckets = {
         name: bucket

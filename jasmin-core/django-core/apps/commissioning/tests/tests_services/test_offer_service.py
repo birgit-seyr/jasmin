@@ -508,9 +508,9 @@ class TestCreateOffers:
             if "sharearticlenetprice" in q["sql"].lower()
         ]
         # One batched pricing query — NOT one per created offer (would be 6).
-        assert (
-            len(pricing_queries) <= 1
-        ), f"expected batched pricing, got {len(pricing_queries)} queries"
+        assert len(pricing_queries) <= 1, (
+            f"expected batched pricing, got {len(pricing_queries)} queries"
+        )
 
     @mock.patch(
         "apps.commissioning.services.stock_service.StockService.get_theoretical_current_stock",

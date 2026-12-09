@@ -422,8 +422,7 @@ class MemberService:
         )
 
         logger.info(
-            "member.reject_deactivated_user member=%s user=%s "
-            "previous_status=%s by=%s",
+            "member.reject_deactivated_user member=%s user=%s previous_status=%s by=%s",
             member.id,
             user.id,
             previous_status,
@@ -540,8 +539,7 @@ class MemberService:
             # (``link_to_user`` → ``assert_user_can_be_linked``).
             if holder is None:
                 raise MemberEmailHeldByNonMemberLogin(
-                    "This email address already has a login without a member "
-                    "profile."
+                    "This email address already has a login without a member profile."
                 )
 
         user, _invitation = create_user_with_invitation(

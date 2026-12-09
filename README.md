@@ -211,7 +211,7 @@ cd jasmin-core/react-core && npm run test:run
 ### Linting and type checks
 
 ```bash
-make black          # Python formatting check
+make format         # Python formatting check
 make ruff           # Python lint
 make type-check     # TypeScript
 make lint           # ESLint

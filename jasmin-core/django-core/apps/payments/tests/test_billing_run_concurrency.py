@@ -365,18 +365,18 @@ class TestBillingRunConcurrency:
         assert len(winners) == 1, winners
 
         # Every eligible charge is bundled into exactly one run...
-        assert (
-            ChargeSchedule.objects.filter(billing_run__isnull=True).count() == 0
-        ), "some charges were left unbundled"
+        assert ChargeSchedule.objects.filter(billing_run__isnull=True).count() == 0, (
+            "some charges were left unbundled"
+        )
         assert (
             ChargeSchedule.objects.filter(billing_run__isnull=False).count()
             == n_charges
         )
         # ...and no charge is counted twice. Without the runs taking turns, two
         # runs bundle overlapping charges and the charge_counts sum above N.
-        assert (
-            sum(cc for (_pk, cc) in winners) == n_charges
-        ), "double-bundling: runs' charge_counts exceed the charge total"
+        assert sum(cc for (_pk, cc) in winners) == n_charges, (
+            "double-bundling: runs' charge_counts exceed the charge total"
+        )
         # The DB partitions the charges across exactly the winner runs.
         assert BillingRun.objects.count() == len(winners)
         bundled_run_ids = set(

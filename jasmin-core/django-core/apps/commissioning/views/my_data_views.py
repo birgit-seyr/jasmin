@@ -350,8 +350,7 @@ class MyCoopShareSubscribeView(APIView):
             )
         if contract_doc is not None and not agreed_to_contract:
             raise CoopShareContractAgreementRequired(
-                "You must agree to the cooperative-share contract before "
-                "subscribing."
+                "You must agree to the cooperative-share contract before subscribing."
             )
 
         settings = TenantSettings.get_current_settings(tenant=connection.tenant)

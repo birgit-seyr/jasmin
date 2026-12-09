@@ -159,9 +159,7 @@ class SnapshotService:
                 entity_q,
                 movement_type=MovementTypeOptions.INVENTORY,
                 date__gt=after_date,
-            ).order_by(
-                "date", "id"
-            )  # ``id`` tiebreaker → deterministic cascade
+            ).order_by("date", "id")  # ``id`` tiebreaker → deterministic cascade
         )
 
         updated = 0

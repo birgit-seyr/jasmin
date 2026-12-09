@@ -127,9 +127,9 @@ def test_admin_role_admits_to_every_permission():
     """Admin is the universal master — must satisfy every Is* class."""
     req = _request(_FakeUser(roles=[Role.ADMIN]))
     for perm_cls, _ in EXPECTED_GRANTS:
-        assert (
-            perm_cls().has_permission(req, view=object()) is True
-        ), f"ADMIN must satisfy {perm_cls.__name__}"
+        assert perm_cls().has_permission(req, view=object()) is True, (
+            f"ADMIN must satisfy {perm_cls.__name__}"
+        )
 
 
 def test_has_any_role_helper():

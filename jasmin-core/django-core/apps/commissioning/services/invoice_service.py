@@ -549,8 +549,7 @@ class InvoiceService:
         if billed:
             existing = billed[min(billed)]
             raise ConflictError(
-                "One or more delivery notes are already invoiced: "
-                f"{existing.number}",
+                f"One or more delivery notes are already invoiced: {existing.number}",
                 code="invoice.already_exists",
             )
 

@@ -434,8 +434,7 @@ REGISTRY: dict[str, EmailTemplateSpec] = {
                 name="member.member_number",
                 label="Mitgliedsnummer",
                 description=(
-                    "Mit der Umwandlung vergebene laufende "
-                    "Mitgliedsnummer (§ 30 GenG)."
+                    "Mit der Umwandlung vergebene laufende Mitgliedsnummer (§ 30 GenG)."
                 ),
             ),
             EmailVariable(

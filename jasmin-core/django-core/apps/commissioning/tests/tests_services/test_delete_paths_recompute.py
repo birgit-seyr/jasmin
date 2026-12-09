@@ -49,8 +49,7 @@ _RECALC = (
     "apps.commissioning.services.theoretical_objects.recalculate_actual_corrections"
 )
 _CASCADE = (
-    "apps.commissioning.services.snapshot_service."
-    "SnapshotService.cascade_for_movements"
+    "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements"
 )
 
 
@@ -164,9 +163,9 @@ class TestDeletePathsRecompute:
 
         called = [c[0] for c in manager.mock_calls]
         assert "recalc" in called and "cascade" in called
-        assert called.index("recalc") < called.index(
-            "cascade"
-        ), "theoretical_sum pass must precede the current_balance cascade"
+        assert called.index("recalc") < called.index("cascade"), (
+            "theoretical_sum pass must precede the current_balance cascade"
+        )
         # Deferred into a single current_balance pass.
         assert manager.recalc.call_args.kwargs.get("collect_movements") is not None
         manager.cascade.assert_called_once()

@@ -80,8 +80,8 @@ def _stock_on(stock_by_day):
     and nothing for any other day."""
     return patch(
         STOCK,
-        side_effect=lambda year, delivery_week, day_number, **_scope: (
-            stock_by_day.get((year, delivery_week, day_number), {})
+        side_effect=lambda year, delivery_week, day_number, **_scope: stock_by_day.get(
+            (year, delivery_week, day_number), {}
         ),
     )
 

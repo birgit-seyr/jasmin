@@ -1,9 +1,9 @@
 # Run on every `git commit` after `pre-commit install`.
 #
 # Backend formatters/linters run via pre-commit's own isolated repo hooks.
-# Version drift control: the `rev:` pins below must stay in sync with what
-# `poetry show ruff` / `poetry show black` report inside
-# `jasmin-core/django-core`. Run `pre-commit autoupdate` periodically and
+# Version drift control: the ruff `rev:` pin below must stay in sync with what
+# `poetry show ruff` reports inside `jasmin-core/django-core`, or the hook
+# formats differently from CI. Run `pre-commit autoupdate` periodically and
 # bump pyproject.toml in tandem.
 #
 # Frontend lint runs via npm in the local repo because it needs the
@@ -27,9 +27,9 @@ repos:
     hooks:
       - id: gitleaks
 
-  # ── Backend lint ────────────────────────────────────────────
+  # ── Backend lint & format ───────────────────────────────────
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.2
+    rev: v0.17.6
     hooks:
       - id: ruff
         # The hygiene rules (naming, complexity, argument/statement counts) are
@@ -44,14 +44,10 @@ repos:
         args:
           - --fix
           - --extend-ignore=N801,N802,N806,N811,N814,N815,N817,C901,PLR0913,PLR0915
-        files: ^jasmin-core/django-core/(apps|config|core)/.*\.py$
-
-  # ── Backend format ──────────────────────────────────────────
-  - repo: https://github.com/psf/black-pre-commit-mirror
-    rev: 26.10.1
-    hooks:
-      - id: black
-        files: ^jasmin-core/django-core/(apps|config|core)/.*\.py$
+        files: ^jasmin-core/django-core/(apps|config|core|scripts)/.*\.py$
+      # After the lint hook, whose --fix can leave code to reformat.
+      - id: ruff-format
+        files: ^jasmin-core/django-core/(apps|config|core|scripts)/.*\.py$
 
   # ── Frontend lint ───────────────────────────────────────────
   - repo: local

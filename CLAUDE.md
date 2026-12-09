@@ -364,8 +364,9 @@ from the shared one, which additionally treats `None` as zero and passes a
 
 ### Django coding style
 
-Backend code follows Django's coding style. Black and ruff's import-order and
-naming rules cover most of it; these parts have their own checks.
+Backend code follows Django's coding style. Ruff's formatter and its
+import-order and naming rules cover most of it; these parts have their own
+checks.
 
 **Model member order.** A model's body runs in this order:
 
@@ -1255,7 +1256,7 @@ README holds the details; the rules:
 
 `make check` runs everything CI checks except the image builds and the nginx
 config check, in the dev containers (`make dev-up` first): deps-check, lock-check,
-secrets, black, ruff, import-contracts, module-length, mypy, migrations-check,
+secrets, format, ruff, import-contracts, module-length, mypy, migrations-check,
 schema-check, type-check, lint, lint-pins, audit, test-local, test-frontend, size.
 The backend suite runs on the host (`test-local`), as in CI's checkout: some
 tests read repo files outside `django-core` that the backend container doesn't
@@ -1272,26 +1273,27 @@ test reads a backend file; the backend reaches the frontend only through
 `schema.yml` and the generated client.
 
 Much of it also runs on `git commit` through pre-commit (once you have run
-`pre-commit install`): gitleaks secret scanning, `ruff --fix` and `black` over
-`jasmin-core/django-core/(apps|config|core)`, and `npm run lint` over the
-frontend `src`. The ruff hook passes `--extend-ignore` for the hygiene rules
-(naming, complexity, argument and statement counts) because those are gated in
-CI through `scripts/ruff_baseline.py` instead — ruff reports every finding in a
-file you touch rather than only your lines, so leaving them on here would block
-a commit on pre-existing findings elsewhere in the same file. Skip one hook with
-`SKIP=ruff git commit`, or all of them with `--no-verify`.
+`pre-commit install`): gitleaks secret scanning, `ruff --fix` and `ruff
+format` over `jasmin-core/django-core/(apps|config|core|scripts)`, and `npm
+run lint` over the frontend `src`. The ruff hook passes `--extend-ignore` for
+the hygiene rules (naming, complexity, argument and statement counts) because
+those are gated in CI through `scripts/ruff_baseline.py` instead — ruff reports
+every finding in a file you touch rather than only your lines, so leaving them
+on here would block a commit on pre-existing findings elsewhere in the same
+file. Skip one hook with `SKIP=ruff git commit`, or all of them with
+`--no-verify`.
 
 **Backend:**
 
 ```bash
-poetry run black --check apps config core scripts   # Check formatting (CI)
-poetry run black apps config core scripts           # Auto-format
-poetry run ruff check apps config core scripts      # Lint
+poetry run ruff format --check apps config core scripts   # Check formatting (CI)
+poetry run ruff format apps config core scripts           # Auto-format
+poetry run ruff check apps config core scripts            # Lint
 poetry run ruff check apps config core scripts --fix
-poetry run pip-audit                                # Security audit (dependencies)
+poetry run pip-audit                                      # Security audit (dependencies)
 
-poetry run python scripts/mypy_baseline.py check    # Type check (CI gate)
-poetry run python scripts/mypy_baseline.py freeze   # Re-freeze after fixing findings
+poetry run python scripts/mypy_baseline.py check          # Type check (CI gate)
+poetry run python scripts/mypy_baseline.py freeze         # Re-freeze after fixing findings
 ```
 
 Ruff config lives in `pyproject.toml` (`[tool.ruff]` and `[tool.ruff.lint]`). The
@@ -1301,7 +1303,9 @@ plus the hygiene rules `N,C901,PLR0913,PLR0915` (gated against
 `ruff-baseline.txt`, see [Hygiene gates](#hygiene-gates)),
 with `__init__.py` re-exports, conftest
 fixtures, Django settings star-imports, generated migrations, and the
-`apps/cultivation/optimizer/**` solver code allow-listed.
+`apps/cultivation/optimizer/**` solver code allow-listed. The formatter reads
+`[tool.ruff]` too: lines wrap at 88, and migrations are left as
+`makemigrations` writes them.
 
 **Frontend:**
 
@@ -1316,8 +1320,8 @@ npm run lint:fix                 # Auto-fix issues
   audits catch new advisories between pushes; six jobs
 - Frontend: type-check, lint, `lint:pins`, vitest, production build, bundle-size
   budget, npm audit (fails closed when npm returns no audit report)
-- Backend: black, ruff baseline, mypy baseline, import contracts, pytest (with a
-  Postgres service for django-tenants tests)
+- Backend: ruff format, ruff baseline, mypy baseline, import contracts, pytest
+  (with a Postgres service for django-tenants tests)
 - Production images: builds the backend runtime, frontend nginx and backup
   images from `docker-compose.yml`, boots them on production settings with the
   app logged in as its own database role, and takes a backup through a restore

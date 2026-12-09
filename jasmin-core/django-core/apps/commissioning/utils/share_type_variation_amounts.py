@@ -76,7 +76,8 @@ def succession_chains(variation_ids: set[str]) -> dict[str, list[ShareTypeVariat
             ).values("share_type_id"),
         )
         # The packing boxes read each member's share type.
-        .select_related("share_type").order_by("valid_from")
+        .select_related("share_type")
+        .order_by("valid_from")
     ):
         by_key[(variation.share_type_id, variation.size)].append(variation)
     return {
@@ -530,9 +531,9 @@ def batch_get_physical_variation_totals_for_weeks(
             if tour is not None:
                 per_week_tour[week][(day_id, physical_variation_id, tour)] += weighted
             if station_id is not None:
-                per_week_station[week][
-                    (day_id, physical_variation_id, station_id)
-                ] += weighted
+                per_week_station[week][(day_id, physical_variation_id, station_id)] += (
+                    weighted
+                )
 
     # ROUND_HALF_UP (deterministic) rather than builtin round()'s banker's
     # rounding, so a .5 aggregate always rounds up — matches the platform's

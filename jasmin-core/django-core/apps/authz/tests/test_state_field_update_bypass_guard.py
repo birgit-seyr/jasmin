@@ -31,8 +31,8 @@ How it works
    ``update`` writes the fields named by its keywords, including those of a
    ``**{...}`` literal; a ``bulk_update`` writes the string constants in its
    field list (the second argument, or ``fields=``). Working on the syntax
-   tree, a call matches however black lays it out, and the name in a comment,
-   a docstring or a ``filter(...)`` doesn't.
+   tree, a call matches however the formatter lays it out, and the name in a
+   comment, a docstring or a ``filter(...)`` doesn't.
 3. Skip a call that carries the opt-out marker — see "Opt-out" below.
 4. Assert no remaining offenders, with file:line for each.
 

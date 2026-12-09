@@ -684,8 +684,7 @@ class EmailService:
             # but that detail is operationally necessary and stays in the
             # traceback, not in a routine PII-bearing field).
             logger.error(
-                "Failed to send email: recipients=%d tenant=%s purpose=%s "
-                "log_ids=%s",
+                "Failed to send email: recipients=%d tenant=%s purpose=%s log_ids=%s",
                 len(to_emails),
                 self.schema_name,
                 purpose or "-",

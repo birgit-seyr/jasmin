@@ -220,6 +220,6 @@ class TestShareOptionDocumentation:
             if rejected:
                 outside_the_enum[location] = rejected
 
-        assert (
-            not outside_the_enum
-        ), f"examples the validator would refuse: {outside_the_enum}"
+        assert not outside_the_enum, (
+            f"examples the validator would refuse: {outside_the_enum}"
+        )

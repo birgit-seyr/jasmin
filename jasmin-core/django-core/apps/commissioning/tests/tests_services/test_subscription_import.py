@@ -550,8 +550,7 @@ class TestImportRulesCarryTheirCodes:
         import_rows_from_csv(
             "subscription",
             _csv(
-                f"4245,{share_type},{size},MONTHLY,{_VALID_FROM},{_VALID_UNTIL},"
-                "1,false"
+                f"4245,{share_type},{size},MONTHLY,{_VALID_FROM},{_VALID_UNTIL},1,false"
             ),
         )
         first = Subscription.objects.get()

@@ -472,9 +472,9 @@ class TestSubscriptionCreationWithFutureDeliveryStationDay:
             if Week(s.year, s.delivery_week).monday() <= datetime.date(2026, 5, 24)
         ]
         for share in old_period_shares:
-            assert (
-                share.delivery_day == old_monday
-            ), f"Share week {share.delivery_week} should use old_monday"
+            assert share.delivery_day == old_monday, (
+                f"Share week {share.delivery_week} should use old_monday"
+            )
 
         # Shares in new period should use new_monday
         new_period_shares = [
@@ -484,25 +484,25 @@ class TestSubscriptionCreationWithFutureDeliveryStationDay:
         ]
         assert len(new_period_shares) >= 1, "Should have shares in new period"
         for share in new_period_shares:
-            assert (
-                share.delivery_day == new_monday
-            ), f"Share week {share.delivery_week} should use new_monday"
+            assert share.delivery_day == new_monday, (
+                f"Share week {share.delivery_week} should use new_monday"
+            )
 
         # Share deliveries in old period should use old_dsd
         for share in old_period_shares:
             sds = ShareDelivery.objects.filter(share=share, subscription=sub)
             for sd in sds:
-                assert (
-                    sd.delivery_station_day == old_dsd
-                ), f"ShareDelivery for week {share.delivery_week} should use old_dsd"
+                assert sd.delivery_station_day == old_dsd, (
+                    f"ShareDelivery for week {share.delivery_week} should use old_dsd"
+                )
 
         # Share deliveries in new period should use new_dsd
         for share in new_period_shares:
             sds = ShareDelivery.objects.filter(share=share, subscription=sub)
             for sd in sds:
-                assert (
-                    sd.delivery_station_day == new_dsd
-                ), f"ShareDelivery for week {share.delivery_week} should use new_dsd"
+                assert sd.delivery_station_day == new_dsd, (
+                    f"ShareDelivery for week {share.delivery_week} should use new_dsd"
+                )
 
 
 @pytest.mark.django_db

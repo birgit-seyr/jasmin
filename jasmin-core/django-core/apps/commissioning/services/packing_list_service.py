@@ -173,7 +173,7 @@ class PackingListService:
                     article_entry[backup_variation_key] = 0
                 articles_dict[composite_key] = article_entry
 
-            variation_key = f'variation_{content["share__share_type_variation__id"]}'
+            variation_key = f"variation_{content['share__share_type_variation__id']}"
             amount = content["amount"] or 0
             if delivery_station is None:
                 cell = (
@@ -192,7 +192,7 @@ class PackingListService:
                 )
             articles_dict[composite_key][variation_key] = amount
             backup_variation_key = (
-                f'backup_variation_{content["share__share_type_variation__id"]}'
+                f"backup_variation_{content['share__share_type_variation__id']}"
             )
             articles_dict[composite_key][backup_variation_key] = (
                 content["backup_amount"] or 0

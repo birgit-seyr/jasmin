@@ -4,11 +4,11 @@
 #     poetry run python scripts/module_length.py freeze
 # 17 module(s).
 
-apps/commissioning/models/members.py: 1114
+apps/commissioning/models/members.py: 1113
 apps/commissioning/models/mixin.py: 1293
 apps/commissioning/models/resellers.py: 1264
 apps/commissioning/models/shares.py: 1010
-apps/commissioning/serializers/members_serializer.py: 1136
+apps/commissioning/serializers/members_serializer.py: 1135
 apps/commissioning/serializers/resellers_serializer.py: 1191
 apps/commissioning/serializers/shares_serializer.py: 1082
 apps/commissioning/services/default_share_content_service.py: 1074
@@ -17,7 +17,7 @@ apps/commissioning/views/reseller_views.py: 1447
 apps/commissioning/viewsets/members_viewsets.py: 1804
 apps/commissioning/viewsets/resellers_viewsets.py: 1510
 apps/commissioning/viewsets/shares_viewsets.py: 2251
-apps/notifications/registry.py: 1015
+apps/notifications/registry.py: 1014
 apps/payments/services.py: 1244
 apps/shared/super_admin/viewsets.py: 1160
 config/settings.py: 1292

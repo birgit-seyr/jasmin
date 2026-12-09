@@ -108,8 +108,9 @@ def test_schema_parameters_carry_the_validated_bounds():
     assert parameters["offset"]["schema"] == {"type": "integer", "minimum": 0}
     # English, not the server locale's translation of DRF's own wording.
     assert "Page size" in parameters["limit"]["description"]
-    assert str(OptionalLimitOffsetPagination.max_limit) in (
-        parameters["limit"]["description"]
+    assert (
+        str(OptionalLimitOffsetPagination.max_limit)
+        in (parameters["limit"]["description"])
     )
 
 

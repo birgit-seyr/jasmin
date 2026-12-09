@@ -64,8 +64,7 @@ def update_offer(
                 # Such as a tab still running an older page, which sends the
                 # amount it read along with no edit.
                 raise OfferAmountChanged(
-                    "This page is out of date. Reload it and enter the amount "
-                    "again.",
+                    "This page is out of date. Reload it and enter the amount again.",
                     details=details,
                 )
             if stored.amount != expected_amount:

@@ -239,7 +239,8 @@ def _build_share_with_wash_and_clean_contents(
 class TestPastWeekGuard:
     def test_past_week_raises_without_force(self, tenant):
         share, _sc, _storage = _build_share_with_content(
-            year=2026, delivery_week=15  # week 15 < today (week 17)
+            year=2026,
+            delivery_week=15,  # week 15 < today (week 17)
         )
         with pytest.raises(PastWeekError):
             SharesDayChangeService.apply(
@@ -852,9 +853,9 @@ class TestPostChangeConsistency:
             additional_theoretical_wash_amount__isnull=True,
             additional_theoretical_clean_amount__isnull=True,
         )
-        assert (
-            not orphans.exists()
-        ), "Found theoretical movements with no source FK after recompute"
+        assert not orphans.exists(), (
+            "Found theoretical movements with no source FK after recompute"
+        )
 
     def test_multiple_share_contents_same_article_balance_invariant(self, tenant):
         """Two ShareContents on the same article on the same week — the
@@ -983,9 +984,9 @@ class TestPostChangeConsistency:
         new_th_totals = _theoretical_total([sc_a, sc_b])
         new_mv_totals = _movement_totals([sc_a, sc_b])
 
-        assert (
-            new_balance == old_balance
-        ), f"per-article balance changed: {old_balance} → {new_balance}"
+        assert new_balance == old_balance, (
+            f"per-article balance changed: {old_balance} → {new_balance}"
+        )
         assert new_th_totals == old_th_totals
         assert new_mv_totals == old_mv_totals
 

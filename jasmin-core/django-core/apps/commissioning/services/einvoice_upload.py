@@ -38,8 +38,7 @@ _MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 # ZUGFeRD 2 / Factur-X, which the factur-x embedding requires. A credit note is
 # the same root with TypeCode 381.
 _CII_ROOT = (
-    "{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}"
-    "CrossIndustryInvoice"
+    "{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice"
 )
 
 # Namespaces a browser runs script from in an XML document: XHTML and SVG

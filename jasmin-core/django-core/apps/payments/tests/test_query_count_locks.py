@@ -404,9 +404,9 @@ def test_commissioning_list_is_scale_invariant(tenant, office_client):
         f"commissioning_lists_resellers/ N+1 suspected: 2 rows -> {small} queries, "
         f"8 rows -> {large} queries (delta {large - small})."
     )
-    assert (
-        large <= HARD_CEILING
-    ), f"commissioning_lists_resellers/ exceeded hard ceiling: {large}"
+    assert large <= HARD_CEILING, (
+        f"commissioning_lists_resellers/ exceeded hard ceiling: {large}"
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -635,9 +635,9 @@ def test_resellers_list_with_linked_user_is_scale_invariant(tenant, office_clien
         f"resellers/ (linked user) N+1 suspected: 2 rows -> {small} queries, "
         f"10 rows -> {large} queries (delta {large - small})."
     )
-    assert (
-        large <= HARD_CEILING
-    ), f"resellers/ (linked user) exceeded hard ceiling: {large}"
+    assert large <= HARD_CEILING, (
+        f"resellers/ (linked user) exceeded hard ceiling: {large}"
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -673,9 +673,9 @@ def test_resellers_list_with_linked_delivery_station_is_scale_invariant(
         f"resellers/ (linked DS) N+1 suspected: 2 rows -> {small} queries, "
         f"10 rows -> {large} queries (delta {large - small})."
     )
-    assert (
-        large <= HARD_CEILING
-    ), f"resellers/ (linked DS) exceeded hard ceiling: {large}"
+    assert large <= HARD_CEILING, (
+        f"resellers/ (linked DS) exceeded hard ceiling: {large}"
+    )
 
 
 # --------------------------------------------------------------------------- #

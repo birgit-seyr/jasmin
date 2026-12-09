@@ -101,9 +101,9 @@ class TestInvoiceResellerContentQueryCount:
             f"invoice_contents/ N+1 suspected: 2 rows -> {small} queries, "
             f"8 rows -> {large} queries (delta {large - small})."
         )
-        assert (
-            large <= HARD_CEILING
-        ), f"invoice_contents/ exceeded hard ceiling: {large}"
+        assert large <= HARD_CEILING, (
+            f"invoice_contents/ exceeded hard ceiling: {large}"
+        )
 
     def test_missing_invoice_id_is_rejected(self, api_client, tenant):
         # Seed content the bare GET must NOT return.
@@ -139,9 +139,9 @@ class TestDeliveryNoteResellerContentQueryCount:
             f"delivery_note_contents/ N+1 suspected: 2 rows -> {small} queries, "
             f"8 rows -> {large} queries (delta {large - small})."
         )
-        assert (
-            large <= HARD_CEILING
-        ), f"delivery_note_contents/ exceeded hard ceiling: {large}"
+        assert large <= HARD_CEILING, (
+            f"delivery_note_contents/ exceeded hard ceiling: {large}"
+        )
 
     def test_missing_delivery_note_id_is_rejected(self, api_client, tenant):
         order = OrderFactory(reseller=ResellerFactory())

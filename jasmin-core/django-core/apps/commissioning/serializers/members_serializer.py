@@ -1089,8 +1089,7 @@ class CoopShareTransferReversalSerializer(serializers.Serializer):
     to_member = serializers.CharField()
     from_member_reinstated = serializers.BooleanField(
         help_text=(
-            "The transfer had ended the giving member's membership, which is "
-            "reopened."
+            "The transfer had ended the giving member's membership, which is reopened."
         )
     )
 
