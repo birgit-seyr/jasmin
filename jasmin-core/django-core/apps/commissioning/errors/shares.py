@@ -131,6 +131,13 @@ class ForecastNotFound(NotFoundError):
     code = "forecast.not_found"
 
 
+class PlotAlreadyExists(ConflictError):
+    """Another active plot has the same name, ignoring upper and lower case:
+    forecasts and the harvest lists tell plots apart by name."""
+
+    code = "plot.already_exists"
+
+
 # --------------------------------------------------------------------------- #
 # Documentation / exports                                                     #
 # --------------------------------------------------------------------------- #

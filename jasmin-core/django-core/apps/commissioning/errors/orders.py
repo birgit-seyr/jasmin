@@ -222,8 +222,30 @@ class StorageNotFound(NotFoundError):
     code = "storage.not_found"
 
 
+class StorageAlreadyExists(ConflictError):
+    """Another active storage has the same name, ignoring upper and lower case:
+    the lists and the stock tell storages apart by name."""
+
+    code = "storage.already_exists"
+
+
 class CrateNotFound(NotFoundError):
     code = "crate.not_found"
+
+
+class CrateAlreadyExists(ConflictError):
+    """Another active crate has the same name, ignoring upper and lower case:
+    orders, delivery notes and invoices tell crates apart by name."""
+
+    code = "crate.already_exists"
+
+
+class CrateFieldLocked(ConflictError):
+    """A crate's name can't change once other rows use it: delivery notes and
+    invoices read it from the crate, so the documents already made with it would
+    change too."""
+
+    code = "crate.field_locked"
 
 
 class CrateNetPriceInUse(ConflictError):

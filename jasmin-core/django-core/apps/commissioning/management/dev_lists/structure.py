@@ -287,10 +287,12 @@ def _crates() -> dict[str, Crate]:
 def _plots() -> list[Plot]:
     """The active plots by name; three of the seed's where the farm has fewer."""
     plots = list(Plot.objects.filter(is_active=True).order_by("name"))
+    taken = {plot.name.lower() for plot in plots}
     for name in ("Acker Nord", "Acker Süd", "Folientunnel"):
         if len(plots) >= 3:
             break
-        plots.append(Plot.objects.create(name=name))
+        if name.lower() not in taken:
+            plots.append(Plot.objects.create(name=name))
     return plots
 
 

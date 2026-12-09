@@ -171,10 +171,11 @@ class DataImportErrorItemSerializer(serializers.Serializer):
 
     ``error`` is the reason in the server's words. ``code`` is the stable error
     code the frontend translates, with ``details`` as the translation's values:
-    a ``JasminError``'s own code, or ``data_import.row_invalid`` (values that
-    failed validation), ``data_import.row_unreadable`` (a line the CSV parser
-    refused) or ``data_import.row_failed`` (any other failure). ``field`` names
-    the column at fault when there is exactly one.
+    a ``JasminError``'s own code, or ``data.value_taken`` (a value another
+    record already holds that must be unique), ``data_import.row_invalid``
+    (values that failed validation otherwise), ``data_import.row_unreadable``
+    (a line the CSV parser refused) or ``data_import.row_failed`` (any other
+    failure). ``field`` names the column at fault when there is exactly one.
     """
 
     row = serializers.IntegerField()

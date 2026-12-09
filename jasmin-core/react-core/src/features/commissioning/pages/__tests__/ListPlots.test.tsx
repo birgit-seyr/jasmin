@@ -118,6 +118,20 @@ const httpError = (status: number, data: Row) =>
     response: { status, data },
   });
 
+/** The backend's refusal of a write that keeps or makes a plot active under
+ *  another active plot's name, ignoring upper and lower case. */
+function refuseTwin(fields: Row, current?: Plot) {
+  const name = String(fields.name ?? current?.name ?? "").toLowerCase();
+  const active = (fields.is_active ?? current?.is_active ?? true) !== false;
+  const twin = serverPlots.some(
+    (each) => each.id !== current?.id && each.is_active && each.name.toLowerCase() === name,
+  );
+  if (active && twin) {
+    const message = "An active plot with this name already exists; deactivate it first.";
+    throw httpError(409, { code: "plot.already_exists", message, details: { non_field_errors: [message] } });
+  }
+}
+
 function refuseIfInvalid(errors: Record<string, string[]>) {
   const fields = Object.keys(errors);
   if (fields.length === 0) return;
@@ -143,6 +157,7 @@ beforeEach(() => {
   api.createPlot.mockReset().mockImplementation(async (payload: Row) => {
     const fields = writableFields(payload);
     refuseIfInvalid(plotErrors(fields, true));
+    refuseTwin(fields);
     createdCount += 1;
     const saved = plot({ ...fields, id: `plot-new-${createdCount}` } as Plot & { id: string; name: string });
     serverPlots = [...serverPlots, saved];
@@ -153,6 +168,7 @@ beforeEach(() => {
     if (!current) throw httpError(404, { code: "not_found", message: "Not found." });
     const fields = writableFields(payload);
     refuseIfInvalid(plotErrors(fields, false));
+    refuseTwin(fields, current);
     const saved = { ...current, ...fields, id } as Plot;
     serverPlots = serverPlots.map((each) => (each.id === id ? saved : each));
     return saved;
@@ -195,7 +211,7 @@ async function renderLoaded() {
 const TITLE = "commissioning.list_plots";
 const ACTIVE = "commissioning.is_active";
 const NAME = "commissioning.name";
-const DUPLICATE_NAME = "validation.unique.name — table.save_failed_hint";
+const DUPLICATE_NAME = `${germanErrors.plot.already_exists} — table.save_failed_hint`;
 
 const bodyRows = () =>
   Array.from(document.querySelectorAll<HTMLElement>(".ant-table-tbody > tr.ant-table-row"));
@@ -411,23 +427,24 @@ describe("ListPlots new plot", () => {
     expect(api.listPlots).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses a name another plot on the list has, inactive ones included, and takes a free one", async () => {
+  it("shows the server's refusal of an active plot's name in other case, and takes a retired one's", async () => {
+    silenceConsoleErrors();
     const { user } = await renderLoaded();
 
     await startNewRow(user);
-    await typeName(user, "Old orchard");
+    await typeName(user, "north FIELD");
     await saveRow(user);
 
     expect(await screen.findByText(DUPLICATE_NAME)).toBeVisible();
-    expect(nameInput()).toBeInvalid();
-    expect(api.createPlot).not.toHaveBeenCalled();
+    expect(nameInput()).toHaveValue("north FIELD");
+    expect(bodyRows()).toHaveLength(3);
 
-    await typeName(user, "New orchard");
+    await typeName(user, "Old orchard");
     await saveRow(user);
 
-    await createdOnce();
-    expect(api.createPlot.mock.calls[0][0]).toEqual(expect.objectContaining({ name: "New orchard" }));
-    expect(screen.queryByText(DUPLICATE_NAME)).not.toBeInTheDocument();
+    await waitFor(() => expect(api.createPlot).toHaveBeenCalledTimes(2));
+    expect(api.createPlot.mock.calls[1][0]).toEqual(expect.objectContaining({ name: "Old orchard" }));
+    await waitFor(() => expect(screen.queryByText(DUPLICATE_NAME)).not.toBeInTheDocument());
   });
 
   it("opens a new row with the + key", async () => {

@@ -132,8 +132,10 @@ from .members import (
 )
 from .orders import (
     AccountingEmailMissing,
+    CrateAlreadyExists,
     CrateContentInvoiceMissingRequired,
     CrateDeliveryNoteContentMissingRequired,
+    CrateFieldLocked,
     CrateLineOfferBound,
     CrateLineOfferBoundFields,
     CrateNetPriceInUse,
@@ -169,6 +171,7 @@ from .orders import (
     ResellerEmailMissing,
     ResellerInvoiceEmailDisabled,
     ResellerNotFound,
+    StorageAlreadyExists,
     StorageNotFound,
 )
 from .shares import (
@@ -186,6 +189,7 @@ from .shares import (
     MemberNumberUnknown,
     NotEnoughStock,
     PaymentCycleUnknown,
+    PlotAlreadyExists,
     PurchaseAlreadyDocumented,
     PurchaseWithoutSellerAlreadyDocumented,
     ShareArticleAlreadyExists,
@@ -374,7 +378,10 @@ __all__ = [
     "OfferGroupNameUnknown",
     "OfferGroupNotFound",
     "StorageNotFound",
+    "StorageAlreadyExists",
     "CrateNotFound",
+    "CrateAlreadyExists",
+    "CrateFieldLocked",
     "CrateNetPriceInUse",
     "CratesDisabledOnDocuments",
     "CrateLineOfferBound",
@@ -402,6 +409,7 @@ __all__ = [
     "NotEnoughStock",
     "InventoryEntryFinalized",
     "ForecastNotFound",
+    "PlotAlreadyExists",
     "InvalidExportDates",
     "DataImportInvalid",
     "DeliveryDayNumberUnknown",

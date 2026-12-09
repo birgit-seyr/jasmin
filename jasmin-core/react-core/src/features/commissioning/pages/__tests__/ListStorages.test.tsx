@@ -16,6 +16,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Storage } from "@shared/api/generated/models";
+import germanErrors from "@shared/i18n/locales/de/errors.json";
 import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 
 // One ``t`` for every call, as the real hook keeps it stable across renders.
@@ -114,6 +115,20 @@ const httpError = (status: number, data: Row) =>
     response: { status, data },
   });
 
+/** The backend's refusal of a write that keeps or makes a storage active under
+ *  another active storage's name, ignoring upper and lower case. */
+function refuseTwin(fields: Row, current: Storage) {
+  const name = String(fields.name ?? current.name).toLowerCase();
+  const active = (fields.is_active ?? current.is_active) !== false;
+  const twin = serverStorages.some(
+    (each) => each.id !== current.id && each.is_active && each.name.toLowerCase() === name,
+  );
+  if (active && twin) {
+    const message = "An active storage with this name already exists; deactivate it first.";
+    throw httpError(409, { code: "storage.already_exists", message, details: { non_field_errors: [message] } });
+  }
+}
+
 function refuseIfInvalid(errors: Record<string, string[]>) {
   const fields = Object.keys(errors);
   if (fields.length === 0) return;
@@ -142,6 +157,7 @@ beforeEach(() => {
     if (!current) throw httpError(404, { code: "storage.not_found", message: "Storage not found." });
     const fields = writableFields(payload);
     refuseIfInvalid(storageErrors(fields));
+    refuseTwin(fields, current);
     const saved = { ...current, ...fields, id } as Storage;
     serverStorages = serverStorages.map((each) => (each.id === id ? saved : each));
     return saved;
@@ -175,7 +191,7 @@ const TITLE = "commissioning.list_storages";
 const NAME = "commissioning.name";
 const SHORT_TERM = "commissioning.is_short_term_harvest_storage";
 const LONG_TERM = "commissioning.is_long_term_storage";
-const DUPLICATE_NAME = "validation.unique.name — table.save_failed_hint";
+const DUPLICATE_NAME = `${germanErrors.storage.already_exists} — table.save_failed_hint`;
 
 const bodyRows = () =>
   Array.from(document.querySelectorAll<HTMLElement>(".ant-table-tbody > tr.ant-table-row"));
@@ -371,22 +387,23 @@ describe("ListStorages editing", () => {
     expect(stored("storage-barn")).toEqual(BARN);
   });
 
-  it("refuses a name another storage has, inactive ones included, and takes a free one", async () => {
+  it("shows the server's refusal of an active storage's name in other case, and takes an inactive one's", async () => {
+    silenceConsoleErrors();
     const { user } = await renderLoaded();
 
     await editRow(user, "Barn");
-    await typeName(user, "Old shed");
+    await typeName(user, "COLD ROOM");
     await saveRow(user);
 
     expect(await screen.findByText(DUPLICATE_NAME)).toBeVisible();
-    expect(nameInput()).toBeInvalid();
-    expect(api.updateStorage).not.toHaveBeenCalled();
+    expect(nameInput()).toHaveValue("COLD ROOM");
+    expect(stored("storage-barn")).toEqual(BARN);
 
-    await typeName(user, "Hay barn");
+    await typeName(user, "Old shed");
     await saveRow(user);
 
-    await updatedOnce();
-    expect(api.updateStorage).toHaveBeenCalledWith("storage-barn", expect.objectContaining({ name: "Hay barn" }));
+    await waitFor(() => expect(stored("storage-barn")?.name).toBe("Old shed"));
+    expect(api.updateStorage).toHaveBeenLastCalledWith("storage-barn", expect.objectContaining({ name: "Old shed" }));
     expect(screen.queryByText(DUPLICATE_NAME)).not.toBeInTheDocument();
   });
 

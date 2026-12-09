@@ -99,6 +99,11 @@ class Storage(JasminModel):
                 condition=models.Q(is_long_term_harvest_storage=True),
                 name="storage_single_long_term_harvest",
             ),
+            models.UniqueConstraint(
+                Lower("name"),
+                condition=models.Q(is_active=True),
+                name="storage_unique_active_name",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -553,6 +558,15 @@ class Crate(JasminModel, PricingMixin):
     number = models.IntegerField(blank=True, null=True)
     short_name = models.CharField(max_length=50, blank=True, null=True)
     note = models.CharField(max_length=500, blank=True, null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"),
+                condition=models.Q(is_active=True),
+                name="crate_unique_active_name",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.short_name or self.name

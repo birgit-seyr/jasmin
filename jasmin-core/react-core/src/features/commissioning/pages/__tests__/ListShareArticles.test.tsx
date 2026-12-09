@@ -611,12 +611,9 @@ describe("ListShareArticles new article", () => {
 
   it("shows the server's refusal of an article with the name, unit and purchase flag of an active one", async () => {
     silenceConsoleErrors();
+    const message = "An active article with this name, unit and bought-in flag already exists; deactivate it first.";
     api.createArticle.mockRejectedValue(
-      httpError(409, {
-        code: "share_article.already_exists",
-        message: "An active article with this name, unit and bought-in flag already exists.",
-        field: "name",
-      }),
+      httpError(409, { code: "share_article.already_exists", message, details: { non_field_errors: [message] } }),
     );
     const { user } = await renderLoaded();
 
@@ -628,11 +625,13 @@ describe("ListShareArticles new article", () => {
     expect(api.createArticle).toHaveBeenCalledOnce();
   });
 
-  it("shows the server's reason when it refuses a new article", async () => {
+  it("shows the server's refusal of an article number another article has", async () => {
     silenceConsoleErrors();
     const message = "share article with this article number already exists.";
     api.createArticle.mockRejectedValue(
-      httpError(400, { code: "validation_error", message, details: { article_number: [message] } }),
+      httpError(400, {
+        code: "data.value_taken", message, field: "article_number", details: { article_number: [message] },
+      }),
     );
     const { user } = await renderLoaded();
 
@@ -640,7 +639,7 @@ describe("ListShareArticles new article", () => {
     await typeInto(user, "commissioning.article_number", "A-100");
     await saveRow(user);
 
-    const banner = `commissioning.article_number: ${message} — table.save_failed_hint`;
+    const banner = `commissioning.article_number: ${germanErrors.data.value_taken} — table.save_failed_hint`;
     expect(await screen.findByText(banner)).toBeVisible();
     expect(within(editingRow()).getByLabelText("commissioning.article_number")).toBeInvalid();
     expect(screen.queryByText("Kohlrabi")).not.toBeInTheDocument();

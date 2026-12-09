@@ -20,6 +20,12 @@ refactors, tests and tooling stay in the commit log.
   extra twins with another extra or with a piece-counted share article). To
   find them, run for each tenant schema
   `SELECT lower(name), default_movement_unit, is_purchased, bool_or(is_extra) AS has_extra, count(*) FROM "<schema>".commissioning_sharearticle WHERE is_active GROUP BY 1, 2, 3 HAVING count(*) > 1;`
+- A third migration makes the names of the crates, the storages and the
+  commissioning plots unique among the active ones of each list, ignoring
+  upper and lower case (see below). It stops the deploy, before anything
+  changes, while two active ones of a list share a name: deactivate or rename
+  one of them first. To find them, run for each tenant schema
+  `SELECT 'crate', lower(name), count(*) FROM "<schema>".commissioning_crate WHERE is_active GROUP BY 2 HAVING count(*) > 1 UNION ALL SELECT 'storage', lower(name), count(*) FROM "<schema>".commissioning_storage WHERE is_active GROUP BY 2 HAVING count(*) > 1 UNION ALL SELECT 'plot', lower(name), count(*) FROM "<schema>".commissioning_plot WHERE is_active GROUP BY 2 HAVING count(*) > 1;`
 
 ### Behaviour changes
 
@@ -31,6 +37,16 @@ refactors, tests and tooling stay in the commit log.
 - An article in use keeps its name, unit and "purchased" flag; to change one,
   deactivate the article and create its successor under the same name.
   Reactivating the old one is refused while the successor is active.
+- Two active crates, storages or commissioning plots can no longer share a
+  name, ignoring upper and lower case; an inactive one's name can be taken
+  again. Before, these lists refused a repeated name only in the same case,
+  but also an inactive one's.
+- A crate in use keeps its name, as delivery notes and invoices show it; to
+  rename one, deactivate it and create a new crate.
+- A number or other value that must be unique, such as an article number,
+  is refused in the office's language when another record already has it, in
+  the lists and in the CSV import; the import's list of failed rows names the
+  column that value is in.
 
 - Finalizing the share planning now also fixes the extra percentages the
   packing lists add: an article's on the commissioning list for packing, and

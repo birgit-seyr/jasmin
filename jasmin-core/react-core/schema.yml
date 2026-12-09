@@ -5117,6 +5117,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Crate'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -5202,6 +5208,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Crate'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -5257,6 +5269,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Crate'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '401':
           content:
@@ -16237,6 +16255,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Plot'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -16320,6 +16344,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Plot'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -16374,6 +16404,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Plot'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '401':
           content:
@@ -22543,6 +22579,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Storage'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -22628,6 +22670,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Storage'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -22683,6 +22731,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Storage'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '401':
           content:
@@ -35348,10 +35402,11 @@ components:
 
         ``error`` is the reason in the server's words. ``code`` is the stable error
         code the frontend translates, with ``details`` as the translation's values:
-        a ``JasminError``'s own code, or ``data_import.row_invalid`` (values that
-        failed validation), ``data_import.row_unreadable`` (a line the CSV parser
-        refused) or ``data_import.row_failed`` (any other failure). ``field`` names
-        the column at fault when there is exactly one.
+        a ``JasminError``'s own code, or ``data.value_taken`` (a value another
+        record already holds that must be unique), ``data_import.row_invalid``
+        (values that failed validation otherwise), ``data_import.row_unreadable``
+        (a line the CSV parser refused) or ``data_import.row_failed`` (any other
+        failure). ``field`` names the column at fault when there is exactly one.
       properties:
         row:
           type: integer

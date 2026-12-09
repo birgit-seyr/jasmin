@@ -21,6 +21,7 @@ import type {
   DataImportResponse,
 } from "@shared/api/generated/models";
 import ReadOnlyReportTable from "@shared/tables/ReadOnlyReportTable";
+import { columnTitle } from "@shared/tables/BasicEditableTable/saveFailure";
 import ToolTipIcon from "./ToolTipIcon";
 
 interface DownloadCsvTemplateButtonProps {
@@ -52,12 +53,19 @@ interface DownloadCsvTemplateButtonProps {
 }
 
 // A failed row in the office's language when its code has a translation,
-// otherwise in the server's words.
-function rowErrorMessage(rowError: DataImportErrorItem): string {
+// otherwise in the server's words. A taken value's message doesn't say which
+// value, so it is led by the title of the column, as the grid's save banner is.
+function rowErrorMessage(
+  rowError: DataImportErrorItem,
+  columns: CsvTemplateColumn[],
+): string {
   const translated = rowError.code
     ? messageForErrorCode(rowError.code, rowError.details)
     : undefined;
-  return translated ?? rowError.error;
+  if (!translated) return rowError.error;
+  return rowError.code === "data.value_taken" && rowError.field
+    ? `${columnTitle(columns, rowError.field)}: ${translated}`
+    : translated;
 }
 
 // Maps an EditableColumnConfig `inputType` to the i18n key of a short,
@@ -295,7 +303,8 @@ export default function DownloadCsvTemplateButton({
                     {
                       title: t("csv_upload.col_error"),
                       key: "error",
-                      render: (_, rowError) => rowErrorMessage(rowError),
+                      render: (_, rowError) =>
+                        rowErrorMessage(rowError, columns),
                     },
                   ]}
                 />

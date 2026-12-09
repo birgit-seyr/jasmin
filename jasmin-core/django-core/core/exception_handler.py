@@ -19,6 +19,7 @@ Translation table
 ``django IntegrityError``            → 409 (logged as warning — likely race)
 ``django DataError``                 → 400 ``data.value_invalid`` (logged as error)
 DRF ``APIException`` & subclasses    → original status, payload normalised
+DRF unique refusal of one field      → 400 ``data.value_taken``
 Anything else                        → 500 with traceback logged, no ``str(exc)`` leak
 
 The handler NEVER puts ``str(exc)`` into a 500 response — that's the main
@@ -43,6 +44,8 @@ from .errors import (
     DataValueInvalid,
     JasminError,
     NotFoundError,
+    ValueTaken,
+    taken_value_field,
 )
 from .middleware import get_current_request_id
 
@@ -227,8 +230,10 @@ def _normalise_drf_payload(
         # in `details` so multi-field forms work too.
         single_field = next(iter(data)) if len(data) == 1 else None
         first_msg = _first_message(data)
+        if code == "invalid":
+            code = ValueTaken.code if taken_value_field(data) else "validation_error"
         payload = {
-            "code": "validation_error" if code == "invalid" else code,
+            "code": code,
             "message": first_msg or "Validation failed",
             "details": data,
         }

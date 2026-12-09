@@ -6,6 +6,7 @@ from ..constants import PURCHASE_DAY
 from ..errors import (
     HarvestAlreadyDocumented,
     OfferGroupNotFound,
+    PlotAlreadyExists,
     PurchaseAlreadyDocumented,
     PurchaseWithoutSellerAlreadyDocumented,
     ShareTypeVariationNotFound,
@@ -39,7 +40,16 @@ class _DecKwargs(TypedDict):
     decimal_places: int
 
 
-class PlotSerializer(DeletableMixin, serializers.ModelSerializer):
+class PlotSerializer(
+    UniqueConstraintErrorsMixin, DeletableMixin, serializers.ModelSerializer
+):
+    UNIQUE_CONSTRAINT_ERRORS = {
+        "plot_unique_active_name": (
+            PlotAlreadyExists,
+            "An active plot with this name already exists; deactivate it first.",
+        ),
+    }
+
     class Meta:
         model = Plot
         fields = "__all__"

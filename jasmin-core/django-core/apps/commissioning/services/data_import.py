@@ -41,7 +41,7 @@ from rest_framework import serializers as drf_serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.settings import api_settings as drf_api_settings
 
-from core.errors import JasminError
+from core.errors import JasminError, ValueTaken, taken_value_field
 
 from ..errors import DataImportInvalid, MemberLinkConflict
 from ..serializers import (
@@ -303,10 +303,12 @@ def _error_code(
 
 
 def _validation_error_code(errors: Any) -> dict[str, Any]:
-    """A row whose values failed validation: ``data_import.row_invalid``, with
-    the flattened validation messages as the ``message`` detail."""
+    """A row whose values failed validation: ``data.value_taken`` when another
+    record already holds the value of its one refused field, else
+    ``data_import.row_invalid``, with the flattened validation messages as the
+    ``message`` detail."""
     return _error_code(
-        "data_import.row_invalid",
+        ValueTaken.code if taken_value_field(errors) else "data_import.row_invalid",
         field=_only_field(errors),
         details={"message": _flatten_drf_errors(errors)},
     )

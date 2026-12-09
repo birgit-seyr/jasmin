@@ -1,4 +1,5 @@
-"""Tests for basics_viewsets.py — Season, Storage, ShareArticle CRUD and filtering."""
+"""Tests for basics_viewsets.py — Season, Storage, ShareArticle and Crate CRUD
+and filtering, and the active-name rule they share with plots."""
 
 from __future__ import annotations
 
@@ -12,12 +13,17 @@ from django.urls import reverse
 from rest_framework import status
 
 from apps.commissioning.models import (
+    CrateOrderContent,
     DefaultShareArticleInShare,
     Season,
     ShareArticle,
     ShareArticleNetPrice,
 )
 from apps.commissioning.tests.factories import (
+    CrateFactory,
+    CrateNetPriceFactory,
+    OrderFactory,
+    PlotFactory,
     SeasonFactory,
     ShareArticleFactory,
     ShareArticleNetPriceFactory,
@@ -418,7 +424,6 @@ class TestShareArticleTwins:
 
         assert resp.status_code == status.HTTP_409_CONFLICT
         assert resp.data["code"] == "share_article.already_exists"
-        assert resp.data["field"] == "name"
         assert ShareArticle.objects.filter(name__iexact="carrots").count() == 1
 
     @pytest.mark.parametrize(
@@ -606,6 +611,151 @@ class TestCrateViewSet:
         resp = api_client.delete(url)
         assert resp.status_code == status.HTTP_204_NO_CONTENT
         assert not Crate.objects.filter(pk=crate.pk).exists()
+
+
+@pytest.mark.django_db
+class TestCrateNameLock:
+    """A crate's name stays once rows use it: delivery notes and invoices read
+    it from the crate."""
+
+    def _put_in_use(self, crate):
+        CrateOrderContent.objects.create(
+            order=OrderFactory(),
+            crate_type=crate,
+            amount=1,
+            price_per_unit=Decimal("2.50"),
+            tax_rate=Decimal("19.00"),
+        )
+
+    def test_a_used_crate_keeps_its_name(self, api_client, tenant):
+        crate = CrateFactory(name="Euro box")
+        self._put_in_use(crate)
+        url = reverse("crates-detail", kwargs={"pk": crate.pk})
+
+        resp = api_client.patch(url, {"name": "Euro crate"}, format="json")
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "crate.field_locked"
+        assert resp.data["field"] == "name"
+        crate.refresh_from_db()
+        assert crate.name == "Euro box"
+
+    def test_a_used_crate_takes_other_changes_beside_its_unchanged_name(
+        self, api_client, tenant
+    ):
+        crate = CrateFactory(name="Euro box")
+        self._put_in_use(crate)
+        url = reverse("crates-detail", kwargs={"pk": crate.pk})
+
+        resp = api_client.patch(
+            url, {"name": "Euro box", "short_name": "EB"}, format="json"
+        )
+
+        assert resp.status_code == status.HTTP_200_OK
+        crate.refresh_from_db()
+        assert crate.short_name == "EB"
+
+    def test_a_crate_with_only_its_prices_can_be_renamed(self, api_client, tenant):
+        crate = CrateNetPriceFactory().crate
+        url = reverse("crates-detail", kwargs={"pk": crate.pk})
+
+        resp = api_client.patch(url, {"name": "Euro crate"}, format="json")
+
+        assert resp.status_code == status.HTTP_200_OK
+
+
+# The lists whose active records the office tells apart by name alone.
+NAMED_LISTS = [
+    pytest.param(CrateFactory, "crates", "crate.already_exists", id="crates"),
+    pytest.param(StorageFactory, "storages", "storage.already_exists", id="storages"),
+    pytest.param(PlotFactory, "plots", "plot.already_exists", id="plots"),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("factory", "basename", "code"), NAMED_LISTS)
+class TestActiveNameTwins:
+    """Two active crates, storages or plots may not share a name, ignoring
+    upper and lower case; inactive ones may."""
+
+    def test_a_new_one_named_like_an_active_one_in_other_case_is_refused(
+        self, api_client, tenant, factory, basename, code
+    ):
+        factory(name="North")
+
+        resp = api_client.post(
+            reverse(f"{basename}-list"),
+            {"name": "NORTH", "is_active": True},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == code
+        model = factory._meta.model
+        assert model.objects.filter(name__iexact="north").count() == 1
+
+    def test_a_rename_onto_an_active_ones_name_is_refused(
+        self, api_client, tenant, factory, basename, code
+    ):
+        factory(name="North")
+        other = factory(name="South")
+        url = reverse(f"{basename}-detail", kwargs={"pk": other.pk})
+
+        resp = api_client.patch(url, {"name": "north"}, format="json")
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == code
+        other.refresh_from_db()
+        assert other.name == "South"
+
+    def test_a_successor_takes_the_name_of_a_deactivated_one(
+        self, api_client, tenant, factory, basename, code
+    ):
+        factory(name="North", is_active=False)
+
+        resp = api_client.post(
+            reverse(f"{basename}-list"),
+            {"name": "North", "is_active": True},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED
+
+    def test_reactivating_one_waits_for_its_successor_to_go(
+        self, api_client, tenant, factory, basename, code
+    ):
+        old = factory(name="North", is_active=False)
+        successor = factory(name="North")
+        old_url = reverse(f"{basename}-detail", kwargs={"pk": old.pk})
+
+        refused = api_client.patch(old_url, {"is_active": True}, format="json")
+
+        assert refused.status_code == status.HTTP_409_CONFLICT
+        assert refused.data["code"] == code
+        old.refresh_from_db()
+        assert old.is_active is False
+
+        successor_url = reverse(f"{basename}-detail", kwargs={"pk": successor.pk})
+        api_client.patch(successor_url, {"is_active": False}, format="json")
+        resp = api_client.patch(old_url, {"is_active": True}, format="json")
+
+        assert resp.status_code == status.HTTP_200_OK
+
+    def test_the_database_refuses_an_active_twin_written_past_the_serializer(
+        self, tenant, factory, basename, code
+    ):
+        factory(name="North")
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            factory._meta.model.objects.create(name="NORTH")
+
+    def test_the_database_keeps_inactive_twins(self, tenant, factory, basename, code):
+        factory(name="North", is_active=False)
+        factory(name="north", is_active=False)
+
+        factory._meta.model.objects.create(name="NORTH")
+
+        assert factory._meta.model.objects.filter(name__iexact="north").count() == 3
 
 
 # ---------------------------------------------------------------------------

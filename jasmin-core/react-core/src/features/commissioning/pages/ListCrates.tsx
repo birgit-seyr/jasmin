@@ -29,6 +29,7 @@ import {
   PageHeader,
   ToolTipIcon,
 } from "@shared/ui";
+import { isFieldDisabled } from "@shared/utils";
 import { useIsActiveColumn, useNoteColumn, useTenant } from "@hooks/index";
 import {
   useNumberColumn,
@@ -98,6 +99,8 @@ export default function ListCrates() {
         width: "16em",
         align: "left",
         sortable: true,
+        // Delivery notes and invoices read the name from the crate.
+        disabled: isFieldDisabled,
       },
       {
         title: (
@@ -162,13 +165,10 @@ export default function ListCrates() {
         apiFunctions={list.apiFunctions}
         focusIndex="number"
         initialData={list.filteredData}
-        uniqueCheckRows={list.data}
         loading={list.isLoading}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}
         customEdit={list.customEdit}
-        uniqueCheck={["name"]}
-        uniqueCheckMessage={t("validation.unique.name")}
         permissions={list.permissions}
         keyboardAddShortcut={true}
       />

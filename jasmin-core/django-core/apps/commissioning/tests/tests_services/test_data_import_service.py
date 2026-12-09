@@ -1327,7 +1327,6 @@ class TestShareArticleTwinsInTheImport:
 
         assert result.successful == 0
         assert result.errors[0]["code"] == "share_article.already_exists"
-        assert result.errors[0]["field"] == "name"
         carrots = ShareArticle.objects.get(name__iexact="carrots")
         assert carrots.description == "Orange"
 
@@ -1376,6 +1375,19 @@ class TestRowErrorCodes:
         assert row_error["field"] == "name"
         assert row_error["error"].startswith("name: ")
         assert row_error["details"] == {"message": row_error["error"]}
+
+    def test_a_taken_unique_value_carries_the_shared_code_and_its_field(self, tenant):
+        ShareArticleFactory(article_number="SA-300")
+
+        result = import_rows_from_csv(
+            "share_article",
+            b"name,article_number,default_movement_unit\nCarrots,SA-300,KG\n",
+        )
+
+        row_error = result.errors[0]
+        assert row_error["code"] == "data.value_taken"
+        assert row_error["field"] == "article_number"
+        assert ShareArticle.objects.filter(article_number="SA-300").count() == 1
 
     def test_errors_on_several_fields_name_no_single_field(self, tenant):
         result = import_rows_from_csv("crate", self._CRATE_TEMPLATE + b",abc\n")

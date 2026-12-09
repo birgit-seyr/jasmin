@@ -94,11 +94,18 @@ class SeasonViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     queryset = Season.objects.all()
 
 
+# The 409s are ``StorageAlreadyExists``.
 @extend_schema_view(
-    create=extend_schema(responses=StorageSerializer),
+    create=extend_schema(
+        responses={201: StorageSerializer, 409: ErrorResponseSerializer}
+    ),
     retrieve=extend_schema(responses=StorageSerializer),
-    update=extend_schema(responses=StorageSerializer),
-    partial_update=extend_schema(responses=StorageSerializer),
+    update=extend_schema(
+        responses={200: StorageSerializer, 409: ErrorResponseSerializer}
+    ),
+    partial_update=extend_schema(
+        responses={200: StorageSerializer, 409: ErrorResponseSerializer}
+    ),
 )
 class StorageViewSet(
     CanBeDeletedDestroyMixin, RolePermissionsMixin, viewsets.ModelViewSet
@@ -537,6 +544,18 @@ class ShareArticleNetPriceViewSet(
         )
 
 
+# The 409s are ``CrateAlreadyExists`` and, on a change, ``CrateFieldLocked``.
+@extend_schema_view(
+    create=extend_schema(
+        responses={201: CrateSerializer, 409: ErrorResponseSerializer}
+    ),
+    update=extend_schema(
+        responses={200: CrateSerializer, 409: ErrorResponseSerializer}
+    ),
+    partial_update=extend_schema(
+        responses={200: CrateSerializer, 409: ErrorResponseSerializer}
+    ),
+)
 class CrateViewSet(
     CanBeDeletedDestroyMixin, RolePermissionsMixin, viewsets.ModelViewSet
 ):

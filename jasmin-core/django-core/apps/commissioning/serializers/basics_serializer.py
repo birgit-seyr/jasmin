@@ -1,15 +1,16 @@
 from typing import Any
 
-from django.db.models import Value
-from django.db.models.functions import Lower
 from django.utils import timezone
 from rest_framework import serializers
 
 from ..errors import (
+    CrateAlreadyExists,
+    CrateFieldLocked,
     ShareArticleAlreadyExists,
     ShareArticleFieldLocked,
     ShareArticleNetPriceEnded,
     ShareTypeVariationNotFound,
+    StorageAlreadyExists,
 )
 from ..models import (
     Crate,
@@ -23,7 +24,11 @@ from ..models import (
 )
 from ..models.choices import ShareOptions, UnitOptions
 from ..utils.deletion_utils import parent_in_use
-from .serializers_mixin import DeletableMixin, NameFieldMixin
+from .serializers_mixin import (
+    DeletableMixin,
+    NameFieldMixin,
+    UniqueConstraintErrorsMixin,
+)
 
 # Rows using an article read these from it rather than keeping their own copy,
 # so a change would rewrite the documents already made with it.
@@ -41,13 +46,32 @@ class SeasonSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class StorageSerializer(DeletableMixin, serializers.ModelSerializer):
+class StorageSerializer(
+    UniqueConstraintErrorsMixin, DeletableMixin, serializers.ModelSerializer
+):
+    UNIQUE_CONSTRAINT_ERRORS = {
+        "storage_unique_active_name": (
+            StorageAlreadyExists,
+            "An active storage with this name already exists; deactivate it first.",
+        ),
+    }
+
     class Meta:
         model = Storage
         fields = "__all__"
 
 
-class ShareArticleSerializer(DeletableMixin, serializers.ModelSerializer):
+class ShareArticleSerializer(
+    UniqueConstraintErrorsMixin, DeletableMixin, serializers.ModelSerializer
+):
+    UNIQUE_CONSTRAINT_ERRORS = {
+        "sharearticle_unique_active_name_unit_purchased": (
+            ShareArticleAlreadyExists,
+            "An active article with this name, unit and bought-in flag already "
+            "exists; deactivate it first.",
+        ),
+    }
+
     share_option_list = serializers.ListField(
         child=serializers.CharField(), write_only=True, required=False
     )
@@ -153,35 +177,7 @@ class ShareArticleSerializer(DeletableMixin, serializers.ModelSerializer):
             ]
             if changed and parent_in_use(self.instance):
                 raise ShareArticleFieldLocked(field=changed[0])
-        self._refuse_twin(attrs)
         return super().validate(attrs)
-
-    def _refuse_twin(self, attrs: dict[str, Any]) -> None:
-        """Refuse an active article with the name, ignoring upper and lower
-        case, movement unit and bought-in flag of another active one: the
-        model's unique constraint, as an error the grid and the CSV import can
-        show. The name is compared through ``Lower`` like the constraint's
-        index, as ``iexact`` folds through ``UPPER`` and disagrees with it on
-        a few letters."""
-
-        # A new article holds the model's defaults for the fields left out.
-        current = self.instance if self.instance is not None else ShareArticle()
-
-        def value(field: str) -> Any:
-            return attrs[field] if field in attrs else getattr(current, field)
-
-        if not value("is_active"):
-            return
-        twins = ShareArticle.objects.alias(name_lower=Lower("name")).filter(
-            name_lower=Lower(Value(value("name"))),
-            default_movement_unit=value("default_movement_unit"),
-            is_purchased=value("is_purchased"),
-            is_active=True,
-        )
-        if self.instance is not None:
-            twins = twins.exclude(pk=self.instance.pk)
-        if twins.exists():
-            raise ShareArticleAlreadyExists(field="name")
 
 
 class ShareArticleNetPriceSerializer(
@@ -229,7 +225,16 @@ def _has_ended(price: ShareArticleNetPrice) -> bool:
     return price.valid_until is not None and price.valid_until < timezone.localdate()
 
 
-class CrateSerializer(DeletableMixin, serializers.ModelSerializer):
+class CrateSerializer(
+    UniqueConstraintErrorsMixin, DeletableMixin, serializers.ModelSerializer
+):
+    UNIQUE_CONSTRAINT_ERRORS = {
+        "crate_unique_active_name": (
+            CrateAlreadyExists,
+            "An active crate with this name already exists; deactivate it first.",
+        ),
+    }
+
     # ``price`` and ``tax_rate`` are NOT model columns — they are pulled from
     # the ``CrateNetPrice`` row active on ``?price_date`` (today without one)
     # by the ``?get_price_info=true`` annotation in ``CrateViewSet.get_queryset``.
@@ -245,6 +250,20 @@ class CrateSerializer(DeletableMixin, serializers.ModelSerializer):
     class Meta:
         model = Crate
         fields = "__all__"
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        # Delivery notes and invoices read the name from the crate, so once
+        # rows use it a new name would rewrite the documents already made.
+        if (
+            self.instance is not None
+            and attrs.get("name", self.instance.name) != self.instance.name
+            and parent_in_use(self.instance)
+        ):
+            raise CrateFieldLocked(
+                "The name can't be changed because the crate is already in use.",
+                field="name",
+            )
+        return super().validate(attrs)
 
 
 class CrateNetPriceSerializer(DeletableMixin, serializers.ModelSerializer):

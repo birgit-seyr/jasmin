@@ -33,6 +33,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.core.exceptions import NON_FIELD_ERRORS
+from rest_framework.settings import api_settings
+
 
 class JasminError(Exception):
     """Base for every domain error that should reach the API client.
@@ -107,6 +110,36 @@ class DataValueInvalid(BadRequestError):
     code = "data.value_invalid"
 
 
+class ValueTaken(BadRequestError):
+    """Another record already holds a value that must be unique, such as a
+    number; ``field`` names it.
+
+    Set by the exception handler on a DRF unique refusal of one field, which
+    keeps DRF's status 400.
+    """
+
+    code = "data.value_taken"
+
+
+def taken_value_field(detail: Any) -> str | None:
+    """The field a DRF validation refusal (``ValidationError.detail``,
+    ``serializer.errors``) refuses because another record already holds its
+    value: the refusal names that one field, and each of its messages carries
+    DRF's ``unique`` code, as its unique validators give them. ``None`` for any
+    other refusal, a set of fields unique together included, since no single
+    value of the row is taken."""
+    if not isinstance(detail, dict) or len(detail) != 1:
+        return None
+    ((field, messages),) = detail.items()
+    if field in (api_settings.NON_FIELD_ERRORS_KEY, NON_FIELD_ERRORS):
+        return None
+    if not isinstance(messages, list) or not messages:
+        return None
+    if all(getattr(message, "code", None) == "unique" for message in messages):
+        return str(field)
+    return None
+
+
 class AuthError(JasminError):
     """Authentication failed: missing/invalid/expired credentials or token."""
 
@@ -163,6 +196,8 @@ __all__ = [
     "BadRequestError",
     "InvalidQueryParam",
     "DataValueInvalid",
+    "ValueTaken",
+    "taken_value_field",
     "AuthError",
     "ForbiddenError",
     "NotFoundError",

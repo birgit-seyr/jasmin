@@ -65,8 +65,6 @@ export default function ListPlots() {
       resource={plotsResource}
       permissions={permissions}
       columns={columns}
-      uniqueCheck={["name"]}
-      uniqueCheckMessage={t("validation.unique.name")}
       focusIndex="name"
       className="w-max custom-jasmin-table"
     />

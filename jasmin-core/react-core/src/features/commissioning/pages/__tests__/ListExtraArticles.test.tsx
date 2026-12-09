@@ -443,11 +443,16 @@ describe("ListExtraArticles new extra", () => {
     expect(api.createArticle).not.toHaveBeenCalled();
   });
 
-  it("shows the server's reason when it refuses a new extra", async () => {
+  it("shows the server's refusal of an article number another article has", async () => {
     silenceConsoleErrors();
     const message = "share article with this article number already exists.";
     api.createArticle.mockRejectedValue(
-      httpError(400, { code: "validation_error", message, details: { article_number: [message] } }),
+      httpError(400, {
+        code: "data.value_taken",
+        message,
+        field: "article_number",
+        details: { article_number: [message] },
+      }),
     );
     const { user } = await renderLoaded();
 
@@ -456,7 +461,9 @@ describe("ListExtraArticles new extra", () => {
     await typeInto(user, NUMBER, "X-100");
     await saveRow(user);
 
-    expect(await screen.findByText(`${NUMBER}: ${message} — table.save_failed_hint`)).toBeVisible();
+    expect(
+      await screen.findByText(`${NUMBER}: ${germanErrors.data.value_taken} — table.save_failed_hint`),
+    ).toBeVisible();
     expect(input(NUMBER)).toBeInvalid();
     expect(input(NAME)).toHaveValue("Farm tour");
     expect(api.listArticles).toHaveBeenCalledTimes(1);

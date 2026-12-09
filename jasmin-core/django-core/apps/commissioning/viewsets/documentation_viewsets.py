@@ -9,6 +9,7 @@ from drf_spectacular.utils import (
     OpenApiResponse,
     OpenApiTypes,
     extend_schema,
+    extend_schema_view,
     inline_serializer,
 )
 from isoweek import Week
@@ -309,6 +310,14 @@ def _summary_echo_response(
     return Response(row, status=status_code)
 
 
+# The 409s are ``PlotAlreadyExists``.
+@extend_schema_view(
+    create=extend_schema(responses={201: PlotSerializer, 409: ErrorResponseSerializer}),
+    update=extend_schema(responses={200: PlotSerializer, 409: ErrorResponseSerializer}),
+    partial_update=extend_schema(
+        responses={200: PlotSerializer, 409: ErrorResponseSerializer}
+    ),
+)
 class PlotViewSet(
     CanBeDeletedDestroyMixin, RolePermissionsMixin, viewsets.ModelViewSet
 ):

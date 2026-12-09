@@ -171,6 +171,27 @@ const httpError = (status: number, data: Row) =>
     response: { status, data },
   });
 
+/** The backend's refusals of a write that keeps or makes a crate active under
+ *  another active crate's name, ignoring upper and lower case, and of a new
+ *  name for a crate in use. */
+function refuseTwinOrLockedName(fields: Row, current?: Crate) {
+  if (current && "name" in fields && fields.name !== current.name && current.can_be_deleted === false) {
+    throw httpError(409, {
+      code: "crate.field_locked", message: "The name can't be changed because the crate is already in use.",
+      field: "name",
+    });
+  }
+  const name = String(fields.name ?? current?.name ?? "").toLowerCase();
+  const active = (fields.is_active ?? current?.is_active ?? true) !== false;
+  const twin = serverCrates.some(
+    (each) => each.id !== current?.id && each.is_active && each.name.toLowerCase() === name,
+  );
+  if (active && twin) {
+    const message = "An active crate with this name already exists; deactivate it first.";
+    throw httpError(409, { code: "crate.already_exists", message, details: { non_field_errors: [message] } });
+  }
+}
+
 function refuseIfInvalid(errors: Record<string, string[]>) {
   const fields = Object.keys(errors);
   if (fields.length === 0) return;
@@ -202,6 +223,7 @@ beforeEach(() => {
   api.createCrate.mockReset().mockImplementation(async (payload: Row) => {
     const fields = writableFields(payload);
     refuseIfInvalid(crateErrors(fields, true));
+    refuseTwinOrLockedName(fields);
     createdCount += 1;
     const saved = crate({ ...storedFields(fields), id: `crate-new-${createdCount}` } as Crate & { id: string; name: string });
     serverCrates = [...serverCrates, saved];
@@ -212,6 +234,7 @@ beforeEach(() => {
     if (!current) throw httpError(404, { code: "crate.not_found", message: "Not found." });
     const fields = writableFields(payload);
     refuseIfInvalid(crateErrors(fields, false));
+    refuseTwinOrLockedName(fields, current);
     const saved = { ...current, ...storedFields(fields), id } as Crate;
     serverCrates = serverCrates.map((each) => (each.id === id ? saved : each));
     return saved;
@@ -258,7 +281,7 @@ const NAME = "commissioning.name";
 const SHORT_NAME = "resellers.short_name";
 const NOTE = "commissioning.note";
 const PRICES = "commissioning.prices";
-const DUPLICATE_NAME = "validation.unique.name — table.save_failed_hint";
+const DUPLICATE_NAME = `${germanErrors.crate.already_exists} — table.save_failed_hint`;
 
 const bodyRows = () =>
   Array.from(document.querySelectorAll<HTMLElement>(".ant-table-tbody > tr.ant-table-row"));
@@ -551,29 +574,31 @@ describe("ListCrates new crate", () => {
     expect(api.listCrates).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses a name another crate on the list has, and takes a free one", async () => {
+  it("shows the server's refusal of an active crate's name in other case, and takes a free one", async () => {
+    silenceConsoleErrors();
     const { user } = await renderLoaded();
 
     await startNewRow(user);
-    await typeInto(user, NAME, "Half crate");
+    await typeInto(user, NAME, "HALF CRATE");
     await typeInto(user, SHORT_NAME, "H2");
     await saveRow(user);
 
     expect(await screen.findByText(DUPLICATE_NAME)).toBeVisible();
-    expect(input(NAME)).toBeInvalid();
-    expect(api.createCrate).not.toHaveBeenCalled();
+    expect(input(NAME)).toHaveValue("HALF CRATE");
+    expect(bodyRows()).toHaveLength(4);
 
     await typeInto(user, NAME, "Half crate, deep");
     await saveRow(user);
 
-    await createdOnce();
-    expect(api.createCrate.mock.calls[0][0]).toEqual(
+    await waitFor(() => expect(api.createCrate).toHaveBeenCalledTimes(2));
+    expect(api.createCrate.mock.calls[1][0]).toEqual(
       expect.objectContaining({ name: "Half crate, deep", short_name: "H2" }),
     );
+    expect(await screen.findByText("Half crate, deep")).toBeInTheDocument();
     expect(screen.queryByText(DUPLICATE_NAME)).not.toBeInTheDocument();
   });
 
-  it("refuses the name of a crate no longer used, though the list hides it", async () => {
+  it("takes the name of a crate no longer used for a new one", async () => {
     const { user } = await renderLoaded();
     expect(screen.queryByText("Wooden crate")).not.toBeInTheDocument();
 
@@ -582,8 +607,10 @@ describe("ListCrates new crate", () => {
     await typeInto(user, SHORT_NAME, "W2");
     await saveRow(user);
 
-    expect(await screen.findByText(DUPLICATE_NAME)).toBeVisible();
-    expect(api.createCrate).not.toHaveBeenCalled();
+    await createdOnce();
+    expect(api.createCrate.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ name: "Wooden crate", short_name: "W2" }),
+    );
   });
 
   it("opens a new row with the + key", async () => {
@@ -666,6 +693,19 @@ describe("ListCrates editing and deleting", () => {
     expect(deleteButton("Euro crate")).not.toBeInTheDocument();
     expect(rowButton("Euro crate", "table.edit")).toBeEnabled();
     expect(deleteButton("Half crate")).toBeEnabled();
+  });
+
+  it("keeps the name of a crate in use, as documents show it, and saves the rest", async () => {
+    const { user } = await renderLoaded();
+
+    await editRow(user, "Euro crate");
+    expect(within(editingRow()).queryByLabelText(NAME)).not.toBeInTheDocument();
+    expect(cellOf(editingRow(), NAME)).toHaveTextContent("Euro crate");
+    await typeInto(user, SHORT_NAME, "E1-S");
+    await saveRow(user);
+
+    await updatedOnce();
+    expect(stored("crate-euro")).toEqual({ ...EURO, short_name: "E1-S" });
   });
 
   it("removes a crate after confirmation and reloads the list", async () => {

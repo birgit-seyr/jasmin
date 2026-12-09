@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import type { ReactNode } from "react";
 import { getErrorMessage } from "@shared/utils/apiError";
 import { nodeText } from "@shared/utils/nodeText";
 import type { EditableColumnConfig, TableRecord } from "./types";
@@ -38,9 +39,9 @@ function isValidationFailure(error: unknown): error is ValidationFailure {
   return Array.isArray((error as ValidationFailure | null)?.errorFields);
 }
 
-/** A column's title as text, else the field's name. */
-function titleOf<T extends TableRecord>(
-  columns: EditableColumnConfig<T>[],
+/** The title of the column showing `field`, as text, else the field's name. */
+export function columnTitle(
+  columns: ReadonlyArray<{ dataIndex?: unknown; title?: ReactNode }>,
   field: string,
 ): string {
   return (
@@ -64,7 +65,7 @@ function describeValidationFailure<T extends TableRecord>(
   for (const { name, errors } of failure.errorFields) {
     const reason = errors[0];
     if (!reason) continue;
-    const title = titleOf(columns, String(name[0]));
+    const title = columnTitle(columns, String(name[0]));
     if (reason === required) missing.push(title);
     else others.push(`${title}: ${reason}`);
   }
@@ -132,7 +133,7 @@ export function describeSaveFailure<T extends TableRecord>(
   }
   const message = getErrorMessage(error, t("table.save_failed_generic"));
   const titles = Object.keys(fieldErrors).map((field) =>
-    titleOf(columns, field),
+    columnTitle(columns, field),
   );
   return {
     fieldErrors,

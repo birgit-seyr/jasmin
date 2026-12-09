@@ -322,6 +322,7 @@
   },
   "storage": {
     "not_found": "Storage not found.",
+    "already_exists": "An active storage with this name already exists; deactivate it first.",
     "in_use": "This storage is still in use (by forecasts or documentation entries, say) and can't be deleted."
   },
   "market_product_group": {
@@ -417,7 +418,8 @@
     "invalid_param": "Invalid request parameter — please check your input and try again."
   },
   "data": {
-    "value_invalid": "A value is too long, out of range or in the wrong format — please check your input."
+    "value_invalid": "A value is too long, out of range or in the wrong format — please check your input.",
+    "value_taken": "Another entry already has this value; it must be unique."
   },
   "bulk": {
     "ids_invalid": "ids may only contain non-empty string IDs.",
@@ -528,6 +530,8 @@
   },
   "crate": {
     "not_found": "Crate not found.",
+    "already_exists": "An active crate with this name already exists; deactivate it first.",
+    "field_locked": "The name can't be changed because the crate is already in use.",
     "net_price_in_use": "This currently valid price can't be deleted because the crate is already in use. Add a new price with a later start date instead.",
     "in_use": "This crate is still in use (with prices or in deliveries, say) and can't be deleted."
   },
@@ -720,6 +724,7 @@
     "email_missing": "No accounting email is configured — please add one in the email configuration."
   },
   "plot": {
+    "already_exists": "An active plot with this name already exists; deactivate it first.",
     "in_use": "This plot is still in use (by forecasts, say) and can't be deleted."
   },
   "orders_delivery_day": {

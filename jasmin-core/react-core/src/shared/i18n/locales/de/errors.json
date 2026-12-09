@@ -322,6 +322,7 @@
   },
   "storage": {
     "not_found": "Lager nicht gefunden.",
+    "already_exists": "Ein aktives Lager mit diesem Namen existiert schon; es zuerst deaktivieren.",
     "in_use": "Dieses Lager wird noch verwendet (etwa von Prognosen oder Dokumentationseinträgen) und kann nicht gelöscht werden."
   },
   "market_product_group": {
@@ -417,7 +418,8 @@
     "invalid_param": "Ungültiger Anfrageparameter — bitte Eingabe prüfen und erneut versuchen."
   },
   "data": {
-    "value_invalid": "Ein Wert ist zu lang, außerhalb des zulässigen Bereichs oder hat das falsche Format — bitte Eingaben prüfen."
+    "value_invalid": "Ein Wert ist zu lang, außerhalb des zulässigen Bereichs oder hat das falsche Format — bitte Eingaben prüfen.",
+    "value_taken": "Diesen Wert hat schon ein anderer Eintrag; er muss eindeutig sein."
   },
   "bulk": {
     "ids_invalid": "„ids“ darf nur nicht leere Text-IDs enthalten.",
@@ -528,6 +530,8 @@
   },
   "crate": {
     "not_found": "Kiste nicht gefunden.",
+    "already_exists": "Eine aktive Kiste mit diesem Namen existiert schon; sie zuerst deaktivieren.",
+    "field_locked": "Der Name kann nicht mehr geändert werden, weil die Kiste bereits verwendet wird.",
     "net_price_in_use": "Dieser aktuell gültige Preis kann nicht gelöscht werden, weil die Kiste bereits verwendet wird. Stattdessen einen neuen Preis mit späterem Gültigkeitsbeginn anlegen.",
     "in_use": "Diese Kiste wird noch verwendet (etwa mit Preisen oder in Lieferungen) und kann nicht gelöscht werden."
   },
@@ -720,6 +724,7 @@
     "email_missing": "Es ist keine Buchhaltungs-E-Mail hinterlegt — bitte in der E-Mail-Konfiguration eintragen."
   },
   "plot": {
+    "already_exists": "Eine aktive Fläche mit diesem Namen existiert schon; sie zuerst deaktivieren.",
     "in_use": "Diese Fläche wird noch verwendet (etwa von Prognosen) und kann nicht gelöscht werden."
   },
   "orders_delivery_day": {

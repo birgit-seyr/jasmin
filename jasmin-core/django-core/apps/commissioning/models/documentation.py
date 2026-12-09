@@ -5,6 +5,7 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import QuerySet
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .base import JasminModel
@@ -182,6 +183,15 @@ class Forecast(
 class Plot(JasminModel):
     is_active = models.BooleanField(default=True, db_index=True)
     name = models.CharField(max_length=255)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"),
+                condition=models.Q(is_active=True),
+                name="plot_unique_active_name",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.name

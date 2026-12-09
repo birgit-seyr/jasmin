@@ -250,6 +250,57 @@ describe("DownloadCsvTemplateButton row errors", () => {
     );
   });
 
+  it("leads a taken value with the title of the column it names", async () => {
+    messageForErrorCodeMock.mockImplementation((code: string) =>
+      code === "data.value_taken" ? "Diesen Wert hat schon ein anderer Eintrag." : undefined,
+    );
+    importMock.mockResolvedValue({
+      ...failedImport,
+      failed: 1,
+      errors: [
+        {
+          row: 4,
+          error: "name: crate with this name already exists.",
+          data: {},
+          code: "data.value_taken",
+          field: "name",
+        },
+      ],
+    });
+    const { input } = renderButton();
+
+    await userEvent.upload(input, csvFile());
+
+    expect(
+      await screen.findByText("Name: Diesen Wert hat schon ein anderer Eintrag."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows any other coded row error without a column title", async () => {
+    messageForErrorCodeMock.mockImplementation((code: string) =>
+      code === "data_import.row_invalid" ? "Die Zeile ist ungültig." : undefined,
+    );
+    importMock.mockResolvedValue({
+      ...failedImport,
+      failed: 1,
+      errors: [
+        {
+          row: 4,
+          error: "name: This field may not be blank.",
+          data: {},
+          code: "data_import.row_invalid",
+          field: "name",
+        },
+      ],
+    });
+    const { input } = renderButton();
+
+    await userEvent.upload(input, csvFile());
+
+    expect(await screen.findByText("Die Zeile ist ungültig.")).toBeInTheDocument();
+    expect(screen.queryByText(/^Name: /)).not.toBeInTheDocument();
+  });
+
   it("lists each failed row in a table with its row number and message", async () => {
     messageForErrorCodeMock.mockImplementation((code: string) =>
       code === "member.number_unknown" ? "Unknown member number." : undefined,
