@@ -8,6 +8,7 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import ArrayField, RangeBoundary, RangeOperators
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Lower
 from encrypted_model_fields.fields import EncryptedCharField
 
 from apps.shared.iban_validator import validate_iban
@@ -371,6 +372,19 @@ class ShareArticle(JasminModel, PricingMixin):
                 condition=models.Q(is_extra=False)
                 | models.Q(default_movement_unit="PCS"),
                 name="sharearticle_is_extra_only_pcs",
+            ),
+            # The lists tell articles apart by name, movement unit and
+            # bought-in flag. Only among the active ones: an article in use
+            # can't be renamed, so the way to change one is to deactivate it
+            # and create its successor under the same name. The serializer
+            # refuses a twin with ``ShareArticleAlreadyExists`` before this
+            # backstop.
+            models.UniqueConstraint(
+                Lower("name"),
+                "default_movement_unit",
+                "is_purchased",
+                condition=models.Q(is_active=True),
+                name="sharearticle_unique_active_name_unit_purchased",
             ),
         ]
 

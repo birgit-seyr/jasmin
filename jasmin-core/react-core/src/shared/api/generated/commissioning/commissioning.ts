@@ -24046,13 +24046,7 @@ const {mutation: mutationOptions} = options ?
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * ViewSet for managing share articles (vegetables, fruits, and other products).
-
-Supports filtering by:
-- Active status
-- Purchase status
-- Share option associations
-- Price information
+ * Update a share article and its share option assignments
  */
 export const commissioningShareArticlesPartialUpdate = (
     id: string,

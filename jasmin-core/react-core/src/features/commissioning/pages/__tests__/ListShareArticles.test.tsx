@@ -202,7 +202,6 @@ const VEG_SHARE = "commissioning.share_option.HARVEST_SHARE";
 const HONEY_SHARE = "commissioning.share_option.HONEY_SHARE";
 const KG = "commissioning.units.kg";
 const PIECES = "commissioning.units.pcs";
-const DUPLICATE = "validation.unique.list_share_articles — table.save_failed_hint";
 const EXPORTS = /commissioning\.(export_prices|share_article_list_csv_export|export_all_articles_combined)/;
 
 /** Renders the page and waits until the articles and the share-option filter are there. */
@@ -573,15 +572,15 @@ describe("ListShareArticles new article", () => {
     expect(created()?.share_option_list).toEqual([]);
   });
 
-  it("refuses a new article repeating one hidden as inactive", async () => {
+  it("takes a new article repeating one hidden as inactive", async () => {
     const { user } = await renderLoaded();
     expect(screen.queryByText("Radishes")).not.toBeInTheDocument();
 
     await startNewArticle(user, "Radishes", "commissioning.units.bunch");
     await saveRow(user);
 
-    expect(await screen.findByText(DUPLICATE)).toBeVisible();
-    expect(api.createArticle).not.toHaveBeenCalled();
+    await createdOnce();
+    expect(created()).toMatchObject({ name: "Radishes", default_movement_unit: "BUNCH" });
   });
 
   it("starts a new article with the farm's surcharge for the bulk packing list", async () => {
@@ -610,33 +609,23 @@ describe("ListShareArticles new article", () => {
     expect(api.createArticle).not.toHaveBeenCalled();
   });
 
-  it("refuses an article with the name, unit and purchase flag of another, and takes another unit", async () => {
+  it("shows the server's refusal of an article with the name, unit and purchase flag of an active one", async () => {
+    silenceConsoleErrors();
+    api.createArticle.mockRejectedValue(
+      httpError(409, {
+        code: "share_article.already_exists",
+        message: "An active article with this name, unit and bought-in flag already exists.",
+        field: "name",
+      }),
+    );
     const { user } = await renderLoaded();
 
     await startNewArticle(user, "Carrots", KG);
     await saveRow(user);
 
-    expect(await screen.findByText(DUPLICATE)).toBeVisible();
-    expect(within(editingRow()).getByLabelText(NAME)).toBeInvalid();
-    expect(api.createArticle).not.toHaveBeenCalled();
-
-    await choose(user, field(UNIT), "commissioning.units.bunch");
-    await saveRow(user);
-
-    await createdOnce();
-    expect(created()).toMatchObject({ name: "Carrots", default_movement_unit: "BUNCH", is_purchased: false });
-    expect(screen.queryByText(DUPLICATE)).not.toBeInTheDocument();
-  });
-
-  it("checks a bought-in article for repeats under its marked name", async () => {
-    const { user } = await renderLoaded();
-
-    await startNewArticle(user, "Lemons", KG);
-    await user.click(editCheckbox(PURCHASED)!);
-    await saveRow(user);
-
-    expect(await screen.findByText(DUPLICATE)).toBeVisible();
-    expect(api.createArticle).not.toHaveBeenCalled();
+    const banner = `${germanErrors.share_article.already_exists} — table.save_failed_hint`;
+    expect(await screen.findByText(banner)).toBeVisible();
+    expect(api.createArticle).toHaveBeenCalledOnce();
   });
 
   it("shows the server's reason when it refuses a new article", async () => {

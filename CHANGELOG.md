@@ -12,8 +12,25 @@ refactors, tests and tooling stay in the commit log.
 - A new migration adds two columns to the share contents and fills them for
   the share planning finalized so far, with the articles' and delivery
   stations' percentages of the day it runs (see below).
+- Another migration makes the name, unit and "purchased" flag unique among
+  the active share articles, extra articles included, ignoring upper and lower
+  case (see below). It stops the deploy, before anything changes, while two
+  active articles share all three: deactivate one of them first, in the share
+  article list, or in the extra article list where `has_extra` is true (an
+  extra twins with another extra or with a piece-counted share article). To
+  find them, run for each tenant schema
+  `SELECT lower(name), default_movement_unit, is_purchased, bool_or(is_extra) AS has_extra, count(*) FROM "<schema>".commissioning_sharearticle WHERE is_active GROUP BY 1, 2, 3 HAVING count(*) > 1;`
 
 ### Behaviour changes
+
+- An active share article or extra article with the name, unit and
+  "purchased" flag of another active one is refused, now regardless of upper
+  or lower case, and also in the CSV import: the row is reported and the
+  existing article stays as it was. The import only ever creates articles; it
+  never overwrites one.
+- An article in use keeps its name, unit and "purchased" flag; to change one,
+  deactivate the article and create its successor under the same name.
+  Reactivating the old one is refused while the successor is active.
 
 - Finalizing the share planning now also fixes the extra percentages the
   packing lists add: an article's on the commissioning list for packing, and

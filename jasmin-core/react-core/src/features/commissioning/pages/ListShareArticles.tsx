@@ -210,11 +210,8 @@ export default function ListShareArticles() {
       <EditableTable<ShareArticleRow>
         columns={columns}
         apiFunctions={list.apiFunctions}
-        uniqueCheck={["name", "default_movement_unit", "is_purchased"]}
-        uniqueCheckMessage={t("validation.unique.list_share_articles")}
         focusIndex="name"
         initialData={filteredData}
-        uniqueCheckRows={list.data}
         loading={list.isLoading}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}

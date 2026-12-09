@@ -7,7 +7,6 @@
       "external_code_mapping": "Dieser Code ist für diesen Typ schon zugeordnet — bitte seine Zeile bearbeiten.",
       "documentation_purchase": "Eintrag in der Einkaufsdokumentation muss einzigartig sein.",
       "invoice_modal_crate": "Dieser Kistentyp steht schon in der Rechnung — bitte seine Zeile bearbeiten.",
-      "list_share_articles": "Diesen Artikel gibt es mit dieser Einheit schon.",
       "member_share_type_variation_valid_from": "Pro Mitglied darf nur ein gleicher $t(terms.share_type) ab demselben Datum laufen.",
       "members_member_number_must_be_unique": "Mitgliedsnummer muss einzigartig sein.",
       "name": "Name muss einzigartig sein.",

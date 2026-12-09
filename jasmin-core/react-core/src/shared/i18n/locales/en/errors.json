@@ -150,6 +150,7 @@
     "net_price_in_use": "This price has already begun and can't be deleted because the article is already in use. Add a new price with a later start date instead.",
     "net_price_ended": "This price has ended and can't be changed anymore because the article is already in use.",
     "field_locked": "The name, unit, bought-in flag and organic status can't be changed because the article is already in use.",
+    "already_exists": "An active article with this name, unit and bought-in flag already exists; deactivate it first.",
     "in_use": "This article is still in use (in share contents or with prices, say) and can't be deleted."
   },
   "share_type": {

@@ -42,6 +42,14 @@ class ShareArticleFieldLocked(ConflictError):
     code = "share_article.field_locked"
 
 
+class ShareArticleAlreadyExists(ConflictError):
+    """Another active share article has the same name, ignoring upper and lower
+    case, movement unit and bought-in flag. The lists tell articles apart by
+    these, so the second one would show as the same article."""
+
+    code = "share_article.already_exists"
+
+
 class ShareTypeVariationNotFound(NotFoundError):
     code = "share_type_variation.not_found"
 

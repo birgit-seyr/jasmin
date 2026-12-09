@@ -14,6 +14,7 @@ from rest_framework import status
 from apps.commissioning.models import (
     DefaultShareArticleInShare,
     Season,
+    ShareArticle,
     ShareArticleNetPrice,
 )
 from apps.commissioning.tests.factories import (
@@ -392,6 +393,125 @@ class TestShareArticleViewSet:
         assert resp.status_code == status.HTTP_200_OK
         article.refresh_from_db()
         assert article.description == "Orange"
+
+
+@pytest.mark.django_db
+class TestShareArticleTwins:
+    """Two active articles may not share a name, ignoring upper and lower case,
+    a movement unit and the bought-in flag; inactive ones may."""
+
+    URL = reverse("share_article-list")
+
+    def _post(self, api_client, **fields):
+        return api_client.post(
+            self.URL,
+            {"default_movement_unit": "KG", "is_active": True, **fields},
+            format="json",
+        )
+
+    def test_a_new_article_with_another_articles_name_in_other_case_is_refused(
+        self, api_client, tenant
+    ):
+        ShareArticleFactory(name="Carrots", default_movement_unit="KG")
+
+        resp = self._post(api_client, name="carrots")
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "share_article.already_exists"
+        assert resp.data["field"] == "name"
+        assert ShareArticle.objects.filter(name__iexact="carrots").count() == 1
+
+    @pytest.mark.parametrize(
+        "fields",
+        [
+            {"default_movement_unit": "PCS"},
+            {"is_purchased": True},
+        ],
+    )
+    def test_the_same_name_in_another_unit_or_bought_in_is_another_article(
+        self, api_client, tenant, fields
+    ):
+        ShareArticleFactory(name="Carrots", default_movement_unit="KG")
+
+        resp = self._post(api_client, name="Carrots", **fields)
+
+        assert resp.status_code == status.HTTP_201_CREATED
+
+    def test_a_change_that_makes_an_article_another_ones_twin_is_refused(
+        self, api_client, tenant
+    ):
+        ShareArticleFactory(name="Carrots", is_purchased=False)
+        bought = ShareArticleFactory(name="Carrots", is_purchased=True)
+        url = reverse("share_article-detail", kwargs={"pk": bought.pk})
+
+        resp = api_client.patch(url, {"is_purchased": False}, format="json")
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "share_article.already_exists"
+        bought.refresh_from_db()
+        assert bought.is_purchased is True
+
+    def test_a_successor_takes_the_name_of_a_deactivated_article(
+        self, api_client, tenant
+    ):
+        ShareArticleFactory(name="Salad", default_movement_unit="PCS", is_active=False)
+
+        resp = self._post(api_client, name="Salad", default_movement_unit="PCS")
+
+        assert resp.status_code == status.HTTP_201_CREATED
+
+    def test_reactivating_an_article_waits_for_its_successor_to_go(
+        self, api_client, tenant
+    ):
+        old = ShareArticleFactory(
+            name="Salad", default_movement_unit="PCS", is_active=False
+        )
+        successor = ShareArticleFactory(name="Salad", default_movement_unit="PCS")
+        old_url = reverse("share_article-detail", kwargs={"pk": old.pk})
+
+        refused = api_client.patch(old_url, {"is_active": True}, format="json")
+
+        assert refused.status_code == status.HTTP_409_CONFLICT
+        assert refused.data["code"] == "share_article.already_exists"
+        old.refresh_from_db()
+        assert old.is_active is False
+
+        successor_url = reverse("share_article-detail", kwargs={"pk": successor.pk})
+        api_client.patch(successor_url, {"is_active": False}, format="json")
+        resp = api_client.patch(old_url, {"is_active": True}, format="json")
+
+        assert resp.status_code == status.HTTP_200_OK
+        old.refresh_from_db()
+        assert old.is_active is True
+
+    def test_an_inactive_twin_of_an_active_article_stays_editable(
+        self, api_client, tenant
+    ):
+        old = ShareArticleFactory(
+            name="Salad", default_movement_unit="PCS", is_active=False
+        )
+        ShareArticleFactory(name="Salad", default_movement_unit="PCS")
+        url = reverse("share_article-detail", kwargs={"pk": old.pk})
+
+        resp = api_client.patch(url, {"description": "Last year's"}, format="json")
+
+        assert resp.status_code == status.HTTP_200_OK
+
+    def test_the_database_refuses_an_active_twin_written_past_the_serializer(
+        self, tenant
+    ):
+        ShareArticleFactory(name="Carrots", default_movement_unit="KG")
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            ShareArticle.objects.create(name="CARROTS", default_movement_unit="KG")
+
+    def test_the_database_keeps_inactive_twins(self, tenant):
+        ShareArticleFactory(name="Carrots", default_movement_unit="KG", is_active=False)
+        ShareArticleFactory(name="carrots", default_movement_unit="KG", is_active=False)
+
+        ShareArticle.objects.create(name="CARROTS", default_movement_unit="KG")
+
+        assert ShareArticle.objects.filter(name__iexact="carrots").count() == 3
 
 
 # ---------------------------------------------------------------------------

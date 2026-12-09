@@ -18292,6 +18292,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -18384,6 +18390,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -18404,14 +18416,7 @@ paths:
           description: Error response.
     patch:
       operationId: commissioning_share_articles_partial_update
-      description: |-
-        ViewSet for managing share articles (vegetables, fruits, and other products).
-
-        Supports filtering by:
-        - Active status
-        - Purchase status
-        - Share option associations
-        - Price information
+      description: Update a share article and its share option assignments
       parameters:
       - in: path
         name: id
@@ -18441,13 +18446,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ShareArticle'
           description: ''
-        '401':
+        '400':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
           content:
             application/json:
               schema:

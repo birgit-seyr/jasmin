@@ -131,6 +131,19 @@ class StorageViewSet(
         return queryset
 
 
+# A PATCH runs ``update`` with the same body and answer, so it documents them too.
+@extend_schema_view(
+    partial_update=extend_schema(
+        description="Update a share article and its share option assignments",
+        responses={
+            200: ShareArticleSerializer,
+            # ``CommissioningError`` — invalid share_option_list values.
+            400: ErrorResponseSerializer,
+            # ``ShareArticleFieldLocked`` / ``ShareArticleAlreadyExists``.
+            409: ErrorResponseSerializer,
+        },
+    ),
+)
 class ShareArticleViewSet(
     CanBeDeletedDestroyMixin, RolePermissionsMixin, viewsets.ModelViewSet
 ):
@@ -192,6 +205,8 @@ class ShareArticleViewSet(
             201: ShareArticleSerializer,
             # ``CommissioningError`` — invalid share_option_list values.
             400: ErrorResponseSerializer,
+            # ``ShareArticleAlreadyExists``.
+            409: ErrorResponseSerializer,
         },
     )
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
@@ -216,6 +231,8 @@ class ShareArticleViewSet(
             200: ShareArticleSerializer,
             # ``CommissioningError`` — invalid share_option_list values.
             400: ErrorResponseSerializer,
+            # ``ShareArticleFieldLocked`` / ``ShareArticleAlreadyExists``.
+            409: ErrorResponseSerializer,
         },
     )
     def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:

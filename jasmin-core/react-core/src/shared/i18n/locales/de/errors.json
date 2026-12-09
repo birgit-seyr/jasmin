@@ -150,6 +150,7 @@
     "net_price_in_use": "Dieser Preis gilt schon und kann nicht gelöscht werden, weil der Artikel bereits verwendet wird. Stattdessen einen neuen Preis mit späterem Gültigkeitsbeginn anlegen.",
     "net_price_ended": "Dieser Preis ist abgelaufen und kann nicht mehr geändert werden, weil der Artikel bereits verwendet wird.",
     "field_locked": "Name, Einheit, Zukauf und Biostatus können nicht mehr geändert werden, weil der Artikel bereits verwendet wird.",
+    "already_exists": "Ein aktiver Artikel mit diesem Namen, dieser Einheit und Zukauf-Angabe existiert schon; ihn zuerst deaktivieren.",
     "in_use": "Dieser Artikel wird noch verwendet (etwa in Anteilsinhalten oder mit Preisen) und kann nicht gelöscht werden."
   },
   "share_type": {

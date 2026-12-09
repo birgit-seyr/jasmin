@@ -48,7 +48,11 @@ from apps.commissioning.services.data_import import (
     get_serializer_for_model,
     import_rows_from_csv,
 )
-from apps.commissioning.tests.factories import JasminUserFactory, OfferGroupFactory
+from apps.commissioning.tests.factories import (
+    JasminUserFactory,
+    OfferGroupFactory,
+    ShareArticleFactory,
+)
 from apps.shared.tenants.models import RateLimitedAction
 from apps.shared.tenants.rate_limits import remaining_weekly_quota
 
@@ -1303,6 +1307,42 @@ class TestImportFixedValues:
         carrots = ShareArticle.objects.get(article_number="SA-200")
         assert carrots.is_extra is False
         assert carrots.default_movement_unit == UnitOptions.KG
+
+
+@pytest.mark.django_db
+class TestShareArticleTwinsInTheImport:
+    """The import creates only: a row naming an active article that exists,
+    with its unit and bought-in flag and ignoring upper and lower case, is
+    refused, and the article stays as it was."""
+
+    def test_a_row_naming_an_existing_article_leaves_it_as_it_was(self, tenant):
+        ShareArticleFactory(
+            name="Carrots", default_movement_unit="KG", description="Orange"
+        )
+
+        result = import_rows_from_csv(
+            "share_article",
+            b"name,default_movement_unit,description\ncarrots,KG,Purple\n",
+        )
+
+        assert result.successful == 0
+        assert result.errors[0]["code"] == "share_article.already_exists"
+        assert result.errors[0]["field"] == "name"
+        carrots = ShareArticle.objects.get(name__iexact="carrots")
+        assert carrots.description == "Orange"
+
+    @pytest.mark.parametrize("dry_run", [False, True])
+    def test_a_name_twice_in_one_file_is_taken_once(self, tenant, dry_run):
+        result = import_rows_from_csv(
+            "share_article",
+            b"Name,Unit\nname,default_movement_unit\nstring,KG|PCS\n"
+            b"Leeks,KG\nLEEKS,KG\n",
+            dry_run=dry_run,
+        )
+
+        assert result.successful == 1
+        assert [row_error["row"] for row_error in result.errors] == [5]
+        assert result.errors[0]["code"] == "share_article.already_exists"
 
 
 @pytest.mark.django_db
