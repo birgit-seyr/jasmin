@@ -3975,8 +3975,7 @@ paths:
   /api/commissioning/crate_contents/{id}/:
     patch:
       operationId: commissioning_crate_contents_partial_update
-      description: Update the crate line the id names; a bare crate type id names
-        every line of the type.
+      description: Update the crate line the id names.
       parameters:
       - in: path
         name: id
@@ -4032,7 +4031,7 @@ paths:
     delete:
       operationId: commissioning_crate_contents_destroy
       description: Delete the order's directly added crate rows on the line the id
-        names; a bare crate type id names every line of the type.
+        names.
       parameters:
       - in: query
         name: day_number
@@ -4259,8 +4258,7 @@ paths:
     put:
       operationId: commissioning_crate_contents_delivery_note_update
       description: Set the amount, price, rabatt, tax rate and note of one crate line
-        of a delivery note, through adjustment entries. The id names the line; a bare
-        crate type id names every line of that type.
+        of a delivery note, through adjustment entries. The id names the line.
       parameters:
       - in: path
         name: id
@@ -4384,8 +4382,7 @@ paths:
           description: Error response.
     delete:
       operationId: commissioning_crate_contents_delivery_note_destroy
-      description: Delete one crate line of a delivery note. The id names the line;
-        a bare crate type id deletes every line of that type.
+      description: Delete one crate line of a delivery note. The id names the line.
       parameters:
       - in: query
         name: crate_type
@@ -4578,8 +4575,7 @@ paths:
     put:
       operationId: commissioning_crate_contents_invoice_update
       description: Set the amount, price, rabatt, tax rate and note of one crate line
-        of an invoice, through adjustment entries. The id names the line; a bare crate
-        type id names every line of that type.
+        of an invoice, through adjustment entries. The id names the line.
       parameters:
       - in: path
         name: id
@@ -4703,8 +4699,7 @@ paths:
           description: Error response.
     delete:
       operationId: commissioning_crate_contents_invoice_destroy
-      description: Delete one crate line of an invoice. The id names the line; a bare
-        crate type id deletes every line of that type.
+      description: Delete one crate line of an invoice. The id names the line.
       parameters:
       - in: query
         name: crate_type
@@ -33954,13 +33949,8 @@ components:
     Crate:
       type: object
       description: |-
-        Mixin to add ``can_be_deleted`` to serializers.
-
-        Works with ``fields = '__all__'`` by injecting the field in
-        ``get_fields()``. On list endpoints, the bulk
-        :class:`DeletableListSerializer` precomputes deletability with R
-        queries (one per reverse relation) instead of N*R — see
-        ``apps/payments/tests/test_query_count_locks.py`` for the lock.
+        A crate. While it is ``in_use``, rows outside the crate use it, and its
+        name can't change.
       properties:
         id:
           type: string
@@ -33998,9 +33988,13 @@ components:
         can_be_deleted:
           type: boolean
           readOnly: true
+        in_use:
+          type: boolean
+          readOnly: true
       required:
       - can_be_deleted
       - id
+      - in_use
       - name
       - price
       - tax_rate
@@ -34625,13 +34619,8 @@ components:
     CrateRequest:
       type: object
       description: |-
-        Mixin to add ``can_be_deleted`` to serializers.
-
-        Works with ``fields = '__all__'`` by injecting the field in
-        ``get_fields()``. On list endpoints, the bulk
-        :class:`DeletableListSerializer` precomputes deletability with R
-        queries (one per reverse relation) instead of N*R — see
-        ``apps/payments/tests/test_query_count_locks.py`` for the lock.
+        A crate. While it is ``in_use``, rows outside the crate use it, and its
+        name can't change.
       properties:
         is_active:
           type: boolean
@@ -36185,7 +36174,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 200
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -36326,7 +36315,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 200
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -39035,7 +39024,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 200
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -39182,7 +39171,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 200
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -41115,7 +41104,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 40
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -41297,7 +41286,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 40
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -41436,7 +41425,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 200
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -41941,7 +41930,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 200
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -42917,8 +42906,7 @@ components:
       description: |-
         Validated request body for ``CrateOrderContentViewSet.partial_update``.
 
-        The crate line comes from the URL (its line id, or a bare crate type id
-        for every line of the type); the period (year / delivery_week /
+        The crate line comes from the URL (its line id); the period (year / delivery_week /
         day_number / reseller) is required to scope the rows while the mutable
         line fields are optional (PATCH). Same rationale as the create serializer
         — keep malformed period ints off the 500 path.
@@ -42958,13 +42946,8 @@ components:
     PatchedCrateRequest:
       type: object
       description: |-
-        Mixin to add ``can_be_deleted`` to serializers.
-
-        Works with ``fields = '__all__'`` by injecting the field in
-        ``get_fields()``. On list endpoints, the bulk
-        :class:`DeletableListSerializer` precomputes deletability with R
-        queries (one per reverse relation) instead of N*R — see
-        ``apps/payments/tests/test_query_count_locks.py`` for the lock.
+        A crate. While it is ``in_use``, rows outside the crate use it, and its
+        name can't change.
       properties:
         is_active:
           type: boolean
@@ -43200,7 +43183,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 200
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -43749,7 +43732,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 200
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -44283,7 +44266,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 40
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -44393,7 +44376,7 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 200
+          maxLength: 500
         unit:
           $ref: '#/components/schemas/UnitEnum'
         size:
@@ -45000,13 +44983,8 @@ components:
     PatchedShareArticleRequest:
       type: object
       description: |-
-        Mixin to add ``can_be_deleted`` to serializers.
-
-        Works with ``fields = '__all__'`` by injecting the field in
-        ``get_fields()``. On list endpoints, the bulk
-        :class:`DeletableListSerializer` precomputes deletability with R
-        queries (one per reverse relation) instead of N*R — see
-        ``apps/payments/tests/test_query_count_locks.py`` for the lock.
+        A share article. While it is ``in_use``, rows outside the article use
+        it, and its name, unit, bought-in flag and organic status can't change.
       properties:
         share_option_list:
           type: array
@@ -48958,13 +48936,8 @@ components:
     ShareArticle:
       type: object
       description: |-
-        Mixin to add ``can_be_deleted`` to serializers.
-
-        Works with ``fields = '__all__'`` by injecting the field in
-        ``get_fields()``. On list endpoints, the bulk
-        :class:`DeletableListSerializer` precomputes deletability with R
-        queries (one per reverse relation) instead of N*R — see
-        ``apps/payments/tests/test_query_count_locks.py`` for the lock.
+        A share article. While it is ``in_use``, rows outside the article use
+        it, and its name, unit, bought-in flag and organic status can't change.
       properties:
         id:
           type: string
@@ -49286,6 +49259,9 @@ components:
         can_be_deleted:
           type: boolean
           readOnly: true
+        in_use:
+          type: boolean
+          readOnly: true
         harvest_share:
           type: boolean
           readOnly: true
@@ -49319,6 +49295,7 @@ components:
       - harvest_share_fruit
       - honey_share
       - id
+      - in_use
       - name
       - net_price_for_boxes_bunch
       - net_price_for_boxes_kg
@@ -49533,13 +49510,8 @@ components:
     ShareArticleRequest:
       type: object
       description: |-
-        Mixin to add ``can_be_deleted`` to serializers.
-
-        Works with ``fields = '__all__'`` by injecting the field in
-        ``get_fields()``. On list endpoints, the bulk
-        :class:`DeletableListSerializer` precomputes deletability with R
-        queries (one per reverse relation) instead of N*R — see
-        ``apps/payments/tests/test_query_count_locks.py`` for the lock.
+        A share article. While it is ``in_use``, rows outside the article use
+        it, and its name, unit, bought-in flag and organic status can't change.
       properties:
         share_option_list:
           type: array
@@ -53137,7 +53109,8 @@ components:
     TenantNonStaffRead:
       type: object
       description: |-
-        Narrowed tenant payload for non-staff reads (member, customer).
+        Narrowed tenant payload for reads outside the office tier (member,
+        customer, gardener).
 
         Carries everything those UIs actually consume:
 
@@ -53145,9 +53118,9 @@ components:
             ``description``, ``logo``, ``bio_logo``, ``is_active``
           * Locale / formatting: ``tenant_language``, ``currency``,
             ``timezone``, ``date_format``, ``time_format``, ``csv_format``,
-            ``number_locale``, ``fiscal_year_start_month``
-          * UX bootstrap: ``navigation``, ``ai``,
-            ``allow_upload_for_data_lists``
+            ``number_locale``
+          * UX bootstrap, inside ``settings``: ``navigation``, ``ai``,
+            ``allow_upload_for_data_lists``, ``uses_hr_system``
           * GDPR impressum (rendered by the default privacy-policy template):
             ``address``, ``zip_code``, ``city``, ``country``, ``email``,
             ``phone_number``, ``website``, ``privacy_policy_html``
@@ -53162,15 +53135,16 @@ components:
           * Settings overlay: ``settings`` / ``current_settings`` (so
             ``useTenant().getSetting(...)`` works the same as for staff)
 
-        Deliberately omitted (office/admin-only; no member or customer page
-        reads them off the tenant):
+        Deliberately omitted (office/admin-only; no member, customer or
+        gardener page reads them off the tenant), among them:
 
           * Banking: ``iban``, ``sepa_creditor_id``, ``sepa_creditor_name``,
             ``sepa_creditor_bic``
-          * Operational-internal: ``email_for_orders``, ``created_at``,
-            ``updated_at``
+          * Operational-internal: ``email_for_orders``,
+            ``fiscal_year_start_month``, the HR system addresses,
+            ``created_at``, ``updated_at``
 
-        If a future member/customer feature needs one of those, surface it
+        If a future member/customer/gardener feature needs one of those, surface it
         via a dedicated endpoint (e.g. an explicit "SEPA mandate context"
         response) rather than widening this serializer.
       properties:

@@ -137,16 +137,14 @@ def summarize_crate_items(
 
 def summarize_crate_line(
     type_rows: Iterable[Any],
-    row_pk: str | None,
+    row_pk: str,
     *,
     extras: dict[str, Any] | None = None,
     line_extras: LineExtras | None = None,
 ) -> dict[str, Any] | None:
     """The summary row of the line that holds the row ``row_pk`` among
-    ``type_rows`` (the rows of one crate type on one document), or of the
-    type's first line when ``row_pk`` is None. None when there is no such
-    line."""
-    rows = list(type_rows)
-    line = rows if row_pk is None else resolve_crate_line(rows, row_pk)
+    ``type_rows`` (the rows of one crate type on one document). None when there
+    is no such line."""
+    line = resolve_crate_line(type_rows, row_pk)
     summary = summarize_crate_items(line or [], extras=extras, line_extras=line_extras)
     return summary[0] if summary else None

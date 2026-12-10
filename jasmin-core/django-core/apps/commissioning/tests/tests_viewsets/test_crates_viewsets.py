@@ -331,7 +331,7 @@ def crate_document(request, tenant):
     if request.param == "delivery_note":
         return SimpleNamespace(
             url=URL_CRATE_DN_CONTENT,
-            detail_url=reverse("crate_delivery_note_content-detail", args=[crate.id]),
+            detail="crate_delivery_note_content-detail",
             parent_key="delivery_note_id",
             parent_field="delivery_note",
             model=CrateDeliveryNoteContent,
@@ -343,7 +343,7 @@ def crate_document(request, tenant):
         )
     return SimpleNamespace(
         url=URL_CRATE_INV_CONTENT,
-        detail_url=reverse("crate_invoice_content-detail", args=[crate.id]),
+        detail="crate_invoice_content-detail",
         parent_key="invoice_id",
         parent_field="invoice",
         model=CrateContentInvoiceReseller,
@@ -373,6 +373,14 @@ def _crate_lines(document):
     return document.model.objects.filter(
         **{document.parent_field: document.parent}, crate_type=document.crate
     )
+
+
+def _line_id(document, line):
+    return f"{document.crate.id}_{line.pk}"
+
+
+def _line_url(document, line):
+    return reverse(document.detail, args=[_line_id(document, line)])
 
 
 @pytest.mark.django_db
@@ -505,7 +513,7 @@ class TestCrateDocumentLineWriteValidation:
             tax_rate=Decimal("19.00"),
         )
         resp = api_client.patch(
-            crate_document.detail_url,
+            _line_url(crate_document, line),
             _crate_body(crate_document, amount=3, rabatt=150),
             format="json",
         )
@@ -516,9 +524,9 @@ class TestCrateDocumentLineWriteValidation:
 
     def test_update_blank_amount_is_amount_invalid(self, api_client, crate_document):
         # A blank amount is a 400, not an ``int("")`` error escaping update as a 500.
-        _stored_crate_line(crate_document, amount=3, tax_rate=Decimal("19.00"))
+        line = _stored_crate_line(crate_document, amount=3, tax_rate=Decimal("19.00"))
         resp = api_client.patch(
-            crate_document.detail_url,
+            _line_url(crate_document, line),
             _crate_body(crate_document, amount=""),
             format="json",
         )
@@ -529,7 +537,7 @@ class TestCrateDocumentLineWriteValidation:
     def test_patch_without_price_or_rabatt_keeps_stored_values(
         self, api_client, crate_document
     ):
-        _stored_crate_line(
+        line = _stored_crate_line(
             crate_document,
             amount=3,
             price_per_unit=Decimal("2.50"),
@@ -537,7 +545,7 @@ class TestCrateDocumentLineWriteValidation:
             tax_rate=Decimal("7.00"),
         )
         resp = api_client.patch(
-            crate_document.detail_url,
+            _line_url(crate_document, line),
             _crate_body(crate_document, amount=5),
             format="json",
         )
@@ -552,7 +560,7 @@ class TestCrateDocumentLineWriteValidation:
         # The crate tables PATCH the whole edited summary row: amount and rabatt
         # as form-input strings, the summary row's float tax_rate, and row keys
         # the endpoint ignores.
-        _stored_crate_line(
+        line = _stored_crate_line(
             crate_document,
             amount=3,
             price_per_unit=Decimal("2.50"),
@@ -560,10 +568,10 @@ class TestCrateDocumentLineWriteValidation:
             tax_rate=Decimal("19.00"),
         )
         resp = api_client.patch(
-            crate_document.detail_url,
+            _line_url(crate_document, line),
             _crate_body(
                 crate_document,
-                id=str(crate_document.crate.id),
+                id=_line_id(crate_document, line),
                 key=0,
                 amount="4",
                 price_per_unit="3.00",

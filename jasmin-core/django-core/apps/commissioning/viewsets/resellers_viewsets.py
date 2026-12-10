@@ -842,7 +842,7 @@ class CrateOrderContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
 
     @extend_schema(
         request=CrateOrderContentUpdateRequestSerializer,
-        description="Update the crate line the id names; a bare crate type id names every line of the type.",
+        description="Update the crate line the id names.",
         responses={
             200: PolymorphicProxySerializer(
                 component_name="CrateOrderContentPartialUpdateResponse",
@@ -886,7 +886,7 @@ class CrateOrderContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
         return Response(CrateOrderSummarySerializer(result).data)
 
     @extend_schema(
-        description="Delete the order's directly added crate rows on the line the id names; a bare crate type id names every line of the type.",
+        description="Delete the order's directly added crate rows on the line the id names.",
         parameters=[
             catalogue_param("year", required=True),
             catalogue_param("delivery_week", required=True),

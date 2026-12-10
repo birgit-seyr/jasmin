@@ -92,26 +92,13 @@ class CrateOrderContentService:
         return lock_key
 
     @staticmethod
-    def _line_summary(
-        period_q: Q, crate_type_id: str, row_pk: str | None
-    ) -> dict[str, Any]:
-        """The period's crate line that holds the row ``row_pk``, or for None the
-        first line of the crate type the order list shows. {} when there is
-        none."""
+    def _line_summary(period_q: Q, crate_type_id: str, row_pk: str) -> dict[str, Any]:
+        """The period's crate line that holds the row ``row_pk``. {} when there
+        is none."""
         rows = CrateOrderContent.objects.filter(
             period_q, crate_type_id=crate_type_id
         ).select_related("crate_type")
-        if row_pk is not None:
-            return (
-                summarize_crate_line(rows, row_pk, line_extras=_offer_bound_extras)
-                or {}
-            )
-        shown = (
-            line
-            for line in summarize_crate_items(rows, line_extras=_offer_bound_extras)
-            if line["amount"] > 0
-        )
-        return next(shown, {})
+        return summarize_crate_line(rows, row_pk, line_extras=_offer_bound_extras) or {}
 
     @staticmethod
     def _refuse_offer_bound(line: list[CrateOrderContent], new_total: int) -> None:
@@ -174,7 +161,7 @@ class CrateOrderContentService:
 
     @staticmethod
     def _take_off_line(
-        line: list[CrateOrderContent], row_pk: str | None, new_total: int
+        line: list[CrateOrderContent], row_pk: str, new_total: int
     ) -> None:
         """Lower ``line`` to ``new_total`` on its rows added directly to the
         order; ``_refuse_offer_bound`` keeps the total at or above what its
@@ -204,7 +191,7 @@ class CrateOrderContentService:
     def _write_line(
         order: Order,
         line: list[CrateOrderContent],
-        row_pk: str | None,
+        row_pk: str,
         update_data: dict,
         lock_key: str,
     ) -> None:
@@ -275,12 +262,10 @@ class CrateOrderContentService:
             )
 
     @staticmethod
-    def _answer_row(line: list[CrateOrderContent], row_pk: str | None) -> str | None:
+    def _answer_row(line: list[CrateOrderContent], row_pk: str) -> str:
         """The row that names ``line`` after a write: ``row_pk`` while it is
         there, else the line's lowest remaining pk, as ``crate_line_id`` picks
-        it. None for a bare crate type id."""
-        if row_pk is None:
-            return None
+        it."""
         remaining = set(
             CrateOrderContent.objects.filter(
                 pk__in=[row.pk for row in line]
@@ -409,8 +394,8 @@ class CrateOrderContentService:
         update_data: dict,
     ) -> dict[str, Any]:
         """Write ``update_data`` onto the crate line ``line_id`` names on the
-        reseller's order for the period, every line of the crate type for a bare
-        crate type id, and return that line ({} when none is left to show).
+        reseller's order for the period, and return that line ({} when none is
+        left to show).
 
         A line id whose named row is gone answers 409 ``crate_line.changed``
         while the order holds other crates of the type; a type the order holds
@@ -470,8 +455,7 @@ class CrateOrderContentService:
         scope: Callable[[QuerySet], QuerySet] | None = None,
     ) -> bool:
         """Delete the rows added directly to the order on the crate line
-        ``line_id`` names within an order context, on every line of the crate
-        type for a bare crate type id.
+        ``line_id`` names within an order context.
 
         The line's offer-bound rows stay: their order line brings them and
         sets them anew whenever it is saved. A line of offer-bound rows alone

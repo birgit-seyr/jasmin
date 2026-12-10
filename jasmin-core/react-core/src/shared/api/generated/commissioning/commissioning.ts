@@ -4138,7 +4138,7 @@ const {mutation: mutationOptions} = options ?
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Update the crate line the id names; a bare crate type id names every line of the type.
+ * Update the crate line the id names.
  */
 export const commissioningCrateContentsPartialUpdate = (
     id: string,
@@ -4199,7 +4199,7 @@ const {mutation: mutationOptions} = options ?
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Delete the order's directly added crate rows on the line the id names; a bare crate type id names every line of the type.
+ * Delete the order's directly added crate rows on the line the id names.
  */
 export const commissioningCrateContentsDestroy = (
     id: string,
@@ -4496,7 +4496,7 @@ export function useCommissioningCrateContentsDeliveryNoteRetrieve<TData = Awaite
 
 
 /**
- * Set the amount, price, rabatt, tax rate and note of one crate line of a delivery note, through adjustment entries. The id names the line; a bare crate type id names every line of that type.
+ * Set the amount, price, rabatt, tax rate and note of one crate line of a delivery note, through adjustment entries. The id names the line.
  */
 export const commissioningCrateContentsDeliveryNoteUpdate = (
     id: string,
@@ -4615,7 +4615,7 @@ const {mutation: mutationOptions} = options ?
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Delete one crate line of a delivery note. The id names the line; a bare crate type id deletes every line of that type.
+ * Delete one crate line of a delivery note. The id names the line.
  */
 export const commissioningCrateContentsDeliveryNoteDestroy = (
     id: string,
@@ -4912,7 +4912,7 @@ export function useCommissioningCrateContentsInvoiceRetrieve<TData = Awaited<Ret
 
 
 /**
- * Set the amount, price, rabatt, tax rate and note of one crate line of an invoice, through adjustment entries. The id names the line; a bare crate type id names every line of that type.
+ * Set the amount, price, rabatt, tax rate and note of one crate line of an invoice, through adjustment entries. The id names the line.
  */
 export const commissioningCrateContentsInvoiceUpdate = (
     id: string,
@@ -5031,7 +5031,7 @@ const {mutation: mutationOptions} = options ?
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Delete one crate line of an invoice. The id names the line; a bare crate type id deletes every line of that type.
+ * Delete one crate line of an invoice. The id names the line.
  */
 export const commissioningCrateContentsInvoiceDestroy = (
     id: string,

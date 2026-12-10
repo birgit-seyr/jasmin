@@ -49,7 +49,12 @@ from ..serializers import (
     CrateNetPriceSerializer,
 )
 from ..services import CrateContentService
-from ..services.crate_lines import CrateLineId, crate_line_rows, parse_crate_line_id
+from ..services.crate_lines import (
+    CrateLineId,
+    crate_line_id,
+    crate_line_rows,
+    parse_crate_line_id,
+)
 from ..services.crate_summary import (
     build_crate_summary_row,
     summarize_crate_items,
@@ -170,7 +175,7 @@ def _crate_line_of_type(pk: str | None, crate_type: Crate) -> CrateLineId:
     """Parse the crate line id ``pk`` of a write whose body or query names
     ``crate_type``. A line of another crate type is a malformed request."""
     line_id = parse_crate_line_id(pk or "")
-    if line_id.row_pk is not None and line_id.crate_type_id != str(crate_type.id):
+    if line_id.crate_type_id != str(crate_type.id):
         raise CompositeIdInvalid(
             f"Crate line {pk!r} is not a line of crate type {crate_type.id!r}.",
             code="crate_line.invalid_id",
@@ -210,7 +215,7 @@ def _write_crate_line(
     line_id: CrateLineId,
     amount: int,
     fields: tuple[dict[str, Any], dict[str, Any]],
-) -> str | None:
+) -> str:
     """Set the line ``line_id`` names to ``amount`` crates and stamp the
     update ``fields`` (see ``_crate_update_fields``) on its rows.
 
@@ -222,8 +227,7 @@ def _write_crate_line(
     gone is written anew while the document has no crates of the type.
 
     Returns the pk of the row whose line answers the request: the named row,
-    or the row written in its place. None for a bare crate type id, which the
-    type's first line answers.
+    or the row written in its place.
     """
     update_fields, new_row_defaults = fields
     acquire_advisory_xact_lock(rows.lock_key)
@@ -243,8 +247,6 @@ def _write_crate_line(
         model_class=rows.model,
         lock_key=rows.lock_key,
     )
-    if line_id.row_pk is None:
-        return None
     after = set(rows.queryset().values_list("pk", flat=True))
     created = sorted(after - {row.pk for row in before})
     if line_id.row_pk not in after and created:
@@ -253,8 +255,8 @@ def _write_crate_line(
 
 
 def _delete_crate_line(rows: _DocumentCrateRows, line_id: CrateLineId) -> None:
-    """Delete the rows of the line ``line_id`` names, every row of the crate
-    type for a bare crate type id, under the lock the line's writes take."""
+    """Delete the rows of the line ``line_id`` names, under the lock the line's
+    writes take."""
     acquire_advisory_xact_lock(rows.lock_key)
     line_pks = [row.pk for row in crate_line_rows(rows.queryset(), line_id)]
     rows.model.objects.filter(pk__in=line_pks).delete()
@@ -285,11 +287,11 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
         self,
         delivery_note: DeliveryNoteReseller,
         crate_type: Crate,
-        row_pk: str | None,
+        row_pk: str,
         requested_id: str,
     ) -> dict[str, Any]:
-        """The crate line holding the row ``row_pk``, or the type's first line
-        for None; a zero line under ``requested_id`` when there is none."""
+        """The crate line holding the row ``row_pk``; a zero line under
+        ``requested_id`` when there is none."""
         extras = _delivery_note_extras(delivery_note)
         rows = CrateDeliveryNoteContent.objects.filter(
             delivery_note=delivery_note, crate_type=crate_type
@@ -399,7 +401,7 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
 
         return Response(
             self._get_crate_summary(
-                delivery_note, crate_type, row.pk, str(crate_type.id)
+                delivery_note, crate_type, row.pk, crate_line_id([row])
             ),
             status=status.HTTP_201_CREATED,
         )
@@ -408,8 +410,7 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
     @extend_schema(
         description=(
             "Set the amount, price, rabatt, tax rate and note of one crate line "
-            "of a delivery note, through adjustment entries. The id names the line; a "
-            "bare crate type id names every line of that type."
+            "of a delivery note, through adjustment entries. The id names the line."
         ),
         request=CrateDeliveryNoteContentWriteRequestSerializer,
         responses={
@@ -474,8 +475,7 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
             catalogue_param("crate_type", required=True),
         ],
         description=(
-            "Delete one crate line of a delivery note. The id names the line; a "
-            "bare crate type id deletes every line of that type."
+            "Delete one crate line of a delivery note. The id names the line."
         ),
         responses={
             204: None,
@@ -551,11 +551,11 @@ class CrateContentInvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelVie
         self,
         invoice: InvoiceReseller,
         crate_type: Crate,
-        row_pk: str | None,
+        row_pk: str,
         requested_id: str,
     ) -> dict[str, Any]:
-        """The crate line holding the row ``row_pk``, or the type's first line
-        for None; a zero line under ``requested_id`` when there is none."""
+        """The crate line holding the row ``row_pk``; a zero line under
+        ``requested_id`` when there is none."""
         extras = _invoice_extras(invoice)
         rows = CrateContentInvoiceReseller.objects.filter(
             invoice=invoice, crate_type=crate_type
@@ -651,7 +651,7 @@ class CrateContentInvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelVie
         )
 
         return Response(
-            self._get_crate_summary(invoice, crate_type, row.pk, str(crate_type.id)),
+            self._get_crate_summary(invoice, crate_type, row.pk, crate_line_id([row])),
             status=status.HTTP_201_CREATED,
         )
 
@@ -659,8 +659,7 @@ class CrateContentInvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelVie
     @extend_schema(
         description=(
             "Set the amount, price, rabatt, tax rate and note of one crate line "
-            "of an invoice, through adjustment entries. The id names the line; a bare "
-            "crate type id names every line of that type."
+            "of an invoice, through adjustment entries. The id names the line."
         ),
         request=CrateInvoiceContentWriteRequestSerializer,
         responses={
@@ -717,10 +716,7 @@ class CrateContentInvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelVie
             catalogue_param("invoice_id", required=True),
             catalogue_param("crate_type", required=True),
         ],
-        description=(
-            "Delete one crate line of an invoice. The id names the line; a bare "
-            "crate type id deletes every line of that type."
-        ),
+        description="Delete one crate line of an invoice. The id names the line.",
         responses={
             204: None,
             400: ErrorResponseSerializer,

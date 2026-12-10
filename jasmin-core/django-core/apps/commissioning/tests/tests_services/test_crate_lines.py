@@ -111,10 +111,7 @@ class TestParseCrateLineId:
     def test_a_line_id_names_a_crate_type_and_a_row(self):
         assert parse_crate_line_id("crate1_rowA") == CrateLineId("crate1", "rowA")
 
-    def test_a_bare_crate_type_id_names_every_line_of_the_type(self):
-        assert parse_crate_line_id("crate1") == CrateLineId("crate1", None)
-
-    @pytest.mark.parametrize("raw", ["", "crate1_", "_rowA", "crate1_rowA_x"])
+    @pytest.mark.parametrize("raw", ["", "crate1", "crate1_", "_rowA", "crate1_rowA_x"])
     def test_a_malformed_id_is_refused(self, raw):
         with pytest.raises(CompositeIdInvalid) as error:
             parse_crate_line_id(raw)
@@ -136,11 +133,6 @@ class TestFindingALine:
 
     def test_a_row_outside_the_rows_resolves_to_nothing(self):
         assert resolve_crate_line(self.ROWS, "rowZ") is None
-
-    def test_a_bare_crate_type_id_covers_every_row(self):
-        rows = crate_line_rows(self.ROWS, CrateLineId("crate1", None))
-
-        assert [row.pk for row in rows] == ["rowA", "rowB", "rowC"]
 
     def test_a_gone_row_covers_nothing_once_the_type_has_no_rows(self):
         assert crate_line_rows([], CrateLineId("crate1", "rowZ")) == []

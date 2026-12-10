@@ -408,10 +408,9 @@ class TestUpdateCrateOrderContentLine:
             "2.60",
         )
 
-    def test_a_bare_crate_type_id_lowers_the_type_on_its_added_rows(self, tenant):
-        """A page that names a line by its crate type alone lowers the type's
-        total; the crates come off the rows added to the order, and no row is
-        added or left below zero."""
+    def test_a_reduction_comes_off_the_added_rows_of_the_line(self, tenant):
+        """The crates come off the rows added to the order, and no row is added
+        or left below zero."""
         reseller = ResellerFactory()
         order = OrderFactory(
             reseller=reseller, year=2026, delivery_week=15, day_number=2
@@ -427,7 +426,7 @@ class TestUpdateCrateOrderContentLine:
                 tax_rate=Decimal("19.00"),
             )
 
-        result = _update(reseller, crate.pk, amount=3)
+        result = _update(reseller, f"{crate.pk}_{deposit.pk}", amount=3)
 
         amounts = CrateOrderContent.objects.filter(crate_type=crate).values_list(
             "amount", flat=True
@@ -444,11 +443,11 @@ class TestUpdateCrateOrderContentLine:
             reseller=reseller, year=2026, delivery_week=15, day_number=2
         )
         crate = CrateFactory()
-        _make_coc(order, crate, amount=2)
+        deposit = _make_coc(order, crate, amount=2)
         _make_coc(order, crate, amount=1)
 
         with pytest.raises(CrateLineOfferBound) as raised:
-            _update(reseller, crate.pk, amount=2)
+            _update(reseller, f"{crate.pk}_{deposit.pk}", amount=2)
 
         assert raised.value.details == {"offer_bound_amount": 3}
         amounts = CrateOrderContent.objects.filter(crate_type=crate).values_list(
@@ -488,7 +487,7 @@ class TestUpdateCrateOrderContentLine:
         OrderFactory(reseller=reseller, year=2026, delivery_week=15, day_number=2)
 
         with pytest.raises(CrateOrderContent.DoesNotExist):
-            _update(reseller, CrateFactory().pk, amount=5)
+            _update(reseller, f"{CrateFactory().pk}_gone", amount=5)
 
 
 # ---------------------------------------------------------------------------
@@ -502,7 +501,7 @@ class TestDeleteCrateOrderContentLine:
             reseller=reseller, year=2026, delivery_week=15, day_number=2
         )
         crate = CrateFactory()
-        for amount in (5, 3):
+        rows = [
             CrateOrderContent.objects.create(
                 order=order,
                 crate_type=crate,
@@ -510,9 +509,11 @@ class TestDeleteCrateOrderContentLine:
                 price_per_unit=Decimal("2.50"),
                 tax_rate=Decimal("19.00"),
             )
+            for amount in (5, 3)
+        ]
 
         deleted = CrateOrderContentService.delete_crate_order_content_line(
-            line_id=crate.pk,
+            line_id=f"{crate.pk}_{rows[0].pk}",
             year=2026,
             delivery_week=15,
             day_number=2,
@@ -530,11 +531,11 @@ class TestDeleteCrateOrderContentLine:
             reseller=reseller, year=2026, delivery_week=15, day_number=2
         )
         crate = CrateFactory()
-        _make_coc(order, crate, amount=5)
+        deposit = _make_coc(order, crate, amount=5)
 
         with pytest.raises(CrateLineOfferBound):
             CrateOrderContentService.delete_crate_order_content_line(
-                line_id=crate.pk,
+                line_id=f"{crate.pk}_{deposit.pk}",
                 year=2026,
                 delivery_week=15,
                 day_number=2,
@@ -571,6 +572,6 @@ class TestDeleteCrateOrderContentLine:
 
     def test_returns_false_with_no_context(self, tenant):
         deleted = CrateOrderContentService.delete_crate_order_content_line(
-            line_id="fake-id",
+            line_id="crate1_row1",
         )
         assert deleted is False

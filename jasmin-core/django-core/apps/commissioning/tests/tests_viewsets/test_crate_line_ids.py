@@ -5,8 +5,7 @@ The crate summaries of delivery notes, invoices and orders show one line per
 crate type, price, rabatt and tax rate, named ``{crate type id}_{row id}``.
 These tests put two lines of one crate type on a document — a crate billed at
 2.00 and, after a price change, at 2.50 — act on one line and check that the
-other is untouched, and that a bare crate type id still names every line of
-its type.
+other is untouched.
 """
 
 from __future__ import annotations
@@ -292,30 +291,21 @@ class TestDocumentCrateLineIds:
         assert resp.status_code == status.HTTP_204_NO_CONTENT
         assert [row.pk for row in _rows(document)] == [old.pk]
 
-    def test_a_bare_crate_type_id_still_names_every_line_of_the_type(
-        self, api_client, document
-    ):
-        """A page that still lists one line per crate type sends the crate
-        type id; the write covers every line of that type."""
-        _row(document, 5, "2.00")
-        _row(document, 3, "2.50")
+    def test_a_bare_crate_type_id_is_refused(self, api_client, document):
+        old = _row(document, 5, "2.00")
+        new = _row(document, 3, "2.50")
 
-        resp = _patch(
-            api_client, document, document.crate.id, amount=6, price_per_unit="2.20"
-        )
+        patched = _patch(api_client, document, document.crate.id, amount=6)
+        deleted = _delete(api_client, document, document.crate.id)
 
-        assert resp.status_code == status.HTTP_200_OK, resp.data
-        rows = _rows(document)
-        assert sum(row.amount for row in rows) == 6
-        assert {row.price_per_unit for row in rows} == {Decimal("2.20")}
-        # The answer is the line the write left, named as the list names it.
-        assert resp.data["id"] == _line_id(document.crate, *rows)
-        assert _lines(api_client, document)["2.20"]["id"] == resp.data["id"]
-
-        resp = _delete(api_client, document, document.crate.id)
-
-        assert resp.status_code == status.HTTP_204_NO_CONTENT
-        assert _rows(document) == []
+        assert patched.status_code == status.HTTP_400_BAD_REQUEST
+        assert patched.data["code"] == "crate_line.invalid_id"
+        assert deleted.status_code == status.HTTP_400_BAD_REQUEST
+        assert deleted.data["code"] == "crate_line.invalid_id"
+        assert {(row.pk, row.amount) for row in _rows(document)} == {
+            (old.pk, 5),
+            (new.pk, 3),
+        }
 
     def test_a_line_whose_row_is_gone_is_refused_while_other_lines_remain(
         self, api_client, document
@@ -490,7 +480,7 @@ class TestDocumentCrateLineNotes:
         assert written.note == "Pallet"
 
     def test_a_line_written_anew_without_a_note_has_none(self, api_client, document):
-        resp = _patch(api_client, document, document.crate.id, amount=4)
+        resp = _patch(api_client, document, f"{document.crate.id}_gone", amount=4)
 
         assert resp.status_code == status.HTTP_200_OK, resp.data
         (written,) = _rows(document)
@@ -689,18 +679,6 @@ class TestOrderCrateLineIds:
         direct.refresh_from_db()
         assert (direct.amount, direct.rabatt) == (3, 10)
 
-    def test_a_bare_crate_type_id_sets_the_type_total(self, api_client, order):
-        crate = CrateFactory()
-        _offer_bound_row(order, crate, 2)
-        _offer_bound_row(order, crate, 1)
-
-        resp = _order_patch(api_client, order, crate.id, amount=5)
-
-        assert resp.status_code == status.HTTP_200_OK, resp.data
-        assert sum(row.amount for row in _order_rows(order, crate)) == 5
-        lines = api_client.get(reverse("crate_contents-list"), _order_body(order)).data
-        assert [line["id"] for line in lines] == [resp.data["id"]]
-
     def test_a_reduction_below_a_lines_deposit_crates_is_refused(
         self, api_client, order
     ):
@@ -721,19 +699,6 @@ class TestOrderCrateLineIds:
         deposit.refresh_from_db()
         direct.refresh_from_db()
         assert (deposit.amount, direct.amount) == (4, 2)
-
-    def test_a_bare_crate_type_id_cannot_lower_the_deposit_crates(
-        self, api_client, order
-    ):
-        crate = CrateFactory()
-        _offer_bound_row(order, crate, 2)
-        _offer_bound_row(order, crate, 1)
-
-        resp = _order_patch(api_client, order, crate.id, amount=2)
-
-        assert resp.status_code == status.HTTP_409_CONFLICT, resp.data
-        assert resp.data["code"] == "crate_line.offer_bound"
-        assert sum(row.amount for row in _order_rows(order, crate)) == 3
 
     @pytest.mark.parametrize("named", ["deposit", "direct"])
     @pytest.mark.parametrize(("amount", "direct_left"), [(5, 1), (4, 0)])
@@ -818,16 +783,11 @@ class TestOrderCrateLineIds:
         assert resp.status_code == status.HTTP_204_NO_CONTENT
         assert [row.pk for row in _order_rows(order, crate)] == [kept.pk]
 
-    @pytest.mark.parametrize("by_type", [False, True])
-    def test_a_line_of_deposit_crates_alone_cannot_be_deleted(
-        self, api_client, order, by_type
-    ):
+    def test_a_line_of_deposit_crates_alone_cannot_be_deleted(self, api_client, order):
         crate = CrateFactory()
         deposit = _offer_bound_row(order, crate, 4)
 
-        resp = _order_delete(
-            api_client, order, crate.id if by_type else _line_id(crate, deposit)
-        )
+        resp = _order_delete(api_client, order, _line_id(crate, deposit))
 
         assert resp.status_code == status.HTTP_409_CONFLICT, resp.data
         assert resp.data["code"] == "crate_line.offer_bound"
@@ -862,12 +822,13 @@ class TestOrderCrateLineIds:
         kept.refresh_from_db()
         assert kept.amount == 2
 
-    def test_a_malformed_line_id_is_refused(self, api_client, order):
+    @pytest.mark.parametrize("suffix", ["_", ""], ids=["no_row", "bare_crate_type"])
+    def test_a_malformed_line_id_is_refused(self, api_client, order, suffix):
         crate = CrateFactory()
         row = _direct_row(order, crate, 2)
 
-        patched = _order_patch(api_client, order, f"{crate.id}_", amount=1)
-        deleted = _order_delete(api_client, order, f"{crate.id}_")
+        patched = _order_patch(api_client, order, f"{crate.id}{suffix}", amount=1)
+        deleted = _order_delete(api_client, order, f"{crate.id}{suffix}")
 
         assert patched.status_code == status.HTTP_400_BAD_REQUEST
         assert patched.data["code"] == "crate_line.invalid_id"
@@ -932,19 +893,6 @@ class TestOrderCrateLineOfferBoundFields:
         assert {
             (row.price_per_unit, row.rabatt) for row in _order_rows(order, crate)
         } == {(Decimal("2.50"), None)}
-
-    def test_a_bare_crate_type_id_cannot_reprice_the_deposit_crates(
-        self, api_client, order
-    ):
-        crate = CrateFactory()
-        _offer_bound_row(order, crate, 4)
-
-        resp = _order_patch(
-            api_client, order, crate.id, amount=4, price_per_unit="3.00"
-        )
-
-        assert resp.status_code == status.HTTP_409_CONFLICT, resp.data
-        assert resp.data["code"] == "crate_line.offer_bound_fields"
 
     def test_the_lines_own_values_sent_back_are_no_change(self, api_client, order):
         """The crate table sends the line's price and rabatt with every save; an
