@@ -550,23 +550,32 @@ describe("useShareArticleListColumns cells", () => {
 });
 
 describe("useShareArticleListColumns locked cells", () => {
-  const lockedUnlessDeletable = ["name", "default_movement_unit", "is_purchased"];
+  const lockedWhileInUse = ["name", "default_movement_unit", "is_purchased"];
 
-  it.each(lockedUnlessDeletable)(
+  it.each(lockedWhileInUse)(
     "locks %s on an article that is in use",
     (key) => {
       expect(isDisabled(findColumn(buildColumns(), key), harvestedArticle)).toBe(true);
     },
   );
 
-  it.each(lockedUnlessDeletable)(
+  it.each(lockedWhileInUse)(
     "leaves %s editable on an unused article, a new one and one without the flag",
     (key) => {
       const column = findColumn(buildColumns(), key);
 
       expect(isDisabled(column, purchasedArticle)).toBe(false);
       expect(isDisabled(column, { ...harvestedArticle, key: -1 })).toBe(false);
-      expect(isDisabled(column, { key: "sa-x", can_be_deleted: null })).toBe(false);
+      expect(isDisabled(column, { key: "sa-x", in_use: null })).toBe(false);
+    },
+  );
+
+  it.each(lockedWhileInUse)(
+    "leaves %s editable on an article that has only its prices",
+    (key) => {
+      const pricedOnly = { ...harvestedArticle, can_be_deleted: false, in_use: false };
+
+      expect(isDisabled(findColumn(buildColumns(), key), pricedOnly)).toBe(false);
     },
   );
 

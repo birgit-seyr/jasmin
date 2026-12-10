@@ -29,7 +29,7 @@ import {
   PageHeader,
   ToolTipIcon,
 } from "@shared/ui";
-import { isFieldDisabled } from "@shared/utils";
+import { isLockedWhileInUse } from "@shared/utils";
 import { useIsActiveColumn, useNoteColumn, useTenant } from "@hooks/index";
 import {
   useNumberColumn,
@@ -100,7 +100,7 @@ export default function ListCrates() {
         align: "left",
         sortable: true,
         // Delivery notes and invoices read the name from the crate.
-        disabled: isFieldDisabled,
+        disabled: isLockedWhileInUse,
       },
       {
         title: (

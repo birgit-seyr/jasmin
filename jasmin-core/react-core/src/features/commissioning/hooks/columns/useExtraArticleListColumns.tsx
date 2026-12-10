@@ -5,7 +5,7 @@ import type {
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
 import { useIsActiveColumn, useUnitOptions } from "@hooks/index";
-import { isFieldDisabled } from "@shared/utils";
+import { isLockedWhileInUse } from "@shared/utils";
 import { useNumberColumn } from "./useNumberColumn";
 
 /** An extra article is saved as one, in pieces, whatever the form sent. */
@@ -45,7 +45,7 @@ export function useExtraArticleListColumns(
           width: "16em",
           align: "left",
           sortable: true,
-          disabled: isFieldDisabled,
+          disabled: isLockedWhileInUse,
         },
         ...(priceModalColumn ? [priceModalColumn] : []),
         {

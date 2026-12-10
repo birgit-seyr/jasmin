@@ -15,6 +15,7 @@ export {
 
 export {
     isFieldDisabled,
+    isLockedWhileInUse,
     editableOnlyOnCreate,
     getStatusColor,
 } from './columnEditability';

@@ -1,7 +1,7 @@
 /**
  * Builders for the API's response models. A response type requires every
  * read-only field the serializer sends, so each builder fills those with what
- * a fresh record carries — no prices yet, deletable, no links — and takes the
+ * a fresh record carries — no prices yet, deletable, unused, no links — and takes the
  * fields a test is about, which override the defaults.
  */
 import type {
@@ -43,6 +43,7 @@ export function makeShareArticle(
     default_crate_harvest_name: null,
     default_crate_reseller_name: null,
     can_be_deleted: true,
+    in_use: false,
     harvest_share: false,
     harvest_share_fruit: false,
     chicken_share: false,
@@ -63,7 +64,7 @@ export function makePlot(fields: Pick<Plot, "id" | "name"> & Partial<Plot>): Plo
 }
 
 export function makeCrate(fields: Pick<Crate, "id" | "name"> & Partial<Crate>): Crate {
-  return { price: null, tax_rate: null, can_be_deleted: true, ...fields };
+  return { price: null, tax_rate: null, can_be_deleted: true, in_use: false, ...fields };
 }
 
 export function makeShareType(

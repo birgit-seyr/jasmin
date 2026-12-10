@@ -128,7 +128,7 @@ const crate = (fields: Partial<Crate> & { id: string; name: string }): Crate => 
 // Already on offers and deliveries, so the backend protects it.
 const EURO = crate({
   id: "crate-euro", number: 1, name: "Euro crate", short_name: "E1", note: "Stackable 60 x 40 cm",
-  can_be_deleted: false,
+  can_be_deleted: false, in_use: true,
 });
 const HALF = crate({ id: "crate-half", number: 2, name: "Half crate", short_name: "E2" });
 // Without a number of its own.
@@ -175,7 +175,7 @@ const httpError = (status: number, data: Row) =>
  *  another active crate's name, ignoring upper and lower case, and of a new
  *  name for a crate in use. */
 function refuseTwinOrLockedName(fields: Row, current?: Crate) {
-  if (current && "name" in fields && fields.name !== current.name && current.can_be_deleted === false) {
+  if (current && "name" in fields && fields.name !== current.name && current.in_use) {
     throw httpError(409, {
       code: "crate.field_locked", message: "The name can't be changed because the crate is already in use.",
       field: "name",
@@ -706,6 +706,18 @@ describe("ListCrates editing and deleting", () => {
 
     await updatedOnce();
     expect(stored("crate-euro")).toEqual({ ...EURO, short_name: "E1-S" });
+  });
+
+  it("renames a crate that has prices but no offer or delivery yet", async () => {
+    serverCrates = serverCrates.map((each) => (each.id === HALF.id ? { ...each, can_be_deleted: false } : each));
+    const { user } = await renderLoaded();
+
+    await editRow(user, "Half crate");
+    await typeInto(user, NAME, "Half box");
+    await saveRow(user);
+
+    await updatedOnce();
+    expect(stored("crate-half")?.name).toBe("Half box");
   });
 
   it("removes a crate after confirmation and reloads the list", async () => {

@@ -17,13 +17,8 @@ import type { ShareArticleRequestDefaultCommissioningUnit } from './shareArticle
 import type { ShareArticleRequestDefaultMarketUnit } from './shareArticleRequestDefaultMarketUnit';
 
 /**
- * Mixin to add ``can_be_deleted`` to serializers.
-
-Works with ``fields = '__all__'`` by injecting the field in
-``get_fields()``. On list endpoints, the bulk
-:class:`DeletableListSerializer` precomputes deletability with R
-queries (one per reverse relation) instead of N*R — see
-``apps/payments/tests/test_query_count_locks.py`` for the lock.
+ * A share article. While it is ``in_use``, rows outside the article use
+it, and its name, unit, bought-in flag and organic status can't change.
  */
 export interface ShareArticleRequest {
   share_option_list?: string[];

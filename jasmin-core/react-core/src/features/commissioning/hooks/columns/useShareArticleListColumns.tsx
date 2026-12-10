@@ -21,7 +21,7 @@ import type { CrateOption } from "../useCrates";
 import { decimalsOf, packingStep } from "../../utils/packingStep";
 import {
   getShareOptionLabel,
-  isFieldDisabled,
+  isLockedWhileInUse,
   renderNumber,
 } from "@shared/utils";
 
@@ -259,7 +259,7 @@ export function useShareArticleListColumns({
           align: "left",
           fixed: true,
           sortable: true,
-          disabled: isFieldDisabled,
+          disabled: isLockedWhileInUse,
         },
         {
           title: (
@@ -276,7 +276,7 @@ export function useShareArticleListColumns({
           align: "center",
           fixed: true,
           options: unitOptions,
-          disabled: isFieldDisabled,
+          disabled: isLockedWhileInUse,
           render: (value: unknown) => getUnitLabel(value as string),
         },
         {
@@ -287,13 +287,13 @@ export function useShareArticleListColumns({
           required: false,
           fixed: true,
           hidden: !has_purchases,
-          disabled: isFieldDisabled,
+          disabled: isLockedWhileInUse,
           sortable: true,
         },
 
         ...organicStatusColumn.map((column) => ({
           ...column,
-          disabled: isFieldDisabled,
+          disabled: isLockedWhileInUse,
         })),
         ...(priceModalColumn ? [priceModalColumn] : []),
         {

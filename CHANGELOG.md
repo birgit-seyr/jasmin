@@ -56,6 +56,13 @@ refactors, tests and tooling stay in the commit log.
   is refused in the office's language when another record already has it, in
   the lists and in the CSV import; the import's list of failed rows names the
   column that value is in.
+- The share article, extra article and crate lists lock those cells only
+  while other records use the article or crate, the rule saving follows: one
+  that has nothing but its prices can still be renamed there, and an article
+  used only in the share planning shows its cells locked instead of refusing
+  the save.
+- Each list's description says what has to be unique in it, such as a name
+  or a number, and whether inactive entries count.
 
 - Finalizing the share planning now also fixes the extra percentages the
   packing lists add: an article's on the commissioning list for packing, and

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import operator
+from functools import reduce
 from typing import Any
 
 from django.core.exceptions import FieldError
@@ -185,6 +187,16 @@ def _normalize_model_names(models: list) -> set[str]:
     return model_names
 
 
+def _in_use_relations(model: type[Model]) -> list[ForeignObjectRel]:
+    """The reverse relations whose rows put a ``model`` record in use: every
+    one, hidden ones included, but those that cascade with it."""
+    return [
+        relation
+        for relation in _reverse_relations(model, set(), include_hidden=True)
+        if relation.on_delete is not CASCADE
+    ]
+
+
 def parent_in_use(parent: Model) -> bool:
     """True if ``parent`` is referenced by any dependency that would NOT
     cascade-delete with it — i.e. it is genuinely in use elsewhere.
@@ -199,14 +211,38 @@ def parent_in_use(parent: Model) -> bool:
 
     Used to make a lookup price (``ShareArticleNetPrice`` / ``CrateNetPrice``)
     non-deletable once the thing it prices is actually in use, even though
-    nothing FK-references the price row directly. Short-circuits on the first
-    hit; callers cache per parent so a price-history list stays O(parents).
+    nothing FK-references the price row directly, and to lock the fields that
+    rows using a share article or crate read from it. Short-circuits on the
+    first hit; callers cache per parent so a price-history list stays
+    O(parents).
     """
-    for relation in _reverse_relations(type(parent), set(), include_hidden=True):
-        if relation.on_delete is CASCADE:
-            continue
-        if relation.related_model._base_manager.filter(
+    return any(
+        relation.related_model._base_manager.filter(
             **{relation.field.attname: parent.pk}
-        ).exists():
-            return True
-    return False
+        ).exists()
+        for relation in _in_use_relations(type(parent))
+    )
+
+
+def bulk_in_use_pks(model: type[Model], pks) -> set:
+    """Batched equivalent of :func:`parent_in_use` for many pks at once: the
+    subset in use. One query, its ``EXISTS`` per relation joined by ``OR``, so
+    a row stops at its first use, each probe one index entry."""
+    pks = list(pks)
+    relations = _in_use_relations(model)
+    if not pks or not relations:
+        return set()
+    used = reduce(
+        operator.or_,
+        (
+            Exists(
+                relation.related_model._base_manager.filter(
+                    **{relation.field.attname: OuterRef("pk")}
+                )
+            )
+            for relation in relations
+        ),
+    )
+    return set(
+        model._base_manager.filter(used, pk__in=pks).values_list("pk", flat=True)
+    )

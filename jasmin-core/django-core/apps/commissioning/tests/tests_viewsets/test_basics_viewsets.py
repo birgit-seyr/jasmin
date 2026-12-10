@@ -400,6 +400,20 @@ class TestShareArticleViewSet:
         article.refresh_from_db()
         assert article.description == "Orange"
 
+    def test_the_list_marks_in_use_what_the_lock_holds_and_no_priced_article(
+        self, api_client, tenant
+    ):
+        used = ShareArticleFactory()
+        ShareContentFactory(share_article=used)
+        priced = ShareArticleNetPriceFactory().share_article
+
+        resp = api_client.get(self.URL)
+
+        rows = {row["id"]: row for row in resp.data}
+        assert rows[used.pk]["in_use"] is True
+        assert rows[priced.pk]["in_use"] is False
+        assert rows[priced.pk]["can_be_deleted"] is False
+
 
 @pytest.mark.django_db
 class TestShareArticleTwins:
@@ -662,6 +676,21 @@ class TestCrateNameLock:
         resp = api_client.patch(url, {"name": "Euro crate"}, format="json")
 
         assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["in_use"] is False
+
+    def test_the_list_marks_a_used_crate_in_use_and_a_priced_one_not(
+        self, api_client, tenant
+    ):
+        used = CrateFactory()
+        self._put_in_use(used)
+        priced = CrateNetPriceFactory().crate
+
+        resp = api_client.get(reverse("crates-list"))
+
+        rows = {row["id"]: row for row in resp.data}
+        assert rows[used.pk]["in_use"] is True
+        assert rows[priced.pk]["in_use"] is False
+        assert rows[priced.pk]["can_be_deleted"] is False
 
 
 # The lists whose active records the office tells apart by name alone.

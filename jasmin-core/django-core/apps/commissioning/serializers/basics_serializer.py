@@ -26,12 +26,15 @@ from ..models.choices import ShareOptions, UnitOptions
 from ..utils.deletion_utils import parent_in_use
 from .serializers_mixin import (
     DeletableMixin,
+    InUseMixin,
     NameFieldMixin,
     UniqueConstraintErrorsMixin,
 )
 
-# Rows using an article read these from it rather than keeping their own copy,
-# so a change would rewrite the documents already made with it.
+# Rows using an article read the name, "purchased" and organic status from it
+# rather than keeping their own copy, so a change would rewrite the documents
+# already made with it. Every row keeps its own unit, but a new unit would
+# split the article's stock across two units.
 LOCKED_WHILE_IN_USE = (
     "name",
     "default_movement_unit",
@@ -62,8 +65,14 @@ class StorageSerializer(
 
 
 class ShareArticleSerializer(
-    UniqueConstraintErrorsMixin, DeletableMixin, serializers.ModelSerializer
+    UniqueConstraintErrorsMixin,
+    InUseMixin,
+    DeletableMixin,
+    serializers.ModelSerializer,
 ):
+    """A share article. While it is ``in_use``, rows outside the article use
+    it, and its name, unit, bought-in flag and organic status can't change."""
+
     UNIQUE_CONSTRAINT_ERRORS = {
         "sharearticle_unique_active_name_unit_purchased": (
             ShareArticleAlreadyExists,
@@ -176,7 +185,11 @@ class ShareArticleSerializer(
                 if field in attrs and attrs[field] != getattr(self.instance, field)
             ]
             if changed and parent_in_use(self.instance):
-                raise ShareArticleFieldLocked(field=changed[0])
+                raise ShareArticleFieldLocked(
+                    "The name, unit, bought-in flag and organic status can't be "
+                    "changed because the article is already in use.",
+                    field=changed[0],
+                )
         return super().validate(attrs)
 
 
@@ -226,8 +239,14 @@ def _has_ended(price: ShareArticleNetPrice) -> bool:
 
 
 class CrateSerializer(
-    UniqueConstraintErrorsMixin, DeletableMixin, serializers.ModelSerializer
+    UniqueConstraintErrorsMixin,
+    InUseMixin,
+    DeletableMixin,
+    serializers.ModelSerializer,
 ):
+    """A crate. While it is ``in_use``, rows outside the crate use it, and its
+    name can't change."""
+
     UNIQUE_CONSTRAINT_ERRORS = {
         "crate_unique_active_name": (
             CrateAlreadyExists,

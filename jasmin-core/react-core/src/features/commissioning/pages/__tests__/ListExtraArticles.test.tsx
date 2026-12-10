@@ -139,7 +139,7 @@ import ListExtraArticles from "../ListExtraArticles";
 const MODEL_DEFAULTS: Row = {
   is_active: true, is_extra: false, article_number: null, description: null, share_option: null,
   share_option2: null, share_option3: null, is_purchased: false, is_sold_to_resellers: false, for_markets: false,
-  organic_status: "conventional", can_be_deleted: true,
+  organic_status: "conventional", can_be_deleted: true, in_use: false,
 };
 
 const extra = (id: string, name: string, fields: Row = {}) =>
@@ -147,7 +147,7 @@ const extra = (id: string, name: string, fields: Row = {}) =>
 
 // Already booked by members, so the backend protects it.
 const COURSE = extra("extra-course", "Gardening course", {
-  article_number: "X-100", description: "Saturday morning, three hours", can_be_deleted: false,
+  article_number: "X-100", description: "Saturday morning, three hours", can_be_deleted: false, in_use: true,
 });
 // Its article number keeps its leading zeros.
 const JUTE_BAG = extra("extra-bag", "Jute bag", { article_number: "00042" });

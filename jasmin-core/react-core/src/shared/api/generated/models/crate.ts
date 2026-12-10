@@ -7,13 +7,8 @@
  */
 
 /**
- * Mixin to add ``can_be_deleted`` to serializers.
-
-Works with ``fields = '__all__'`` by injecting the field in
-``get_fields()``. On list endpoints, the bulk
-:class:`DeletableListSerializer` precomputes deletability with R
-queries (one per reverse relation) instead of N*R — see
-``apps/payments/tests/test_query_count_locks.py`` for the lock.
+ * A crate. While it is ``in_use``, rows outside the crate use it, and its
+name can't change.
  */
 export interface Crate {
   readonly id: string;
@@ -47,4 +42,5 @@ export interface Crate {
    */
   note?: string | null;
   readonly can_be_deleted: boolean;
+  readonly in_use: boolean;
 }

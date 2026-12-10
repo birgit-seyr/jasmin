@@ -24,7 +24,9 @@ from apps.commissioning.utils.deletion_utils import (
     _normalize_model_names,
     _reverse_relations,
     bulk_deletable_pks,
+    bulk_in_use_pks,
     can_delete_instance,
+    parent_in_use,
 )
 
 
@@ -203,6 +205,33 @@ class TestTheBatchedCheck:
             {crate.pk},
             False,
         )
+
+
+@pytest.mark.django_db
+class TestTheBatchedInUseCheck:
+    """The list's in-use check agrees with the single one: a row that uses the
+    record counts, through a hidden relation too, while a price that goes with
+    the record doesn't."""
+
+    def test_only_the_used_rows_are_in_use(self, tenant):
+        used, priced, bare = CrateFactory(), CrateFactory(), CrateFactory()
+        ShareArticleFactory(default_crate_harvest=used)
+        CrateNetPriceFactory(crate=priced)
+        crates = [used, priced, bare]
+
+        assert bulk_in_use_pks(Crate, [crate.pk for crate in crates]) == {used.pk}
+        assert [parent_in_use(crate) for crate in crates] == [True, False, False]
+
+    def test_an_article_used_by_a_share_content_is_in_use(self, tenant):
+        article = ShareArticleFactory()
+        ShareContentFactory(share_article=article)
+
+        assert bulk_in_use_pks(ShareArticle, [article.pk]) == {article.pk}
+        assert parent_in_use(article) is True
+
+    def test_no_rows_ask_nothing(self, tenant, django_assert_num_queries):
+        with django_assert_num_queries(0):
+            assert bulk_in_use_pks(Crate, []) == set()
 
 
 class TestManyToManyRelations:

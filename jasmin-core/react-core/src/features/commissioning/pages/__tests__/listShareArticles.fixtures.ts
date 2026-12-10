@@ -48,7 +48,7 @@ export const BLANK_ARTICLE: Row = {
   default_kg_per_pu_harvest: null, default_pieces_per_pu_harvest: null, default_bunches_per_pu_harvest: null,
   default_kg_per_pu_reseller: null, default_pieces_per_pu_reseller: null, default_bunches_per_pu_reseller: null,
   default_kg_per_pu_purchase: null, default_pieces_per_pu_purchase: null, default_bunches_per_pu_purchase: null,
-  default_crate_harvest: null, default_crate_reseller: null, can_be_deleted: true,
+  default_crate_harvest: null, default_crate_reseller: null, can_be_deleted: true, in_use: false,
 };
 
 export const article = (id: string, name: string, options: string[], fields: Row = {}) =>
@@ -65,7 +65,7 @@ export const APPLES = article("article-apples", "Apples", ["HARVEST_SHARE", "HAR
 // Planned into shares already, so the backend protects it.
 export const CARROTS = article("article-carrots", "Carrots", ["HARVEST_SHARE"], {
   article_number: "A-100", description: "Washed, with greens", organic_status: "organic",
-  is_sold_to_resellers: true, for_markets: true, can_be_deleted: false,
+  is_sold_to_resellers: true, for_markets: true, can_be_deleted: false, in_use: true,
   kg_per_piece_S: "0.080", kg_per_piece_M: "0.150", kg_per_piece_L: "0.250", pieces_per_kg_M: "7.000",
   default_packing_station: 2, percentage_added_to_bulk_packing_list: 10,
   percentage_added_to_commissioning_list_packing: 5, default_kg_per_pu_harvest: "12.500",
