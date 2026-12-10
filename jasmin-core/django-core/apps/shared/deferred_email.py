@@ -41,6 +41,12 @@ from django.db import transaction
 
 from apps.shared.tenants.onboarding_emails import EmailCategory
 
+# What a best-effort send counts as a failed send rather than a bug: the
+# pre-send paths that escape ``EmailService`` (an unknown slug raises
+# ``ValueError``) and connection errors. ``OSError`` covers
+# ``smtplib.SMTPException`` and ``ConnectionError``.
+SEND_FAILURES = (ValueError, TypeError, AttributeError, OSError)
+
 
 def send_email_best_effort(
     *,
@@ -63,8 +69,7 @@ def send_email_best_effort(
 
     Calls ``EmailService.send_email`` and isolates the failure modes so a
     mail outage never propagates into the caller: a crashed send (one of
-    ``ValueError`` / ``TypeError`` / ``AttributeError`` / ``OSError`` — the
-    pre-send and connection paths that escape ``EmailService``) logs
+    ``SEND_FAILURES``) logs
     ``"<log_error_event> <log_ref> error=<exc>"`` and returns ``False``; an
     unsent mail (``send_email`` returned ``False``) logs
     ``"<log_not_sent_event> <log_ref>"`` and returns ``False``. Anything
@@ -107,7 +112,7 @@ def send_email_best_effort(
             priority=priority,
             category=category,
         )
-    except (ValueError, TypeError, AttributeError, OSError) as exc:
+    except SEND_FAILURES as exc:
         emit_log("%s %s error=%s", log_error_event, log_ref, exc)
         return False
     if not ok:

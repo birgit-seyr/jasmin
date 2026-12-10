@@ -4,20 +4,22 @@ DeliveryNote flows.
 ``InvoiceService.send_to_reseller`` / ``send_to_accounting`` and
 ``DeliveryNoteService.send_to_reseller`` all do the same thing: load the
 finalized PDF (the invoice additionally attaches its ZUGFeRD XML), send it via
-``EmailService`` under a bounded except list, then stamp a ``*_sent_*_at``
-timestamp on success without ever raising. Only the recipient, slug, context,
-purpose and timestamp field vary — those parameters live here so the dispatch
-contract (and the bounded except list) is defined once.
+``EmailService``, then stamp a ``*_sent_*_at`` timestamp on success without
+ever raising. Only the recipient, slug, context, purpose and timestamp field
+vary — those parameters live here so the dispatch contract is defined once. It
+counts the same errors as a failed send as every other best-effort mail does
+(``SEND_FAILURES``).
 """
 
 from __future__ import annotations
 
 import logging
-import smtplib
 from collections.abc import Callable
 from typing import Any
 
 from django.utils import timezone
+
+from apps.shared.deferred_email import SEND_FAILURES
 
 logger = logging.getLogger(__name__)
 
@@ -101,14 +103,7 @@ def send_document_email(
             related_object_type=related_object_type,
             related_object_id=str(document.pk),
         )
-    except (
-        smtplib.SMTPException,
-        ConnectionError,
-        OSError,
-        ValueError,
-        TypeError,
-        AttributeError,
-    ):
+    except SEND_FAILURES:
         # No recipient address in the log line — the EmailLog row already
         # records it under proper retention (EmailService's no-recipient-PII
         # logging policy).
