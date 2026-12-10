@@ -239,7 +239,9 @@ class OrderableItem(LinePricingMixin, JasminModel):
         "ShareArticle", on_delete=models.PROTECT, blank=True, null=True
     )
 
-    description = models.CharField(max_length=200, blank=True, null=True)
+    # As long as ShareArticle.description and Offer.description, which a line
+    # takes its description from.
+    description = models.CharField(max_length=500, blank=True, null=True)
     unit = unit_field()
     size = size_vegetable_field()
     price_per_unit = models.DecimalField(
@@ -280,7 +282,8 @@ class Offer(FinalizableMixin, FinalizedProtectedMixin, JasminModel):
     delivery_week = delivery_week_field(db_index=True)
     share_article = models.ForeignKey("ShareArticle", on_delete=models.PROTECT)
     sort = models.CharField(max_length=200, blank=True, null=True)
-    description = models.CharField(max_length=40, blank=True, null=True)
+    # As long as ShareArticle.description, which offer creation copies here.
+    description = models.CharField(max_length=500, blank=True, null=True)
     unit = unit_field()
     size = size_vegetable_field()
     amount_per_pu = models.DecimalField(max_digits=7, decimal_places=3)

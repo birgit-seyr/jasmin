@@ -8,7 +8,7 @@ from unittest import mock
 import pytest
 from django.utils import timezone
 
-from apps.commissioning.models import ForecastOfferGroup, Offer
+from apps.commissioning.models import ForecastOfferGroup, Offer, ShareArticle
 from apps.commissioning.services.offer_service import OfferService, offer_period
 from apps.commissioning.tests.factories import (
     ForecastFactory,
@@ -820,6 +820,33 @@ class TestCreateOffers:
         # 25 KG / 2.5 KG per PU = 10 PU
         assert offer.amount == Decimal("25") / Decimal("2.500")
         assert offer.amount_per_pu == Decimal("2.500")
+
+    # --- the article's description is copied whole ---
+
+    @mock.patch(
+        "apps.commissioning.services.stock_service.StockService.get_theoretical_current_stock",
+        side_effect=_mock_stock_empty,
+    )
+    def test_copies_the_longest_article_description(self, _mock, tenant):
+        """An offer takes the article's description at its full allowed length."""
+        description = "x" * ShareArticle._meta.get_field("description").max_length
+        article = self._make_article(
+            default_kg_per_pu_reseller=Decimal("2.500"), description=description
+        )
+        self._make_pricing(article)
+        OfferGroupFactory()
+        ForecastFactory(
+            share_article=article,
+            for_all_resellers=True,
+            amount=25,
+            unit="KG",
+            size="M",
+        )
+
+        result = OfferService.create_offers(2026, 15)
+
+        assert result["created_count"] == 1
+        assert Offer.objects.get().description == description
 
     # --- no PU conversion attribute → skipped ---
 

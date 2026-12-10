@@ -6,7 +6,7 @@
 
 apps/commissioning/models/members.py: 1113
 apps/commissioning/models/mixin.py: 1293
-apps/commissioning/models/resellers.py: 1264
+apps/commissioning/models/resellers.py: 1267
 apps/commissioning/models/shares.py: 1010
 apps/commissioning/serializers/members_serializer.py: 1135
 apps/commissioning/serializers/resellers_serializer.py: 1191

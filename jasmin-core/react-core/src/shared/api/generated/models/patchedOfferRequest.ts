@@ -30,7 +30,7 @@ export interface PatchedOfferRequest {
    */
   sort?: string | null;
   /**
-   * @maxLength 40
+   * @maxLength 500
    * @nullable
    */
   description?: string | null;

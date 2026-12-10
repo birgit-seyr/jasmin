@@ -63,6 +63,12 @@ refactors, tests and tooling stay in the commit log.
   the save.
 - Each list's description says what has to be unique in it, such as a name
   or a number, and whether inactive entries count.
+- "Create offer proposal" no longer fails when an article in the week's
+  forecast has a description longer than 40 characters. Before, one such
+  article stopped the proposal for the whole week, every offer group
+  included. Offers and the order, delivery-note and invoice lines now take an
+  article's description whole, up to its 500 characters; a line refused more
+  than 200 before.
 
 - Finalizing the share planning now also fixes the extra percentages the
   packing lists add: an article's on the commissioning list for packing, and

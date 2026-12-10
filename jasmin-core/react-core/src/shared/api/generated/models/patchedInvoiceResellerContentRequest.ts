@@ -21,7 +21,7 @@ those marks. Injected via ``get_fields()`` for the same metaclass reason as
  */
 export interface PatchedInvoiceResellerContentRequest {
   /**
-   * @maxLength 200
+   * @maxLength 500
    * @nullable
    */
   description?: string | null;

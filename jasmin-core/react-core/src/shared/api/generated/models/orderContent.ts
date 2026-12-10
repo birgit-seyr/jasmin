@@ -29,7 +29,7 @@ export interface OrderContent {
   /** @nullable */
   finalized_at?: string | null;
   /**
-   * @maxLength 200
+   * @maxLength 500
    * @nullable
    */
   description?: string | null;

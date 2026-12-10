@@ -36,7 +36,7 @@ export interface Offer {
    */
   sort?: string | null;
   /**
-   * @maxLength 40
+   * @maxLength 500
    * @nullable
    */
   description?: string | null;

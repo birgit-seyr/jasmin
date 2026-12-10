@@ -6,12 +6,14 @@ from decimal import Decimal
 
 import pytest
 
+from apps.commissioning.models import Offer
 from apps.commissioning.services.delivery_note_service import DeliveryNoteService
 from apps.commissioning.tests.factories import (
     CrateFactory,
     DeliveryNoteContentFactory,
     DeliveryNoteResellerFactory,
     JasminUserFactory,
+    OfferFactory,
     OrderContentFactory,
     OrderFactory,
     ShareArticleFactory,
@@ -42,6 +44,16 @@ class TestCreateFromOrder:
         dn = DeliveryNoteService.create_from_order(order)
 
         assert dn.items.count() == 2
+
+    def test_copies_the_longest_offer_description(self, tenant):
+        description = "x" * Offer._meta.get_field("description").max_length
+        offer = OfferFactory(description=description)
+        order = OrderFactory()
+        OrderContentFactory(order=order, offer=offer, share_article=None)
+
+        dn = DeliveryNoteService.create_from_order(order)
+
+        assert dn.items.get().description == description
 
     def test_copies_crate_contents(self, tenant):
         from apps.commissioning.models import CrateOrderContent
