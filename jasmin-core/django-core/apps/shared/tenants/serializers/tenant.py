@@ -473,7 +473,8 @@ class TenantSerializer(
 class TenantNonStaffReadSerializer(
     HostCapabilitiesMixin, _TenantSettingsOverlayMixin, serializers.ModelSerializer
 ):
-    """Narrowed tenant payload for non-staff reads (member, customer).
+    """Narrowed tenant payload for reads outside the office tier (member,
+    customer, gardener).
 
     Carries everything those UIs actually consume:
 
@@ -481,9 +482,9 @@ class TenantNonStaffReadSerializer(
         ``description``, ``logo``, ``bio_logo``, ``is_active``
       * Locale / formatting: ``tenant_language``, ``currency``,
         ``timezone``, ``date_format``, ``time_format``, ``csv_format``,
-        ``number_locale``, ``fiscal_year_start_month``
-      * UX bootstrap: ``navigation``, ``ai``,
-        ``allow_upload_for_data_lists``
+        ``number_locale``
+      * UX bootstrap, inside ``settings``: ``navigation``, ``ai``,
+        ``allow_upload_for_data_lists``, ``uses_hr_system``
       * GDPR impressum (rendered by the default privacy-policy template):
         ``address``, ``zip_code``, ``city``, ``country``, ``email``,
         ``phone_number``, ``website``, ``privacy_policy_html``
@@ -498,15 +499,16 @@ class TenantNonStaffReadSerializer(
       * Settings overlay: ``settings`` / ``current_settings`` (so
         ``useTenant().getSetting(...)`` works the same as for staff)
 
-    Deliberately omitted (office/admin-only; no member or customer page
-    reads them off the tenant):
+    Deliberately omitted (office/admin-only; no member, customer or
+    gardener page reads them off the tenant), among them:
 
       * Banking: ``iban``, ``sepa_creditor_id``, ``sepa_creditor_name``,
         ``sepa_creditor_bic``
-      * Operational-internal: ``email_for_orders``, ``created_at``,
-        ``updated_at``
+      * Operational-internal: ``email_for_orders``,
+        ``fiscal_year_start_month``, the HR system addresses,
+        ``created_at``, ``updated_at``
 
-    If a future member/customer feature needs one of those, surface it
+    If a future member/customer/gardener feature needs one of those, surface it
     via a dedicated endpoint (e.g. an explicit "SEPA mandate context"
     response) rather than widening this serializer.
     """

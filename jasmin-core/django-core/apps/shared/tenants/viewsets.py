@@ -20,7 +20,13 @@ from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.authz.permissions import IsAdmin, IsOffice, IsStaff, RolePermissionsMixin
+from apps.authz.permissions import (
+    IsAdmin,
+    IsOffice,
+    RolePermissionsMixin,
+    has_any_role,
+)
+from apps.authz.roles import Role
 from apps.shared.packing_mode_hooks import check_packing_mode_switch
 from apps.shared.request_utils import auth_user, body, client_ip, request_tenant
 from core.serializers import ErrorResponseSerializer
@@ -200,27 +206,26 @@ class TenantViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         return perms
 
     def get_serializer_class(self):
-        """Pick the narrower serializer for non-staff reads.
+        """Pick the narrower serializer for reads outside the office tier.
 
-        Staff (office / staff / admin) → ``TenantSerializer`` with the
-        full operational payload (banking, SEPA, UID, internal email,
-        organic-control number, ...). These users have UI that consumes
-        those fields: ``ConfigurationGeneral``, reseller PDF generation,
-        packing-list headers.
+        Office, staff, management and admin → ``TenantSerializer`` with
+        the full operational payload (banking, SEPA, internal email, ...).
+        Their UI consumes those fields: ``ConfigurationGeneral``, the
+        reseller PDFs, the office dashboards.
 
-        Everyone else (members, customers, gardeners without staff
-        scope) → ``TenantNonStaffReadSerializer`` with branding +
-        locale + GDPR-impressum + settings overlay only. None of the
-        member/customer pages consume the office-only fields — they
-        were riding along on ``__all__`` without a UI to render them.
+        Everyone else (members, customers, gardeners without one of those
+        roles) → ``TenantNonStaffReadSerializer`` with branding, locale,
+        the legal notice and the settings overlay only. Their pages read
+        nothing else off the tenant, so the farm's bank details stay out
+        of their payload.
 
         Write actions (PUT / PATCH) keep ``TenantSerializer`` because
-        ``write_permission = IsAdmin`` already gates them: only admins
-        get there, and admins are by definition IsStaff.
+        ``write_permission = IsAdmin`` already gates them.
         """
-        if self.action in ("list", "retrieve"):
-            if not IsStaff().has_permission(self.request, self):
-                return TenantNonStaffReadSerializer
+        if self.action in ("list", "retrieve") and not has_any_role(
+            self.request, Role.STAFF, Role.OFFICE, Role.MANAGEMENT, Role.ADMIN
+        ):
+            return TenantNonStaffReadSerializer
         return TenantSerializer
 
     def get_queryset(self) -> QuerySet[Tenant]:

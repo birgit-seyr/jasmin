@@ -7,12 +7,13 @@ Contract:
     email (``email_for_orders``). Their UI consumes those fields
     (ConfigurationGeneral, reseller PDF generation, packing-list
     headers).
-  * Non-staff callers (member / customer) get
+  * Everyone else (member / customer / gardener) gets
     ``TenantNonStaffReadSerializer`` — branding + locale + GDPR
     impressum + public legal-notice identity + settings overlay only.
     The omitted fields (banking, ``email_for_orders``) aren't consumed
-    by any member/customer page, so shipping them to those roles is
-    over-exposure with no UI behind it.
+    by any of their pages, so shipping them to those roles is
+    over-exposure with no UI behind it. A gardener who also holds the
+    staff role gets the full payload.
   * Both roles see the settings overlay (``settings`` /
     ``current_settings``), the GDPR impressum fields (the public
     privacy-policy template depends on those), and the public
@@ -117,6 +118,36 @@ class TestTenantSerializerRoleRouting:
                 f"Customer-role caller received office-only field {field!r}."
             )
 
+    def test_gardener_does_not_receive_office_only_fields(self, tenant, tenant_host):
+        """The gardener is in IsStaff, but no gardener page reads the farm's
+        bank details."""
+        gardener = JasminUserFactory(roles=["gardener"])
+        client = _as_client(gardener, tenant_host)
+
+        response = client.get(_detail_url(tenant))
+
+        assert response.status_code == status.HTTP_200_OK
+        body = response.json()
+        for field in OFFICE_ONLY_FIELDS:
+            assert field not in body, (
+                f"Gardener-role caller received office-only field {field!r}."
+            )
+
+    def test_gardener_with_staff_role_receives_office_only_fields(
+        self, tenant, tenant_host
+    ):
+        caller = JasminUserFactory(roles=["gardener", "staff"])
+        client = _as_client(caller, tenant_host)
+
+        response = client.get(_detail_url(tenant))
+
+        assert response.status_code == status.HTTP_200_OK
+        body = response.json()
+        for field in OFFICE_ONLY_FIELDS:
+            assert field in body, (
+                f"Gardener-and-staff caller did NOT receive office field {field!r}."
+            )
+
     def test_office_receives_office_only_fields(self, tenant, tenant_host):
         office = JasminUserFactory(roles=["office"])
         client = _as_client(office, tenant_host)
@@ -164,7 +195,7 @@ class TestTenantSerializerRoleRouting:
                 f"Admin-role caller did NOT receive office field {field!r}."
             )
 
-    @pytest.mark.parametrize("roles", [["member"], ["office"]])
+    @pytest.mark.parametrize("roles", [["member"], ["gardener"], ["office"]])
     def test_shared_fields_present_for_every_role(self, tenant, tenant_host, roles):
         """Settings overlay + branding + GDPR impressum must come back
         for staff and non-staff alike — the post-login
