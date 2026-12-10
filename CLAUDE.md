@@ -880,7 +880,7 @@ vi.mock("react-i18next", () => ({
 | | |
 | --- | --- |
 | Runner | Vitest 3 + jsdom + @testing-library/react |
-| Configs | `vitest.config.ts` (jsdom default); `vitest.census.config.ts` for the render-census suite; per-file `// @vitest-environment node` pragma for Node-only suites (PDF generation, file I/O) |
+| Configs | `vitest.config.ts` (jsdom default); per-file `// @vitest-environment node` pragma for Node-only suites (PDF generation, file I/O) |
 | Setup | `src/test/setup.ts` — jest-dom matchers, RTL cleanup, matchMedia/window polyfills (env-guarded so node-env files don't crash) |
 | MSW | `src/test/msw/server.ts` — `setupServer` with default 401 on `/auth/refresh/` so pages start logged-out. `setup.ts` wires `listen()` / `resetHandlers` / `close` — with an `onUnhandledRequest` callback, not `'error'`: it returns silently for static assets and wasm (`yoga.wasm`, pulled in by @react-pdf) and calls `print.error()` for everything else, so an unmocked API call still fails the test without dumping a binary blob into the output. |
 | Run | `npm test` (watch), `npm run test:run` (CI-style single run), `npm run test:ui` (browser UI) |

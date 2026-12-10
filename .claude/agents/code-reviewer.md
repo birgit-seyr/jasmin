@@ -76,7 +76,7 @@ You cannot run these tools, so never state what one would report or whether CI s
 - Comments explain the code as it is: no history ("previously", "no longer", "the fix"), no ticket/finding IDs, no pointer to `docs/*.md` or an audit file (`CLAUDE.md` / `README.md` are fine). The guard only catches a few phrases; read the comments.
 
 **Tests**
-- Discovery fails silently: backend tests live in `apps/**/test_*.py`, classes are plain `class Test…:` under `@pytest.mark.django_db` with `tenant` as a test argument, never Django `TestCase` (a plain `…Tests` class is never collected), functions `test_*`; frontend tests are `*.test.ts(x)` (`*.census.test.tsx` is excluded from the default run), helpers `*.fixtures.ts` / `*.helpers.ts`.
+- Discovery fails silently: backend tests live in `apps/**/test_*.py`, classes are plain `class Test…:` under `@pytest.mark.django_db` with `tenant` as a test argument, never Django `TestCase` (a plain `…Tests` class is never collected), functions `test_*`; frontend tests are `*.test.ts(x)`, helpers `*.fixtures.ts` / `*.helpers.ts`.
 - Changed behaviour comes with a test that fails without the change; a bug fix comes with its regression test.
 - An optional FK or presence-guarded branch is tested with the value present and absent, from realistic data.
 - A test whose outcome depends on "now" pins the clock with an autouse `time_machine.travel(datetime(...), tick=False)` fixture; the guard misses week-number constants (`FUTURE_WEEK = 30`) and Dec→Jan relative math.

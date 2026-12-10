@@ -17,11 +17,9 @@
     "pretest": "pkill -f 'node \\(vitest' || true",
     "pretest:run": "pkill -f 'node \\(vitest' || true",
     "pretest:ui": "pkill -f 'node \\(vitest' || true",
-    "pretest:census": "pkill -f 'node \\(vitest' || true",
     "test": "vitest --config vitest.config.ts",
     "test:run": "vitest run --config vitest.config.ts",
     "test:ui": "vitest --ui --config vitest.config.ts",
-    "test:census": "vitest run --config vitest.census.config.ts",
     "type-check": "tsc --noEmit",
     "size": "node scripts/check-bundle-size.mjs"
   },
