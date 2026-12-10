@@ -121,59 +121,17 @@ github_repo() {
 # Reads the API's list of CI runs on stdin and prints "<status> <conclusion>
 # <url>" of the newest run that a push of commit $1 started ("-" for null),
 # or nothing when there is none. Fails on anything but one complete list of
-# runs. The host has neither jq nor Python: grep cuts the JSON into tokens,
-# one per line (strings, numbers and literals, punctuation), and awk walks
-# them with a stack of the open objects and arrays, so a key counts only on
-# the run itself, never on an object nested in it or inside a string.
+# runs. Each value is cut to URL characters, so none can split the line or
+# reach the terminal as a control sequence.
 newest_ci_run() {
-    LC_ALL=C grep -oE '"([^"\\]|\\.)*"|[][{}:,]|[-+.0-9A-Za-z]+' \
-        | LC_ALL=C awk -v sha="\"$1\"" '
-            function text(token) {
-                if (token == "" || token == "null") return "-"
-                if (token ~ /^".*"$/) token = substr(token, 2, length(token) - 2)
-                gsub(/[^A-Za-z0-9_.:\/-]/, "?", token)
-                return token
-            }
-            # True inside one element of the top-level "workflow_runs" array.
-            function in_run() {
-                return depth == 3 && kind[3] == "{" && kind[2] == "[" &&
-                    kind[1] == "{" && key[1] == "\"workflow_runs\""
-            }
-            ended { broken = 1; exit }
-            $0 == "{" || $0 == "[" {
-                kind[++depth] = $0
-                key[depth] = ""
-                want_key[depth] = ($0 == "{")
-                if (in_run()) id = status = conclusion = event = head_sha = url = ""
-                next
-            }
-            !depth { broken = 1; exit }
-            $0 == "}" || $0 == "]" {
-                if (kind[depth] != ($0 == "}" ? "{" : "[")) { broken = 1; exit }
-                if (in_run() && event == "\"push\"" && head_sha == sha && id + 0 > newest + 0) {
-                    newest = id
-                    run = text(status) " " text(conclusion) " " text(url)
-                }
-                if (depth == 2 && kind[2] == "[" && kind[1] == "{" && key[1] == "\"workflow_runs\"")
-                    listed = 1
-                if (--depth == 0) ended = 1
-                next
-            }
-            $0 == "," { want_key[depth] = (kind[depth] == "{"); next }
-            $0 == ":" { want_key[depth] = 0; next }
-            want_key[depth] { key[depth] = $0; next }
-            in_run() {
-                if (key[3] == "\"id\"") id = $0
-                else if (key[3] == "\"status\"") status = $0
-                else if (key[3] == "\"conclusion\"") conclusion = $0
-                else if (key[3] == "\"event\"") event = $0
-                else if (key[3] == "\"head_sha\"") head_sha = $0
-                else if (key[3] == "\"html_url\"") url = $0
-            }
-            END {
-                if (broken || !ended || !listed) exit 1
-                if (run != "") print run
-            }'
+    jq -r --slurp --arg sha "$1" '
+        def text: if . == null or . == "" then "-"
+            else tostring | gsub("[^A-Za-z0-9_.:/-]"; "?") end;
+        if length != 1 or (.[0].workflow_runs | type) != "array"
+            then error("not one list of CI runs") else .[0] end
+        | [.workflow_runs[] | select(.event == "push" and .head_sha == $sha)]
+        | max_by(.id) // empty
+        | "\(.status | text) \(.conclusion | text) \(.html_url | text)"'
 }
 
 # Stops the update before the checkout moves: $1 says why, any further
@@ -205,6 +163,9 @@ EOF
 else
     [ -n "$REPO_SLUG" ] \
         || refuse_unknown "origin's URL names no GitHub repository to ask about CI (git remote -v)."
+    command -v jq >/dev/null \
+        || refuse_deploy "jq isn't installed, so GitHub's answer can't be read." \
+            "Install it once: sudo apt-get install jq"
     echo "Asking GitHub whether CI passed for ${TARGET:0:7}"
     CI_RUNS_URL="https://api.github.com/repos/${REPO_SLUG}/actions/workflows/ci.yml/runs?head_sha=${TARGET}&event=push&per_page=100"
     # -w puts the HTTP status on a last line of its own, after the body.

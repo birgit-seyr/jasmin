@@ -26,6 +26,15 @@ refactors, tests and tooling stay in the commit log.
   changes, while two active ones of a list share a name: deactivate or rename
   one of them first. To find them, run for each tenant schema
   `SELECT 'crate', lower(name), count(*) FROM "<schema>".commissioning_crate WHERE is_active GROUP BY 2 HAVING count(*) > 1 UNION ALL SELECT 'storage', lower(name), count(*) FROM "<schema>".commissioning_storage WHERE is_active GROUP BY 2 HAVING count(*) > 1 UNION ALL SELECT 'plot', lower(name), count(*) FROM "<schema>".commissioning_plot WHERE is_active GROUP BY 2 HAVING count(*) > 1;`
+- `scripts/update.sh` now reads GitHub's answer about CI with jq. Install it
+  on the server once: `sudo apt-get install jq`. The update that brings this
+  change still runs the old script; the next one stops, naming that command,
+  while jq is missing. `scripts/bootstrap-server.sh` installs it on a new
+  server.
+- `scripts/init-env.sh` is gone. It had been disabled, since a new `.env`
+  would mint new keys that no encrypted backup or PII column could be read
+  with. A replacement server restores the saved `.env`, and a new deployment
+  starts from `.env.example`.
 
 ### Behaviour changes
 

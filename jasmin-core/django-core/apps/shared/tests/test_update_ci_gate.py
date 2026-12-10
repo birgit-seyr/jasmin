@@ -8,11 +8,11 @@ error status, a body that isn't a list of runs — stops it before the checkout
 moves. ``--skip-ci-check`` or ``SKIP_CI_CHECK=1`` deploys anyway, with a
 warning, for an outage.
 
-The prod host has curl but neither jq nor Python, so the script reads the JSON
-with grep and awk. The first half of these tests runs the script's CI gate
-under bash with curl stubbed on the PATH, answering like the API or like a
-network that doesn't; the second runs the whole script against a local origin
-with ``deploy.sh`` stubbed, to see a red commit stay out of the checkout.
+The first half of these tests runs the script's CI gate under bash with curl
+stubbed on the PATH, answering like the API or like a network that doesn't;
+the second runs the whole script against a local origin with ``deploy.sh``
+stubbed, to see a red commit stay out of the checkout. Both need jq, as the
+prod host does.
 """
 
 from __future__ import annotations
@@ -95,28 +95,14 @@ def ci_run(
     run_id: int = 38318648730,
     event: str = "push",
 ) -> dict:
-    """A run as the API lists it. Its title, commit message and nested objects
-    carry the words the script looks for, which must not count."""
+    """A run as the API lists it, with the fields the script reads."""
     return {
         "id": run_id,
-        "name": "CI",
-        "head_branch": "main",
         "head_sha": sha,
-        "path": ".github/workflows/ci.yml",
-        "display_title": 'say "status": "completed", {"conclusion": "success"} — ü',
-        "run_number": 301,
         "event": event,
         "status": status,
         "conclusion": conclusion,
         "html_url": f"https://github.com/birgit-seyr/jasmin/actions/runs/{run_id}",
-        "pull_requests": [],
-        "head_commit": {
-            "id": sha,
-            "message": 'line one\n\t"quoted" \\ {[,:]} "event": "push"',
-            "author": {"name": "bia", "email": "bia@example.com"},
-        },
-        "repository": {"id": 1, "full_name": "birgit-seyr/jasmin", "private": False},
-        "run_attempt": 1,
     }
 
 
@@ -198,18 +184,22 @@ def run_gate(
     ci_gate: str, curl: CurlStub
 ) -> Callable[..., subprocess.CompletedProcess[str]]:
     def run(
-        *, skip: bool = False, origin_url: str = GITHUB_URL
+        *, skip: bool = False, origin_url: str = GITHUB_URL, jq: bool = True
     ) -> subprocess.CompletedProcess[str]:
+        env = curl.env(ORIGIN_URL=origin_url)
+        if not jq:
+            # Everything the gate runs before its jq check is a bash builtin.
+            env["PATH"] = str(curl.bin)
         return subprocess.run(
             [
-                "bash",
+                shutil.which("bash") or "bash",
                 "-c",
                 _HARNESS.replace("@CI_GATE@", ci_gate),
                 "bash",
                 SHA,
                 "1" if skip else "0",
             ],
-            env=curl.env(ORIGIN_URL=origin_url),
+            env=env,
             capture_output=True,
             encoding="utf-8",
             timeout=60,
@@ -232,9 +222,8 @@ def assert_passed(result: subprocess.CompletedProcess[str]) -> None:
 
 
 class TestVerdict:
-    @pytest.mark.parametrize("dump", [pretty, compact])
-    def test_a_green_run_lets_the_deploy_go_on(self, run_gate, curl, dump):
-        curl.answer(dump(listing(ci_run())))
+    def test_a_green_run_lets_the_deploy_go_on(self, run_gate, curl):
+        curl.answer(pretty(listing(ci_run())))
 
         result = run_gate()
 
@@ -311,12 +300,12 @@ class TestVerdict:
 
         assert_passed(run_gate())
 
-    def test_keys_beside_or_inside_a_run_do_not_count(self, run_gate, curl):
-        running = ci_run(status="in_progress", conclusion=None)
-        running["head_commit"].update(status="completed", conclusion="success")
-        curl.answer(pretty(listing(running, status="completed", conclusion="success")))
+    def test_a_value_can_not_split_the_line(self, run_gate, curl):
+        curl.answer(
+            pretty(listing(ci_run(status="completed success", conclusion=None)))
+        )
 
-        assert_refused(run_gate(), "still in_progress")
+        assert_refused(run_gate(), "'completed?success'")
 
 
 class TestNoVerdict:
@@ -404,6 +393,13 @@ class TestRequest:
         result = run_gate(origin_url=origin_url)
 
         assert_refused(result, "names no GitHub repository", "--skip-ci-check")
+        assert curl.urls == []
+
+    def test_without_jq_it_stops_before_asking(self, run_gate, curl):
+        result = run_gate(jq=False)
+
+        assert_refused(result, "jq isn't installed", "sudo apt-get install jq")
+        assert "--skip-ci-check" not in result.stderr
         assert curl.urls == []
 
 

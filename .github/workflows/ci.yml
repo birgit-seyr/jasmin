@@ -276,7 +276,7 @@ jobs:
         #   PYSEC-2025-183 (pyjwt) — disputed by upstream: "the key
         #     length is chosen by the application that uses the
         #     library". Our DJANGO_SECRET_KEY is long and random in prod
-        #     (scripts/init-env.sh generates 64 random bytes; settings
+        #     (rotate_django_secret generates 50 random bytes; settings
         #     refuse to boot with the dev default), so the advisory does
         #     not apply to our usage.
         #     No patched release available; suppression is permanent

@@ -190,10 +190,6 @@ GlitchTip is never started and `SENTRY_DSN` is unset.
   `KUMA_PUSH_HUEY_URL` every minute — no-op while unset, http(s) only, 5 s
   timeout, a failure logs a warning without the URL (it carries the token) and
   never raises. Tested in `apps/notifications/tests/test_huey_heartbeat.py`.
-- `scripts/init-env.sh` writes `GLITCHTIP_DOMAIN=http://localhost:8004` (with a
-  scheme — the URL the UI is opened at through the tunnel) and empty
-  `KUMA_PUSH_BACKUP_URL`, `KUMA_PUSH_HUEY_URL`, `GLITCHTIP_EMAIL_URL` and
-  `SENTRY_DSN` entries with a comment each.
 - `CLAUDE.md`: the "Scheduled work" line on huey's liveness names the Kuma push.
 
 Not in the patch:
@@ -227,9 +223,10 @@ the tree already, so enabling GlitchTip is safe from that side.
    `POSTGRES_PORT=5433 poetry run pytest apps/notifications/tests/test_huey_heartbeat.py`,
    `poetry run ruff format --check apps`, `poetry run python scripts/ruff_baseline.py check`,
    `poetry run python scripts/mypy_baseline.py check`.
-3. Add `KUMA_PUSH_BACKUP_URL=`, `KUMA_PUSH_HUEY_URL=` and
-   `GLITCHTIP_EMAIL_URL=` with a short comment to `.env.example`, and check its
-   `GLITCHTIP_DOMAIN` example carries a scheme.
+3. Add `KUMA_PUSH_BACKUP_URL=`, `KUMA_PUSH_HUEY_URL=`, `GLITCHTIP_EMAIL_URL=`
+   and `SENTRY_DSN=` with a short comment to `.env.example`, and check its
+   `GLITCHTIP_DOMAIN` example carries a scheme (`http://localhost:8004`, the
+   URL the UI is opened at through the tunnel).
 4. Commit (remove this patch and its README section in the same commit), push,
    then do the server steps below.
 

@@ -91,8 +91,8 @@ fi
 usermod -aG docker "$NEW_USER"
 
 # ── 4 + 5. unattended-upgrades + fail2ban ────────────────────────────────────
-log "installing unattended-upgrades + fail2ban"
-apt-get install -y -qq unattended-upgrades fail2ban
+log "installing unattended-upgrades + fail2ban, and jq for update.sh"
+apt-get install -y -qq unattended-upgrades fail2ban jq
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";

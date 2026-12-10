@@ -423,10 +423,10 @@ diff --git a/scripts/deploy.sh b/scripts/deploy.sh
 index 1bc353b9..4336923d 100755
 --- a/scripts/deploy.sh
 +++ b/scripts/deploy.sh
-@@ -10,7 +10,8 @@
- #   3. pulls the newest build of every image tag, builds the images and tags
- #      them as a release (scripts/rollback.sh)
- #   4. takes an encrypted snapshot of the database before it is migrated
+@@ -12,7 +12,8 @@
+ #   4. takes an encrypted snapshot of the database before it is migrated, and
+ #      runs the new migrations on a copy of it (scripts/migration_trial.sh);
+ #      a migration that fails there stops the deploy before anything changes
 -#   5. brings up the CORE stack (skips glitchtip/uptime — Phase 5)
 +#   5. brings up the core stack and Uptime Kuma, and GlitchTip once its
 +#      database exists
@@ -492,36 +492,3 @@ index 1bc353b9..4336923d 100755
  
  # The readiness verdict, after every step has run.
  if [ "$ready_code" != "200" ]; then
-diff --git a/scripts/init-env.sh b/scripts/init-env.sh
-index a475cbc8..f96c80d6 100755
---- a/scripts/init-env.sh
-+++ b/scripts/init-env.sh
-@@ -198,12 +198,25 @@ BACKUP_SCHEDULE=0 2 * * *
- RCLONE_REMOTE=
- RCLONE_CONFIG=
- 
--# --- monitoring (services stay STOPPED until Phase 5, but compose needs the
--#     values to parse the file) ---
--GLITCHTIP_DOMAIN=glitchtip.${DOMAIN}
-+# --- monitoring ---
-+# Uptime Kuma push monitors (http://uptime-kuma:3001/api/push/<token>), from
-+# the Kuma UI behind ssh -L 3001:localhost:3001. Empty = no heartbeat.
-+KUMA_PUSH_BACKUP_URL=
-+KUMA_PUSH_HUEY_URL=
-+# GlitchTip starts with deploy.sh once its database exists (see the glitchtip
-+# comment in docker-compose.yml); compose needs these values to parse the file
-+# before that. GLITCHTIP_DOMAIN is the URL the UI is opened at, scheme
-+# included: the SSH tunnel, until a public route serves it.
-+GLITCHTIP_DOMAIN=http://localhost:8004
- GLITCHTIP_DB_USER=glitchtip
- GLITCHTIP_DB_PASSWORD=${GLITCHTIP_DB_PASSWORD}
- GLITCHTIP_SECRET_KEY=${GLITCHTIP_SECRET_KEY}
-+# Alert mail from GlitchTip, e.g. smtp+tls://<user>:<url-encoded password>@<host>:587.
-+# Empty = mail only goes to the container log.
-+GLITCHTIP_EMAIL_URL=
-+# Backend error reporting: http://<key>@glitchtip-web:8000/<project id>, from
-+# the GlitchTip project's DSN. Empty = off.
-+SENTRY_DSN=
- 
- # --- frontend build-time (baked into the bundle at 'docker compose build') ---
- VITE_APP_NAME=Jasmin
