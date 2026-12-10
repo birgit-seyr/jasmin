@@ -40,8 +40,6 @@ const { Text } = Typography;
 
 interface MemberConsentsListProps {
   memberId: string;
-  /** True when the viewer is the member themselves (vs office staff). */
-  isSelfView?: boolean;
 }
 
 /**
@@ -52,10 +50,7 @@ interface MemberConsentsListProps {
  * viewer is scoped to their own consents there whatever the parameter
  * says (``scope_to_member`` in the viewset).
  */
-const MemberConsentsList = ({
-  memberId,
-  isSelfView,
-}: MemberConsentsListProps) => {
+const MemberConsentsList = ({ memberId }: MemberConsentsListProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { formatDateTimeWithFallback } = useTimeFormat();
@@ -234,12 +229,7 @@ const MemberConsentsList = ({
           <Alert
             type="warning"
             showIcon
-            message={t(
-              isSelfView
-                ? "consent.revoke_warning"
-                : "consent.revoke_warning_staff",
-              { defaultValue: t("consent.revoke_warning") },
-            )}
+            message={t("consent.revoke_warning")}
           />
           <Input.TextArea
             rows={3}

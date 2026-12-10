@@ -68,8 +68,8 @@ reseller, or any combination of them:
   still inside the window stay.
 - A `DeletionLog` row records the erasure.
 
-`anonymise_long_cancelled_members` (daily, 03:00) erases ex-members with a
-login ten years after their exit, tenant by tenant through
+`anonymise_long_cancelled_members` (daily, 03:00) erases ex-members ten years
+after their exit, with a login or without one, tenant by tenant through
 `apps.shared.tenants.sweep.for_each_tenant`. A login that also holds a staff or
 customer role outlives its member: the sweep erases the member alone and
 releases the login, which keeps its account and loses only the member role

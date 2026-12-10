@@ -393,7 +393,6 @@ const MemberDetail = () => {
           table instead). */}
       <MemberFurtherDetails
         memberId={id!}
-        selfService={selfService}
         canCancelMembership={
           selfService && member.admin_confirmed && !member.cancelled_at
         }

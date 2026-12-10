@@ -11,8 +11,6 @@ const { Text } = Typography;
 
 interface MemberFurtherDetailsProps {
   memberId: string;
-  /** The member is looking at their own page. */
-  selfService: boolean;
   /** The member may cancel their own membership from here. */
   canCancelMembership: boolean;
   onCancelMembership: () => void;
@@ -24,7 +22,6 @@ interface MemberFurtherDetailsProps {
  */
 export default function MemberFurtherDetails({
   memberId,
-  selfService,
   canCancelMembership,
   onCancelMembership,
 }: MemberFurtherDetailsProps) {
@@ -56,9 +53,7 @@ export default function MemberFurtherDetails({
           {consentsSummary && <Text type="secondary">{consentsSummary}</Text>}
         </span>
       ),
-      children: (
-        <MemberConsentsList memberId={memberId} isSelfView={selfService} />
-      ),
+      children: <MemberConsentsList memberId={memberId} />,
     },
   ];
   if (canCancelMembership) {
