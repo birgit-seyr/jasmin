@@ -35,6 +35,15 @@ refactors, tests and tooling stay in the commit log.
   would mint new keys that no encrypted backup or PII column could be read
   with. A replacement server restores the saved `.env`, and a new deployment
   starts from `.env.example`.
+- The Content Security Policy of the tenant and admin hosts is now enforced
+  instead of only reported (`nginx/security_headers.conf`,
+  `nginx/security_headers_admin.conf`): browsers refuse what it doesn't
+  allow, such as scripts, frames or API calls from other origins. If your
+  installation added any, for example in a farm's own privacy policy or in
+  a changed frontend, add their origins to the policy before deploying, or
+  look for `csp.violation` lines in the backend log, which are still written.
+  To go back to reporting only, rename the header to
+  `Content-Security-Policy-Report-Only` in both files and restart the gateway.
 
 ### Behaviour changes
 

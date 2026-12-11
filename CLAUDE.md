@@ -1098,9 +1098,9 @@ Import and boundary rules are in [Structure & imports](#structure--imports).
   what an XSS payload gets without stopping it: running in the page, it can still
   send API requests as the user and call `/api/auth/refresh/` itself (the cookie
   rides along) for a fresh access token. It can never read the refresh token, so
-  anything it carries away dies with the access token's 15 minutes. CSP is still
-  report-only (`nginx/security_headers.conf`), so nothing blocks such a payload
-  yet. A hard reload drops the in-memory token and AuthContext silently
+  anything it carries away dies with the access token's 15 minutes. The CSP
+  (`nginx/security_headers.conf`) is enforced with `script-src 'self'`, so an
+  injected inline or foreign script doesn't run. A hard reload drops the in-memory token and AuthContext silently
   re-obtains one via `/api/auth/refresh/`, which works because the HttpOnly
   cookie survives. **Don't "fix" the reload by persisting the access token to
   storage** — losing it on reload is the point.

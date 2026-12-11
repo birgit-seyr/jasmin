@@ -82,8 +82,7 @@ Out of scope:
 - a vulnerability in a dependency that doesn't affect Jasmin — report it
   upstream. If it does affect Jasmin, a heads-up is welcome;
 - scanner output without a demonstrated impact, such as missing hardening
-  headers. The Content Security Policy runs in report-only mode for now, which
-  is known;
+  headers;
 - attacks that need control of the victim's device or browser to begin with.
 
 Questions about hardening your own installation, with no vulnerability behind
