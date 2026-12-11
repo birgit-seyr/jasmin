@@ -108,6 +108,10 @@ export default function CreateTenantModal({ onClose, onSuccess }: CreateTenantMo
             />
             <small className="sa-help-text">
               Dev: subdomain.localhost | Prod: subdomain.yourdomain.com
+              <br />
+              While the origin gate is on (BUNNY_ORIGIN_SECRET), add the host
+              to the Bunny pull zone and point its DNS at Bunny: until then it
+              gets no answer.
             </small>
           </div>
 

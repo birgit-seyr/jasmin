@@ -222,6 +222,9 @@ refactors, tests and tooling stay in the commit log.
 - The weekly email about overdue ops checklist items carries each item's
   whole runbook instead of only its first line, and the CSP audit's runbook
   runs `journalctl` with `sudo`, which reading the container logs needs.
+- The super-admin "Create New Tenant" dialog notes that, while the origin
+  gate is on (`BUNNY_ORIGIN_SECRET`), a new tenant's host has to be in the
+  Bunny pull zone, with its DNS pointing at Bunny, before it gets any answer.
 
 ## v2026.12.07.2
 
