@@ -151,6 +151,39 @@ class TestWeeklyPlanStaysFlat:
 
         assert many == few
 
+    def test_copying_brings_back_the_absent_employees(self, api_client):
+        category = WeeklyPlanCategory.objects.create(name="Field", max_lines=10)
+        url = reverse("weekly_plan-copy")
+
+        def away_in(week: int, employees: list[Employee]) -> None:
+            _plan(employees, category, week - 1)
+            for index, employee in enumerate(employees):
+                Absence.objects.create(
+                    year=YEAR,
+                    week=week,
+                    day=index % 7,
+                    employee=employee,
+                    absence_category=AbsenceCategory.default(),
+                )
+
+        away_in(WEEK, _employees(2, "few"))
+        few = _queries(
+            lambda: api_client.post(
+                url, {"year": YEAR, "from_week": WEEK, "to_week": 30}, format="json"
+            )
+        )
+
+        away_in(WEEK + 2, _employees(40, "many"))
+        many = _queries(
+            lambda: api_client.post(
+                url, {"year": YEAR, "from_week": WEEK + 2, "to_week": 31}, format="json"
+            )
+        )
+
+        # Five of the forty are planned on a Saturday, which a copy leaves out.
+        assert WeeklyPlan.objects.filter(year=YEAR, week=31).count() == 35
+        assert many == few
+
 
 class TestHrSystemSyncStaysFlat:
     @pytest.fixture(autouse=True)

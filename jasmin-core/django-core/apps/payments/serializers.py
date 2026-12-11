@@ -301,7 +301,7 @@ class ChargeScheduleSerializer(serializers.ModelSerializer):
 
 
 class ChargeScheduleMonthlyIncomeSerializer(serializers.Serializer):
-    """One (month, billed income) point for the DashboardAbos income chart.
+    """One (month, billed income) point for the DashboardSubscriptions income chart.
 
     ``amount`` is a 2dp money STRING (full precision survives the wire), not a
     JSON number — mirrors the money-on-the-wire convention.

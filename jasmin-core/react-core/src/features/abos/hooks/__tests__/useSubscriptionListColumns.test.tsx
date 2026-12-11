@@ -1,6 +1,6 @@
 /**
- * ``useAbosColumns`` passes the tenant's onboarding mode to
- * ``useSubscriptionTerm`` as ``allowPastStart``: the Abos grid is edited by the
+ * ``useSubscriptionListColumns`` passes the tenant's onboarding mode to
+ * ``useSubscriptionTerm`` as ``allowPastStart``: the Subscriptions grid is edited by the
  * office only, so while the mode is on any Monday may be the start date. A
  * row's suggested price is the one of the price window its start falls in.
  *
@@ -103,7 +103,7 @@ vi.mock("@shared/ui", async () => {
   return { LinkButton, StatusButton: () => null, ToolTipIcon: () => null };
 });
 
-import { useAbosColumns } from "../columns/useAbosColumns";
+import { useSubscriptionListColumns } from "../columns/useSubscriptionListColumns";
 
 function renderColumns(
   paymentCycles: { value: string; label: string }[] = [],
@@ -112,7 +112,7 @@ function renderColumns(
   ],
 ) {
   return renderHook(() =>
-    useAbosColumns({
+    useSubscriptionListColumns({
       members: [],
       paymentCycles,
       allShareTypeVariations,
@@ -127,7 +127,7 @@ function renderColumns(
       onShowLog: () => {},
       getMandateForMember: () => undefined,
       onShowSepaDetails: () => {},
-    } as unknown as Parameters<typeof useAbosColumns>[0]),
+    } as unknown as Parameters<typeof useSubscriptionListColumns>[0]),
   );
 }
 
@@ -136,7 +136,7 @@ beforeEach(() => {
   hookState.termOptions = undefined;
 });
 
-describe("useAbosColumns start-date rule", () => {
+describe("useSubscriptionListColumns start-date rule", () => {
   it("keeps the lead time while onboarding mode is off", () => {
     const { result } = renderColumns();
 
@@ -152,7 +152,7 @@ describe("useAbosColumns start-date rule", () => {
   });
 });
 
-describe("useAbosColumns variation window", () => {
+describe("useSubscriptionListColumns variation window", () => {
   type DateRule = (current: Dayjs, record: Record<string, unknown>) => boolean;
   const dateRule = (key: string) =>
     renderColumns([], [{ value: "var-m", valid_from: "2026-03-02", valid_until: "2026-06-28" }])
@@ -176,7 +176,7 @@ describe("useAbosColumns variation window", () => {
   });
 });
 
-describe("useAbosColumns payment cycle", () => {
+describe("useSubscriptionListColumns payment cycle", () => {
   function paymentCycleDisabled(cycleCount: number) {
     const cycles = Array.from({ length: cycleCount }, (_, index) => ({
       value: `cycle-${index}`,
@@ -205,7 +205,7 @@ describe("useAbosColumns payment cycle", () => {
   });
 });
 
-describe("useAbosColumns member link", () => {
+describe("useSubscriptionListColumns member link", () => {
   function renderLinkCell(record: Record<string, unknown>) {
     const column = renderColumns().result.current.columns.find(
       (candidate: { key?: unknown }) => candidate.key === "link",
@@ -251,7 +251,7 @@ describe("useAbosColumns member link", () => {
   });
 });
 
-describe("useAbosColumns suggested price", () => {
+describe("useSubscriptionListColumns suggested price", () => {
   /** Moves the start of a row of the M size, whose price field holds `price`. */
   function moveStart(validFrom: string, price: string, isTrial = false) {
     const column = renderColumns().result.current.columns.find(

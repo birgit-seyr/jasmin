@@ -7,7 +7,7 @@
  *
  * The per-index cases pin the map's order: a reordered or 1-based
  * ``DELIVERY_DAY_SHORT_KEYS`` would label every row with the wrong weekday.
- * ``useAbosColumns.test.tsx`` deliberately stubs this module out, so these are
+ * ``useSubscriptionListColumns.test.tsx`` deliberately stubs this module out, so these are
  * the only cases that execute the real render.
  *
  * Boundary mocked: react-i18next (echoes the key back) and the hooks barrel.

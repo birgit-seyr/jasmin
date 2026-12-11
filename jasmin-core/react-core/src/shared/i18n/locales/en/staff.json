@@ -23,6 +23,8 @@
   "target_hours": "Target hours",
   "total_hours": "Total hours",
   "weekly_plan_copied_success": "Weekly plan copied successfully.",
+  "weekly_plan_copied_with_restored": "Weekly plan copied. Planned again after their absence: {{employees}}.",
+  "weekly_plan_copy_not_restored": "No free row left for {{employees}}. Please plan them in by hand.",
   "first_name": "First name",
   "last_name": "Last name",
   "comes_from_hr_system": "From external time-tracking system",

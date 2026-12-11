@@ -1,13 +1,13 @@
 /**
- * Abos (subscriptions) page. Deliberately thin: modal + row-selection
- * state and layout live here; the data sources are ``useAbosData``,
+ * Subscriptions page. Deliberately thin: modal + row-selection
+ * state and layout live here; the data sources are ``useSubscriptionListData``,
  * every column shape (incl. the valid_until auto-fill handlers) is
- * ``useAbosColumns``.
+ * ``useSubscriptionListColumns``.
  */
 
-import { AdminConfirmationModalAbos } from "@features/abos/modals/AdminConfirmationModalAbos";
+import { AdminConfirmationModalSubscriptions } from "@features/abos/modals/AdminConfirmationModalSubscriptions";
 import { CancelSubscriptionModal } from "@features/abos/modals/CancelSubscriptionModal";
-import { RejectAboModal } from "@features/abos/modals/RejectAboModal";
+import { RejectSubscriptionModal } from "@features/abos/modals/RejectSubscriptionModal";
 import SepaSetupModal from "@features/members/modals/SepaSetupModal";
 import { getPaymentsBillingProfilesMandateStatusListQueryKey } from "@shared/api/generated/payments/payments";
 import { isSepaMandateActiveForTerm } from "@shared/utils";
@@ -28,14 +28,14 @@ import {
   OnboardingModeSwitch,
 } from "@features/members/components/OnboardingMode";
 // Imported directly from the source module (not the ``hooks`` barrel) to
-// avoid a Rollup chunk cycle: the barrel re-exports ``useAbosColumns`` while
+// avoid a Rollup chunk cycle: the barrel re-exports ``useSubscriptionListColumns`` while
 // that module transitively depends back on the barrel (via the ``ui`` barrel).
-import AbosBulkActions from "@features/abos/components/AbosBulkActions";
-import { useAbosColumns } from "@features/abos/hooks/columns/useAbosColumns";
-import { useAdminConfirmationModalAbos } from "@features/abos/hooks/modals/useAdminConfirmationModalAbos";
-import { useRejectAboModal } from "@features/abos/hooks/modals/useRejectAboModal";
-import { useAbosApiFunctions } from "@features/abos/hooks/useAbosApiFunctions";
-import { useAbosData } from "@features/abos/hooks/useAbosData";
+import SubscriptionsBulkActions from "@features/abos/components/SubscriptionsBulkActions";
+import { useSubscriptionListColumns } from "@features/abos/hooks/columns/useSubscriptionListColumns";
+import { useAdminConfirmationModalSubscriptions } from "@features/abos/hooks/modals/useAdminConfirmationModalSubscriptions";
+import { useRejectSubscriptionModal } from "@features/abos/hooks/modals/useRejectSubscriptionModal";
+import { useSubscriptionListApiFunctions } from "@features/abos/hooks/useSubscriptionListApiFunctions";
+import { useSubscriptionListData } from "@features/abos/hooks/useSubscriptionListData";
 import SubscriptionStatsCards from "@features/abos/components/SubscriptionStatsCards";
 import {
   useDateFormat,
@@ -47,7 +47,7 @@ import { notify } from "@shared/utils";
 import type { SubscriptionRecord } from "./types";
 import { validateCancelledDate } from "./validation";
 
-export default function Abos() {
+export default function Subscriptions() {
   const { t } = useTranslation();
   const { dateFormat } = useDateFormat();
   const { isOffice } = useRoles();
@@ -159,7 +159,7 @@ export default function Abos() {
     variationDeliveryCycleById,
     getDeliveryStationDaysForRow,
     getShareTypeVariationsForRow,
-  } = useAbosData();
+  } = useSubscriptionListData();
 
   // Thin i18n wrapper over the pure validation in
   // ``pages/abos/validation.ts``. Pulled out so the date math is
@@ -253,10 +253,10 @@ export default function Abos() {
     handleConfirmSubscription,
     getAdminStatus,
     getAdminStatusSorter,
-  } = useAdminConfirmationModalAbos();
+  } = useAdminConfirmationModalSubscriptions();
 
   // The admin-status column is sortable on click only (the table doesn't
-  // auto-sort — see useAbosColumns — so new rows pin to the top in natural
+  // auto-sort — see useSubscriptionListColumns — so new rows pin to the top in natural
   // order). When the office DOES sort by it, wrap the base sorter so
   // freshly-added ids (tracked by ``useInvalidateAfterTableMutation``) stay
   // pinned at the top regardless of sort direction — same shape as the
@@ -281,7 +281,7 @@ export default function Abos() {
     handleOpenRejectModal,
     handleCloseRejectModal,
     rejectSubscription,
-  } = useRejectAboModal();
+  } = useRejectSubscriptionModal();
 
   const handleCancelRow = useCallback((record: SubscriptionRecord) => {
     setCancelRecord(record);
@@ -293,7 +293,7 @@ export default function Abos() {
     setLoggingModalOpen(true);
   }, []);
 
-  const { columns } = useAbosColumns({
+  const { columns } = useSubscriptionListColumns({
     members,
     paymentCycles,
     allShareTypeVariations,
@@ -315,7 +315,7 @@ export default function Abos() {
   // ``onSaveSuccess``/``onDeleteSuccess`` invalidation. An over-capacity save
   // is retried as a waiting-list entry unless the waiting list is off or the
   // tenant is in onboarding mode.
-  const apiFunctions = useAbosApiFunctions({
+  const apiFunctions = useSubscriptionListApiFunctions({
     invalidateData,
     allowsWaitingList,
     onboardingMode,
@@ -368,7 +368,7 @@ export default function Abos() {
         <strong>{t("commissioning.for_selected")}</strong>
       </div>
       {isOffice && (
-        <AbosBulkActions
+        <SubscriptionsBulkActions
           selectedRowKeys={selectedRowKeys}
           onClearSelection={clearSelection}
           onInvalidate={invalidateData}
@@ -401,7 +401,7 @@ export default function Abos() {
         {t("explainers.abos")}
       </ExplainerText>
 
-      <AdminConfirmationModalAbos
+      <AdminConfirmationModalSubscriptions
         isOpen={isAdminConfirmationModalOpen}
         onClose={handleCloseAdminConfirmationModal}
         subscription={selectedSubscriptionForConfirmation}
@@ -416,7 +416,7 @@ export default function Abos() {
         loading={adminModalLoading}
       />
 
-      <RejectAboModal
+      <RejectSubscriptionModal
         isOpen={isRejectModalOpen}
         onClose={handleCloseRejectModal}
         subscription={selectedSubscriptionForRejection}

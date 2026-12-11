@@ -85,13 +85,18 @@ export default function ConsentDocumentModal({
   const queryClient = useQueryClient();
   const [form] = Form.useForm<NewVersionFormValues>();
 
-  // Every kind the backend knows, except ``coop_cancellation``: nothing
-  // asks anyone to consent to it yet, so a published version would never be
-  // shown. Keyed off ``t`` so a language switch re-renders the labels.
+  // Every kind the backend knows except the two no flow asks anyone to
+  // consent to, ``terms`` and ``coop_cancellation``: a published version
+  // would never be shown. Keyed off ``t`` so a language switch re-renders
+  // the labels.
   const kindOptions = useMemo(
     () =>
       Object.values(ConsentKindEnum)
-        .filter((kind) => kind !== ConsentKindEnum.coop_cancellation)
+        .filter(
+          (kind) =>
+            kind !== ConsentKindEnum.terms &&
+            kind !== ConsentKindEnum.coop_cancellation,
+        )
         .map((kind) => ({ value: kind, label: t(`consent.kind.${kind}`) })),
     [t],
   );

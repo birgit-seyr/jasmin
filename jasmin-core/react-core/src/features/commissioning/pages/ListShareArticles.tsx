@@ -34,6 +34,7 @@ import { useShareArticlePriceColumn } from "@features/commissioning/hooks";
 import { useShareArticleEditing } from "@features/commissioning/hooks/columns/useShareArticleEditing";
 import { getShareOptionLabel } from "@shared/utils";
 import { newShareArticleShareFlag } from "@features/commissioning/utils/newShareArticleShare";
+import shareArticlesExampleUrl from "../assets/share_articles_example.csv?url";
 
 const SHARE_ARTICLE_LIST_PARAMS: CommissioningShareArticlesListParams = {
   is_data_list: true,
@@ -235,6 +236,10 @@ export default function ListShareArticles() {
         filename={t("commissioning.share_articles_template.csv")}
         modelName="share_article"
         onUploadSuccess={list.invalidate}
+        example={{
+          href: shareArticlesExampleUrl,
+          filename: t("commissioning.share_articles_example.csv"),
+        }}
       />
       <ExportCsv
         open={csvModalVisible}

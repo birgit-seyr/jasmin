@@ -16,7 +16,7 @@ interface UsePaperReceivedToggleOptions {
 
 /**
  * Optimistic "paper signature received" Switch handler, shared by the Members
- * (membership declaration) and Abos (SEPA mandate) admin-confirmation modals.
+ * (membership declaration) and Subscriptions (SEPA mandate) admin-confirmation modals.
  * Owns the local state + optimistic-set / revert-on-error + the error toast; the
  * feature passes in its own mutation, field, and invalidation, so this hook
  * stays in ``src/shared`` and imports no feature.

@@ -454,7 +454,7 @@ class ChargeScheduleService:
         if not billing.bills_joker_deliveries:
             deliveries = [d for d in deliveries if not d.joker_taken]
         # On-off variations: only opted-in deliveries are billable. One rule,
-        # shared with demand/preparation/Abos via the model — see
+        # shared with demand/preparation/Subscriptions via the model — see
         # ``ShareDelivery.is_opted_in_for_delivery`` (joker is handled separately
         # above because it's gated on the ``bills_joker_deliveries`` setting).
         deliveries = [d for d in deliveries if d.is_opted_in_for_delivery]
@@ -1233,7 +1233,7 @@ class BillingRunService:
         # The totals snapshotted at create_run can drift if charges were
         # deleted / unbundled between create and export. Re-derive them from the
         # charges actually issued so the operator's confirmation and the
-        # DebitsAbos list reflect what really went into the file.
+        # DebitsSubscriptions list reflect what really went into the file.
         run.charge_count = len(charges)
         run.total_amount = sum(
             (charge.expected_amount for charge in charges), Decimal("0")

@@ -48,7 +48,7 @@ interface SepaSetupModalProps {
    *  ``memberId`` then only selects the profile shown. */
   officeMode?: boolean;
   /** Called after a successful upsert (before ``onClose``). Lets callers that
-   *  read a DIFFERENT query than the billing-profiles list — e.g. the Abos SEPA
+   *  read a DIFFERENT query than the billing-profiles list — e.g. the Subscriptions SEPA
    *  square's ``mandate_status`` — refresh it. */
   onSaved?: () => void;
 }
@@ -156,7 +156,7 @@ export default function SepaSetupModal({
 
   useEffect(() => {
     // Reset EVERYTHING each time the modal opens (and re-seed when the profile
-    // loads). The modal is a PERSISTENT instance in some callers (e.g. the Abos
+    // loads). The modal is a PERSISTENT instance in some callers (e.g. the Subscriptions
     // SEPA square), so without this a prior member's ticked consent, stale
     // error, or office-field edits would carry over — and the affirmative
     // click-consent gate could be silently pre-satisfied for the next member.

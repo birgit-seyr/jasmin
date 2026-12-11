@@ -1,5 +1,5 @@
 """Tests for the ``income_by_month`` action on ChargeScheduleViewSet
-(powers the DashboardAbos billed-income chart).
+(powers the DashboardSubscriptions billed-income chart).
 
 Billed income = SUM(expected_amount) of PLANNED / ISSUED / PARTIAL / PAID
 charges, grouped by due-date month within [date_from, date_to]. WAIVED

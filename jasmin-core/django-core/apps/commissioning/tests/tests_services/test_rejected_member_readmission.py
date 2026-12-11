@@ -1,8 +1,11 @@
-"""A rejected member stays rejected until the office re-invites them.
+"""A rejected member stays rejected until the office re-opens their
+application or re-invites them.
 
 A member, subscription or coop-share confirm refuses a rejected member, also when
-the caller still holds the row from before the reject. The office re-admits a
-rejected member by sending a new invitation: accepting it confirms the member,
+the caller still holds the row from before the reject. Re-opening the
+application makes the member pending again, to be confirmed the normal way,
+and leaves the rejected subscriptions and the deactivated login as they are.
+A new invitation re-admits the member too: accepting it confirms the member,
 and a confirm lifts the rejection, while an invitation from before the
 rejection stays refused. A migration clears the stamp of every confirmed row.
 Re-sending a login email repeats the invitation it replaces, so a public
@@ -152,6 +155,49 @@ class TestConfirmingARejectedMember:
         assert re_admitted.admin_rejection_reason is None
         assert subscription.admin_rejected_at is None
         assert rejected.admin_rejected_at == rejected_at
+
+
+@pytest.mark.django_db
+class TestReopeningARejectedApplication:
+    def test_the_member_is_pending_again_and_confirms(self, api_client, tenant):
+        office = JasminUserFactory(roles=[Role.OFFICE])
+        member, _user, _invitation = _invited_applicant(office, names_member=True)
+        MemberService().reject_and_notify(
+            member, admin_user=office, reason="incomplete"
+        )
+
+        response = api_client.post(reverse("member-reopen", kwargs={"pk": member.pk}))
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["admin_rejected_at"] is None
+        member.refresh_from_db()
+        assert member.admin_rejected_at is None
+        assert member.admin_rejection_reason is None
+        assert member.admin_confirmed is False
+        MemberService().confirm_and_notify(member, admin_user=office, notify=False)
+        member.refresh_from_db()
+        assert member.admin_confirmed is True
+
+    def test_the_subscriptions_and_the_login_stay_as_they_are(self, api_client, tenant):
+        office = JasminUserFactory(roles=[Role.OFFICE])
+        member, user, _invitation = _invited_applicant(office, names_member=True)
+        subscription = SubscriptionFactory(member=member)
+        MemberService().reject_and_notify(member, admin_user=office, reason=None)
+
+        api_client.post(reverse("member-reopen", kwargs={"pk": member.pk}))
+
+        subscription.refresh_from_db()
+        user.refresh_from_db()
+        assert subscription.admin_rejected_at is not None
+        assert user.account_status == "inactive"
+
+    def test_a_member_who_is_not_rejected_is_refused(self, api_client, tenant):
+        member = MemberFactory(admin_confirmed=False)
+
+        response = api_client.post(reverse("member-reopen", kwargs={"pk": member.pk}))
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.data["code"] == "member.not_rejected"
 
 
 @pytest.mark.django_db

@@ -1,8 +1,8 @@
 /**
- * Column factory for the Abos page — every column shape plus the
+ * Column factory for the Subscriptions page — every column shape plus the
  * field-change handlers that auto-fill ``valid_until`` (trial /
  * season / one-year term math) and ``price_per_delivery``. The page
- * supplies the data sources (from ``useAbosData``) and the modal
+ * supplies the data sources (from ``useSubscriptionListData``) and the modal
  * openers; everything else lives here.
  */
 
@@ -25,8 +25,8 @@ import { toApiDate } from "@shared/utils";
 import { useCurrency } from "@hooks/configuration/useCurrency";
 import { useDateFormat } from "@hooks/configuration/useDateFormat";
 import { useTenant } from "@hooks/configuration/useTenant";
-import type { useAdminConfirmationModalAbos } from "../modals/useAdminConfirmationModalAbos";
-import type { useAbosData } from "../useAbosData";
+import type { useAdminConfirmationModalSubscriptions } from "../modals/useAdminConfirmationModalSubscriptions";
+import type { useSubscriptionListData } from "../useSubscriptionListData";
 import { useNumberFormat } from "@hooks/useNumberFormat";
 import { useSubscriptionTerm } from "@hooks/useSubscriptionTerm";
 import { useActiveStatusColumn } from "@hooks/columns/useActiveStatusColumn";
@@ -41,8 +41,8 @@ import {
   type ValidityWindow,
 } from "@shared/utils/validityRange";
 
-type SubscriptionsData = ReturnType<typeof useAbosData>;
-type AdminConfirmation = ReturnType<typeof useAdminConfirmationModalAbos>;
+type SubscriptionsData = ReturnType<typeof useSubscriptionListData>;
+type AdminConfirmation = ReturnType<typeof useAdminConfirmationModalSubscriptions>;
 /** The edit form of a row, as a field-change handler gets it. */
 type RowForm = {
   setFieldsValue: (values: Record<string, unknown>) => void;
@@ -140,7 +140,7 @@ function useVariationWindowRules(
   return { windowById, disabledValidFromForRow, disabledValidUntilForRow };
 }
 
-export function useAbosColumns({
+export function useSubscriptionListColumns({
   members,
   paymentCycles,
   allShareTypeVariations,
@@ -610,7 +610,7 @@ export function useAbosColumns({
       // opens the confirmation modal). Same factory as the members table + the
       // coop-shares modal. ``adminStatusSorter`` still floats pending
       // applications to the top on demand (see ``getAdminStatus`` in
-      // ``useAdminConfirmationModalAbos.ts`` for the ordering).
+      // ``useAdminConfirmationModalSubscriptions.ts`` for the ordering).
       adminConfirmationColumn<SubscriptionRecord>({
         t,
         getAdminStatus: (record) => getAdminStatus(record as never),

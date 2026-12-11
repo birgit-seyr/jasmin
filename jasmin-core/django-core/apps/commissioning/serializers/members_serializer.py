@@ -14,6 +14,7 @@ from ..models import (
     ShareTypeVariation,
     Subscription,
 )
+from .import_natural_keys import refuse_imported_member
 from .serializers_mixin import (
     AUDIT_READONLY_FIELDS,
     DeletableMixin,
@@ -354,6 +355,7 @@ class MemberImportSerializer(MemberSerializer):
                 datetime.combine(effective, time.min),
                 timezone.get_current_timezone(),
             )
+        refuse_imported_member(attrs, self.IDENTIFYING_FIELDS)
         return super().validate(attrs)
 
 
@@ -486,7 +488,7 @@ class SubscriptionSerializer(
         read_only=True,
     )
     # The MEMBER's own cancellation stamp (not the subscription's). Drives the
-    # struck-through / muted row styling on Abos.tsx for abos of an exited
+    # struck-through / muted row styling on Subscriptions.tsx for abos of an exited
     # member, mirroring the members-table treatment. NULL when the member is
     # active. ``member`` is already select_related, so this is free.
     member_cancelled_at = serializers.DateTimeField(
@@ -541,7 +543,7 @@ class SubscriptionSerializer(
         "created_by_name",
         "cancelled_by_name",
     ]
-    # Surface "who cancelled" + "why" on the row so ``Abos.tsx``'s
+    # Surface "who cancelled" + "why" on the row so ``Subscriptions.tsx``'s
     # ``LoggingModal`` (and any downstream reader) can show the full
     # cancellation context — see ``SubscriptionService.cancel_subscription``.
     cancellation_reason = serializers.CharField(
@@ -566,7 +568,7 @@ class SubscriptionSerializer(
     # Materialised ShareDelivery count for this subscription, excluding
     # joker-taken weeks. Annotated in ``_build_subscription_queryset`` —
     # rationale + the on-off-opt-out caveat live next to that annotation.
-    # Backs the "Lieferungen" column on Abos.tsx.
+    # Backs the "Lieferungen" column on Subscriptions.tsx.
     deliveries_count = serializers.IntegerField(read_only=True)
 
     # Joker badge "(Jokers taken X / Y)" on the member-detail subscriptions
@@ -588,7 +590,7 @@ class SubscriptionSerializer(
     )
 
     # Cancellation deadline = ``valid_until - min_weeks_to_cancel_before_ending``
-    # weeks. Pre-computed here so the Abos.tsx ``automatically_renewed_at``
+    # weeks. Pre-computed here so the Subscriptions.tsx ``automatically_renewed_at``
     # column doesn't redo dayjs parse + subtract per row per render.
     # Returns ISO ``YYYY-MM-DD`` for the frontend's ``formatDate`` to
     # consume; ``None`` when the column should render blank (trial
@@ -644,7 +646,7 @@ class SubscriptionSerializer(
             #   * skip dropping PLANNED ChargeSchedule rows
             #   * skip ``recompute_shares`` and serializer-side
             #     ``can_be_deleted`` / membership-status checks
-            # The frontend Abos cancel button MUST hit the action
+            # The frontend Subscriptions cancel button MUST hit the action
             # endpoint; the lockdown here is the belt-and-braces
             # guard against direct API calls.
             *CANCELLATION_READONLY_FIELDS,
@@ -680,7 +682,7 @@ class SubscriptionSerializer(
         # through ``POST /abos/{id}/cancel/`` (which routes around the
         # serializer entirely — see ``SubscriptionService.cancel_subscription``
         # and the lockdown of the ``cancelled_*`` triplet in
-        # ``read_only_fields`` above). The Abos.tsx UI already hides the
+        # ``read_only_fields`` above). The Subscriptions.tsx UI already hides the
         # edit + delete buttons on confirmed rows; this is the
         # belt-and-braces guard against direct API calls.
         if self.instance is not None and self.instance.admin_confirmed and attrs:
@@ -841,7 +843,7 @@ class SubscriptionSerializer(
     def get_automatically_renewed_at(self, obj) -> str | None:
         """Cancellation deadline = valid_until - N weeks. None when blank.
 
-        Computed server-side so Abos.tsx doesn't compute it per row per render
+        Computed server-side so Subscriptions.tsx doesn't compute it per row per render
         and the "when does this column light up" rule lives in one place.
 
         Skip cases (return None):
@@ -1129,7 +1131,7 @@ class MemberEmailSerializer(serializers.Serializer):
 
 
 class SubscriptionMemberEmailsResponseSerializer(serializers.Serializer):
-    """Distinct member e-mails for a subscription filter (AbosEmails page)."""
+    """Distinct member e-mails for a subscription filter (SubscriptionEmails page)."""
 
     count = serializers.IntegerField()
     members = MemberEmailSerializer(many=True)

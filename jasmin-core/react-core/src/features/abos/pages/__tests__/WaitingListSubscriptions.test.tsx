@@ -1,5 +1,5 @@
 /**
- * WaitingListAbos: the queue of waiting-list entries, and below it the drafts
+ * WaitingListSubscriptions: the queue of waiting-list entries, and below it the drafts
  * whose offer the member declined or let expire. Rendered through the real
  * EditableTable; the generated commissioning client, the data hooks and the
  * page's modals are the mocking boundary.
@@ -96,8 +96,8 @@ vi.mock("@features/abos/hooks/columns/useSharedSubscriptionColumns", () => ({
   }),
 }));
 
-vi.mock("@features/abos/hooks/modals/useAdminConfirmationModalAbos", () => ({
-  useAdminConfirmationModalAbos: () => ({
+vi.mock("@features/abos/hooks/modals/useAdminConfirmationModalSubscriptions", () => ({
+  useAdminConfirmationModalSubscriptions: () => ({
     isAdminConfirmationModalOpen: false,
     selectedSubscriptionForConfirmation: null,
     loading: false,
@@ -108,14 +108,14 @@ vi.mock("@features/abos/hooks/modals/useAdminConfirmationModalAbos", () => ({
 vi.mock("@features/abos/components/CapacityOverview", () => ({
   CapacityOverview: () => null,
 }));
-vi.mock("@features/abos/modals/AdminConfirmationModalAbos", () => ({
-  AdminConfirmationModalAbos: () => null,
+vi.mock("@features/abos/modals/AdminConfirmationModalSubscriptions", () => ({
+  AdminConfirmationModalSubscriptions: () => null,
 }));
 vi.mock("@features/abos/modals/OfferSpotModal", () => ({
   OfferSpotModal: () => null,
 }));
 
-import WaitingListAbos from "../WaitingListAbos";
+import WaitingListSubscriptions from "../WaitingListSubscriptions";
 
 const entry = (over: Record<string, unknown>) => ({
   id: "x",
@@ -133,12 +133,12 @@ const entry = (over: Record<string, unknown>) => ({
 function renderPage() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <WaitingListAbos />
+      <WaitingListSubscriptions />
     </QueryClientProvider>,
   );
 }
 
-describe("WaitingListAbos", () => {
+describe("WaitingListSubscriptions", () => {
   it("lists the declined and expired offers below the queue, without a position", () => {
     // The declined and expired offers held lower positions than the entries
     // still queued.

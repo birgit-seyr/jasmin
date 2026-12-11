@@ -9,7 +9,7 @@ import type { SubscriptionRecord } from "@features/abos/pages/types";
  * names the page and columns read. The confirm endpoint takes no body
  * (``request=None`` in the backend schema).
  */
-export const useAdminConfirmationModalAbos = () => {
+export const useAdminConfirmationModalSubscriptions = () => {
   const modal = useAdminConfirmationModal<SubscriptionRecord>({
     confirmFn: (id) => commissioningAbosConfirmCreate(id),
     successKey: "members.admin_confirmation_success",

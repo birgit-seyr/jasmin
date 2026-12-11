@@ -8,13 +8,13 @@ apps/commissioning/models/members.py: 1113
 apps/commissioning/models/mixin.py: 1293
 apps/commissioning/models/resellers.py: 1267
 apps/commissioning/models/shares.py: 1010
-apps/commissioning/serializers/members_serializer.py: 1135
+apps/commissioning/serializers/members_serializer.py: 1137
 apps/commissioning/serializers/resellers_serializer.py: 1191
 apps/commissioning/serializers/shares_serializer.py: 1082
 apps/commissioning/services/default_share_content_service.py: 1074
 apps/commissioning/services/offer_service.py: 1088
 apps/commissioning/views/reseller_views.py: 1447
-apps/commissioning/viewsets/members_viewsets.py: 1804
+apps/commissioning/viewsets/members_viewsets.py: 1502
 apps/commissioning/viewsets/resellers_viewsets.py: 1510
 apps/commissioning/viewsets/shares_viewsets.py: 2251
 apps/notifications/registry.py: 1014

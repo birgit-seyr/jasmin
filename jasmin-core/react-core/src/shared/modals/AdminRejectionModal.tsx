@@ -33,7 +33,7 @@ export interface AdminRejectionModalProps {
  * structure behind the subscription (Abo) and member-application reject
  * flows, mirroring the AdminConfirmation side. The entity-specific copy
  * (title, heading, warning, placeholder) is supplied by the thin
- * per-feature wrappers (``RejectAboModal`` / ``RejectMemberModal``); the
+ * per-feature wrappers (``RejectSubscriptionModal`` / ``RejectMemberModal``); the
  * Modal / footer / Alert / reason-textarea layout lives here once so
  * future changes (char limit, accessibility, validation) are made in a
  * single place.

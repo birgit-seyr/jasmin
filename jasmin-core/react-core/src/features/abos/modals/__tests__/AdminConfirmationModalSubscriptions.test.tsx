@@ -1,5 +1,5 @@
 /**
- * The onboarding hint in ``AdminConfirmationModalAbos``: while the tenant's
+ * The onboarding hint in ``AdminConfirmationModalSubscriptions``: while the tenant's
  * onboarding mode is on, a pending subscription's confirm modal says that the
  * subscription confirm admits a not-yet-confirmed member with today's date.
  *
@@ -69,12 +69,12 @@ vi.mock(
   }),
 );
 
-import { AdminConfirmationModalAbos } from "../AdminConfirmationModalAbos";
+import { AdminConfirmationModalSubscriptions } from "../AdminConfirmationModalSubscriptions";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
 
 const HINT = "onboarding.mode.subscription_confirm_hint";
 
-function pendingAbo(overrides: Partial<SubscriptionRecord> = {}): SubscriptionRecord {
+function pendingSubscription(overrides: Partial<SubscriptionRecord> = {}): SubscriptionRecord {
   return {
     key: "abo-1",
     id: "abo-1",
@@ -97,7 +97,7 @@ function renderModal(abo: SubscriptionRecord) {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <AdminConfirmationModalAbos
+      <AdminConfirmationModalSubscriptions
         isOpen
         onClose={vi.fn()}
         subscription={abo}
@@ -111,9 +111,9 @@ beforeEach(() => {
   tenantState.onboardingMode = false;
 });
 
-describe("AdminConfirmationModalAbos onboarding hint", () => {
+describe("AdminConfirmationModalSubscriptions onboarding hint", () => {
   it("is not shown while onboarding mode is off", () => {
-    renderModal(pendingAbo());
+    renderModal(pendingSubscription());
 
     expect(screen.getByText("members.confirm_abo")).toBeInTheDocument();
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
@@ -121,21 +121,21 @@ describe("AdminConfirmationModalAbos onboarding hint", () => {
 
   it("is shown for a pending subscription while onboarding mode is on", () => {
     tenantState.onboardingMode = true;
-    renderModal(pendingAbo());
+    renderModal(pendingSubscription());
 
     expect(screen.getByText(HINT)).toBeInTheDocument();
   });
 
   it("is not shown for a confirmed subscription", () => {
     tenantState.onboardingMode = true;
-    renderModal(pendingAbo({ admin_confirmed: true }));
+    renderModal(pendingSubscription({ admin_confirmed: true }));
 
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
   });
 
   it("is not shown for a rejected subscription", () => {
     tenantState.onboardingMode = true;
-    renderModal(pendingAbo({ admin_rejected_at: "2026-07-01T09:00:00Z" }));
+    renderModal(pendingSubscription({ admin_rejected_at: "2026-07-01T09:00:00Z" }));
 
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
   });

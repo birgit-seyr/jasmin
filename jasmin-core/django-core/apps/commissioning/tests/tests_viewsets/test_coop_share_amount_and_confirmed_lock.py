@@ -24,7 +24,7 @@ from rest_framework import status
 
 from apps.commissioning.models import CoopShare
 from apps.commissioning.tests.factories import CoopShareFactory, MemberFactory
-from apps.commissioning.viewsets.members_viewsets import CoopShareViewSet
+from apps.commissioning.viewsets.coop_share_viewsets import CoopShareViewSet
 from apps.shared.tenants.models import TenantSettings
 
 LIST_URL = reverse("coop_shares-list")

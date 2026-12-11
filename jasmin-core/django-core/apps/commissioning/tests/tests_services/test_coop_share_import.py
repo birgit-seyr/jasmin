@@ -158,3 +158,51 @@ class TestCoopShareImportAmountRule:
         assert result.failed == 1
         assert "CoopShareInvalidAmount" in result.errors[0]["error"]
         assert not CoopShare.objects.filter(member__member_number=559).exists()
+
+
+@pytest.mark.django_db
+class TestCoopShareReUpload:
+    """A member who held cooperative shares before an upload began gets none
+    from it, whether the file is re-uploaded as it was or edited."""
+
+    def test_one_file_may_give_a_member_several_shares(self, tenant):
+        MemberFactory(member_number=560)
+
+        result = import_rows_from_csv(
+            "coop_share", _csv("560,2,100,false,", "560,1,100,true,")
+        )
+
+        assert result.failed == 0, result.errors
+        assert CoopShare.objects.filter(member__member_number=560).count() == 2
+
+    def test_an_edited_re_upload_adds_nothing_to_a_member_with_shares(self, tenant):
+        MemberFactory(member_number=561)
+        MemberFactory(member_number=562)
+        first = import_rows_from_csv(
+            "coop_share", _csv("561,2,100,false,", "562,0,100,false,")
+        )
+        assert (first.successful, first.failed) == (1, 1)
+
+        # The office fixes the failed row and also changes the imported one.
+        again = import_rows_from_csv(
+            "coop_share", _csv("561,3,100,false,", "562,1,100,false,")
+        )
+
+        assert again.successful == 1
+        assert again.errors[0]["code"] == "coop_share.import.already_imported"
+        assert again.errors[0]["details"] == {"member_number": 561}
+        held = CoopShare.objects.get(member__member_number=561)
+        assert held.amount_of_coop_shares == Decimal("2")
+        assert CoopShare.objects.filter(member__member_number=562).count() == 1
+
+    def test_the_preview_shows_the_rows_it_would_skip(self, tenant):
+        member = MemberFactory(member_number=563)
+        CoopShare.objects.create(
+            member=member, amount_of_coop_shares=1, value_one_coop_share=100
+        )
+
+        preview = import_rows_from_csv(
+            "coop_share", _csv("563,1,100,false,"), dry_run=True
+        )
+
+        assert preview.errors[0]["code"] == "coop_share.import.already_imported"

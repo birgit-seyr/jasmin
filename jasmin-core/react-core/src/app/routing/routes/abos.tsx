@@ -3,15 +3,23 @@ import { RequireMembersAndSubscriptions, RequireRole } from "@shared/auth";
 import type { AppRoute } from "../types";
 
 // Lazy load all abos components - only loaded when the specific route is accessed
-const DashboardAbos = lazy(() => import("@features/abos/pages/DashboardAbos"));
-const AbosEmails = lazy(() => import("@features/abos/pages/AbosEmails"));
-const Abos = lazy(() => import("@features/abos/pages/Abos"));
-const DebitsAbos = lazy(() => import("@features/abos/pages/DebitsAbos"));
-const ChargesAbos = lazy(() => import("@features/abos/pages/ChargesAbos"));
+const DashboardSubscriptions = lazy(
+  () => import("@features/abos/pages/DashboardSubscriptions"),
+);
+const SubscriptionEmails = lazy(
+  () => import("@features/abos/pages/SubscriptionEmails"),
+);
+const Subscriptions = lazy(() => import("@features/abos/pages/Subscriptions"));
+const DebitsSubscriptions = lazy(
+  () => import("@features/abos/pages/DebitsSubscriptions"),
+);
+const ChargesSubscriptions = lazy(
+  () => import("@features/abos/pages/ChargesSubscriptions"),
+);
 const Jokers = lazy(() => import("@features/abos/pages/Jokers"));
 
-const WaitingListAbos = lazy(
-  () => import("@features/abos/pages/WaitingListAbos"),
+const WaitingListSubscriptions = lazy(
+  () => import("@features/abos/pages/WaitingListSubscriptions"),
 );
 const ShareDeliveries = lazy(
   () => import("@features/abos/pages/ShareDeliveries"),
@@ -24,7 +32,7 @@ export const abosRoutes: AppRoute[] = [
     element: (
       <RequireMembersAndSubscriptions>
         <RequireRole flag="isOffice">
-          <DashboardAbos />
+          <DashboardSubscriptions />
         </RequireRole>
       </RequireMembersAndSubscriptions>
     ),
@@ -34,7 +42,7 @@ export const abosRoutes: AppRoute[] = [
     element: (
       <RequireMembersAndSubscriptions>
         <RequireRole flag="isOffice">
-          <AbosEmails />
+          <SubscriptionEmails />
         </RequireRole>
       </RequireMembersAndSubscriptions>
     ),
@@ -54,7 +62,7 @@ export const abosRoutes: AppRoute[] = [
     element: (
       <RequireMembersAndSubscriptions>
         <RequireRole flag="isOffice">
-          <Abos />
+          <Subscriptions />
         </RequireRole>
       </RequireMembersAndSubscriptions>
     ),
@@ -65,7 +73,7 @@ export const abosRoutes: AppRoute[] = [
     element: (
       <RequireMembersAndSubscriptions>
         <RequireRole flag="isOffice">
-          <DebitsAbos />
+          <DebitsSubscriptions />
         </RequireRole>
       </RequireMembersAndSubscriptions>
     ),
@@ -75,7 +83,7 @@ export const abosRoutes: AppRoute[] = [
     element: (
       <RequireMembersAndSubscriptions>
         <RequireRole flag="isOffice">
-          <ChargesAbos />
+          <ChargesSubscriptions />
         </RequireRole>
       </RequireMembersAndSubscriptions>
     ),
@@ -96,7 +104,7 @@ export const abosRoutes: AppRoute[] = [
     element: (
       <RequireMembersAndSubscriptions>
         <RequireRole flag="isOffice">
-          <WaitingListAbos />
+          <WaitingListSubscriptions />
         </RequireRole>
       </RequireMembersAndSubscriptions>
     ),

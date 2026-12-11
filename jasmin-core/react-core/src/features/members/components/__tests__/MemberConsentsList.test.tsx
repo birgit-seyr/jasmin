@@ -97,4 +97,29 @@ describe("MemberConsentsList", () => {
     // The token itself is never shown as a reason.
     expect(screen.queryByText(/— superseded/)).toBeNull();
   });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    "offers revoking an active consent only where the server allows it (can_be_revoked=%s)",
+    (canBeRevoked, buttons) => {
+      renderCard([
+        {
+          id: "consent-active",
+          member: MEMBER_ID,
+          is_active: true,
+          can_be_revoked: canBeRevoked,
+          consented_at: "2026-03-01T10:00:00Z",
+          revoked_at: null,
+          revoked_reason: "",
+          document: SEPA_DOCUMENT,
+        },
+      ]);
+
+      expect(
+        screen.queryAllByRole("button", { name: /consent\.revoke/ }),
+      ).toHaveLength(buttons);
+    },
+  );
 });

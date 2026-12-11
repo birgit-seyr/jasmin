@@ -4,7 +4,7 @@ import { usePaymentsBillingProfilesMandateStatusList } from "@shared/api/generat
 import type { SepaMandateStatus } from "@shared/api/generated/models";
 
 /**
- * Per-member SEPA mandate status for overview tables (the Abos SEPA column).
+ * Per-member SEPA mandate status for overview tables (the Subscriptions SEPA column).
  *
  * One office-only fetch of the lightweight ``mandate_status`` endpoint (no
  * bank identifiers, so no IBAN decryption / bulk-read audit line),

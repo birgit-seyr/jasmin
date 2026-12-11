@@ -27,7 +27,7 @@ const RUN_STATE: Record<string, StatusTagState> = {
   CANCELLED: "cancelled",
 };
 
-export default function DebitsAbos() {
+export default function DebitsSubscriptions() {
   const { t } = useTranslation();
   const { formatDateTimeWithFallback } = useTimeFormat();
   const { formatDateWithFallback, monthFormat } = useDateFormat();

@@ -5,7 +5,7 @@ import { AdminRejectionModal } from "@shared/modals/AdminRejectionModal";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
 import { useVariationLabel } from "@hooks/index";
 
-interface RejectAboModalProps {
+interface RejectSubscriptionModalProps {
   isOpen: boolean;
   onClose: () => void;
   subscription: SubscriptionRecord | null;
@@ -25,7 +25,7 @@ interface RejectAboModalProps {
  * template ships today). Wire one up alongside the P2 follow-up if
  * product asks.
  */
-export const RejectAboModal: FC<RejectAboModalProps> = ({
+export const RejectSubscriptionModal: FC<RejectSubscriptionModalProps> = ({
   isOpen,
   onClose,
   subscription,

@@ -803,9 +803,9 @@ class AnonymizationMixin:
     @staticmethod
     def _purge_axes_records(email_keys: SubjectEmailKeys) -> None:
         """Delete axes login records keyed by the subject's own addresses:
-        ``AccessLog`` (SUCCESSFUL logins — stores the username/email,
-        ip_address and user_agent, see ``_sar_login_history``),
-        ``AccessAttempt`` and ``AccessFailureLog`` (failed attempts).
+        ``AccessLog`` (successful logins, with the username/email,
+        ip_address and user_agent), ``AccessAttempt`` and ``AccessFailureLog``
+        (failed attempts).
         These are transient security records (no statutory retention) —
         hard-delete is the right action."""
         username_q = email_keys.login_q()

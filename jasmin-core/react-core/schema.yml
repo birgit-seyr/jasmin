@@ -3066,6 +3066,10 @@ paths:
         ``create`` always records the consent against the *caller's*
         Member (no spoofing); office staff can pass an explicit
         ``member`` to record on someone else's behalf.
+
+        The records are an append-only proof of consent: nobody edits or deletes
+        one through the API, the office included. A consent ends by ``revoke``,
+        which keeps the row, or by a new signature superseding it.
       parameters:
       - in: query
         name: member
@@ -3102,6 +3106,10 @@ paths:
         ``create`` always records the consent against the *caller's*
         Member (no spoofing); office staff can pass an explicit
         ``member`` to record on someone else's behalf.
+
+        The records are an append-only proof of consent: nobody edits or deletes
+        one through the API, the office included. A consent ends by ``revoke``,
+        which keeps the row, or by a new signature superseding it.
       tags:
       - commissioning
       requestBody:
@@ -3166,46 +3174,10 @@ paths:
         ``create`` always records the consent against the *caller's*
         Member (no spoofing); office staff can pass an explicit
         ``member`` to record on someone else's behalf.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der consent record identifiziert.
-        required: true
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConsentRecord'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    put:
-      operationId: commissioning_consents_update
-      description: |-
-        Per-member consent event log.
 
-        ``list`` and ``retrieve`` are scoped — a member-role user only
-        ever sees their own consents. Office staff bypass the scope.
-        ``create`` always records the consent against the *caller's*
-        Member (no spoofing); office staff can pass an explicit
-        ``member`` to record on someone else's behalf.
+        The records are an append-only proof of consent: nobody edits or deletes
+        one through the API, the office included. A consent ends by ``revoke``,
+        which keeps the row, or by a new signature superseding it.
       parameters:
       - in: path
         name: id
@@ -3223,97 +3195,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConsentRecord'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    patch:
-      operationId: commissioning_consents_partial_update
-      description: |-
-        Per-member consent event log.
-
-        ``list`` and ``retrieve`` are scoped — a member-role user only
-        ever sees their own consents. Office staff bypass the scope.
-        ``create`` always records the consent against the *caller's*
-        Member (no spoofing); office staff can pass an explicit
-        ``member`` to record on someone else's behalf.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der consent record identifiziert.
-        required: true
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConsentRecord'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    delete:
-      operationId: commissioning_consents_destroy
-      description: Office only. Consent records are an append-only legal / GDPR audit
-        trail — members withdraw consent via the soft ``revoke`` action (which stamps
-        ``revoked_at`` and preserves the row), never by hard-deleting it. Letting
-        the data subject erase the record would defeat the GenG/DSGVO proof-of-consent
-        obligation.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der consent record identifiziert.
-        required: true
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '204':
-          description: No response body
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '401':
           content:
@@ -13353,6 +13234,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
+  /api/commissioning/members/{id}/reopen/:
+    post:
+      operationId: commissioning_members_reopen_create
+      description: 'Re-open a rejected member''s application: the rejection and its
+        reason are cleared, so the member is pending again and is confirmed the normal
+        way. The subscriptions the rejection rejected and the login it deactivated
+        stay as they are. No email is sent.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        description: Ein eindeutiger Wert, der member identifiziert.
+        required: true
+      tags:
+      - commissioning
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
   /api/commissioning/members/{id}/send_invitation/:
     post:
       operationId: commissioning_members_send_invitation_create
@@ -22802,7 +22732,7 @@ paths:
     get:
       operationId: commissioning_subscription_member_emails_retrieve
       description: |-
-        Distinct e-mail addresses of members holding a confirmed, non-waiting-list subscription that matches the filter — a copyable e-mail distribution list for the AbosEmails page.
+        Distinct e-mail addresses of members holding a confirmed, non-waiting-list subscription that matches the filter — a copyable e-mail distribution list for the SubscriptionEmails page.
 
         Base filter: ``admin_confirmed=True``, ``on_waiting_list=False``, active in the window, and — where the window has a start — not cancelled effective before that start. Each bound of the active window applies on its own: ``date_from`` alone means 'still running on or after that date', ``date_to`` alone 'already started by that date', both together the overlap with ``[date_from, date_to]``, and neither collapses the window to today. Sending ``date_from`` after ``date_to`` is refused (400) rather than served as a backwards window. ``delivery_station_day`` and ``share_type`` narrow it further; combine freely. Each member's primary and secondary addresses (``email`` / ``email_2`` / ``email_3``) are all included; blanks, non-address junk, and duplicates are dropped.
       summary: Member e-mails for a subscription filter (distribution list)
@@ -29025,10 +28955,10 @@ paths:
     get:
       operationId: payments_billing_profiles_mandate_status_list
       description: 'Lightweight mandate-status list for overview tables (e.g. the
-        Abos SEPA column): whether each member has an active, usable SEPA mandate
-        (``has_active_sepa_mandate`` mirrors ``is_sepa_ready``) plus the mandate reference
-        and the signed / paper-received dates. Excludes IBAN / account holder, so
-        a bulk read neither decrypts nor exposes bank PII, so it emits no bank-identifier
+        Subscriptions SEPA column): whether each member has an active, usable SEPA
+        mandate (``has_active_sepa_mandate`` mirrors ``is_sepa_ready``) plus the mandate
+        reference and the signed / paper-received dates. Excludes IBAN / account holder,
+        so a bulk read neither decrypts nor exposes bank PII, so it emits no bank-identifier
         audit line. Office-only (mapped to ``write_permission`` — it is not one of
         the member-readable ``_READ_ACTIONS``).'
       summary: Per-member SEPA mandate status (no bank identifiers)
@@ -29412,7 +29342,8 @@ paths:
       operationId: payments_charge_schedules_income_by_month_list
       description: Sums the expected amount of every billed charge (PLANNED / ISSUED
         / PARTIAL / PAID — excludes WAIVED and FAILED) per due-date month within the
-        inclusive [date_from, date_to] window. Powers the DashboardAbos income chart.
+        inclusive [date_from, date_to] window. Powers the DashboardSubscriptions income
+        chart.
       summary: Monthly billed income (Office only)
       parameters:
       - in: query
@@ -30451,7 +30382,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WeeklyPlanGrid'
+                $ref: '#/components/schemas/WeeklyPlanCopyResult'
           description: ''
         '401':
           content:
@@ -31996,8 +31927,6 @@ components:
             $ref: '#/components/schemas/SarInvoiceReseller'
         email_log:
           $ref: '#/components/schemas/SarEmailLogSection'
-        login_history:
-          $ref: '#/components/schemas/SarLoginHistorySection'
         deletion_requests:
           type: array
           items:
@@ -32017,7 +31946,6 @@ components:
       - email_log
       - exported_at
       - format_version
-      - login_history
       - member
       - member_loans
       - reseller
@@ -33175,7 +33103,7 @@ components:
     ChargeScheduleMonthlyIncome:
       type: object
       description: |-
-        One (month, billed income) point for the DashboardAbos income chart.
+        One (month, billed income) point for the DashboardSubscriptions income chart.
 
         ``amount`` is a 2dp money STRING (full precision survives the wire), not a
         JSON number — mirrors the money-on-the-wire convention.
@@ -33635,7 +33563,13 @@ components:
         is_active:
           type: boolean
           readOnly: true
+        can_be_revoked:
+          type: boolean
+          readOnly: true
+          description: False once revoked, and always for a contract's signature,
+            which ends by cancelling the contract.
       required:
+      - can_be_revoked
       - consented_at
       - document
       - id
@@ -47550,7 +47484,12 @@ components:
           nullable: true
         revoked_reason:
           type: string
+        can_be_revoked:
+          type: boolean
+          description: False once revoked, and always for a contract's signature,
+            which ends by cancelling the contract.
       required:
+      - can_be_revoked
       - consented_at
       - document_locale
       - document_version
@@ -47864,33 +47803,6 @@ components:
       - entries
       - total_count
       - truncated
-    SarFailedAttempt:
-      type: object
-      description: |-
-        ``axes.models.AccessFailureLog`` — recorded on each failed
-        login attempt. ``locked_out`` flags whether the attempt
-        triggered an axes lockout.
-      properties:
-        username:
-          type: string
-          nullable: true
-        ip_address:
-          type: string
-          nullable: true
-        user_agent:
-          type: string
-        attempt_time:
-          type: string
-          format: date-time
-          nullable: true
-        locked_out:
-          type: boolean
-      required:
-      - attempt_time
-      - ip_address
-      - locked_out
-      - user_agent
-      - username
     SarInvoiceReseller:
       type: object
       description: |-
@@ -47983,24 +47895,6 @@ components:
       - note
       - paid_at
       - xml_file
-    SarLoginHistorySection:
-      type: object
-      description: Envelope around the two login-history lists.
-      properties:
-        truncated:
-          type: boolean
-        successful_logins:
-          type: array
-          items:
-            $ref: '#/components/schemas/SarSuccessfulLogin'
-        failed_attempts:
-          type: array
-          items:
-            $ref: '#/components/schemas/SarFailedAttempt'
-      required:
-      - failed_attempts
-      - successful_logins
-      - truncated
     SarMember:
       type: object
       description: |-
@@ -48488,32 +48382,6 @@ components:
       - valid_until
       - waiting_list_position
       - waiting_list_status
-    SarSuccessfulLogin:
-      type: object
-      description: '``axes.models.AccessLog`` — recorded on each successful login.'
-      properties:
-        username:
-          type: string
-          nullable: true
-        ip_address:
-          type: string
-          nullable: true
-        user_agent:
-          type: string
-        attempt_time:
-          type: string
-          format: date-time
-          nullable: true
-        logout_time:
-          type: string
-          format: date-time
-          nullable: true
-      required:
-      - attempt_time
-      - ip_address
-      - logout_time
-      - user_agent
-      - username
     SarUserInvitation:
       type: object
       description: |-
@@ -52057,8 +51925,6 @@ components:
             $ref: '#/components/schemas/SarInvoiceReseller'
         email_log:
           $ref: '#/components/schemas/SarEmailLogSection'
-        login_history:
-          $ref: '#/components/schemas/SarLoginHistorySection'
         deletion_requests:
           type: array
           items:
@@ -52078,7 +51944,6 @@ components:
       - email_log
       - exported_at
       - format_version
-      - login_history
       - member
       - member_loans
       - reseller
@@ -52214,7 +52079,7 @@ components:
           description: |-
             Cancellation deadline = valid_until - N weeks. None when blank.
 
-            Computed server-side so Abos.tsx doesn't compute it per row per render
+            Computed server-side so Subscriptions.tsx doesn't compute it per row per render
             and the "when does this column light up" rule lives in one place.
 
             Skip cases (return None):
@@ -52453,7 +52318,8 @@ components:
       - valid_from
     SubscriptionMemberEmailsResponse:
       type: object
-      description: Distinct member e-mails for a subscription filter (AbosEmails page).
+      description: Distinct member e-mails for a subscription filter (SubscriptionEmails
+        page).
       properties:
         count:
           type: integer
@@ -55486,6 +55352,43 @@ components:
       - from_week
       - to_week
       - year
+    WeeklyPlanCopyResult:
+      type: object
+      description: |-
+        The copied week's grid, and the employees the copy put back: each one
+        absent on a day of the source week, and not absent on it now, returns to
+        the cells they held on that weekday in the latest of the eight weeks before
+        the source that has them there. A cell another employee already holds moves
+        to the next free row of its category; ``not_restored`` names the cells no
+        row was left for.
+      properties:
+        year:
+          type: integer
+        week:
+          type: integer
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklyPlanCategoryGrid'
+        employees:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklyPlanEmployee'
+        restored:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklyPlanRestoredCell'
+        not_restored:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklyPlanNotRestoredCell'
+      required:
+      - categories
+      - employees
+      - not_restored
+      - restored
+      - week
+      - year
     WeeklyPlanEmployee:
       type: object
       description: |-
@@ -55542,6 +55445,19 @@ components:
       - employees
       - week
       - year
+    WeeklyPlanNotRestoredCell:
+      type: object
+      properties:
+        employee_id:
+          type: string
+        day:
+          type: integer
+        category_id:
+          type: string
+      required:
+      - category_id
+      - day
+      - employee_id
     WeeklyPlanReplaceRequest:
       type: object
       description: 'Whole-week replace-all: the full grid state for one ``(year, week)``.'
@@ -55562,6 +55478,22 @@ components:
       - assignments
       - week
       - year
+    WeeklyPlanRestoredCell:
+      type: object
+      properties:
+        employee_id:
+          type: string
+        day:
+          type: integer
+        category_id:
+          type: string
+        row_index:
+          type: integer
+      required:
+      - category_id
+      - day
+      - employee_id
+      - row_index
     WeeklyPlanRow:
       type: object
       properties:

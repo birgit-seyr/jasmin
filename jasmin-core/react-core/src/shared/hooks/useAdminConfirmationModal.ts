@@ -29,7 +29,7 @@ interface UseAdminConfirmationModalOptions<TResp, TBody> {
 
 /**
  * Generic admin-confirmation modal hook — the single home for the Members and
- * Abos confirmation flows (their thin wrappers inject ``confirmFn`` + the i18n
+ * Subscriptions confirmation flows (their thin wrappers inject ``confirmFn`` + the i18n
  * keys and re-export under domain names like ``selectedMemberForConfirmation``).
  *
  * Owns: open / selected / loading state; the confirm mutation (surfacing the

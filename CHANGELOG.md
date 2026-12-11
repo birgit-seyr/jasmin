@@ -69,6 +69,53 @@ refactors, tests and tooling stay in the commit log.
   included. Offers and the order, delivery-note and invoice lines now take an
   article's description whole, up to its 500 characters; a line refused more
   than 200 before.
+- The GDPR data export no longer has a login-history section, which was
+  always empty: sign-ins go to the security log, kept up to a year, not to the
+  database. The default privacy policy now says so and offers a copy of a
+  member's entries on request; a farm with its own privacy policy may want to
+  add the same.
+- A customer's GDPR export and erasure no longer take in mail just because it
+  went to an address on their contact, which the customer can set to anyone's:
+  they take the mail linked to the customer's records, and mail to the login and
+  invoice addresses. Offer emails are now linked to the customer they went to,
+  so they stay in; offer emails sent before this update and to a contact
+  address other than the login's are left out of both, export and erasure,
+  until they expire after 90 days.
+- Uploading a member or cooperative-share list again no longer adds anything a
+  second time. A member row whose names, email addresses and birth date match an
+  existing member's is skipped as already imported, as is a person the file
+  lists twice. A cooperative-share row is skipped when its member already held
+  cooperative shares before the upload, even if the amounts in the file were
+  changed; further shares for that member go in through the cooperative-share
+  list. The preview shows the skipped rows before anything is saved.
+- The share article list's CSV import offers an example list to download
+  beside the empty template: a few common vegetables with unit and share
+  type, to adjust and upload. It carries no organic status and no prices.
+- Copying a week of the weekly staff plan now also puts back the employees
+  an entered absence took out of the source week. Each returns to the cells
+  they held on that weekday in the latest of the eight weeks before it, as
+  long as they are not absent again in the new week. A cell someone else
+  already holds, such as a stand-in, moves to the next free row of its
+  category; nobody is taken out. The message after the copy names who came
+  back, and a warning those for whom no row was left. An employee the source
+  week leaves out without an absence stays out.
+- The signature on a contract, the cooperative-share contract or a
+  subscription contract, can no longer be revoked like a consent: a contract
+  ends by its cancellation. The member's consents and "My data" show no
+  revoke button on it, and a revoke sent anyway is refused.
+- Consent records can no longer be deleted or edited, by the office either;
+  a consent ends by being revoked or by a newer version, and the record
+  stays as evidence.
+- The dialog for publishing a consent document no longer offers the kind
+  "terms", which no sign-up or page asks anyone to accept; documents and
+  consents already stored keep the kind. The members settings no longer show
+  the "Paper signature for cancellation of membership" switch, which had no
+  effect; its stored value is kept.
+- A rejected member's confirmation dialog offers "Re-open application": the
+  rejection and its reason are cleared, and the member waits for confirmation
+  again and is confirmed the normal way. Subscriptions the rejection rejected
+  stay rejected, and the login it deactivated stays inactive until the office
+  re-invites the member. No email goes out until the confirmation.
 
 - Finalizing the share planning now also fixes the extra percentages the
   packing lists add: an article's on the commissioning list for packing, and

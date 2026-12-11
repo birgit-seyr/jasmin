@@ -74,7 +74,8 @@
   },
   "member": {
     "already_confirmed": "Dieses Mitglied ist bereits bestätigt.",
-    "already_rejected": "Dieses Mitglied wurde abgelehnt. Eine neue Einladung lässt es wieder zu.",
+    "already_rejected": "Dieses Mitglied wurde abgelehnt. Vor dem Bestätigen den Antrag wieder öffnen oder eine neue Einladung schicken.",
+    "not_rejected": "Nur der Antrag eines abgelehnten Mitglieds lässt sich wieder öffnen.",
     "link_conflict": "Verknüpfung nicht möglich — dieser User ist bereits einem anderen Mitglied zugeordnet.",
     "user_already_linked": "Dieser User ist bereits mit einem Mitglied verknüpft.",
     "linking_staff_login_needs_admin": "Zu dieser E-Mail-Adresse gibt es ein Mitarbeitenden- oder Kundenkonto. Mit einem Mitglied verknüpfen kann es nur ein Admin, beim Anlegen des Mitglieds.",
@@ -111,7 +112,10 @@
     "rejected_kept": "Ein abgelehnter Antrag bleibt für die Statistik erhalten und kann nicht gelöscht werden.",
     "in_use": "Dieses Mitglied wird noch verwendet (etwa von Abos, Einwilligungen, Genossenschaftsanteilen oder einem Zahlungsprofil) und kann nicht gelöscht werden.",
     "exit_before_transfer": "Das Austrittsdatum liegt vor einer Übertragung von Genossenschaftsanteilen dieses Mitglieds ({{transfer_date}}). Ein Mitglied kann nicht vor seiner eigenen Übertragung austreten: Liegt der Austritt wirklich davor, ist die Übertragung falsch erfasst.",
-    "number_unknown": "Kein Mitglied hat die Mitgliedsnummer {{member_number}}."
+    "number_unknown": "Kein Mitglied hat die Mitgliedsnummer {{member_number}}.",
+    "import": {
+      "already_imported": "Ein Mitglied mit diesen Namen, E-Mail-Adressen und diesem Geburtsdatum gibt es schon – die Zeile wurde übersprungen (schon importiert). Ist es eine andere Person, lege sie in der Mitgliederliste an."
+    }
   },
   "coop_share": {
     "contract_agreement_required": "Bitte stimme dem Zeichnungsvertrag zu, um Genossenschaftsanteile zu zeichnen.",
@@ -120,7 +124,10 @@
     "confirmed_immutable": "Ein bestätigter Geschäftsanteil kann nicht gelöscht werden — stattdessen den Anteil (oder das Mitglied) kündigen.",
     "confirmed_fields_locked": "Bei einem bestätigten Geschäftsanteil können Anzahl, Mitglied, Fälligkeitsdatum und Aufstockung nicht mehr geändert werden — stattdessen den Anteil kündigen und einen neuen erfassen.",
     "not_pending": "Nur ein offener Genossenschaftsanteil (nicht bestätigt, nicht gekündigt) kann bestätigt werden.",
-    "not_from_a_transfer": "Dieser Anteil stammt nicht aus einer Übertragung."
+    "not_from_a_transfer": "Dieser Anteil stammt nicht aus einer Übertragung.",
+    "import": {
+      "already_imported": "Mitglied {{member_number}} hatte schon Genossenschaftsanteile – die Zeile wurde übersprungen (schon importiert). Weitere Anteile in der Liste der Genossenschaftsanteile erfassen."
+    }
   },
   "coop_share_transfer": {
     "same_member": "Genossenschaftsanteile können nicht an dasselbe Mitglied übertragen werden.",
@@ -521,6 +528,7 @@
   },
   "consent": {
     "already_revoked": "Diese Einwilligung wurde bereits widerrufen.",
+    "not_revocable": "Ein Vertrag lässt sich nicht widerrufen. Er endet mit seiner Kündigung.",
     "revoke_reason_reserved": "Dieser Grund ist für Einwilligungen reserviert, die durch eine neue Unterschrift ersetzt wurden. Bitte gib einen anderen Grund an.",
     "document_in_use": "Dieses Einwilligungsdokument wird bereits verwendet und kann nicht gelöscht werden — stattdessen eine neue Version veröffentlichen.",
     "document_not_found": "Einwilligungsdokument nicht gefunden.",

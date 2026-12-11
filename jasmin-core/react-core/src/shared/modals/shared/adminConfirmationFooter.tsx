@@ -11,13 +11,13 @@ interface AdminConfirmationFooterArgs {
   confirmLabel: string;
   cancelLabel: string;
   loading: boolean;
-  /** Optional reject action (Members / Abos; CoopShares omits it). */
+  /** Optional reject action (Members / Subscriptions; CoopShares omits it). */
   onReject?: () => void;
   rejectLabel?: string;
 }
 
 /**
- * Footer for the admin-confirmation modals (Members / Abos / CoopShares).
+ * Footer for the admin-confirmation modals (Members / Subscriptions / CoopShares).
  * Terminal rows get a single Close; otherwise Cancel + optional Reject +
  * Confirm. The per-modal shell content/width and the (separately shared) status
  * banner / audit / tag stay in each modal.

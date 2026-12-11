@@ -1,5 +1,5 @@
 """The year/month query-param filter on ChargeScheduleViewSet (powers the
-ChargesAbos page).
+ChargesSubscriptions page).
 
 ``ChargeScheduleViewSet.get_queryset`` (apps/payments/viewsets.py) applies it
 through ``due_date__year`` / ``due_date__month`` lookups; ``month`` requires

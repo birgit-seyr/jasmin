@@ -39,6 +39,8 @@
   "confirm_member": "Mitglied freigeben",
   "confirm_member_intro": "„Mitglied freigeben“ vergibt Mitgliedsnummer und Eintrittsdatum (nicht bei Probemitgliedern), bestätigt die offenen Einlagen und schickt eine Aufnahme-E-Mail; ein wartender Zugang zum Mitgliederportal wird aktiv. Liegt die Zahl der Anteile eines Vollmitglieds außerhalb von Mindest- und Höchstzahl, wird die Freigabe abgelehnt. Der Haken beim Zeichnungsvertrag dient nur der Dokumentation.",
   "reject_member": "Antrag ablehnen",
+  "reopen_application": "Antrag wieder öffnen",
+  "application_reopened": "Antrag wieder geöffnet. Das Mitglied wartet auf Bestätigung; abgelehnte Abos und das Login bleiben, wie sie sind.",
   "reject_modal_title": "Mitgliedsantrag ablehnen",
   "reject_warning_title": "Dies versendet eine Ablehnungs-E-Mail an die antragstellende Person.",
   "reject_warning_body": "Die antragstellende Person erhält eine E-Mail mit dem unten genannten Grund im Wortlaut. Die Ablehnung wird sofort gespeichert und kann über diese Oberfläche nicht rückgängig gemacht werden. Offene Abo-Anträge werden mit abgelehnt und ihre Wartelistenplätze frei; ein Zugang zum Mitgliederportal wird deaktiviert.",

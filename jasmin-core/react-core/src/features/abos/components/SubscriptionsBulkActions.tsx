@@ -1,5 +1,5 @@
 /**
- * Bulk-action row for the Abos page: renew the selected subscriptions with the
+ * Bulk-action row for the Subscriptions page: renew the selected subscriptions with the
  * same per-subscription logic as the daily auto-renewal sweep — each eligible
  * row gets an UNCONFIRMED renewal draft the office then reviews + confirms.
  * Ineligible rows (trial / cancelled / already renewed / open-ended) are skipped
@@ -21,7 +21,7 @@ import { useDateFormat } from "@hooks/index";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import { ToolTipIcon } from "@shared/ui";
-import "./AbosBulkActions.css";
+import "./SubscriptionsBulkActions.css";
 
 type Outcome = { id: string; label: string; reason: string };
 
@@ -32,7 +32,7 @@ const nextYearSunday = (): Dayjs => {
   return dayOfWeek === 0 ? base : base.add(7 - dayOfWeek, "day");
 };
 
-export default function AbosBulkActions({
+export default function SubscriptionsBulkActions({
   selectedRowKeys,
   onClearSelection,
   onInvalidate,

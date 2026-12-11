@@ -1,7 +1,7 @@
 /**
  * ``ConsentDocumentModal`` offers every consent kind the backend knows —
- * the subscription contract included — except ``coop_cancellation``, which
- * nothing asks anyone to consent to yet.
+ * the subscription contract included — except ``terms`` and
+ * ``coop_cancellation``, which no flow asks anyone to consent to.
  */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -35,7 +35,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 import ConsentDocumentModal from "../ConsentDocumentModal";
 
 describe("ConsentDocumentModal", () => {
-  it("offers the subscription contract but not the membership cancellation", async () => {
+  it("offers the contracts but neither the terms nor the membership cancellation", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <ConsentDocumentModal
@@ -55,5 +55,6 @@ describe("ConsentDocumentModal", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("consent.kind.coop_contract")).toBeInTheDocument();
     expect(screen.queryByText("consent.kind.coop_cancellation")).toBeNull();
+    expect(screen.queryByText("consent.kind.terms")).toBeNull();
   });
 });

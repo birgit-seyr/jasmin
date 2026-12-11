@@ -1,23 +1,26 @@
 import type { FC } from "react";
-import { Modal, Checkbox, Typography, Descriptions, Tag } from "antd";
+import { Button, Modal, Checkbox, Typography, Descriptions, Tag } from "antd";
 import { usePaperReceivedToggle } from "@hooks/usePaperReceivedToggle";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getCommissioningMembersListQueryKey,
   useCommissioningMembersPartialUpdate,
+  useCommissioningMembersReopenCreate,
 } from "@shared/api/generated/commissioning/commissioning";
-import type {
-  AdminConfirmationRequest,
-} from "@shared/api/generated/models";
+import type { AdminConfirmationRequest } from "@shared/api/generated/models";
 import {
   adminConfirmationAuditItems,
   getAdminConfirmationStatus,
   ModalStatusBanner,
   adminConfirmationFooter,
 } from "@shared/modals/shared";
+import ModalCloseFooter from "@shared/modals/ModalCloseFooter";
 import { useDateFormat, useTenant, useTimeFormat } from "@hooks/index";
+import { UndoIcon } from "@shared/icons";
 import { StatusTag } from "@shared/ui";
+import { notify } from "@shared/utils";
+import { getErrorMessage } from "@shared/utils/apiError";
 import { OnboardingConfirmationDateField } from "@features/members/components/OnboardingConfirmationDateField";
 import { useOnboardingConfirmationDate } from "@features/members/hooks/useOnboardingConfirmationDate";
 import type { MemberRecord } from "@features/members/pages/types";
@@ -37,12 +40,23 @@ interface AdminConfirmationModalMembersProps {
    * a pending member.
    */
   onReject: () => void;
+  /** Receives the member whose rejected application the office re-opened,
+   *  pending again, so the modal can show it ready to confirm. */
+  onReopened: (member: MemberRecord) => void;
   loading?: boolean;
 }
 
 export const AdminConfirmationModalMembers: FC<
   AdminConfirmationModalMembersProps
-> = ({ isOpen, onClose, member, onConfirm, onReject, loading = false }) => {
+> = ({
+  isOpen,
+  onClose,
+  member,
+  onConfirm,
+  onReject,
+  onReopened,
+  loading = false,
+}) => {
   const { t } = useTranslation();
   const { formatDateTime } = useTimeFormat();
   const { formatDateWithFallback } = useDateFormat();
@@ -67,6 +81,28 @@ export const AdminConfirmationModalMembers: FC<
       void queryClient.invalidateQueries({
         queryKey: getCommissioningMembersListQueryKey(),
       }),
+  });
+
+  const reopenMutation = useCommissioningMembersReopenCreate({
+    mutation: {
+      meta: { silent: true },
+      onSuccess: (reopened) => {
+        notify.success(t("members.application_reopened"));
+        void queryClient.invalidateQueries({
+          queryKey: getCommissioningMembersListQueryKey(),
+        });
+        if (member) {
+          onReopened({
+            ...member,
+            admin_rejected_at: reopened.admin_rejected_at,
+            admin_rejection_reason: reopened.admin_rejection_reason,
+            // Re-opening clears who rejected the application.
+            admin_confirmed_by_name: undefined,
+          });
+        }
+      },
+      onError: (err) => notify.error(getErrorMessage(err)),
+    },
   });
 
   // A departed member can be confirmed in onboarding mode, on a day up to
@@ -98,16 +134,34 @@ export const AdminConfirmationModalMembers: FC<
       }
       open={isOpen}
       onCancel={onClose}
-      footer={adminConfirmationFooter({
-        isTerminal,
-        onClose,
-        onConfirm: onConfirm ? () => onConfirm(confirmationBody()) : undefined,
-        confirmLabel: t("members.confirm_member"),
-        cancelLabel: t("common.cancel"),
-        loading,
-        onReject,
-        rejectLabel: t("members.reject_member"),
-      })}
+      footer={
+        isRejected
+          ? [
+              <ModalCloseFooter key="close" onClose={onClose} />,
+              <Button
+                key="reopen"
+                icon={<UndoIcon />}
+                loading={reopenMutation.isPending}
+                onClick={() =>
+                  reopenMutation.mutate({ id: String(member.id) })
+                }
+              >
+                {t("members.reopen_application")}
+              </Button>,
+            ]
+          : adminConfirmationFooter({
+              isTerminal,
+              onClose,
+              onConfirm: onConfirm
+                ? () => onConfirm(confirmationBody())
+                : undefined,
+              confirmLabel: t("members.confirm_member"),
+              cancelLabel: t("common.cancel"),
+              loading,
+              onReject,
+              rejectLabel: t("members.reject_member"),
+            })
+      }
       width={600}
       destroyOnHidden
     >

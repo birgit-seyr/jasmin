@@ -49,6 +49,7 @@ import type {
   WeeklyPlanCategory,
   WeeklyPlanCategoryRequest,
   WeeklyPlanCopyRequest,
+  WeeklyPlanCopyResult,
   WeeklyPlanGrid,
   WeeklyPlanReplaceRequest
 } from '.././models';
@@ -1367,7 +1368,7 @@ export const staffWeeklyPlanCopyCreate = (
 ) => {
       
       
-      return axiosService<WeeklyPlanGrid>(
+      return axiosService<WeeklyPlanCopyResult>(
       {url: `/api/staff/weekly_plan/copy/`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: weeklyPlanCopyRequest, signal

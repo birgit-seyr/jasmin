@@ -11,6 +11,7 @@ from apps.authz.permissions import IsOffice, IsStaff, RolePermissionsMixin
 from ..query_params import validate_query_params
 from ..schemas import catalogue_param
 from ..serializers import (
+    WeeklyPlanCopyResultSerializer,
     WeeklyPlanCopySerializer,
     WeeklyPlanGridSerializer,
     WeeklyPlanReplaceSerializer,
@@ -60,18 +61,21 @@ class WeeklyPlanViewSet(RolePermissionsMixin, viewsets.ViewSet):
 
     @extend_schema(
         request=WeeklyPlanCopySerializer,
-        responses=WeeklyPlanGridSerializer,
+        responses=WeeklyPlanCopyResultSerializer,
     )
     @action(detail=False, methods=["post"], url_path="copy")
     def copy(self, request: Request) -> Response:
         serializer = WeeklyPlanCopySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        copy_week(
+        restoration = copy_week(
             data["year"],
             data["from_week"],
             data["to_week"],
             from_year=data.get("from_year", data["year"]),
         )
         grid = build_week_grid(data["year"], data["to_week"])
-        return Response(WeeklyPlanGridSerializer(grid).data, status=status.HTTP_200_OK)
+        return Response(
+            WeeklyPlanCopyResultSerializer({**grid, **restoration}).data,
+            status=status.HTTP_200_OK,
+        )

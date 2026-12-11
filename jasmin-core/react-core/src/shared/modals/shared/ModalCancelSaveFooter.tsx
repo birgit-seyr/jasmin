@@ -29,7 +29,7 @@ interface ModalCancelSaveFooterProps {
 
 /**
  * The canonical "Cancel + primary action" footer used by ~5 modals in
- * the codebase (RejectMember, RejectAbo, ResellerInvoiceSettings,
+ * the codebase (RejectMember, RejectSubscription, ResellerInvoiceSettings,
  * SendOffers, VirtualComponent). Encapsulates the conventions:
  *
  *   * Left button = secondary (default styling), labelled

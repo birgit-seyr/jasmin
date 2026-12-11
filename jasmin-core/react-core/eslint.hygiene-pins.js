@@ -16,7 +16,7 @@
 
 // Cyclomatic complexity per function; worst function in each file.
 export const complexityPins = {
-  "src/features/abos/modals/AdminConfirmationModalAbos.tsx": 27,
+  "src/features/abos/modals/AdminConfirmationModalSubscriptions.tsx": 27,
   "src/features/abos/modals/NewSubscriptionModal.tsx": 91,
   "src/features/auth/pages/LoginPage.tsx": 32,
   "src/features/commissioning/components/OrderInfoPanel.tsx": 32,
@@ -25,7 +25,7 @@ export const complexityPins = {
   "src/features/commissioning/pdfs/forResellers/InvoicePDF.tsx": 27,
   "src/features/commissioning/pdfs/zugferd.ts": 32,
   "src/features/configuration/pages/ConfigurationGeneral.tsx": 30,
-  "src/features/members/modals/AdminConfirmationModalMembers.tsx": 28,
+  "src/features/members/modals/AdminConfirmationModalMembers.tsx": 29,
   "src/features/members/modals/CoopSharesModal.tsx": 33,
   "src/features/members/modals/DeliveryStationMemberModal.tsx": 42,
   "src/features/members/pages/Members.tsx": 43,
@@ -41,9 +41,9 @@ export const complexityPins = {
 
 // Longest function per file, blank lines and comments excluded.
 export const functionLengthPins = {
-  "src/features/abos/hooks/columns/useAbosColumns.tsx": 574,
+  "src/features/abos/hooks/columns/useSubscriptionListColumns.tsx": 574,
   "src/features/abos/modals/NewSubscriptionModal.tsx": 890,
-  "src/features/abos/pages/WaitingListAbos.tsx": 454,
+  "src/features/abos/pages/WaitingListSubscriptions.tsx": 454,
   "src/features/commissioning/hooks/useOrdersData.ts": 609,
   "src/features/commissioning/modals/DeliveryStationDetailModal.tsx": 406,
   "src/features/commissioning/modals/ShareTypeVariationModal.tsx": 429,
@@ -55,7 +55,7 @@ export const functionLengthPins = {
   "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 484,
   "src/features/commissioning/pages/PurchaseList.tsx": 463,
   "src/features/members/modals/CoopSharesModal.tsx": 439,
-  "src/features/members/pages/Members.tsx": 748,
+  "src/features/members/pages/Members.tsx": 749,
   "src/shared/tables/BasicEditableTable/EditableTable.tsx": 696,
   "src/shared/tables/BasicEditableTable/FormInput.tsx": 413,
   "src/shared/tables/BasicEditableTable/useEditableTable.ts": 476,

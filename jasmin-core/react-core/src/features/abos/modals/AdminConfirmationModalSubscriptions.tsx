@@ -24,14 +24,14 @@ import {
 } from "@shared/modals/shared";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
 
-interface AdminConfirmationModalAbosProps {
+interface AdminConfirmationModalSubscriptionsProps {
   isOpen: boolean;
   onClose: () => void;
   subscription: SubscriptionRecord | null;
   onConfirm?: () => void;
   /**
    * Optional handler that closes this modal and opens the
-   * RejectAboModal for the same subscription. When provided, a
+   * RejectSubscriptionModal for the same subscription. When provided, a
    * destructive "Reject" button appears between Cancel and Confirm
    * for pending rows.
    */
@@ -39,8 +39,8 @@ interface AdminConfirmationModalAbosProps {
   loading?: boolean;
 }
 
-export const AdminConfirmationModalAbos: FC<
-  AdminConfirmationModalAbosProps
+export const AdminConfirmationModalSubscriptions: FC<
+  AdminConfirmationModalSubscriptionsProps
 > = ({ isOpen, onClose, subscription, onConfirm, onReject, loading = false }) => {
   const { t } = useTranslation();
   const { dateFormat, formatDate, formatDateWithFallback } = useDateFormat();

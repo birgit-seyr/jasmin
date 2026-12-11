@@ -1,6 +1,7 @@
 """The weekly plan around absences: the grid names each employee's days of
 absence, a new shift on one is refused, one planned before the absence stays,
-and a copied week leaves those days out."""
+a copied week leaves those days out, and brings back the employees the source
+week's absences took out."""
 
 from __future__ import annotations
 
@@ -152,3 +153,184 @@ def test_a_copied_week_leaves_out_the_days_of_absence(api_client, field, anna):
     assert list(WeeklyPlan.objects.filter(week=WEEK).values_list("day", flat=True)) == [
         1
     ]
+
+
+class TestCopyRestoresReturningEmployees:
+    """An employee absent on a day of the source week gets back, in the copy,
+    the cells they held on that weekday in the latest of the eight weeks before
+    it."""
+
+    SOURCE = WEEK - 1
+
+    def _copy(self, client, from_year=YEAR, from_week=SOURCE, to_week=WEEK):
+        response = client.post(
+            reverse("weekly_plan-copy"),
+            {
+                "year": YEAR,
+                "from_year": from_year,
+                "from_week": from_week,
+                "to_week": to_week,
+            },
+            format="json",
+        )
+        assert response.status_code == status.HTTP_200_OK, response.content
+        return response.data
+
+    @staticmethod
+    def _cells(week=WEEK):
+        return set(
+            WeeklyPlan.objects.filter(year=YEAR, week=week).values_list(
+                "employee__short_name_for_weekly_plan", "day", "row_index"
+            )
+        )
+
+    def test_an_absent_employee_returns_to_their_usual_cell(
+        self, api_client, field, anna
+    ):
+        _plan(anna, field, 1, week=self.SOURCE - 2, row_index=2)
+        _absent(anna, 1, week=self.SOURCE)
+
+        body = self._copy(api_client)
+
+        assert self._cells() == {("Anna", 1, 2)}
+        assert body["restored"] == [
+            {"employee_id": anna.pk, "day": 1, "category_id": field.pk, "row_index": 2}
+        ]
+        assert body["not_restored"] == []
+
+    def test_the_latest_week_before_the_source_names_the_cell(
+        self, api_client, field, anna
+    ):
+        _plan(anna, field, 1, week=self.SOURCE - 1, row_index=1)
+        _plan(anna, field, 1, week=self.SOURCE - 3, row_index=2)
+        _absent(anna, 1, week=self.SOURCE)
+
+        self._copy(api_client)
+
+        assert self._cells() == {("Anna", 1, 1)}
+
+    def test_only_the_days_of_absence_come_back(self, api_client, field, anna):
+        for day in (1, 2):
+            _plan(anna, field, day, week=self.SOURCE - 1)
+        _plan(anna, field, 2, week=self.SOURCE)
+        _absent(anna, 1, week=self.SOURCE)
+
+        self._copy(api_client)
+
+        assert self._cells() == {("Anna", 1, 0), ("Anna", 2, 0)}
+
+    def test_an_employee_the_source_week_just_leaves_out_stays_out(
+        self, api_client, field, anna
+    ):
+        _plan(anna, field, 1, week=self.SOURCE - 1)
+        ben = Employee.objects.create(short_name_for_weekly_plan="Ben")
+        _plan(ben, field, 1, week=self.SOURCE)
+
+        body = self._copy(api_client)
+
+        assert self._cells() == {("Ben", 1, 0)}
+        assert body["restored"] == []
+
+    def test_an_employee_absent_in_the_target_week_too_stays_out(
+        self, api_client, field, anna
+    ):
+        _plan(anna, field, 1, week=self.SOURCE - 1)
+        _absent(anna, 1, week=self.SOURCE)
+        _absent(anna, 1, week=WEEK)
+
+        self._copy(api_client)
+
+        assert self._cells() == set()
+
+    def test_a_cell_more_than_eight_weeks_back_is_not_looked_at(
+        self, api_client, field, anna
+    ):
+        _plan(anna, field, 1, week=self.SOURCE - 9)
+        _absent(anna, 1, week=self.SOURCE)
+
+        self._copy(api_client)
+
+        assert self._cells() == set()
+
+    def test_the_eighth_week_back_still_counts(self, api_client, field, anna):
+        _plan(anna, field, 1, week=self.SOURCE - 8)
+        _absent(anna, 1, week=self.SOURCE)
+
+        self._copy(api_client)
+
+        assert self._cells() == {("Anna", 1, 0)}
+
+    def test_the_look_back_crosses_into_the_year_before(self, api_client, field, anna):
+        # 2030 has 52 ISO weeks.
+        WeeklyPlan.objects.create(
+            year=YEAR - 1,
+            week=52,
+            day=1,
+            weekly_plan_category=field,
+            employee=anna,
+            row_index=1,
+        )
+        _absent(anna, 1, week=1)
+
+        self._copy(api_client, from_week=1, to_week=2)
+
+        assert self._cells(week=2) == {("Anna", 1, 1)}
+
+    def test_a_stand_in_keeps_the_cell_and_the_employee_takes_a_free_row(
+        self, api_client, field, anna
+    ):
+        ben = Employee.objects.create(short_name_for_weekly_plan="Ben")
+        _plan(anna, field, 1, week=self.SOURCE - 1, row_index=0)
+        _plan(ben, field, 1, week=self.SOURCE, row_index=0)
+        _absent(anna, 1, week=self.SOURCE)
+
+        body = self._copy(api_client)
+
+        assert self._cells() == {("Ben", 1, 0), ("Anna", 1, 1)}
+        assert body["restored"][0]["row_index"] == 1
+
+    def test_each_returning_employee_has_their_own_cell_before_anyone_moves(
+        self, api_client, field, anna
+    ):
+        ben = Employee.objects.create(short_name_for_weekly_plan="Ben")
+        carla = Employee.objects.create(short_name_for_weekly_plan="Carla")
+        _plan(anna, field, 1, week=self.SOURCE - 1, row_index=0)
+        _plan(ben, field, 1, week=self.SOURCE - 1, row_index=1)
+        _plan(carla, field, 1, week=self.SOURCE, row_index=0)
+        _absent(anna, 1, week=self.SOURCE)
+        _absent(ben, 1, week=self.SOURCE)
+
+        self._copy(api_client)
+
+        assert self._cells() == {("Carla", 1, 0), ("Ben", 1, 1), ("Anna", 1, 2)}
+
+    def test_a_full_category_reports_the_cell_instead(self, api_client, anna):
+        small = WeeklyPlanCategory.objects.create(name="Small", max_lines=1)
+        ben = Employee.objects.create(short_name_for_weekly_plan="Ben")
+        _plan(anna, small, 1, week=self.SOURCE - 1)
+        _plan(ben, small, 1, week=self.SOURCE)
+        _absent(anna, 1, week=self.SOURCE)
+
+        body = self._copy(api_client)
+
+        assert self._cells() == {("Ben", 1, 0)}
+        assert body["restored"] == []
+        assert body["not_restored"] == [
+            {"employee_id": anna.pk, "day": 1, "category_id": small.pk}
+        ]
+
+    def test_an_inactive_employee_or_category_brings_nobody_back(
+        self, api_client, field, anna
+    ):
+        closed = WeeklyPlanCategory.objects.create(
+            name="Closed", max_lines=3, is_active=False
+        )
+        ben = Employee.objects.create(short_name_for_weekly_plan="Ben", is_active=False)
+        _plan(anna, closed, 1, week=self.SOURCE - 1)
+        _plan(ben, field, 1, week=self.SOURCE - 1)
+        _absent(anna, 1, week=self.SOURCE)
+        _absent(ben, 1, week=self.SOURCE)
+
+        self._copy(api_client)
+
+        assert self._cells() == set()

@@ -2,13 +2,54 @@ import { Button, Select } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 
 import {
   getStaffWeeklyPlanGridRetrieveQueryKey,
   useStaffWeeklyPlanCopyCreate,
 } from "@shared/api/generated/staff/staff";
+import type {
+  WeeklyPlanCopyResult,
+  WeeklyPlanNotRestoredCell,
+} from "@shared/api/generated/models";
 import { notify, previousIsoWeek, weeksInIsoYear } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
+
+/**
+ * "Anna (MO, DI), Ben (FR)": the employees of ``cells`` with their weekdays,
+ * each day followed by its category where ``withCategory`` asks for it.
+ */
+function describeCells(
+  cells: WeeklyPlanNotRestoredCell[],
+  copied: WeeklyPlanCopyResult,
+  t: TFunction,
+  withCategory = false,
+): string {
+  const nameOf = new Map(
+    copied.employees.map((employee) => [
+      employee.id,
+      employee.short_name_for_weekly_plan,
+    ]),
+  );
+  const categoryOf = new Map(
+    copied.categories.map((category) => [category.id, category.name]),
+  );
+  const daysPerEmployee = new Map<string, string[]>();
+  for (const cell of cells) {
+    const day = t(`commissioning.weekdays.${cell.day}`);
+    const days = daysPerEmployee.get(cell.employee_id) ?? [];
+    days.push(
+      withCategory ? `${day} ${categoryOf.get(cell.category_id) ?? ""}` : day,
+    );
+    daysPerEmployee.set(cell.employee_id, days);
+  }
+  return [...daysPerEmployee]
+    .map(
+      ([employeeId, days]) =>
+        `${nameOf.get(employeeId) ?? ""} (${[...new Set(days)].join(", ")})`,
+    )
+    .join(", ");
+}
 
 interface WeeklyPlanCopyToolsProps {
   year: number;
@@ -22,6 +63,9 @@ interface WeeklyPlanCopyToolsProps {
  * is the week before by default, in week 1 the last week of the year before;
  * any week of this year or the one before can be picked instead. Render it
  * with a key per week, so a pick never carries over to another week.
+ *
+ * The copy also puts back the employees an absence took out of the source
+ * week; the toast names them, and a warning names those no row was left for.
  */
 export default function WeeklyPlanCopyTools({
   year,
@@ -60,8 +104,21 @@ export default function WeeklyPlanCopyTools({
     useStaffWeeklyPlanCopyCreate({
       mutation: {
         meta: { silent: true },
-        onSuccess: () => {
-          notify.success(t("staff.weekly_plan_copied_success"));
+        onSuccess: (copied) => {
+          notify.success(
+            copied.restored.length > 0
+              ? t("staff.weekly_plan_copied_with_restored", {
+                  employees: describeCells(copied.restored, copied, t),
+                })
+              : t("staff.weekly_plan_copied_success"),
+          );
+          if (copied.not_restored.length > 0) {
+            notify.warning(
+              t("staff.weekly_plan_copy_not_restored", {
+                employees: describeCells(copied.not_restored, copied, t, true),
+              }),
+            );
+          }
           queryClient.invalidateQueries({
             queryKey: getStaffWeeklyPlanGridRetrieveQueryKey({ year, week }),
           });

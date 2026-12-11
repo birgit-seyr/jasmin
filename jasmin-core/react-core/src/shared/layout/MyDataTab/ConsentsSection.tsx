@@ -132,14 +132,16 @@ export default function ConsentsSection() {
                     {t("gdpr.consent_given_at")}:{" "}
                     {formatDateWithFallback(c.consented_at)}
                   </Text>
-                  <Button
-                    danger
-                    size="small"
-                    icon={<CancelIcon />}
-                    onClick={() => setRevokeTargetId(c.id)}
-                  >
-                    {t("consent.revoke")}
-                  </Button>
+                  {c.can_be_revoked && (
+                    <Button
+                      danger
+                      size="small"
+                      icon={<CancelIcon />}
+                      onClick={() => setRevokeTargetId(c.id)}
+                    >
+                      {t("consent.revoke")}
+                    </Button>
+                  )}
                 </Flex>
               )}
             </Descriptions.Item>

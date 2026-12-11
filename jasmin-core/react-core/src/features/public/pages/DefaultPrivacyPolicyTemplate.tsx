@@ -8,7 +8,7 @@ const { Title, Paragraph, Text } = Typography;
 
 // Last revision of this static policy template. Rendered in the tenant's
 // date format; bump when the template's wording materially changes.
-const LAST_UPDATED = "2026-10-02";
+const LAST_UPDATED = "2026-12-10";
 
 type TenantInfo = Partial<
   Pick<
@@ -134,6 +134,7 @@ export default function DefaultPrivacyPolicyTemplate({ tenant }: Props) {
 
       <Title level={4}>{t("privacy.security_title")}</Title>
       <Paragraph>{t("privacy.security_text")}</Paragraph>
+      <Paragraph>{t("privacy.security_sign_in_log")}</Paragraph>
 
       <Divider />
 

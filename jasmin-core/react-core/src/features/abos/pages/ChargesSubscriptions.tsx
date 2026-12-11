@@ -52,7 +52,7 @@ type DisplayRow =
   | (DisplayRowBase & { type: "charge"; charge: ChargeSchedule })
   | (DisplayRowBase & { type: "subtotal"; charge?: undefined });
 
-export default function ChargesAbos() {
+export default function ChargesSubscriptions() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { formatDate } = useDateFormat();

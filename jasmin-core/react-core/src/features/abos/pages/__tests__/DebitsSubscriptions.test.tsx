@@ -62,9 +62,9 @@ vi.mock(
   }),
 );
 
-import DebitsAbos from "../DebitsAbos";
+import DebitsSubscriptions from "../DebitsSubscriptions";
 
-describe("DebitsAbos", () => {
+describe("DebitsSubscriptions", () => {
   it("reports a failed load once, in its own words", async () => {
     listRuns.mockRejectedValue({ isAxiosError: true, response: { status: 503, data: {} } });
     // The app's toast for a failed query, unless it sets `meta: { silent: true }`.
@@ -80,7 +80,7 @@ describe("DebitsAbos", () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <DebitsAbos />
+        <DebitsSubscriptions />
       </QueryClientProvider>,
     );
 
@@ -112,7 +112,7 @@ describe("DebitsAbos", () => {
 
     const { findAllByRole } = render(
       <QueryClientProvider client={queryClient}>
-        <DebitsAbos />
+        <DebitsSubscriptions />
       </QueryClientProvider>,
     );
 

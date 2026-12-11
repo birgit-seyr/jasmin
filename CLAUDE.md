@@ -148,11 +148,10 @@ the matching section of Part 1.
   `storno` (the invoice-reversal action). Don't extend the pattern to new names.
 - **Frontend identifiers say `Subscription`, not `Abo`.** The
   `src/features/abos/` folder keeps its name, but the names inside it don't
-  carry the German word on: name new ones `Subscription…`, and rename an `Abo…`
-  identifier (`useAbosColumns`, `useRejectAboModal`, …) in a file you change
-  anyway — frontend-internal names aren't frozen. The generated client's names
-  (`commissioningAbos…`, `CommissioningAbosListParams`) follow the `abos` API
-  path and stay.
+  carry the German word on: name new ones `Subscription…`
+  (`useSubscriptionListColumns`, `RejectSubscriptionModal`). The generated
+  client's names (`commissioningAbos…`, `CommissioningAbosListParams`) follow
+  the `abos` API path and stay.
 - **No hard-to-read abbreviations.** Not `dsd` for DeliveryStationDay, not `oc`
   for OrderContent. Longer but readable wins.
 - **Names say what a thing is; no needless constants.** Don't give a trivial
@@ -254,6 +253,16 @@ Every `JasminError` code needs `de` **and** `en` entries in the locale
   unit, a format, what `null` means, a constraint, a counting rule. `year =
   IntegerField(help_text="The year.")` is noise; leave it bare. Facts shared
   by several fields go once into the serializer's docstring.
+- **A malformed path id is a 400; one that parses but names no row is a 404.**
+  A commissioning composite id (`year_week_…` slot ids, a crate line's
+  `{crate_type_id}_{row_pk}`) that doesn't parse raises `CompositeIdInvalid`
+  with its resource's own code — `stock.invalid_composite_id`,
+  `share_content.invalid_composite_id`,
+  `default_share_content.invalid_composite_id`, `crate_line.invalid_id`, or the
+  class default `composite_id.invalid`. A well-formed id that matches no row is
+  a 404 `not_found`. The frontend branches on these codes, so a new composite id
+  follows the same split with a code of its own (and its `de`/`en` entries),
+  and an existing status never moves.
 
 **OpenAPI query params come from the catalogue — never hand-roll
 `OpenApiParameter` in `@extend_schema`.** A query parameter is declared ONCE as

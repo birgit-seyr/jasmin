@@ -23,7 +23,7 @@ interface ExistingSubscriptionImportModalProps {
  *
  * Subscriptions import as unconfirmed DRAFTS — the office confirms them
  * afterwards (the normal flow), which is where deliveries + charges + capacity
- * checks correctly happen. Opened from the bottom of the Abos page.
+ * checks correctly happen. Opened from the bottom of the Subscriptions page.
  */
 export default function ExistingSubscriptionImportModal({
   open,

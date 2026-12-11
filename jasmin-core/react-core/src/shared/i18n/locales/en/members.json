@@ -37,6 +37,8 @@
   "confirm_member": "Approve member",
   "confirm_member_intro": "\"Approve member\" assigns member number and entry date (not for trial members), confirms the pending cooperative shares and sends an approval email; a waiting member-portal login becomes active. If a full member's number of shares lies outside the minimum and maximum, approval is refused. The tick for the subscription contract is for the records only.",
   "reject_member": "Reject application",
+  "reopen_application": "Re-open application",
+  "application_reopened": "Application re-opened. The member awaits confirmation; rejected subscriptions and the login stay as they are.",
   "reject_modal_title": "Reject application",
   "reject_warning_title": "This will send a rejection email to the applicant.",
   "reject_warning_body": "The applicant receives an email with the reason below verbatim. Rejection is recorded immediately and cannot be undone from this screen. Open subscription applications are rejected too and their waiting-list places freed; a member-portal login is deactivated.",

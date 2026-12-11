@@ -8,7 +8,7 @@ import { useTenant } from "./configuration/useTenant";
 
 /**
  * Single source of truth for a subscription's end-of-term rules, shared by
- * the abos table ({@link file://./@features/abos/pages/Abos.tsx}) and the
+ * the abos table ({@link file://./@features/abos/pages/Subscriptions.tsx}) and the
  * NewSubscriptionModal. Reads the tenant flags once and wraps the pure
  * {@link computeTermValidUntil} math so callers never re-derive the settings
  * → ``valid_until`` mapping (or drift out of sync) themselves.

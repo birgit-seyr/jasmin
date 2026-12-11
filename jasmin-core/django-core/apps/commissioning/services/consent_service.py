@@ -24,6 +24,7 @@ from django.utils import timezone
 from ..errors import (
     ConsentAlreadyRevoked,
     ConsentDocumentNotFound,
+    ConsentNotRevocable,
     ConsentRevokeReasonReserved,
     SubscriptionContractAgreementRequired,
 )
@@ -221,6 +222,12 @@ class ConsentService:
         if reason.strip().casefold() == SUPERSEDED_REASON:
             raise ConsentRevokeReasonReserved(
                 "This reason is reserved for consents replaced by a new signature."
+            )
+        if consent.document.kind in ConsentRecord.NOT_REVOCABLE_KINDS:
+            raise ConsentNotRevocable(
+                "A contract is ended by its cancellation, not by withdrawing "
+                "its signature.",
+                details={"kind": consent.document.kind},
             )
         # The member row first, as when a SEPA mandate is signed (which
         # supersedes this member's consents), so the two can't deadlock. Then

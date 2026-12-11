@@ -75,6 +75,39 @@ class TestSessionMaxAge:
         assert rotated[AUTH_TIME_CLAIM] == int(first_refresh.timestamp())
 
 
+class TestAccessTokenClaims:
+    """An access token carries its sign-in's claims from the first one on, as
+    every refreshed one does."""
+
+    @staticmethod
+    def _session_claims(token: str) -> dict:
+        claims = jwt.decode(token, options={"verify_signature": False})
+        return {
+            name: claims.get(name)
+            for name in (
+                "tenant_id",
+                "tenant_name",
+                "user_role",
+                "session_generation",
+                AUTH_TIME_CLAIM,
+                SESSION_ID_CLAIM,
+            )
+        }
+
+    def test_the_sign_in_access_token_matches_a_refreshed_one(self, tenant):
+        user = JasminUserFactory()
+        signed_in = issue_post_two_factor_tokens(user=user, tenant=tenant)
+        refreshed = refresh_access_token(
+            refresh_token=signed_in.refresh,
+            tenant_schema=tenant.schema_name,
+            tenant_name=tenant.name,
+        )
+
+        first = self._session_claims(signed_in.access)
+        assert None not in first.values()
+        assert first == self._session_claims(refreshed["access"])
+
+
 class TestRefreshTokenReplay:
     def test_an_old_token_sent_again_ends_its_sign_in(self, tenant):
         user = JasminUserFactory()

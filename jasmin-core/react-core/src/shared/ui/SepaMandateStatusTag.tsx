@@ -15,7 +15,7 @@ export interface SepaMandateStatusTagProps {
  * Single source of truth for the SEPA-mandate status badge.
  *
  * Both the SEPA-mandates register (rendered from ``BillingProfile`` rows) and
- * the Abos SEPA details modal (rendered from ``mandate_status`` rows) use this,
+ * the Subscriptions SEPA details modal (rendered from ``mandate_status`` rows) use this,
  * so the same underlying state always shows the same tag. States, in priority
  * order:
  *

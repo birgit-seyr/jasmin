@@ -49,7 +49,7 @@ interface ModalStatusBannerProps {
  * Terminal-state banner shown inside admin-confirmation /
  * detail modals. Encapsulates the "this record is done — here's the
  * decision metadata" affordance that AdminConfirmationModalMembers
- * and AdminConfirmationModalAbos render verbatim today.
+ * and AdminConfirmationModalSubscriptions render verbatim today.
  *
  * The Alert colour + icon + default title are picked from ``kind``;
  * ``at`` and ``reason`` render as optional secondary lines when

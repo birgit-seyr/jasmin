@@ -8,7 +8,7 @@
 import type { MemberEmail } from './memberEmail';
 
 /**
- * Distinct member e-mails for a subscription filter (AbosEmails page).
+ * Distinct member e-mails for a subscription filter (SubscriptionEmails page).
  */
 export interface SubscriptionMemberEmailsResponse {
   count: number;

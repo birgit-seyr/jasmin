@@ -109,6 +109,15 @@ describe("DefaultPrivacyPolicyTemplate", () => {
     expect(screen.getByText("privacy.third_parties_captcha")).toBeInTheDocument();
   });
 
+  it("says how sign-ins are logged, next to the security measures", () => {
+    render(<DefaultPrivacyPolicyTemplate tenant={tenant} />);
+
+    const securityText = screen.getByText("privacy.security_text");
+    expect(securityText.nextElementSibling).toHaveTextContent(
+      "privacy.security_sign_in_log",
+    );
+  });
+
   it("lists every data-subject right the template promises", () => {
     render(<DefaultPrivacyPolicyTemplate tenant={tenant} />);
 

@@ -18,7 +18,7 @@ interface CopyableEmailListProps {
 /**
  * A copyable e-mail distribution list: the recipient count, a read-only
  * ``;``-joined block of addresses, and a one-click copy button. Fed by the
- * ``subscription_member_emails`` endpoint on the AbosEmails page.
+ * ``subscription_member_emails`` endpoint on the SubscriptionEmails page.
  */
 export default function CopyableEmailList({
   recipients,

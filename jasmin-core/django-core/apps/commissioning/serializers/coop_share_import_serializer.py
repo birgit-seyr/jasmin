@@ -8,6 +8,10 @@ confirms it afterwards, mirroring the interactive create flow. ``save()`` runs
 ``CoopShareService.assert_within_min_max``) is enforced per row; a row that would
 push the member outside the window comes back as a per-row error.
 
+A member who held cooperative shares before the upload began gets none from it
+(``CoopSharesAlreadyImported``), so a re-uploaded file — edited or not — never
+adds a member's equity twice.
+
 NOTE: ``Share`` and ``CoopShare`` are fundamentally different models — this is
 coop_share (equity), never Share (a delivery-share).
 """
@@ -16,6 +20,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from ..errors import CoopSharesAlreadyImported
 from ..models import CoopShare
 from .import_natural_keys import resolve_member_by_number
 
@@ -64,8 +69,25 @@ class CoopShareImportSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
-        attrs["_member"] = resolve_member_by_number(attrs["member_number"])
+        held_before = self._members_holding_shares_before_upload()
+        member = resolve_member_by_number(attrs["member_number"])
+        if member.pk in held_before:
+            raise CoopSharesAlreadyImported(member_number=attrs["member_number"])
+        attrs["_member"] = member
         return attrs
+
+    def _members_holding_shares_before_upload(self) -> set[str]:
+        """The members who held a coop share when the upload began.
+
+        Read at the upload's first row, before any of its rows is saved, and
+        kept in the ``upload_state`` every row of the upload shares, so the
+        rows of one file can give a member several shares."""
+        upload_state = self.context.get("upload_state", {})
+        held = upload_state.get("members_with_coop_shares")
+        if held is None:
+            held = set(CoopShare.objects.values_list("member_id", flat=True).distinct())
+            upload_state["members_with_coop_shares"] = held
+        return held
 
     def create(self, validated_data) -> CoopShare:
         # Unconfirmed — the office confirms through the normal flow (which keeps

@@ -1,9 +1,11 @@
-"""Which email-log rows and login records the GDPR export and the erasure
-treat as the subject's, and which recipients the export names.
+"""Which email-log rows the GDPR export and the erasure treat as the subject's,
+which login records the erasure deletes, and which recipients the export names.
 
-Only the login's address is out of the subject's hands. Every other address on
-their records — ``Member.email``, a customer contact's addresses — counts only
-while no other record holds it. These tests point such an address at the
+Only the login's address is out of the subject's hands. Every other address the
+office sets on their records — ``Member.email``, a reseller's invoice address —
+counts only while no other record holds it, and a customer contact's addresses,
+which the customer types in, find no mail by address at all. These tests point
+such an address at the
 office mailbox and at other people's addresses, and check that neither the
 export nor an approved erasure reaches anyone else's records, while the
 subject's own mail stays in: mail to their login, to an address only they
@@ -107,14 +109,6 @@ def _downloaded_export(user) -> str:
     return response.content.decode().lower()
 
 
-def _exported_logins(user) -> set[str]:
-    history = GDPRService.get_subject_access_bundle(user)["login_history"]
-    return {
-        row["username"].lower()
-        for row in [*history["successful_logins"], *history["failed_attempts"]]
-    }
-
-
 def _erase(user) -> None:
     """Request, confirm and approve ``user``'s erasure."""
     admin = JasminUserFactory(roles=["admin"], email=_address("admin"))
@@ -138,12 +132,9 @@ class TestMemberExport:
         cancelled = MemberFactory(email=_address("berta"))
         _mail(office, "Self-cancellation: Berta", **_linked_to("member", cancelled))
         _mail(office, "Renewal failures: 3")
-        _login(office)
-        _failed_login(office)
         _mail(user.email, "Welcome, Anna")
 
         assert _exported_mail(user) == {"Welcome, Anna"}
-        assert office not in _exported_logins(user)
 
     def test_another_members_address_exports_none_of_their_mail(self, tenant):
         other_user, other_member = _member_with_login("berta")
@@ -151,11 +142,8 @@ class TestMemberExport:
         _mail(other_user.email, "Welcome, Berta", **_linked_to("member", other_member))
         _mail(other_user.email, "Password reset", **_linked_to("user", other_user))
         _mail(other_user.email, "Unlinked mail to Berta")
-        _login(other_user.email)
-        _failed_login(other_user.email)
 
         assert _exported_mail(user) == set()
-        assert _exported_logins(user) == set()
 
     def test_an_address_held_with_other_casing_and_spaces_counts_as_held(self, tenant):
         shared = _address("household")
@@ -164,10 +152,8 @@ class TestMemberExport:
         Member.objects.filter(pk=other.pk).update(email=f"  {shared.upper()} ")
         user, _ = _member_with_login("anna", member_email=shared)
         _mail(shared, "Mail to the household")
-        _login(shared)
 
         assert _exported_mail(user) == set()
-        assert _exported_logins(user) == set()
 
     def test_the_members_own_mail_is_exported(self, tenant):
         office = _address("office")
@@ -191,8 +177,6 @@ class TestMemberExport:
             related_object_id="deleted0001",
         )
         _mail(own_address, "About Berta", **_linked_to("member", someone_else))
-        _login(user.email)
-        _failed_login(own_address.upper())
 
         assert _exported_mail(user) == {
             "To the login",
@@ -201,7 +185,6 @@ class TestMemberExport:
             "A spot is free",
             "Linked to a record that is gone",
         }
-        assert _exported_logins(user) == {user.email, own_address}
 
 
 @pytest.mark.django_db
@@ -218,10 +201,8 @@ class TestCustomerExport:
         )
         _mail(other_user.email, "Welcome, Berta", **_linked_to("member", other_member))
         _mail(other_user.email, "Unlinked mail to Berta")
-        _login(other_user.email)
 
         assert _exported_mail(customer) == set()
-        assert other_user.email not in _exported_logins(customer)
 
     def test_the_accounting_mailbox_as_order_email_exports_none_of_its_mail(
         self, tenant
@@ -240,21 +221,41 @@ class TestCustomerExport:
 
         assert _exported_mail(customer) == set()
 
+    def test_an_address_no_record_holds_typed_into_the_contact_exports_none_of_its_mail(
+        self, tenant
+    ):
+        someone = _address("someone")
+        customer = JasminUserFactory(roles=["customer"], email=_address("shop"))
+        ResellerFactory(
+            linked_user=customer,
+            contact__email=customer.email,
+            contact__email_3=someone,
+        )
+        _mail(someone, "Your registration code", related_object_type="registration")
+        _mail(
+            someone,
+            "Welcome, deleted member",
+            related_object_type="member",
+            related_object_id="deleted0001",
+        )
+
+        assert _exported_mail(customer) == set()
+
     def test_the_customers_own_mail_is_exported(self, tenant):
         accounting = _address("accounting")
         _set_accounting_address(tenant, accounting)
         customer = JasminUserFactory(roles=["customer"], email=_address("shop"))
-        orders = _address("shop-orders")
+        offers = _address("shop-offers")
         billing = _address("shop-billing")
         reseller = ResellerFactory(
             linked_user=customer,
-            contact__email=customer.email,
-            contact__order_email=orders,
+            contact__email=offers,
             invoice_email=billing,
         )
         invoice = InvoiceResellerFactory(reseller=reseller)
-        _mail(customer.email, "Offer for week 12")
-        _mail(orders, "Order confirmation")
+        _mail(customer.email, "To the login")
+        _mail(offers, "Offer for week 12", **_linked_to("reseller", reseller))
+        _mail(billing, "To the invoice address")
         _mail(billing, "Invoice 1", **_linked_to("invoice", invoice))
         _mail(accounting, "Invoice 1 for accounting", **_linked_to("invoice", invoice))
         _mail(billing, "Reminder", **_linked_to("reseller", reseller))
@@ -262,12 +263,14 @@ class TestCustomerExport:
         entries = _exported_entries(ErasureSubject.of_user(customer))
 
         assert set(entries) == {
+            "To the login",
             "Offer for week 12",
-            "Order confirmation",
+            "To the invoice address",
             "Invoice 1",
             "Invoice 1 for accounting",
             "Reminder",
         }
+        assert entries["Offer for week 12"]["recipient"] == offers
         assert entries["Invoice 1"]["recipient"] == billing
         assert entries["Invoice 1 for accounting"]["recipient"] is None
         assert (
@@ -473,6 +476,30 @@ class TestErasure:
         assert their_mail.recipient == other_user.email
         assert their_mail.subject == "Welcome, Berta"
         assert AccessFailureLog.objects.filter(pk=their_failure.pk).exists()
+
+    def test_erasing_a_customer_leaves_the_mail_to_an_address_they_typed_in(
+        self, tenant
+    ):
+        someone = _address("someone")
+        customer = JasminUserFactory(roles=["customer"], email=_address("shop"))
+        reseller = ResellerFactory(
+            linked_user=customer,
+            contact__email=customer.email,
+            contact__order_email=someone,
+        )
+        their_mail = _mail(
+            someone, "Your registration code", related_object_type="registration"
+        )
+        own_offer = _mail(
+            someone, "Offer for week 12", **_linked_to("reseller", reseller)
+        )
+
+        _erase(customer)
+
+        their_mail.refresh_from_db()
+        assert their_mail.recipient == someone
+        own_offer.refresh_from_db()
+        assert own_offer.recipient == SCRUBBED_RECIPIENT
 
     def test_the_preview_counts_the_rows_the_erasure_scrubs(self, tenant):
         office = _address("office")

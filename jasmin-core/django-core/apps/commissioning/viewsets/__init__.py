@@ -21,6 +21,7 @@ from .consents_viewsets import (
     ConsentDocumentViewSet,
     ConsentRecordViewSet,
 )
+from .coop_share_viewsets import CoopShareViewSet
 from .crates_viewsets import (
     CrateContentInvoiceResellerViewSet,
     CrateDeliveryNoteContentViewSet,
@@ -59,11 +60,7 @@ from .markets_viewsets import (
     ScaleTaxCodeViewSet,
 )
 from .member_loans_viewsets import MemberLoanViewSet
-from .members_viewsets import (
-    CoopShareViewSet,
-    MemberViewSet,
-    SubscriptionViewSet,
-)
+from .members_viewsets import MemberViewSet, SubscriptionViewSet
 from .offers_viewsets import OfferViewSet
 from .organic_certificates_viewsets import OrganicCertificateViewSet
 from .resellers_viewsets import (

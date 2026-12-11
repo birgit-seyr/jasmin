@@ -23,7 +23,7 @@ const overCapacityCode = (error: unknown): string | null => {
 };
 
 /**
- * The Abos grid's EditableTable api functions.
+ * The Subscriptions grid's EditableTable api functions.
  *
  * A sold-out variation / full station-day 409s a normal save. Don't dead-end
  * the office — redo the save as a waiting-list entry (same as the member
@@ -37,7 +37,7 @@ const overCapacityCode = (error: unknown): string | null => {
  * the capacity error shows instead of the row silently becoming a waiting-list
  * entry.
  */
-export function useAbosApiFunctions({
+export function useSubscriptionListApiFunctions({
   invalidateData,
   allowsWaitingList,
   onboardingMode,

@@ -79,3 +79,28 @@ class WeeklyPlanGridSerializer(serializers.Serializer):
     week = serializers.IntegerField()
     categories = WeeklyPlanCategoryGridSerializer(many=True)
     employees = WeeklyPlanEmployeeSerializer(many=True)
+
+
+class WeeklyPlanRestoredCellSerializer(serializers.Serializer):
+    employee_id = serializers.CharField()
+    day = serializers.IntegerField()
+    category_id = serializers.CharField()
+    row_index = serializers.IntegerField()
+
+
+class WeeklyPlanNotRestoredCellSerializer(serializers.Serializer):
+    employee_id = serializers.CharField()
+    day = serializers.IntegerField()
+    category_id = serializers.CharField()
+
+
+class WeeklyPlanCopyResultSerializer(WeeklyPlanGridSerializer):
+    """The copied week's grid, and the employees the copy put back: each one
+    absent on a day of the source week, and not absent on it now, returns to
+    the cells they held on that weekday in the latest of the eight weeks before
+    the source that has them there. A cell another employee already holds moves
+    to the next free row of its category; ``not_restored`` names the cells no
+    row was left for."""
+
+    restored = WeeklyPlanRestoredCellSerializer(many=True)
+    not_restored = WeeklyPlanNotRestoredCellSerializer(many=True)

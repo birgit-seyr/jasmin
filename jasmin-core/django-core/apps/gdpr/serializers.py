@@ -267,6 +267,12 @@ class SarConsentRecordSerializer(serializers.Serializer):
     user_agent = serializers.CharField(allow_blank=True)
     revoked_at = serializers.DateTimeField(allow_null=True)
     revoked_reason = serializers.CharField(allow_blank=True)
+    can_be_revoked = serializers.BooleanField(
+        help_text=(
+            "False once revoked, and always for a contract's signature, which "
+            "ends by cancelling the contract."
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -492,44 +498,6 @@ class SarEmailLogSectionSerializer(serializers.Serializer):
 
 
 # ---------------------------------------------------------------------------
-# Login history (axes)
-# ---------------------------------------------------------------------------
-
-
-class _SarAccessRecordBaseSerializer(serializers.Serializer):
-    """Fields shared between AccessLog (successful) and
-    AccessFailureLog (failed) records — both inherit from axes's
-    ``AccessBase``."""
-
-    username = serializers.CharField(allow_null=True)
-    ip_address = serializers.IPAddressField(allow_null=True)
-    user_agent = serializers.CharField(allow_blank=True)
-    attempt_time = serializers.DateTimeField(allow_null=True)
-
-
-class SarSuccessfulLoginSerializer(_SarAccessRecordBaseSerializer):
-    """``axes.models.AccessLog`` — recorded on each successful login."""
-
-    logout_time = serializers.DateTimeField(allow_null=True)
-
-
-class SarFailedAttemptSerializer(_SarAccessRecordBaseSerializer):
-    """``axes.models.AccessFailureLog`` — recorded on each failed
-    login attempt. ``locked_out`` flags whether the attempt
-    triggered an axes lockout."""
-
-    locked_out = serializers.BooleanField()
-
-
-class SarLoginHistorySectionSerializer(serializers.Serializer):
-    """Envelope around the two login-history lists."""
-
-    truncated = serializers.BooleanField()
-    successful_logins = SarSuccessfulLoginSerializer(many=True)
-    failed_attempts = SarFailedAttemptSerializer(many=True)
-
-
-# ---------------------------------------------------------------------------
 # Deletion requests
 # ---------------------------------------------------------------------------
 
@@ -613,7 +581,6 @@ class SubjectAccessBundleSerializer(serializers.Serializer):
     reseller_invoices = SarInvoiceResellerSerializer(many=True)
 
     email_log = SarEmailLogSectionSerializer()
-    login_history = SarLoginHistorySectionSerializer()
     deletion_requests = SarDeletionRequestSummarySerializer(many=True)
     user_invitations = SarUserInvitationSerializer(many=True)
 

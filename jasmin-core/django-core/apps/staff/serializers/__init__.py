@@ -12,6 +12,7 @@ from .basics import (
 )
 from .saturday_shifts import SaturdayShiftSetSerializer, SaturdayShiftYearSerializer
 from .weekly_plan import (
+    WeeklyPlanCopyResultSerializer,
     WeeklyPlanCopySerializer,
     WeeklyPlanGridSerializer,
     WeeklyPlanReplaceSerializer,
@@ -28,6 +29,7 @@ __all__ = [
     "SaturdayShiftSetSerializer",
     "SaturdayShiftYearSerializer",
     "WeeklyPlanCategorySerializer",
+    "WeeklyPlanCopyResultSerializer",
     "WeeklyPlanCopySerializer",
     "WeeklyPlanGridSerializer",
     "WeeklyPlanReplaceSerializer",

@@ -13,7 +13,7 @@ export interface ValidationResult {
 /**
  * ``cancelled_effective_at`` must fall inside
  * ``[valid_from, valid_until]`` (inclusive) when present. Used by the
- * Abos table's ``customSave`` to reject malformed input before the
+ * Subscriptions table's ``customSave`` to reject malformed input before the
  * round-trip — the backend enforces the same constraint server-side.
  *
  * Pure function for testability: no ``useTranslation`` /

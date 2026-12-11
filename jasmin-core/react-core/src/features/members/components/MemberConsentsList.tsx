@@ -44,7 +44,8 @@ interface MemberConsentsListProps {
 
 /**
  * Lists every ConsentRecord for the member, with a revoke action on
- * each still-active row.
+ * each row the server says can be revoked: an active one that isn't a
+ * contract's signature.
  *
  * The server narrows the list to ``memberId`` (``?member=``); a member
  * viewer is scoped to their own consents there whatever the parameter
@@ -127,7 +128,7 @@ const MemberConsentsList = ({ memberId }: MemberConsentsListProps) => {
                   >
                     {t("consent.download")}
                   </Button>,
-                  ...(active
+                  ...(record.can_be_revoked
                     ? [
                         <Button
                           key="revoke"

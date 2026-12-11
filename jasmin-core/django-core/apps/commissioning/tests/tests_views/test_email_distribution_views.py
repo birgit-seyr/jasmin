@@ -1,5 +1,5 @@
 """Tests for the subscription-based e-mail distribution endpoint
-(``subscription_member_emails`` — powers the AbosEmails page)."""
+(``subscription_member_emails`` — powers the SubscriptionEmails page)."""
 
 from __future__ import annotations
 

@@ -41,6 +41,7 @@
   "delete_invoices": "Nur möglich für nicht finalisierte Rechnungen.",
   "finalize_invoices": "Finalisieren ist endgültig: Die Rechnung bekommt ihre feste Nummer, die Lieferscheine dahinter werden mitfinalisiert, ein Fehler lässt sich nur per Storno beheben. Sobald das PDF erzeugt ist, geht sie an die Rechnungs-E-Mail des Wiederverkäufers, wenn dort „Rechnung per E-Mail“ an ist, und an die Buchhaltungs-E-Mail (Konfiguration → E-Mail), wenn eine eingetragen ist.",
   "explainer_csv_template": "Die Vorlage hat drei Kopfzeilen: Spaltennamen, Feldnamen für den Import und die Art des Werts. Diese Zeilen bleiben stehen, die Daten kommen ab Zeile 4. Getrennt wird immer mit Komma, auch wenn unter Konfiguration ein anderes CSV-Format eingestellt ist.",
+  "explainer_csv_example": "Eine fertige Liste gängiger Artikel als Ausgangspunkt, im Format der Vorlage. Am besten vor dem Hochladen anpassen: Was nicht angebaut wird, streichen, Fehlendes ergänzen. Hochgeladen wird nur neu angelegt – eine schon hochgeladene Liste lässt sich durch erneutes Hochladen nicht ändern, Änderungen danach in der Tabelle machen. Bio-Status und Preise enthält die Liste nicht.",
   "name_for_member_pages": "Erscheint für die Mitglieder im Kisteninhalt als Info, von wem der Zukauf stammt. Wird nur angezeigt, wenn das in den Einstellungen so angelegt ist.",
   "backup_for_share_content": "Grün = Backup-Daten sind vorhanden.",
   "crates_used_in_invoice": "Leergut retour bitte mit minus Menge eingeben.",

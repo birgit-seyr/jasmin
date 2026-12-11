@@ -2,8 +2,10 @@ import { Alert, Button, Card, Modal, Space, Typography } from "antd";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useRoles } from "@shared/auth";
+import { DownloadIcon } from "@shared/icons";
 import CsvColumnsTable from "@shared/ui/CsvColumnsTable";
 import DownloadCsvTemplateButton from "@shared/ui/DownloadCsvTemplateButton";
+import ToolTipIcon from "@shared/ui/ToolTipIcon";
 import { isTemplateColumn } from "@shared/utils/csvTemplateColumns";
 
 const { Paragraph, Text } = Typography;
@@ -34,6 +36,8 @@ export interface CsvImportModalProps {
   help?: Record<string, string>;
   /** Field values the backend sets on every row, over the file's own cells. */
   fixedValues?: Record<string, unknown>;
+  /** A filled-in file in the template's format, offered beside the template. */
+  example?: { href: string; filename: string };
 }
 
 /**
@@ -53,6 +57,7 @@ export function CsvImportModal({
   notice,
   help,
   fixedValues,
+  example,
 }: CsvImportModalProps) {
   const { t } = useTranslation();
   const entity = entityLabel ?? t(`csv_upload.model.${modelName}`);
@@ -88,6 +93,19 @@ export function CsvImportModal({
           )}
 
           <div className="mt-12">
+            {example ? (
+              <div className="mb-1em">
+                <Button
+                  className="csv-template-button"
+                  icon={<DownloadIcon />}
+                  href={example.href}
+                  download={example.filename}
+                >
+                  {t("download.csv_example")}
+                </Button>
+                <ToolTipIcon title={t("tooltip.explainer_csv_example")} />
+              </div>
+            ) : null}
             <DownloadCsvTemplateButton
               columns={columns}
               filename={filename}

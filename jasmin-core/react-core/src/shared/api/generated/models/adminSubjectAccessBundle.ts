@@ -19,7 +19,6 @@ import type { SarChargeSchedule } from './sarChargeSchedule';
 import type { SarOrder } from './sarOrder';
 import type { SarInvoiceReseller } from './sarInvoiceReseller';
 import type { SarEmailLogSection } from './sarEmailLogSection';
-import type { SarLoginHistorySection } from './sarLoginHistorySection';
 import type { SarDeletionRequestSummary } from './sarDeletionRequestSummary';
 import type { SarUserInvitation } from './sarUserInvitation';
 
@@ -49,7 +48,6 @@ export interface AdminSubjectAccessBundle {
   reseller_orders: SarOrder[];
   reseller_invoices: SarInvoiceReseller[];
   email_log: SarEmailLogSection;
-  login_history: SarLoginHistorySection;
   deletion_requests: SarDeletionRequestSummary[];
   user_invitations: SarUserInvitation[];
 }

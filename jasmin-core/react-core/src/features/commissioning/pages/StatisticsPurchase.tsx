@@ -13,7 +13,7 @@ const { Text } = Typography;
 
 /**
  * Office overview of purchase ("Zukauf") spending: total money bought-in per
- * ISO week over a date range, as a bar per week. Mirrors DashboardAbos — a
+ * ISO week over a date range, as a bar per week. Mirrors DashboardSubscriptions — a
  * fiscal-year RangePicker + a dark-green Card holding the chart. The figures
  * are the same per-week purchase totals shown on the harvest-share-planning
  * page, aggregated server-side (``purchase_cost_by_week``).

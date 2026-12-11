@@ -14,7 +14,7 @@ const keepTableRows = () => {};
  *   * CREATE → no invalidate. The API response carries the saved
  *     row; ``EditableTable`` inserts it at the top (where the "+ Add
  *     row" placeholder sat) and pins it there across refetches. For
- *     large list pages (Members, Abos, ListShareArticles, ...) a
+ *     large list pages (Members, Subscriptions, ListShareArticles, ...) a
  *     per-save full refetch is expensive — and unnecessary, because
  *     the local-state update already shows the office what they just
  *     created.

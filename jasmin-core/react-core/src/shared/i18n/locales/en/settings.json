@@ -103,9 +103,7 @@
       "title": "Paper signature"
     },
     "requires_paper_signature_for_membership": "Paper signature for membership",
-    "requires_paper_signature_for_membership_desc": "Does the cooperative-share contract have to be signed on paper? Then switch it on: at sign-up and when taking up more shares, members are asked to print the contract and mail it in signed. When confirming a member, the office can check off that it arrived; the confirmation doesn't depend on it. Only applies when a cooperative-share contract has been published.",
-    "requires_paper_signature_for_cancellation_of_membership": "Paper signature for cancellation of membership",
-    "requires_paper_signature_for_cancellation_of_membership_desc": "Does leaving the cooperative have to be signed on paper? This switch has no effect yet: even when it's on, the app asks for no signature when a member leaves, and there's nothing to check off."
+    "requires_paper_signature_for_membership_desc": "Does the cooperative-share contract have to be signed on paper? Then switch it on: at sign-up and when taking up more shares, members are asked to print the contract and mail it in signed. When confirming a member, the office can check off that it arrived; the confirmation doesn't depend on it. Only applies when a cooperative-share contract has been published."
   },
   "payments": {
     "strategy": {

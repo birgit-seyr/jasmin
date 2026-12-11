@@ -10,7 +10,7 @@ import {
 } from "@shared/api/generated/commissioning/commissioning";
 import type { Subscription } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
-import { AdminConfirmationModalAbos } from "@features/abos/modals/AdminConfirmationModalAbos";
+import { AdminConfirmationModalSubscriptions } from "@features/abos/modals/AdminConfirmationModalSubscriptions";
 import { CapacityOverview } from "@features/abos/components/CapacityOverview";
 import { OfferSpotModal } from "@features/abos/modals/OfferSpotModal";
 import { WaitingListOfferButton } from "@features/abos/components/WaitingListOfferButton";
@@ -43,7 +43,7 @@ import {
   useTableRowSelection,
   useTenant,
 } from "@hooks/index";
-import { useAdminConfirmationModalAbos } from "@features/abos/hooks/modals/useAdminConfirmationModalAbos";
+import { useAdminConfirmationModalSubscriptions } from "@features/abos/hooks/modals/useAdminConfirmationModalSubscriptions";
 import { useWaitingListEntries } from "@features/abos/hooks/useWaitingListEntries";
 import { useSharedSubscriptionColumns } from "@features/abos/hooks/columns/useSharedSubscriptionColumns";
 import { notify, toApiDate } from "@shared/utils";
@@ -57,7 +57,7 @@ function offerDeclinedOrExpired(record: SubscriptionRecord): boolean {
   );
 }
 
-export default function WaitingListAbos() {
+export default function WaitingListSubscriptions() {
   const { t } = useTranslation();
   const { isOffice } = useRoles();
   const { getSetting } = useTenant();
@@ -93,7 +93,7 @@ export default function WaitingListAbos() {
   const { shareTypes } = useShareTypes(shareParamsWithFuture);
   // Wide fixed capacity window so both the variations and the station-days
   // carry ``capacity_by_week`` for the range-selectable capacity overview —
-  // the SAME window the Abos table + new-subscription modal use.
+  // the SAME window the Subscriptions table + new-subscription modal use.
   const capacityWindow = useMemo(() => capacityWindowParams(), []);
   // ``active_at_date_or_future`` (not ``active_at_date``): a station-day that
   // only STARTS next week is still relevant to capacity planning, so include
@@ -230,7 +230,7 @@ export default function WaitingListAbos() {
     loading: adminModalLoading,
     handleCloseAdminConfirmationModal,
     confirmSubscription,
-  } = useAdminConfirmationModalAbos();
+  } = useAdminConfirmationModalSubscriptions();
 
   const { data, isLoading, invalidateData } = useWaitingListEntries();
   const { onSaveSuccess, onDeleteSuccess } =
@@ -564,7 +564,7 @@ export default function WaitingListAbos() {
         {t("explainers.waiting_list")}
       </ExplainerText>
 
-      <AdminConfirmationModalAbos
+      <AdminConfirmationModalSubscriptions
         isOpen={isAdminConfirmationModalOpen}
         onClose={handleCloseAdminConfirmationModal}
         subscription={selectedSubscriptionForConfirmation}

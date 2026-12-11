@@ -14,7 +14,7 @@ interface UseRejectModalOptions<TResp> {
 }
 
 /**
- * Generic reject-modal hook — the single home for the Members and Abos reject
+ * Generic reject-modal hook — the single home for the Members and Subscriptions reject
  * flows (their thin wrappers inject ``rejectFn`` + the i18n keys and re-export
  * the generic surface under domain names like ``selectedMemberForRejection`` /
  * ``rejectMember``).

@@ -2887,6 +2887,10 @@ ever sees their own consents. Office staff bypass the scope.
 ``create`` always records the consent against the *caller's*
 Member (no spoofing); office staff can pass an explicit
 ``member`` to record on someone else's behalf.
+
+The records are an append-only proof of consent: nobody edits or deletes
+one through the API, the office included. A consent ends by ``revoke``,
+which keeps the row, or by a new signature superseding it.
  */
 export const commissioningConsentsList = (
     params?: CommissioningConsentsListParams,
@@ -2983,6 +2987,10 @@ ever sees their own consents. Office staff bypass the scope.
 ``create`` always records the consent against the *caller's*
 Member (no spoofing); office staff can pass an explicit
 ``member`` to record on someone else's behalf.
+
+The records are an append-only proof of consent: nobody edits or deletes
+one through the API, the office included. A consent ends by ``revoke``,
+which keeps the row, or by a new signature superseding it.
  */
 export const commissioningConsentsCreate = (
     consentRecordCreateRequest: ConsentRecordCreateRequest,
@@ -3050,6 +3058,10 @@ ever sees their own consents. Office staff bypass the scope.
 ``create`` always records the consent against the *caller's*
 Member (no spoofing); office staff can pass an explicit
 ``member`` to record on someone else's behalf.
+
+The records are an append-only proof of consent: nobody edits or deletes
+one through the API, the office included. A consent ends by ``revoke``,
+which keeps the row, or by a new signature superseding it.
  */
 export const commissioningConsentsRetrieve = (
     id: string,
@@ -3138,192 +3150,6 @@ export function useCommissioningConsentsRetrieve<TData = Awaited<ReturnType<type
 
 
 /**
- * Per-member consent event log.
-
-``list`` and ``retrieve`` are scoped — a member-role user only
-ever sees their own consents. Office staff bypass the scope.
-``create`` always records the consent against the *caller's*
-Member (no spoofing); office staff can pass an explicit
-``member`` to record on someone else's behalf.
- */
-export const commissioningConsentsUpdate = (
-    id: string,
- ) => {
-      
-      
-      return axiosService<ConsentRecord>(
-      {url: `/api/commissioning/consents/${id}/`, method: 'PUT'
-    },
-      );
-    }
-  
-
-
-export const getCommissioningConsentsUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningConsentsUpdate>>, TError,{id: string}, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningConsentsUpdate>>, TError,{id: string}, TContext> => {
-
-const mutationKey = ['commissioningConsentsUpdate'];
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningConsentsUpdate>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
-
-          return  commissioningConsentsUpdate(id,)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningConsentsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningConsentsUpdate>>>
-    
-    export type CommissioningConsentsUpdateMutationError = ErrorResponse
-
-    export const useCommissioningConsentsUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningConsentsUpdate>>, TError,{id: string}, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningConsentsUpdate>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
-
-      const mutationOptions = getCommissioningConsentsUpdateMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
- * Per-member consent event log.
-
-``list`` and ``retrieve`` are scoped — a member-role user only
-ever sees their own consents. Office staff bypass the scope.
-``create`` always records the consent against the *caller's*
-Member (no spoofing); office staff can pass an explicit
-``member`` to record on someone else's behalf.
- */
-export const commissioningConsentsPartialUpdate = (
-    id: string,
- ) => {
-      
-      
-      return axiosService<ConsentRecord>(
-      {url: `/api/commissioning/consents/${id}/`, method: 'PATCH'
-    },
-      );
-    }
-  
-
-
-export const getCommissioningConsentsPartialUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningConsentsPartialUpdate>>, TError,{id: string}, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningConsentsPartialUpdate>>, TError,{id: string}, TContext> => {
-
-const mutationKey = ['commissioningConsentsPartialUpdate'];
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningConsentsPartialUpdate>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
-
-          return  commissioningConsentsPartialUpdate(id,)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningConsentsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningConsentsPartialUpdate>>>
-    
-    export type CommissioningConsentsPartialUpdateMutationError = ErrorResponse
-
-    export const useCommissioningConsentsPartialUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningConsentsPartialUpdate>>, TError,{id: string}, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningConsentsPartialUpdate>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
-
-      const mutationOptions = getCommissioningConsentsPartialUpdateMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
- * Office only. Consent records are an append-only legal / GDPR audit trail — members withdraw consent via the soft ``revoke`` action (which stamps ``revoked_at`` and preserves the row), never by hard-deleting it. Letting the data subject erase the record would defeat the GenG/DSGVO proof-of-consent obligation.
- */
-export const commissioningConsentsDestroy = (
-    id: string,
- ) => {
-      
-      
-      return axiosService<void>(
-      {url: `/api/commissioning/consents/${id}/`, method: 'DELETE'
-    },
-      );
-    }
-  
-
-
-export const getCommissioningConsentsDestroyMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningConsentsDestroy>>, TError,{id: string}, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningConsentsDestroy>>, TError,{id: string}, TContext> => {
-
-const mutationKey = ['commissioningConsentsDestroy'];
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningConsentsDestroy>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
-
-          return  commissioningConsentsDestroy(id,)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningConsentsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningConsentsDestroy>>>
-    
-    export type CommissioningConsentsDestroyMutationError = ErrorResponse
-
-    export const useCommissioningConsentsDestroy = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningConsentsDestroy>>, TError,{id: string}, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningConsentsDestroy>>,
-        TError,
-        {id: string},
-        TContext
-      > => {
-
-      const mutationOptions = getCommissioningConsentsDestroyMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
  * Withdraw a previously-given consent (DSGVO Art. 7(3)).
  */
 export const commissioningConsentsRevokeCreate = (
@@ -17020,6 +16846,65 @@ const {mutation: mutationOptions} = options ?
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Re-open a rejected member's application: the rejection and its reason are cleared, so the member is pending again and is confirmed the normal way. The subscriptions the rejection rejected and the login it deactivated stay as they are. No email is sent.
+ */
+export const commissioningMembersReopenCreate = (
+    id: string,
+ signal?: AbortSignal
+) => {
+      
+      
+      return axiosService<Member>(
+      {url: `/api/commissioning/members/${id}/reopen/`, method: 'POST', signal
+    },
+      );
+    }
+  
+
+
+export const getCommissioningMembersReopenCreateMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersReopenCreate>>, TError,{id: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersReopenCreate>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['commissioningMembersReopenCreate'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningMembersReopenCreate>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  commissioningMembersReopenCreate(id,)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommissioningMembersReopenCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersReopenCreate>>>
+    
+    export type CommissioningMembersReopenCreateMutationError = ErrorResponse
+
+    export const useCommissioningMembersReopenCreate = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersReopenCreate>>, TError,{id: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commissioningMembersReopenCreate>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getCommissioningMembersReopenCreateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Send (or re-send) a JasminUser invitation email to this member. Creates a JasminUser in pending_invitation status linked to the member if one does not already exist. Refused while the tenant's onboarding mode is on, because no member emails are sent then: no user or invitation is created and no quota is used.
  */
 export const commissioningMembersSendInvitationCreate = (
@@ -30170,7 +30055,7 @@ const {mutation: mutationOptions} = options ?
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Distinct e-mail addresses of members holding a confirmed, non-waiting-list subscription that matches the filter — a copyable e-mail distribution list for the AbosEmails page.
+ * Distinct e-mail addresses of members holding a confirmed, non-waiting-list subscription that matches the filter — a copyable e-mail distribution list for the SubscriptionEmails page.
 
 Base filter: ``admin_confirmed=True``, ``on_waiting_list=False``, active in the window, and — where the window has a start — not cancelled effective before that start. Each bound of the active window applies on its own: ``date_from`` alone means 'still running on or after that date', ``date_to`` alone 'already started by that date', both together the overlap with ``[date_from, date_to]``, and neither collapses the window to today. Sending ``date_from`` after ``date_to`` is refused (400) rather than served as a backwards window. ``delivery_station_day`` and ``share_type`` narrow it further; combine freely. Each member's primary and secondary addresses (``email`` / ``email_2`` / ``email_3``) are all included; blanks, non-address junk, and duplicates are dropped.
  * @summary Member e-mails for a subscription filter (distribution list)

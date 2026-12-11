@@ -199,7 +199,7 @@ export default function SepaMandates() {
         dataIndex: "is_sepa_ready",
         key: "is_sepa_ready",
         align: "center",
-        // Shared badge — same states/colours as the Abos SEPA details modal.
+        // Shared badge — same states/colours as the Subscriptions SEPA details modal.
         render: (_value, record) => (
           <SepaMandateStatusTag
             paymentMethod={record.payment_method}

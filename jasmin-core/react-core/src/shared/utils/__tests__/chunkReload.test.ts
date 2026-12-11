@@ -8,11 +8,11 @@ import { isDynamicImportError, reloadOnceForChunkError } from "../chunkReload";
 describe("isDynamicImportError", () => {
   it("detects a failed dynamic import across browser phrasings", () => {
     for (const msg of [
-      "Failed to fetch dynamically imported module: https://x/Abos-abc.js", // Chrome
-      "error loading dynamically imported module: https://x/Abos.js", // Firefox
+      "Failed to fetch dynamically imported module: https://x/Subscriptions-abc.js", // Chrome
+      "error loading dynamically imported module: https://x/Subscriptions.js", // Firefox
       "Importing a module script failed.", // Safari
       "504 (Outdated Optimize Dep)", // Vite dev re-optimization
-      "Unable to preload CSS for /assets/Abos.css",
+      "Unable to preload CSS for /assets/Subscriptions.css",
     ]) {
       expect(isDynamicImportError(new Error(msg))).toBe(true);
     }

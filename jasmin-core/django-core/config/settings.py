@@ -841,7 +841,7 @@ REST_FRAMEWORK = {
         # for them — slow the iteration regardless. Keyed by IP.
         "gdpr_confirm_deletion": "10/minute",
         # SAR (Art. 15 bundle) is DB-expensive — joins across member,
-        # coop_shares, subscriptions, invoices, email_log, login_history.
+        # coop_shares, subscriptions, invoices, email_log.
         # Keyed PER AUTHENTICATED USER, so a caller can only ever fetch their
         # OWN bundle — one user pulling their own data isn't a meaningful DoS.
         # NOTE: the "My data" profile tab fetches this bundle on every open (for

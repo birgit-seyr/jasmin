@@ -31,7 +31,7 @@ import {
 const { RangePicker } = DatePicker;
 const { Text } = Typography;
 
-export default function DashboardAbos() {
+export default function DashboardSubscriptions() {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const { dateFormat, formatDateForAPI } = useDateFormat();

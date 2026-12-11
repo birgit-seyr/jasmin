@@ -28,5 +28,6 @@
   "delivery_details_station": "Pickup list (PDF)",
   "all_pdf_for_this_day": "Pickup lists of the day (PDF)",
   "all_pdf_for_this_week": "Pickup lists of the week (PDF)",
-  "csv_template": "Template (CSV)"
+  "csv_template": "Template (CSV)",
+  "csv_example": "Example list (CSV)"
 }

@@ -1,10 +1,10 @@
 /**
  * THE single fullness computation for delivery-station-days, shared by every
- * capacity display (NewSubscriptionModal tag/flag, Abos row greying,
- * WaitingListAbos). All consumers must fetch ``capacity_by_week`` with the
+ * capacity display (NewSubscriptionModal tag/flag, Subscriptions row greying,
+ * WaitingListSubscriptions). All consumers must fetch ``capacity_by_week`` with the
  * SAME wide window (``CAPACITY_WINDOW_PARAMS``) so week keys are always
  * present for any realistic term — a narrower, differently-anchored fetch
- * makes the modal and the Abos table disagree.
+ * makes the modal and the Subscriptions table disagree.
  *
  * Semantics: a station-day is FULL for a term when ANY term week has
  * ``free <= 0``. Weeks missing from the window read as available — the
@@ -31,7 +31,7 @@ export interface StationDayTermCapacity {
   /** Tightest week's free slots across the term (null when unknown). */
   minFree: number | null;
   /** Busiest week's occupancy across the term (the binding constraint —
-   * Abos renders it as "peak/total"). */
+   * Subscriptions renders it as "peak/total"). */
   peakOccupied: number;
   /** Week key ("<iso-year>-<iso-week>") of the busiest week, null when no
    * term week carried data. */

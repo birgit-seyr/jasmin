@@ -39,10 +39,18 @@ class MemberAlreadyConfirmed(ConflictError):
 
 
 class MemberAlreadyRejected(ConflictError):
-    """Confirm called on a member the office rejected. Re-admitting one takes a
-    fresh invitation from the office, whose acceptance lifts the rejection."""
+    """Confirm called on a member the office rejected. The office re-opens the
+    application first, or sends a fresh invitation, whose acceptance lifts the
+    rejection."""
 
     code = "member.already_rejected"
+
+
+class MemberNotRejected(ConflictError):
+    """Re-open called on a member who isn't rejected: there is no decided
+    application to re-open."""
+
+    code = "member.not_rejected"
 
 
 class MemberHasActiveSubscriptions(BadRequestError):
@@ -237,6 +245,39 @@ class MemberNumberNotAllowedForTrial(BadRequestError):
     code = "member.number_not_allowed_for_trial"
 
 
+class MemberAlreadyImported(ConflictError):
+    """A member CSV import row names a member that exists already: every
+    identifying field and the birth date equal an existing member's — the
+    file, or this row, was imported before, or the file lists the person
+    twice."""
+
+    code = "member.import.already_imported"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "A member with these names, email addresses and birth date already "
+            "exists; skipped (already imported)."
+        )
+
+
+class CoopSharesAlreadyImported(ConflictError):
+    """A coop share CSV import row is for a member who held cooperative shares
+    before the upload began. An upload can't tell whether a row of an edited,
+    re-uploaded file is new equity or a changed copy of what it imported
+    before, so it adds none to a member who has some; the office adds further
+    shares in the coop-share list."""
+
+    code = "coop_share.import.already_imported"
+
+    def __init__(self, *, member_number: int) -> None:
+        super().__init__(
+            f"Member {member_number} already holds cooperative shares; skipped "
+            "(already imported).",
+            field="member_number",
+            details={"member_number": member_number},
+        )
+
+
 class LockedAfterAdminConfirmation(BadRequestError):
     """Caller tried to edit a field that becomes legally fixed once
     the Member is admin-confirmed (Mitglied der Genossenschaft per
@@ -418,6 +459,13 @@ class ConsentAlreadyRevoked(ConflictError):
     """Caller tried to revoke a ConsentRecord that was already revoked."""
 
     code = "consent.already_revoked"
+
+
+class ConsentNotRevocable(ConflictError):
+    """A contract's signature is not a consent that can be withdrawn: the
+    contract is cancelled, not revoked, so withdrawing it would end nothing."""
+
+    code = "consent.not_revocable"
 
 
 class ConsentRevokeReasonReserved(BadRequestError):

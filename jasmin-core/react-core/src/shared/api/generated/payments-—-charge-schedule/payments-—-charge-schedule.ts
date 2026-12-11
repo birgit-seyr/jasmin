@@ -230,7 +230,7 @@ export function usePaymentsChargeSchedulesRetrieve<TData = Awaited<ReturnType<ty
 
 
 /**
- * Sums the expected amount of every billed charge (PLANNED / ISSUED / PARTIAL / PAID — excludes WAIVED and FAILED) per due-date month within the inclusive [date_from, date_to] window. Powers the DashboardAbos income chart.
+ * Sums the expected amount of every billed charge (PLANNED / ISSUED / PARTIAL / PAID — excludes WAIVED and FAILED) per due-date month within the inclusive [date_from, date_to] window. Powers the DashboardSubscriptions income chart.
  * @summary Monthly billed income (Office only)
  */
 export const paymentsChargeSchedulesIncomeByMonthList = (

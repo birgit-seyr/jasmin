@@ -1004,6 +1004,9 @@
   "share_articles_template": {
     "csv": "anteilsartikel_vorlage.csv"
   },
+  "share_articles_example": {
+    "csv": "anteilsartikel_beispiel.csv"
+  },
   "share_option_2_label": "Anteilsoption 2",
   "share_option_3_label": "Anteilsoption 3",
   "share_option_label": "Anteilsoption",

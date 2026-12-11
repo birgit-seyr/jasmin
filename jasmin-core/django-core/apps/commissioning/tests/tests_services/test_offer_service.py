@@ -918,6 +918,9 @@ class TestBulkSendOffersViaEmailContext:
         kwargs = send_email.call_args.kwargs
         assert kwargs["slug"] == "commissioning.offer"
         assert kwargs["language"] == "de"
+        # Linked to the reseller, whose GDPR export and erasure it belongs to.
+        assert kwargs["related_object_type"] == "reseller"
+        assert kwargs["related_object_id"] == str(reseller.id)
         ctx = kwargs["context"]
         assert ctx["tenant_name"] == "Test Coop"
         assert ctx["reseller"] == {"name": reseller.contact.name}

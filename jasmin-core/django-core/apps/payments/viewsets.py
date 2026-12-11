@@ -276,7 +276,7 @@ class BillingProfileViewSet(
     @extend_schema(
         summary="Per-member SEPA mandate status (no bank identifiers)",
         description=(
-            "Lightweight mandate-status list for overview tables (e.g. the Abos "
+            "Lightweight mandate-status list for overview tables (e.g. the Subscriptions "
             "SEPA column): whether each member has an active, usable SEPA "
             "mandate (``has_active_sepa_mandate`` mirrors ``is_sepa_ready``) "
             "plus the mandate reference and the signed / paper-received dates. "
@@ -483,7 +483,7 @@ class ChargeScheduleViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSet)
             "Sums the expected amount of every billed charge "
             "(PLANNED / ISSUED / PARTIAL / PAID — excludes WAIVED and FAILED) "
             "per due-date month within the inclusive [date_from, date_to] "
-            "window. Powers the DashboardAbos income chart."
+            "window. Powers the DashboardSubscriptions income chart."
         ),
         parameters=[
             catalogue_param(

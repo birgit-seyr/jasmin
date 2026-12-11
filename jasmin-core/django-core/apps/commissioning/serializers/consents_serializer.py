@@ -84,6 +84,11 @@ class ConsentRecordSerializer(serializers.ModelSerializer):
 
     document = ConsentDocumentSummarySerializer(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
+    can_be_revoked = serializers.BooleanField(
+        read_only=True,
+        help_text="False once revoked, and always for a contract's signature, "
+        "which ends by cancelling the contract.",
+    )
 
     class Meta:
         model = ConsentRecord
@@ -98,6 +103,7 @@ class ConsentRecordSerializer(serializers.ModelSerializer):
             "revoked_reason",
             "revoked_by",
             "is_active",
+            "can_be_revoked",
         ]
         read_only_fields = fields
 

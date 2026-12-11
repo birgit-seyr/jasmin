@@ -23,7 +23,7 @@ interface SepaMandateDetailsModalProps {
 }
 
 /**
- * Read-only SEPA mandate details, opened from the Abos SEPA status square.
+ * Read-only SEPA mandate details, opened from the Subscriptions SEPA status square.
  * Reuses the same ``sepa.*`` labels + active/missing tag styling as the
  * admin-confirmation modal, and deliberately shows NO bank identifiers (the
  * ``mandate_status`` payload carries none).

@@ -82,7 +82,7 @@ vi.mock("@shared/api/generated/staff/staff", async (importOriginal) => {
       }),
     useStaffWeeklyPlanCopyCreate: (options?: {
       mutation?: UseMutationOptions<
-        WeeklyPlanGrid,
+        ReturnType<typeof weekGrid>,
         unknown,
         { data: WeeklyPlanCopyRequest }
       >;
@@ -90,7 +90,7 @@ vi.mock("@shared/api/generated/staff/staff", async (importOriginal) => {
       useMutation({
         ...options?.mutation,
         mutationFn: ({ data }: { data: WeeklyPlanCopyRequest }) =>
-          staffApi.copyWeek(data) as Promise<WeeklyPlanGrid>,
+          staffApi.copyWeek(data) as Promise<ReturnType<typeof weekGrid>>,
       }),
   };
 });

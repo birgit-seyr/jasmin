@@ -103,9 +103,7 @@
       "title": "Unterschrift auf Papier"
     },
     "requires_paper_signature_for_membership": "Papierunterschrift für Mitgliedschaft notwendig",
-    "requires_paper_signature_for_membership_desc": "Muss der Zeichnungsvertrag für die Genossenschaftsanteile auf Papier unterschrieben werden? Dann einschalten: Bei der Anmeldung und beim Zeichnen weiterer Anteile werden Mitglieder gebeten, den Vertrag auszudrucken und unterschrieben per Post zu schicken. Beim Bestätigen eines Mitglieds kann das Büro den Eingang abhaken; die Bestätigung hängt nicht davon ab. Wirkt nur, wenn ein Zeichnungsvertrag hinterlegt ist.",
-    "requires_paper_signature_for_cancellation_of_membership": "Papierunterschrift für Austritt notwendig",
-    "requires_paper_signature_for_cancellation_of_membership_desc": "Muss ein Austritt auf Papier unterschrieben werden? Dieser Schalter wirkt zurzeit noch nicht: Auch eingeschaltet verlangt die App beim Austritt keine Unterschrift, und es gibt nichts zum Abhaken."
+    "requires_paper_signature_for_membership_desc": "Muss der Zeichnungsvertrag für die Genossenschaftsanteile auf Papier unterschrieben werden? Dann einschalten: Bei der Anmeldung und beim Zeichnen weiterer Anteile werden Mitglieder gebeten, den Vertrag auszudrucken und unterschrieben per Post zu schicken. Beim Bestätigen eines Mitglieds kann das Büro den Eingang abhaken; die Bestätigung hängt nicht davon ab. Wirkt nur, wenn ein Zeichnungsvertrag hinterlegt ist."
   },
   "payments": {
     "strategy": {

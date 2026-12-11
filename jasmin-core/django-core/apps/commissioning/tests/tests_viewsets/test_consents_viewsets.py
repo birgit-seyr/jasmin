@@ -24,8 +24,8 @@ Access matrix locked in below:
                                 non-owning member            →  404 (scoped out)
                                 owning member                →  200
                                 office                       →  200
-    destroy                     anonymous / member           →  401/403
-                                office                       →  204
+                                a contract's signature       →  409
+    update / destroy            everyone                     →  405
 """
 
 from __future__ import annotations
@@ -558,36 +558,81 @@ class TestConsentRecordRevoke:
         second = api_client.post(self._revoke_url(record.pk), {}, format="json")
         assert second.status_code == status.HTTP_409_CONFLICT
 
+    @pytest.mark.parametrize(
+        "kind", [ConsentKind.COOP_CONTRACT, ConsentKind.SUBSCRIPTION_CONTRACT]
+    )
+    def test_a_contracts_signature_cannot_be_revoked(self, member_client, tenant, kind):
+        own_member: Member = member_client._test_member  # type: ignore[attr-defined]
+        record = ConsentRecord.objects.create(
+            member=own_member, document=_make_doc(kind=kind)
+        )
+
+        resp = member_client.post(self._revoke_url(record.pk), {}, format="json")
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "consent.not_revocable"
+        record.refresh_from_db()
+        assert record.revoked_at is None
+
+    @pytest.mark.parametrize(
+        ("kind", "revocable"),
+        [
+            (ConsentKind.PRIVACY, True),
+            (ConsentKind.SEPA, True),
+            (ConsentKind.COOP_CONTRACT, False),
+            (ConsentKind.SUBSCRIPTION_CONTRACT, False),
+        ],
+    )
+    def test_each_record_says_whether_it_can_be_revoked(
+        self, member_client, tenant, kind, revocable
+    ):
+        own_member: Member = member_client._test_member  # type: ignore[attr-defined]
+        ConsentRecord.objects.create(member=own_member, document=_make_doc(kind=kind))
+
+        resp = member_client.get(reverse("consent_record-list"))
+
+        assert [row["can_be_revoked"] for row in resp.data] == [revocable]
+
+    def test_a_revoked_record_can_no_longer_be_revoked(self, api_client, tenant):
+        record = ConsentRecord.objects.create(
+            member=MemberFactory(), document=_make_doc()
+        )
+        api_client.post(self._revoke_url(record.pk), {}, format="json")
+
+        resp = api_client.get(reverse("consent_record-detail", args=[record.pk]))
+
+        assert resp.data["can_be_revoked"] is False
+
 
 @pytest.mark.django_db
-class TestConsentRecordDestroy:
-    """Consent records are an append-only legal / GDPR audit trail. Members
-    withdraw via the soft ``revoke`` action (preserves the row); only office
-    may hard-delete (e.g. an erroneous entry). A member hard-deleting their
-    own record would erase proof-of-consent."""
+class TestConsentRecordStaysAsRecorded:
+    """Consent records are an append-only proof of consent: nobody edits or
+    deletes one, the office included. A consent ends by ``revoke``."""
 
-    def test_member_cannot_hard_delete_own_consent(self, member_client, tenant):
+    @pytest.mark.parametrize("method", ["delete", "put", "patch"])
+    def test_the_member_cannot_change_their_record(self, member_client, tenant, method):
         own_member: Member = member_client._test_member  # type: ignore[attr-defined]
-        doc = _make_doc()
-        record = ConsentRecord.objects.create(member=own_member, document=doc)
-        url = reverse("consent_record-detail", args=[record.pk])
+        record = ConsentRecord.objects.create(member=own_member, document=_make_doc())
 
-        resp = member_client.delete(url)
+        resp = getattr(member_client, method)(
+            reverse("consent_record-detail", args=[record.pk]), {}, format="json"
+        )
 
-        assert resp.status_code == status.HTTP_403_FORBIDDEN
-        # The audit row must survive the rejected delete.
+        assert resp.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
         assert ConsentRecord.objects.filter(pk=record.pk).exists()
 
-    def test_office_can_delete_consent(self, api_client, tenant):
-        member = MemberFactory()
-        doc = _make_doc()
-        record = ConsentRecord.objects.create(member=member, document=doc)
-        url = reverse("consent_record-detail", args=[record.pk])
+    @pytest.mark.parametrize("method", ["delete", "put", "patch"])
+    def test_the_office_cannot_change_a_record(self, api_client, tenant, method):
+        record = ConsentRecord.objects.create(
+            member=MemberFactory(), document=_make_doc()
+        )
 
-        resp = api_client.delete(url)
+        resp = getattr(api_client, method)(
+            reverse("consent_record-detail", args=[record.pk]), {}, format="json"
+        )
 
-        assert resp.status_code == status.HTTP_204_NO_CONTENT
-        assert not ConsentRecord.objects.filter(pk=record.pk).exists()
+        assert resp.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
+        assert ConsentRecord.objects.filter(pk=record.pk).exists()
 
 
 # --------------------------------------------------------------------------- #

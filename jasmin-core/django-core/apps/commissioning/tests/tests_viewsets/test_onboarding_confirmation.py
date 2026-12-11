@@ -32,7 +32,7 @@ from apps.commissioning.tests.factories import (
     JasminUserFactory,
     MemberFactory,
 )
-from apps.commissioning.viewsets.members_viewsets import CoopShareViewSet
+from apps.commissioning.viewsets.coop_share_viewsets import CoopShareViewSet
 from apps.shared.tenants.models import TenantSettings
 
 TODAY = datetime.date(2026, 7, 13)

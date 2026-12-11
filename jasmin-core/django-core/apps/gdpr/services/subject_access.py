@@ -132,16 +132,15 @@ class SubjectAccessMixin:
     # v3: added the ``user_invitations`` section.
     # v4: an ``email_log`` entry carries ``recipient_category``, and its
     #     ``recipient`` is null unless the address is the subject's own.
+    # v5: no ``login_history`` section (sign-ins are not kept in the database).
 
-    SAR_FORMAT_VERSION = 4
+    SAR_FORMAT_VERSION = 5
 
-    # Heavy categories (EmailLog, axes login records) can grow without
-    # bound for a long-tenured user. The SAR endpoint is rate-limited
-    # per-user (caller authenticates), but we still cap the lists so a
-    # single GET doesn't have to serialise 10k rows. Caps are
-    # generous; surface a ``_truncated_at`` marker so the user knows.
+    # The EmailLog can grow without bound for a long-tenured user. The SAR
+    # endpoint is rate-limited per-user (caller authenticates), but we still
+    # cap the list so a single GET doesn't have to serialise 10k rows. The cap
+    # is generous; ``truncated`` tells the user when it was reached.
     SAR_EMAIL_LOG_LIMIT = 500
-    SAR_LOGIN_HISTORY_LIMIT = 200
 
     @staticmethod
     def get_subject_access_bundle(user: JasminUser) -> dict:
@@ -182,8 +181,6 @@ class SubjectAccessMixin:
           :mod:`apps.gdpr.services.subject_emails` for which those are. A
           recipient address not on the subject's own records shows only as its
           category.
-        - ``login_history`` — successful + failed login records under the
-          subject's own addresses (capped at ``SAR_LOGIN_HISTORY_LIMIT``).
         - ``deletion_requests`` — Art. 17 requests the user has filed.
         - ``user_invitations`` — invitations the co-op sent to the user
           (the token is surfaced as presence only, never the raw value).
@@ -198,6 +195,9 @@ class SubjectAccessMixin:
           by the live-value sections above. If a supervisory authority requires
           it, add a capped ``_sar_audit_history`` keyed off the member/reseller
           FK chains that ``_scrub_auditlog_entries`` already walks.
+        - Sign-ins. Successful and failed ones go to the ``authentication``
+          security log, kept up to a year, not to the database; the privacy
+          text offers a copy of a subject's entries on request.
         """
         return GDPRService.get_subject_access_bundle_for(ErasureSubject.of_user(user))
 
@@ -208,9 +208,9 @@ class SubjectAccessMixin:
         Art. 15 requests with it. ``account`` is None without a login, and
         ``subject`` also names the member and reseller ids."""
         user, member, reseller = subject.user, subject.member, subject.reseller
-        # The side-channel sections (EmailLog + login history) come only from
-        # the subject's own addresses and records: an address another record
-        # holds too would disclose that person's mail, which Art. 15 forbids.
+        # The EmailLog section comes only from the subject's own addresses and
+        # records: an address another record holds too would disclose that
+        # person's mail, which Art. 15 forbids.
         email_keys = subject_email_keys(subject)
 
         return {
@@ -235,7 +235,6 @@ class SubjectAccessMixin:
             "reseller_orders": GDPRService._sar_reseller_orders(reseller),
             "reseller_invoices": GDPRService._sar_reseller_invoices(reseller),
             "email_log": GDPRService._sar_email_log(email_keys),
-            "login_history": GDPRService._sar_login_history(email_keys),
             "deletion_requests": GDPRService._sar_deletion_requests(subject),
             "user_invitations": (
                 GDPRService._sar_user_invitations(user) if user is not None else []
@@ -454,6 +453,7 @@ class SubjectAccessMixin:
                 "user_agent": record.user_agent,
                 "revoked_at": record.revoked_at,
                 "revoked_reason": record.revoked_reason,
+                "can_be_revoked": record.can_be_revoked,
             }
             for record in records
         ]
@@ -707,53 +707,6 @@ class SubjectAccessMixin:
             "truncated": total > limit,
             "total_count": total,
             "entries": [_sar_email_log_entry(row, email_keys) for row in qs[:limit]],
-        }
-
-    @staticmethod
-    def _sar_login_history(email_keys: SubjectEmailKeys) -> dict:
-        """``django-axes`` AccessLog (successful logins) +
-        AccessFailureLog (failed attempts) keyed by username — which
-        is the user's email. Useful for the data subject to spot
-        unauthorised access attempts on their account."""
-        username_q = email_keys.login_q()
-        if username_q is None:
-            return {
-                "truncated": False,
-                "successful_logins": [],
-                "failed_attempts": [],
-            }
-        # Local import: axes lives in TENANT_APPS.
-        from axes.models import AccessFailureLog, AccessLog
-
-        limit = GDPRService.SAR_LOGIN_HISTORY_LIMIT
-        successful_qs = AccessLog.objects.filter(username_q).order_by("-attempt_time")
-        failed_qs = AccessFailureLog.objects.filter(username_q).order_by(
-            "-attempt_time"
-        )
-        total_successful = successful_qs.count()
-        total_failed = failed_qs.count()
-        return {
-            "truncated": (total_successful > limit or total_failed > limit),
-            "successful_logins": [
-                {
-                    "username": row.username,
-                    "ip_address": row.ip_address,
-                    "user_agent": row.user_agent,
-                    "attempt_time": row.attempt_time,
-                    "logout_time": row.logout_time,
-                }
-                for row in successful_qs[:limit]
-            ],
-            "failed_attempts": [
-                {
-                    "username": row.username,
-                    "ip_address": row.ip_address,
-                    "user_agent": row.user_agent,
-                    "attempt_time": row.attempt_time,
-                    "locked_out": row.locked_out,
-                }
-                for row in failed_qs[:limit]
-            ],
         }
 
     @staticmethod

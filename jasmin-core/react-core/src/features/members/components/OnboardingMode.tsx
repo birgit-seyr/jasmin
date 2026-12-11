@@ -7,7 +7,7 @@ import LabeledSwitch from "@shared/ui/LabeledSwitch";
 const { Paragraph } = Typography;
 
 /**
- * Warning banner for the top of the Members and Abos pages. Renders nothing
+ * Warning banner for the top of the Members and Subscriptions pages. Renders nothing
  * while the tenant's onboarding mode is off, so a page can mount it
  * unconditionally.
  */

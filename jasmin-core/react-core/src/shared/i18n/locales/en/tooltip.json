@@ -39,6 +39,7 @@
   "delete_invoices": "Only possible for non-finalized invoices.",
   "finalize_invoices": "Finalizing is final: the invoice gets its fixed number, the delivery notes behind it are finalized too, and a mistake can only be fixed with a cancellation. Once the PDF is created it goes to the reseller's invoice email if \"Send invoice by email\" is on there, and to the accounting email (Configuration → Email) if one is set.",
   "explainer_csv_template": "The template has three header rows: column titles, field names for the import and the kind of value. Keep these rows; the data starts in row 4. The separator is always a comma, even if another CSV format is set in the configuration.",
+  "explainer_csv_example": "A ready list of common articles to start from, in the template's format. Best adjusted before uploading: strike what isn't grown, add what's missing. An upload only creates new articles, so uploading an edited list again doesn't change the ones already there; make later changes in the table. The list has no organic status and no prices.",
   "name_for_member_pages": "Appears for members in the crate content as information about who the purchase comes from. Only shown if configured that way in the settings.",
   "backup_for_share_content": "Green = backup data is available.",
   "crates_used_in_invoice": "Please enter returned empties with a negative quantity.",

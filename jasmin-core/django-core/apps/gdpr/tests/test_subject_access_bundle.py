@@ -22,7 +22,6 @@ import datetime
 from decimal import Decimal
 
 import pytest
-from axes.models import AccessFailureLog, AccessLog
 
 from apps.commissioning.models import (
     ConsentDocument,
@@ -477,48 +476,11 @@ class TestEmailLogSection:
 
 
 @pytest.mark.django_db
-class TestLoginHistorySection:
-    def test_successful_and_failed_login_records_listed(self, tenant):
-        user = JasminUserFactory(roles=["member"], email="alice@example.com")
-        AccessLog.objects.create(
-            username="alice@example.com",
-            ip_address="10.0.0.7",
-            user_agent="UA/test",
-            http_accept="*/*",
-            path_info="/api/auth/login/",
-        )
-        AccessFailureLog.objects.create(
-            username="alice@example.com",
-            ip_address="10.0.0.8",
-            user_agent="UA/attacker",
-            http_accept="*/*",
-            path_info="/api/auth/login/",
-            locked_out=False,
-        )
-        # Unrelated user — must not appear in the subject's bundle.
-        AccessLog.objects.create(
-            username="bob@example.com",
-            ip_address="10.0.0.9",
-            user_agent="UA/test",
-            http_accept="*/*",
-            path_info="/api/auth/login/",
-        )
-
-        bundle = GDPRService.get_subject_access_bundle(user)
-        history = bundle["login_history"]
-        assert len(history["successful_logins"]) == 1
-        assert history["successful_logins"][0]["ip_address"] == "10.0.0.7"
-        assert len(history["failed_attempts"]) == 1
-        assert history["failed_attempts"][0]["ip_address"] == "10.0.0.8"
-
-
-@pytest.mark.django_db
 class TestSharedSecondaryEmailIsolation:
     """``Member.email_2`` / ``email_3`` are non-unique CharFields, so a
-    shared household / family address can sit on several Members. The SAR
-    side-channel (email_log + login_history) must key ONLY on the subject's
-    UNIQUE addresses — keying on a shared secondary would surface ANOTHER
-    subject's emails + login records, which Art. 15 forbids."""
+    shared household / family address can sit on several Members. The SAR's
+    email_log keys ONLY on the subject's UNIQUE addresses — keying on a shared
+    secondary would surface ANOTHER subject's emails, which Art. 15 forbids."""
 
     def test_records_on_a_shared_secondary_email_are_not_disclosed(self, tenant):
         shared = "household@example.com"
@@ -532,24 +494,10 @@ class TestSharedSecondaryEmailIsolation:
         EmailLog.objects.create(
             recipient=shared, subject="Shared household mail", status="sent"
         )
-        AccessLog.objects.create(
-            username=shared,
-            ip_address="1.2.3.4",
-            user_agent="UA/test",
-            http_accept="*/*",
-            path_info="/api/auth/login/",
-        )
         # Records on A's UNIQUE primary — these MUST still appear (the SAR is
         # narrowed, not broken).
         EmailLog.objects.create(
             recipient="alice@example.com", subject="Just for Alice", status="sent"
-        )
-        AccessLog.objects.create(
-            username="alice@example.com",
-            ip_address="9.9.9.9",
-            user_agent="UA/test",
-            http_accept="*/*",
-            path_info="/api/auth/login/",
         )
 
         bundle = GDPRService.get_subject_access_bundle(user_a)
@@ -557,12 +505,6 @@ class TestSharedSecondaryEmailIsolation:
         email_recipients = {e["recipient"] for e in bundle["email_log"]["entries"]}
         assert "alice@example.com" in email_recipients  # own unique address
         assert shared not in email_recipients  # shared secondary excluded
-
-        login_usernames = {
-            row["username"] for row in bundle["login_history"]["successful_logins"]
-        }
-        assert "alice@example.com" in login_usernames
-        assert shared not in login_usernames
 
 
 @pytest.mark.django_db
@@ -605,7 +547,6 @@ class TestBundleShapeContract:
         "reseller_orders",
         "reseller_invoices",
         "email_log",
-        "login_history",
         "deletion_requests",
         "user_invitations",
     }
@@ -629,10 +570,8 @@ class TestBundleShapeContract:
         assert bundle["reseller_invoices"] == []
         assert bundle["deletion_requests"] == []
         assert bundle["user_invitations"] == []
-        # Email log + login history have their own truncation shape.
+        # The email log has its own truncation shape.
         assert bundle["email_log"]["entries"] == []
-        assert bundle["login_history"]["successful_logins"] == []
-        assert bundle["login_history"]["failed_attempts"] == []
 
     def test_format_version_pinned(self, tenant):
         """The frontend branches on ``format_version`` to handle

@@ -1,4 +1,4 @@
-"""Subscription-based e-mail distribution lists for the AbosEmails page.
+"""Subscription-based e-mail distribution lists for the SubscriptionEmails page.
 
 Office builds a copyable recipient list by filtering active subscriptions —
 "everyone picking up at this delivery-station-day", "everyone with this share
@@ -30,7 +30,7 @@ from ..utils.query_params import validate_query_params
     description=(
         "Distinct e-mail addresses of members holding a confirmed, "
         "non-waiting-list subscription that matches the filter — a copyable "
-        "e-mail distribution list for the AbosEmails page.\n\n"
+        "e-mail distribution list for the SubscriptionEmails page.\n\n"
         "Base filter: ``admin_confirmed=True``, ``on_waiting_list=False``, "
         "active in the window, and — where the window has a start — not "
         "cancelled effective before that start. Each "

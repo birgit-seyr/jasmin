@@ -48,7 +48,7 @@ from ..errors import (
 )
 from ..models import ConsentDocument, ConsentRecord, Member
 from ..schemas import catalogue_param
-from ..scoping import enforce_privileged, own_member_id, scope_to_member
+from ..scoping import own_member_id, scope_to_member
 from ..serializers import (
     ConsentDocumentSerializer,
     ConsentRecordCreateSerializer,
@@ -293,11 +293,16 @@ class ConsentRecordViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     ``create`` always records the consent against the *caller's*
     Member (no spoofing); office staff can pass an explicit
     ``member`` to record on someone else's behalf.
+
+    The records are an append-only proof of consent: nobody edits or deletes
+    one through the API, the office included. A consent ends by ``revoke``,
+    which keeps the row, or by a new signature superseding it.
     """
 
     read_permission = IsOfficeOrMember
     write_permission = IsOfficeOrMember
     serializer_class = ConsentRecordSerializer
+    http_method_names = ["get", "post", "head", "options"]
 
     @extend_schema(
         parameters=[
@@ -397,26 +402,12 @@ class ConsentRecordViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         )
 
     @extend_schema(
-        description=(
-            "Office only. Consent records are an append-only legal / GDPR "
-            "audit trail — members withdraw consent via the soft ``revoke`` "
-            "action (which stamps ``revoked_at`` and preserves the row), never "
-            "by hard-deleting it. Letting the data subject erase the record "
-            "would defeat the GenG/DSGVO proof-of-consent obligation."
-        ),
-        responses={204: None, 403: ErrorResponseSerializer},
-    )
-    def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        enforce_privileged(request, "Only office staff may delete consent records.")
-        return super().destroy(request, *args, **kwargs)
-
-    @extend_schema(
         request=ConsentRecordRevokeSerializer,
         responses={
             200: ConsentRecordSerializer,
             # ``ConsentRevokeReasonReserved``.
             400: ErrorResponseSerializer,
-            # ``ConsentAlreadyRevoked``.
+            # ``ConsentAlreadyRevoked``, ``ConsentNotRevocable``.
             409: ErrorResponseSerializer,
         },
     )

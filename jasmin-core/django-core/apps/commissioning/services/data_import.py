@@ -664,6 +664,9 @@ def import_rows_from_csv(
         )
     bool_fields = _collect_bool_fields(serializer_cls)
     result = DataImportResult(model_name=model_name)
+    # Shared by every row of the upload, so a serializer can note what was
+    # there before its first row (``CoopShareImportSerializer``).
+    upload_state: dict[str, Any] = {}
 
     with _dry_run_scope(dry_run):
         for offset, line in _rows_in_import_order(model_name, headers, data_lines):
@@ -689,7 +692,9 @@ def import_rows_from_csv(
                 # Blank line in the middle of the file — silently skip.
                 continue
             payload.update(options.fixed_values)
-            serializer = serializer_cls(data=payload)
+            serializer = serializer_cls(
+                data=payload, context={"upload_state": upload_state}
+            )
             try:
                 if serializer.is_valid():
                     if dry_run:

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from django.db import transaction
@@ -37,6 +37,9 @@ WEEKDAYS = range(7)
 # The Saturday rows are the Saturday shifts (``saturday_shifts``): a copy
 # leaves them out, and a week holding nothing else counts as empty.
 SATURDAY = 5
+# How many weeks before its source a copy looks back for the usual cells of an
+# employee who was absent in the source week.
+RESTORE_LOOKBACK_WEEKS = 8
 
 
 def weekly_plan_lock(year: int, week: int) -> None:
@@ -356,18 +359,118 @@ def rows_beyond_category_rows(year: int, week: int) -> list[dict[str, Any]]:
     return _per_category(offending, carry=("max_lines",))
 
 
+def _restore_returning_employees(
+    to_week_absences: set[tuple[str, int]],
+    source: tuple[int, int],
+    copies: list[WeeklyPlan],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The cells to give back to the active employees who were absent on a day
+    of the ``source`` week and are not absent on it in the target week: the
+    cells each held on that weekday in the latest of the
+    ``RESTORE_LOOKBACK_WEEKS`` weeks before the source that has them there.
+
+    Only an entered absence brings someone back; an employee the source week
+    simply leaves out was taken out on purpose. Nobody is moved: a cell the
+    copy already filled — often by a stand-in, whom the office then takes out —
+    goes to the next free row of the same category, after every employee has
+    had their own cell, and with no row left it is reported instead.
+
+    Returns the restored cells, each with its ``row_index``, and the ones no
+    row was left for. ``copies`` are the rows the copy writes, read only.
+    """
+    source_year, source_week = source
+    away = set(
+        Absence.objects.filter(
+            year=source_year, week=source_week, employee__is_active=True
+        )
+        .exclude(day=SATURDAY)
+        .values_list("employee_id", "day")
+    )
+    returning = away - to_week_absences - {(row.employee_id, row.day) for row in copies}
+    if not returning:
+        return [], []
+
+    lookback_start = date.fromisocalendar(source_year, source_week, 1) - timedelta(
+        weeks=RESTORE_LOOKBACK_WEEKS
+    )
+    start_year, start_week, _ = lookback_start.isocalendar()
+    history = (
+        WeeklyPlan.objects.filter(
+            iso_week_bound((start_year, start_week), "gte", week_field="week"),
+            iso_week_bound(source, "lt", week_field="week"),
+            employee_id__in={employee_id for employee_id, _ in returning},
+            weekly_plan_category__is_active=True,
+            row_index__lt=F("weekly_plan_category__max_lines"),
+        )
+        .order_by("-year", "-week", "weekly_plan_category__sort_order", "row_index")
+        .values(
+            "year",
+            "week",
+            "employee_id",
+            "day",
+            "weekly_plan_category_id",
+            "weekly_plan_category__max_lines",
+            "row_index",
+        )
+    )
+    latest_week: dict[tuple[str, int], tuple[int, int]] = {}
+    wanted = []
+    for row in history:
+        employee_day = (row["employee_id"], row["day"])
+        if employee_day not in returning:
+            continue
+        week = (row["year"], row["week"])
+        if latest_week.setdefault(employee_day, week) == week:
+            wanted.append(row)
+
+    taken = {(row.weekly_plan_category_id, row.row_index, row.day) for row in copies}
+    restored: list[dict[str, Any]] = []
+    not_restored: list[dict[str, Any]] = []
+    moved_aside = []
+    for row in wanted:
+        cell = {
+            "employee_id": row["employee_id"],
+            "day": row["day"],
+            "category_id": row["weekly_plan_category_id"],
+        }
+        if (cell["category_id"], row["row_index"], cell["day"]) in taken:
+            moved_aside.append((cell, row["weekly_plan_category__max_lines"]))
+        else:
+            taken.add((cell["category_id"], row["row_index"], cell["day"]))
+            restored.append({**cell, "row_index": row["row_index"]})
+    for cell, max_lines in moved_aside:
+        free_row = next(
+            (
+                row_index
+                for row_index in range(max_lines)
+                if (cell["category_id"], row_index, cell["day"]) not in taken
+            ),
+            None,
+        )
+        if free_row is None:
+            not_restored.append(cell)
+        else:
+            taken.add((cell["category_id"], free_row, cell["day"]))
+            restored.append({**cell, "row_index": free_row})
+    return restored, not_restored
+
+
 @transaction.atomic
 def copy_week(
     year: int, from_week: int, to_week: int, *, from_year: int | None = None
-) -> int:
+) -> dict[str, list[dict[str, Any]]]:
     """Copy every cell of ``from_week`` of ``from_year`` into an EMPTY
     ``to_week`` of ``year``, leaving out each employee's days of absence in
     ``to_week``, and the Saturday: its rows are the Saturday shifts, kept on
     their own page. ``from_year`` is ``year`` when not given; the year before
     lets week 1 take the old year's last week.
 
+    An employee absent on a day of the source week gets back the cells they
+    usually hold that day (:func:`_restore_returning_employees`). Returns those
+    as ``restored``, and as ``not_restored`` the ones no row was left for.
+
     Refuses if the target week already holds rows other than Saturday ones
-    (would silently merge). Returns the copied count.
+    (would silently merge).
 
     Refuses too while the source week holds a row past its category's current
     ``max_lines``. Lowering that count is allowed over weeks nobody edits any
@@ -452,5 +555,19 @@ def copy_week(
         )
         if (row.employee_id, row.day) not in absent
     ]
+    restored, not_restored = _restore_returning_employees(
+        absent, (source_year, from_week), copies
+    )
+    copies.extend(
+        WeeklyPlan(
+            year=year,
+            week=to_week,
+            day=cell["day"],
+            weekly_plan_category_id=cell["category_id"],
+            employee_id=cell["employee_id"],
+            row_index=cell["row_index"],
+        )
+        for cell in restored
+    )
     WeeklyPlan.objects.bulk_create(copies)
-    return len(copies)
+    return {"restored": restored, "not_restored": not_restored}

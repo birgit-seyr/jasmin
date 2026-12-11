@@ -103,4 +103,25 @@ describe("ConsentsSection", () => {
       expect.anything(),
     );
   });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    "offers revoking an active consent only where the server allows it (can_be_revoked=%s)",
+    (canBeRevoked, buttons) => {
+      renderSection([
+        {
+          ...SUPERSEDED,
+          revoked_at: null,
+          revoked_reason: "",
+          can_be_revoked: canBeRevoked,
+        },
+      ]);
+
+      expect(
+        screen.queryAllByRole("button", { name: /consent\.revoke/ }),
+      ).toHaveLength(buttons);
+    },
+  );
 });

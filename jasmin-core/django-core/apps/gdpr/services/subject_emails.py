@@ -13,9 +13,13 @@ wipe it with the subject's erasure.
 So the search uses the login's address and the addresses its invitations went
 to, and any other address of the subject's only while no record outside the
 subject holds it: no other login, member, contact or reseller, and none of the
-tenant's own addresses. An email-log row linked to one of the subject's records
-is theirs whoever it went to; one linked to another person's record never is.
-A row whose linked record no longer exists counts by its address alone.
+tenant's own addresses. A customer's contact addresses are left out altogether:
+the customer types them in, so one no other record holds can still be anyone's
+— a registration code's address, or a deleted member's — and the mail the
+platform sends to them is linked to the reseller. An email-log row linked to
+one of the subject's records is theirs whoever it went to; one linked to
+another person's record never is. A row whose linked record no longer exists
+counts by its address alone.
 
 Whoever a linked row went to, its subject line is the subject's data, but its
 recipient may not be: the office gets a notice when a member cancels, and the
@@ -162,7 +166,10 @@ def subject_email_keys(subject: ErasureSubject) -> SubjectEmailKeys:
         own_rows=own_rows,
         others_rows=others_rows,
         record_addresses=frozenset(
-            login_addresses | other_addresses | _requested_addresses(owned)
+            login_addresses
+            | other_addresses
+            | _contact_addresses(subject)
+            | _requested_addresses(owned)
         ),
         farm_addresses=farm_addresses,
     )
@@ -239,20 +246,23 @@ def _login_addresses(subject: ErasureSubject) -> set[str]:
 
 
 def _record_addresses(subject: ErasureSubject) -> set[str]:
-    """Every address on the subject's member and reseller records."""
+    """The addresses the office sets on the subject's records: the member's,
+    and the reseller's invoice address."""
     addresses: list[str | None] = []
     if subject.member is not None:
         member = subject.member
         addresses += [member.email, member.email_2, member.email_3]
     if subject.reseller is not None:
-        contact = subject.reseller.contact
-        addresses += [
-            contact.email,
-            contact.email_2,
-            contact.email_3,
-            contact.order_email,
-            subject.reseller.invoice_email,
-        ]
+        addresses.append(subject.reseller.invoice_email)
+    return {_normalized(address) for address in addresses} - {""}
+
+
+def _contact_addresses(subject: ErasureSubject) -> set[str]:
+    """The addresses on the reseller's contact, which the customer edits."""
+    if subject.reseller is None:
+        return set()
+    contact = subject.reseller.contact
+    addresses = [contact.email, contact.email_2, contact.email_3, contact.order_email]
     return {_normalized(address) for address in addresses} - {""}
 
 

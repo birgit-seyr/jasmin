@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useCommissioningSubscriptionMemberEmailsRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import { useDateFormat, useDateRangePresets } from "@hooks/index";
 import CopyableEmailList from "@features/abos/components/CopyableEmailList";
-import "./AbosEmails.css";
+import "./SubscriptionEmails.css";
 
 const { RangePicker } = DatePicker;
 const { Text } = Typography;
@@ -19,7 +19,7 @@ const { Text } = Typography;
  * or by an active-in-date-range window. Each filter lives in its own card and
  * fetches the same ``subscription_member_emails`` endpoint.
  */
-export default function AbosEmails() {
+export default function SubscriptionEmails() {
   const { t } = useTranslation();
   const { dateFormat, formatDateForAPI } = useDateFormat();
   const presets = useDateRangePresets();

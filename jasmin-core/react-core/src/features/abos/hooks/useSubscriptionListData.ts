@@ -1,5 +1,5 @@
 /**
- * Data sources for the Abos page.
+ * Data sources for the Subscriptions page.
  *
  * Owns the subscriptions list query + invalidation and every select-
  * option source the columns need (members, payment cycles, share type
@@ -34,7 +34,7 @@ import { useMembers } from "@hooks/useMembers";
 import { usePaymentCycles } from "@hooks/usePaymentCycles";
 import { useShareTypes } from "@hooks/useShareTypes";
 
-export function useAbosData() {
+export function useSubscriptionListData() {
   const queryClient = useQueryClient();
   const { dateFormat } = useDateFormat();
 
@@ -100,17 +100,17 @@ export function useAbosData() {
   // Fetch abos data using Orval-generated hook. ``isFetching`` (not
   // ``isLoading``) so the grid overlay shows on every refetch — with the
   // global ``staleTime: 0`` a cached remount has ``isLoading === false``.
-  // WaitingListed drafts are excluded — they live on the WaitingListAbos page
+  // WaitingListed drafts are excluded — they live on the WaitingListSubscriptions page
   // until the office promotes them via confirm — and so are the drafts of
   // offers declined or expired, which that page shows for deleting.
-  const { data: abosData, isFetching } = useCommissioningAbosList({
+  const { data: subscriptionsData, isFetching } = useCommissioningAbosList({
     on_waiting_list: false,
     waiting_list_offer_declined_or_expired: false,
   });
 
   const data = useMemo(
-    () => (abosData ?? []) as unknown as SubscriptionRecord[],
-    [abosData],
+    () => (subscriptionsData ?? []) as unknown as SubscriptionRecord[],
+    [subscriptionsData],
   );
 
   const invalidateData = useCallback(() => {

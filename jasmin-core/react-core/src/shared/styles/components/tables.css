@@ -543,7 +543,7 @@
   font-weight: 600;
 }
 
-/* Abos belonging to a cancelled (exited) member: struck through + muted, the
+/* Subscriptions belonging to a cancelled (exited) member: struck through + muted, the
    same terminal treatment as the exited member's own row
    (``member-row--cancelled``), keyed on the member's cancellation not the
    subscription's. ``line-through`` only affects text, so action-icon cells
@@ -556,7 +556,7 @@
   opacity: 0.75;
 }
 
-/* SEPA-mandate overview square (Abos page). A clickable status dot mirroring
+/* SEPA-mandate overview square (Subscriptions page). A clickable status dot mirroring
    the active-status square: green when the member's mandate is active during
    the subscription's term, dark red when not. Colour-only state is backed by
    an aria-label on the button + a tooltip, so it's announced and keyboard

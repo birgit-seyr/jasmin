@@ -28,5 +28,6 @@
     "delivery_details_station": "Abholliste (PDF)",
     "all_pdf_for_this_day": "Abhollisten des Tages (PDF)",
     "all_pdf_for_this_week": "Abhollisten der Woche (PDF)",
-    "csv_template": "Vorlage (CSV)"
+    "csv_template": "Vorlage (CSV)",
+    "csv_example": "Beispielliste (CSV)"
 }

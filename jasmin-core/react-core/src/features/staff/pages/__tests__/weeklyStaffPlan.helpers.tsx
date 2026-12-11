@@ -13,8 +13,8 @@ import { vi } from "vitest";
 
 import type {
   WeeklyPlanAssignmentRequest,
+  WeeklyPlanCopyResult,
   WeeklyPlanEmployee,
-  WeeklyPlanGrid,
 } from "@shared/api/generated/models";
 
 import WeeklyStaffPlan from "../WeeklyStaffPlan";
@@ -66,18 +66,21 @@ export const PLANNED: WeeklyPlanAssignmentRequest[] = [
 ];
 
 /** A grid as the backend serves it: every line of every active category, a
- *  cell per weekday holding an employee id or null. */
+ *  cell per weekday holding an employee id or null. It also answers a copy,
+ *  which adds the employees put back after an absence: none here. */
 export function weekGrid({
   year = 2026,
   week = 41,
   assignments = [] as WeeklyPlanAssignmentRequest[],
   categories = [HARVEST, PACKING],
   employees = [ANNA, BEN],
-} = {}): WeeklyPlanGrid {
+} = {}): WeeklyPlanCopyResult {
   return {
     year,
     week,
     employees,
+    restored: [],
+    not_restored: [],
     categories: categories.map((category) => ({
       ...category,
       rows: Array.from({ length: category.max_lines }, (_, rowIndex) => ({

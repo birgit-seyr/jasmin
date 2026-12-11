@@ -66,7 +66,7 @@ export interface Subscription {
   /**
    * Cancellation deadline = valid_until - N weeks. None when blank.
 
-Computed server-side so Abos.tsx doesn't compute it per row per render
+Computed server-side so Subscriptions.tsx doesn't compute it per row per render
 and the "when does this column light up" rule lives in one place.
 
 Skip cases (return None):

@@ -205,6 +205,13 @@ class ConsentRecord(JasminModel):
     PII fields on Member but keep the ConsentRecord row.
     """
 
+    # The signature on a contract. A contract ends by its cancellation, never
+    # by withdrawing the signature, which would end nothing while the member
+    # believes it did. A new signature still supersedes the old one.
+    NOT_REVOCABLE_KINDS = frozenset(
+        {ConsentKind.COOP_CONTRACT, ConsentKind.SUBSCRIPTION_CONTRACT}
+    )
+
     member = models.ForeignKey(
         "commissioning.Member",
         on_delete=models.PROTECT,
@@ -273,3 +280,7 @@ class ConsentRecord(JasminModel):
     @property
     def is_active(self) -> bool:
         return self.revoked_at is None
+
+    @property
+    def can_be_revoked(self) -> bool:
+        return self.is_active and self.document.kind not in self.NOT_REVOCABLE_KINDS

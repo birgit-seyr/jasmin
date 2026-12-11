@@ -991,6 +991,9 @@
   "share_articles_template": {
     "csv": "share_articles_template.csv"
   },
+  "share_articles_example": {
+    "csv": "share_articles_example.csv"
+  },
   "share_option_2_label": "Share option 2",
   "share_option_3_label": "Share option 3",
   "share_option_label": "Share option",

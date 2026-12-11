@@ -1,5 +1,5 @@
 /**
- * ``useAbosApiFunctions``: an over-capacity save on the Abos grid is retried as
+ * ``useSubscriptionListApiFunctions``: an over-capacity save on the Subscriptions grid is retried as
  * a waiting-list entry, except while the tenant's waiting list is off or while
  * onboarding mode is on, where the capacity error reaches the table instead.
  */
@@ -31,7 +31,7 @@ vi.mock("@shared/utils", () => ({
   notify: { info: (...args: unknown[]) => notifyInfoMock(...args) },
 }));
 
-import { useAbosApiFunctions } from "../useAbosApiFunctions";
+import { useSubscriptionListApiFunctions } from "../useSubscriptionListApiFunctions";
 
 const overCapacityError = (code: string) => ({
   isAxiosError: true,
@@ -46,12 +46,12 @@ function renderApiFunctions({
 }: { allowsWaitingList?: boolean; onboardingMode?: boolean } = {}) {
   const invalidateData = vi.fn();
   const { result } = renderHook(() =>
-    useAbosApiFunctions({ invalidateData, allowsWaitingList, onboardingMode }),
+    useSubscriptionListApiFunctions({ invalidateData, allowsWaitingList, onboardingMode }),
   );
   return { apiFunctions: result.current, invalidateData };
 }
 
-describe("useAbosApiFunctions", () => {
+describe("useSubscriptionListApiFunctions", () => {
   beforeEach(() => {
     createMock.mockReset();
     partialUpdateMock.mockReset();

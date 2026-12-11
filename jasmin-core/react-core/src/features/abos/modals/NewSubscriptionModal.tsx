@@ -146,7 +146,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   );
   const [subscriptionContractAccepted, setSubscriptionContractAccepted] =
     useState(false);
-  const sentenceTrialAbo = getSetting(
+  const sentenceTrialSubscription = getSetting(
     "info_sentence_about_trial_subscriptions",
   );
   // End-of-term rules shared with the abos table (single source of truth). The
@@ -219,7 +219,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
     include_future: true,
     // Wide capacity window so each variation carries capacity_by_week for the
     // term-aware sold-out check below — the SAME window the station-days and
-    // the Abos table use.
+    // the Subscriptions table use.
     ...capacityWindowParams(),
   });
   const { paymentCycles } = usePaymentCycles();
@@ -293,7 +293,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   }, [exceptionPeriods, validFromMs, validUntilMs]);
 
   // Every ``"<iso-year>-<iso-week>"`` key in the term — via the SHARED
-  // ``termWeekKeys`` so the modal's fullness evaluation matches the Abos select,
+  // ``termWeekKeys`` so the modal's fullness evaluation matches the Subscriptions select,
   // the capacity overview, and the backend for the same term (no bespoke week
   // math that could disagree). Open-ended terms span a one-year window.
   const periodWeekKeys = useMemo(
@@ -304,7 +304,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
 
   // ``capacity_by_week`` is only populated when the request carries
   // year + delivery_week + num_weeks. Use the SAME wide fixed window as the
-  // Abos table (capacityWindowParams) — one fetch shape everywhere — so every
+  // Subscriptions table (capacityWindowParams) — one fetch shape everywhere — so every
   // realistic term's week keys are present and the fullness evaluation is
   // always term-relative instead of anchored to whichever week the modal
   // happened to fetch first.
@@ -520,7 +520,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   // The OTHER capacity axis: the variation's farm-wide production cap is full
   // for the term — its busiest ("peak") ISO week has no free slot. Uses the
   // SAME per-week ``capacity_by_week`` + ``termCapacity`` evaluator as the
-  // station-day above (and the Abos select + capacity overview), so what the
+  // station-day above (and the Subscriptions select + capacity overview), so what the
   // office sees here matches what the backend blocks. ``null`` cap = unlimited.
   const selectedVariationIsFull = useMemo(
     () =>
@@ -891,7 +891,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                 <Form.Item
                   name="is_trial"
                   valuePropName="checked"
-                  style={{ marginBottom: sentenceTrialAbo ? 4 : undefined }}
+                  style={{ marginBottom: sentenceTrialSubscription ? 4 : undefined }}
                   extra={
                     isTrial ? (
                       <Text type="secondary" className="text-12">
@@ -917,9 +917,9 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                       : t("members.is_trial_subscription")}
                   </Checkbox>
                 </Form.Item>
-                {sentenceTrialAbo && (
+                {sentenceTrialSubscription && (
                   <Paragraph type="secondary" className="text-12">
-                    {sentenceTrialAbo}
+                    {sentenceTrialSubscription}
                   </Paragraph>
                 )}
               </>

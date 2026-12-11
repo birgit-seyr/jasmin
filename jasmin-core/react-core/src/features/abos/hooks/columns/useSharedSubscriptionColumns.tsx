@@ -1,6 +1,6 @@
 /**
- * Column shapes shared between the Abos table (``useAbosColumns``) and the
- * WaitingListAbos page: display-id, member, share-type-variation, quantity
+ * Column shapes shared between the Subscriptions table (``useSubscriptionListColumns``) and the
+ * WaitingListSubscriptions page: display-id, member, share-type-variation, quantity
  * and default-delivery-station-day. One source so the two tables can't
  * drift apart; each page supplies its own data sources, per-row lock rule
  * and layout tweaks (widths / alignment) and keeps its page-specific
@@ -45,14 +45,14 @@ function stationDayLabel(
 }
 
 interface SharedSubscriptionColumnOptions {
-  /** Per-row lock rule — Abos: admin-confirmed; waiting list: term started. */
+  /** Per-row lock rule — Subscriptions: admin-confirmed; waiting list: term started. */
   disabled: SubscriptionColumn["disabled"];
   memberOptions: SubscriptionColumn["options"];
   memberWidth: string;
   shareTypeVariationOptions: SubscriptionColumn["options"];
   shareTypeVariationWidth: string;
   onShareTypeVariationChange: SubscriptionColumn["onFieldChange"];
-  /** Optional custom cell renderer (Abos chips on-off variations). */
+  /** Optional custom cell renderer (Subscriptions chips on-off variations). */
   shareTypeVariationRender?: SubscriptionColumn["render"];
   deliveryStationDayOptions: SubscriptionColumn["options"];
   deliveryStationDayAlign: SubscriptionColumn["align"];

@@ -52,12 +52,23 @@ vi.mock("@hooks/usePaperReceivedToggle", () => ({
   }),
 }));
 
+const reopen = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  onSuccess: undefined as ((member: unknown) => void) | undefined,
+}));
+
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   getCommissioningMembersListQueryKey: () => ["members"],
   useCommissioningMembersPartialUpdate: () => ({
     mutateAsync: () => Promise.resolve(),
     isPending: false,
   }),
+  useCommissioningMembersReopenCreate: (options: {
+    mutation: { onSuccess: (member: unknown) => void };
+  }) => {
+    reopen.onSuccess = options.mutation.onSuccess;
+    return { mutate: reopen.mutate, isPending: false };
+  },
 }));
 
 import { AdminConfirmationModalMembers } from "../AdminConfirmationModalMembers";
@@ -82,7 +93,7 @@ function pendingMember(overrides: Partial<MemberRecord> = {}): MemberRecord {
   };
 }
 
-function renderModal(member: MemberRecord) {
+function renderModal(member: MemberRecord, onReopened = vi.fn()) {
   const onConfirm = vi.fn();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -95,6 +106,7 @@ function renderModal(member: MemberRecord) {
         member={member}
         onConfirm={onConfirm}
         onReject={vi.fn()}
+        onReopened={onReopened}
       />
     </QueryClientProvider>,
   );
@@ -205,5 +217,47 @@ describe("AdminConfirmationModalMembers confirmation date", () => {
     renderModal(pendingMember({ admin_confirmed: true }));
 
     expect(screen.queryByLabelText(DATE_LABEL)).not.toBeInTheDocument();
+  });
+});
+
+describe("AdminConfirmationModalMembers for a rejected member", () => {
+  const rejected = () =>
+    pendingMember({
+      admin_rejected_at: "2026-07-01T09:00:00Z",
+      admin_rejection_reason: "incomplete",
+      admin_confirmed_by_name: "Office Admin",
+    });
+
+  it("offers re-opening the application instead of confirm and reject", async () => {
+    renderModal(rejected());
+
+    expect(
+      screen.queryByRole("button", { name: /members\.confirm_member/ }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: /members\.reopen_application/ }),
+    );
+
+    expect(reopen.mutate).toHaveBeenCalledWith({ id: "member-1" });
+  });
+
+  it("hands the member back pending again", () => {
+    const onReopened = vi.fn();
+    renderModal(rejected(), onReopened);
+
+    reopen.onSuccess?.({
+      id: "member-1",
+      admin_rejected_at: null,
+      admin_rejection_reason: null,
+      admin_confirmed_by_name: null,
+    });
+
+    expect(onReopened).toHaveBeenCalledWith(
+      pendingMember({
+        admin_rejected_at: null,
+        admin_rejection_reason: null,
+        admin_confirmed_by_name: undefined,
+      }),
+    );
   });
 });

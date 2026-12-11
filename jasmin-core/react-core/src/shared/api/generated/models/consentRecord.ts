@@ -29,4 +29,6 @@ export interface ConsentRecord {
    */
   readonly revoked_by: string | null;
   readonly is_active: boolean;
+  /** False once revoked, and always for a contract's signature, which ends by cancelling the contract. */
+  readonly can_be_revoked: boolean;
 }

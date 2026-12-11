@@ -23,6 +23,8 @@
     "target_hours": "Soll-Stunden",
     "total_hours": "Gesamtstunden",
     "weekly_plan_copied_success": "Wochenplan erfolgreich kopiert",
+    "weekly_plan_copied_with_restored": "Wochenplan kopiert. Nach ihrer Abwesenheit wieder eingeplant: {{employees}}.",
+    "weekly_plan_copy_not_restored": "Kein freier Platz mehr für {{employees}}. Bitte von Hand einplanen.",
     "first_name": "Vorname",
     "last_name": "Nachname",
     "comes_from_hr_system": "aus externem Zeiterfassungssystem",

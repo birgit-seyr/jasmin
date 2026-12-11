@@ -771,6 +771,74 @@ class TestSharedEmailImport:
 
 
 @pytest.mark.django_db
+class TestMemberReUpload:
+    """A member row whose identifying fields and birth date equal an existing
+    member's is skipped as already imported, however the file names them."""
+
+    @staticmethod
+    def _csv(*rows: str) -> bytes:
+        header = "first_name,last_name,pickup_name,email,birth_date"
+        return (
+            f"{header}\n{header}\ntext,text,text,email,date\n"
+            + "".join(f"{row}\n" for row in rows)
+        ).encode("utf-8")
+
+    def test_a_re_uploaded_file_adds_no_member_twice(self, tenant):
+        csv = self._csv(
+            "Anna,Mueller,,anna@example.org,1980-05-01",
+            "Hans,Mueller,,anna@example.org,1978-02-11",
+        )
+        assert import_rows_from_csv("member", csv).failed == 0
+
+        again = import_rows_from_csv("member", csv)
+
+        assert again.successful == 0
+        assert {error["code"] for error in again.errors} == {
+            "member.import.already_imported"
+        }
+        assert Member.objects.filter(email="anna@example.org").count() == 2
+
+    def test_case_and_spaces_do_not_make_a_new_member(self, tenant):
+        import_rows_from_csv("member", self._csv("Anna,Mueller,,anna@example.org,"))
+
+        again = import_rows_from_csv(
+            "member", self._csv(" anna , MUELLER ,,Anna@Example.org,")
+        )
+
+        assert again.errors[0]["code"] == "member.import.already_imported"
+        assert Member.objects.filter(last_name__iexact="mueller").count() == 1
+
+    def test_a_person_listed_twice_in_one_file_is_caught_in_the_preview(self, tenant):
+        csv = self._csv(
+            "Anna,Mueller,,anna@example.org,1980-05-01",
+            "Anna,Mueller,,anna@example.org,1980-05-01",
+        )
+
+        preview = import_rows_from_csv("member", csv, dry_run=True)
+
+        assert (preview.successful, preview.failed) == (1, 1)
+        assert preview.errors[0]["code"] == "member.import.already_imported"
+
+    def test_another_birth_date_is_another_member(self, tenant):
+        result = import_rows_from_csv(
+            "member",
+            self._csv(
+                "Hans,Mueller,,,1950-03-01",
+                "Hans,Mueller,,,1980-07-15",
+            ),
+        )
+
+        assert result.failed == 0, result.errors
+
+    def test_members_known_only_by_pickup_name_are_told_apart(self, tenant):
+        result = import_rows_from_csv(
+            "member", self._csv(",,Family Berg,,", ",,Family Tal,,")
+        )
+
+        assert result.failed == 0, result.errors
+
+
+@pytest.mark.django_db
 class TestInviteOnASharedEmail:
     """Inviting the SECOND member on a shared inbox must fail cleanly.
 

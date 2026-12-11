@@ -102,6 +102,7 @@ _EXPECTED_VIEW_MODULES = frozenset(
         "apps.commissioning.viewsets.basics_viewsets",
         "apps.commissioning.viewsets.choices_models_viewsets",
         "apps.commissioning.viewsets.consents_viewsets",
+        "apps.commissioning.viewsets.coop_share_viewsets",
         "apps.commissioning.viewsets.crates_viewsets",
         "apps.commissioning.viewsets.delivery_viewsets",
         "apps.commissioning.viewsets.documentation_viewsets",

@@ -8,7 +8,7 @@ import type { SubscriptionRecord } from "@features/abos/pages/types";
  * (``SubscriptionViewSet.reject``) + i18n keys and re-exports the generic
  * surface under the subscription names the page reads.
  */
-export const useRejectAboModal = () => {
+export const useRejectSubscriptionModal = () => {
   const modal = useRejectModal<SubscriptionRecord>({
     rejectFn: (id, reason) => commissioningAbosRejectCreate(id, { reason }),
     successKey: "members.reject_success",

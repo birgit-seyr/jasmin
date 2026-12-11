@@ -2,8 +2,8 @@ import type { ShareDeliveryOverview } from "@shared/api/generated/models";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 
 /**
- * Shape of a Subscription row as it flows through the Abos page's
- * EditableTable. Pulled out of ``Abos.tsx`` to keep the page file
+ * Shape of a Subscription row as it flows through the Subscriptions page's
+ * EditableTable. Pulled out of ``Subscriptions.tsx`` to keep the page file
  * focused on glue + JSX. Field meanings track the backend
  * ``Subscription`` serializer's read view; many fields are
  * annotated (``*_string``, ``*_name``) and exist only on the read
@@ -47,7 +47,7 @@ export interface SubscriptionRecord extends TableRecord {
   admin_confirmed?: boolean;
   admin_rejected_at?: string | null;
   admin_rejection_reason?: string | null;
-  // Waiting-list offer state (WaitingListAbos): PENDING queued row, or
+  // Waiting-list offer state (WaitingListSubscriptions): PENDING queued row, or
   // SPOT_AVAILABLE once the office has offered a freed spot and is awaiting the
   // member's magic-link response (with ``notification_expires_at``).
   waiting_list_status?: string | null;

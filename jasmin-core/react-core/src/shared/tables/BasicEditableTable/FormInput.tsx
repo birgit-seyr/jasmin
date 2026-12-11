@@ -389,7 +389,7 @@ const FormInput = forwardRef<FormInputRef, FormInputProps>(
                 onChange(formatted);
               }
               // Fire ``onFieldChange`` so column-level handlers (e.g.
-              // ``Abos.handleValidFromChange`` that auto-computes
+              // ``Subscriptions.handleValidFromChange`` that auto-computes
               // ``valid_until`` from ``valid_from``) actually run on
               // date inputs. Without this the column-level
               // ``onFieldChange`` is dead code for ``inputType:

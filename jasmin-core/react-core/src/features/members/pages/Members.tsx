@@ -807,6 +807,7 @@ export default function Members() {
             handleOpenRejectModal(target);
           }
         }}
+        onReopened={handleOpenAdminConfirmationModal}
         loading={adminModalLoading}
       />
 

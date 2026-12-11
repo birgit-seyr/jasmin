@@ -162,13 +162,14 @@ def _issue_login_tokens(*, user: JasminUser, tenant) -> LoginResult:
     update_last_login(None, user)
 
     refresh = RefreshToken.for_user(user)
-    access = refresh.access_token
-    access["tenant_id"] = str(tenant.schema_name)
-    access["tenant_name"] = str(tenant.name)
     refresh["tenant_id"] = str(tenant.schema_name)
     refresh[SESSION_GENERATION_CLAIM] = user.session_generation
     refresh[AUTH_TIME_CLAIM] = int(time.time())
     refresh[SESSION_ID_CLAIM] = uuid.uuid4().hex
+    # The access token copies the refresh token's claims when it is taken, so
+    # it is taken after them, as a refreshed one is.
+    access = refresh.access_token
+    access["tenant_name"] = str(tenant.name)
     user_roles = user.roles or ["member"]
     access["user_role"] = user_roles[0]
 

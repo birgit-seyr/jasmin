@@ -74,7 +74,8 @@
   },
   "member": {
     "already_confirmed": "This member is already confirmed.",
-    "already_rejected": "This member was rejected. Sending them a new invitation re-admits them.",
+    "already_rejected": "This member was rejected. Re-open the application or send a new invitation before confirming them.",
+    "not_rejected": "This member isn't rejected, so there's no application to re-open.",
     "link_conflict": "Cannot link — this user is already attached to a different member.",
     "user_already_linked": "This user is already linked to a member.",
     "linking_staff_login_needs_admin": "This email address belongs to a staff or customer login. Only an admin can link it to a member, when creating the member.",
@@ -111,7 +112,10 @@
     "rejected_kept": "A rejected application is kept for the statistics and can't be deleted.",
     "in_use": "This member is still in use (by subscriptions, consents, cooperative shares or a billing profile, say) and can't be deleted.",
     "exit_before_transfer": "The exit date is before a coop share transfer of this member ({{transfer_date}}). A member can't leave before their own transfer: if the exit really is earlier, the transfer was recorded wrongly.",
-    "number_unknown": "No member has member number {{member_number}}."
+    "number_unknown": "No member has member number {{member_number}}.",
+    "import": {
+      "already_imported": "A member with these names, email addresses and birth date already exists. The row was skipped (already imported). If it is a different person, add them in the member list."
+    }
   },
   "coop_share": {
     "contract_agreement_required": "Please agree to the cooperative-share contract to subscribe cooperative shares.",
@@ -120,7 +124,10 @@
     "confirmed_immutable": "A confirmed cooperative share can't be deleted — cancel the share (or the member) instead.",
     "confirmed_fields_locked": "The amount, member, due date and increase flag of a confirmed cooperative share can no longer be changed — cancel the share and record a new one instead.",
     "not_pending": "Only a pending cooperative share (not confirmed, not canceled) can be confirmed.",
-    "not_from_a_transfer": "This share was not created by a transfer."
+    "not_from_a_transfer": "This share was not created by a transfer.",
+    "import": {
+      "already_imported": "Member {{member_number}} already had cooperative shares. The row was skipped (already imported). Add further shares in the cooperative shares list."
+    }
   },
   "coop_share_transfer": {
     "same_member": "Cooperative shares can't be transferred to the same member.",
@@ -521,6 +528,7 @@
   },
   "consent": {
     "already_revoked": "This consent has already been revoked.",
+    "not_revocable": "A contract can't be revoked. It ends when it is cancelled.",
     "revoke_reason_reserved": "This reason is reserved for consents replaced by a new signature. Please enter a different reason.",
     "document_in_use": "This consent document is already in use and cannot be deleted — publish a new version instead.",
     "document_not_found": "Consent document not found.",

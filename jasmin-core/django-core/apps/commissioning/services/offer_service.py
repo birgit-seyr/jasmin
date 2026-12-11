@@ -1008,8 +1008,8 @@ class OfferService:
                         "offer_url": offer_url,
                     },
                     language=ctx["tenant_language"] or None,
-                    related_object_type="offer_group",
-                    related_object_id=str(offer_group.id),
+                    related_object_type="reseller",
+                    related_object_id=str(reseller.id),
                 )
             except (
                 smtplib.SMTPException,

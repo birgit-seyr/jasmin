@@ -7,7 +7,7 @@
  * ("peak") ISO week's occupancy across that range, the capacity, the free
  * slots and which week is tightest. It reads the EXACT same per-week
  * ``capacity_by_week`` + ``termCapacity`` evaluator the new-subscription modal
- * and the Abos select use, so this panel is the visual single-source-of-truth:
+ * and the Subscriptions select use, so this panel is the visual single-source-of-truth:
  * if it says "full", a save for an overlapping term waiting_lists — and vice versa.
  *
  * The capacity window is fetched wide + fixed by the parent (this year + next);

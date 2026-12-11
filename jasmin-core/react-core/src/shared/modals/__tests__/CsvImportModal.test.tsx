@@ -92,6 +92,22 @@ describe("CsvImportButton", () => {
     expect(screen.getByText("csv_upload.button")).toBeInTheDocument();
   });
 
+  it("offers a page's example list as a download under its own file name", async () => {
+    renderButton({
+      example: { href: "/assets/example.csv", filename: "example.csv" },
+    });
+    await open();
+    const link = screen.getByText("download.csv_example").closest("a");
+    expect(link).toHaveAttribute("href", "/assets/example.csv");
+    expect(link).toHaveAttribute("download", "example.csv");
+  });
+
+  it("offers no example list where the page has none", async () => {
+    renderButton();
+    await open();
+    expect(screen.queryByText("download.csv_example")).not.toBeInTheDocument();
+  });
+
   it("titles the modal with the model's translated entity name", async () => {
     renderButton();
     await open();

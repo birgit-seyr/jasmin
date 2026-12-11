@@ -24,4 +24,6 @@ export interface SarConsentRecord {
   /** @nullable */
   revoked_at: string | null;
   revoked_reason: string;
+  /** False once revoked, and always for a contract's signature, which ends by cancelling the contract. */
+  can_be_revoked: boolean;
 }

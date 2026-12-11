@@ -46,7 +46,7 @@ vi.mock(
 );
 
 import { paymentsChargeSchedulesRegenerateCreate } from "@shared/api/generated/payments-—-charge-schedule/payments-—-charge-schedule";
-import ChargesAbos from "../ChargesAbos";
+import ChargesSubscriptions from "../ChargesSubscriptions";
 
 /** ``count`` members named "Member 001" …, each with two monthly charges. */
 function twoChargesEach(count: number): ChargeSchedule[] {
@@ -75,7 +75,7 @@ function twoChargesEach(count: number): ChargeSchedule[] {
 function renderPage() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ChargesAbos />
+      <ChargesSubscriptions />
     </QueryClientProvider>,
   );
 }
@@ -83,7 +83,7 @@ function renderPage() {
 /** The table row holding ``text``. */
 const rowWith = (text: string) => screen.getByText(text).closest("tr")!;
 
-describe("ChargesAbos", () => {
+describe("ChargesSubscriptions", () => {
   it("lines each member's subtotal row up with the charge rows", () => {
     charges.rows = twoChargesEach(1);
     renderPage();

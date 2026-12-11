@@ -29,7 +29,7 @@ export default function ConfigurationSubscriptions() {
             label: t("settings.commissioning.season_start_week"),
             description: t("settings.commissioning.season_start_week_desc"),
             // Stored as ISO calendar week so the same value drives
-            // every year's ``valid_until`` derivation in Abos.tsx
+            // every year's ``valid_until`` derivation in Subscriptions.tsx
             // (Monday of that week → -1 day → preceding Sunday).
             type: "number",
             min: 1,
