@@ -14,7 +14,9 @@
 #   huey      - background task worker
 #   frontend  - SPA served by nginx (built at image time)
 #   gateway   - public-facing nginx (TLS, routing)
-#   uptime-kuma - self-hosted uptime monitor (NOT publicly exposed; SSH tunnel)
+#   uptime-kuma - self-hosted uptime monitor (loopback port only; SSH tunnel)
+#   glitchtip-web / -migrate - error tracking (web on a loopback port
+#             only; migrate runs once per start and exits)
 #   certbot   - Let's Encrypt renewal loop
 # =============================================================================
 
@@ -262,6 +264,9 @@ services:
       <<: *backend-env
       SKIP_MIGRATIONS: "1"
       SKIP_COLLECTSTATIC: "1"
+      # Uptime Kuma push URL (http://uptime-kuma:3001/api/push/<token>) that
+      # huey_heartbeat calls every minute. Empty = no push.
+      KUMA_PUSH_HUEY_URL: ${KUMA_PUSH_HUEY_URL:-}
     volumes:
       - media_volume:/app/media
       - logs_volume:/app/logs
@@ -281,9 +286,13 @@ services:
       # huey_heartbeat (apps/notifications/tasks.py) rewrites this file every
       # minute while the scheduler + a worker are alive. A missing/stale file
       # means a dead OR wedged consumer (all threads blocked) — which otherwise
-      # "looks up" while every job and periodic sweep silently stops — so fail
-      # the check and let the restart policy replace it. Complements the
-      # app-level reconcile_stale_background_jobs watchdog + its admin alert.
+      # "looks up" while every job and periodic sweep silently stops — so the
+      # check marks the container unhealthy. Nothing restarts it for that:
+      # ``restart: unless-stopped`` acts only when the process exits, never on
+      # an unhealthy status. The same task pushes to KUMA_PUSH_HUEY_URL, so
+      # Uptime Kuma alerts when the pushes stop; the restart is then manual
+      # (``docker compose restart huey``). Complements the app-level
+      # reconcile_stale_background_jobs watchdog + its admin alert.
       test:
         - CMD-SHELL
         - "python -c 'import os,sys,time; sys.exit(0 if os.path.exists(sys.argv[1]) and time.time()-os.path.getmtime(sys.argv[1])<180 else 1)' /tmp/huey_heartbeat"
@@ -347,6 +356,11 @@ services:
       # so no compose edit is needed. Unset -> local-only backups.
       RCLONE_REMOTE: ${RCLONE_REMOTE:-}
       RCLONE_CONFIG: ${RCLONE_CONFIG:-}
+      # Uptime Kuma push URL (http://uptime-kuma:3001/api/push/<token>) that
+      # backup.sh calls after each nightly run: "up" once the dump is verified
+      # and every off-host push went through, "down" when a push failed. No
+      # push when the run fails. Empty = no push.
+      KUMA_PUSH_BACKUP_URL: ${KUMA_PUSH_BACKUP_URL:-}
     volumes:
       - ./backups:/backups:rw
       # Read-only source for the media archive step in backup.sh.
@@ -449,18 +463,22 @@ services:
       retries: 3
 
   uptime-kuma:
-    # Self-hosted uptime monitor. NOT exposed to the public internet —
-    # the UI is reachable only via SSH tunnel:
+    # Self-hosted uptime monitor, started by scripts/deploy.sh. NOT exposed to
+    # the public internet — the port below binds to the host's loopback only,
+    # so the UI is reachable only via SSH tunnel:
     #
     #     ssh -L 3001:localhost:3001 <host>
     #     # then open http://localhost:3001 in your browser
     #
+    # Keep the 127.0.0.1: a published Docker port is opened through Docker's
+    # own iptables chain, which ufw never sees, so "3001:3001" would put the
+    # admin UI on the internet whatever ufw says.
+    #
     # When you want to flip this into a public status page, add an
     # nginx server block under e.g. ``status.${FRONTEND_DOMAIN}`` that
     # proxies to ``uptime-kuma:3001`` (it joins ``jasmin-net`` so the
-    # gateway can reach it via service-name DNS), reuse the wildcard
-    # TLS cert, and only THEN add an exposed port here. Until then,
-    # tunnel access keeps the Node admin UI off the internet.
+    # gateway can reach it via service-name DNS) and reuse the wildcard
+    # TLS cert.
     #
     # Configure monitors against the public-facing URL, NOT the
     # internal ``backend`` service, so Kuma tests what an actual user
@@ -469,6 +487,11 @@ services:
     # while the backend also reaches the database and Redis takes writes.
     # ``/health/`` is the containers' liveness check and stays 200 through
     # an outage of either.
+    #
+    # backup.sh and huey push heartbeats to it over jasmin-net
+    # (KUMA_PUSH_BACKUP_URL, KUMA_PUSH_HUEY_URL). Kuma runs on the same VM,
+    # so it cannot report the whole host going down — that needs one check
+    # from another machine.
     image: louislam/uptime-kuma:1
     restart: unless-stopped
     logging: *default-logging
@@ -477,6 +500,8 @@ services:
     mem_limit: 256m
     pids_limit: 128
     cpus: 0.5
+    ports:
+      - "127.0.0.1:3001:3001"
     volumes:
       - uptime_kuma_data:/app/data
     networks: [jasmin-net]
@@ -486,21 +511,33 @@ services:
   #   - Separate database ``glitchtip`` on the same postgres instance, owned by
   #     a DEDICATED least-privileged role (NOT the tenant-DB superuser) so a
   #     GlitchTip compromise can't yield the tenant-DB credentials. One-time
-  #     setup before first ``up`` (uses GLITCHTIP_DB_USER/GLITCHTIP_DB_PASSWORD
-  #     from .env):
-  #         docker compose exec postgres psql -U ${POSTGRES_USER} -c \
-  #           "CREATE ROLE glitchtip LOGIN PASSWORD '<GLITCHTIP_DB_PASSWORD>';"
-  #         docker compose exec postgres psql -U ${POSTGRES_USER} -c \
-  #           "CREATE DATABASE glitchtip OWNER glitchtip;"
-  #   - Redis DB index 2 (Jasmin uses 0).
+  #     setup before first ``up`` (replace <GLITCHTIP_DB_PASSWORD> with the
+  #     value in .env). The single quotes keep $POSTGRES_USER for the
+  #     container's shell, where it is set; the host shell has no such variable:
+  #         docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres' <<'SQL'
+  #         CREATE ROLE glitchtip LOGIN PASSWORD '<GLITCHTIP_DB_PASSWORD>';
+  #         CREATE DATABASE glitchtip OWNER glitchtip;
+  #         SQL
+  #     scripts/deploy.sh starts glitchtip-web (after glitchtip-migrate) once it
+  #     exists. Set GLITCHTIP_DOMAIN with its scheme (http://localhost:8004, the
+  #     tunnel URL below) and GLITCHTIP_EMAIL_URL (see EMAIL_URL) first.
+  #   - Redis DB index 2 (Jasmin uses 0). The index separates keys, not memory:
+  #     both share the instance's 384 MB noeviction cap, so a task backlog
+  #     that fills it makes redis refuse Huey's enqueues and the cache writes
+  #     as well. Watch ``redis-cli info memory``; if GlitchTip's share grows,
+  #     give it a redis of its own.
   #
-  # UI is NOT exposed publicly — reach via SSH tunnel:
+  # UI is NOT exposed publicly — the port below binds to the host's loopback
+  # only (keep the 127.0.0.1, see uptime-kuma). Reach it via SSH tunnel:
   #     ssh -L 8004:localhost:8004 <host>
-  #     # open http://localhost:8004 to create admin + projects, copy DSN
+  #     # open http://localhost:8004 to create the organization + project, copy DSN
+  # Registration is off, so create the first login on the server:
+  #     docker compose exec glitchtip-web ./manage.py createsuperuser
   #
   # The DJANGO backend can reach it over ``jasmin-net`` (the
   # ``SENTRY_DSN`` you paste into .env uses ``http://glitchtip-web:8000``)
-  # so server-side exceptions are captured immediately.
+  # so server-side exceptions are captured immediately, once
+  # ``docker compose up -d backend huey`` has picked the DSN up.
   #
   # FRONTEND error capture requires a public-facing route since the
   # browser posts events directly to GlitchTip. When you're ready:
@@ -530,11 +567,16 @@ services:
       DATABASE_URL: postgres://${GLITCHTIP_DB_USER:-glitchtip}:${GLITCHTIP_DB_PASSWORD:?GLITCHTIP_DB_PASSWORD is required (create the dedicated glitchtip DB role — see comment above)}@postgres:5432/glitchtip
       SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?GLITCHTIP_SECRET_KEY is required}
       PORT: "8000"
+      # consolemail:// only prints mail to the log, so GlitchTip sends no
+      # alerts until GLITCHTIP_EMAIL_URL is set, e.g.
+      # smtp+tls://<user>:<url-encoded password>@<host>:587
       EMAIL_URL: ${GLITCHTIP_EMAIL_URL:-consolemail://}
       DEFAULT_FROM_EMAIL: ${SERVER_EMAIL:-noreply@jasmin.coop}
       GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:?GLITCHTIP_DOMAIN is required}
       ENABLE_USER_REGISTRATION: "false"
       REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/2
+    ports:
+      - "127.0.0.1:8004:8000"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

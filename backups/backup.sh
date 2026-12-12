@@ -55,6 +55,13 @@ BACKUP_ENCRYPTION_KEY="${BACKUP_ENCRYPTION_KEY:?BACKUP_ENCRYPTION_KEY must be se
 # RCLONE_CONFIG=/backups/rclone.conf set in .env, every freshly written,
 # already-encrypted artifact is copied off-host. Unset -> local-only backups.
 RCLONE_REMOTE="${RCLONE_REMOTE:-}"
+# Set by push_offsite when an off-host copy fails; report_to_monitor turns it
+# into a "down" heartbeat.
+OFFSITE_FAILED=0
+
+# Optional Uptime Kuma push monitor, e.g. http://uptime-kuma:3001/api/push/<token>
+# (any query string is dropped and rebuilt). Unset -> no heartbeat.
+KUMA_PUSH_BACKUP_URL="${KUMA_PUSH_BACKUP_URL:-}"
 
 # ── Helpers ────────────────────────────────────────────────────
 # The passphrase reaches gpg on a pipe, never on its command line, which ``ps``
@@ -84,7 +91,24 @@ push_offsite() {
     # loudly instead — provisioning + verifying the first real push is the
     # operator go-live step.
     rclone copyto "$1" "${RCLONE_REMOTE}/$(basename "$1")" \
-        || echo "[$(date)] WARN: off-host push of $(basename "$1") failed" >&2
+        || { echo "[$(date)] WARN: off-host push of $(basename "$1") failed" >&2; OFFSITE_FAILED=1; }
+}
+
+# Heartbeat to the Uptime Kuma push monitor: "up" after a verified backup
+# whose off-host pushes all went through, "down" when one of them failed. A
+# failed run sends nothing (set -e ends a nightly run first; the startup run
+# reports only when it wrote a dump or archive and every step succeeded), so
+# the monitor alerts once its interval passes. The push itself is best-effort: a short
+# timeout, and a failure is a warning, never a failed backup.
+report_to_monitor() {
+    [ -n "$KUMA_PUSH_BACKUP_URL" ] || return 0
+    if [ "$OFFSITE_FAILED" -eq 0 ]; then
+        query="status=up&msg=OK"
+    else
+        query="status=down&msg=off-host%20push%20failed"
+    fi
+    wget -q -T 10 -O /dev/null "${KUMA_PUSH_BACKUP_URL%%\?*}?${query}" 2>/dev/null \
+        || echo "[$(date)] WARN: heartbeat to the backup monitor failed" >&2
 }
 
 # ── DB backup ──────────────────────────────────────────────────
@@ -418,6 +442,7 @@ case "${1:-scheduled}" in
         do_backup
         do_media_backup
         export_gdpr_ledger || true
+        report_to_monitor
         ;;
     ledger)
         # Refresh the GDPR deletion ledger (cron, and restore.sh before it
@@ -437,20 +462,28 @@ case "${1:-scheduled}" in
         wait_for_db \
             || echo "[$(date)] WARN: ${DB_HOST}:${DB_PORT} still refuses connections; trying the startup backup anyway" >&2
         ok=1
+        wrote=0
         # A restart or a deploy adds no copy of what a backup from the last 20
         # hours already holds; a deploy's predeploy dump counts as one.
         if recent=$(recent_backup "${DB_NAME}_*.sql.gz.gpg" dump_is_complete); then
             echo "[$(date)] $(basename "$recent") is recent and verifies; no startup DB dump"
         else
+            wrote=1
             do_backup || ok=0
         fi
         if recent=$(recent_backup "${DB_NAME}_media_*.tar.gz.gpg" archive_is_complete); then
             echo "[$(date)] $(basename "$recent") is recent and verifies; no startup media archive"
         else
+            wrote=1
             do_media_backup || ok=0
         fi
         export_gdpr_ledger || true
-        if [ "$ok" -eq 0 ]; then
+        if [ "$ok" -eq 1 ]; then
+            # A pass that only reused recent backups has nothing to report:
+            # an "up" would cover a failed off-host push of the run that wrote
+            # them.
+            [ "$wrote" -eq 0 ] || report_to_monitor
+        else
             echo "[$(date)] ERROR: startup backup FAILED (see above); starting cron anyway, the run at '${SCHEDULE}' tries again" >&2
         fi
         echo "${SCHEDULE} ${SELF} now >> /var/log/backup.log 2>&1" > /etc/crontabs/root

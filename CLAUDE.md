@@ -598,7 +598,9 @@ outside Huey on purpose:
 - certificate renewal, in certbot's renewal loop, with the gateway's 12-hourly
   nginx reload that picks the renewed certificate up;
 - the worker's own liveness, through the `huey` container's heartbeat
-  healthcheck (`docker-compose.yml`), since a dead Huey can't report itself.
+  healthcheck (`docker-compose.yml`) and the Uptime Kuma push monitor the same
+  heartbeat feeds (`KUMA_PUSH_HUEY_URL`), since a dead Huey can't report
+  itself. Docker only marks the container unhealthy; Kuma raises the alert.
 
 ## Frontend rules
 
@@ -1400,6 +1402,9 @@ built from the app's data quotes it.
   has to be in the pull zone before it gets any answer
 - `certbot`: Let's Encrypt renewal (wildcard certs via Linode DNS plugin)
 - `backup`: nightly encrypted DB dump + media archive
+- `uptime-kuma`: uptime monitor with the push monitors for backup and huey;
+  its UI on `127.0.0.1:3001`, reached through an SSH tunnel. GlitchTip
+  (`glitchtip-web`, `127.0.0.1:8004`) starts once its database exists
 
 ### Management commands
 

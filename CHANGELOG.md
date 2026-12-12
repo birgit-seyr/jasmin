@@ -44,6 +44,26 @@ refactors, tests and tooling stay in the commit log.
   look for `csp.violation` lines in the backend log, which are still written.
   To go back to reporting only, rename the header to
   `Content-Security-Policy-Report-Only` in both files and restart the gateway.
+- `scripts/deploy.sh` now starts Uptime Kuma with the core stack. Its admin UI
+  is published on the host's loopback only (`127.0.0.1:3001`) and is reached
+  through `ssh -L 3001:localhost:3001 <host>`. Create the admin account there,
+  add a notification channel (email, say) as the default for new monitors —
+  without one a monitor turns red and tells nobody — and add monitors: each
+  tenant host, `https://<domain>/health/ready/` with certificate expiry, and
+  two push monitors, "backup" (interval 25 h) and "huey" (interval 5 min, so
+  that a deploy's huey restart doesn't raise a false alarm). Put their push
+  URLs in `.env`, with the internal host name, as `KUMA_PUSH_BACKUP_URL` and
+  `KUMA_PUSH_HUEY_URL`
+  (`http://uptime-kuma:3001/api/push/<token>`), then
+  `docker compose up -d huey backup`. The nightly backup then reports "up"
+  once its dump is verified and every off-host copy went through, and "down"
+  when a copy failed; huey reports every minute. Docker marks a wedged huey
+  unhealthy but doesn't restart it, so the huey monitor is what raises the
+  alarm. Kuma runs on the same server, so add one check from another machine
+  on `/health/ready/` as well.
+- GlitchTip's web UI is published on `127.0.0.1:8004` as well, and deploy
+  starts it once its `glitchtip` database exists (the steps are in the
+  GlitchTip comment in `docker-compose.yml`). Until then it stays stopped.
 
 ### Behaviour changes
 

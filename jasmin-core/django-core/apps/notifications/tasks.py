@@ -3,7 +3,8 @@
 Housekeeping tasks: ``cleanup_stale_email_logs`` (EmailLog retention pruning),
 ``reconcile_stale_background_jobs`` (marks worker-lost jobs failed + alerts),
 ``prune_old_background_jobs`` (BackgroundJob retention pruning), and
-``huey_heartbeat`` (liveness signal for the consumer's Docker healthcheck).
+``huey_heartbeat`` (liveness signal for the consumer's Docker healthcheck and
+the Uptime Kuma push monitor).
 
 Bootstrap reminder: nothing in this file runs until the ``HUEY`` config
 block in ``config/settings.py`` is uncommented and a worker process
@@ -13,9 +14,12 @@ starts.
 from __future__ import annotations
 
 import datetime
+import http.client
 import logging
 import os
 import time
+import urllib.parse
+import urllib.request
 
 from django.core.mail import mail_admins
 from django.db.models import Q
@@ -209,20 +213,51 @@ def prune_old_background_jobs() -> None:
     )
 
 
-# Liveness heartbeat for the Huey container's Docker healthcheck. The consumer
-# rewrites HUEY_HEARTBEAT_FILE every minute; the compose healthcheck fails the
-# container when the file is missing or stale (all workers wedged / scheduler
-# dead), so orchestration restarts a consumer that "looks up" but runs nothing.
-# ``periodic_task`` (no DB) on purpose: a DB hiccup must not mask a live
-# consumer — the database is the concern of the backend's readiness probe,
-# /health/ready/. This is infra, not a business job, so it is intentionally NOT
-# in run_periodic_tasks_now.
+# Liveness heartbeat for the Huey container. The consumer rewrites
+# HUEY_HEARTBEAT_FILE every minute; the compose healthcheck marks the container
+# unhealthy when the file is missing or stale (all workers wedged / scheduler
+# dead). Docker does not restart an unhealthy container, so the same task also
+# pushes to the Uptime Kuma push monitor in KUMA_PUSH_HUEY_URL, which alerts
+# once the pushes stop. ``periodic_task`` (no DB) on purpose: a DB hiccup must
+# not mask a live consumer — the database is the concern of the backend's
+# readiness probe, /health/ready/. This is infra, not a business job, so it is
+# intentionally NOT in run_periodic_tasks_now.
 _HEARTBEAT_FILE = os.environ.get("HUEY_HEARTBEAT_FILE", "/tmp/huey_heartbeat")
+
+# Short: the push runs on a worker thread every minute, and Kuma sits on the
+# same Docker network.
+_MONITOR_PUSH_TIMEOUT_SECONDS = 5
+
+
+def _push_to_monitor() -> None:
+    """Report "up" to the Uptime Kuma push URL in ``KUMA_PUSH_HUEY_URL``.
+
+    No-op while the variable is unset. Any query string on the URL is replaced.
+    A failed push only logs a warning — the monitor alerts on the missing push,
+    and the task must keep running. The URL carries the monitor's token, so it
+    stays out of the log.
+    """
+    push_url = os.environ.get("KUMA_PUSH_HUEY_URL", "").strip()
+    if not push_url:
+        return
+    parts = urllib.parse.urlsplit(push_url)
+    if parts.scheme not in ("http", "https"):
+        log.warning("housekeeping.huey_heartbeat.push_skipped reason=scheme")
+        return
+    url = urllib.parse.urlunsplit(parts._replace(query="status=up&msg=OK", fragment=""))
+    try:
+        with urllib.request.urlopen(url, timeout=_MONITOR_PUSH_TIMEOUT_SECONDS):
+            pass
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        log.warning(
+            "housekeeping.huey_heartbeat.push_failed error=%s",
+            type(error).__name__,
+        )
 
 
 @periodic_task(crontab(minute="*"))
 def huey_heartbeat() -> None:
-    """Touch the heartbeat file so the container healthcheck sees a live consumer."""
+    """Touch the heartbeat file and push to the uptime monitor."""
     try:
         with open(_HEARTBEAT_FILE, "w") as handle:
             handle.write(str(int(time.time())))
@@ -230,3 +265,4 @@ def huey_heartbeat() -> None:
         log.exception(
             "housekeeping.huey_heartbeat.write_failed path=%s", _HEARTBEAT_FILE
         )
+    _push_to_monitor()
