@@ -148,6 +148,14 @@ class UserNotPendingInvitation(BadRequestError):
     code = "admin_user.not_pending_invitation"
 
 
+class OwnTwoFactorResetRefused(BadRequestError):
+    """An admin may reset another user's 2FA, never their own: with only a
+    session and the password, that would remove the factor ``disable`` asks a
+    code for."""
+
+    code = "admin_user.own_two_factor_reset"
+
+
 # --------------------------------------------------------------------------- #
 # Password reset                                                              #
 # --------------------------------------------------------------------------- #

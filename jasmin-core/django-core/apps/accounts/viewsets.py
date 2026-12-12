@@ -20,11 +20,12 @@ from apps.authz.permissions import IsAdmin, RolePermissionsMixin
 from apps.shared.request_utils import auth_user
 from core.serializers import ErrorResponseSerializer
 
-from .errors import UserNotFound, UserNotPendingInvitation
+from .errors import OwnTwoFactorResetRefused, UserNotFound, UserNotPendingInvitation
 from .models import JasminUser
 from .permissions import RequiresStepUp
 from .serializers import (
     AdminUserCreateRequestSerializer,
+    AdminUserListRowSerializer,
     AdminUserRowSerializer,
     AdminUserUpdateRequestSerializer,
 )
@@ -34,6 +35,7 @@ from .services import (
     serialize_user_row,
     update_user_admin,
 )
+from .services.two_factor_service import reset_by_admin, user_ids_with_two_factor
 
 
 class AdminUserViewSet(RolePermissionsMixin, ViewSet):
@@ -72,18 +74,27 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
             field in data for field in self._PRIVILEGE_FIELDS
         ):
             perms.append(RequiresStepUp())
+        # Removing a second factor is always a privilege change.
+        if self.action == "reset_two_factor":
+            perms.append(RequiresStepUp())
         return perms
 
     @extend_schema(
         summary="List tenant users (admin)",
         responses={
-            200: AdminUserRowSerializer(many=True),
+            200: AdminUserListRowSerializer(many=True),
             401: ErrorResponseSerializer,
             403: ErrorResponseSerializer,
         },
     )
     def list(self, request: Request) -> Response:
-        return Response(list_active_users())
+        with_two_factor = user_ids_with_two_factor()
+        return Response(
+            [
+                {**row, "has_two_factor": row["id"] in with_two_factor}
+                for row in list_active_users()
+            ]
+        )
 
     @extend_schema(
         summary="Create a tenant user and send invitation email (admin)",
@@ -223,4 +234,36 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
         if user.account_status != "pending_invitation":
             raise UserNotPendingInvitation("User is not waiting for an invitation.")
         cancel_invitation(user=user, cancelled_by=auth_user(request))
+        return Response(serialize_user_row(user))
+
+    @extend_schema(
+        summary="Reset a user's two-factor auth (admin)",
+        description=(
+            "Removes the user's authenticator and recovery codes, for a user "
+            "who lost both. A role that requires two-factor auth enrols again "
+            "at its next login; any other signs in with the password alone "
+            "until it does. Needs a fresh step-up; refused for the admin's own "
+            "account and for a user without two-factor auth."
+        ),
+        request=None,
+        responses={
+            200: AdminUserRowSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+            404: ErrorResponseSerializer,
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="reset-two-factor")
+    def reset_two_factor(self, request: Request, pk: str | None = None) -> Response:
+        try:
+            user = JasminUser.objects.get(id=pk)
+        except JasminUser.DoesNotExist as exc:
+            raise UserNotFound("User not found") from exc
+        actor = auth_user(request)
+        if user.pk == actor.pk:
+            raise OwnTwoFactorResetRefused(
+                "Disable your own two-factor auth in your profile."
+            )
+        reset_by_admin(user=user, actor=actor)
         return Response(serialize_user_row(user))

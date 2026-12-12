@@ -4,7 +4,8 @@
 // description. Staff and customer invitations stay available, and a refused
 // resend shows the server's reason. Without an SMTP host of the tenant's own,
 // no invitation can be sent or re-sent at all. An open invitation can be
-// cancelled, after a confirmation.
+// cancelled, after a confirmation. Another user's two-factor auth can be
+// reset, after a confirmation; the admin's own can't.
 
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +32,7 @@ const api = vi.hoisted(() => ({
   users: [] as Record<string, unknown>[],
   resend: vi.fn(),
   cancel: vi.fn(),
+  resetTwoFactor: vi.fn(),
 }));
 const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const apiError = vi.hoisted(() => ({ getErrorMessage: vi.fn() }));
@@ -45,6 +47,7 @@ vi.mock("@shared/api/generated/auth/auth", () => ({
   authAdminUsersCancelInvitationCreate: (id: string) => api.cancel(id),
   authAdminUsersPartialUpdate: vi.fn(),
   authAdminUsersResendInvitationCreate: (id: string) => api.resend(id),
+  authAdminUsersResetTwoFactorCreate: (id: string) => api.resetTwoFactor(id),
   getAuthAdminUsersListQueryKey: () => ["/api/auth/admin/users/"],
   useAuthAdminUsersList: () => ({ data: api.users, isFetching: false }),
 }));
@@ -102,6 +105,9 @@ vi.mock("@shared/ui", async () => {
   };
 });
 
+vi.mock("@shared/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "admin-login" } }),
+}));
 vi.mock("@shared/auth", () => ({ RoleTags: () => null }));
 vi.mock("@shared/modals", () => ({ InviteUserModal: () => null }));
 vi.mock("@features/configuration/modals", () => ({
@@ -160,6 +166,7 @@ beforeEach(() => {
   ];
   api.resend.mockReset();
   api.cancel.mockReset();
+  api.resetTwoFactor.mockReset();
   notify.success.mockReset();
   notify.error.mockReset();
   apiError.getErrorMessage.mockReset();
@@ -295,5 +302,53 @@ describe("ConfigurationUsers cancel invitation", () => {
     expect(
       row.queryByRole("button", { name: "users.cancel_invitation" }),
     ).toBeNull();
+  });
+});
+
+describe("ConfigurationUsers reset two-factor auth", () => {
+  function activeLogin(id: string, hasTwoFactor: boolean) {
+    return {
+      ...pendingLogin(id, ["office"]),
+      account_status: "active",
+      invitation_expires_at: null,
+      has_two_factor: hasTwoFactor,
+    };
+  }
+
+  it("resets another user's two-factor auth after a confirmation", async () => {
+    api.users = [activeLogin("office-login", true)];
+    api.resetTwoFactor.mockResolvedValue({});
+    renderPage();
+
+    await userEvent.click(
+      within(screen.getByTestId("user-row-office-login")).getByRole("button", {
+        name: "users.reset_two_factor",
+      }),
+    );
+    expect(api.resetTwoFactor).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(await screen.findByRole("tooltip")).getByRole("button", {
+        name: "users.reset_two_factor",
+      }),
+    );
+
+    expect(api.resetTwoFactor).toHaveBeenCalledWith("office-login");
+    expect(notify.success).toHaveBeenCalledWith("users.two_factor_reset_done");
+  });
+
+  it("offers no reset without two-factor auth or on the admin's own row", () => {
+    api.users = [
+      activeLogin("office-login", false),
+      activeLogin("admin-login", true),
+    ];
+    renderPage();
+
+    for (const userId of ["office-login", "admin-login"]) {
+      expect(
+        within(screen.getByTestId(`user-row-${userId}`)).queryByRole("button", {
+          name: "users.reset_two_factor",
+        }),
+      ).toBeNull();
+    }
   });
 });

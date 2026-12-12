@@ -369,7 +369,8 @@
     "not_found": "Admin user not found.",
     "invalid": "Invalid admin user input.",
     "not_pending_invitation": "No pending invitation exists for this user.",
-    "roles_required": "Select at least one role for the new user."
+    "roles_required": "Select at least one role for the new user.",
+    "own_two_factor_reset": "Disable your own two-factor authentication in your profile."
   },
   "auth": {
     "error": "Authentication failed.",

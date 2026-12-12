@@ -80,7 +80,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/AdminUserRow'
+                  $ref: '#/components/schemas/AdminUserListRow'
           description: ''
         '401':
           content:
@@ -310,6 +310,56 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/auth/admin/users/{id}/reset-two-factor/:
+    post:
+      operationId: auth_admin_users_reset_two_factor_create
+      description: Removes the user's authenticator and recovery codes, for a user
+        who lost both. A role that requires two-factor auth enrols again at its next
+        login; any other signs in with the password alone until it does. Needs a fresh
+        step-up; refused for the admin's own account and for a user without two-factor
+        auth.
+      summary: Reset a user's two-factor auth (admin)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - auth
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserRow'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
           content:
             application/json:
               schema:
@@ -31986,6 +32036,74 @@ components:
       - email
       - first_name
       - last_name
+    AdminUserListRow:
+      type: object
+      description: One row of the users page, with whether the user has 2FA on.
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+        last_name:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        user_language:
+          type: string
+          nullable: true
+        account_status:
+          type: string
+        is_active:
+          type: boolean
+        date_joined:
+          type: string
+          format: date-time
+          nullable: true
+        last_login:
+          type: string
+          format: date-time
+          nullable: true
+        activated_at:
+          type: string
+          format: date-time
+          nullable: true
+        inactivated_at:
+          type: string
+          format: date-time
+          nullable: true
+        invitation_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_invitation_expired:
+          type: boolean
+        reseller_id:
+          type: string
+          nullable: true
+        has_two_factor:
+          type: boolean
+      required:
+      - account_status
+      - activated_at
+      - date_joined
+      - email
+      - first_name
+      - has_two_factor
+      - id
+      - inactivated_at
+      - invitation_expires_at
+      - is_active
+      - is_invitation_expired
+      - last_login
+      - last_name
+      - reseller_id
+      - roles
+      - user_language
     AdminUserRow:
       type: object
       description: |-

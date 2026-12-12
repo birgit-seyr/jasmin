@@ -67,6 +67,12 @@ refactors, tests and tooling stay in the commit log.
 
 ### Behaviour changes
 
+- An admin can reset another user's two-factor authentication on the users
+  page ("Reset 2FA"), for someone who lost both the authenticator app and the
+  recovery codes. It asks for the admin's password first (and the
+  authenticator code too while `STEP_UP_REQUIRES_TOTP` is on), and it is not
+  offered for the admin's own account. Each reset writes a
+  `2fa.reset_by_admin` line with both users' ids to the backend log.
 - An active share article or extra article with the name, unit and
   "purchased" flag of another active one is refused, now regardless of upper
   or lower case, and also in the CSV import: the row is reported and the

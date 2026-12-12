@@ -382,6 +382,12 @@ class AdminUserRowSerializer(serializers.Serializer):
     reseller_id = serializers.CharField(allow_null=True)
 
 
+class AdminUserListRowSerializer(AdminUserRowSerializer):
+    """One row of the users page, with whether the user has 2FA on."""
+
+    has_two_factor = serializers.BooleanField()
+
+
 class AdminUserCreateRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()
     first_name = serializers.CharField(max_length=PERSON_NAME_MAX_LENGTH)

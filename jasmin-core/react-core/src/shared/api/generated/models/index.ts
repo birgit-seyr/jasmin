@@ -32,6 +32,7 @@ export * from './adminSubjectAccessBundleMember';
 export * from './adminSubjectAccessBundleReseller';
 export * from './adminUserCreateRequest';
 export * from './adminUserCreateRequestUserLanguage';
+export * from './adminUserListRow';
 export * from './adminUserRow';
 export * from './appLabelEnum';
 export * from './authorKindEnum';

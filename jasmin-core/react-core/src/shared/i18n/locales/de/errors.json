@@ -369,7 +369,8 @@
     "not_found": "Admin-User nicht gefunden.",
     "invalid": "Admin-User-Eingabe ungültig.",
     "not_pending_invitation": "Für diesen User gibt es keine ausstehende Einladung.",
-    "roles_required": "Bitte mindestens eine Rolle für den neuen User auswählen."
+    "roles_required": "Bitte mindestens eine Rolle für den neuen User auswählen.",
+    "own_two_factor_reset": "Die eigene Zwei-Faktor-Authentifizierung wird im Profil deaktiviert."
   },
   "auth": {
     "error": "Authentifizierung fehlgeschlagen.",

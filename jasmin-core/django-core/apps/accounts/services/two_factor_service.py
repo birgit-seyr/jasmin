@@ -74,6 +74,13 @@ def has_two_factor(user: JasminUser) -> bool:
     return _active_totp(user) is not None
 
 
+def user_ids_with_two_factor() -> set[str]:
+    """The ids of every user with an active TOTP device, in one query."""
+    return set(
+        TOTPDevice.objects.filter(confirmed=True).values_list("user_id", flat=True)
+    )
+
+
 @dataclass
 class TwoFactorStatus:
     enrolled: bool
@@ -252,23 +259,41 @@ def verify_code(*, user: JasminUser, code: str) -> bool:
 # --------------------------------------------------------------------------- #
 
 
+def _delete_devices(user: JasminUser) -> int:
+    """Delete the user's TOTP and recovery-code devices; return how many went."""
+    removed_totp, _ = TOTPDevice.objects.filter(user=user).delete()
+    removed_static, _ = StaticDevice.objects.filter(user=user).delete()
+    return removed_totp + removed_static
+
+
 def disable(*, user: JasminUser, code: str) -> None:
     """Disable 2FA. Requires a valid TOTP or recovery code."""
     verify_code(user=user, code=code)
-    TOTPDevice.objects.filter(user=user).delete()
-    StaticDevice.objects.filter(user=user).delete()
+    _delete_devices(user)
     logger.info("2fa.disabled user=%s", user.pk)
+
+
+def reset_by_admin(*, user: JasminUser, actor: JasminUser) -> None:
+    """Remove a user's 2FA for an admin, without a code.
+
+    For a user who lost both the authenticator and the recovery codes. They
+    enrol again afterwards; a role in ``TWO_FACTOR_REQUIRED_ROLES`` is made to at
+    its next login, any other may sign in with the password alone until then.
+    The caller gates it behind step-up and refuses the admin's own account.
+    """
+    if not has_two_factor(user):
+        raise TwoFactorNotEnrolled("Two-factor auth is not active for this user.")
+    _delete_devices(user)
+    logger.warning("2fa.reset_by_admin user=%s actor=%s", user.pk, actor.pk)
 
 
 def remove_all_devices(*, user: JasminUser) -> None:
     """Remove every TOTP and recovery-code device without asking for a code.
 
-    For the dev seeders, which reset fixed persona logins to a known state; a
-    user-facing path goes through ``disable``.
+    For the dev seeders, which reset fixed persona logins to a known state; the
+    user-facing paths are ``disable`` and ``reset_by_admin``.
     """
-    removed_totp, _ = TOTPDevice.objects.filter(user=user).delete()
-    removed_static, _ = StaticDevice.objects.filter(user=user).delete()
-    if removed_totp or removed_static:
+    if _delete_devices(user):
         logger.info("2fa.devices_removed user=%s", user.pk)
 
 

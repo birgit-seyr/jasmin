@@ -26,6 +26,7 @@ import type {
 
 import type {
   AdminUserCreateRequest,
+  AdminUserListRow,
   AdminUserRow,
   ErrorResponse,
   InvitationAcceptRequest,
@@ -131,7 +132,7 @@ export const authAdminUsersList = (
 ) => {
       
       
-      return axiosService<AdminUserRow[]>(
+      return axiosService<AdminUserListRow[]>(
       {url: `/api/auth/admin/users/`, method: 'GET', signal
     },
       );
@@ -473,6 +474,69 @@ export const useAuthAdminUsersResendInvitationCreate = <TError = ErrorResponse,
       > => {
 
       const mutationOptions = getAuthAdminUsersResendInvitationCreateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Removes the user's authenticator and recovery codes, for a user who lost both. A role that requires two-factor auth enrols again at its next login; any other signs in with the password alone until it does. Needs a fresh step-up; refused for the admin's own account and for a user without two-factor auth.
+ * @summary Reset a user's two-factor auth (admin)
+ */
+export const authAdminUsersResetTwoFactorCreate = (
+    id: string,
+ signal?: AbortSignal
+) => {
+      
+      
+      return axiosService<AdminUserRow>(
+      {url: `/api/auth/admin/users/${id}/reset-two-factor/`, method: 'POST', signal
+    },
+      );
+    }
+  
+
+
+export const getAuthAdminUsersResetTwoFactorCreateMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authAdminUsersResetTwoFactorCreate>>, TError,{id: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof authAdminUsersResetTwoFactorCreate>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['authAdminUsersResetTwoFactorCreate'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authAdminUsersResetTwoFactorCreate>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  authAdminUsersResetTwoFactorCreate(id,)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthAdminUsersResetTwoFactorCreateMutationResult = NonNullable<Awaited<ReturnType<typeof authAdminUsersResetTwoFactorCreate>>>
+    
+    export type AuthAdminUsersResetTwoFactorCreateMutationError = ErrorResponse
+
+    /**
+ * @summary Reset a user's two-factor auth (admin)
+ */
+export const useAuthAdminUsersResetTwoFactorCreate = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authAdminUsersResetTwoFactorCreate>>, TError,{id: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authAdminUsersResetTwoFactorCreate>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getAuthAdminUsersResetTwoFactorCreateMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
