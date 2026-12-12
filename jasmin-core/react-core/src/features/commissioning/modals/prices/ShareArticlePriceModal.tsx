@@ -15,7 +15,11 @@ import {
   useNumberFormat,
   useTimeBoundColumns,
 } from "@hooks/index";
-import { useOfferTiers, useTaxesArticles } from "@features/commissioning/hooks";
+// Straight from the modules, not the hooks barrel: it re-exports
+// useShareArticleColumn, which opens this modal, and the loop splits the build
+// into circular chunks.
+import { useOfferTiers } from "@features/commissioning/hooks/useOfferTiers";
+import { useTaxesArticles } from "@features/commissioning/hooks/useTaxesArticles";
 import type { EditableColumnConfig, TableRecord } from "@shared/tables/BasicEditableTable/types";
 import TimeBoundEditorModal, { type TimeBoundModalApi } from "../TimeBoundEditorModal";
 import { buildCurrencyPriceColumn, buildTaxRateColumn } from "./priceColumns";

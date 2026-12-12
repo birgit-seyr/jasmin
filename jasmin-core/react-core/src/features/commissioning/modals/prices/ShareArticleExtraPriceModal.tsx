@@ -15,7 +15,8 @@ import {
   useNumberFormat,
   useTimeBoundColumns,
 } from "@hooks/index";
-import { useOfferTiers } from "@features/commissioning/hooks";
+// Straight from the module, not the hooks barrel (see ShareArticlePriceModal).
+import { useOfferTiers } from "@features/commissioning/hooks/useOfferTiers";
 import type { EditableColumnConfig, TableRecord } from "@shared/tables/BasicEditableTable/types";
 import TimeBoundEditorModal, { type TimeBoundModalApi } from "../TimeBoundEditorModal";
 import { buildCurrencyPriceColumn, buildTaxRateColumn } from "./priceColumns";
