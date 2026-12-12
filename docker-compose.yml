@@ -553,7 +553,7 @@ services:
     # instance). Bump deliberately via the docker Dependabot entry; both
     # glitchtip services run the same image. This one process serves the UI
     # and ingest and also runs GlitchTip's task worker and scheduler.
-    image: glitchtip/glitchtip:7.0.0
+    image: glitchtip/glitchtip:7.0.1
     restart: unless-stopped
     logging: *default-logging
     # Non-critical observability — capped (incl. CPU) so an event spike can
@@ -588,7 +588,7 @@ services:
     # glitchtip-web skips its database setup (SKIP_INIT): this one-shot run
     # does it (migrations, cache table, event partitions) before the web
     # starts, then exits.
-    image: glitchtip/glitchtip:7.0.0
+    image: glitchtip/glitchtip:7.0.1
     restart: "no"
     logging: *default-logging
     mem_limit: 768m

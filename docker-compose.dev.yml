@@ -239,7 +239,7 @@ services:
     # Pinned to a published patch tag; keep this in sync with the prod compose
     # pin and with glitchtip-migrate below. This one process serves the UI and
     # ingest and also runs GlitchTip's task worker and scheduler.
-    image: glitchtip/glitchtip:7.0.0
+    image: glitchtip/glitchtip:7.0.1
     # Opt-in (see uptime-kuma): excluded from ``make dev-up``. Enable with
     # ``docker compose --profile observability up``.
     profiles: ["observability"]
@@ -266,7 +266,7 @@ services:
   glitchtip-migrate:
     # glitchtip-web skips its database setup (SKIP_INIT): this one-shot run
     # does it before the web starts, then exits.
-    image: glitchtip/glitchtip:7.0.0
+    image: glitchtip/glitchtip:7.0.1
     profiles: ["observability"] # opt-in (see glitchtip-web)
     command: ./bin/run-migrate.sh
     environment:
