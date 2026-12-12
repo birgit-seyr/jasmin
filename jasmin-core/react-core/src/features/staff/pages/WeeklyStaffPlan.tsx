@@ -28,6 +28,7 @@ import WeeklyPlanCell from "@features/staff/components/WeeklyPlanCell";
 import WeeklyPlanCopyTools from "@features/staff/components/WeeklyPlanCopyTools";
 import WeeklyPlanImageButton from "@features/staff/components/WeeklyPlanImageButton";
 import WeeklyPlanPalette from "@features/staff/components/WeeklyPlanPalette";
+import WeeklyPlanSizerRow from "@features/staff/components/WeeklyPlanSizerRow";
 import { SATURDAY, STAFF_WEEKDAYS } from "@features/staff/utils/weekdays";
 
 dayjs.extend(isoWeek);
@@ -324,6 +325,17 @@ export default function WeeklyStaffPlan() {
   // longer empty, so keyboard focus would otherwise be lost.
   const gridRegionRef = useRef<HTMLElement>(null);
 
+  // The employee's name as a cell shows it, an inactive one marked so.
+  const labelFor = useCallback(
+    (employee: WeeklyPlanEmployee) =>
+      employee.is_active === false
+        ? t("staff.inactive_employee", {
+            employee: employee.short_name_for_weekly_plan,
+          })
+        : employee.short_name_for_weekly_plan,
+    [t],
+  );
+
   // What a cell shows, in the grid and in the week's image alike. No tint for
   // an inactive employee, who has no palette colour, nor on an absence, shown
   // red.
@@ -335,10 +347,9 @@ export default function WeeklyStaffPlan() {
         : null;
       const absent = !!employee && isAbsent(employee.id, day);
       const inactive = employee?.is_active === false;
-      const name = employee?.short_name_for_weekly_plan ?? "";
       return {
         employee,
-        label: inactive ? t("staff.inactive_employee", { employee: name }) : name,
+        label: employee ? labelFor(employee) : "",
         color:
           employee && !inactive && !absent
             ? colorMap.get(employee.id)
@@ -346,7 +357,12 @@ export default function WeeklyStaffPlan() {
         absent,
       };
     },
-    [cells, colorMap, employeeById, isAbsent, t],
+    [cells, colorMap, employeeById, isAbsent, labelFor],
+  );
+  // Every name a cell can show, for the columns' common width.
+  const allLabels = useMemo(
+    () => [...new Set(employees.map(labelFor))],
+    [employees, labelFor],
   );
   const imageCellAt = useCallback(
     (categoryId: string, rowIndex: number, day: number) => {
@@ -493,6 +509,11 @@ export default function WeeklyStaffPlan() {
                       )}
                     </tbody>
                   ))}
+                  <WeeklyPlanSizerRow
+                    labels={allLabels}
+                    days={STAFF_WEEKDAYS}
+                    canEdit={isOffice}
+                  />
                 </table>
               </section>
             </div>

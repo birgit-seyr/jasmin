@@ -60,7 +60,6 @@
   "sum": "Total",
   "hr_system_tag": "from time tracking",
   "cell_absent": "{{day}}, {{category}}, row {{row}}: {{employee}}, absent",
-  "drop_employee_here": "Drop a staff member here",
   "remove_employee": "Remove {{employee}}",
   "inactive_employee": "{{employee}} (inactive)",
   "no_categories": "No active weekly plan categories. Please create categories first.",

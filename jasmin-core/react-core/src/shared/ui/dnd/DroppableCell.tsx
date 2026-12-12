@@ -11,7 +11,7 @@ export interface DroppableCellProps {
   occupant: DndChip | null;
   /** When false the cell is read-only (no drop, drag, keyboard or remove). */
   canEdit?: boolean;
-  /** Visible placeholder text for an empty cell. Supply translated. */
+  /** Accessible name of an empty cell, which shows nothing. Supply translated. */
   emptyLabel?: string;
   /** Full accessible name for the cell, overriding the default (occupant label
    *  / ``emptyLabel``). Supply already-translated, position-aware text for grids
@@ -186,9 +186,7 @@ export default function DroppableCell({
       >
         {occupant ? (
           <span className="dnd-cell-label">{occupant.label}</span>
-        ) : (
-          <span className="dnd-cell-placeholder">{emptyLabel}</span>
-        )}
+        ) : null}
       </button>
       {occupant && remove && canEdit && removeAriaLabelFor ? (
         <button

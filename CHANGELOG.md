@@ -242,6 +242,14 @@ refactors, tests and tooling stay in the commit log.
 - The weekly email about overdue ops checklist items carries each item's
   whole runbook instead of only its first line, and the CSP audit's runbook
   runs `journalctl` with `sudo`, which reading the container logs needs.
+- The weekly staff plan's day columns are all as wide as the longest
+  employee name, not each as wide as the longest name planned in it, and its
+  empty cells, like those of the tour planning, show nothing.
+- German pages no longer show raw text keys where a text was meant to be left
+  out, as they have since the i18next upgrade: in the empty cells of the weekly
+  staff plan and the tour planning, under the cultivation plot list's title,
+  and in the "About Jasmin" dialog, which also drops its "What makes Jasmin
+  special" heading in English.
 - The super-admin "Create New Tenant" dialog notes that, while the origin
   gate is on (`BUNNY_ORIGIN_SECRET`), a new tenant's host has to be in the
   Bunny pull zone, with its DNS pointing at Bunny, before it gets any answer.

@@ -70,7 +70,9 @@ function flatten(
   acc: Set<string>,
 ): void {
   if (obj === null || typeof obj !== "object") {
-    acc.add(prefix);
+    // i18next takes an empty string for a missing translation and shows the
+    // key, so an empty value counts as missing.
+    if (obj !== "") acc.add(prefix);
     return;
   }
   for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
@@ -212,7 +214,7 @@ describe("DE i18n coverage", () => {
     const lines: string[] = [
       "",
       `DE i18n: ${missingByKey.size} translation key(s) used in code but ` +
-        "missing from src/i18n/locales/de/:",
+        "missing or empty in src/shared/i18n/locales/de/:",
       "",
     ];
     for (const key of sortedKeys) {

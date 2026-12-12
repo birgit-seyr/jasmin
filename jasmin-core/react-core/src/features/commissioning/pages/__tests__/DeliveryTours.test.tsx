@@ -206,7 +206,6 @@ type Spot = { tour: number; position: number };
 
 const DAY_SELECTOR = "placeholder.shares_delivery_day_selector";
 const PALETTE = "commissioning.available_delivery_stations";
-const EMPTY_CELL = "commissioning.drop_station_here";
 
 // Stands in for antd's toast, which would otherwise render into the body.
 const noToast = () => undefined as never;
@@ -314,7 +313,7 @@ function shownTours(): string[][] {
     positionRows().flatMap((row) => {
       const [position, ...tours] = within(row).getAllByRole("cell");
       const shown = within(tours[tourIndex]).getAllByRole("button")[0].textContent;
-      return shown === EMPTY_CELL ? [] : [`${position.textContent} ${shown}`];
+      return shown ? [`${position.textContent} ${shown}`] : [];
     }),
   );
 }

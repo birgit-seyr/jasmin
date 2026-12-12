@@ -2,7 +2,7 @@ import { List, Modal, Space, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import { SuccessIcon } from "@shared/icons";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 // Order shown in the modal. Each id maps to ``about.feature_<id>_{title,desc}``.
 const FEATURE_IDS = [
@@ -41,9 +41,6 @@ export default function AboutModal({ open, onClose }: AboutModalProps) {
       footer={null}
       width={620}
     >
-      <Title level={5} className="mt-0">
-        {t("about.features_title")}
-      </Title>
       <List
         size="small"
         split={false}

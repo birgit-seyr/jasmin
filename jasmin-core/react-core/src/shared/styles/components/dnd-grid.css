@@ -140,11 +140,6 @@
   white-space: nowrap;
 }
 
-.dnd-cell-placeholder {
-  color: var(--color-text-tertiary);
-  font-size: 0.85em;
-}
-
 /* Pastel-tinted chips/cells carry a hardcoded LIGHT background (from
    usePastelColorMap), so pin dark text: the theme ``--color-text-primary``
    flips light in dark mode and would otherwise render light-on-light. */

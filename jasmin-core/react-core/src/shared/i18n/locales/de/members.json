@@ -262,7 +262,6 @@
   "cancel_abo_reason_label": "Grund (wird beim Abo gespeichert)",
   "cancel_abo_reason_placeholder": "Optional — z. B. „Mitglied ist umgezogen.“",
   "cancel_abo_warning_title": "Damit endet das Abo am Wirksamkeitsdatum.",
-  "cancel_abo_warning_until": "",
   "cancel_abo_warning_deliveries": "Anteile nach dem Wirksamkeitsdatum werden gelöscht.",
   "cancel_abo_warning_charges": "Geplante Zahlungen nach dem Kündigungsdatum entfallen; ausgestellte oder bezahlte bleiben bestehen.",
   "cancel_abo_warning_no_email": "Das Mitglied bekommt dazu keine E-Mail. Ein schon angelegtes Folge-Abo aus der Verlängerung bleibt bestehen und wird bei Bedarf unter „Anteile“ gelöscht.",

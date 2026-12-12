@@ -87,7 +87,6 @@ export default function ListPlots() {
   return (
     <CrudListPage<PlotRow>
       titleKey="cultivation.list_plots"
-      descriptionKey="cultivation.plots_description"
       explainerKey="explainers.list_cultivation_plots"
       resource={plotsResource}
       permissions={permissions}

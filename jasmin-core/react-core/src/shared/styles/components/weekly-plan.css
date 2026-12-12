@@ -203,6 +203,38 @@
   gap: 4px;
 }
 
+/* The sizer row (WeeklyPlanSizerRow) adds width only: no height, no borders,
+   nothing painted. */
+.weekly-plan-grid-table .weekly-plan-sizer-row td {
+  padding-top: 0;
+  padding-bottom: 0;
+  /* The left border stays: it counts toward the width, as on a real cell. */
+  border-bottom: none;
+  background: none;
+}
+
+.weekly-plan-sizer-row .dnd-cell {
+  height: 0;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top-width: 0;
+  border-bottom-width: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* Every name in the same grid area, so the widest sets the width. */
+.weekly-plan-sizer-labels {
+  display: grid;
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.weekly-plan-sizer-labels > span {
+  grid-area: 1 / 1;
+}
+
 /* Dark mode: the hardcoded forecast greens are too loud on a dark surface —
    swap the zebra + hover for a subtle translucent-primary tint. */
 :root.dark

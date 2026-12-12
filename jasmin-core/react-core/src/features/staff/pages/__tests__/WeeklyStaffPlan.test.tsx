@@ -341,12 +341,8 @@ describe("WeeklyStaffPlan grid", () => {
 
     expect(cellButton("Harvest", 1, MONDAY)).toHaveTextContent("Anna");
     expect(cellButton("Harvest", 1, WEDNESDAY)).toHaveTextContent("Ben");
-    expect(cellButton("Harvest", 2, MONDAY)).toHaveTextContent(
-      "staff.drop_employee_here",
-    );
-    expect(cellButton("Packing", 1, FRIDAY)).toHaveTextContent(
-      "staff.drop_employee_here",
-    );
+    expect(cellButton("Harvest", 2, MONDAY)).toBeEmptyDOMElement();
+    expect(cellButton("Packing", 1, FRIDAY)).toBeEmptyDOMElement();
   });
 
   it("shows a deactivated employee's shift but leaves them out of the palette", async () => {
@@ -629,9 +625,7 @@ describe("WeeklyStaffPlan editing by the office", () => {
     });
     // The server kept the week as it was, so Ben's placement leaves the grid.
     await waitFor(() =>
-      expect(cellButton("Harvest", 2, MONDAY)).toHaveTextContent(
-        "staff.drop_employee_here",
-      ),
+      expect(cellButton("Harvest", 2, MONDAY)).toBeEmptyDOMElement(),
     );
   });
 

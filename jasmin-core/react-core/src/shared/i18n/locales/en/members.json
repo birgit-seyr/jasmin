@@ -258,7 +258,6 @@
   "cancel_abo_reason_label": "Reason (kept on the subscription)",
   "cancel_abo_reason_placeholder": "Optional — e.g. 'Member moved to another region.'",
   "cancel_abo_warning_title": "This ends the subscription on the effective date.",
-  "cancel_abo_warning_until": "",
   "cancel_abo_warning_deliveries": "Share deliveries past the effective date are deleted.",
   "cancel_abo_warning_charges": "Planned charges after the cancellation date are dropped; issued or paid ones stay.",
   "cancel_abo_warning_no_email": "The member gets no email about it. A follow-up subscription already created by the renewal stays and can be deleted under \"Subscriptions\" if needed.",

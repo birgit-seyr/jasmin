@@ -53,7 +53,6 @@ export default function WeeklyPlanCell({
         }
         canEdit={canEdit}
         flagged={absent}
-        emptyLabel={t("staff.drop_employee_here")}
         ariaLabel={ariaLabel}
         removeAriaLabelFor={(label) =>
           t("staff.remove_employee", { employee: label })
