@@ -14,8 +14,8 @@
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
-    "@types/node": "24.19.4",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
     "typescript": "5.9.3"
   }
 }
