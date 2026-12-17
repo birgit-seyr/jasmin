@@ -27,12 +27,14 @@ from ..errors import (
     CommissioningError,
     CompositeIdInvalid,
     FinalizedError,
+    OfferPriceMissing,
 )
 from ..models import (
     DeliveryNoteReseller,
     Forecast,
     Harvest,
     InvoiceReseller,
+    Offer,
     Order,
     ShareContent,
 )
@@ -129,6 +131,13 @@ def _refuse_read_only_documentation_week(obj: Any) -> None:
         refuse_read_only_week(obj.year, obj.delivery_week)
 
 
+def _refuse_offer_without_price(obj: Any) -> None:
+    """Refuse a draft offer without a price in the first tier, the one an order
+    falls back to wherever a higher tier doesn't apply."""
+    if isinstance(obj, Offer) and not obj.is_finalized and not obj.price_1:
+        raise OfferPriceMissing("The offer has no price in the first tier.")
+
+
 class BulkFinalizeView(APIViewRolePermissionsMixin, APIView):
     """Bulk finalize objects that use FinalizableMixin."""
 
@@ -218,6 +227,7 @@ class BulkFinalizeView(APIViewRolePermissionsMixin, APIView):
         def finalize_one(obj: Any) -> None:
             nonlocal finalized_count, already_finalized_count
             _refuse_read_only_documentation_week(obj)
+            _refuse_offer_without_price(obj)
             if (
                 isinstance(obj, (InvoiceReseller, Order, DeliveryNoteReseller))
                 and obj.is_finalized

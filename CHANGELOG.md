@@ -7,6 +7,13 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+### Behaviour changes
+
+- An offer without a price can no longer be finalized. With several price
+  tiers, the first one needs a price, as smaller orders are charged at it.
+  When several offers are finalized at once, those without it stay drafts and
+  a message gives the reason. Offers already finalized stay as they are.
+
 ## v2026.12.16
 
 ### Before or after deploying

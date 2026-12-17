@@ -349,7 +349,8 @@
   "offer": {
     "amount_changed": "Die verfügbare Menge dieses Angebots hat sich inzwischen geändert — bitte die Seite neu laden und die Menge erneut eintragen.",
     "already_ordered": "Aus diesem Angebot wurde schon bestellt, deshalb kann es nicht mehr gelöscht werden.",
-    "already_sent": "Dieses Angebot wurde schon per E-Mail an Wiederverkäufer verschickt, deshalb kann es nicht mehr gelöscht werden."
+    "already_sent": "Dieses Angebot wurde schon per E-Mail an Wiederverkäufer verschickt, deshalb kann es nicht mehr gelöscht werden.",
+    "price_missing": "Ein Angebot ohne Preis kann nicht finalisiert werden. Bitte zuerst einen Preis eintragen, bei mehreren Preisstaffeln mindestens in der ersten."
   },
   "offer_group": {
     "not_found": "Angebotsgruppe nicht gefunden.",

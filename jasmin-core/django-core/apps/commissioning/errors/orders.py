@@ -82,6 +82,14 @@ class OfferAlreadySent(ConflictError):
     code = "offer.already_sent"
 
 
+class OfferPriceMissing(BadRequestError):
+    """An offer can't be finalized without a price in the first tier: an order
+    that reaches no higher tier would be charged nothing, and without any price
+    the offer PDF and the offer email leave the offer out."""
+
+    code = "offer.price_missing"
+
+
 # --------------------------------------------------------------------------- #
 # Orders / delivery notes / invoices                                          #
 # --------------------------------------------------------------------------- #

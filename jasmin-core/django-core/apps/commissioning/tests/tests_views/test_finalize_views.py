@@ -6,6 +6,7 @@ import datetime
 import importlib
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -191,6 +192,66 @@ class TestBulkFinalizeView:
 
 
 # ---------------------------------------------------------------------------
+# BulkFinalizeView — offers need a price
+# ---------------------------------------------------------------------------
+@pytest.mark.django_db
+class TestBulkFinalizeOffersWithoutPrice:
+    """An order that reaches no higher tier is charged the first tier's price,
+    so an offer without one stays a draft."""
+
+    def _finalize(self, client, *offers):
+        return client.post(
+            URL_FINALIZE,
+            {"model": "offer", "ids": [str(offer.id) for offer in offers]},
+            format="json",
+        )
+
+    def test_only_the_offer_without_a_price_is_refused(self, api_client, tenant):
+        priced = OfferFactory(price_1=Decimal("2.00"))
+        unpriced = OfferFactory()
+
+        resp = self._finalize(api_client, priced, unpriced)
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS
+        assert resp.data["finalized_count"] == 1
+        assert [(e["id"], e["code"]) for e in resp.data["errors"]] == [
+            (str(unpriced.id), "offer.price_missing")
+        ]
+        priced.refresh_from_db()
+        assert priced.is_finalized is True
+        unpriced.refresh_from_db()
+        assert unpriced.is_finalized is False
+
+    @pytest.mark.parametrize(
+        "prices",
+        [
+            {"price_1": Decimal("0.00")},
+            {"price_2": Decimal("1.80"), "price_3": Decimal("1.60")},
+        ],
+    )
+    def test_neither_zero_nor_a_higher_tier_replaces_the_first_price(
+        self, api_client, tenant, prices
+    ):
+        offer = OfferFactory(**prices)
+
+        resp = self._finalize(api_client, offer)
+
+        assert resp.data["errors"][0]["code"] == "offer.price_missing"
+        offer.refresh_from_db()
+        assert offer.is_finalized is False
+
+    def test_an_already_finalized_offer_without_a_price_is_no_error(
+        self, api_client, tenant
+    ):
+        offer = OfferFactory(is_finalized=True)
+
+        resp = self._finalize(api_client, offer)
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["already_finalized_count"] == 1
+
+
+# ---------------------------------------------------------------------------
 # BulkUnfinalizeView
 # ---------------------------------------------------------------------------
 @pytest.mark.django_db
@@ -319,7 +380,7 @@ class TestBulkFinalizeModelGate:
     @pytest.mark.parametrize(
         ("role", "factory", "model"),
         [
-            ("staff", OfferFactory, "offer"),
+            ("staff", partial(OfferFactory, price_1=Decimal("2.00")), "offer"),
             ("gardener", ForecastFactory, "forecast"),
             ("gardener", HarvestFactory, "harvest"),
         ],

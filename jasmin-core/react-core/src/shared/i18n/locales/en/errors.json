@@ -349,7 +349,8 @@
   "offer": {
     "amount_changed": "The available amount of this offer has changed in the meantime — please reload the page and enter the amount again.",
     "already_ordered": "This offer has already been ordered from, so it can't be deleted.",
-    "already_sent": "This offer has already been sent to resellers by email, so it can't be deleted."
+    "already_sent": "This offer has already been sent to resellers by email, so it can't be deleted.",
+    "price_missing": "An offer without a price can't be finalized. Please enter a price first; with several price tiers, at least in the first one."
   },
   "offer_group": {
     "not_found": "Offer group not found.",
