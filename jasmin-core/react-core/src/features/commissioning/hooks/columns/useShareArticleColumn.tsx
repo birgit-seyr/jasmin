@@ -12,6 +12,7 @@ import { useShareArticles } from "../useShareArticles";
 import {
   computeShareArticlePatch,
   computeUnitChangePatch,
+  suggestedSellerPatch,
   type ArticleAutofillContext,
 } from "./articleDefaults";
 
@@ -45,6 +46,11 @@ interface ShareArticleColumnConfig {
    * Omit to disable autofill entirely.
    */
   autofillContext?: ArticleAutofillContext;
+  /**
+   * The suppliers of the page's seller column. With them, picking an article
+   * fills in the supplier set on it. Omit on a page without that column.
+   */
+  sellers?: readonly { value: string }[];
   /**
    * Side-effect run AFTER the built-in article/unit autofill patches are
    * written. Lets a page layer on context-specific autofill (e.g. the planning
@@ -85,6 +91,7 @@ export const useShareArticleColumn = (config: ShareArticleColumnConfig = {}) => 
     showVegsOnly = false,
     showFruitsAndVegs = false,
     autofillContext,
+    sellers,
     onDefaultsApplied,
     finalTiers,
     disableCondition = null,
@@ -120,10 +127,11 @@ export const useShareArticleColumn = (config: ShareArticleColumnConfig = {}) => 
       form.setFieldsValue(
         computeShareArticlePatch(autofillContext, article, defaultUnit),
       );
+      if (sellers) form.setFieldsValue(suggestedSellerPatch(article, sellers));
       onDefaultsApplied?.(shareArticleValue, defaultUnit, form);
       return {};
     },
-    [autofillContext, shareArticles, onDefaultsApplied],
+    [autofillContext, shareArticles, sellers, onDefaultsApplied],
   );
 
   /**

@@ -43,6 +43,7 @@ import {
   useLinePriceColumns,
   useOrganicStatusColumn,
   useSellerColumn,
+  useSellers,
   useShareArticleColumn,
   useShareArticles,
   useStorageDocumentationPage,
@@ -159,10 +160,12 @@ export default function DocumentationPurchase() {
   );
 
   const { noteColumn } = useNoteColumn();
+  const { sellers } = useSellers();
   const { shareArticleColumn } = useShareArticleColumn({
     filters: shareArticleFilters,
     showFruitsAndVegs: true,
     autofillContext: "purchase",
+    sellers,
   });
 
   const { pricePerUnit } = useLinePriceColumns({ priceWithUnit: true });

@@ -254,6 +254,24 @@ export function computeShareArticlePatch(
 }
 
 /**
+ * The supplier suggested for a row of ``article``: the one set on a purchased
+ * article, while it is among the ``sellers`` the row's select offers. Any other
+ * article empties the cell, so a row never keeps the last article's supplier.
+ */
+export function suggestedSellerPatch(
+  article: ShareArticle,
+  sellers: readonly { value: string }[],
+): { seller: string | null; seller_name: string | null } {
+  const suggested =
+    article.is_purchased &&
+    sellers.some((seller) => seller.value === article.seller_1)
+      ? (article.seller_1 ?? null)
+      : null;
+  // Both keys take the id, as in buildCratePatch.
+  return { seller: suggested, seller_name: suggested };
+}
+
+/**
  * Patch to apply on unit-change for a row that already has a
  * share_article. Refreshes amount-per-PU and price tiers but does NOT
  * touch the crate (so the user's prior crate pick is preserved) or

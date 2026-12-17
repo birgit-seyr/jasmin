@@ -49165,6 +49165,10 @@ components:
           type: string
           readOnly: true
           nullable: true
+        seller_1_name:
+          type: string
+          readOnly: true
+          nullable: true
         is_active:
           type: boolean
         is_extra:
@@ -49432,6 +49436,7 @@ components:
       - net_price_for_orders_pieces_3
       - net_price_for_orders_pieces_4
       - oil_share
+      - seller_1_name
       - tax_rate
     ShareArticleNetPrice:
       type: object

@@ -47,12 +47,14 @@ import { getUnitLabelPure } from "@hooks/useUnitOptions";
 import { getVegetableSizeLabelPure } from "@hooks/useVegetableSizeOptions";
 import {
   useAmountUnitSizeColumns,
+  useSellerColumn,
   useSellers,
   useShareArticleColumn,
   useShareArticles,
 } from "@features/commissioning/hooks";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
 import {
+  editableOnlyOnCreate,
   formatWeekLabel,
   generatePdfFilename,
   isWeekInPast,
@@ -134,7 +136,9 @@ export default function PurchaseList() {
     filters: shareArticleFilters,
     showFruitsAndVegs: true,
     autofillContext: "purchase",
+    sellers,
   });
+  const sellerColumn = useSellerColumn();
 
   const { refetch: refetchShareArticles } =
     useShareArticles(shareArticleFilters);
@@ -352,16 +356,15 @@ export default function PurchaseList() {
         delivery_week: selectedWeek,
         size: transformedData.size || "M",
         model: "purchase",
-        seller: selectedReseller,
+        seller: selectedReseller ?? (transformedData.seller || null),
       };
       if (!isNextWeekOnlyRowKey(record.key)) return payload;
-      // A next-week-only row creates the week's entry for its line. Without a
-      // picked supplier it takes next week's, and a blank note goes as null,
-      // which leaves the line's notes alone: a blank string would clear them.
+      // A next-week-only row creates the week's entry for its line. A blank
+      // note goes as null, which leaves the line's notes alone: a blank string
+      // would clear them.
       const note = transformedData.note;
       return {
         ...payload,
-        seller: selectedReseller ?? record.seller ?? null,
         note: typeof note === "string" && note.trim() ? note : null,
       };
     },
@@ -397,6 +400,13 @@ export default function PurchaseList() {
       disabled: (record: Record<string, unknown>) => record.key != -1,
     },
     ...amountUnitSizeColumns,
+    {
+      // Every row is the picked supplier's, a new one too.
+      ...sellerColumn,
+      disabled: editableOnlyOnCreate,
+      hidden: selectedReseller !== null,
+      hideInModal: selectedReseller !== null,
+    },
     {
       title: <>{t("commissioning.theoretical_purchase")}</>,
       dataIndex: "theoretical_purchase_amount",

@@ -24,6 +24,7 @@ from apps.commissioning.tests.factories import (
     CrateNetPriceFactory,
     OrderFactory,
     PlotFactory,
+    ResellerFactory,
     SeasonFactory,
     ShareArticleFactory,
     ShareArticleNetPriceFactory,
@@ -234,6 +235,54 @@ class TestShareArticleViewSet:
         url = reverse("share_article-detail", kwargs={"pk": article.pk})
         resp = api_client.get(url)
         assert resp.data["harvest_share"] is True
+
+    @pytest.mark.parametrize(
+        ("contact", "name"),
+        [
+            ({"company_name": "Orchard Co", "first_name": "Ada"}, "Orchard Co"),
+            (
+                {"company_name": "", "first_name": "Ada", "last_name": "Field"},
+                "Ada Field",
+            ),
+            (
+                {"company_name": None, "first_name": None, "last_name": "Field"},
+                "Field",
+            ),
+            (
+                {"company_name": None, "first_name": None, "last_name": None},
+                None,
+            ),
+        ],
+    )
+    def test_the_supplier_is_listed_by_the_contacts_name(
+        self, api_client, tenant, contact, name
+    ):
+        seller = ResellerFactory(
+            is_seller=True,
+            **{f"contact__{field}": value for field, value in contact.items()},
+            contact__email="supplier@example.com",
+        )
+        article = ShareArticleFactory(is_purchased=True, seller_1=seller)
+
+        resp = api_client.get(self.URL, {"is_data_list": "true"})
+
+        row = next(a for a in resp.data if a["id"] == article.id)
+        assert row["seller_1"] == seller.pk
+        assert row["seller_1_name"] == name == seller.contact.name
+
+    def test_the_supplier_can_be_set_and_cleared(self, api_client, tenant):
+        seller = ResellerFactory(is_seller=True, contact__company_name="Orchard Co")
+        article = ShareArticleFactory(is_purchased=True)
+        url = reverse("share_article-detail", kwargs={"pk": article.pk})
+
+        resp = api_client.patch(url, {"seller_1": seller.pk}, format="json")
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["seller_1_name"] == "Orchard Co"
+
+        resp = api_client.patch(url, {"seller_1": None}, format="json")
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["seller_1"] is None
+        assert resp.data["seller_1_name"] is None
 
     def test_partial_update_changes_name(self, api_client, tenant):
         """ShareArticleViewSet has a custom ``update`` method that splits

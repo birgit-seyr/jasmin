@@ -149,6 +149,9 @@ class ShareArticleSerializer(
     default_crate_reseller_name = serializers.CharField(
         read_only=True, required=False, allow_null=True
     )
+    seller_1_name = serializers.CharField(
+        read_only=True, required=False, allow_null=True
+    )
 
     # adding the share_type fields dynamically
     def __init__(self, *args, **kwargs):

@@ -14,6 +14,7 @@ import {
 import { syncPurchasedName } from "@shared/utils";
 import { useCrates } from "../useCrates";
 import { usePackingStationCount } from "../usePackingStationCount";
+import { useSellers } from "../useSellers";
 import { useShareOptions } from "../useShareOptions";
 import { useShareArticleListColumns } from "./useShareArticleListColumns";
 
@@ -47,6 +48,7 @@ export function useShareArticleEditing({
   const { format } = useNumberFormat();
   const { unitOptions, getUnitLabel } = useUnitOptions();
   const { crates } = useCrates();
+  const { sellers } = useSellers();
   const { shareOptions } = useShareOptions();
   const { activeShareOptions } = useActiveShareOptions();
   const number_packing_stations = usePackingStationCount();
@@ -117,6 +119,9 @@ export function useShareArticleEditing({
         ...transformedData,
         name: synced.name,
         is_purchased: synced.is_purchased,
+        // Only a purchased article shows its supplier, who can't be deleted
+        // while an article names them.
+        ...(synced.is_purchased ? {} : { seller_1: null }),
         share_option_list,
       };
     },
@@ -129,6 +134,7 @@ export function useShareArticleEditing({
     unitOptions,
     getUnitLabel,
     crates,
+    sellers,
     visibleShareOptions,
     activeFilter,
     sells_to_resellers: getSetting("sells_to_resellers", true) as boolean,

@@ -41,6 +41,7 @@ export function makeShareArticle(
     net_price_for_orders_bunch_4: null,
     tax_rate: null,
     default_crate_harvest_name: null,
+    seller_1_name: null,
     default_crate_reseller_name: null,
     can_be_deleted: true,
     in_use: false,

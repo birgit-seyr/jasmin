@@ -12,8 +12,17 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
+const articles = vi.hoisted(() => [
+  {
+    value: "art-apple",
+    label: "Apples",
+    default_movement_unit: "KG",
+    is_purchased: true,
+    seller_1: "seller-orchard",
+  },
+]);
 vi.mock("../../useShareArticles", () => ({
-  useShareArticles: () => ({ shareArticles: [] }),
+  useShareArticles: () => ({ shareArticles: articles }),
 }));
 
 // ``useRoles`` is real; it reads the roles of the signed-in user from here.
@@ -88,6 +97,46 @@ describe("useShareArticleColumn amount handler", () => {
     typeAmount("2", form);
 
     expect(form.fields.price_per_unit).toBe("4.20");
+  });
+});
+
+describe("useShareArticleColumn supplier suggestion", () => {
+  const handlers = (options: Parameters<typeof useShareArticleColumn>[0]) =>
+    renderHook(() =>
+      useShareArticleColumn({ autofillContext: "purchase", ...options }),
+    ).result.current;
+  const sellers = [{ value: "seller-orchard" }];
+  type Pick = (value: string, record: object, form: object) => unknown;
+
+  it("fills in the article's supplier on a page with a supplier column", () => {
+    const form = lineForm({});
+
+    (handlers({ sellers }).shareArticleColumn.onFieldChange as unknown as Pick)(
+      "art-apple", {}, form,
+    );
+
+    expect(form.fields).toMatchObject({
+      seller: "seller-orchard",
+      seller_name: "seller-orchard",
+    });
+  });
+
+  it("leaves the supplier out on a page without that column", () => {
+    const form = lineForm({});
+
+    (handlers({}).shareArticleColumn.onFieldChange as unknown as Pick)(
+      "art-apple", {}, form,
+    );
+
+    expect(form.fields).not.toHaveProperty("seller");
+  });
+
+  it("keeps a supplier picked by hand when the unit changes", () => {
+    const form = lineForm({ share_article: "art-apple", seller_name: "seller-other" });
+
+    handlers({ sellers }).handleUnitChange("PCS", {}, form);
+
+    expect(form.fields.seller_name).toBe("seller-other");
   });
 });
 

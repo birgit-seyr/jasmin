@@ -4,6 +4,7 @@ import type {
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
 import type { CrateOption } from "../../useCrates";
+import type { SellerOption } from "../../useSellers";
 
 export const unitOptions = [
   { value: "KG", label: "kg" },
@@ -15,6 +16,10 @@ export const crates = [
   { value: null, label: "-" },
   { value: "crate-e2", label: "E2" },
 ] as unknown as CrateOption[];
+
+export const sellers = [
+  { value: "seller-orchard", label: "Orchard Co" },
+] as unknown as SellerOption[];
 
 export const shareOptions = [
   { value: "HARVEST_SHARE", label: "Harvest share" },
@@ -52,6 +57,7 @@ export const baseArgs = {
   unitOptions,
   getUnitLabel,
   crates,
+  sellers,
   visibleShareOptions: shareOptions,
   activeFilter: "all",
   sells_to_resellers: true,

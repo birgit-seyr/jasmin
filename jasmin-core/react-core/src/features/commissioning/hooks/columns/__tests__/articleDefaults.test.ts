@@ -8,7 +8,11 @@ import { describe, expect, it } from "vitest";
 
 import type { ShareArticle } from "@shared/api/generated/models";
 
-import { computeShareArticlePatch, computeUnitChangePatch } from "../articleDefaults";
+import {
+  computeShareArticlePatch,
+  computeUnitChangePatch,
+  suggestedSellerPatch,
+} from "../articleDefaults";
 
 const article = (fields: Record<string, unknown>) =>
   ({ description: "Crunchy", ...fields }) as unknown as ShareArticle;
@@ -87,6 +91,27 @@ describe("computeShareArticlePatch", () => {
 
   it("fills nothing for long-term planning", () => {
     expect(computeShareArticlePatch("longtermplanning", carrot, "KG")).toEqual({});
+  });
+});
+
+describe("suggestedSellerPatch", () => {
+  const sellers = [{ value: "seller-orchard" }];
+  const none = { seller: null, seller_name: null };
+
+  it("suggests the supplier set on a purchased article", () => {
+    const apples = article({ is_purchased: true, seller_1: "seller-orchard" });
+    expect(suggestedSellerPatch(apples, sellers)).toEqual({
+      seller: "seller-orchard",
+      seller_name: "seller-orchard",
+    });
+  });
+
+  it.each([
+    ["without a supplier", { is_purchased: true, seller_1: null }],
+    ["whose supplier is no longer active", { is_purchased: true, seller_1: "seller-gone" }],
+    ["that isn't purchased", { is_purchased: false, seller_1: "seller-orchard" }],
+  ])("empties the cell for an article %s", (_label, fields) => {
+    expect(suggestedSellerPatch(article(fields), sellers)).toEqual(none);
   });
 });
 

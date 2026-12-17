@@ -12,6 +12,7 @@ import {
   newArticle,
   priceModalColumn,
   purchasedArticle,
+  sellers,
 } from "./useShareArticleListColumns.fixtures";
 import {
   cellText,
@@ -107,6 +108,7 @@ describe("useShareArticleListColumns column set", () => {
       "default_kg_per_pu_purchase",
       "default_pieces_per_pu_purchase",
       "default_bunches_per_pu_purchase",
+      "seller_1_name",
     ]);
   });
 
@@ -219,9 +221,10 @@ describe("useShareArticleListColumns column set", () => {
     "default_kg_per_pu_purchase",
     "default_pieces_per_pu_purchase",
     "default_bunches_per_pu_purchase",
+    "seller_1_name",
   ];
 
-  it("hides the purchased flag and the purchase PU columns on a farm that buys nothing in", () => {
+  it("hides the purchased flag, the purchase PU and the supplier columns on a farm that buys nothing in", () => {
     const columns = buildColumns({ has_purchases: false });
 
     for (const key of purchaseColumns) {
@@ -511,6 +514,20 @@ describe("useShareArticleListColumns cells", () => {
     });
   });
 
+  it("offers the farm's suppliers for a purchased article, none required, writing the supplier's id", () => {
+    const column = findColumn(buildColumns(), "seller_1_name");
+
+    expect(column.options).toBe(sellers);
+    expect(column.required).toBe(false);
+    expect(column.foreignKey).toEqual({
+      valueField: "seller_1",
+      displayField: "seller_1_name",
+    });
+    expect(cellText(column, "Orchard Co", purchasedArticle)).toBe("Orchard Co");
+    expect(renderCell(column, null, purchasedArticle)).toBeEmptyDOMElement();
+    expect(renderCell(column, "Orchard Co", harvestedArticle)).toBeEmptyDOMElement();
+  });
+
   it("shows a harvested article's harvest crate", () => {
     const column = findColumn(buildColumns(), "default_crate_harvest_name");
 
@@ -598,6 +615,7 @@ describe("useShareArticleListColumns locked cells", () => {
     "default_kg_per_pu_purchase",
     "default_pieces_per_pu_purchase",
     "default_bunches_per_pu_purchase",
+    "seller_1_name",
   ];
 
   it.each(harvestKeys)("locks %s on a purchased article only", (key) => {

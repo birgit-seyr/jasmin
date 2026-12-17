@@ -18,6 +18,7 @@ import { useNumberFormat } from "@hooks/useNumberFormat";
 import { useNumberColumn } from "./useNumberColumn";
 import { useOrganicStatusColumn } from "./useOrganicStatusColumn";
 import type { CrateOption } from "../useCrates";
+import type { SellerOption } from "../useSellers";
 import { decimalsOf, packingStep } from "../../utils/packingStep";
 import {
   getShareOptionLabel,
@@ -199,11 +200,13 @@ interface UseShareArticleListColumnsArgs {
   unitOptions: UnitOptionLite[];
   getUnitLabel: (value: string) => string;
   crates: CrateOption[];
+  sellers: SellerOption[];
   visibleShareOptions: ShareOptionLite[];
   activeFilter: string;
   /** Without resellers, their flag, the offer unit and the sale PU columns go. */
   sells_to_resellers: boolean;
-  /** Without purchases, the purchased flag and the purchase PU columns go. */
+  /** Without purchases, the purchased flag, the purchase PU and the supplier
+   *  columns go. */
   has_purchases: boolean;
   /** Without sizes, only the medium weight and count stay, named without it. */
   show_size_column: boolean;
@@ -223,6 +226,7 @@ export function useShareArticleListColumns({
   unitOptions,
   getUnitLabel,
   crates,
+  sellers,
   visibleShareOptions,
   activeFilter,
   sells_to_resellers,
@@ -502,6 +506,29 @@ export function useShareArticleListColumns({
             modalSection: t("commissioning.purchase"),
           },
         }),
+        {
+          title: (
+            <>
+              {t("commissioning.seller")}
+              <ToolTipIcon title={t("tooltip.article_seller")} />
+            </>
+          ),
+          dataIndex: "seller_1_name",
+          key: "seller_1_name",
+          inputType: "select",
+          required: false,
+          width: "14em",
+          options: sellers,
+          foreignKey: {
+            valueField: "seller_1",
+            displayField: "seller_1_name",
+          },
+          sortable: true,
+          hidden: !has_purchases,
+          disabled: isPurchaseDisabled,
+          render: (value: unknown, record: TableRecord) =>
+            isPurchaseDisabled(record) ? null : String(value ?? ""),
+        },
       ] satisfies EditableColumnConfig<TableRecord>[]
       ).map(hideUnusedInModal),
     [
@@ -517,6 +544,7 @@ export function useShareArticleListColumns({
       priceModalColumn,
       renderHarvestNumber,
       renderPurchaseNumber,
+      sellers,
       sells_to_resellers,
       has_purchases,
       show_size_column,

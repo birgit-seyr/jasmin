@@ -106,6 +106,8 @@ export interface ShareArticle {
   readonly default_crate_harvest_name: string | null;
   /** @nullable */
   readonly default_crate_reseller_name: string | null;
+  /** @nullable */
+  readonly seller_1_name: string | null;
   is_active?: boolean;
   is_extra?: boolean;
   /**

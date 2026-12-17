@@ -119,6 +119,11 @@ vi.mock("@hooks/configuration/useTenant", async () => {
 // useTenant in production, so stubbing them here keeps the mount tenant-free.
 vi.mock("@features/commissioning/hooks", () => ({
   useSellers: () => ({ sellers: [] }),
+  useSellerColumn: () => ({
+    title: "seller",
+    dataIndex: "seller_name",
+    key: "seller_name",
+  }),
   useShareArticles: () => ({ refetch: vi.fn() }),
   useShareArticleColumn: () => ({
     shareArticleColumn: {
@@ -438,6 +443,24 @@ describe("PurchaseList columns", () => {
     // 4 kg of apples at 2 kg per PU.
     expect(cell(undefined, rowOf("art-a"))).toBe("2 commissioning.pu");
   });
+
+  it("shows each row's supplier, to pick on a new row only, until the list is one supplier's", async () => {
+    renderPage();
+    await screen.findByText("commissioning.purchase_list");
+    const sellerColumn = () => {
+      const column = grid().columns.find(({ key }) => key === "seller_name");
+      if (!column) throw new Error("no supplier column");
+      return column;
+    };
+
+    expect(sellerColumn().hidden).toBe(false);
+    const disabled = sellerColumn().disabled as (record: TableRecord) => boolean;
+    expect(disabled({ key: -1 })).toBe(false);
+    expect(disabled({ key: "cur-a", id: "cur-a" })).toBe(true);
+
+    await userEvent.click(screen.getByRole("button", { name: "pick supplier" }));
+    expect(sellerColumn()).toMatchObject({ hidden: true, hideInModal: true });
+  });
 });
 
 describe("PurchaseList opening week", () => {
@@ -683,6 +706,25 @@ describe("PurchaseList saves", () => {
     expect(grid().customSave!({ ...typed, size: "" }, newRow)).toMatchObject({
       size: "M",
     });
+  });
+
+  it("saves a new row for its own supplier, or for the one the list is narrowed to", async () => {
+    renderPage();
+    const typed = {
+      share_article: "art-x",
+      unit: "KG",
+      amount_per_pu: "1",
+      additional_theoretical_purchase: "3",
+    };
+    const savedSeller = (seller: unknown) =>
+      (grid().customSave!({ ...typed, seller }, { key: -1 }) as TableRecord).seller;
+
+    expect(savedSeller("seller-suggested")).toBe("seller-suggested");
+    // The select's blank option.
+    expect(savedSeller("")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "pick supplier" }));
+    expect(savedSeller("seller-suggested")).toBe("seller-picked");
   });
 
   it("refreshes both weeks after a save", () => {

@@ -45,6 +45,7 @@
   "backup_for_share_content": "Grün = Backup-Daten sind vorhanden.",
   "crates_used_in_invoice": "Leergut retour bitte mit minus Menge eingeben.",
   "default_movement_unit": "In dieser Einheit werden Mengen vorgeschlagen und die Standardmengen eingetragen. Sie steht fest, sobald der Artikel verwendet wird; für eine andere Einheit wird ein eigener Artikel angelegt.",
+  "article_seller": "Wird in der Planung der Anteile, auf der Bestellliste Zukauf und in der Aufzeichnung Zukauf für den Artikel vorgeschlagen und lässt sich dort ändern. Ohne Lieferanten wird nichts vorgeschlagen.",
   "purchase_organic_status": "Der Biostatus des Artikels, festgelegt unter Liste Artikel für Anteile. Rot heißt: Der Artikel ist bio oder in Umstellung, aber der Lieferant hat für diese Woche kein gültiges Biozertifikat (Liste Lieferanten).",
   "weight_per_vegetable_size": "Je Gemüsegröße (klein, mittel, groß), nicht je Anteilsgröße. Damit rechnet die Planung der Anteile Stück in kg um und die Angebotsvorschläge zwischen kg und Stück.",
   "amount_per_pu_harvest": "Wie viel in eine Kiste „Leergut Ernte“ passt, in kg, Stück oder Bund; daraus zählt die Ernteliste das benötigte Leergut.",

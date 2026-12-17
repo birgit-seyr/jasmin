@@ -5,6 +5,7 @@ import {
 import {
   useAmountUnitSizeColumns,
   useSellerColumn,
+  useSellers,
   useShareArticleColumn,
   useShareArticles,
   useYearShareTypeVariations,
@@ -495,6 +496,8 @@ export default function PlanningShareContentLongTermBase({
     [variationWeightCounts, selectedYear, shareArticles],
   );
 
+  const { sellers } = useSellers();
+
   // Picking an article seeds its unit, and the article's packing step in that
   // unit is the step of the split, so the target total is split again whenever
   // either changes.
@@ -510,10 +513,12 @@ export default function PlanningShareContentLongTermBase({
     filters: { ...shareArticleFilters, share_option: shareOption },
     showFruitsAndVegs: !genericArticleColumn,
     tooltip: false,
-    // Seed only the unit on article select — no crate / amount_per_pu, which
-    // would otherwise leak into the default-content payload (the backend reads
-    // every ``amount_*`` key as a share_type_variation id).
+    // Seed only the unit and the supplier on article select — no crate /
+    // amount_per_pu, which would otherwise leak into the default-content
+    // payload (the backend reads every ``amount_*`` key as a
+    // share_type_variation id).
     autofillContext: "longtermplanning",
+    sellers,
     onDefaultsApplied: splitAgainForUnit,
   });
 

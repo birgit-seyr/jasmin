@@ -575,6 +575,14 @@ describe("DocumentationPurchase recording a purchase", () => {
     expect(cellOf(leeks, NOTE)).toHaveTextContent("For the market boxes");
   });
 
+  it("suggests the supplier set on the article", async () => {
+    farm.articles = [{ ...LEEKS, seller_1: SUNNY_HILL.id }];
+    renderPage();
+    await listed();
+    await startNewPurchase("Leeks");
+    expect(selectedIn(field(SELLER))).toBe("Sunny Hill Farm");
+  });
+
   it("asks for the article, unit and seller before it saves a new purchase", async () => {
     silenceConsoleErrors();
     renderPage();

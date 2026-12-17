@@ -21,12 +21,14 @@ import {
   usePlanningHarvestSharesColumns,
   usePlanningMode,
   usePlanningSummaryData,
+  useSellers,
   useShareArticleColumn,
   useShareArticles,
   useShareContentGranularity,
   useWashingCleaningColumns,
 } from "@features/commissioning/hooks";
 import type { DeliveryDay } from "@features/commissioning/hooks/columns/useDeliveryDayColumns";
+import { suggestedSellerPatch } from "@features/commissioning/hooks/columns/articleDefaults";
 import type { ShareArticleOption } from "@features/commissioning/hooks/useShareArticles";
 import type { ShareTypeVariationOption } from "@features/commissioning/hooks/useShareTypeVariations";
 import { usePlanningTenantSettings } from "@features/commissioning/hooks/usePlanningTenantSettings";
@@ -431,6 +433,7 @@ export default function PlanningShareContentBase({
   // Remembered on edit-entry, read in handleSaveSuccess.
   const editedStockOnlyRef = useRef(false);
 
+  const { sellers } = useSellers();
   // Single entry point wired into the article / unit / size field handlers:
   // refresh the article-derived kg/price, then prefill the per-variation
   // default amounts. On an ARTICLE change both replace the prior article's
@@ -456,9 +459,10 @@ export default function PlanningShareContentBase({
         const article = pricingArticlesById.get(String(articleId));
         const station = article?.default_packing_station ?? 1;
         form.setFieldsValue({ packing_station: article ? station : null });
+        if (article) form.setFieldsValue(suggestedSellerPatch(article, sellers));
       }
     },
-    [applyArticlePricingDefaults, applyDefaultAmounts, pricingArticlesById],
+    [applyArticlePricingDefaults, applyDefaultAmounts, pricingArticlesById, sellers],
   );
 
   const { noteColumn } = useNoteColumn({ tooltipTitle: t("commissioning.harvest_share_planning_note") });

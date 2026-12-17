@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import (
     BooleanField,
     Case,
+    CharField,
     DecimalField,
     F,
     OuterRef,
@@ -16,6 +17,7 @@ from django.db.models import (
     Value,
     When,
 )
+from django.db.models.functions import Coalesce, Concat, NullIf, Trim
 from django.utils import timezone
 from drf_spectacular.utils import (
     extend_schema,
@@ -307,9 +309,33 @@ class ShareArticleViewSet(
 
         return annotations
 
+    def get_data_list_annotations(self) -> dict[str, Any]:
+        """The share-option booleans and the names of the linked rows. The
+        supplier's name follows ``ContactEntity.name``."""
+        contact = "seller_1__contact"
+        return {
+            **self.get_share_options_annotation(),
+            "default_crate_harvest_name": F("default_crate_harvest__short_name"),
+            "default_crate_reseller_name": F("default_crate_reseller__short_name"),
+            "seller_1_name": Coalesce(
+                NullIf(F(f"{contact}__company_name"), Value("")),
+                NullIf(
+                    Trim(
+                        Concat(
+                            F(f"{contact}__first_name"),
+                            Value(" "),
+                            F(f"{contact}__last_name"),
+                        )
+                    ),
+                    Value(""),
+                ),
+                output_field=CharField(),
+            ),
+        }
+
     def _annotated_response_instance(self, pk: str) -> ShareArticle | None:
-        """Refetch a row carrying the data-list annotations (share-option
-        booleans + crate names) for create/update responses.
+        """Refetch a row carrying the data-list annotations for create/update
+        responses.
 
         The list view only adds these under ``?is_data_list=true``, but a
         mutation request doesn't carry that param — so without this the
@@ -319,11 +345,7 @@ class ShareArticleViewSet(
         """
         return (
             ShareArticle.objects.filter(pk=pk)
-            .annotate(
-                **self.get_share_options_annotation(),
-                default_crate_harvest_name=F("default_crate_harvest__short_name"),
-                default_crate_reseller_name=F("default_crate_reseller__short_name"),
-            )
+            .annotate(**self.get_data_list_annotations())
             .first()
         )
 
@@ -420,11 +442,7 @@ class ShareArticleViewSet(
         # the extra columns off rather than switching them on. A single article
         # always carries them, as it is fetched to be edited on its own.
         if is_data_list or self.action == "retrieve":
-            queryset = queryset.annotate(
-                **self.get_share_options_annotation(),
-                default_crate_harvest_name=F("default_crate_harvest__short_name"),
-                default_crate_reseller_name=F("default_crate_reseller__short_name"),
-            )
+            queryset = queryset.annotate(**self.get_data_list_annotations())
 
         return queryset.order_by("is_extra", "name")
 

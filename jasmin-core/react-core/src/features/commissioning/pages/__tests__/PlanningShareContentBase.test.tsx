@@ -89,8 +89,10 @@ const SHARE_ARTICLES = [
     name: "Apples commissioning.purchased_name_suffix",
     default_movement_unit: "KG",
     is_purchased: true,
+    seller_1: "seller-orchard",
   },
 ];
+const SELLERS = [{ id: "seller-orchard", company_name: "Orchard Co" }];
 // Subscribers per (day, variation) this week.
 const SUBSCRIBER_COUNTS = {
   "day_dtue_variation_vsmall": 10,
@@ -147,7 +149,7 @@ const settled = (data: unknown) => ({
 });
 const SETTLED_DAYS = settled(DELIVERY_DAYS);
 const SETTLED_ARTICLES = settled(SHARE_ARTICLES);
-const SETTLED_EMPTY = settled(EMPTY);
+const SETTLED_SELLERS = settled(SELLERS);
 const SETTLED_COUNTS = settled(SUBSCRIBER_COUNTS);
 const SETTLED_AVERAGES = settled({ averages: {}, periods: [] });
 const IDLE = settled(undefined);
@@ -186,7 +188,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     api.planningList(params, options),
   useCommissioningShareTypeVariationAmountsForPlanningRetrieve: () =>
     SETTLED_COUNTS,
-  useCommissioningResellersList: () => SETTLED_EMPTY,
+  useCommissioningResellersList: () => SETTLED_SELLERS,
   getCommissioningHarvestSharePlanningListQueryKey: (params?: unknown) => [
     "/api/commissioning/harvest_share_planning/",
     ...(params ? [params] : []),
@@ -590,6 +592,36 @@ describe("PlanningShareContentBase article defaults", () => {
     ).toMatchObject({ packing_station: 1 });
   });
 
+  it("suggests a newly picked article's supplier, and none for a harvested one", () => {
+    renderPage();
+
+    expect(
+      changeSize({ share_article: "art-apple", unit: "KG", size: "M" }),
+    ).toMatchObject({ seller: "seller-orchard", seller_name: "seller-orchard" });
+    expect(
+      changeSize({
+        share_article: "art-carrot",
+        unit: "KG",
+        size: "M",
+        seller_name: "seller-orchard",
+      }),
+    ).toMatchObject({ seller: null, seller_name: null });
+  });
+
+  it("keeps the supplier picked for the article when its size changes", () => {
+    renderPage();
+    changeSize({ share_article: "art-apple", unit: "KG", size: "M" });
+
+    expect(
+      changeSize({
+        share_article: "art-apple",
+        unit: "KG",
+        size: "L",
+        seller_name: "seller-other",
+      }),
+    ).toMatchObject({ seller_name: "seller-other" });
+  });
+
   it("leaves the station to the backend for an article the page hasn't loaded", () => {
     renderPage();
 
@@ -635,6 +667,20 @@ describe("PlanningShareContentBase article defaults", () => {
       });
     });
 
+    it("suggests its article's supplier", () => {
+      renderPage();
+
+      expect(
+        edit({
+          key: "stock-apple",
+          share_article: "art-apple",
+          unit: "KG",
+          size: "M",
+          is_stock_only: true,
+        }),
+      ).toMatchObject({ seller_name: "seller-orchard" });
+    });
+
     it("leaves a planned row's amounts as they are", () => {
       renderPage();
 
@@ -647,6 +693,7 @@ describe("PlanningShareContentBase article defaults", () => {
 
       expect(edited).toMatchObject({ "day_dtue_variation_vsmall": 0 });
       expect(edited).not.toHaveProperty("packing_station");
+      expect(edited).not.toHaveProperty("seller_name");
     });
   });
 

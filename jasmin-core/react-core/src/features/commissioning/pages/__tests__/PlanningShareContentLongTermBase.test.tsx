@@ -600,14 +600,17 @@ describe("PlanningShareContentLongTermBase new row", () => {
     expect(within(editingRow()).getAllByText("Fennel")).not.toHaveLength(0);
   });
 
-  it("takes a seller only for a bought-in article", async () => {
+  it("takes a seller only for a bought-in article, suggesting the article's own", async () => {
     await plannerWithNewRow();
     const sellerSelect = () => within(editingRow()).queryByRole("combobox", { name: SELLER });
 
     await pickArticle("Beetroot");
     expect(sellerSelect()).not.toBeInTheDocument();
 
+    await pickArticle("Plums");
+    expect(await within(editingRow()).findByTitle("Orchard Co")).toBeInTheDocument();
     await pickArticle("Pears");
+    expect(within(editingRow()).queryByTitle("Orchard Co")).not.toBeInTheDocument();
     await pickOption(sellerSelect()!, "Orchard Co");
     await typeInto(FROM, "38");
     await typeInto(UNTIL, "40");

@@ -58,6 +58,7 @@ vi.mock("@shared/contexts/ModalContext", () => ({ useModal: () => ({ isModalMode
 const api = vi.hoisted(() => ({
   listArticles: vi.fn(), createArticle: vi.fn(), updateArticle: vi.fn(), destroyArticle: vi.fn(),
   listShareOptions: vi.fn(), activeShareOptions: vi.fn(), listCrates: vi.fn(),
+  listSellers: vi.fn(),
 }));
 
 vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
@@ -78,6 +79,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
     useCommissioningShareOptionsList: queryHook("share_options", api.listShareOptions),
     useCommissioningShareOptionsActiveRetrieve: queryHook("share_options/active", api.activeShareOptions),
     useCommissioningCratesList: queryHook("crates", api.listCrates),
+    useCommissioningResellersList: queryHook("resellers", api.listSellers),
   };
 });
 
@@ -140,7 +142,7 @@ vi.mock("@shared/ui/DownloadCsvTemplateButton", () => ({
 
 import ListShareArticles from "../ListShareArticles";
 import {
-  ACTIVE_SHARE_OPTIONS, APPLES, article, asListed, BLANK_ARTICLE, CARROTS, CRATES, EURO_CRATE, FOREST_HONEY,
+  ACTIVE_SHARE_OPTIONS, APPLES, article, asListed, BLANK_ARTICLE, CARROTS, CITRUS_CO, CRATES, EURO_CRATE, FOREST_HONEY,
   HARVEST_BIN, httpError, LEMONS, LEMONS_NAME, optionFields, PURCHASED_SUFFIX, RADISHES, SHARE_OPTIONS,
 } from "./listShareArticles.fixtures";
 
@@ -160,6 +162,7 @@ beforeEach(() => {
   api.listShareOptions.mockReset().mockImplementation(async () => SHARE_OPTIONS);
   api.activeShareOptions.mockReset().mockImplementation(async () => ACTIVE_SHARE_OPTIONS);
   api.listCrates.mockReset().mockImplementation(async () => CRATES);
+  api.listSellers.mockReset().mockImplementation(async () => [CITRUS_CO]);
   api.createArticle.mockReset().mockImplementation(async (payload: Row) => {
     createdCount += 1;
     const { key: _key, share_option_list: options = [], ...fields } = payload;
@@ -342,7 +345,8 @@ describe("ListShareArticles loading and layout", () => {
       packing_step.kg packing_step.pieces packing_step.bunches default_kg_per_pu_harvest
       default_pieces_per_pu_harvest default_bunches_per_pu_harvest default_crate_harvest default_commissioning_unit
       default_kg_per_pu_reseller default_pieces_per_pu_reseller default_bunches_per_pu_reseller
-      default_crate_reseller default_kg_per_pu_purchase default_pieces_per_pu_purchase default_bunches_per_pu_purchase`
+      default_crate_reseller default_kg_per_pu_purchase default_pieces_per_pu_purchase default_bunches_per_pu_purchase
+      seller`
       .split(/\s+/)
       .map((title) => (title.startsWith("commissioning.") ? title : `commissioning.${title}`));
     expect(columnTitles()).toEqual([
@@ -544,6 +548,22 @@ describe("ListShareArticles new article", () => {
     expect(created()).toMatchObject(bought);
     const oranges = await waitFor(() => rowOf(`Oranges ${PURCHASED_SUFFIX}`));
     expect(cellOf(oranges, "commissioning.default_kg_per_pu_purchase")).toHaveTextContent("12,500");
+  });
+
+  it("shows a bought-in article's supplier and drops it once the article is grown instead", async () => {
+    const { user } = await renderLoaded();
+    await waitFor(() => expect(cellOf(rowOf(LEMONS_NAME), "commissioning.seller")).toHaveTextContent("Citrus Co"));
+
+    await editRow(user, LEMONS_NAME);
+    expect(selectedIn(field("commissioning.seller"))).toBe("Citrus Co");
+    await user.click(editCheckbox(PURCHASED)!);
+    await typeInto(user, NAME, "Lemons");
+    await saveRow(user);
+
+    await updatedOnce();
+    expect(api.updateArticle).toHaveBeenCalledWith(
+      "article-lemons", expect.objectContaining({ is_purchased: false, seller_1: null }),
+    );
   });
 
   it("puts a new article into the share option the list is filtered to", async () => {

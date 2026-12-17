@@ -73,6 +73,7 @@ export const ARTICLES: ShareArticle[] = [
   article("art-kohlrabi", "Kohlrabi", "PCS"),
   article("art-beet", "Beetroot", "KG"),
   article("art-pear", "Pears", "KG", { is_purchased: true }),
+  article("art-plum", "Plums", "KG", { is_purchased: true, seller_1: "seller-orchard" }),
   article("art-lettuce", "Lettuce", "PCS"),
   article("art-honey", "Forest honey", "PCS", { is_purchased: true, harvest_share: false, honey_share: true }),
 ];
