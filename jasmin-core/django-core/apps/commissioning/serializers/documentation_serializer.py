@@ -169,11 +169,12 @@ class ForecastSerializer(NameFieldMixin, serializers.ModelSerializer):
         return data
 
 
+# A new harvest or purchase landing on an empty planning placeholder fills it
+# (``GenericDocumentationService.create_or_fill_placeholder``), so the
+# placeholder is the row its uniqueness is checked as. A comment, not a
+# docstring: the schema takes a serializer's description from the first
+# docstring in its bases.
 class _FillsPlaceholderMixin(UniqueConstraintErrorsMixin):
-    """A new harvest or purchase landing on an empty planning placeholder fills
-    it (``GenericDocumentationService.create_or_fill_placeholder``), so the
-    placeholder is the row its uniqueness is checked as."""
-
     def _unique_candidate(self, model, attrs):
         candidate = super()._unique_candidate(model, attrs)
         if getattr(self, "instance", None) is None:
