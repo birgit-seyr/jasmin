@@ -7,6 +7,8 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+## v2026.12.17
+
 ### Behaviour changes
 
 - An offer without a price can no longer be finalized. With several price
