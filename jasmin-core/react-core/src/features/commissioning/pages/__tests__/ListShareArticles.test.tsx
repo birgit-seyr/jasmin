@@ -947,9 +947,14 @@ describe("ListShareArticles exports and import", () => {
     expect(await screen.findByRole("dialog", { name: "csv_upload.import_title" })).toBeInTheDocument();
     const template = { filename: "commissioning.share_articles_template.csv", modelName: "share_article" };
     expect(stubs.template).toMatchObject(template);
-    expect(stubs.template?.columns.map((column) => column.dataIndex)).toEqual(
+    const templateFields = stubs.template?.columns.map((column) => column.dataIndex);
+    expect(templateFields).toEqual(
       expect.arrayContaining(["name", "default_movement_unit", "is_purchased", "harvest_share", "honey_share"]),
     );
+    // Fields the import doesn't read.
+    for (const name of ["default_crate_harvest_name", "default_crate_reseller_name", "seller_1_name"]) {
+      expect(templateFields).not.toContain(name);
+    }
 
     serverArticles = [...serverArticles, article("article-beetroot", "Beetroot", ["HARVEST_SHARE"])];
     await user.click(screen.getByRole("button", { name: "Upload the filled-in template" }));

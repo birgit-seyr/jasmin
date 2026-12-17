@@ -642,6 +642,8 @@ export default function PurchaseList() {
         customSave={customSave}
         customEdit={customEdit}
         permissions={permissions}
+        uniqueCheck={["share_article", "unit", "size", "seller"]}
+        uniqueCheckMessage={t("validation.unique.purchase_list")}
         keyboardAddShortcut={true}
       />
       <AddShareArticleEntry

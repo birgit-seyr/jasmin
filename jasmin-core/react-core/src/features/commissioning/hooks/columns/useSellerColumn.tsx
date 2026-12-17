@@ -22,10 +22,10 @@ interface UseSellerColumnOptions {
 }
 
 /**
- * The "seller" select column shared by the harvest-planning grid, the purchase
- * documentation page and the default-share-content editor. Writes the seller id
- * to `seller` and displays `seller_name` (the row's derived label). Sellers are
- * loaded internally via useSellers, so callers only tweak title/overrides.
+ * The "seller" select column of the planning and purchase pages. Writes the
+ * seller id to `seller` and displays `seller_name` (the row's derived label).
+ * Sellers are loaded internally via useSellers, so callers only tweak
+ * title/overrides.
  * For the office, an arrow after the name opens the supplier's edit dialog.
  */
 export const useSellerColumn = ({

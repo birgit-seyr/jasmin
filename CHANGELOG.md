@@ -17,8 +17,14 @@ refactors, tests and tooling stay in the commit log.
   shares. Picking the article in the share planning, the long-term planning,
   the purchase order list or the purchase documentation then suggests that
   supplier, who can be changed there. An article without one suggests none.
+  Unticking "Purchased" clears the supplier, and a supplier set on an article
+  can't be deleted.
 - The purchase order list shows each row's supplier while no single supplier
-  is picked, and a new row can be given one.
+  is picked, and a new row can be given one. A new row for an article, unit,
+  size and supplier already on the list is refused; until now it replaced the
+  manual correction there.
+- The CSV template for the articles for shares no longer has the two crate
+  columns, which the import ignored.
 
 ## v2026.12.16
 

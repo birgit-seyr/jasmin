@@ -6,6 +6,7 @@
       "delivery_note_modal_crate": "Dieser Kistentyp steht schon im Lieferschein — bitte seine Zeile bearbeiten.",
       "external_code_mapping": "Dieser Code ist für diesen Typ schon zugeordnet — bitte seine Zeile bearbeiten.",
       "documentation_purchase": "Eintrag in der Einkaufsdokumentation muss einzigartig sein.",
+      "purchase_list": "Diese Kombination aus Artikel, Einheit, Größe und Lieferant steht schon auf der Liste — bitte ihre Zeile bearbeiten.",
       "invoice_modal_crate": "Dieser Kistentyp steht schon in der Rechnung — bitte seine Zeile bearbeiten.",
       "member_share_type_variation_valid_from": "Pro Mitglied darf nur ein gleicher $t(terms.share_type) ab demselben Datum laufen.",
       "members_member_number_must_be_unique": "Mitgliedsnummer muss einzigartig sein.",

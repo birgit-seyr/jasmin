@@ -43,7 +43,7 @@
   "backup_for_share_content": "Green = backup data is available.",
   "crates_used_in_invoice": "Please enter returned empties with a negative quantity.",
   "default_movement_unit": "Amounts are suggested and default quantities entered in this unit. It's fixed once the article is in use; for another unit, add a separate article.",
-  "article_seller": "Suggested for the article in the share planning, on the purchase order list and under Documentation purchase, and can be changed there. Without a supplier, nothing is suggested.",
+  "article_seller": "Suggested for the article in the share planning, the long-term one included, on the purchase order list and under Documentation purchase, and can be changed there. Without a supplier, nothing is suggested.",
   "purchase_organic_status": "The article's organic status, set under List articles for shares. Red means the article is organic or in conversion, but the supplier holds no organic certificate valid for this week (List suppliers).",
   "weight_per_vegetable_size": "Per vegetable size (small, medium, large), not per share size. The share planning uses it to turn pieces into kg, and offer proposals to convert between kg and pieces.",
   "amount_per_pu_harvest": "How much fits into one \"Crate harvest\", in kg, pieces or bunches; the harvest list counts the crates needed from it.",

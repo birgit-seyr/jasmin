@@ -231,7 +231,8 @@ export default function ListShareArticles() {
 
       <CsvImportButton
         uploadAllowed={uploadAllowed}
-        columns={columns}
+        // The import ignores the names of linked rows (crates, supplier).
+        columns={columns.filter((column) => !column.foreignKey)}
         filename={t("commissioning.share_articles_template.csv")}
         modelName="share_article"
         onUploadSuccess={list.invalidate}

@@ -727,6 +727,31 @@ describe("PurchaseList saves", () => {
     expect(savedSeller("seller-suggested")).toBe("seller-picked");
   });
 
+  it("refuses a second row of an article, unit and size for one supplier, or for none", async () => {
+    renderPage();
+    await includeNextWeek();
+    const { duplicateErrors } = await import(
+      "@shared/tables/BasicEditableTable/duplicateErrors"
+    );
+    const refusal = (line: Record<string, unknown>) => {
+      const row = grid().customSave!({ unit: "KG", ...line }, { key: -1 });
+      return duplicateErrors({
+        uniqueCheck: grid().uniqueCheck!,
+        uniqueCheckMessage: grid().uniqueCheckMessage!,
+        rows: (grid().initialData ?? []).map((held) => ({ ...held, key: String(held.id) })),
+        key: -1,
+        row: row as Record<string, unknown>,
+      });
+    };
+    const refused = { share_article: "validation.unique.purchase_list" };
+
+    const beans = { share_article: "art-b", size: "L" };
+    expect(refusal({ ...beans, seller: "seller-next" })).toEqual(refused);
+    expect(refusal({ ...beans, seller: "seller-other" })).toEqual({});
+    // The apples are planned without a supplier.
+    expect(refusal({ share_article: "art-a", seller: "" })).toEqual(refused);
+  });
+
   it("refreshes both weeks after a save", () => {
     const { invalidateSpy } = renderPage();
 
