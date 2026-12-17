@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 
 DocumentationModel = Harvest | Purchase | Waste
 _DocumentationModelT = TypeVar("_DocumentationModelT", Harvest, Purchase, Waste)
+# The kinds the planner writes empty placeholders for.
+_PlannedModelT = TypeVar("_PlannedModelT", Harvest, Purchase)
 
 # Maps model class → the FK field name on MovementShareArticle that points to it,
 # and the callable that creates the movement for that type.
@@ -85,32 +87,44 @@ class GenericDocumentationService:
 
     @staticmethod
     @transaction.atomic
-    def create_purchase_with_related_objects(
-        validated_data: dict[str, Any],
-    ) -> Purchase:
-        """Create a purchase, or fill the empty planning placeholder its values
-        land on (see ``empty_purchase_placeholder``)."""
-        placeholder = GenericDocumentationService.empty_purchase_placeholder(
-            validated_data, lock=True
+    def create_or_fill_placeholder(
+        model_class: type[_PlannedModelT], validated_data: dict[str, Any]
+    ) -> _PlannedModelT:
+        """Create a harvest or purchase, or fill the empty planning placeholder
+        its values land on (see ``empty_placeholder``)."""
+        placeholder = GenericDocumentationService.empty_placeholder(
+            model_class, validated_data, lock=True
         )
         if placeholder is not None:
             return GenericDocumentationService.update_with_related_objects(
                 placeholder, validated_data
             )
         return GenericDocumentationService.create_with_related_objects(
-            Purchase, validated_data
+            model_class, validated_data
         )
 
     @staticmethod
-    def empty_purchase_placeholder(
-        values: dict[str, Any], *, lock: bool = False
-    ) -> Purchase | None:
-        """The row a purchase with these values would duplicate, while nothing
-        has been documented on it yet (``amount`` NULL): the placeholder the
-        planner writes for a planned purchase, on the same weekly slot, supplier
-        and storage. A new purchase fills it rather than adding a second row the
-        office can't tell apart from it."""
-        rows = Purchase.objects.filter(
+    def empty_placeholder(
+        model_class: type[_PlannedModelT],
+        values: dict[str, Any],
+        *,
+        lock: bool = False,
+    ) -> _PlannedModelT | None:
+        """The row a new harvest or purchase with these values would duplicate,
+        while nothing has been documented on it yet (``amount`` NULL): the
+        placeholder the planner writes for a planned harvest or purchase, on the
+        same slot and storage, and for a purchase the same supplier. A new entry
+        fills it rather than adding a second row the office can't tell apart
+        from it, or being refused for a row it can't see: a harvest's
+        placeholder stays on its day when the plan moves to another, and the
+        documentation shows no row without a plan or an amount. A finalized
+        harvest is left as it is."""
+        kind_filter: dict[str, Any] = (
+            {"seller": values.get("seller")}
+            if model_class is Purchase
+            else {"is_finalized": False}
+        )
+        rows = model_class.objects.filter(
             year=values["year"],
             delivery_week=values["delivery_week"],
             day_number=values.get("day_number"),
@@ -118,8 +132,8 @@ class GenericDocumentationService:
             unit=values.get("unit"),
             size=values.get("size"),
             storage=extract_selected_storage_id(values) or values.get("storage"),
-            seller=values.get("seller"),
             amount__isnull=True,
+            **kind_filter,
         )
         return (rows.select_for_update() if lock else rows).first()
 

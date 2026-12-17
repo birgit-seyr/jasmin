@@ -169,8 +169,25 @@ class ForecastSerializer(NameFieldMixin, serializers.ModelSerializer):
         return data
 
 
+class _FillsPlaceholderMixin(UniqueConstraintErrorsMixin):
+    """A new harvest or purchase landing on an empty planning placeholder fills
+    it (``GenericDocumentationService.create_or_fill_placeholder``), so the
+    placeholder is the row its uniqueness is checked as."""
+
+    def _unique_candidate(self, model, attrs):
+        candidate = super()._unique_candidate(model, attrs)
+        if getattr(self, "instance", None) is None:
+            from ..services.documentation_service import GenericDocumentationService
+
+            placeholder = GenericDocumentationService.empty_placeholder(model, attrs)
+            if placeholder is not None:
+                candidate.pk = placeholder.pk
+                candidate._state.adding = False
+        return candidate
+
+
 class PurchaseSerializer(
-    UniqueConstraintErrorsMixin, StorageFieldsMixin, serializers.ModelSerializer
+    _FillsPlaceholderMixin, StorageFieldsMixin, serializers.ModelSerializer
 ):
     UNIQUE_CONSTRAINT_ERRORS = {
         "purchase_unique_year_week_day_article_unit_size_seller_storage": (
@@ -208,23 +225,9 @@ class PurchaseSerializer(
             attrs["day_number"] = PURCHASE_DAY
         return super().validate(attrs)
 
-    def _unique_candidate(self, model, attrs):
-        """A new purchase landing on an empty planning placeholder fills it
-        (``GenericDocumentationService.create_purchase_with_related_objects``),
-        so the placeholder is the row it is checked as."""
-        candidate = super()._unique_candidate(model, attrs)
-        if self.instance is None:
-            from ..services.documentation_service import GenericDocumentationService
-
-            placeholder = GenericDocumentationService.empty_purchase_placeholder(attrs)
-            if placeholder is not None:
-                candidate.pk = placeholder.pk
-                candidate._state.adding = False
-        return candidate
-
 
 class HarvestSerializer(
-    UniqueConstraintErrorsMixin, StorageFieldsMixin, serializers.ModelSerializer
+    _FillsPlaceholderMixin, StorageFieldsMixin, serializers.ModelSerializer
 ):
     UNIQUE_CONSTRAINT_ERRORS = {
         "harvest_unique_year_week_day_article_unit_size_storage": (

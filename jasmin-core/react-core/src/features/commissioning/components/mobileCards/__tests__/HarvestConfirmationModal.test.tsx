@@ -112,6 +112,26 @@ describe("confirming the expected harvest untouched", () => {
   });
 });
 
+describe("confirming without an amount", () => {
+  it("waits for an amount once the field is emptied, and takes a typed 0", async () => {
+    const user = userEvent.setup();
+    render(<HarvestConfirmation row={leeksExpecting(4)} />);
+    await user.click(screen.getByRole("button", { name: "Confirm the harvest" }));
+    const dialog = await screen.findByRole("dialog", { name: CONFIRM });
+    const amount = within(dialog).getByRole("spinbutton", { name: CONFIRM });
+    const confirm = within(dialog).getByRole("button", { name: SET_AS_EXPECTED });
+
+    await user.clear(amount);
+    expect(confirm).toBeDisabled();
+
+    await user.type(amount, "0");
+    await user.click(confirm);
+    await waitFor(() =>
+      expect(saveHarvest).toHaveBeenCalledWith("h-leeks", expect.objectContaining({ amount: "0.00" })),
+    );
+  });
+});
+
 describe("a refused confirmation", () => {
   async function confirmLeeks() {
     const user = userEvent.setup();

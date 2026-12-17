@@ -27,7 +27,12 @@ refactors, tests and tooling stay in the commit log.
   row; until now a blank one was saved as 0, and a row without a plan was gone
   after a reload. This also holds when only the note or the supplier of a
   planned row is changed. Rows already saved with 0 show again and can be
-  corrected or deleted.
+  corrected or deleted. On the phone, the harvesting list can't be confirmed
+  with an empty amount either; a typed 0 still counts as nothing harvested.
+- A harvest entered by hand in the harvest documentation is no longer refused
+  as already documented on a day the planned harvest has moved away from; it
+  takes the empty row the plan left there, which the list doesn't show. A new
+  row for an article planned that day likewise fills the planned row.
 - In the purchase documentation, a new row shows the article's organic status
   as soon as the article is picked, and an arrow after the status opens the
   supplier's organic certificates, for the office. The supplier's form offers

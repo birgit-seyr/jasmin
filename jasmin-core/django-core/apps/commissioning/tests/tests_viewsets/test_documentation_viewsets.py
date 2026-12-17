@@ -297,7 +297,9 @@ class TestHarvestViewSet:
     ):
         article = ShareArticleFactory()
         storage = StorageFactory(is_short_term_harvest_storage=True)
-        HarvestFactory(**self.KEY, share_article=article, storage=storage)
+        HarvestFactory(
+            **self.KEY, share_article=article, storage=storage, amount=Decimal("0")
+        )
 
         resp = self._post_harvest(api_client, article, storage)
 
@@ -305,6 +307,40 @@ class TestHarvestViewSet:
         assert resp.data["code"] == "harvest.already_documented"
         assert "non_field_errors" in resp.data["details"]
         assert Harvest.objects.filter(share_article=article).count() == 1
+
+    def test_fills_the_empty_placeholder_the_planner_left_on_the_day(
+        self, api_client, user, tenant
+    ):
+        article = ShareArticleFactory()
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        placeholder = HarvestFactory(
+            **self.KEY, share_article=article, storage=storage, washing=True
+        )
+
+        resp = self._post_harvest(api_client, article, storage)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert resp.data["id"] == placeholder.id
+        placeholder.refresh_from_db()
+        assert placeholder.amount == Decimal("3")
+        assert placeholder.washing is True
+        assert placeholder.created_by_id == user.pk
+        assert Harvest.objects.filter(share_article=article).count() == 1
+        assert MovementShareArticle.objects.filter(harvest=placeholder).exists()
+
+    def test_an_empty_finalized_harvest_is_not_filled(self, api_client, tenant):
+        article = ShareArticleFactory()
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        finalized = HarvestFactory(
+            **self.KEY, share_article=article, storage=storage, is_finalized=True
+        )
+
+        resp = self._post_harvest(api_client, article, storage)
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "harvest.already_documented"
+        finalized.refresh_from_db()
+        assert finalized.amount is None
 
     def test_same_article_on_the_same_day_in_another_storage_is_recorded(
         self, api_client, tenant

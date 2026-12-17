@@ -29,6 +29,7 @@ export function HarvestConfirmationModal({
       onCancel={onCancel}
       onOk={onConfirm}
       confirmLoading={saving}
+      okButtonProps={{ disabled: amount === null }}
       title={t("commissioning.actual_harvest")}
       okText={t("commissioning.set_as_expected_harvest")}
       width={320}

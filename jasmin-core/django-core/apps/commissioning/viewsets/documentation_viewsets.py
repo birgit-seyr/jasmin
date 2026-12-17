@@ -37,6 +37,7 @@ from ..models import (
     Forecast,
     Harvest,
     Plot,
+    Purchase,
     ShareArticle,
     Waste,
 )
@@ -691,12 +692,13 @@ class PurchaseViewSet(_MovementSourceDestroyMixin, BaseArchivableViewSet):
         serializer.is_valid(raise_exception=True)
         _refuse_read_only_weeks(serializer.validated_data)
 
-        purchase = GenericDocumentationService.create_purchase_with_related_objects(
+        purchase = GenericDocumentationService.create_or_fill_placeholder(
+            Purchase,
             # ``created_by`` is read-only on the serializer — stamp it here.
             validated_data={
                 **serializer.validated_data,
                 "created_by": auth_user(request),
-            }
+            },
         )
 
         return _summary_echo_response(
@@ -896,7 +898,7 @@ class HarvestViewSet(_MovementSourceDestroyMixin, BaseArchivableViewSet):
         serializer.is_valid(raise_exception=True)
         _refuse_read_only_weeks(serializer.validated_data)
 
-        harvest = GenericDocumentationService.create_with_related_objects(
+        harvest = GenericDocumentationService.create_or_fill_placeholder(
             Harvest,
             # ``created_by`` is read-only on the serializer — stamp it here.
             validated_data={

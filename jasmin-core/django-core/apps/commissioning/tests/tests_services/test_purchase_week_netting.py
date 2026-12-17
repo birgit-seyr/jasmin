@@ -159,7 +159,8 @@ FIRST_ID, LAST_ID = "AAAAAAAAAAAA", "zzzzzzzzzzzz"
 
 
 def _purchase(article, storage, amount: int, purchase_id: str, day_number=None):
-    return GenericDocumentationService.create_purchase_with_related_objects(
+    return GenericDocumentationService.create_or_fill_placeholder(
+        Purchase,
         {
             "id": purchase_id,
             "year": YEAR,
@@ -171,7 +172,7 @@ def _purchase(article, storage, amount: int, purchase_id: str, day_number=None):
             "storage": storage,
             "seller": ResellerFactory(),
             "day_number": day_number,
-        }
+        },
     )
 
 

@@ -50,11 +50,11 @@ export function useHarvestConfirmation(params: {
   }, []);
 
   const confirm = useCallback(async () => {
-    if (!record) return;
+    if (!record || amount === null) return;
     setSaving(true);
     try {
       const confirmation: PatchedHarvestRequest = {
-        amount: (amount ?? 0).toFixed(2),
+        amount: amount.toFixed(2),
         year: selectedYear,
         delivery_week: selectedWeek,
         day_number: selectedDay ?? 0,
