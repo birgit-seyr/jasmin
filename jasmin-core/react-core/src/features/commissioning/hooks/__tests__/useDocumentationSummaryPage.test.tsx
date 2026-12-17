@@ -176,22 +176,21 @@ describe("useStorageDocumentationPage", () => {
     expect(result.current.tableKey).toBe("2026-42-2-cellar");
   });
 
-  it("stamps the storage and the week on a save and turns a blank amount into 0", () => {
+  it("stamps the storage and the week on a save", () => {
     const { result } = renderHook(
       () => useStorageDocumentationPage({ model: "harvest", rowHasData: hasAmount }),
       { wrapper },
     );
     act(() => result.current.setSelectedStorage("cellar"));
 
-    expect(result.current.customSave({ share_article: "carrot", amount: "" })).toEqual({
+    expect(result.current.customSave({ share_article: "carrot", amount: "4" })).toEqual({
       share_article: "carrot",
+      amount: "4",
       storage: "cellar",
       year: 2026,
       delivery_week: 42,
       day_number: 2,
-      amount: 0,
     });
-    expect(result.current.customSave({ amount: 4 }).amount).toBe(4);
   });
 
   it("leaves the day out of a week-scoped page", () => {
@@ -200,9 +199,8 @@ describe("useStorageDocumentationPage", () => {
         useStorageDocumentationPage({ model: "purchase", withDay: false, rowHasData: hasAmount }),
       { wrapper },
     );
-    const saved = result.current.customSave({ amount: null });
+    const saved = result.current.customSave({ amount: "4" });
     expect(saved.delivery_week).toBe(42);
     expect(saved).not.toHaveProperty("day_number");
-    expect(saved.amount).toBe(0);
   });
 });

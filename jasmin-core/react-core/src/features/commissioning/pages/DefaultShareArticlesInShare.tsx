@@ -31,6 +31,7 @@ import {
 } from "@features/commissioning/hooks";
 import { notify, toApiDate } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
+import NoShareSizesBanner from "../components/NoShareSizesBanner";
 
 /**
  * Pivot view for ``DefaultShareArticleInShare``.
@@ -93,6 +94,7 @@ export default function DefaultShareArticlesInShare() {
     variationColumns,
     variations,
     loading: variationColumnsLoading,
+    loaded: variationsLoaded,
   } = useShareTypeVariationColumns({
     // Only PHYSICAL variations get content planning here — virtual variations
     // resolve into their physical components and carry no content of their own.
@@ -107,6 +109,7 @@ export default function DefaultShareArticlesInShare() {
     width: "5em",
     showValidity: true,
   });
+  const hasNoSizes = variationsLoaded && variations.length === 0;
 
   // --- Default-share rows -------------------------------------------------
 
@@ -270,24 +273,28 @@ export default function DefaultShareArticlesInShare() {
         />
       )}
 
-      <EditableTable
-        columns={columns}
-        apiFunctions={apiFunctions}
-        initialData={pivotedRows}
-        loading={
-          defaultsFetching ||
-          shareArticleColumnLoading ||
-          variationColumnsLoading ||
-          bulkUpsert.isPending
-        }
-        onSaveSuccess={onSaveSuccess}
-        onDeleteSuccess={onDeleteSuccess}
-        permissions={permissions}
-        pagination={true}
-        showSearchBar={true}
-        className="custom-jasmin-table w-max"
-        focusIndex="share_article_name"
-      />
+      {hasNoSizes ? (
+        <NoShareSizesBanner />
+      ) : (
+        <EditableTable
+          columns={columns}
+          apiFunctions={apiFunctions}
+          initialData={pivotedRows}
+          loading={
+            defaultsFetching ||
+            shareArticleColumnLoading ||
+            variationColumnsLoading ||
+            bulkUpsert.isPending
+          }
+          onSaveSuccess={onSaveSuccess}
+          onDeleteSuccess={onDeleteSuccess}
+          permissions={permissions}
+          pagination={true}
+          showSearchBar={true}
+          className="custom-jasmin-table w-max"
+          focusIndex="share_article_name"
+        />
+      )}
 
       <ExplainerText title={t("common.info")}>
         {t("explainers.default_share_articles_in_share")}

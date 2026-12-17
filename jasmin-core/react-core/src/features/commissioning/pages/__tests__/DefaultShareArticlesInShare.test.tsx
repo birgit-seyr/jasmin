@@ -16,6 +16,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -273,7 +274,9 @@ function renderPage() {
   const defaultOptions = { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } };
   const queryClient = new QueryClient({ defaultOptions });
   render(
-    <QueryClientProvider client={queryClient}>{profiler.wrap(<DefaultShareArticlesInShare />)}</QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>{profiler.wrap(<DefaultShareArticlesInShare />)}</QueryClientProvider>
+    </MemoryRouter>,
   );
   return { user, profiler };
 }
@@ -545,14 +548,36 @@ describe("DefaultShareArticlesInShare variations", () => {
     });
   });
 
-  it("still lists the articles, without amount columns, when no variation is running today", async () => {
-    serverVariations = [];
+  it.each([
+    ["there is no variation", []],
+    ["every variation has ended", [VEGETABLES_XL]],
+  ])("shows a banner instead of the table when %s", async (_case, variations) => {
+    serverVariations = variations;
+    renderPage();
+
+    expect(await screen.findByText("commissioning.no_share_sizes.title")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText("Carrots")).not.toBeInTheDocument();
+    expect(screen.getByText("explainers.default_share_articles_in_share")).toBeInTheDocument();
+  });
+
+  it("keeps the table when only an upcoming variation exists", async () => {
+    serverVariations = [VEGETABLES_M_NEXT];
+    renderPage();
+
+    expect(await screen.findByText("Carrots")).toBeInTheDocument();
+    await waitFor(() => expect(columnTitles()).toContain(VEGETABLES_M_NEXT_COLUMN));
+    expect(screen.queryByText("commissioning.no_share_sizes.title")).not.toBeInTheDocument();
+  });
+
+  it("doesn't claim that there are no variations when they fail to load", async () => {
+    api.listVariations.mockRejectedValue(httpError(500, { message: "Boom" }));
     renderPage();
 
     expect(await screen.findByText("Carrots")).toBeInTheDocument();
     await waitFor(() => expect(spinner()).not.toBeInTheDocument());
     expect(columnTitles()).toEqual([ACTIONS, ARTICLE, UNIT]);
-    expect(shownNames()).toEqual(["Apples", "Beetroot", "Carrots", "Parsley"]);
+    expect(screen.queryByText("commissioning.no_share_sizes.title")).not.toBeInTheDocument();
   });
 });
 

@@ -1420,8 +1420,8 @@ built from the app's data quotes it.
 ### Management commands
 
 The repo's own commands. `check_invoice_hashes`, `reconcile_current_stock`,
-`seed_test_users`, `seed_dev_lists` and `seed_dev_saturday_shifts` work inside
-one tenant's schema, so they run through
+`seed_demo_data`, `seed_test_users`, `seed_dev_lists` and
+`seed_dev_saturday_shifts` work inside one tenant's schema, so they run through
 `python manage.py tenant_command <command> --schema=<schema>`; the others find
 their schemas themselves. In production, run them in the backend container
 (`docker compose exec backend python manage.py …`).
@@ -1442,6 +1442,7 @@ their schemas themselves. In production, run them in the backend container
 | `rotate_bunny_token` | prod | Prints the rotation steps for the Bunny account's API key and for the origin secret (`BUNNY_ORIGIN_SECRET`); both are changed by hand. |
 | `rotate_field_encryption` | prod | Re-encrypts every encrypted field with the first key in `FIELD_ENCRYPTION_KEY` — step 3 of the key rotation its docstring describes. `--dry-run`, `--schema`. |
 | `run_periodic_tasks_now` | dev, QA | Runs every Huey periodic task once, in-process (`--only`, `--skip`). Nothing stops it in production, where it does at once what the schedule would. |
+| `seed_demo_data` | a farm's test instance | Fills the empty data lists of an instance a farm tries jasmin on: share articles of a whole year with prices, extra articles, crates, plots, suppliers and reseller customers without an email address. No forecasts, offers, orders or planning, which the farm tries out itself, and nothing a host application syncs. Refuses to run once an article, crate, plot or reseller exists. Inside Tapir it runs as a plain `manage.py seed_demo_data`, before or after the sync. |
 | `seed_dev_tenant` | dev | Creates or refreshes the `test` tenant at `test.localhost` with an admin and the persona logins (`make dev-seed`). |
 | `seed_dev_lists` | dev, after `seed_test_users` | Fills this ISO week and the next with what the printed lists show: December produce with packaging units, crates, plots and suppliers, forecasts and share planning, 36 members (most at the largest station of the last delivery day, some with fruit, bread or honey), four reseller customers' orders and a market price for every PLU, all through the app's services. Builds on the tenant's data and adds only what is missing, so it is idempotent; nothing is deleted or finalized. A first run takes a few minutes, as subscription confirmations are capped per minute. |
 | `seed_dev_saturday_shifts` | dev | Gives every ISO week of the current year without a Saturday row two employees on Saturday (every third week three), in turns and passing over an absence, for the Saturday-shift page and its PDF. Idempotent. |
@@ -1450,8 +1451,8 @@ their schemas themselves. In production, run them in the backend container
 | `seed_user_status_demo` | dev | Seeds members and resellers in every account status, for the status-button demos (`--schema`, `--clean`). |
 
 Every `rotate_*` command but `rotate_field_encryption` shares its code with the
-super-admin "Run rotation" buttons. The seed commands refuse to run with
-`DEBUG=False`.
+super-admin "Run rotation" buttons. The seed commands but `seed_demo_data`
+refuse to run with `DEBUG=False`.
 
 ## Test fixtures & patterns
 

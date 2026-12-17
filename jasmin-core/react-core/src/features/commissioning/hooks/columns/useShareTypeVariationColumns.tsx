@@ -57,6 +57,9 @@ export interface UseShareTypeVariationColumnsResult {
   variations: ShareTypeVariationOption[];
   shareTypeGroups: ShareTypeVariationGroup[];
   loading: boolean;
+  /** Whether the sizes have arrived: until then, and when they fail to load or
+   *  the browser is offline, an empty list doesn't mean that there are none. */
+  loaded: boolean;
 }
 
 /**
@@ -82,9 +85,11 @@ export const useShareTypeVariationColumns = (
   const { t } = useTranslation();
   const { formatDate } = useDateFormat();
 
-  const { shareTypeVariations: variations, loading } = useShareTypeVariations(
-    filters ?? {},
-  );
+  const {
+    shareTypeVariations: variations,
+    loading,
+    loaded,
+  } = useShareTypeVariations(filters ?? {});
   const { locale } = useNumberFormat();
   const { getShareTypeVariationSizeLabel } = useShareTypeVariationSizeOptions();
 
@@ -203,5 +208,5 @@ export const useShareTypeVariationColumns = (
     formatDate,
   ]);
 
-  return { variationColumns, variations, shareTypeGroups, loading };
+  return { variationColumns, variations, shareTypeGroups, loading, loaded };
 };

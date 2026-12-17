@@ -15,6 +15,32 @@ import { makeReseller, makeShareArticle, makeStorage } from "@/test/modelFixture
 export type Row = DocumentationSummaryRow & Record<string, unknown>;
 export type Payload = Record<string, unknown>;
 
+// The table's column titles, and the storage selector's label.
+export const ARTICLE = "commissioning.vegetables_and_fruits";
+export const UNIT = "commissioning.unit";
+export const SIZE = "commissioning.size";
+export const EXPECTED = "commissioning.expected_purchase";
+export const ACTUAL = "commissioning.actual_purchase";
+export const SELLER = "commissioning.seller";
+export const ORGANIC = "commissioning.organic_status";
+export const PRICE = "commissioning.price_per_unit";
+export const NOTE = "commissioning.note";
+export const STORAGE = "placeholder.storage_selector";
+
+/** The summary request of a week of 2026 that isn't past. */
+export const weekRequest = (delivery_week: number) =>
+  ({ year: 2026, delivery_week, is_past: false, model: "purchase" });
+
+/** An amount as the backend's two-decimal field returns it. */
+export const decimal = (value: unknown) =>
+  value === null || value === undefined || value === "" ? null : Number(value).toFixed(2);
+
+export const httpError = (status: number, data: Record<string, unknown>) =>
+  Object.assign(new Error(`Request failed with status code ${status}`), {
+    isAxiosError: true,
+    response: { status, data },
+  });
+
 export const COLD_STORE: Storage = makeStorage({ id: "storage-cold", name: "Cold store", is_active: true });
 export const PACKING_SHED: Storage = makeStorage({ id: "storage-shed", name: "Packing shed", is_active: true });
 
@@ -27,7 +53,9 @@ export const APPLES = article("Apples", "KG");
 export const ONIONS = article("Onions", "KG");
 export const PUMPKINS = article("Pumpkins", "PCS");
 export const BEETROOT = article("Beetroot", "KG");
-export const LEEKS = { ...article("Leeks", "PCS"), default_pieces_per_pu_purchase: "12.000" };
+export const LEEKS: ShareArticle = {
+  ...article("Leeks", "PCS"), default_pieces_per_pu_purchase: "12.000", organic_status: "organic",
+};
 export const KALE = article("Kale", "BUNCH");
 
 const seller = (id: string, companyName: string, controlNumber: string | null): Reseller => makeReseller({

@@ -36,6 +36,7 @@ import {
   ToolTipIcon,
 } from "@shared/ui";
 import { AddShareArticleEntry } from "@features/commissioning/components";
+import OpenOrganicCertificatesButton from "@features/commissioning/components/OpenOrganicCertificatesButton";
 import { useNoteColumn, useTableRowSelection } from "@hooks/index";
 import {
   useAmountUnitSizeColumns,
@@ -107,15 +108,12 @@ const canDelete = (
 export default function DocumentationPurchase() {
   const { isStaff } = useRoles();
 
-  // A storage-matched purchase row is worth showing only if it carries a
-  // theoretical, additional-theoretical, or actual purchase amount.
+  // A storage-matched purchase row is worth showing only if it carries a plan
+  // or a documented purchase. One documented as 0 counts: hidden, it would
+  // still refuse a second entry of the same article and supplier.
   const rowHasData = useCallback(
     (item: DocumentationSummaryRecord) =>
-      !!(
-        item.theoretical_purchase_amount ||
-        item.additional_theoretical_purchase_amount ||
-        item.purchase_amount
-      ),
+      carriesPlan(item) || item.purchase_amount != null,
     [],
   );
 
@@ -161,7 +159,7 @@ export default function DocumentationPurchase() {
 
   const { noteColumn } = useNoteColumn();
   const { sellers } = useSellers();
-  const { shareArticleColumn } = useShareArticleColumn({
+  const { shareArticleColumn, shareArticles } = useShareArticleColumn({
     filters: shareArticleFilters,
     showFruitsAndVegs: true,
     autofillContext: "purchase",
@@ -254,7 +252,7 @@ export default function DocumentationPurchase() {
       },
       ...amountUnitSizeColumns,
       expectedColumn,
-      actualColumn,
+      { ...actualColumn, required: true },
       sellerColumn,
       // The share article's organic status, shown only. Red when the article is
       // organic or in conversion but the seller holds no certificate valid in
@@ -270,11 +268,26 @@ export default function DocumentationPurchase() {
         disabled: true,
         readOnly: true,
         render: (value: unknown, record: TableRecord, index: number) => {
-          const label = column.render?.(value, record, index);
-          return record.organic_certificate_missing ? (
-            <span className="text-error">{label}</span>
-          ) : (
-            label
+          // A new row has no status of its own until it is saved.
+          const status =
+            value ??
+            shareArticles.find((each) => each.value === record.share_article)
+              ?.organic_status;
+          const label = column.render?.(status, record, index);
+          // In the row being edited, ``seller_name`` holds the picked id.
+          const seller = sellers.find((each) => each.value === record.seller);
+          return (
+            <>
+              {record.organic_certificate_missing ? (
+                <span className="text-error">{label}</span>
+              ) : (
+                label
+              )}
+              <OpenOrganicCertificatesButton
+                sellerId={record.seller as string | null | undefined}
+                sellerName={seller?.label ?? String(record.seller_name ?? "")}
+              />
+            </>
           );
         },
       })),
@@ -283,11 +296,13 @@ export default function DocumentationPurchase() {
     ],
     [
       shareArticleColumn,
+      shareArticles,
       amountUnitSizeColumns,
       expectedColumn,
       actualColumn,
       t,
       sellerColumn,
+      sellers,
       organicStatusColumn,
       pricePerUnit,
       noteColumn,

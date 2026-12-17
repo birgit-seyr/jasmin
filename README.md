@@ -10,7 +10,7 @@ One deployment serves many independent farms. Each gets its own subdomain and it
 
 ## Screenshots
 
-The interface is German — English, French and Italian locales exist, German is the source of truth.
+The interface is German and English. French and Italian locales exist but are incomplete and fall back to German, the source of truth.
 
 **Member detail** — active shares with their joker counters, this week's crate contents, upcoming deliveries per station, cooperative shares, and the SEPA payment schedule.
 
@@ -29,7 +29,7 @@ forecast, then the per-day × per-share-size quantities that make up each week's
 
 - **Members & subscriptions** — member records, share subscriptions with trial /
   term / renewal chains, cooperative capital shares (Geschäftsanteile) with
-  statutory retention and payback, waiting lists, pledge rounds.
+  statutory retention and payback, waiting lists.
 - **Weekly delivery operations** — forecasts, harvesting and packing lists,
   cleaning lists, crate and label printing, delivery stations, delivery tours,
   per-member jokers (skip a week) and opt-ins.
@@ -41,7 +41,8 @@ forecast, then the per-day × per-share-size quantities that make up each week's
   documentation, stock movements derived from a single recompute pipeline.
 - **Cultivation planning** — vegetables, sorts, beds and plots, sowing and
   planting lists, seed and seedling ordering, plus a CP-SAT (OR-Tools) solver that places crops into beds under agronomic constraints.
-- **Staff** — employees, weekly plan categories, absences, shift planning.
+- **Staff** — employees, weekly staff plan, absences and Saturday shifts, with an
+  optional read-only sync of employees and absences from an external HR system.
 - **GDPR** — data export, deletion requests, consent management, PII access
   logging, retention policy enforcement.
 - **Notifications** — templated transactional email dispatched through a
@@ -55,12 +56,13 @@ forecast, then the per-day × per-share-size quantities that make up each week's
 (schema-per-tenant via django-tenants), Redis, Huey for background jobs,
 drf-spectacular for OpenAPI, WeasyPrint for PDFs, OR-Tools for the cultivation solver.
 
-**Frontend** — React 18, Vite, TypeScript, TanStack Query, React Router, Ant Design (+ some MUI), i18next, Orval-generated API client, @react-pdf/renderer.
+**Frontend** — React 18, Vite, TypeScript, TanStack Query, React Router, Ant Design, i18next, Orval-generated API client, @react-pdf/renderer.
 
 **Infrastructure** — Docker Compose, Gunicorn, nginx, Let's Encrypt via certbot.
 
-**Security** — JWT in httpOnly cookies, django-axes brute-force protection,
-django-auditlog, encrypted model fields for PII.
+**Security** — JWT with the refresh token in an HttpOnly cookie and the access
+token in memory only, django-axes brute-force protection, django-auditlog,
+encrypted model fields for PII.
 
 ## Quickstart
 
@@ -142,13 +144,63 @@ To populate a tenant with real configuration, follow
 
 ### Handy commands
 
-| Command          | Does                                                      |
-| ---------------- | --------------------------------------------------------- |
-| `make dev-logs`  | Tail all container logs                                   |
-| `make dev-down`  | Stop the stack (keeps the database)                       |
-| `make dev-reset` | Wipe the database and restart fresh (re-seeds the tenant) |
-| `make dev-seed`  | Re-seed the test tenant manually                          |
-| `make dev-bash`  | Open a shell in the backend container                     |
+| Command              | Does                                                      |
+| -------------------- | --------------------------------------------------------- |
+| `make dev-logs`      | Tail all container logs                                   |
+| `make dev-down`      | Stop the stack (keeps the database)                       |
+| `make dev-reset`     | Wipe the database and restart fresh (re-seeds the tenant) |
+| `make dev-seed`      | Re-seed the test tenant manually                          |
+| `make dev-sync-deps` | Install changed dependencies after pulling                |
+| `make dev-bash`      | Open a shell in the backend container                     |
+
+## Setting up a test instance with demo data
+
+When a farm wants to try Jasmin first, `seed_demo_data` fills the data lists of
+an empty instance, so nobody has to type in articles before trying forecasts,
+planning, offers and orders. It creates:
+
+- about 200 vegetable articles with units, weights, crates, packing stations and
+  invented prices, some of them bought in from a supplier;
+- two extra articles, crates with a deposit, plots and suppliers;
+- reseller customers without an email address, so nothing is sent to them.
+
+It creates no forecasts, share planning, offers or orders, which the farm tries
+out itself, and no share types, sizes, delivery days or stations. Planning needs
+those first: enter the share types, sizes and delivery days in the configuration
+and the stations in the commissioning menu, or let the host application sync
+them in.
+
+**On a server:** create the farm's tenant in the super-admin app, then run, with
+its schema name:
+
+```bash
+docker compose exec backend python manage.py tenant_command seed_demo_data --schema=<schema>
+```
+
+**Inside Tapir:** run it in Tapir's own container, before or after the first sync:
+
+```bash
+python manage.py seed_demo_data
+```
+
+**On your own machine:** the `test` tenant already has a reseller, so give the
+demo data a tenant of its own. Add `127.0.0.1 demo.localhost` to `/etc/hosts`,
+then:
+
+```bash
+docker compose -f docker-compose.dev.yml exec backend python manage.py seed_dev_tenant \
+  --schema=demo --name="Demo farm" --domain=demo.localhost --no-personas
+docker compose -f docker-compose.dev.yml exec backend python manage.py tenant_command \
+  seed_demo_data --schema=demo
+```
+
+Open <http://demo.localhost:3000> and sign in as `admin@test.localhost` with
+`Test-Test-2026`.
+
+The command refuses to run once the instance has an article, crate, plot or
+reseller. Afterwards the demo rows can't be told apart from the farm's own, so
+start the real operation with a fresh tenant instead of cleaning up the test
+one.
 
 ## How multi-tenancy works
 
@@ -177,7 +229,7 @@ jasmin-core/
       authz/              Permissions, tenant-bound JWT auth
       commissioning/      Members, shares, deliveries, resellers, warehouse
       cultivation/        Growing plans, sowing/planting, CP-SAT bed planner
-      economics/          Budgets, business plan, key figures
+      economics/          Chart of accounts (models only, no API yet)
       gdpr/               Export, deletion, consents
       notifications/      Email templates and dispatch
       payments/           SEPA direct debit, billing runs, subscriptions
@@ -190,8 +242,12 @@ jasmin-core/
       shared/             Design system, tables, hooks, contexts, API client
       features/           One folder per domain (commissioning, members, …)
       test/               Vitest setup, MSW handlers
-docs/                     Domain, operations, GDPR and security documentation
+  e2e/                    Playwright end-to-end tests
+docs/                     Domain glossary, tenant setup guide, GDPR documentation
+samples/                  CSV templates for the imports
 nginx/                    Gateway configuration
+postgres/                 Database role setup
+backups/                  Encrypted backup and restore scripts
 scripts/                  Deployment and maintenance scripts
 ```
 
@@ -200,12 +256,16 @@ scripts/                  Deployment and maintenance scripts
 ### Running tests
 
 ```bash
-# Backend (pytest inside the backend container — needs `make dev-up` first)
-make pytest
-make pytest ARGS="apps/payments/tests -k billing"   # narrow it down
+# Backend (both need `make dev-up` first)
+make test-local                                     # the whole suite, on the host (needs Poetry)
+make pytest ARGS="apps/payments/tests -k billing"   # some tests, in the backend container
 
 # Frontend (Vitest)
 cd jasmin-core/react-core && npm run test:run
+
+# End to end (Playwright, against the running dev stack)
+make e2e-install    # once
+make e2e
 ```
 
 ### Linting and type checks
@@ -217,8 +277,10 @@ make type-check     # TypeScript
 make lint           # ESLint
 ```
 
-`make check` runs the whole gate — formatting, lint, backend tests, type-check
-and frontend tests — the same set CI enforces on every push and pull request.
+`make check` runs the whole gate CI enforces on every push and pull request —
+formatting, lint, types, migrations, API schema, dependency audits and both test
+suites — except the image builds and the nginx config check. It needs the dev
+stack running, and Poetry on the host for the backend tests.
 `make check-backend` and `make check-frontend` run its two halves, for a change
 on one side only.
 

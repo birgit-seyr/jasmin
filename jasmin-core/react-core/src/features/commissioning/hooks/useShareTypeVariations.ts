@@ -6,7 +6,7 @@ import { toOptions, type Option } from "@hooks/internal/toOptions";
 export type ShareTypeVariationOption = Option<ShareTypeVariation>;
 
 export const useShareTypeVariations = (params: CommissioningShareTypeVariationsListParams | null = {}) => {
-  const { data, isLoading, error, refetch } = useCommissioningShareTypeVariationsList(
+  const { data, isLoading, isSuccess, error, refetch } = useCommissioningShareTypeVariationsList(
     params ?? {},
     { query: { enabled: params !== null } },
   );
@@ -20,6 +20,7 @@ export const useShareTypeVariations = (params: CommissioningShareTypeVariationsL
     shareTypeVariations,
     shareTypeVariationsCount: shareTypeVariations.length,
     loading: isLoading,
+    loaded: isSuccess,
     error,
     refetch,
   };

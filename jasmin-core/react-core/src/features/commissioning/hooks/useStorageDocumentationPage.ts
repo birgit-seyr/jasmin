@@ -68,8 +68,7 @@ export function useStorageDocumentationPage({
   }, [rawData, selectedStorage, rowHasData]);
 
   // The whole grid is scoped to one page-level storage; stamp it (and the
-  // year/week/[day] context) on every create/update, coercing a blank amount
-  // to 0.
+  // year/week/[day] context) on every create/update.
   const customSave = useCallback(
     (transformedData: Record<string, unknown>) => ({
       ...transformedData,
@@ -77,12 +76,6 @@ export function useStorageDocumentationPage({
       year: selectedYear,
       delivery_week: selectedWeek,
       ...(withDay ? { day_number: selectedDay ?? 0 } : {}),
-      amount:
-        transformedData.amount === null ||
-        transformedData.amount === "" ||
-        transformedData.amount === undefined
-          ? 0
-          : transformedData.amount,
     }),
     [
       selectedStorage,

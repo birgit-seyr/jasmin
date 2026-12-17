@@ -881,6 +881,13 @@
     "link": "Go to delivery days",
     "ask_admin": "An admin can set them under Configuration → Delivery days."
   },
+  "no_share_sizes": {
+    "title": "There are currently no sizes",
+    "consequence": "Default quantities are entered per size. The table shows here once there is a current or upcoming one.",
+    "link": "Add sizes",
+    "ask_admin": "An admin can add them under Configuration → $t(configuration.share_type_variations).",
+    "synced": "They come from Tapir and are added there."
+  },
   "unassigned_share_types": {
     "title_one": "A share type has no share option yet",
     "title_other": "{{count}} share types have no share option yet",

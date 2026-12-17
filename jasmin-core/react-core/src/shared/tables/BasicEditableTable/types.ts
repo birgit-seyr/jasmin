@@ -336,8 +336,9 @@ export interface EditableModalProps<T extends TableRecord = TableRecord> {
   uniqueCheckMessage?: string | null;
   data?: T[];
   /** Shown above the form: what the record's list page offers beside its
-   *  fields, such as a supplier's certificates. */
-  extra?: ReactNode;
+   *  fields, such as a supplier's certificates. A function gets the record
+   *  with the values as typed, not yet saved. */
+  extra?: ReactNode | ((values: T) => ReactNode);
 }
 
 // ─── EditableCell Props ─────────────────────────────────────────────────────

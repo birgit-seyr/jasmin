@@ -64,8 +64,8 @@ export default function SellerEditModal({
         onSaveSuccess={() => {
           changed.current = true;
         }}
-        extra={
-          tenantHasOrganicNumber && seller?.organic_control_number ? (
+        extra={(values) =>
+          tenantHasOrganicNumber && values.organic_control_number?.trim() ? (
             <Button
               block
               icon={<CertificateIcon />}

@@ -23,8 +23,27 @@ refactors, tests and tooling stay in the commit log.
   is picked, and a new row can be given one. A new row for an article, unit,
   size and supplier already on the list is refused; until now it replaced the
   manual correction there.
+- The purchase and harvest documentation ask for the amount before they save a
+  row; until now a blank one was saved as 0, and a row without a plan was gone
+  after a reload. This also holds when only the note or the supplier of a
+  planned row is changed. Rows already saved with 0 show again and can be
+  corrected or deleted.
+- In the purchase documentation, a new row shows the article's organic status
+  as soon as the article is picked, and an arrow after the status opens the
+  supplier's organic certificates, for the office. The supplier's form offers
+  them as soon as a control number is typed, before it is saved.
 - The CSV template for the articles for shares no longer has the two crate
   columns, which the import ignored.
+- While there is no current or upcoming size, the default quantities show a
+  notice saying where sizes are added instead of a table without columns to
+  fill in.
+- A new command, `seed_demo_data`, fills the empty data lists of a test
+  instance for a farm that wants to try jasmin: vegetable articles with
+  invented prices, extra articles, crates, plots, suppliers and resellers
+  without an email address. It refuses to run once an article, crate, plot or
+  reseller exists, so it can't mix demo data into a farm in use. The README
+  says how to set up a test instance, also when jasmin runs inside a host
+  application.
 
 ## v2026.12.16
 

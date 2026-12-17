@@ -894,6 +894,13 @@
     "link": "Zu den Liefertagen",
     "ask_admin": "Eine Person mit Admin-Rechten kann sie unter Konfiguration → Liefertage eintragen."
   },
+  "no_share_sizes": {
+    "title": "Zurzeit gibt es keine $t(terms.share_sizes)",
+    "consequence": "Die Standardmengen werden je $t(terms.share_size) eingetragen. Sobald es eine laufende oder kommende gibt, steht hier die Tabelle.",
+    "link": "$t(terms.share_sizes) anlegen",
+    "ask_admin": "Eine Person mit Admin-Rechten kann sie unter Konfiguration → $t(configuration.share_type_variations) anlegen.",
+    "synced": "Sie kommen aus Tapir und werden dort angelegt."
+  },
   "unassigned_share_types": {
     "title_one": "Ein $t(terms.share_type) hat noch keine Anteilsoption",
     "title_other": "{{count}} $t(terms.share_types) haben noch keine Anteilsoption",

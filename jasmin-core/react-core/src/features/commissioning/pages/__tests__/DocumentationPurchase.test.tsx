@@ -128,6 +128,12 @@ vi.mock("@features/commissioning/modals", async () => ({
   },
 }));
 
+vi.mock("@features/commissioning/modals/OrganicCertificatesModal", () => ({
+  default: (props: { reseller_name: string }) => (
+    <div role="dialog">certificates of {props.reseller_name}</div>
+  ),
+}));
+
 const savedFiles = vi.hoisted(() => ({ names: [] as string[] }));
 vi.mock("@shared/utils/downloadBlob", () => ({
   downloadBlob: (_blob: Blob, filename: string) => savedFiles.names.push(filename),
@@ -139,6 +145,7 @@ import {
   COLD_STORE, PACKING_SHED, CARROTS, APPLES, ONIONS, PUMPKINS, BEETROOT, LEEKS, KALE, SUNNY_HILL,
   RIVERSIDE, soldBy, purchaseRow, CARROTS_BOUGHT, APPLES_BOUGHT, ONIONS_EXPECTED,
   PUMPKINS_EXPECTED, BEETROOT_EMPTY, LEEKS_IN_SHED, ONIONS_FROM_RIVERSIDE, CARROTS_WEEK_39,
+  ARTICLE, UNIT, SIZE, EXPECTED, ACTUAL, SELLER, ORGANIC, PRICE, NOTE, STORAGE, decimal, httpError, weekRequest,
 } from "./documentationPurchase.fixtures";
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -148,15 +155,6 @@ let farm: {
   storages: Storage[]; articles: ShareArticle[]; sellers: Reseller[];
   purchases: Record<number, Row[]>;
 };
-
-const decimal = (value: unknown) =>
-  value === null || value === undefined || value === "" ? null : Number(value).toFixed(2);
-
-const httpError = (status: number, data: Record<string, unknown>) =>
-  Object.assign(new Error(`Request failed with status code ${status}`), {
-    isAxiosError: true,
-    response: { status, data },
-  });
 
 /** The fields of a saved purchase as its echoed summary row carries them. */
 function echoedFields(purchase: Payload): Partial<Row> {
@@ -189,24 +187,10 @@ function renderPage() {
   return { profiler };
 }
 
-const ARTICLE = "commissioning.vegetables_and_fruits";
-const UNIT = "commissioning.unit";
-const SIZE = "commissioning.size";
-const EXPECTED = "commissioning.expected_purchase";
-const ACTUAL = "commissioning.actual_purchase";
-const SELLER = "commissioning.seller";
-const ORGANIC = "commissioning.organic_status";
-const PRICE = "commissioning.price_per_unit";
-const NOTE = "commissioning.note";
-const STORAGE = "placeholder.storage_selector";
 const TAKE_OVER = "commissioning.set_as_expected_purchase_for";
 const ADD_ROW = /table\.add_record/;
 const ADD_ARTICLE = /commissioning\.add_share_article/;
 const EDIT_OR_DELETE = /table\.(edit|delete)/;
-
-/** The summary request of a week of 2026 that isn't past. */
-const weekRequest = (delivery_week: number) =>
-  ({ year: 2026, delivery_week, is_past: false, model: "purchase" });
 
 /** Waits until the week's purchases of the cold store are listed. */
 const listed = () => screen.findByText("Carrots");
@@ -432,6 +416,15 @@ describe("DocumentationPurchase loading and listing", () => {
     expect(screen.queryByText("Leeks")).not.toBeInTheDocument();
   });
 
+  it("lists a purchase documented as zero, so it can be corrected or deleted", async () => {
+    farm.purchases[41].push(
+      purchaseRow(KALE, COLD_STORE, { purchase_amount: 0 as unknown as string, ...soldBy(SUNNY_HILL) }),
+    );
+    renderPage();
+    await listed();
+    expect(cellOf(rowOf("Kale"), ACTUAL).textContent).toBe("0,0");
+  });
+
   it("shows each purchase's unit, expected and actual amount, seller, price and note", async () => {
     renderPage();
     await listed();
@@ -583,7 +576,7 @@ describe("DocumentationPurchase recording a purchase", () => {
     expect(selectedIn(field(SELLER))).toBe("Sunny Hill Farm");
   });
 
-  it("asks for the article, unit and seller before it saves a new purchase", async () => {
+  it("asks for the article, unit, amount and seller before it saves a new purchase", async () => {
     silenceConsoleErrors();
     renderPage();
     await listed();
@@ -591,20 +584,10 @@ describe("DocumentationPurchase recording a purchase", () => {
     await save();
     const banner = "table.required_missing — table.save_failed_hint";
     expect(await screen.findByText(banner)).toBeInTheDocument();
-    for (const title of [ARTICLE, UNIT, SELLER]) {
+    for (const title of [ARTICLE, UNIT, ACTUAL, SELLER]) {
       expect(within(cellOf(editingRow(), title)).getByText("table.required")).toBeInTheDocument();
     }
-    expect(within(cellOf(editingRow(), ACTUAL)).queryByText("table.required")).toBeNull();
     expect(api.create).not.toHaveBeenCalled();
-  });
-
-  it("records a purchase without an amount as zero", async () => {
-    renderPage();
-    await listed();
-    await startNewPurchase("Leeks", "Sunny Hill Farm");
-    await save();
-    await createdOnce();
-    expect(created()).toMatchObject({ share_article: LEEKS.id, amount: 0 });
   });
 
   it("refuses a repeat of a purchase: same article, unit, size and seller", async () => {
@@ -648,6 +631,7 @@ describe("DocumentationPurchase recording a purchase", () => {
     await startNewPurchase("Apples", "Riverside Growers");
     expect(selectedIn(field(SIZE))).toBe("commissioning.medium");
     await choose(field(SIZE), "commissioning.large");
+    await typeInto(ACTUAL, "5");
     await save();
     await createdOnce();
     expect(created()).toMatchObject({ share_article: APPLES.id, unit: "KG", size: "L" });
@@ -796,6 +780,7 @@ describe("DocumentationPurchase organic status", () => {
     await listed();
     expect(headerTexts()).not.toContain(ORGANIC);
     await startNewPurchase("Leeks", "Riverside Growers");
+    await typeInto(ACTUAL, "5");
     await save();
     await createdOnce();
     expect(created()).not.toHaveProperty("organic_status");
@@ -807,7 +792,9 @@ describe("DocumentationPurchase organic status", () => {
     await listed();
     expect(cellOf(rowOf("Carrots"), ORGANIC)).toHaveTextContent("commissioning.organic.organic");
     await startNewPurchase("Leeks", "Sunny Hill Farm");
+    expect(cellOf(editingRow(), ORGANIC)).toHaveTextContent("commissioning.organic.organic");
     expect(within(editingRow()).queryByRole("combobox", { name: ORGANIC })).not.toBeInTheDocument();
+    await typeInto(ACTUAL, "5");
     await save();
     await createdOnce();
     expect(created()).toMatchObject({ seller: SUNNY_HILL.id });
@@ -821,6 +808,20 @@ describe("DocumentationPurchase organic status", () => {
     const apples = cellOf(rowOf("Apples"), ORGANIC);
     expect(within(apples).getByText("commissioning.organic.in_conversion")).toHaveClass("text-error");
     expect(cellOf(rowOf("Carrots"), ORGANIC).querySelector(".text-error")).toBeNull();
+  });
+
+  it("offers the supplier's certificates beside the status of a row that has a supplier", async () => {
+    certifyFarm();
+    renderPage();
+    await listed();
+    const certificatesOf = (text: string) =>
+      within(cellOf(rowOf(text), ORGANIC)).queryByRole("button", { name: "resellers.organic_certificates" });
+    expect(certificatesOf("Apples")).toBeInTheDocument();
+    expect(certificatesOf("Onions")).not.toBeInTheDocument();
+
+    await edit("Apples");
+    await userEvent.click(within(cellOf(editingRow(), ORGANIC)).getByRole("button"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("certificates of Riverside Growers");
   });
 });
 

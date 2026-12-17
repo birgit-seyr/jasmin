@@ -18,8 +18,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DocumentationSummaryRow, ShareArticle, Storage } from "@shared/api/generated/models";
-import { makeShareArticle, makeStorage } from "@/test/modelFixtures";
+import type { ShareArticle, Storage } from "@shared/api/generated/models";
 import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 
 const NOW = vi.hoisted(() => {
@@ -130,67 +129,13 @@ vi.mock("@shared/utils/downloadBlob", () => ({
 }));
 
 import DocumentationHarvest from "../DocumentationHarvest";
+import type { HarvestRow } from "./documentationHarvest.fixtures";
+import {
+  COLD_STORE, STORAGES, CARROTS, LETTUCE, RADISHES, KALE, POTATOES, BEETROOT, LEEKS, PUMPKINS, CHARD,
+  harvest, CARROTS_ROW, LETTUCE_ROW, RADISHES_ROW, KALE_ROW, POTATOES_ROW, BEETROOT_ROW, LEEKS_ROW,
+} from "./documentationHarvest.fixtures";
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
-
-const COLD_STORE: Storage = makeStorage({ id: "st-cold", name: "Cold store", is_short_term_harvest_storage: true });
-const ROOT_CELLAR: Storage = makeStorage({ id: "st-cellar", name: "Root cellar", is_long_term_harvest_storage: true });
-const FARM_SHOP: Storage = makeStorage({ id: "st-shop", name: "Farm shop" });
-const STORAGES = [COLD_STORE, ROOT_CELLAR, FARM_SHOP];
-
-const article = (
-  name: string,
-  unit: ShareArticle["default_movement_unit"],
-  fields: Partial<ShareArticle> = {},
-): ShareArticle => makeShareArticle({ id: `sa-${name.toLowerCase()}`, name, default_movement_unit: unit, ...fields });
-
-const CARROTS = article("Carrots", "KG");
-const LETTUCE = article("Lettuce", "PCS");
-const RADISHES = article("Radishes", "BUNCH");
-const KALE = article("Kale", "KG");
-const POTATOES = article("Potatoes", "KG");
-const BEETROOT = article("Beetroot", "KG");
-const LEEKS = article("Leeks", "KG");
-const PUMPKINS = article("Pumpkins", "PCS", { default_pieces_per_pu_harvest: "8", default_crate_harvest: "crate-e2" });
-const CHARD = article("Chard", "BUNCH");
-
-/** A summary row: one recorded harvest of one article in one storage. */
-type HarvestRow = DocumentationSummaryRow & Record<string, unknown>;
-
-const harvest = (
-  id: string,
-  ofArticle: ShareArticle,
-  storage: Storage,
-  fields: Partial<DocumentationSummaryRow> = {},
-): HarvestRow => ({
-  id,
-  share_article: ofArticle.id ?? null,
-  share_article_name: ofArticle.name,
-  unit: ofArticle.default_movement_unit,
-  size: "M", note: "", is_finalized: false, harvest_amount: null,
-  theoretical_harvest_amount: null, additional_theoretical_harvest_amount: null,
-  theoretical_id: null, additional_id: null, theoretical_current_stock: null,
-  forecast_plot_name: null, forecast_bed_number: null, forecast_note: null,
-  amount_per_pu: null, harvesting_crate: null, harvesting_crate_name: null,
-  seller: null, seller_name: null, price_per_unit: null,
-  // The summary flags the storage a row is kept in among all active ones.
-  ...Object.fromEntries(STORAGES.map((s) => [`storage_${s.id}`, s.id === storage.id])),
-  ...fields,
-});
-
-// Tuesday of week 41 in the cold store: carrots harvested against a plan of
-// 10 kg plus 2.5 kg added later, lettuce planned but not harvested yet, and
-// radishes harvested without a plan. Kale carries no amount at all.
-const CARROTS_ROW = harvest("h-carrots", CARROTS, COLD_STORE, {
-  theoretical_harvest_amount: 10, additional_theoretical_harvest_amount: 2.5,
-  harvest_amount: "11.00", note: "Bed 3",
-});
-const LETTUCE_ROW = harvest("h-lettuce", LETTUCE, COLD_STORE, { size: "L", theoretical_harvest_amount: 40 });
-const RADISHES_ROW = harvest("h-radishes", RADISHES, COLD_STORE, { harvest_amount: "6.00" });
-const KALE_ROW = harvest("h-kale", KALE, COLD_STORE, { theoretical_harvest_amount: 0, harvest_amount: "0.00" });
-const POTATOES_ROW = harvest("h-potatoes", POTATOES, ROOT_CELLAR, { harvest_amount: "250.00" });
-const BEETROOT_ROW = harvest("h-beetroot", BEETROOT, COLD_STORE, { harvest_amount: "4.00" });
-const LEEKS_ROW = harvest("h-leeks", LEEKS, COLD_STORE, { harvest_amount: "7.00" });
 
 type SummaryParams = { year: number; delivery_week: number; day_number: number };
 type Payload = Record<string, unknown>;
@@ -433,6 +378,13 @@ describe("DocumentationHarvest loading", () => {
     expect(screen.getByText("explainers.documentationharvest")).toBeInTheDocument();
   });
 
+  it("lists a harvest documented as zero, so it can be corrected or deleted", async () => {
+    farm.harvests[dayKey(2026, 41, 1)] = [harvest("h-kale", KALE, COLD_STORE, { harvest_amount: "0.00" })];
+    renderPage();
+    await screen.findByText("Kale");
+    expect(cellOf("Kale", ACTUAL)).toHaveTextContent("0,00");
+  });
+
   it("loads no harvest until the storages are known", async () => {
     const storages = pending<Storage[]>();
     api.storages.mockImplementation(() => storages.promise);
@@ -662,6 +614,21 @@ describe("DocumentationHarvest adding a harvest", () => {
     expect(await screen.findByText("table.save_failed_title")).toBeInTheDocument();
     const article = () => screen.getByRole("combobox", { name: ARTICLE });
     await waitFor(() => expect(article()).toHaveAttribute("aria-invalid", "true"));
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it("asks for the amount before saving", async () => {
+    renderPage();
+    await screen.findByText("Carrots");
+
+    await startNewRow();
+    await chooseArticle("Pumpkins");
+    await save();
+
+    expect(await screen.findByText("table.save_failed_title")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: ACTUAL })).toHaveAttribute("aria-invalid", "true"),
+    );
     expect(api.create).not.toHaveBeenCalled();
   });
 });

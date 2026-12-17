@@ -1,7 +1,7 @@
 /**
- * The reseller and delivery station dialogs opened from other pages: they load
- * the record, save it as its list does, reload the page's data after a change,
- * and reach the record's other dialogs from buttons of their own.
+ * The reseller, supplier and delivery station dialogs opened from other pages:
+ * they load the record, save it as its list does, reload the page's data after
+ * a change, and reach the record's other dialogs from buttons of their own.
  */
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -21,7 +21,8 @@ vi.mock("react-i18next", () => ({
 
 vi.mock("@hooks/configuration/useTenant", async () => {
   const { makeUseTenantMock } = await import("@/test/tenantMock");
-  const tenant = makeUseTenantMock();
+  // An organic farm: only those see their suppliers' certificates.
+  const tenant = makeUseTenantMock({ tenant: { organic_control_number: "DE-ECO-006" } });
   return { useTenant: () => tenant };
 });
 
@@ -56,6 +57,11 @@ vi.mock("@features/commissioning/hooks/columns/useResellerListColumns", () => ({
   useResellerListColumns: () => [cityColumn],
   saveAsReseller: (data: Record<string, unknown>) => ({ ...data, is_reseller: true }),
 }));
+vi.mock("@features/commissioning/hooks/columns/useSellerListColumns", () => ({
+  useSellerListColumns: () => [
+    { title: "Control number", dataIndex: "organic_control_number", key: "number", inputType: "text" },
+  ],
+}));
 vi.mock("@features/commissioning/hooks/columns/useDeliveryStationListColumns", () => ({
   useDeliveryStationListColumns: () => [cityColumn],
 }));
@@ -69,11 +75,13 @@ const { dialogStub } = vi.hoisted(() => ({
 vi.mock("../ResellerInvoiceSettingsModal", () => ({
   ResellerInvoiceSettingsModal: dialogStub("invoice settings").default,
 }));
+vi.mock("../OrganicCertificatesModal", () => dialogStub("certificates"));
 vi.mock("../DeliveryStationDetailModal", () => dialogStub("station days"));
 vi.mock("../DeliveryStationInfoModal", () => dialogStub("member info"));
 vi.mock("../DeliveryStationFeeModal", () => dialogStub("fee"));
 
 import ResellerEditModal from "../ResellerEditModal";
+import SellerEditModal from "../SellerEditModal";
 import DeliveryStationEditModal from "../DeliveryStationEditModal";
 
 function renderDialog(dialog: React.ReactElement) {
@@ -138,6 +146,24 @@ describe("ResellerEditModal", () => {
     );
 
     expect(screen.getByText("invoice settings")).toBeInTheDocument();
+  });
+});
+
+describe("SellerEditModal", () => {
+  it("offers the certificates as soon as a control number is typed, and keeps it while they are open", async () => {
+    api.reseller.mockResolvedValue({ id: "rs-1", organic_control_number: "DE-ECO-006" });
+    renderDialog(<SellerEditModal sellerId="rs-1" onClose={vi.fn()} />);
+    const controlNumber = await screen.findByDisplayValue("DE-ECO-006");
+    const certificates = { name: /resellers\.organic_certificates/ };
+    await userEvent.clear(controlNumber);
+    expect(screen.queryByRole("button", certificates)).not.toBeInTheDocument();
+
+    await userEvent.type(controlNumber, "DE-ECO-037");
+    await userEvent.click(screen.getByRole("button", certificates));
+
+    expect(screen.getByText("certificates")).toBeInTheDocument();
+    expect(controlNumber).toHaveValue("DE-ECO-037");
+    expect(api.updateReseller).not.toHaveBeenCalled();
   });
 });
 

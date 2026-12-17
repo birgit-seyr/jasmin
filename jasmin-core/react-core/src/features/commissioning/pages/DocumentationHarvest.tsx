@@ -116,26 +116,16 @@ export default function DocumentationHarvest() {
     rowSelection: rowSelectionConfig,
   } = useTableRowSelection((record: TableRecord) => record.key === -1);
 
-  // A storage-matched harvest row is worth showing only if it carries a
-  // theoretical, additional-theoretical, or actual harvest amount.
-  const rowHasData = useCallback((item: DocumentationSummaryRecord) => {
-    const theoreticalAmount = item.theoretical_harvest_amount;
-    const additionalTheoreticalAmount =
-      item.additional_theoretical_harvest_amount;
-    // ``harvest_amount`` is a decimal string on the wire, so the zero check
-    // needs a numeric coercion.
-    const amount = item.harvest_amount;
-    const isTheoreticalEmpty =
-      theoreticalAmount == null || theoreticalAmount === 0;
-    const isAdditionalTheoreticalEmpty =
-      additionalTheoreticalAmount == null || additionalTheoreticalAmount === 0;
-    const isAmountEmpty = amount == null || Number(amount) === 0;
-    return !(
-      isTheoreticalEmpty &&
-      isAdditionalTheoreticalEmpty &&
-      isAmountEmpty
-    );
-  }, []);
+  // A storage-matched harvest row is worth showing only if it carries a plan
+  // or a documented harvest. One documented as 0 counts: hidden, it would
+  // still refuse a second entry of the same article that day.
+  const rowHasData = useCallback(
+    (item: DocumentationSummaryRecord) =>
+      !!item.theoretical_harvest_amount ||
+      !!item.additional_theoretical_harvest_amount ||
+      item.harvest_amount != null,
+    [],
+  );
 
   // Shared year/week/day/is_past + summary query + storage selector/filter +
   // storage-stamped customSave + remount key. Harvest-specific bits (columns,
@@ -220,7 +210,7 @@ export default function DocumentationHarvest() {
       },
       ...amountUnitSizeColumns,
       ...(!isLongTermStorage ? [expectedColumn] : []),
-      actualColumn,
+      { ...actualColumn, required: true },
       noteColumn,
     ],
     [

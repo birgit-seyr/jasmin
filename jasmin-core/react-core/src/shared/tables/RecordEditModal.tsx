@@ -1,9 +1,10 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 
 import EditableModal from "./BasicEditableTable/EditableModal";
 import type {
   ApiFunctions,
   EditableColumnConfig,
+  EditableModalProps,
   EditableTableProps,
   TableRecord,
 } from "./BasicEditableTable/types";
@@ -19,7 +20,7 @@ export interface RecordEditModalProps<T extends TableRecord> {
   onSaveSuccess?: EditableTableProps<T>["onSaveSuccess"];
   /** The list's own ``customSave``, so the dialog saves as the list does. */
   customSave?: EditableTableProps<T>["customSave"];
-  extra?: ReactNode;
+  extra?: EditableModalProps<T>["extra"];
 }
 
 /**

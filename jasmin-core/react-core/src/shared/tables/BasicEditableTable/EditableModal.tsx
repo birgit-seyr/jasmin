@@ -347,7 +347,9 @@ const EditableModal = <T extends TableRecord = TableRecord>({
           className="editable-table-banner"
         />
       )}
-      {extra}
+      {typeof extra === "function"
+        ? extra({ ...record, ...formValues } as T)
+        : extra}
       <Form form={form} layout="vertical" onKeyDown={handleKeyDown}>
         {renderFields(processColumns(columns))}
       </Form>
