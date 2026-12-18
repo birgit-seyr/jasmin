@@ -26,6 +26,14 @@ describe("roundHalfUp", () => {
     expect(roundHalfUp(2.5, 0)).toBe(3);
   });
 
+  it("rounds a half cent up on a large line too", () => {
+    // 76.1 × 968.55 = 73,706.655, stored as 73706.65499999…
+    expect(computeLineNetto({ amount: "76.100", price_per_unit: "968.55" })).toBe(
+      73706.66,
+    );
+    expect(roundHalfUp(-284560.785)).toBe(-284560.79);
+  });
+
   it("returns 0 for non-finite input", () => {
     expect(roundHalfUp(Number.NaN)).toBe(0);
   });

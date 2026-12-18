@@ -28,15 +28,13 @@ export interface LineNettoInput {
 export function roundHalfUp(value: number, decimals = 2): number {
   if (!Number.isFinite(value)) return 0;
   const factor = 10 ** decimals;
-  const shifted = value * factor;
+  // A float holds about 15 significant digits; cutting the binary noise below
+  // them turns a half cent stored as …4999999 back into …5, at any magnitude.
+  const shifted = Number((value * factor).toPrecision(15));
   const sign = shifted < 0 ? -1 : 1;
   const abs = Math.abs(shifted);
   const floor = Math.floor(abs);
-  const diff = abs - floor;
-  // Guard against binary-float noise: treat anything within eps of .5 as .5,
-  // which HALF_UP rounds away from zero.
-  const eps = 1e-9;
-  const roundedAbs = diff >= 0.5 - eps ? floor + 1 : floor;
+  const roundedAbs = abs - floor >= 0.5 ? floor + 1 : floor;
   return (sign * roundedAbs) / factor;
 }
 

@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Checkbox } from "antd";
 import dayjs from "dayjs";
-import { mondayOfIsoWeek } from "@shared/utils";
+import { mondayOfIsoWeek, weeksInIsoYear } from "@shared/utils";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -90,10 +90,15 @@ export default function ShareDeliveries() {
 
   // Capacity is shown per row as ``(occupied/capacity)`` for the row's week,
   // keyed ``${selectedYear}-${week}``. Fetch the capacity window for the whole
-  // selected year (week 1 + 52 weeks) so every row's key resolves — otherwise
-  // the default current-week window misses past/other weeks and shows nothing.
+  // selected year, week 53 included where the year has one, so every row's key
+  // resolves — otherwise the default current-week window misses past/other
+  // weeks and shows nothing.
   const deliveryStationDayParams = useMemo(
-    () => ({ year: selectedYear, delivery_week: 1, num_weeks: 52 }),
+    () => ({
+      year: selectedYear,
+      delivery_week: 1,
+      num_weeks: weeksInIsoYear(selectedYear),
+    }),
     [selectedYear],
   );
   const { deliveryStationDays } = useDeliveryStationDays(
