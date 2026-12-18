@@ -3,14 +3,19 @@
 Tapir installs the commissioning and tenant apps and brings its own user model,
 so importing the models of an app it leaves out raises. This suite's own process
 has every app installed and couldn't notice, so the check runs in a subprocess
-that configures Django with Tapir's apps and settings.
+that configures Django with Tapir's apps and settings. The same subprocess
+reports the third-party distributions those modules load, which Tapir has to
+install.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -21,6 +26,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 # The apps, the settings and the imports are the ones Tapir has. A setting or an
 # app it lacks doesn't belong here: it would hide what breaks there.
 SCRIPT = """
+import sys
+
+# What the interpreter loads on its own, from site-packages' .pth files among
+# them, isn't something the host installs for jasmin.
+modules_at_startup = set(sys.modules)
+
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -190,31 +201,151 @@ assert smtp_server.return_value.sendmail.call_count == 8
 # background jobs don't.
 assert "apps.notifications.models" not in sys.modules
 assert "apps.notifications.jobs" not in sys.modules
+
+# The installed distributions the loaded modules come from.
+import json
+from importlib.metadata import distribution, packages_distributions
+from pathlib import Path
+
+distributions_by_top_level = packages_distributions()
+modules_by_top_level = {}
+for name in set(sys.modules) - modules_at_startup:
+    top_level = name.partition(".")[0]
+    if top_level not in sys.stdlib_module_names | {"apps", "config", "core"}:
+        modules_by_top_level.setdefault(top_level, []).append(sys.modules[name])
+
+
+def files_of(modules):
+    return {
+        Path(module.__file__).resolve()
+        for module in modules
+        if getattr(module, "__file__", None)
+    }
+
+
+loaded = set()
+for top_level, modules in modules_by_top_level.items():
+    candidates = distributions_by_top_level.get(top_level, [])
+    if len(candidates) > 1:
+        # A namespace package that several distributions fill: the ones
+        # holding a module that got loaded.
+        loaded_files = files_of(modules)
+        candidates = [
+            candidate
+            for candidate in candidates
+            if any(
+                Path(file.locate()).resolve() in loaded_files
+                for file in distribution(candidate).files or ()
+            )
+        ]
+    loaded.update(candidates)
+
+print("LOADED_DISTRIBUTIONS", json.dumps(sorted(loaded)))
 """
+
+# The dependencies in pyproject.toml, the security floors on transitive ones
+# among them, that the modules in SCRIPT load: what a host has to install, at
+# jasmin's versions. A library's optional import that loads only because
+# something else installed it isn't one of them. It is the record, so it stays
+# exact.
+HOST_DEPENDENCIES = [
+    "brotli",
+    "certifi",
+    "cryptography",
+    "defusedxml",
+    "django",
+    "django-auditlog",
+    "django-encrypted-model-fields",
+    "django-otp",
+    "django-tenants",
+    "djangorestframework",
+    "djangorestframework-simplejwt",
+    "drf-spectacular",
+    "huey",
+    "isoweek",
+    "nanoid",
+    "nh3",
+    "openpyxl",
+    "pillow",
+    "psycopg2-binary",
+    "python-dateutil",
+    "python-stdnum",
+    "redis",
+    "requests",
+    "sqlparse",
+    "urllib3",
+]
+
+
+def _normalized(distribution_name: str) -> str:
+    return re.sub(r"[-_.]+", "-", distribution_name).lower()
+
+
+def _declared_dependencies() -> set[str]:
+    with (PROJECT_ROOT / "pyproject.toml").open("rb") as file:
+        dependencies = tomllib.load(file)["tool"]["poetry"]["dependencies"]
+    return {_normalized(name) for name in dependencies} - {"python"}
+
+
+@pytest.fixture(scope="module")
+def host_process() -> subprocess.CompletedProcess[str]:
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in {"DJANGO_SETTINGS_MODULE", "JASMIN_HOST"}
+    }
+    return subprocess.run(
+        [sys.executable, "-c", SCRIPT],
+        cwd=PROJECT_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def _output(proc: subprocess.CompletedProcess[str]) -> str:
+    return f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
 
 
 class TestStartsInsideAHost:
-    def test_the_modules_a_host_imports_load_with_only_the_apps_it_installs(self):
+    def test_the_modules_a_host_imports_load_with_only_the_apps_it_installs(
+        self, host_process
+    ):
         """They load without ``apps.accounts`` and the other apps Tapir leaves
         out, the step-up check lets a signed-in user through there, and an email
         to a reseller goes out without the notifications app."""
-        env = {
-            name: value
-            for name, value in os.environ.items()
-            if name not in {"DJANGO_SETTINGS_MODULE", "JASMIN_HOST"}
-        }
-
-        proc = subprocess.run(
-            [sys.executable, "-c", SCRIPT],
-            cwd=PROJECT_ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-
-        if proc.returncode != 0:
+        if host_process.returncode != 0:
             pytest.fail(
                 "jasmin doesn't start with only the apps Tapir installs.\n"
-                f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+                + _output(host_process)
             )
+
+    def test_they_need_the_dependencies_the_host_was_told_about(self, host_process):
+        """The distributions they load are exactly ``HOST_DEPENDENCIES``."""
+        if host_process.returncode != 0:
+            pytest.fail("The host's modules don't load.\n" + _output(host_process))
+        line = next(
+            line
+            for line in host_process.stdout.splitlines()
+            if line.startswith("LOADED_DISTRIBUTIONS ")
+        )
+        loaded = {
+            _normalized(name)
+            for name in json.loads(line.removeprefix("LOADED_DISTRIBUTIONS "))
+        } & _declared_dependencies()
+
+        new = sorted(loaded - set(HOST_DEPENDENCIES))
+        gone = sorted(set(HOST_DEPENDENCIES) - loaded)
+        assert not new, (
+            f"The modules the host imports now load {new}. Add them to "
+            "HOST_DEPENDENCIES, and to HOST-CHANGES.md under '## Unreleased' as "
+            "a dependency the host has to install, with the version jasmin needs."
+        )
+        assert not gone, (
+            f"The modules the host imports no longer load {gone}: delete them "
+            "from HOST_DEPENDENCIES."
+        )
+        assert sorted(HOST_DEPENDENCIES) == HOST_DEPENDENCIES, (
+            "Keep HOST_DEPENDENCIES sorted."
+        )
