@@ -33,11 +33,6 @@
   margin-inline-start: 7px;
 }
 
-/* A DisclosureIcon whose section is open points down. */
-.app-icon--open {
-  transform: rotate(90deg);
-}
-
 /* Turns while something is in progress. */
 .app-icon--spin {
   animation: app-icon-spin 1s linear infinite;

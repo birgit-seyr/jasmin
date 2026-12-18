@@ -2,13 +2,10 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useAggregatedVariationsTotals,
-  type VariationsTotalEntry,
   type VariationsTotalsFilters,
 } from "@features/commissioning/hooks/useAggregatedVariationsTotals";
 import { getShareTypeVariationSizeLabelPure } from "@hooks/index";
 import ToolTipIcon from "@shared/ui/ToolTipIcon";
-
-export type { VariationsTotalEntry, VariationsTotalsFilters };
 
 interface VariationsTotalsCardProps {
   /** Filters used to fetch totals internally. */

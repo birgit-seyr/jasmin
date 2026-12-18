@@ -119,9 +119,6 @@ export const PLANNING_BY_SLUG: Map<string, PlanningShareOptionConfig> = new Map(
   PLANNING_SHARE_OPTIONS.map((c) => [c.slug, c]),
 );
 
-export const PLANNING_BY_OPTION: Map<string, PlanningShareOptionConfig> =
-  new Map(PLANNING_SHARE_OPTIONS.map((c) => [c.shareOption, c]));
-
 /**
  * The ShareType that governs an option's planning nature RIGHT NOW.
  *

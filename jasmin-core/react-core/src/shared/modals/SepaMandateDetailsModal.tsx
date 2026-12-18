@@ -28,7 +28,7 @@ interface SepaMandateDetailsModalProps {
  * admin-confirmation modal, and deliberately shows NO bank identifiers (the
  * ``mandate_status`` payload carries none).
  */
-export const SepaMandateDetailsModal: FC<SepaMandateDetailsModalProps> = ({
+const SepaMandateDetailsModal: FC<SepaMandateDetailsModalProps> = ({
   isOpen,
   onClose,
   status,

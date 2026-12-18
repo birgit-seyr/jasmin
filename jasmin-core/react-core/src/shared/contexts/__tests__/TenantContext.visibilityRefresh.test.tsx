@@ -7,7 +7,7 @@
  * Boundary mocked: the generated tenants API. The real tokenStore decides
  * whether the user is logged in.
  */
-import React, { useContext } from "react";
+import { useContext } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 

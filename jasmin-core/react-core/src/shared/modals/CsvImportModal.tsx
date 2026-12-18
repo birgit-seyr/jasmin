@@ -153,5 +153,3 @@ export function CsvImportButton({
     </>
   );
 }
-
-export default CsvImportModal;

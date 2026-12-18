@@ -78,5 +78,3 @@ export function usePictureUpload({
 
   return { uploading, uploadPicture, deletePicture };
 }
-
-export default usePictureUpload;

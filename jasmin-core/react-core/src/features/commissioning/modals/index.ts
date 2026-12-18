@@ -8,8 +8,6 @@ export { default as InvoiceModal } from './InvoiceModal';
 export { default as DeliveryNoteModal } from './DeliveryNoteModal';
 export { default as SendOffersModal } from './SendOffersModal';
 export { default as ExternalCodeMappingsModal } from './ExternalCodeMappingsModal';
-export { default as ResellerInvoiceSettingsModal } from './ResellerInvoiceSettingsModal';
-export { default as VirtualComponentModal } from './VirtualComponentModal';
 export { default as ShareTypeVariationModal } from './ShareTypeVariationModal';
 // price + CSV export modals
 export { default as CratePriceModal } from './prices/CratePriceModal';

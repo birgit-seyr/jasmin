@@ -122,5 +122,3 @@ export const ModalStatusBanner: FC<ModalStatusBannerProps> = ({
     />
   );
 };
-
-export default ModalStatusBanner;

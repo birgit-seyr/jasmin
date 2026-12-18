@@ -42,7 +42,7 @@ interface DeliveryStationFeeModalProps {
  * values are coerced to String before the partial update. Mirrors
  * ResellerInvoiceSettingsModal.
  */
-export const DeliveryStationFeeModal: FC<DeliveryStationFeeModalProps> = ({
+const DeliveryStationFeeModal: FC<DeliveryStationFeeModalProps> = ({
   open,
   deliveryStation,
   onClose,

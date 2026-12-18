@@ -70,5 +70,3 @@ export function useModalMutation() {
 
   return { saving, run };
 }
-
-export default useModalMutation;

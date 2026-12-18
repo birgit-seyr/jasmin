@@ -1,4 +1,3 @@
-export { isSuperAdminHostname } from "./superAdminHost";
 export { useRoles, type RoleFlags } from "./useRoles";
 export { RequireRole } from "./RequireRole";
 export { RequireCapability } from "./RequireCapability";

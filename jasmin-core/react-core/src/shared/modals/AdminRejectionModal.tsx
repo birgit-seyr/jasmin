@@ -102,5 +102,3 @@ export const AdminRejectionModal: FC<AdminRejectionModalProps> = ({
     </Modal>
   );
 };
-
-export default AdminRejectionModal;

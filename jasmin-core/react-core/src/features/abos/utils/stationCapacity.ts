@@ -90,7 +90,6 @@ export function stationDayTermCapacity(
  * clarity; this is THE one evaluator every capacity display (station-day AND
  * variation, in the modal, the abos select, and the office overview) reads. */
 export const termCapacity = stationDayTermCapacity;
-export type TermCapacity = StationDayTermCapacity;
 
 /** Forward-looking capacity-floor window: current ISO week, 156 weeks ahead.
  * Used when the question is "how low may the office set capacity?" — the

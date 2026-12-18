@@ -176,6 +176,37 @@ export default [
       ],
     },
   },
+  // Rules that need the type checker. A promise nobody awaits or catches turns
+  // its rejection into an unhandled one (a mutateAsync or validateFields whose
+  // error no code handles), and a switch over a union that misses a member — a
+  // generated enum that gained a value on the backend — falls through
+  // silently. A `default` branch counts as handling the rest: there the
+  // fallback is the intent. Existing findings are grandfathered in
+  // eslint-suppressions.json.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      // An async handler on a JSX attribute (onClick={handleSave}) is how React
+      // code is written; React drops the promise and the handlers catch their
+      // own errors. Promises in conditions, spreads, arguments and object
+      // properties stay checked.
+      '@typescript-eslint/no-misused-promises': [
+        'error',
+        { checksVoidReturn: { attributes: false } },
+      ],
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+    },
+  },
   // A route table declares each page as a local `lazy()` component beside the
   // route that loads it, and exports only the table. That is what the file is
   // for, so the components-only rule above doesn't apply to it.

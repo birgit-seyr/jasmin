@@ -109,5 +109,3 @@ export const FriendlyCaptcha = forwardRef<
 
   return <div ref={containerRef} className="frc-captcha-mount" />;
 });
-
-export default FriendlyCaptcha;

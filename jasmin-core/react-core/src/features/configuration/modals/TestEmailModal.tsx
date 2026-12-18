@@ -43,9 +43,13 @@ export default function TestEmailModal({
       open={open}
       onCancel={onCancel}
       onOk={() => {
-        form.validateFields().then((values) => {
-          onSend(values.to_email);
-        });
+        form.validateFields().then(
+          (values) => {
+            onSend(values.to_email);
+          },
+          // The form shows its own field errors.
+          () => {},
+        );
       }}
       okText={t("email_config.send_test")}
       okButtonProps={{ icon: <SendIcon />, loading: sending }}

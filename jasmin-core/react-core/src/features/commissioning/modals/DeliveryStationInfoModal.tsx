@@ -59,7 +59,7 @@ interface DeliveryStationInfoModalProps {
  * persist to the linked ContactEntity via the normal station partial update.
  * Mirrors ResellerInvoiceSettingsModal.
  */
-export const DeliveryStationInfoModal: FC<DeliveryStationInfoModalProps> = ({
+const DeliveryStationInfoModal: FC<DeliveryStationInfoModalProps> = ({
   open,
   deliveryStation,
   onClose,

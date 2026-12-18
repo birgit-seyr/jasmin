@@ -11,18 +11,8 @@
 /** How many optimizer cells make up one gardener's bed (backend CELLS_PER_BED). */
 export const CELLS_PER_BED = 5;
 
-/** Linear (serpentine) index → `{ bed, column }` where `column` is the visual
+/** Visual `{bed, column}` → linear (serpentine) index, where `column` is the
  *  left-to-right position inside the bed. */
-export function physicalCell(
-  linearIndex: number,
-  cellsPerBed: number = CELLS_PER_BED,
-): { bed: number; column: number } {
-  const bed = Math.floor(linearIndex / cellsPerBed);
-  const offset = linearIndex % cellsPerBed;
-  return { bed, column: bed % 2 === 1 ? cellsPerBed - 1 - offset : offset };
-}
-
-/** Inverse of {@link physicalCell}: visual `{bed, column}` → linear index. */
 export function linearIndex(
   bed: number,
   column: number,

@@ -141,8 +141,6 @@ export {
   ArrowLeft as BackIcon,
   ChevronLeft as PreviousIcon,
   ChevronRight as NextIcon,
-  // Points at a collapsed section; the class `app-icon--open` turns it down.
-  ChevronRight as DisclosureIcon,
   // The caret of a dropdown.
   ChevronDown as DropdownIcon,
   // Show more entries above / below.
@@ -210,7 +208,6 @@ export {
   Lightbulb as ExplanationIcon,
   // In progress; spins with the class `app-icon--spin`.
   LoaderCircle as LoadingIcon,
-  Lock as LockedIcon,
   Eye as VisibleIcon,
   EyeOff as HiddenIcon,
   Hourglass as ExpiresIcon,

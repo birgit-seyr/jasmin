@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // Some of these run from the Makefile and CI, not from a package.json script.
+  "entry": ["scripts/*.mjs"],
+  // An export the module itself also uses is a module's public surface (a
+  // component's props type, a fixture its tests share), not dead code.
+  "ignoreExportsUsedInFile": true,
+  // A component exported both by name and as default is an alias, not dead
+  // code; an alias nobody imports still shows up as an unused export.
+  "rules": { "duplicates": "off" },
+  // Orval writes the whole API surface; the app uses part of it.
+  "ignore": ["src/shared/api/generated/**"],
+  "ignoreDependencies": [
+    // The npm polyfill that bufferGlobal.ts installs for @react-pdf; knip
+    // reads the import as Node's built-in module.
+    "buffer",
+    // Parts of @react-pdf/renderer, imported for its types and by a test
+    // helper. Listing them would let their version drift from the one the
+    // renderer installs.
+    "@react-pdf/layout",
+    "@react-pdf/types"
+  ]
+}

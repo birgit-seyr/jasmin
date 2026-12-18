@@ -12,7 +12,6 @@ const plantingMode = createEnumOptionsHook(
   (value, t) => t(`cultivation.planting_mode_${value.toLowerCase()}`),
 );
 export const usePlantingModeOptions = plantingMode.useEnumOptions;
-export const getPlantingModeLabelPure = plantingMode.getLabelPure;
 
 // Fertilizer requirement (WEAK / MIDDLE / STRONG).
 const fertilizer = createEnumOptionsHook(
@@ -20,4 +19,3 @@ const fertilizer = createEnumOptionsHook(
   (value, t) => t(`cultivation.fertilizer_${value.toLowerCase()}`),
 );
 export const useFertilizerOptions = fertilizer.useEnumOptions;
-export const getFertilizerLabelPure = fertilizer.getLabelPure;

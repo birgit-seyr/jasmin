@@ -2,7 +2,6 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
 import {
-  commissioningShareTypeVariationsList,
   getCommissioningShareTypeVariationsListQueryKey,
   getCommissioningShareTypeVariationsListQueryOptions,
 } from "@shared/api/generated/commissioning/commissioning";
@@ -134,8 +133,3 @@ export const useAllShareTypeVariations = (
     refetch,
   };
 };
-
-// Re-exported for callers that want the imperative single-shot
-// helper (some pages still use it for one-off lookups outside the
-// render lifecycle).
-export { commissioningShareTypeVariationsList };

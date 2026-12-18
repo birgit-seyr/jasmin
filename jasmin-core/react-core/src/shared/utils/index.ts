@@ -10,7 +10,6 @@ export {
     getDateRangeStatus,
     createDateRangeStatusSorter,
     createDateRangeStatusRenderer,
-    DATE_RANGE_STATUS_COLOR
 } from './dateRangeStatus';
 
 export {
@@ -44,13 +43,12 @@ export { openStoredPdf } from './openStoredPdf';
 export { zipFilesToBlob } from './zip';
 export type { ZipEntry } from './zip';
 export { activeAtDateForWeek, dateForWeekDayNumber, formatWeekKey, hasWeekBegun, isDayInPast, isoWeekRangeLabel, isWeekInPast, isYearInPast, mondayOfIsoWeek, nextIsoWeek, previousIsoWeek, termWeekKeys, weeksInIsoYear, workDayDate } from './weekRange';
-export { hasTierPrice, pickTierPrice, pickTierPriceFromAmount } from './tierPrice';
+export { pickTierPrice } from './tierPrice';
 export { isSepaMandateActiveForTerm } from './sepaMandate';
-export { variationAllowsTrial, filterVariationsForTrial } from './trialVariations';
-export type { TrialAllowable } from './trialVariations';
+export { filterVariationsForTrial } from './trialVariations';
 export { formatApiDate, toApiDate, todayApiDate } from './apiDate';
 export { buildMonthAxis } from './monthAxis';
+/** @public Plain code outside a component formats a month with these. */
 export { MONTH_FORMAT, SHORT_MONTH_FORMAT } from './monthFormats';
 export { colorRamp } from './colorRamp';
 export { VARIATION_PALETTE, VARIATION_PALETTE_DARK, variationLabel } from './variationPalette';
-export type { MonthAxis } from './monthAxis';

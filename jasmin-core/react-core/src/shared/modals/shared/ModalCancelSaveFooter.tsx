@@ -86,5 +86,3 @@ export const ModalCancelSaveFooter = ({
     </>
   );
 };
-
-export default ModalCancelSaveFooter;
