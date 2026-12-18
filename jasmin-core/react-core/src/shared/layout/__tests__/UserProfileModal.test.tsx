@@ -118,6 +118,23 @@ describe("UserProfileModal profile save", () => {
   });
 });
 
+describe("UserProfileModal profile editing", () => {
+  it("starts each edit from the current name and forgets a cancelled one", async () => {
+    render(<UserProfileModal open onClose={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("button", { name: "common.edit" }));
+    expect(screen.getByLabelText("profile.first_name")).toHaveValue("Ada");
+
+    await userEvent.clear(screen.getByLabelText("profile.first_name"));
+    await userEvent.type(screen.getByLabelText("profile.first_name"), "Augusta");
+    await userEvent.click(screen.getByRole("button", { name: "common.cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "common.edit" }));
+
+    expect(screen.getByLabelText("profile.first_name")).toHaveValue("Ada");
+    expect(screen.getByLabelText("profile.last_name")).toHaveValue("Lovelace");
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+});
+
 describe("UserProfileModal profile validation", () => {
   it("leaves an empty name to the form's own message instead of a failed-save toast", async () => {
     render(<UserProfileModal open onClose={vi.fn()} />);

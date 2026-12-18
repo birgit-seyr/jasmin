@@ -101,15 +101,6 @@ export default function UserProfileModal({
     }
   };
 
-  const handleOpen = () => {
-    if (user) {
-      form.setFieldsValue({
-        first_name: user.first_name ?? "",
-        last_name: user.last_name ?? "",
-      });
-    }
-  };
-
   const profileTab = (
     <div>
       {!editMode ? (
@@ -128,7 +119,17 @@ export default function UserProfileModal({
           </Descriptions.Item>
         </Descriptions>
       ) : (
-        <Form form={form} layout="vertical">
+        // The form exists only while editing: each edit starts from the
+        // current name, and a cancelled edit leaves nothing behind.
+        <Form
+          form={form}
+          layout="vertical"
+          preserve={false}
+          initialValues={{
+            first_name: user?.first_name ?? "",
+            last_name: user?.last_name ?? "",
+          }}
+        >
           <Form.Item
             name="first_name"
             label={t("profile.first_name")}
@@ -177,7 +178,6 @@ export default function UserProfileModal({
       }
       open={open}
       onCancel={onClose}
-      afterOpenChange={(visible) => visible && handleOpen()}
       width={720}
       footer={null}
     >

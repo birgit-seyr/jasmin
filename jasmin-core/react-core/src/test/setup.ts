@@ -43,11 +43,15 @@ vi.mock("@friendlycaptcha/sdk", () => ({}));
 // @react-pdf/renderer) don't dump a binary blob into the test output.
 beforeAll(() =>
   server.listen({
-    onUnhandledRequest: (req, print) => {
-      const url = req.url;
-      // Static assets / wasm binaries used by libraries during import.
-      if (/\.(wasm|woff2?|ttf|otf|png|jpe?g|gif|svg)(\?|$)/.test(url)) return;
-      print.error();
+    onUnhandledFrame: ({ frame, defaults }) => {
+      if (frame.protocol === "http") {
+        const { request } = frame.data as { request: Request };
+        // Static assets / wasm binaries used by libraries during import.
+        if (/\.(wasm|woff2?|ttf|otf|png|jpe?g|gif|svg)(\?|$)/.test(request.url)) {
+          return;
+        }
+      }
+      defaults.error();
     },
   }),
 );

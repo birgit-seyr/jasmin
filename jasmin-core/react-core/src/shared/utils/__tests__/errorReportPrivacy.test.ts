@@ -175,10 +175,19 @@ describe("an error report sent with the privacy options", () => {
 
   it("blanks the token in the frame made up from the page address", async () => {
     window.history.pushState({}, "", "/waiting-list-offer/tok3n?from=mail");
-    // The browser's own call for an error without a stack: once for an inline
-    // script, which it names by the page address, and once with no file.
-    globalThis.onerror?.("Thrown by an inline script", window.location.href, 1, 1);
-    globalThis.onerror?.("Thrown without a file", "", 0, 0);
+    // The browser's error event for an error without a stack: once for an
+    // inline script, which it names by the page address, and once with no file.
+    window.dispatchEvent(
+      new ErrorEvent("error", {
+        message: "Thrown by an inline script",
+        filename: window.location.href,
+        lineno: 1,
+        colno: 1,
+      }),
+    );
+    window.dispatchEvent(
+      new ErrorEvent("error", { message: "Thrown without a file", filename: "" }),
+    );
     await Sentry.flush(1000);
 
     const frameFiles = sentEvents().map(

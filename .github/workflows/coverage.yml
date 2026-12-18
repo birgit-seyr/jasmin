@@ -70,10 +70,11 @@ jobs:
         working-directory: jasmin-core/django-core
 
     # The Postgres service and environment of ci.yml's backend job, which runs
-    # the same suite.
+    # the same suite. Alpine, as there: its collation orders text by character
+    # code, as production's does.
     services:
       postgres:
-        image: postgres:15
+        image: postgres:15-alpine
         env:
           POSTGRES_DB: jasmin
           POSTGRES_USER: jasmin

@@ -107,9 +107,11 @@ jobs:
 
     # Postgres service for django-tenants tests. The schema setup happens at
     # session-scope inside the pytest fixtures (see apps/commissioning/tests/conftest.py).
+    # The Alpine image, as in production and dev: its collation orders text by
+    # character code (``Z`` before ``a``), the Debian image's linguistically.
     services:
       postgres:
-        image: postgres:15
+        image: postgres:15-alpine
         env:
           POSTGRES_DB: jasmin
           POSTGRES_USER: jasmin

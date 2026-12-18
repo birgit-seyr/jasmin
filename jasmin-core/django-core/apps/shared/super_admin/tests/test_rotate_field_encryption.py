@@ -203,13 +203,12 @@ class TestReEncryptsTwoFactorSecrets:
         device = TwoFactorDevice.objects.create(
             user=JasminUserFactory(), name="default", confirmed=True, key="ab" * 20
         )
-        codes = sorted(
-            (
-                RecoveryCode.objects.create(device=device, code=f"code{n:04d}")
-                for n in range(5)
-            ),
-            key=lambda code: code.pk,
-        )
+        for n in range(5):
+            RecoveryCode.objects.create(device=device, code=f"code{n:04d}")
+        # The ids mix upper and lower case, which the database's collation
+        # may order differently from Python's ``sorted``; the command walks
+        # them in the database's order.
+        codes = list(RecoveryCode.objects.filter(device=device).order_by("pk"))
         before = {
             code.pk: _raw("accounts_recoverycode", "code", code.pk) for code in codes
         }

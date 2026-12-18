@@ -73,6 +73,9 @@ refactors, tests and tooling stay in the commit log.
   now counts as a line of its own, as the PDF prints it; a text with a list
   that fitted before may need shortening before it can be saved again.
 - Reseller PDFs show the text and background colours set in the editor.
+- In the profile dialog, an edit of the name that was cancelled no longer
+  comes back when "Edit" is pressed again; each edit starts from the saved
+  name.
 
 ## v2026.12.17
 
