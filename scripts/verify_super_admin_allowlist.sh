@@ -30,7 +30,7 @@
 # =============================================================================
 set -eu
 
-repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 template="$repo_root/nginx/nginx.conf.template"
 allowlist="$repo_root/nginx/super_admin_allowed_ips.conf"
 

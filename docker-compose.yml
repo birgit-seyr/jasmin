@@ -132,7 +132,21 @@ services:
     # operator's psql left in one would otherwise hold its row locks, and every
     # billing run, export or delete waiting on them, until someone ends it.
     # The app sets its own, shorter limit (DATABASES in settings.py).
-    command: ["postgres", "-c", "idle_in_transaction_session_timeout=10min"]
+    # pg_stat_statements adds up the time of every query, with its values taken
+    # out, which shows the slow ones (postgres/pg_stat_statements.sh says how to
+    # read them). It is loaded only when the server starts. It leaves out
+    # utility statements, whose text it would keep as written: CREATE ROLE ...
+    # PASSWORD among them. Slow statements are not logged on purpose: the app's
+    # queries carry their values in the text, personal data among them, and the
+    # log would keep them in the journal.
+    command:
+      - postgres
+      - -c
+      - idle_in_transaction_session_timeout=10min
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track_utility=off
     restart: unless-stopped
     logging: *default-logging
     mem_limit: 2g
@@ -152,6 +166,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/app_db_role.sh:/docker-entrypoint-initdb.d/app_db_role.sh:ro
+      - ./postgres/pg_stat_statements.sh:/docker-entrypoint-initdb.d/pg_stat_statements.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s

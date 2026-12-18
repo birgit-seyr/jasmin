@@ -278,8 +278,9 @@ make lint           # ESLint
 ```
 
 `make check` runs the whole gate CI enforces on every push and pull request —
-formatting, lint, types, migrations, API schema, dependency audits and both test
-suites — except the image builds and the nginx config check. It needs the dev
+formatting, lint, types, dead code, shell scripts and Dockerfiles, migrations,
+the API schema and its compatibility with the last release, dependency audits
+and both test suites — except the image builds and the nginx config check. It needs the dev
 stack running, and Poetry on the host for the backend tests.
 `make check-backend` and `make check-frontend` run its two halves, for a change
 on one side only.

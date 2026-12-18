@@ -64,6 +64,11 @@ jobs:
         # silently. See scripts/check-hygiene-pins.mjs.
         run: npm run lint:pins
 
+      - name: Dead code (knip)
+        # Unused files, exports and dependencies. knip.jsonc ignores only what
+        # knip cannot see; anything else unused is deleted.
+        run: npm run knip
+
       - name: Tests
         run: npm run test:run
 
@@ -232,6 +237,11 @@ jobs:
         # shrank, until ``scripts/module_length.py freeze`` lowers its pin.
         run: poetry run python scripts/module_length.py check
 
+      - name: Dead code (vulture)
+        # 80% confidence: unused imports, parameters and variables, unreachable
+        # code. A name a framework needs goes into vulture_whitelist.py.
+        run: poetry run vulture
+
       - name: Migrations are in sync with models
         # Catches a model field added/changed/removed without the matching
         # migration, i.e. the models and the migration files on disk disagree.
@@ -267,6 +277,21 @@ jobs:
         run: |
           poetry run python manage.py spectacular --file ../react-core/schema.yml
           git diff --exit-code ../react-core/schema.yml
+
+      - name: No breaking API change against the newest release
+        # The step above proves schema.yml is current, not that it stays
+        # compatible: after a deploy, tabs still open on an earlier release's
+        # frontend call the new backend. scripts/api_breaking_changes.sh fails
+        # on a removed endpoint or response field, a narrowed enum or a newly
+        # required request field against the newest v* tag's schema. A
+        # deliberate break goes into scripts/api_breaking_changes.ignore with
+        # its reason. The checkout holds one commit and no tags, so only the
+        # tag's commit is fetched.
+        working-directory: .
+        run: |
+          tag=$(git ls-remote --tags --refs --sort=-v:refname origin 'v*' | awk 'NR == 1 { sub("refs/tags/", "", $2); print $2 }')
+          git fetch --no-tags --depth=1 origin "refs/tags/$tag:refs/tags/$tag"
+          ./scripts/api_breaking_changes.sh
 
       - name: Security audit
         # Suppressed advisories — each one MUST carry its rationale HERE,
@@ -317,6 +342,13 @@ jobs:
             -v "$PWD/nginx:/work:ro" \
             -v "$PWD/scripts/check_gateway_config.sh:/check.sh:ro" \
             nginx:1.31-alpine sh /check.sh
+
+      - name: Lint the shell scripts and Dockerfiles
+        # shellcheck (warnings and errors) over every *.sh and hadolint over
+        # the Dockerfiles: the deploy, rollback, backup and restore scripts
+        # carry the riskiest operations, and a `set -e` exit hidden in an
+        # assignment or an unquoted variable shows only when they run.
+        run: ./scripts/lint_shell_and_dockerfiles.sh
 
   docker-smoke:
     name: Docker smoke (backend image builds + boots + serves)
@@ -413,6 +445,25 @@ jobs:
 
       - name: Build the production images
         run: $COMPOSE build backend frontend backup
+
+      - name: No fixable HIGH or CRITICAL vulnerability in the images' OS packages
+        # pip-audit and npm audit cover the Python and npm packages; this covers
+        # the Debian and Alpine packages the images carry, Ghostscript among
+        # them, which reads uploaded invoice PDFs. The Dockerfiles upgrade the
+        # base image's packages, so only a fix the distribution has announced
+        # but not yet put on its mirror fails here, until it lands there; such a
+        # finding can be skipped in .trivyignore with an expiry date. Every
+        # image is scanned before the step fails.
+        run: |
+          status=0
+          for image in jasmin/backend jasmin/frontend jasmin/backup; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+              -v "$PWD/.trivyignore:/.trivyignore:ro" \
+              aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+              image --scanners vuln --pkg-types os --severity HIGH,CRITICAL --ignore-unfixed \
+              --ignorefile /.trivyignore --exit-code 1 --no-progress "$image:latest" || status=1
+          done
+          exit "$status"
 
       - name: Boot backend, huey and frontend on production settings
         # --wait returns once each service's healthcheck passes and fails the

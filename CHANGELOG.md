@@ -7,6 +7,27 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+### Before or after deploying
+
+- Postgres now keeps query statistics (`pg_stat_statements`): how often each
+  query ran and how long it took, with its values taken out. The deploy
+  restarts the `postgres` container to load them, so the app is unavailable
+  for a few seconds. Afterwards, run once on the server, from the repo root:
+  `docker compose exec postgres /docker-entrypoint-initdb.d/pg_stat_statements.sh`.
+  It creates the statistics view in the `postgres` database as the superuser,
+  with names looked up in `pg_catalog` only; a new data volume gets it by
+  itself. The header of `postgres/pg_stat_statements.sh` has the query that
+  lists the 20 slowest queries.
+
+### Behaviour changes
+
+- In the share deliveries of a year with an ISO week 53, such as 2026, the
+  delivery station picker of a week-53 delivery shows each station day's
+  capacity and greys out the full ones, as in every other week.
+- On the order page and the reseller invoice and delivery-note PDFs, a large
+  line (above about 70,000 €) that comes to exactly half a cent now rounds up,
+  as the stored total does, instead of showing a cent less.
+
 ## v2026.12.17
 
 ### Behaviour changes

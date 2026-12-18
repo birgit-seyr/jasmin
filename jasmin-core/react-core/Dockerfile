@@ -81,8 +81,11 @@ RUN npm run build
 # -----------------------------------------------------------------------------
 FROM nginx:1.31-alpine AS nginx
 
-# Replace default site with our SPA-friendly config
-RUN rm /etc/nginx/conf.d/default.conf
+# The security fixes Alpine has shipped since the base image was published, so
+# the image carries them on the day it is built; then our SPA-friendly config
+# in place of the default site.
+RUN apk upgrade --no-cache \
+    && rm /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Built SPA. The entry files (index.html, build.json, the icons) are served

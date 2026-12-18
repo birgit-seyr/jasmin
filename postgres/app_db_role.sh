@@ -84,7 +84,7 @@ fi
 run_psql() {
     PGOPTIONS="-c search_path=pg_catalog" \
         psql -X -q -At -v ON_ERROR_STOP=1 -v app="$APP_USER" -v db="$DATABASE" \
-        --username "$SUPERUSER" --dbname "$DATABASE" "$@"
+        --username "$SUPERUSER" --dbname "$DATABASE"
 }
 
 # Prints how many objects the superuser still owns in DATABASE outside the

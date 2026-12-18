@@ -1,0 +1,8 @@
+# Deliberate breaking API changes that scripts/api_breaking_changes.sh lets
+# through, each under a comment with its reason: why no open tab of an earlier
+# release depends on what changed.
+#
+# One line per change, as the check prints it: the method, the path and the
+# description, e.g.
+#   <METHOD> <path> removed the required property `<name>` from the response with the `200` status
+# Delete the lines once the release they compare against carries the change.

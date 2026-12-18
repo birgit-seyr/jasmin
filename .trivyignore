@@ -1,0 +1,10 @@
+# Findings the image scan in CI skips. Each one is a fix the distribution has
+# announced but not yet put on its mirror, so no rebuild can pick it up yet.
+# Every entry expires: past its date the scan fails again on it, and the entry
+# goes once the fix has landed.
+
+# busybox in the frontend's nginx image; fixed in 1.37.0-r33 (Alpine 3.24)
+CVE-2026-38754 exp:2027-01-15
+
+# sqlite-libs in the backup image, pulled in by gnupg; fixed in 3.54.1-r1 (Alpine 3.25)
+CVE-2026-119586 exp:2027-01-15

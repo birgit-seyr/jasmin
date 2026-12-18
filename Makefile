@@ -251,6 +251,12 @@ mypy:
 mypy-freeze:
 	$(COMPOSE_DEV) exec backend python scripts/mypy_baseline.py freeze
 
+# Dead code at 80% confidence ([tool.vulture] in pyproject.toml). A name a
+# framework or a signature needs goes into vulture_whitelist.py with its reason.
+.PHONY: vulture
+vulture:
+	$(COMPOSE_DEV) exec backend vulture
+
 # --- Frontend (in the `frontend` container) ----------------------------------
 .PHONY: lint
 lint:
@@ -271,6 +277,11 @@ lint-pins:
 .PHONY: type-check
 type-check:
 	$(COMPOSE_DEV) exec frontend npm run type-check
+
+# Unused files, exports and dependencies (knip.jsonc).
+.PHONY: knip
+knip:
+	$(COMPOSE_DEV) exec frontend npm run knip
 
 # The dev container sets NODE_ENV=development for Vite's dev server; vitest only
 # sets "test" when nothing is set, and under "development" AntD's styles build
@@ -349,6 +360,13 @@ schema-check:
 	  | diff -u $(REACT_DIR)/schema.yml - \
 	  || { echo "✗ schema.yml is out of date. Run: make generate-api"; exit 1; }
 
+# CI's oasdiff check: fails when schema.yml breaks the API of the newest v* tag
+# for the open tabs of an earlier release. A deliberate break goes into
+# scripts/api_breaking_changes.ignore with its reason.
+.PHONY: api-breaking-changes
+api-breaking-changes:
+	./scripts/api_breaking_changes.sh
+
 # The same advisory gates as CI's two "Security audit" steps; each ignored
 # advisory carries its reason there and in scripts/check-prod-audit.mjs.
 .PHONY: audit
@@ -367,6 +385,11 @@ audit-frontend:
 secrets:
 	./scripts/secret_scan.sh
 
+# CI's shellcheck over the *.sh files and hadolint over the Dockerfiles.
+.PHONY: lint-shell
+lint-shell:
+	./scripts/lint_shell_and_dockerfiles.sh
+
 # Date-tag main, move CHANGELOG.md's "Unreleased" under the tag, push both
 # (scripts/release.sh).
 .PHONY: release
@@ -378,16 +401,17 @@ release:
 # roughly the order of their cost, so a cheap failure stops it early. The suite
 # runs on the host (test-local), as in CI's checkout: some tests read repo files
 # outside django-core (scripts/, backups/), which the backend container lacks.
-BACKEND_GATES = format ruff import-contracts module-length mypy migrations-check schema-check audit-backend
-FRONTEND_GATES = type-check lint lint-pins audit-frontend
+BACKEND_GATES = format ruff import-contracts module-length vulture mypy migrations-check schema-check api-breaking-changes audit-backend
+FRONTEND_GATES = type-check lint lint-pins knip audit-frontend
 
 .PHONY: check
-check: deps-check lock-check secrets $(BACKEND_GATES) $(FRONTEND_GATES) test-local test-frontend size
+check: deps-check lock-check secrets lint-shell $(BACKEND_GATES) $(FRONTEND_GATES) test-local test-frontend size
 
 # Its two halves, for a change on one side only; CLAUDE.md says when one is
 # enough. The frontend half also runs the backend tests that read react-core.
+# Both run lint-shell: each side has a Dockerfile and shell scripts of its own.
 .PHONY: check-backend
-check-backend: deps-check lock-check secrets $(BACKEND_GATES) test-local
+check-backend: deps-check lock-check secrets lint-shell $(BACKEND_GATES) test-local
 
 .PHONY: check-frontend
-check-frontend: deps-check secrets $(FRONTEND_GATES) test-cross-stack test-frontend size
+check-frontend: deps-check secrets lint-shell $(FRONTEND_GATES) test-cross-stack test-frontend size

@@ -1,0 +1,7 @@
+# hadolint over the Dockerfiles: make lint-shell, and the gateway job in CI.
+ignored:
+  # The OS packages stay unpinned (apt-get install, apk add), like the base
+  # image tags: each rebuild takes the distribution's security fixes. A pinned
+  # version also breaks the build once the distribution drops it.
+  - DL3008
+  - DL3018

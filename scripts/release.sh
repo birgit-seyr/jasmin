@@ -9,12 +9,39 @@
 # the pushed commit once its CI run is green.
 #
 # Refuses unless on main, with a clean tree, level with origin/main, with CI
-# green for that commit (asked through the GitHub CLI, gh), and with something
-# under "Unreleased".
+# green for that commit, with the newest run of the nightly E2E suite
+# (.github/workflows/e2e.yml) on main green (both asked through the GitHub CLI,
+# gh), and with something under "Unreleased".
 #
-# Usage: scripts/release.sh     (or: make release)
+# Usage: scripts/release.sh [--skip-e2e-check]     (or: make release)
+#   --skip-e2e-check  release without asking about the E2E suite, with a
+#                     warning: for a run that failed on something the release
+#                     doesn't touch, or a fix that can't wait for the next
+#                     night. SKIP_E2E_CHECK=1 in the environment does the same
+#                     (SKIP_E2E_CHECK=1 make release).
 # =============================================================================
 set -euo pipefail
+
+case "${SKIP_E2E_CHECK:-0}" in
+  0) skip_e2e=0 ;;
+  1) skip_e2e=1 ;;
+  *)
+    echo "release: SKIP_E2E_CHECK must be 1 (skip the E2E check) or unset, not '${SKIP_E2E_CHECK}'" >&2
+    exit 2
+    ;;
+esac
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --skip-e2e-check)
+      skip_e2e=1
+      shift
+      ;;
+    *)
+      echo "release: unknown argument '$1'" >&2
+      exit 2
+      ;;
+  esac
+done
 
 cd "$(git rev-parse --show-toplevel)"
 
@@ -52,6 +79,25 @@ if [ "$ci_state" != completed/success ]; then
   echo "release: CI for ${head:0:7} isn't green (${ci_state}) ${run_url}" >&2
   echo "release: run this again once it is; a red run needs a fix pushed first" >&2
   exit 1
+fi
+
+# The E2E suite runs nightly on main rather than on each commit, so its newest
+# run there decides: a red night stops the release until a fix is in and a run
+# (gh workflow run e2e.yml) is green.
+if [ "$skip_e2e" = 1 ]; then
+  echo "release: E2E check skipped; look at the newest run of e2e.yml before deploying" >&2
+else
+  if ! run=$(gh run list --workflow e2e.yml --branch main --limit 1 \
+    --json status,conclusion,url --jq '.[] | "\(.status)/\(.conclusion) \(.url)"'); then
+    echo "release: couldn't ask GitHub how the newest E2E run on main ended" >&2
+    exit 1
+  fi
+  read -r e2e_state e2e_url <<<"${run:-none -}"
+  if [ "$e2e_state" != completed/success ]; then
+    echo "release: the newest E2E run on main isn't green (${e2e_state}) ${e2e_url}" >&2
+    echo "release: run this again once one is; --skip-e2e-check releases anyway" >&2
+    exit 1
+  fi
 fi
 
 # The lines between "## Unreleased" and the next "## " heading.

@@ -125,8 +125,12 @@ CMD ["runserver"]
 # -----------------------------------------------------------------------------
 FROM base AS runtime
 
-# Non-root user
-RUN groupadd --system django && useradd --system --gid django --home /app django
+# The security fixes the distribution has shipped since the base image was
+# published, so the image carries them on the day it is built; then the
+# non-root user.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system django && useradd --system --gid django --home /app django
 
 # Bring in the venv from the builder stage (without dev deps).
 COPY --from=builder /app/.venv /app/.venv

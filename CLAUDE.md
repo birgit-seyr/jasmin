@@ -72,6 +72,8 @@ the matching section of Part 1.
   or after deploying (env vars, commands, services), and the behaviour users
   notice. Internal refactors, tests and tooling get no entry. Releases are cut
   by the user with `make release` (a `vYYYY.MM.DD` tag on main); never run it.
+  It refuses while the newest nightly E2E run on main isn't green
+  (`--skip-e2e-check` or `SKIP_E2E_CHECK=1` overrides, with a warning).
 - **The word "Tapir" never appears in a commit message or in `CHANGELOG.md`.**
   Describe the case without the name: "when jasmin runs inside a host
   application", "the synced share types". Code, comments and tests may name it.
@@ -412,7 +414,9 @@ model module.
 
 **Today is `timezone.localdate()`.** `timezone.now()` is the UTC instant, so
 its `.date()`, `.year` or `.isocalendar()` is still yesterday between midnight
-and 01:00 (02:00 in summer) in `TIME_ZONE`. The same guard holds it.
+and 01:00 (02:00 in summer) in `TIME_ZONE`. The same guard holds it, and ruff's
+`DTZ` catches a naive `datetime.now()`, `date.today()` or `strptime` outside
+tests.
 
 **Ruff holds the rest:** no trailing whitespace or whitespace-only lines
 (W291, W293, inside strings too — an API description is published as written),
@@ -525,13 +529,18 @@ time.
   exist so the untyped read happens once, with the reason written down.
 - **Widening a type to silence mypy is a defect.** If the checker is right that
   a value can be `None`, handle the `None`.
+- **Three modules are strict** (`[[tool.mypy.overrides]]` in `pyproject.toml`):
+  `apps.shared.money`, `apps.payments.sepa_export` and
+  `apps.commissioning.utils.iso_week_utils`. Every function there is annotated
+  and every body checked. Widen the list module by module, adding only a module
+  that passes clean.
 
 ### Hygiene gates
 
-Four more CI gates hold size, naming and layering still, and all four ratchet
-in BOTH directions like the mypy baseline above: a finding the change introduces
-fails, and so does a register entry that no longer occurs. The finding registers
-can only shrink; a size pin may grow a little, as below.
+Five more CI gates hold size, naming, layering and promise handling still, and
+all five ratchet in BOTH directions like the mypy baseline above: a finding the
+change introduces fails, and so does a register entry that no longer occurs. The
+finding registers can only shrink; a size pin may grow a little, as below.
 
 | Gate | Command | Register |
 | ---- | ------- | -------- |
@@ -539,6 +548,7 @@ can only shrink; a size pin may grow a little, as below.
 | Backend import layering (commissioning one-way, shared is the bottom layer) | `poetry run python scripts/import_contracts.py` / `make import-contracts` | `EXEMPTIONS` in the script |
 | Backend module length (1000 lines, the frontend's `max-lines`; tests and migrations don't count) | `poetry run python scripts/module_length.py check` / `make module-length` | `jasmin-core/django-core/module-length-baseline.txt` |
 | Frontend size & complexity (`max-lines`, `max-lines-per-function`, `complexity`) | `npm run lint` **and** `npm run lint:pins` / `make lint-pins` | `jasmin-core/react-core/eslint.hygiene-pins.js` |
+| Frontend type-aware lint (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`) | `npm run lint` / `make lint` | `jasmin-core/react-core/eslint-suppressions.json` |
 
 - **Never hand-edit a finding baseline** (mypy, ruff). Re-freeze it: `poetry
   run python scripts/ruff_baseline.py freeze` (or `make ruff-freeze`) and commit
@@ -560,6 +570,18 @@ can only shrink; a size pin may grow a little, as below.
   error and has to be deleted rather than left standing.
 - **A new gate never fails on existing code.** Grandfather what's there into a
   register that fails in both directions, then ratchet it down.
+- **The ESLint suppressions file ratchets the same way.** A fixed finding makes
+  `npm run lint` fail until `npx eslint . --prune-suppressions` (in react-core)
+  has run and the file is committed. Never quiet a new finding with
+  `--suppress-all` or `--suppress-rule`: await the promise, handle its
+  rejection, or mark it `void` when it cannot reject or handles its own errors.
+- **Dead code** has two gates without a register: `poetry run vulture` / `make
+  vulture` (80% confidence, `[tool.vulture]` in `pyproject.toml`) and `npm run
+  knip` / `make knip` (`knip.jsonc`). Something unused is deleted. A name a
+  framework or a signature needs goes into
+  `jasmin-core/django-core/vulture_whitelist.py` with its reason, and
+  `knip.jsonc` ignores only what knip cannot see. Neither reports an ignore
+  entry that stopped matching, so delete one with the code it covered.
 
 ### Commissioning isolation
 
@@ -828,6 +850,10 @@ with `--randomly-seed=N`, or run in file order with `-p no:randomly`.
 Django `TestCase`. pytest collects only `Test*` classes, so a plain class
 named `SomethingTests` silently never runs.
 
+**Property tests use Hypothesis** with `settings(max_examples=200,
+deadline=None, database=None)`: bounded, no timing deadline, no example
+database on disk.
+
 **Test both the present AND absent case of an optional/nullable FK** (or any
 presence-guarded branch). A guard like `x.seller.name if x.seller else ""`
 short-circuits: a fixture that leaves the FK NULL takes the `else` branch and
@@ -963,6 +989,9 @@ vi.mock("react-i18next", () => ({
   References: `src/features/auth/pages/__tests__/LoginPage.test.tsx`,
   `src/features/members/pages/__tests__/MemberDetail.test.tsx`. Add this test to
   any new heavy page.
+- **Property tests** (`*.property.test.ts`) use fast-check with a bounded
+  `numRuns`. `fc.assert` returns a promise and must be awaited, or a failing
+  property passes.
 
 ---
 
@@ -1265,6 +1294,9 @@ README holds the details; the rules:
 - The stack runs on the real clock: compute weeks and dates at run time.
 - Every test creates the rows it changes, with a unique run id.
 - `workers: 1`. A flaky test is fixed or removed within the week.
+- Every page a flow reaches gets an axe check
+  (`expectNoAccessibilityViolations` from `support/axe.ts`). Its list of known
+  violations only shrinks: a fixed one is deleted from it in the same change.
 - Mail-reading flows use `support/mailhog.ts` with a per-run address. The
   super-admin login is throttled to 10 an hour per IP, so the setup project
   logs in once per run (`test.use({ superAdmin: true })` reuses it); the
@@ -1278,8 +1310,15 @@ README holds the details; the rules:
 
 `make check` runs everything CI checks except the image builds and the nginx
 config check, in the dev containers (`make dev-up` first): deps-check, lock-check,
-secrets, format, ruff, import-contracts, module-length, mypy, migrations-check,
-schema-check, type-check, lint, lint-pins, audit, test-local, test-frontend, size.
+secrets, lint-shell, format, ruff, import-contracts, module-length, vulture,
+mypy, migrations-check, schema-check, api-breaking-changes, type-check, lint,
+lint-pins, knip, audit, test-local, test-frontend, size.
+`api-breaking-changes` (`scripts/api_breaking_changes.sh`) runs oasdiff between
+`schema.yml` and the one of the newest release tag, and fails on a change that
+would break a bundle a live tab still runs (a removed endpoint or response
+field, a narrowed enum, a newly required request field); a deliberate break
+goes into `scripts/api_breaking_changes.ignore` with its reason. `lint-shell`
+runs shellcheck over the shell scripts and hadolint over the Dockerfiles.
 The backend suite runs on the host (`test-local`), as in CI's checkout: some
 tests read repo files outside `django-core` that the backend container doesn't
 mount. `deps-check` comes first because the containers' venv and `node_modules`
@@ -1321,13 +1360,16 @@ poetry run python scripts/mypy_baseline.py freeze         # Re-freeze after fixi
 Ruff config lives in `pyproject.toml` (`[tool.ruff]` and `[tool.ruff.lint]`). The
 selected rule set is `E,F,B,BLE,UP,I`, the Django-style rules
 `W291,W293,G004,RUF005,DJ012` (see [Django coding style](#django-coding-style)),
-plus the hygiene rules `N,C901,PLR0913,PLR0915` (gated against
-`ruff-baseline.txt`, see [Hygiene gates](#hygiene-gates)),
-with `__init__.py` re-exports, conftest
+the safety rules `RUF100,DTZ,T20,PERF,S` (tests and conftest files are exempt
+from `S,DTZ,PERF,T20`, the gate scripts from `T20,S603`; a justified site
+carries `# noqa: <code> - <reason>`), plus the hygiene rules
+`N,C901,PLR0913,PLR0915` (gated against `ruff-baseline.txt`, see
+[Hygiene gates](#hygiene-gates)), with `__init__.py` re-exports, conftest
 fixtures, Django settings star-imports, generated migrations, and the
 `apps/cultivation/optimizer/**` solver code allow-listed. The formatter reads
-`[tool.ruff]` too: lines wrap at 88, and migrations are left as
-`makemigrations` writes them.
+`[tool.ruff]` too: lines wrap at 88, migrations are left as `makemigrations`
+writes them, and the target is py314, so it writes `except A, B:` without
+parentheses (PEP 758).
 
 **Frontend:**
 
@@ -1340,14 +1382,21 @@ npm run lint:fix                 # Auto-fix issues
 
 - Runs on all pushes to main and all PRs, and weekly on main so the dependency
   audits catch new advisories between pushes; six jobs
-- Frontend: type-check, lint, `lint:pins`, vitest, production build, bundle-size
-  budget, npm audit (fails closed when npm returns no audit report)
-- Backend: ruff format, ruff baseline, mypy baseline, import contracts, pytest
-  (with a Postgres service for django-tenants tests)
+- Frontend: type-check, lint, `lint:pins`, knip, vitest, production build,
+  bundle-size budget, npm audit (fails closed when npm returns no audit report)
+- Backend: ruff format, ruff baseline, mypy baseline, import contracts, module
+  length, vulture, the oasdiff check against the newest release's `schema.yml`,
+  pytest (with a Postgres service for django-tenants tests)
 - Production images: builds the backend runtime, frontend nginx and backup
-  images from `docker-compose.yml`, boots them on production settings with the
-  app logged in as its own database role, and takes a backup through a restore
-  (`docker-smoke` boots the dev image)
+  images from `docker-compose.yml`; Trivy scans their OS packages, and a HIGH
+  or CRITICAL finding with a fixed version fails. The Dockerfiles' final stages
+  upgrade the base image's packages (`apt-get upgrade`, `apk upgrade`), so only
+  a fix the distribution has announced but not yet published can fail, and
+  `.trivyignore` skips one of those with an expiry date. It then boots them on
+  production settings with the app logged in as its own database role, and
+  takes a backup through a restore (`docker-smoke` boots the dev image)
+- Gateway: the nginx config check, shellcheck over the shell scripts and
+  hadolint over the Dockerfiles
 - Two "you forgot to regenerate" gates fail PRs most often: `makemigrations
   --check --dry-run`, and the schema-freshness diff (`spectacular` then
   `git diff --exit-code` on `schema.yml`)
@@ -1396,6 +1445,14 @@ session in the scripts pins `search_path` to `pg_catalog`, quotes names, and
 reads plain tables only, each locked before it is checked. A superuser's own
 psql there pins it too (`PGOPTIONS='-c search_path=pg_catalog' psql …`), and SQL
 built from the app's data quotes it.
+
+**Query statistics:** Postgres loads `pg_stat_statements`, utility statements
+left out, so no `CREATE ROLE … PASSWORD` text is kept. The extension lives in
+the `postgres` database (`postgres/pg_stat_statements.sh`, whose header has the
+query for the 20 slowest), never in the app's, whose dump has to load as the
+app's role. Slow statements are deliberately not logged: the app's queries carry
+their values in the text, personal data among them, and the journal would keep
+them.
 
 **Stack components** (`docker-compose.yml`):
 
