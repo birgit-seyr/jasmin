@@ -21,6 +21,8 @@
     "amount_negative": "Amount must not be negative.",
     "amount_not_number": "Amount must be a number.",
     "inventory_finalized": "This inventory entry is finalized and can no longer be changed or deleted. Unfinalize it first.",
+    "inventory_already_counted": "This inventory entry already has a count and was left unchanged. Clear the count first to overwrite it.",
+    "inventory_already_finalized": "This inventory entry is already finalized and was left unchanged.",
     "invalid_composite_id": "Invalid stock entry id."
   },
   "subscription": {
@@ -433,7 +435,8 @@
   },
   "bulk": {
     "ids_invalid": "ids may only contain non-empty string IDs.",
-    "ids_too_many": "Too many entries in a single request — please split the selection into smaller batches."
+    "ids_too_many": "Too many entries in a single request — please split the selection into smaller batches.",
+    "item_failed": "This entry could not be processed — please try again or contact support."
   },
   "shares_delivery_day": {
     "not_found": "No active delivery day found for the given day.",
@@ -465,7 +468,7 @@
     "over_member_limit": "The file has more than {{max_rows}} rows and more members than the weekly limit for new members still allows ({{remaining}}). Splitting it won't help: a platform administrator has to raise the limit first.",
     "row_invalid": "Invalid values: {{message}}",
     "row_unreadable": "The row could not be read: {{reason}}",
-    "row_failed": "The row could not be saved: {{message}}"
+    "row_failed": "The row could not be saved — please try again or contact support."
   },
   "customer": {
     "profile_not_linked": "No reseller profile is linked to this user account."

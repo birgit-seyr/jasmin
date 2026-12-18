@@ -10,19 +10,54 @@ into a worker dispatch.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+
+from core.errors import JasminError
+
+from ..errors import BulkItemFailed
 from ..models import Order
 
+logger = logging.getLogger(__name__)
 
-def format_order_error(order: Order, error_msg: str) -> dict[str, Any]:
+
+def bulk_item_error(item_id: str, exc: Exception) -> dict[str, str]:
+    """The ``error`` and ``code`` of one failed item in a bulk response.
+
+    A ``JasminError`` is a deliberate refusal whose message and code are
+    written for the client, so it passes through. So do the messages of a
+    Django ``ValidationError``, which a model's ``clean()`` writes for the
+    user, under the generic ``validation_error`` code. Any other exception's
+    text can carry SQL, constraint names or internal detail: it is logged here
+    with the item's id, and the client gets ``BulkItemFailed``'s generic
+    message.
+    """
+    if isinstance(exc, JasminError):
+        return {"error": exc.message, "code": exc.code}
+    if isinstance(exc, DjangoValidationError):
+        message = " ".join(exc.messages)
+        logger.info("Bulk item %s refused: %s", item_id, message)
+        return {"error": message, "code": "validation_error"}
+    logger.error("Bulk item %s failed", item_id, exc_info=exc)
+    failed = BulkItemFailed("This item could not be processed.")
+    return {"error": failed.message, "code": failed.code}
+
+
+def format_order_error(
+    order: Order, error_msg: str, code: str | None = None
+) -> dict[str, Any]:
     """Standard per-order error row for a bulk response."""
-    return {
+    row: dict[str, Any] = {
         "order_id": str(order.id),
         "order_number": order.full_number,
         "error": error_msg,
         "success": False,
     }
+    if code:
+        row["code"] = code
+    return row
 
 
 def get_delivery_note_or_error(

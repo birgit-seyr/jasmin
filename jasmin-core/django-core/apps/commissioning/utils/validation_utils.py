@@ -14,7 +14,10 @@ from typing import Any
 
 from rest_framework.request import Request
 
-from apps.shared.query_params import coerce_param
+from apps.shared.query_params import (
+    coerce_param,
+    refuse_a_week_the_year_does_not_have,
+)
 from apps.shared.request_utils import body
 
 from ..errors import (
@@ -49,13 +52,14 @@ def parse_body_int_fields(request: Request, field_names: list[str]) -> list[int]
     goes through ``coerce_param`` with the field's ``PARAM_CATALOGUE`` spec, so
     a ``year`` has the same bounds in a body as in a query string. An absent
     field raises ``RequiredFieldMissing``; a value that is no integer, or lies
-    out of range, ``InvalidQueryParam``.
+    out of range, ``InvalidQueryParam`` — week 53 of a 52-week year included,
+    when ``year`` is parsed alongside.
     """
     # ``body`` rather than ``request.data``: a body that is not a JSON object
     # (an array, a bare string) reads as empty here, so the missing-field 400
     # below answers it instead of ``.get`` raising AttributeError (500).
     fields = body(request)
-    parsed_values = []
+    parsed: dict[str, Any] = {}
     for field_name in field_names:
         value = fields.get(field_name)
         if value is None:
@@ -65,10 +69,11 @@ def parse_body_int_fields(request: Request, field_names: list[str]) -> list[int]
             )
         # ``str`` because a JSON body carries real ints, while the shared
         # parser reads the wire spelling.
-        parsed_values.append(
-            coerce_param(str(value), field_name, PARAM_CATALOGUE[field_name])
+        parsed[field_name] = coerce_param(
+            str(value), field_name, PARAM_CATALOGUE[field_name]
         )
-    return parsed_values
+    refuse_a_week_the_year_does_not_have(parsed, PARAM_CATALOGUE)
+    return [parsed[field_name] for field_name in field_names]
 
 
 def parse_body_date(

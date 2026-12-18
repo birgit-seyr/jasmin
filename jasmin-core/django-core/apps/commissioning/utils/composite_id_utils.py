@@ -6,6 +6,8 @@ from typing import Any
 from django.apps import apps
 from django.db.models import Model, QuerySet
 
+from apps.shared.query_params import weeks_in_iso_year
+
 from ..errors import CompositeIdInvalid
 from ..models.choices import ShareOptions
 from ..models.mixin import FinalizableMixin
@@ -76,8 +78,9 @@ def parse_composite_id(composite_id: str, *, code: str) -> dict[str, Any]:
     """Parse the 7-part CurrentStock composite id into a dict.
 
     Format: ``share_article_id_unit_size_storage_id_year_week_day``. Raises
-    ``CompositeIdInvalid`` (400, with the given ``code``) on a wrong part count
-    or a bad year/week/day cast.
+    ``CompositeIdInvalid`` (400, with the given ``code``) on a wrong part count,
+    a bad year/week/day cast, a week the year doesn't have or a day outside
+    0-6: the id names a calendar day.
 
     (The planning slot ids use :func:`parse_slot_id`; this variant stays
     separate because it decodes the CurrentStock ``"None"`` sentinel for the
@@ -104,6 +107,12 @@ def parse_composite_id(composite_id: str, *, code: str) -> dict[str, Any]:
         raise CompositeIdInvalid(
             f"Invalid year/week/day in id {composite_id!r}.", code=code
         ) from exc
+    if not (
+        1 <= year <= 9999 and 1 <= week <= weeks_in_iso_year(year) and 0 <= day <= 6
+    ):
+        raise CompositeIdInvalid(
+            f"Invalid year/week/day in id {composite_id!r}.", code=code
+        )
 
     return {
         "share_article_id": parts[0] if parts[0] != "None" else None,

@@ -15,11 +15,14 @@ if TYPE_CHECKING:
 def week_day_to_date(year: int, week: int, day_index: int) -> _dt.date:
     """Convert (ISO year, ISO week, day index 0=Mon…6=Sun) to a calendar date.
 
-    An out-of-range week or day index is not refused: ``isoweek`` carries it
-    into the neighbouring week or year (week 53 of a 52-week year is week 1
-    of the next). Query parameters refuse such a week before it gets here.
+    Raises ``ValueError`` on a week the year doesn't have (week 53 of a
+    52-week year) or a day index outside 0-6, rather than carrying it into
+    the neighbouring week or year. Query parameters, request bodies and
+    composite ids refuse such a value as a 400 before it gets here.
     """
-    return Week(year, week).day(day_index)
+    if not 0 <= day_index <= 6:
+        raise ValueError(f"Day index {day_index} is not 0 (Mon) to 6 (Sun).")
+    return _dt.date.fromisocalendar(year, week, day_index + 1)
 
 
 def delivery_date_from_fields(
@@ -140,9 +143,9 @@ def coerce_document_date(
                 fallback_order.day_number,
             )
         except ValueError, TypeError:
-            # isoweek raises TypeError on None / wrong-type inputs and
-            # ValueError on a year outside its range; everything else (e.g. an
-            # unexpected attribute miss) should bubble up.
+            # TypeError on None / wrong-type inputs, ValueError on a week or day
+            # the year doesn't have; everything else (e.g. an unexpected
+            # attribute miss) should bubble up.
             pass
     return None
 

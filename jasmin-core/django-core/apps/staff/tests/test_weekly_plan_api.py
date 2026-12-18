@@ -616,6 +616,52 @@ def test_the_same_week_number_of_another_year_may_be_copied(api_client, category
     assert response.status_code == status.HTTP_200_OK, response.content
 
 
+def test_saving_week_53_of_a_52_week_year_is_refused(api_client, category):
+    response = api_client.post(
+        reverse("weekly_plan-list"),
+        {"year": 2027, "week": 53, "assignments": []},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data["field"] == "week"
+
+
+def test_saving_week_53_of_a_53_week_year_is_accepted(api_client, category):
+    response = api_client.post(
+        reverse("weekly_plan-list"),
+        {"year": 2026, "week": 53, "assignments": []},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.content
+
+
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        ({"year": 2027, "from_week": 52, "to_week": 53}, "to_week"),
+        ({"year": 2027, "from_week": 53, "to_week": 1}, "from_week"),
+        ({"year": 2028, "from_year": 2027, "from_week": 53, "to_week": 1}, "from_week"),
+    ],
+)
+def test_copying_a_week_its_year_does_not_have_is_refused(api_client, body, field):
+    response = api_client.post(reverse("weekly_plan-copy"), body, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data["field"] == field
+
+
+def test_copy_takes_week_53_of_a_53_week_year(api_client, category):
+    response = api_client.post(
+        reverse("weekly_plan-copy"),
+        {"year": 2027, "from_year": 2026, "from_week": 53, "to_week": 1},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.content
+
+
 def test_copy_and_save_lock_the_week_they_write(api_client, category):
     with mock.patch("apps.staff.services.weekly_plan.weekly_plan_lock") as lock:
         api_client.post(

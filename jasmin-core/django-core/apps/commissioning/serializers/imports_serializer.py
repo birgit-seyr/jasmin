@@ -4,6 +4,8 @@ from django.core.validators import FileExtensionValidator
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.shared.query_params import IsoWeekBodyMixin
+
 from ..errors import ExternalCodeMappingTargetMissing
 from ..models import (
     ExternalCodeMapping,
@@ -121,7 +123,7 @@ class ShareImportBatchSerializer(serializers.ModelSerializer):
         return stored_row_errors(batch.validation_report)
 
 
-class ShareImportUploadSerializer(serializers.Serializer):
+class ShareImportUploadSerializer(IsoWeekBodyMixin):
     file = serializers.FileField(
         validators=[FileExtensionValidator(allowed_extensions=["csv"])],
     )

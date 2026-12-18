@@ -3,6 +3,8 @@ from datetime import date
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
+from apps.shared.query_params import IsoWeekBodyMixin
+
 from ..errors import OrderableItemReferenceInvalid
 from ..models import (
     CrateContentInvoiceReseller,
@@ -289,7 +291,10 @@ def _order_day_field() -> serializers.IntegerField:
 
 
 class OrderContentSerializer(
-    LinePricingFieldsMixin, NameFieldMixin, serializers.ModelSerializer
+    IsoWeekBodyMixin,
+    LinePricingFieldsMixin,
+    NameFieldMixin,
+    serializers.ModelSerializer,
 ):
     year = serializers.IntegerField(write_only=True)
     delivery_week = serializers.IntegerField(write_only=True)
@@ -855,8 +860,11 @@ class DeliveryNoteResellerSerializer(
         ]
 
     def get_order_date(self, obj) -> date | None:
-        """Order date via the shared ISO-week resolver (year/week/day_number)."""
-        return date_from_order(obj.order)
+        """The order's date; ``None`` for a stored week its year doesn't have."""
+        try:
+            return date_from_order(obj.order)
+        except ValueError:
+            return None
 
     @extend_schema_field(CrateItemSummarySerializer(many=True))
     def get_crate_items(self, obj):
@@ -1016,7 +1024,7 @@ class BulkSetToPaidResultRowSerializer(serializers.Serializer):
 # --- Copy Offers ---
 
 
-class BulkCopyOffersToOfferGroupRequestSerializer(serializers.Serializer):
+class BulkCopyOffersToOfferGroupRequestSerializer(IsoWeekBodyMixin):
     ids = serializers.ListField(child=serializers.CharField(), min_length=1)
     year = serializers.IntegerField()
     delivery_week = serializers.IntegerField(min_value=1, max_value=53)
@@ -1049,7 +1057,7 @@ class BulkCreateSummaryInvoiceResponseSerializer(serializers.Serializer):
 # --- Create Offers ---
 
 
-class CreateOffersRequestSerializer(serializers.Serializer):
+class CreateOffersRequestSerializer(IsoWeekBodyMixin):
     year = serializers.IntegerField()
     delivery_week = serializers.IntegerField(min_value=1, max_value=53)
 
@@ -1098,7 +1106,7 @@ class OfferSendingStatusSerializer(serializers.Serializer):
 # --- Bulk Send Offers ---
 
 
-class UploadOfferPdfRequestSerializer(serializers.Serializer):
+class UploadOfferPdfRequestSerializer(IsoWeekBodyMixin):
     offer_group = serializers.CharField()
     reseller = serializers.CharField()
     year = serializers.IntegerField(min_value=1900, max_value=2100)
@@ -1106,7 +1114,7 @@ class UploadOfferPdfRequestSerializer(serializers.Serializer):
     file = serializers.FileField()
 
 
-class BulkSendOffersRequestSerializer(serializers.Serializer):
+class BulkSendOffersRequestSerializer(IsoWeekBodyMixin):
     reseller_ids = serializers.ListField(child=serializers.CharField(), min_length=1)
     year = serializers.IntegerField()
     delivery_week = serializers.IntegerField(min_value=1, max_value=53)

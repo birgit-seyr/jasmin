@@ -509,6 +509,42 @@ class TestOfferEmail:
         assert "Bestellen bis Donnerstag & per Telefon.\nDanke!\n" in outbox[0].body
         assert "als Antwort auf diese E-Mail" not in outbox[0].body
 
+    def test_the_order_instructions_keep_only_the_editors_formatting(
+        self, mail_server, tenant, offer_group, customer, outbox
+    ):
+        _set(
+            tenant,
+            order_instructions_offer_reseller=(
+                "<h2>Bestellen</h2><p><em>bis</em> <u>Do</u> "
+                '<span style="color: rgb(230, 0, 0); position: fixed">rot</span></p>'
+                '<ol><li>eins</li></ol><p><a href="https://farm.example/b">Shop</a> '
+                '<a href="javascript:alert(1)">Klick</a></p>'
+                '<img src="x" onerror="alert(2)"><script>alert(3)</script>'
+                '<form action="https://evil.example"><input name="iban">'
+                "<p>Formular</p></form>"
+            ),
+        )
+        _offer(offer_group)
+
+        self._send(offer_group, customer)
+
+        html, text = _html(outbox[0]), outbox[0].body
+        for kept in (
+            "<h2>Bestellen</h2>",
+            "<em>bis</em> <u>Do</u>",
+            '<span style="color:rgb(230, 0, 0)">rot</span>',
+            "<ol><li>eins</li></ol>",
+            '<a href="https://farm.example/b" rel="noopener noreferrer">Shop</a>',
+            '<a rel="noopener noreferrer">Klick</a>',
+            "<p>Formular</p>",
+        ):
+            assert kept in html
+        for dropped in ("javascript:", "onerror", "<img", "<script", "alert(3)"):
+            assert dropped not in html
+        for dropped in ("<form", "evil.example", "<input", "position"):
+            assert dropped not in html
+        assert "alert(3)" not in text
+
 
 class TestOfferEmailOnItsOwn:
     """Where resellers have a login, the email keeps the link to the order form

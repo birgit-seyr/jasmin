@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.shared.query_params import IsoWeekBodyMixin
+
 from ..models import CrateOrderContent
 from .serializers_mixin import LinePricingFieldsMixin, NameFieldMixin
 
@@ -15,7 +17,7 @@ class CrateOrderContentSerializer(
         read_only_fields = ["is_finalized", "finalized_at", "finalized_by"]
 
 
-class CrateOrderContentCreateRequestSerializer(serializers.Serializer):
+class CrateOrderContentCreateRequestSerializer(IsoWeekBodyMixin):
     """Validated request body for ``CrateOrderContentViewSet.create``.
 
     The crate viewset forwards individual service kwargs (not a model
@@ -44,7 +46,7 @@ class CrateOrderContentCreateRequestSerializer(serializers.Serializer):
     )
 
 
-class CrateOrderContentUpdateRequestSerializer(serializers.Serializer):
+class CrateOrderContentUpdateRequestSerializer(IsoWeekBodyMixin):
     """Validated request body for ``CrateOrderContentViewSet.partial_update``.
 
     The crate line comes from the URL (its line id); the period (year / delivery_week /

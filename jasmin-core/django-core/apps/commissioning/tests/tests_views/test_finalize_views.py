@@ -12,7 +12,8 @@ from unittest.mock import patch
 import pytest
 import time_machine
 from django.apps import apps as django_apps
-from django.db import connection
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import DatabaseError, connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
@@ -661,7 +662,10 @@ class TestBulkFinalizeShareContentView:
             )
 
         assert resp.status_code == status.HTTP_207_MULTI_STATUS
-        assert any(e["id"] == str(bad_sc.id) for e in resp.data["errors"])
+        (bad_error,) = [e for e in resp.data["errors"] if e["id"] == str(bad_sc.id)]
+        # The database's own text stays on the server.
+        assert bad_error["code"] == "bulk.item_failed"
+        assert "division by zero" not in bad_error["error"]
         # The response was still produced (outer transaction NOT poisoned) and
         # the good group finalized despite the sibling's DB error.
         assert "finalization_status" in resp.data
@@ -764,8 +768,80 @@ class TestBulkUnfinalizeShareContentView:
 
         assert resp.status_code == status.HTTP_207_MULTI_STATUS
         assert len(resp.data["errors"]) == 1
+        assert resp.data["errors"][0]["code"] == "share_content.invalid_composite_id"
         sc.refresh_from_db()
         assert sc.is_finalized is False
+
+    def test_a_database_error_reaches_the_client_only_as_a_code(
+        self, api_client, tenant
+    ):
+        sc = ShareContentFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=15,
+                share_type_variation=ShareTypeVariationFactory(),
+            ),
+            share_article=ShareArticleFactory(),
+            unit="KG",
+            size="M",
+        )
+        type(sc).objects.filter(pk=sc.pk).update(is_finalized=True)
+
+        with patch.object(
+            ShareContent,
+            "unfinalize",
+            side_effect=DatabaseError('constraint "secret_constraint" violated'),
+        ):
+            resp = api_client.post(
+                URL_UNFINALIZE_SC,
+                {"ids": [self._make_composite_id(sc)]},
+                format="json",
+            )
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS
+        assert resp.data["errors"] == [
+            {
+                "id": str(sc.id),
+                "error": "This item could not be processed.",
+                "code": "bulk.item_failed",
+            }
+        ]
+
+    def test_a_model_validation_message_reaches_the_client(self, api_client, tenant):
+        """A model's ``clean()`` writes its messages for the user."""
+        sc = ShareContentFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=15,
+                share_type_variation=ShareTypeVariationFactory(),
+            ),
+            share_article=ShareArticleFactory(),
+            unit="KG",
+            size="M",
+        )
+        type(sc).objects.filter(pk=sc.pk).update(is_finalized=True)
+
+        with patch.object(
+            ShareContent,
+            "unfinalize",
+            side_effect=DjangoValidationError(
+                ["The amount is missing.", "The unit is missing."]
+            ),
+        ):
+            resp = api_client.post(
+                URL_UNFINALIZE_SC,
+                {"ids": [self._make_composite_id(sc)]},
+                format="json",
+            )
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS
+        assert resp.data["errors"] == [
+            {
+                "id": str(sc.id),
+                "error": "The amount is missing. The unit is missing.",
+                "code": "validation_error",
+            }
+        ]
 
 
 @pytest.mark.django_db

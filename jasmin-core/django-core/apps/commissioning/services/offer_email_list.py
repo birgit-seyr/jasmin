@@ -16,6 +16,7 @@ from django.utils.safestring import mark_safe
 
 from apps.shared.display_formats import DisplayFormats
 from apps.shared.host_capabilities import has_email_records
+from apps.shared.html_sanitizer import sanitize_rich_text
 from apps.shared.languages import LanguageChoices
 from apps.shared.tenants.models import TenantSettings
 from core.tenant_db import connection
@@ -91,7 +92,11 @@ def offer_list_context(
         prices_per_pu=bool(settings and settings.offer_prices_are_per_pu),
     )
     labels = [label for _field, label in columns]
-    instructions = (settings and settings.order_instructions_offer_reseller) or ""
+    # The office's own rich text goes out to every reseller: a pasted form or
+    # image is dropped first.
+    instructions = sanitize_rich_text(
+        (settings and settings.order_instructions_offer_reseller) or ""
+    )
     instructions_text = _html_to_text(instructions)
     if not instructions_text:
         instructions_text = _TEXTS[language]["order"]
@@ -99,8 +104,7 @@ def offer_list_context(
     return {
         "offer_list_html": _list_html(lines, labels, language),
         "offer_list_text": _list_text(lines, labels),
-        # Rich text the office wrote in the settings, as it wrote it.
-        "order_instructions_html": mark_safe(instructions),  # noqa: S308
+        "order_instructions_html": mark_safe(instructions),  # noqa: S308 - sanitized above
         "order_instructions_text": instructions_text,
     }
 

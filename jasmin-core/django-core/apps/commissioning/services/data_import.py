@@ -31,6 +31,7 @@ import contextlib
 import csv
 import datetime
 import io
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -53,6 +54,8 @@ from ..serializers import (
     ShareArticleSerializer,
     SubscriptionImportSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 # ────────────────────────────────────────────────────────────────────────────
 # Model registry — keep keys lowercase / snake-case to match what the
@@ -314,17 +317,31 @@ def _validation_error_code(errors: Any) -> dict[str, Any]:
     )
 
 
-def _exception_error_code(exc: Exception) -> dict[str, Any]:
-    """A row whose save raised, coded by what it raised: a ``JasminError``
-    keeps its own code, field and details."""
+def _exception_row_error(exc: Exception, row_number: int) -> dict[str, Any]:
+    """The ``error`` and coded half of a row whose save raised: a
+    ``JasminError`` keeps its own code, field and details, and a validation
+    error is coded like a row that failed validation. Any other exception's
+    text can carry SQL, constraint names or internal detail, so it is logged
+    with the row number and the row gets a generic reason."""
+    error = f"{type(exc).__name__}: {exc}"
     if isinstance(exc, JasminError):
-        return _error_code(exc.code, field=exc.field, details=exc.details)
+        return {
+            "error": error,
+            **_error_code(exc.code, field=exc.field, details=exc.details),
+        }
     if isinstance(exc, DRFValidationError):
-        return _validation_error_code(exc.detail)
+        return {"error": error, **_validation_error_code(exc.detail)}
     if isinstance(exc, DjangoValidationError):
         messages = exc.message_dict if hasattr(exc, "error_dict") else exc.messages
-        return _validation_error_code(messages)
-    return _error_code("data_import.row_failed", details={"message": str(exc)})
+        return {"error": error, **_validation_error_code(messages)}
+    logger.error("Data import row %s failed", row_number, exc_info=exc)
+    return {
+        "error": "The row could not be saved.",
+        # Kept for clients whose translation still reads ``{{message}}``.
+        **_error_code(
+            "data_import.row_failed", details={"message": "unexpected error"}
+        ),
+    }
 
 
 def _decode_csv(file_bytes: bytes) -> str:
@@ -776,9 +793,8 @@ def import_rows_from_csv(
                 result.errors.append(
                     {
                         "row": row_number,
-                        "error": f"{type(exc).__name__}: {exc}",
                         "data": payload,
-                        **_exception_error_code(exc),
+                        **_exception_row_error(exc, row_number),
                     }
                 )
 

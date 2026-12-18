@@ -46,6 +46,7 @@ from ..serializers import (
     BulkUnfinalizeResponseSerializer,
 )
 from ..services.bulk_operations import bulk_with_savepoints
+from ..services.bulk_results import bulk_item_error
 from ..services.finalization_quota import (
     FinalizationReservation,
     reserve_finalizations,
@@ -257,11 +258,7 @@ class BulkFinalizeView(APIViewRolePermissionsMixin, APIView):
                 already_finalized_count += 1
 
         def record_error(obj: Any, exc: Exception) -> None:
-            error = {"id": str(obj.id), "error": str(exc)}
-            if isinstance(exc, JasminError):
-                # The stable code lets a client translate the refusal.
-                error["code"] = exc.code
-            errors.append(error)
+            errors.append({"id": str(obj.id), **bulk_item_error(str(obj.id), exc)})
 
         # ``JasminError`` is in the catch set because the commissioning
         # finalizers raise domain errors for a bad item (e.g. an empty
@@ -431,8 +428,8 @@ def _get_share_contents_for_composite_ids(
     for composite_id in composite_ids:
         try:
             q_filter |= _parse_planning_slot(composite_id).share_contents_q()
-        except CompositeIdInvalid as e:
-            errors.append({"id": composite_id, "error": str(e)})
+        except CompositeIdInvalid as exc:
+            errors.append({"id": composite_id, **bulk_item_error(composite_id, exc)})
 
     if not q_filter:
         return [], errors
@@ -558,7 +555,7 @@ class BulkFinalizeShareContentView(APIViewRolePermissionsMixin, APIView):
                 already_finalized_count += 1
 
         def record_error(obj: ShareContent, exc: Exception) -> None:
-            errors.append({"id": str(obj.id), "error": str(exc)})
+            errors.append({"id": str(obj.id), **bulk_item_error(str(obj.id), exc)})
 
         bulk_with_savepoints(
             objects,
@@ -636,7 +633,7 @@ class BulkUnfinalizeShareContentView(APIViewRolePermissionsMixin, APIView):
                 already_unfinalized_count += 1
 
         def record_error(obj: ShareContent, exc: Exception) -> None:
-            errors.append({"id": str(obj.id), "error": str(exc)})
+            errors.append({"id": str(obj.id), **bulk_item_error(str(obj.id), exc)})
 
         bulk_with_savepoints(
             objects,

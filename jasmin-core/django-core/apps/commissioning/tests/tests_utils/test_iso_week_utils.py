@@ -8,13 +8,36 @@ from __future__ import annotations
 
 import datetime as dt
 
+import pytest
+
 from apps.commissioning.utils.iso_week_utils import (
     iso_week_range,
     next_iso_week,
     next_monday,
     next_sunday,
     previous_monday,
+    week_day_to_date,
 )
+
+
+class TestWeekDayToDate:
+    def test_week_53_of_a_53_week_year(self):
+        assert week_day_to_date(2026, 53, 0) == dt.date(2026, 12, 28)
+        assert week_day_to_date(2026, 53, 6) == dt.date(2027, 1, 3)
+
+    @pytest.mark.parametrize(
+        ("year", "week", "day_index"),
+        [
+            (2027, 53, 0),
+            (2026, 54, 0),
+            (2026, 0, 0),
+            (2026, 10, 7),
+            (2026, 10, -1),
+        ],
+    )
+    def test_a_day_the_year_does_not_have_raises(self, year, week, day_index):
+        with pytest.raises(ValueError):
+            week_day_to_date(year, week, day_index)
 
 
 class TestNextIsoWeek:

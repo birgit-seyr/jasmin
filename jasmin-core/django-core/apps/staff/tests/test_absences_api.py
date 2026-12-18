@@ -235,6 +235,23 @@ class TestSavingAnEmployeesWeek:
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.data["code"] == "staff.employee_not_found"
 
+    def test_refuses_week_53_of_a_52_week_year(self, api_client):
+        anna = _employee("Anna")
+
+        response = _save(api_client, anna, {}, year=2027, week=53)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.data["field"] == "week"
+
+    def test_accepts_week_53_of_a_53_week_year(self, api_client):
+        anna = _employee("Anna")
+        category = AbsenceCategory.default()
+
+        response = _save(api_client, anna, {"0": category.pk}, year=2026, week=53)
+
+        assert response.status_code == status.HTTP_200_OK, response.content
+        assert Absence.objects.filter(year=2026, week=53, employee=anna).exists()
+
     def test_refuses_a_day_that_is_no_weekday(self, api_client):
         anna = _employee("Anna")
 

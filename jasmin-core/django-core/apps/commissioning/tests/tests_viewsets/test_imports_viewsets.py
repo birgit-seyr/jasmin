@@ -16,6 +16,9 @@ that the React client actually talks to.
 
 from __future__ import annotations
 
+import logging
+from unittest import mock
+
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
@@ -26,6 +29,7 @@ from apps.commissioning.models import (
     ExternalShareDemand,
     ShareImportBatch,
 )
+from apps.commissioning.services.share_import_service import ShareImportService
 from apps.commissioning.tests.factories import (
     DeliveryStationDayFactory,
     DeliveryStationFactory,
@@ -468,6 +472,44 @@ class TestShareImportBatchViewSet:
         assert resp.data["batch"]["validation_errors"]["1"][0]["code"] == (
             "unknown_code"
         )
+
+    def test_a_low_level_apply_failure_keeps_its_text_off_the_wire(
+        self, api_client, world, caplog
+    ):
+        upload = api_client.post(
+            self.UPLOAD_URL,
+            {
+                "file": _uploaded("ok.csv", _csv(["2026,15,STN-1,WED,VEG-M,7"])),
+                "year": 2026,
+                "delivery_week": 15,
+            },
+            format="multipart",
+        )
+        batch_id = upload.data["id"]
+
+        # apps.* loggers don't propagate, so caplog's root handler never sees
+        # them; attach it to the viewset's logger directly.
+        viewset_logger = logging.getLogger(
+            "apps.commissioning.viewsets.imports_viewsets"
+        )
+        viewset_logger.addHandler(caplog.handler)
+        try:
+            with mock.patch.object(
+                ShareImportService,
+                "apply",
+                side_effect=ValueError('invalid literal near "commissioning_secret"'),
+            ):
+                resp = api_client.post(
+                    reverse("share_import_batch-apply", kwargs={"pk": batch_id})
+                )
+        finally:
+            viewset_logger.removeHandler(caplog.handler)
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "share_import.apply_failed"
+        assert resp.data["message"] == "The import could not be applied."
+        assert "commissioning_secret" not in str(resp.data)
+        assert "commissioning_secret" in caplog.text
 
     # ---- list / filter --------------------------------------------------
 

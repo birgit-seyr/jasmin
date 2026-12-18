@@ -21,6 +21,7 @@ from apps.commissioning.models import (
     CrateContentInvoiceReseller,
     CrateDeliveryNoteContent,
     CrateNetPrice,
+    Order,
 )
 from apps.commissioning.serializers import (
     CrateContentInvoiceResellerSerializer,
@@ -81,6 +82,46 @@ class TestCrateOrderContentList:
 
         assert own_resp.status_code == status.HTTP_200_OK, own_resp.data
         assert other_resp.status_code == status.HTTP_403_FORBIDDEN
+
+
+@pytest.mark.django_db
+class TestCrateOrderContentCreateWeek:
+    """A crate row is priced on its order's calendar day, so a week the year
+    doesn't have is refused before any order is made."""
+
+    def _create(self, api_client, reseller, crate, year):
+        return api_client.post(
+            URL_CRATE_ORDER_CONTENT,
+            {
+                "year": year,
+                "delivery_week": 53,
+                "day_number": 2,
+                "reseller": str(reseller.id),
+                "crate_type": str(crate.id),
+                "amount": 3,
+                "price_per_unit": "2.50",
+            },
+            format="json",
+        )
+
+    def test_week_53_of_a_52_week_year_is_refused(self, api_client, tenant):
+        reseller = ResellerFactory()
+
+        resp = self._create(api_client, reseller, CrateFactory(), 2027)
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+        assert resp.data["field"] == "delivery_week"
+        assert not Order.objects.filter(reseller=reseller).exists()
+
+    def test_week_53_of_a_53_week_year_is_accepted(self, api_client, tenant):
+        reseller = ResellerFactory()
+
+        resp = self._create(api_client, reseller, CrateFactory(), 2026)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert Order.objects.filter(
+            reseller=reseller, year=2026, delivery_week=53
+        ).exists()
 
 
 # ---------------------------------------------------------------------------

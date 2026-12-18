@@ -20,20 +20,25 @@ from rest_framework.response import Response
 from apps.authz.permissions import IsStaff
 from core.serializers import ErrorResponseSerializer
 
-from ..errors import CompositeIdInvalid, PastWeekError
+from ..errors import (
+    CompositeIdInvalid,
+    InventoryAlreadyCounted,
+    InventoryAlreadyFinalized,
+    InventoryEntryFinalized,
+    PastWeekError,
+)
 from ..models import MovementShareArticle
 from ..serializers import BulkIdsRequestSerializer
 from ..services import CurrentBalanceService, SnapshotService, StockService
+from ..services.bulk_results import bulk_item_error
 from ..services.inventory_counts import get_or_create_inventory, inventory_datetime
 from ..utils import parse_composite_id
 from ..utils.stock_count_input import writable_composite_id
 from ..utils.validation_utils import parse_bulk_ids
 
 
-def _past_week_error(composite_id: str, exc: PastWeekError) -> dict[str, str]:
-    """A per-id error for an id in a read-only week, with the code a client
-    translates."""
-    return {"id": composite_id, "error": exc.message, "code": exc.code}
+def _item_error(composite_id: str, exc: Exception) -> dict[str, str]:
+    return {"id": composite_id, **bulk_item_error(composite_id, exc)}
 
 
 def _group_composite_ids(
@@ -58,12 +63,8 @@ def _group_composite_ids(
                 parsed["storage_id"],
             )
             grouped[group_key].append((composite_id, parsed))
-        except PastWeekError as exc:
-            errors.append(_past_week_error(composite_id, exc))
-        except (ValueError, CompositeIdInvalid) as e:
-            errors.append(
-                {"id": composite_id, "error": f"Invalid composite ID: {str(e)}"}
-            )
+        except (PastWeekError, CompositeIdInvalid, ValueError) as exc:
+            errors.append(_item_error(composite_id, exc))
 
     return grouped, errors
 
@@ -121,9 +122,7 @@ def _process_grouped_stock_with_theoretical(
             # per-id status — see _process_grouped_stock_with_theoretical doc.
             for composite_id, _ in items:
                 if not any(err["id"] == composite_id for err in errors):
-                    errors.append(
-                        {"id": composite_id, "error": f"StockService error: {exc}"}
-                    )
+                    errors.append(_item_error(composite_id, exc))
             continue
 
         for composite_id, parsed in items:
@@ -149,34 +148,31 @@ def _process_grouped_stock_with_theoretical(
                 created_count += was_created
 
             except (
+                InventoryAlreadyCounted,
+                InventoryAlreadyFinalized,
+                InventoryEntryFinalized,
                 DatabaseError,
                 DjangoValidationError,
                 DRFValidationError,
                 ValueError,
             ) as exc:
                 # Per-item failure collection inside a bulk operation.
-                errors.append({"id": composite_id, "error": str(exc)})
+                errors.append(_item_error(composite_id, exc))
 
     return updated_count, created_count
 
 
-class _InventoryAlreadyCounted(ValueError):
-    """An existing INVENTORY row a bulk count must not overwrite — it already
-    carries a physical count, or it is finalized.
-
-    A ``ValueError`` so the bulk loops' per-item handlers report it as a per-id
-    entry, instead of the action silently returning updated=0 / created=0.
-    """
-
-
 def _refuse_recount(inventory: MovementShareArticle) -> None:
-    """Raise unless *inventory* is an uncounted row a bulk count may fill in."""
+    """Raise unless *inventory* is an uncounted row a bulk count may fill in.
+
+    The bulk loops report the refusal as a per-id entry, instead of the action
+    silently returning updated=0 / created=0."""
     if inventory.is_finalized:
-        raise _InventoryAlreadyCounted(
+        raise InventoryEntryFinalized(
             "Inventory entry is finalized — unfinalize it before recounting."
         )
     if inventory.counted_amount is not None:
-        raise _InventoryAlreadyCounted(
+        raise InventoryAlreadyCounted(
             f"Inventory entry already counted ({inventory.counted_amount}) — "
             "left unchanged; clear the count first to overwrite it."
         )
@@ -289,8 +285,8 @@ _BULK_INVENTORY_RESPONSE_BODY = {
                 "properties": {
                     "id": {"type": "string"},
                     "error": {"type": "string"},
-                    # Only on an id in a read-only week
-                    # (``commissioning.past_week``).
+                    # The refusal's stable code; ``bulk.item_failed`` on an
+                    # unexpected failure.
                     "code": {"type": "string"},
                 },
             },
@@ -377,7 +373,7 @@ def bulk_finalize_current_stock(request: Request) -> Response:
         if inventory.is_finalized:
             # A closed day stays closed: re-finalizing must not re-derive the
             # row's correction behind the office's back.
-            raise _InventoryAlreadyCounted(
+            raise InventoryAlreadyFinalized(
                 "Inventory entry is already finalized — left unchanged."
             )
         if inventory.counted_amount is None:
@@ -490,20 +486,17 @@ def bulk_set_to_zero_current_stock(request: Request) -> Response:
                     _record_counted_amount(inventory, parsed, Decimal("0"))
                     updated_count += 1
 
-        except PastWeekError as exc:
-            errors.append(_past_week_error(composite_id, exc))
-        except _InventoryAlreadyCounted as exc:
-            # Ahead of the ValueError clause below, which would label this a
-            # malformed composite id.
-            errors.append({"id": composite_id, "error": str(exc)})
-        except (ValueError, CompositeIdInvalid) as exc:
-            errors.append({"id": composite_id, "error": f"Invalid composite ID: {exc}"})
         except (
+            PastWeekError,
+            CompositeIdInvalid,
+            InventoryAlreadyCounted,
+            InventoryEntryFinalized,
             DatabaseError,
             DjangoValidationError,
             DRFValidationError,
+            ValueError,
         ) as exc:
             # Per-item failure collection inside a bulk operation.
-            errors.append({"id": composite_id, "error": str(exc)})
+            errors.append(_item_error(composite_id, exc))
 
     return _build_bulk_inventory_response(updated_count, created_count, errors)

@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from apps.shared.host_capabilities import has_email_records
+from apps.shared.html_sanitizer import sanitize_email_html
 
 from .models import TenantEmailConfig
 from .onboarding_emails import EmailCategory, suppressed_by_onboarding_mode
@@ -225,7 +226,12 @@ def _resolve_template(
                     _render_file(language, "txt") or "",
                     slug,
                 )
-        html = template_renderer.render(override.body_html, context)
+        # Sanitised after substitution: the HTML parser would move a
+        # placeholder standing in a table's body out of the table, and every
+        # inserted value is escaped text or allowlisted server-built markup.
+        html = sanitize_email_html(
+            template_renderer.render(override.body_html, context)
+        )
         text = (
             template_renderer.render(override.body_text, context, plain_text=True)
             if override.body_text

@@ -27,6 +27,33 @@ refactors, tests and tooling stay in the commit log.
 - On the order page and the reseller invoice and delivery-note PDFs, a large
   line (above about 70,000 €) that comes to exactly half a cent now rounds up,
   as the stored total does, instead of showing a cent less.
+- Text colours meet the contrast low-vision users need (4.5:1). Grey
+  secondary text is darker in light mode and lighter in dark mode; plain links
+  take the brand green, a little darker in light mode and lighter in dark
+  mode; success text and the red of error messages, danger buttons and the
+  logout entry are a little darker; purple tags and the active tab are lighter
+  in dark mode.
+- Screen readers name the account menu, the "created by" credit, the share
+  type cards in the subscription form and the password strength meter by what
+  they show.
+- A week the year doesn't have, such as week 53 of 2027, is refused with an
+  error wherever a week is saved — orders, crates, documentation, share
+  planning, imports, the weekly staff plan and absences — instead of being
+  moved into the first week of the next year.
+- When one row of a bulk action (finalizing, creating delivery notes and
+  invoices from orders, stock counts, a data import, applying a share import)
+  fails unexpectedly, the row shows a general message such as "The row could
+  not be saved." instead of the internal error text, which goes to the server
+  log.
+- Offer emails to resellers without a login carry the farm's order
+  instructions with their editor formatting only (headings, bold, italic,
+  underline, strikethrough, lists, colours, links); pasted images, forms and
+  other markup are left out.
+- A farm's own email templates go out without scripts, forms, embedded frames
+  or objects, `javascript:` links or unsafe inline styles; their text, tables,
+  links and formatting stay as written.
+- Variables in a customised email template are saved as placeholders, so the
+  email shows the member's value instead of the variable's label.
 
 ## v2026.12.17
 

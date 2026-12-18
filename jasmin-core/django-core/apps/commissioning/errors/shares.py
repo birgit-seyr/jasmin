@@ -157,6 +157,20 @@ class InventoryEntryFinalized(ConflictError):
     code = "stock.inventory_finalized"
 
 
+class InventoryAlreadyCounted(ConflictError):
+    """A bulk count leaves an inventory entry that already carries a physical
+    count unchanged; the count has to be cleared first to overwrite it."""
+
+    code = "stock.inventory_already_counted"
+
+
+class InventoryAlreadyFinalized(ConflictError):
+    """A bulk finalize leaves an inventory entry that is already finalized
+    unchanged, rather than re-deriving its correction."""
+
+    code = "stock.inventory_already_finalized"
+
+
 class ForecastNotFound(NotFoundError):
     code = "forecast.not_found"
 
@@ -339,3 +353,11 @@ class ShareImportValidationFailed(BadRequestError):
     table."""
 
     code = "share_import.validation_failed"
+
+
+class ShareImportApplyFailed(BadRequestError):
+    """Applying a validated import failed on a low-level parsing or number
+    error the row validation let through. The exception is logged on the
+    server; its text never reaches the client."""
+
+    code = "share_import.apply_failed"

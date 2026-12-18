@@ -2,6 +2,8 @@ from typing import TypedDict
 
 from rest_framework import serializers
 
+from apps.shared.query_params import IsoWeekBodyMixin
+
 from ..constants import PURCHASE_DAY
 from ..errors import (
     HarvestAlreadyDocumented,
@@ -55,7 +57,7 @@ class PlotSerializer(
         fields = "__all__"
 
 
-class ForecastSerializer(NameFieldMixin, serializers.ModelSerializer):
+class ForecastSerializer(IsoWeekBodyMixin, NameFieldMixin, serializers.ModelSerializer):
     NAME_FIELDS = ["share_article_name", "plot_name"]
 
     class Meta:
@@ -188,7 +190,10 @@ class _FillsPlaceholderMixin(UniqueConstraintErrorsMixin):
 
 
 class PurchaseSerializer(
-    _FillsPlaceholderMixin, StorageFieldsMixin, serializers.ModelSerializer
+    IsoWeekBodyMixin,
+    _FillsPlaceholderMixin,
+    StorageFieldsMixin,
+    serializers.ModelSerializer,
 ):
     UNIQUE_CONSTRAINT_ERRORS = {
         "purchase_unique_year_week_day_article_unit_size_seller_storage": (
@@ -228,7 +233,10 @@ class PurchaseSerializer(
 
 
 class HarvestSerializer(
-    _FillsPlaceholderMixin, StorageFieldsMixin, serializers.ModelSerializer
+    IsoWeekBodyMixin,
+    _FillsPlaceholderMixin,
+    StorageFieldsMixin,
+    serializers.ModelSerializer,
 ):
     UNIQUE_CONSTRAINT_ERRORS = {
         "harvest_unique_year_week_day_article_unit_size_storage": (
@@ -249,6 +257,7 @@ class HarvestSerializer(
 
 
 class WasteSerializer(
+    IsoWeekBodyMixin,
     UniqueConstraintErrorsMixin,
     StorageFieldsMixin,
     NameFieldMixin,
@@ -281,7 +290,7 @@ class DocumentationAggregationItemSerializer(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=10, decimal_places=3)
 
 
-class PurchaseBulkSetAsExpectedItemSerializer(serializers.Serializer):
+class PurchaseBulkSetAsExpectedItemSerializer(IsoWeekBodyMixin):
     id = serializers.CharField()
     # The query-param catalogue's bounds: the week is checked against the
     # read-only rule, which needs a real ISO week.
@@ -308,7 +317,7 @@ class PurchaseBulkSetAsExpectedRequestSerializer(serializers.Serializer):
     )
 
 
-class HarvestBulkSetAsExpectedItemSerializer(serializers.Serializer):
+class HarvestBulkSetAsExpectedItemSerializer(IsoWeekBodyMixin):
     """Mirrors ``DocumentationSummaryService.bulk_set_as_expected`` —
     ``id`` is the share-article id of the summary row."""
 
@@ -475,7 +484,7 @@ class ForecastRowSerializer(serializers.Serializer):
     is_finalized = serializers.BooleanField()
 
 
-class AdditionalTheoreticalAmountRequestSerializer(serializers.Serializer):
+class AdditionalTheoreticalAmountRequestSerializer(IsoWeekBodyMixin):
     """Body of the two additional-theoretical-amount actions.
 
     ``model`` is not declared here: it is the discriminator that picks the

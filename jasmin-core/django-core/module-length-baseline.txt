@@ -9,8 +9,8 @@ apps/commissioning/models/mixin.py: 1293
 apps/commissioning/models/resellers.py: 1267
 apps/commissioning/models/shares.py: 1023
 apps/commissioning/serializers/members_serializer.py: 1140
-apps/commissioning/serializers/resellers_serializer.py: 1201
-apps/commissioning/serializers/shares_serializer.py: 1086
+apps/commissioning/serializers/resellers_serializer.py: 1209
+apps/commissioning/serializers/shares_serializer.py: 1094
 apps/commissioning/services/offer_service.py: 1051
 apps/commissioning/views/reseller_views.py: 1262
 apps/commissioning/viewsets/members_viewsets.py: 1502

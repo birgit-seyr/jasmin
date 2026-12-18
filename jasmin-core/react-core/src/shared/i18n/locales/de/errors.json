@@ -21,6 +21,8 @@
     "amount_negative": "Die Menge darf nicht negativ sein.",
     "amount_not_number": "Die Menge muss eine Zahl sein.",
     "inventory_finalized": "Dieser Inventureintrag ist finalisiert und kann nicht mehr geändert oder gelöscht werden. Bitte zuerst die Finalisierung aufheben.",
+    "inventory_already_counted": "Dieser Inventureintrag ist schon gezählt und blieb unverändert. Zum Überschreiben zuerst die Zählung leeren.",
+    "inventory_already_finalized": "Dieser Inventureintrag ist schon finalisiert und blieb unverändert.",
     "invalid_composite_id": "Ungültige Kennung für den Lagereintrag."
   },
   "subscription": {
@@ -433,7 +435,8 @@
   },
   "bulk": {
     "ids_invalid": "„ids“ darf nur nicht leere Text-IDs enthalten.",
-    "ids_too_many": "Zu viele Einträge in einer Anfrage — bitte die Auswahl in kleinere Blöcke aufteilen."
+    "ids_too_many": "Zu viele Einträge in einer Anfrage — bitte die Auswahl in kleinere Blöcke aufteilen.",
+    "item_failed": "Dieser Eintrag konnte nicht verarbeitet werden — bitte erneut versuchen oder den Support kontaktieren."
   },
   "shares_delivery_day": {
     "not_found": "Für den angegebenen Tag wurde kein aktiver Liefertag gefunden.",
@@ -465,7 +468,7 @@
     "over_member_limit": "Die Datei hat mehr als {{max_rows}} Zeilen und mehr Mitglieder, als das wöchentliche Limit für neue Mitglieder noch zulässt ({{remaining}}). Aufteilen hilft hier nicht: Eine Plattformadministrator:in muss das Limit zuerst anheben.",
     "row_invalid": "Ungültige Werte: {{message}}",
     "row_unreadable": "Die Zeile konnte nicht gelesen werden: {{reason}}",
-    "row_failed": "Die Zeile konnte nicht gespeichert werden: {{message}}"
+    "row_failed": "Die Zeile konnte nicht gespeichert werden — bitte erneut versuchen oder den Support kontaktieren."
   },
   "customer": {
     "profile_not_linked": "Mit diesem Benutzerkonto ist kein Kundenprofil verknüpft."

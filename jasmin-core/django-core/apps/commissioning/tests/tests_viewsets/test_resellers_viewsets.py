@@ -1006,6 +1006,21 @@ class TestDeliveryNoteResellerViewSet:
         resp = api_client.get(self.URL)
         assert len(resp.data) >= 1
 
+    def test_an_order_in_a_week_its_year_does_not_have_lists_without_a_date(
+        self, api_client, tenant
+    ):
+        delivery_note = DeliveryNoteResellerFactory()
+        # Nothing in the database bounds the week; 2027 has 52 ISO weeks.
+        Order.objects.filter(pk=delivery_note.order_id).update(
+            year=2027, delivery_week=53
+        )
+
+        resp = api_client.get(self.URL)
+
+        assert resp.status_code == status.HTTP_200_OK
+        (row,) = [r for r in resp.data if r["id"] == delivery_note.pk]
+        assert row["order_date"] is None
+
     def test_upload_pdf_requires_finalized(self, api_client, tenant):
         dn = DeliveryNoteResellerFactory()
         url = reverse("delivery_notes-upload-pdf", kwargs={"pk": dn.pk})

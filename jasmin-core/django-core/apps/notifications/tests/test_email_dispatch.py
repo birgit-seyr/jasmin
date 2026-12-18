@@ -133,6 +133,55 @@ class TestEmailDispatch:
         assert "Anna &amp; Tom" in html
         assert "Anna & Tom" not in html
 
+    def test_an_own_template_is_sanitised_with_its_placeholders_filled(
+        self, tenant, email_config
+    ):
+        """The server-built table rows stay inside the template's table, a
+        value stays escaped text, and the template's own script, handler and
+        ``javascript:`` link are dropped."""
+        mail.outbox.clear()
+        EmailTemplate.objects.update_or_create(
+            slug="accounts.password_reset",
+            language="en",
+            defaults={
+                "subject": "Password",
+                "body_html": (
+                    '<p onclick="steal()">Hi {{ user.first_name }}</p>'
+                    "<script>alert(1)</script>"
+                    '<table style="width: 100%;"><tbody>{{ invoices_table }}'
+                    "</tbody></table>"
+                    '<a href="javascript:alert(2)">Reset</a>'
+                    '<a href="{{ reset_url }}">Link</a>'
+                ),
+                "body_text": "",
+                "is_customized": True,
+            },
+        )
+
+        EmailService(schema_name=tenant.schema_name).send_email(
+            slug="accounts.password_reset",
+            to_emails=["maria@example.org"],
+            context={
+                "user": {"first_name": "<b>Anna</b>"},
+                "invoices_table": '<tr><td style="padding: 8px;">R-1</td></tr>',
+                "reset_url": "https://app.example.org/reset?a=1&b=2",
+            },
+            language="en",
+        )
+
+        html = mail.outbox[0].alternatives[0][0]
+        assert (
+            '<table style="width: 100%;"><tbody>'
+            '<tr><td style="padding: 8px;">R-1</td></tr></tbody></table>'
+        ) in html
+        assert "<p>Hi &lt;b&gt;Anna&lt;/b&gt;</p>" in html
+        assert (
+            '<a href="https://app.example.org/reset?a=1&amp;b=2" '
+            'rel="noopener noreferrer">Link</a>'
+        ) in html
+        for dropped in ("onclick", "<script", "alert(", "javascript:"):
+            assert dropped not in html
+
     @pytest.mark.parametrize(
         ("from_name", "sender"),
         [

@@ -61,7 +61,12 @@ class PastDays:
         }
 
     def leave_out(self, key: str, src: TheoreticalSourceData, theoretical: Any) -> bool:
-        day = week_day_to_date(
-            theoretical.year, theoretical.delivery_week, theoretical.day_number
-        )
+        """An amount for a stored source whose week its year doesn't have
+        names no day and is left out too."""
+        try:
+            day = week_day_to_date(
+                theoretical.year, theoretical.delivery_week, theoretical.day_number
+            )
+        except ValueError:
+            return True
         return day < self.today or src.source_key in self.planned[key]

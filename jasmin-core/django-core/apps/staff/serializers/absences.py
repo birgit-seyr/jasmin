@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.shared.query_params import IsoWeekBodyMixin
+
 from ..errors import StaffError
 from ..services.weekly_plan import WEEKDAYS
 from .basics import HrSystemSyncResultSerializer
@@ -9,10 +11,12 @@ from .basics import HrSystemSyncResultSerializer
 # --------------------------------------------------------------------------- #
 
 
-class AbsenceWeekReplaceSerializer(serializers.Serializer):
+class AbsenceWeekReplaceSerializer(IsoWeekBodyMixin):
     """One employee's absences in one ISO week. ``days`` maps a weekday
     (``"0"`` = Monday .. ``"6"``) to an absence category id; a day left out or
     null has no absence."""
+
+    iso_week_fields = {"week": "year"}
 
     year = serializers.IntegerField(min_value=2000, max_value=2100)
     week = serializers.IntegerField(min_value=1, max_value=53)

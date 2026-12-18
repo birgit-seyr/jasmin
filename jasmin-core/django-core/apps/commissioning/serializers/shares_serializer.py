@@ -6,6 +6,7 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from apps.shared.image_upload import normalize_uploaded_picture
+from apps.shared.query_params import IsoWeekBodyMixin
 
 from ..errors import (
     PictureInvalid,
@@ -692,8 +693,11 @@ class ShareDayPlanningRowSerializer(serializers.Serializer):
 
 
 class DefaultShareContentRequestSerializer(
-    DynamicAmountKeysMixin, serializers.Serializer
+    IsoWeekBodyMixin, DynamicAmountKeysMixin, serializers.Serializer
 ):
+    # The first and last ISO week of ``year`` the slot runs through.
+    iso_week_fields = {"range_1": "year", "range_2": "year"}
+
     year = serializers.IntegerField()
     share_article = serializers.CharField()
     share_option = serializers.CharField()
@@ -807,7 +811,9 @@ def _refuse_washing_and_cleaning_together(attrs: dict) -> None:
         )
 
 
-class HarvestSharePlanningCreateRequestSerializer(_DayVariationAmountSerializer):
+class HarvestSharePlanningCreateRequestSerializer(
+    IsoWeekBodyMixin, _DayVariationAmountSerializer
+):
     year = serializers.IntegerField()
     delivery_week = serializers.IntegerField()
     share_article = serializers.CharField()
@@ -836,7 +842,9 @@ class HarvestSharePlanningCreateRequestSerializer(_DayVariationAmountSerializer)
         return attrs
 
 
-class HarvestSharePlanningUpdateRequestSerializer(_DayVariationAmountSerializer):
+class HarvestSharePlanningUpdateRequestSerializer(
+    IsoWeekBodyMixin, _DayVariationAmountSerializer
+):
     year = serializers.IntegerField(required=False)
     delivery_week = serializers.IntegerField(required=False)
     note = serializers.CharField(required=False, allow_blank=True, allow_null=True)

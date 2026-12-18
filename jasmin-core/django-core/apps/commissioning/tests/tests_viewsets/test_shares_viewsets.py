@@ -1507,6 +1507,48 @@ class TestDefaultShareContentBulkCreateValidation:
         assert resp.data["field"] == f"amount_{variation.id}"
         assert not DefaultShareContent.objects.filter(share_article=article).exists()
 
+    def test_a_range_week_the_year_does_not_have_returns_400(self, api_client, tenant):
+        """2098 has 52 ISO weeks; ``isoweek`` would carry week 53 into 2099."""
+        variation = ShareTypeVariationFactory()
+        article = ShareArticleFactory()
+        bad = {
+            "year": 2098,
+            "share_article": str(article.id),
+            "share_option": "HARVEST_SHARE",
+            "unit": "KG",
+            "size": "M",
+            "range_1": 50,
+            "range_2": 53,
+            f"amount_{variation.id}": "1",
+        }
+
+        resp = api_client.post(URL_DSC_BULK_CREATE, bad, format="json")
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["field"] == "range_2"
+        assert not DefaultShareContent.objects.filter(share_article=article).exists()
+
+    def test_week_53_of_a_53_week_year_is_accepted(self, api_client, tenant):
+        variation = ShareTypeVariationFactory()
+        article = ShareArticleFactory()
+        payload = {
+            "year": 2099,
+            "share_article": str(article.id),
+            "share_option": "HARVEST_SHARE",
+            "unit": "KG",
+            "size": "M",
+            "range_1": 53,
+            "range_2": 53,
+            f"amount_{variation.id}": "1",
+        }
+
+        resp = api_client.post(URL_DSC_BULK_CREATE, payload, format="json")
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert DefaultShareContent.objects.filter(
+            year=2099, share_article=article, delivery_week=53
+        ).exists()
+
 
 @pytest.mark.django_db
 class TestDefaultShareContentBulkUpdateValidation:
@@ -1563,6 +1605,30 @@ class TestDefaultShareContentBulkUpdateValidation:
         assert resp.data["code"] == "required_field.missing"
         assert resp.data["field"] == "range_1"
         assert not DefaultShareContent.objects.filter(share_article=article).exists()
+
+    def test_a_range_week_the_slots_year_does_not_have_returns_400(
+        self, api_client, tenant
+    ):
+        """The year comes from the composite id: 2098 has 52 ISO weeks."""
+        variation = ShareTypeVariationFactory()
+        article = ShareArticleFactory()
+        url = reverse(
+            "default_share_contents-bulk-update", args=[f"2098_{article.id}_KG_M"]
+        )
+
+        resp = api_client.patch(
+            url,
+            {
+                "share_option": "HARVEST_SHARE",
+                "range_1": 53,
+                "range_2": 53,
+                f"amount_{variation.id}": "2.0",
+            },
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["field"] == "range_1"
 
     def test_patch_with_ranges_rewrites_the_slot(self, api_client, tenant):
         """A partial body that carries the ranges still works — the rest of the

@@ -204,7 +204,12 @@ def protected_media_view(request: HttpRequest, path: str) -> HttpResponseBase:
 
     response: HttpResponseBase
     if settings.DEBUG:
-        file_path = Path(settings.MEDIA_ROOT) / path
+        media_root = Path(settings.MEDIA_ROOT).resolve()
+        file_path = (media_root / path).resolve()
+        # The path checks above already refuse a traversal; resolving catches a
+        # symlink that leads out of the media root too.
+        if not file_path.is_relative_to(media_root):
+            return HttpResponseForbidden("Invalid media path.")
         if not file_path.is_file():
             return HttpResponseNotFound("No such media file.")
         response = FileResponse(file_path.open("rb"))

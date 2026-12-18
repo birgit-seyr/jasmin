@@ -59,8 +59,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
+from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 
 from core.errors import InvalidQueryParam
@@ -259,10 +261,52 @@ def weeks_in_iso_year(year: int) -> int:
     return date(year, 12, 28).isocalendar()[1]
 
 
-def _refuse_a_week_the_year_does_not_have(
+# Refuses a request body's week that its year doesn't have, or a ``day_number``
+# outside 0 (Monday) to 6 (Sunday), with a 400 naming the field: the stored row
+# would name no calendar day, so turning it into a date would fail on every
+# later read, or ``isoweek`` would carry it into another week.
+# ``iso_week_fields`` maps each week field to the field holding its year; a
+# year field the body leaves out falls back to ``year``. A half the body leaves
+# out (a partial update) is taken from the instance; with no year known, the
+# week is held to 1-53. Checked in ``to_internal_value``, so a serializer's own
+# ``validate()`` needs no ``super()`` call; the mixin goes first among the
+# bases. A comment, not a docstring: the schema would take it as the
+# description of every serializer without a docstring of its own.
+class IsoWeekBodyMixin(serializers.Serializer):
+    iso_week_fields: ClassVar[dict[str, str]] = {"delivery_week": "year"}
+
+    def to_internal_value(self, data: Any) -> Any:
+        attrs = super().to_internal_value(data)
+        day = attrs.get("day_number")
+        if isinstance(day, int) and not 0 <= day <= 6:
+            raise ValidationError(
+                {"day_number": ["Must be a day index: 0 (Monday) to 6 (Sunday)."]}
+            )
+        for week_field, year_field in self.iso_week_fields.items():
+            week = attrs.get(week_field, getattr(self.instance, week_field, None))
+            year = attrs.get(
+                year_field,
+                attrs.get("year", getattr(self.instance, year_field, None)),
+            )
+            if not isinstance(week, int):
+                continue
+            known_year = isinstance(year, int) and 1 <= year <= 9999
+            last_week = weeks_in_iso_year(year) if known_year else 53
+            if not 1 <= week <= last_week:
+                message = (
+                    f"Must be an ISO week of {year}: 1 to {last_week}."
+                    if known_year
+                    else "Must be an ISO week: 1 to 53."
+                )
+                raise ValidationError({week_field: [message]})
+        return attrs
+
+
+def refuse_a_week_the_year_does_not_have(
     parsed: dict[str, Any], catalogue: dict[str, ParamSpec]
 ) -> None:
     """400 on week 53 of a 52-week year, once both halves are known.
+    ``parsed`` maps catalogue names to their parsed values.
 
     Nothing downstream catches this pair: ``isoweek.Week(2027, 53)`` silently
     normalizes to 2028-W01, so the endpoint would answer for a week the caller
@@ -364,6 +408,6 @@ def validate_query_params(
         out[name] = _parse_one(request, name, catalogue, required=True)
     for name in optional:
         out[name] = _parse_one(request, name, catalogue, required=False)
-    _refuse_a_week_the_year_does_not_have(out, catalogue)
+    refuse_a_week_the_year_does_not_have(out, catalogue)
     _refuse_an_inverted_date_range(out, catalogue)
     return out

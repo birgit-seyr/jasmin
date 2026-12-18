@@ -237,6 +237,21 @@ class TestProtectedMediaView:
         response = self._get(path, token=sign_media_path(path))
         assert response.status_code == 404
 
+    def test_debug_refuses_a_symlink_out_of_the_media_root(
+        self, tenant, tmp_path, settings
+    ):
+        media_root = tmp_path / "media"
+        (media_root / "test_tenants").mkdir(parents=True)
+        outside = tmp_path / "secret.pdf"
+        outside.write_bytes(b"%PDF-1.7 secret")
+        (media_root / "test_tenants" / "link.pdf").symlink_to(outside)
+        settings.DEBUG = True
+        settings.MEDIA_ROOT = media_root
+
+        path = "test_tenants/link.pdf"
+        response = self._get(path, token=sign_media_path(path))
+        assert response.status_code == 403
+
 
 _COMMENT = re.compile(r"#.*$", re.MULTILINE)
 _MAP_ENTRY = re.compile(r'^\s*(\S+)\s+("[^"]*"|\S+)\s*;\s*$', re.MULTILINE)

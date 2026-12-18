@@ -501,7 +501,12 @@ class TestRunPerOrderBulkSavepoint:
         result_ids = {r["order_id"] for r in results}
         assert str(good.id) in result_ids  # the good order committed
         assert str(bad.id) not in result_ids  # the bad order rolled back
-        assert any(e["order_id"] == str(bad.id) for e in errors)
+        (bad_error,) = [e for e in errors if e["order_id"] == str(bad.id)]
+        # The database's own text (constraint name, key value) stays on the
+        # server.
+        assert bad_error["code"] == "bulk.item_failed"
+        assert "duplicate" not in bad_error["error"]
+        assert "Key" not in bad_error["error"]
 
 
 # ---------------------------------------------------------------------------

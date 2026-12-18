@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime
 import importlib
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -39,6 +40,7 @@ from apps.commissioning.services.documentation_summary_service import (
     DocumentationSummaryService,
 )
 from apps.commissioning.services.order_content_service import OrderContentService
+from apps.commissioning.services.past_days import PastDays
 from apps.commissioning.services.planning_slots import PlanningSlot
 from apps.commissioning.services.share_content_service import ShareContentService
 from apps.commissioning.tests.factories import (
@@ -538,3 +540,12 @@ class TestAdditionalAmountsOfAPastDay:
         assert AdditionalTheoreticalHarvest.objects.get(
             share_article=article, for_share_content=True
         ).amount == Decimal("3")
+
+
+class TestAStoredWeekTheYearDoesNotHave:
+    def test_its_amount_is_left_out(self):
+        """Week 53 of 2027 names no day: the build skips it instead of failing."""
+        theoretical = SimpleNamespace(year=2027, delivery_week=53, day_number=2)
+        source = SimpleNamespace(source_key=("share_content", "x"))
+
+        assert PastDays([], {}).leave_out("harvests", source, theoretical)

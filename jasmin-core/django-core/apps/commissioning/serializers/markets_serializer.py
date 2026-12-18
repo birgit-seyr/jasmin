@@ -2,6 +2,8 @@ from typing import Any
 
 from rest_framework import serializers
 
+from apps.shared.query_params import IsoWeekBodyMixin
+
 from ..models import (
     MarketArticle,
     MarketPrice,
@@ -59,7 +61,9 @@ class MarketArticleSerializer(DeletableMixin, serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
-class MarketPriceSerializer(ReadOnlyOnUpdateMixin, serializers.ModelSerializer):
+class MarketPriceSerializer(
+    IsoWeekBodyMixin, ReadOnlyOnUpdateMixin, serializers.ModelSerializer
+):
     """A PLU's gross price in one week, with the PLU's own fields and its price
     the week before. ``is_changed`` is true when the price or the origin differs
     from that week's, or the PLU had no price then."""

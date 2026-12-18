@@ -2,13 +2,15 @@ from typing import Any
 
 from rest_framework import serializers
 
+from apps.shared.query_params import IsoWeekBodyMixin
+
 from ..models import Offer
 from ..services.offer_deletion import offer_deletion_blocker
 from ..services.offer_update import update_offer
 from .serializers_mixin import FINALIZATION_READONLY_FIELDS
 
 
-class OfferSerializer(serializers.ModelSerializer):
+class OfferSerializer(IsoWeekBodyMixin, serializers.ModelSerializer):
     share_article_name = serializers.CharField(read_only=True)
     forecast_exists = serializers.BooleanField(read_only=True)
     amount_ordered = serializers.DecimalField(

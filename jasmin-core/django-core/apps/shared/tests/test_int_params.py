@@ -11,7 +11,10 @@ year, so the pair is checked once both halves are parsed.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
+from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
@@ -19,6 +22,7 @@ from apps.shared.openapi_params import catalogue_parameter, param_schema
 from apps.shared.query_params import (
     ISO_WEEK_PARAM,
     YEAR_PARAM,
+    IsoWeekBodyMixin,
     ParamSpec,
     coerce_param,
     validate_query_params,
@@ -150,6 +154,70 @@ class TestIsoWeekPair:
     def test_an_absent_year_does_not_refuse_the_week(self):
         parsed = _validate("?delivery_week=53", optional=["year", "delivery_week"])
         assert parsed == {"year": None, "delivery_week": 53}
+
+
+class _DayBody(IsoWeekBodyMixin):
+    year = serializers.IntegerField(required=False)
+    delivery_week = serializers.IntegerField(required=False)
+    day_number = serializers.IntegerField(required=False)
+
+
+class TestIsoWeekBody:
+    def test_week_53_of_a_53_week_year_is_accepted(self):
+        body = _DayBody(data={"year": 2026, "delivery_week": 53, "day_number": 6})
+        assert body.is_valid(), body.errors
+
+    def test_week_53_of_a_52_week_year_is_refused(self):
+        body = _DayBody(data={"year": 2027, "delivery_week": 53})
+        assert not body.is_valid()
+        assert list(body.errors) == ["delivery_week"]
+
+    @pytest.mark.parametrize("week", [0, 54])
+    def test_a_week_no_year_has_is_refused_without_a_year(self, week):
+        body = _DayBody(data={"delivery_week": week})
+        assert not body.is_valid()
+        assert body.errors["delivery_week"] == ["Must be an ISO week: 1 to 53."]
+
+    def test_a_partial_update_judges_the_week_by_the_stored_year(self):
+        stored = SimpleNamespace(year=2027, delivery_week=10, day_number=0)
+        body = _DayBody(stored, data={"delivery_week": 53}, partial=True)
+        assert not body.is_valid()
+        assert list(body.errors) == ["delivery_week"]
+
+    @pytest.mark.parametrize("day", [-1, 7])
+    def test_a_day_index_outside_the_week_is_refused(self, day):
+        body = _DayBody(data={"year": 2026, "delivery_week": 10, "day_number": day})
+        assert not body.is_valid()
+        assert list(body.errors) == ["day_number"]
+
+
+class _CopyBody(IsoWeekBodyMixin):
+    iso_week_fields = {"from_week": "from_year", "to_week": "year"}
+
+    year = serializers.IntegerField()
+    from_year = serializers.IntegerField(required=False)
+    from_week = serializers.IntegerField()
+    to_week = serializers.IntegerField()
+
+
+class TestIsoWeekBodyWithNamedFields:
+    def test_each_week_is_judged_by_its_own_year(self):
+        body = _CopyBody(
+            data={"year": 2027, "from_year": 2026, "from_week": 53, "to_week": 1}
+        )
+        assert body.is_valid(), body.errors
+
+    def test_the_week_names_the_refused_field(self):
+        body = _CopyBody(
+            data={"year": 2027, "from_year": 2026, "from_week": 52, "to_week": 53}
+        )
+        assert not body.is_valid()
+        assert list(body.errors) == ["to_week"]
+
+    def test_a_year_field_left_out_falls_back_to_the_year(self):
+        body = _CopyBody(data={"year": 2027, "from_week": 53, "to_week": 1})
+        assert not body.is_valid()
+        assert list(body.errors) == ["from_week"]
 
 
 class TestSchemaBounds:

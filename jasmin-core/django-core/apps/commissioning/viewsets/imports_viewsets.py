@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from django.db.models import QuerySet
@@ -18,7 +19,7 @@ from rest_framework.response import Response
 from apps.authz.permissions import IsOffice, RolePermissionsMixin
 from core.serializers import ErrorResponseSerializer
 
-from ..errors import CommissioningError, ShareImportValidationFailed
+from ..errors import ShareImportApplyFailed, ShareImportValidationFailed
 from ..models import (
     ExternalCodeMapping,
     ExternalShareDemand,
@@ -33,6 +34,8 @@ from ..serializers.imports_serializer import (
 )
 from ..services.share_import_service import ShareImportService
 from ..utils.query_params import validate_query_params
+
+logger = logging.getLogger(__name__)
 
 
 def _validation_failed_error() -> ShareImportValidationFailed:
@@ -232,7 +235,7 @@ class ShareImportBatchViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSe
             # Validation-failed shape: the ``code``/``message`` pair the client
             # translates, the nested ``batch`` carrying the per-row report, and
             # ``detail`` for callers that already read it. The defensive
-            # ``CommissioningError`` path below maps to the canonical error
+            # ``ShareImportApplyFailed`` path below maps to the canonical error
             # envelope instead (rare).
             400: inline_serializer(
                 name="ShareImportApplyValidationFailedResponse",
@@ -266,12 +269,13 @@ class ShareImportBatchViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSe
         except ValueError as exc:
             # Defensive: any remaining low-level numeric/parsing failure from
             # the import pipeline. Domain failures (wrong status etc.) are
-            # raised as ``CommissioningError`` by the service directly; this
-            # re-raise keeps the stray ``ValueError`` on the same canonical
-            # envelope instead of a hand-built body.
-            raise CommissioningError(
-                str(exc), code="share_import.apply_failed"
-            ) from exc
+            # raised as ``CommissioningError`` by the service directly. The
+            # exception's text can carry internal detail, so it is logged and
+            # the client gets the generic message.
+            logger.error(
+                "Applying share import batch %s failed", batch.pk, exc_info=exc
+            )
+            raise ShareImportApplyFailed("The import could not be applied.") from exc
         batch.refresh_from_db()
         return Response(
             ShareImportBatchSerializer(batch, context={"request": request}).data

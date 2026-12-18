@@ -135,9 +135,20 @@ class TestParseBodyIntFields:
         values = parse_body_int_fields(request, ["year", "delivery_week"])
         assert values == [2000, 1]
 
-        request = _make_post_request({"year": 2100, "delivery_week": 53})
+        request = _make_post_request({"year": 2100, "delivery_week": 52})
         values = parse_body_int_fields(request, ["year", "delivery_week"])
-        assert values == [2100, 53]
+        assert values == [2100, 52]
+
+        request = _make_post_request({"year": 2026, "delivery_week": 53})
+        values = parse_body_int_fields(request, ["year", "delivery_week"])
+        assert values == [2026, 53]
+
+    def test_week_53_of_a_52_week_year_raises(self):
+        request = _make_post_request({"year": 2027, "delivery_week": 53})
+        with pytest.raises(InvalidQueryParam) as excinfo:
+            parse_body_int_fields(request, ["year", "delivery_week"])
+        assert excinfo.value.field == "delivery_week"
+        assert excinfo.value.details == {"delivery_week": "53", "year": "2027"}
 
 
 # ---------------------------------------------------------------------------

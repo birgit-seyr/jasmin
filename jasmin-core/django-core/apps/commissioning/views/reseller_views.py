@@ -60,6 +60,7 @@ from ..serializers.resellers_serializer import (
 from ..services import DeliveryNoteService, InvoiceService, OfferService
 from ..services.bulk_operations import bulk_with_savepoints
 from ..services.bulk_results import (
+    bulk_item_error,
     format_order_error,
     get_delivery_note_or_error,
 )
@@ -133,19 +134,21 @@ def _release_unused(reservations: Iterable[FinalizationReservation]) -> None:
         reservation.release_unused()
 
 
-def _finalize_for_summary(delivery_note: DeliveryNoteReseller, user: Any) -> str:
+def _finalize_for_summary(
+    delivery_note: DeliveryNoteReseller, user: Any
+) -> dict[str, str] | None:
     """Finalize ``delivery_note`` (quota reserved by the caller) in a
-    savepoint; return why it couldn't be, or "" — one note that can't be
-    finalized (an empty one) is left out of a summary invoice instead of
-    aborting it."""
+    savepoint; return the ``error`` (and ``code``) of why it couldn't be, or
+    ``None`` — one note that can't be finalized (an empty one) is left out of a
+    summary invoice instead of aborting it."""
     try:
         with transaction.atomic():
             finalized = DeliveryNoteService.finalize_delivery_note(
                 delivery_note=delivery_note, user=user, skip_quota=True
             )
     except (ValidationError, JasminError) as exc:
-        return str(exc)
-    return "" if finalized else "Failed to finalize delivery note"
+        return bulk_item_error(str(delivery_note.id), exc)
+    return None if finalized else {"error": "Failed to finalize delivery note"}
 
 
 def _run_per_order_bulk(
@@ -167,13 +170,10 @@ def _run_per_order_bulk(
     errors: list[dict[str, Any]] = []
 
     def record_error(order: Order, exc: Exception) -> None:
-        if isinstance(exc, (ValidationError, JasminError)):
-            # Expected per-order outcomes in a bulk run — they belong in the
-            # 207 errors list, not as a request-aborting 400 / 409.
-            errors.append(format_order_error(order, str(exc)))
-        else:
-            # DatabaseError covers IntegrityError / DataError / etc.
-            errors.append(format_order_error(order, f"Unexpected error: {exc}"))
+        item_error = bulk_item_error(str(order.id), exc)
+        errors.append(
+            format_order_error(order, item_error["error"], item_error["code"])
+        )
 
     bulk_with_savepoints(
         orders,
@@ -1022,7 +1022,7 @@ class BulkCreateSummaryInvoiceFromOrdersView(APIViewRolePermissionsMixin, APIVie
                     {
                         "order_id": str(order.id),
                         "order_number": order.full_number,
-                        "error": finalize_error,
+                        **finalize_error,
                     }
                 )
                 continue

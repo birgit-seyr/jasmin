@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 import time_machine
+from django.db import DatabaseError
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -232,6 +234,22 @@ class TestCurrentStockComparisonPatch:
         url = reverse("current_stock_comparison_detail", args=["bad_id"])
         resp = api_client.patch(url, {"amount": 1}, format="json")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.parametrize(
+        ("year", "week", "day_number"), [(2027, 53, 1), (2026, 0, 1), (2026, 15, 7)]
+    )
+    def test_a_composite_id_naming_no_calendar_day_returns_400(
+        self, api_client, tenant, year, week, day_number
+    ):
+        cid = _make_composite_id(
+            ShareArticleFactory(), "KG", "M", StorageFactory(), year, week, day_number
+        )
+        url = reverse("current_stock_comparison_detail", args=[cid])
+
+        resp = api_client.patch(url, {"amount": 1}, format="json")
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "stock.invalid_composite_id"
 
     def test_negative_amount_returns_400(self, api_client, tenant):
         article = ShareArticleFactory()
@@ -505,6 +523,7 @@ class TestBulkFinalizeCurrentStock:
         assert resp.data["updated"] == 0
         assert resp.data["created"] == 0
         assert "already finalized" in resp.data["errors"][0]["error"]
+        assert resp.data["errors"][0]["code"] == "stock.inventory_already_finalized"
         inventory = _inventory_for(article, storage)
         assert inventory.counted_amount == Decimal("50.000")
         assert inventory.amount == Decimal("0.000")
@@ -607,8 +626,32 @@ class TestBulkSetAsExpectedCurrentStock:
         assert resp.data["created"] == 0
         assert resp.data["errors"][0]["id"] == cid
         assert "already counted" in resp.data["errors"][0]["error"]
+        assert resp.data["errors"][0]["code"] == "stock.inventory_already_counted"
         assert _inventory_for(article, storage).counted_amount == Decimal("70.000")
         assert _balance(article, storage) == Decimal("70")
+
+    def test_a_database_error_reaches_the_client_only_as_a_code(
+        self, api_client, tenant
+    ):
+        article = ShareArticleFactory()
+        storage = StorageFactory()
+        _seed_theoretical_stock(article, storage, 50)
+        cid = _make_composite_id(article, "KG", "M", storage)
+
+        with patch(
+            "apps.commissioning.views.stock_bulk_views.get_or_create_inventory",
+            side_effect=DatabaseError('constraint "secret_constraint" violated'),
+        ):
+            resp = api_client.post(URL_BULK_EXPECTED, {"ids": [cid]}, format="json")
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS
+        assert resp.data["errors"] == [
+            {
+                "id": cid,
+                "error": "This item could not be processed.",
+                "code": "bulk.item_failed",
+            }
+        ]
 
     def test_uncounted_existing_entry_is_set_to_theoretical(self, api_client, tenant):
         # A metadata-only row (a flag PATCH: counted_amount NULL, zero delta) is

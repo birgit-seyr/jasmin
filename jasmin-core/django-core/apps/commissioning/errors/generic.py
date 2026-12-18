@@ -6,6 +6,7 @@ from __future__ import annotations
 from core.errors import (
     BadRequestError,
     ConflictError,
+    InternalError,
 )
 
 # --------------------------------------------------------------------------- #
@@ -61,6 +62,17 @@ class BulkIdsTooMany(BadRequestError):
     office work. ``details`` carries the ``limit`` and the ``received`` count."""
 
     code = "bulk.ids_too_many"
+
+
+class BulkItemFailed(InternalError):
+    """One item of a bulk request failed on something other than a refusal
+    written for the user — a database error, a ``ValueError``.
+
+    Never raised: its code and message stand in a 207 ``errors`` row for the
+    exception, whose own text can carry SQL, constraint names or internal
+    detail. The exception is logged on the server with the item's id."""
+
+    code = "bulk.item_failed"
 
 
 class BulkFinalizeIdsInvalid(BulkIdsInvalid):

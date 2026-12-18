@@ -1490,5 +1490,6 @@ class TestRowErrorCodes:
 
         row_error = result.errors[0]
         assert row_error["code"] == "data_import.row_failed"
-        assert row_error["error"] == "DatabaseError: simulated link failure"
-        assert row_error["details"] == {"message": "simulated link failure"}
+        # The database's own text stays on the server.
+        assert row_error["error"] == "The row could not be saved."
+        assert row_error["details"] == {"message": "unexpected error"}

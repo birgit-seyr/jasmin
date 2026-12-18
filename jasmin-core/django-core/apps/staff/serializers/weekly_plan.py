@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.shared.query_params import IsoWeekBodyMixin
+
 # --------------------------------------------------------------------------- #
 # Request payloads
 # --------------------------------------------------------------------------- #
@@ -14,16 +16,20 @@ class WeeklyPlanAssignmentSerializer(serializers.Serializer):
     employee_id = serializers.CharField()
 
 
-class WeeklyPlanReplaceSerializer(serializers.Serializer):
+class WeeklyPlanReplaceSerializer(IsoWeekBodyMixin):
     """Whole-week replace-all: the full grid state for one ``(year, week)``."""
+
+    iso_week_fields = {"week": "year"}
 
     year = serializers.IntegerField(min_value=2000, max_value=2100)
     week = serializers.IntegerField(min_value=1, max_value=53)
     assignments = WeeklyPlanAssignmentSerializer(many=True)
 
 
-class WeeklyPlanCopySerializer(serializers.Serializer):
+class WeeklyPlanCopySerializer(IsoWeekBodyMixin):
     """Copy the plan of ``from_week`` into an empty ``to_week`` of ``year``."""
+
+    iso_week_fields = {"from_week": "from_year", "to_week": "year"}
 
     year = serializers.IntegerField(min_value=2000, max_value=2100)
     from_year = serializers.IntegerField(

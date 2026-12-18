@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.shared.query_params import IsoWeekBodyMixin
+
 from ..models import (
     TheoreticalCleanAmount,
     TheoreticalHarvest,
@@ -14,7 +16,9 @@ from .serializers_mixin import AUDIT_READONLY_FIELDS, NameFieldMixin
 PROVENANCE_READONLY_FIELDS = ("share_content", "order_content")
 
 
-class TheoreticalHarvestSerializer(NameFieldMixin, serializers.ModelSerializer):
+class TheoreticalHarvestSerializer(
+    IsoWeekBodyMixin, NameFieldMixin, serializers.ModelSerializer
+):
     NAME_FIELDS = ["share_article_name"]
 
     class Meta:
@@ -31,7 +35,9 @@ class TheoreticalHarvestSerializer(NameFieldMixin, serializers.ModelSerializer):
         )
 
 
-class TheoreticalCleanAmountSerializer(NameFieldMixin, serializers.ModelSerializer):
+class TheoreticalCleanAmountSerializer(
+    IsoWeekBodyMixin, NameFieldMixin, serializers.ModelSerializer
+):
     NAME_FIELDS = ["share_article_name"]
 
     class Meta:
@@ -41,7 +47,9 @@ class TheoreticalCleanAmountSerializer(NameFieldMixin, serializers.ModelSerializ
         read_only_fields = (*AUDIT_READONLY_FIELDS, *PROVENANCE_READONLY_FIELDS)
 
 
-class TheoreticalPurchaseSerializer(NameFieldMixin, serializers.ModelSerializer):
+class TheoreticalPurchaseSerializer(
+    IsoWeekBodyMixin, NameFieldMixin, serializers.ModelSerializer
+):
     NAME_FIELDS = ["share_article_name"]
 
     class Meta:
@@ -51,7 +59,9 @@ class TheoreticalPurchaseSerializer(NameFieldMixin, serializers.ModelSerializer)
         read_only_fields = (*AUDIT_READONLY_FIELDS, *PROVENANCE_READONLY_FIELDS)
 
 
-class TheoreticalWashAmountSerializer(NameFieldMixin, serializers.ModelSerializer):
+class TheoreticalWashAmountSerializer(
+    IsoWeekBodyMixin, NameFieldMixin, serializers.ModelSerializer
+):
     NAME_FIELDS = ["share_article_name"]
 
     class Meta:
