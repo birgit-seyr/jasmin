@@ -5,6 +5,7 @@ import {
   signInButton,
   test,
 } from "../support/auth";
+import { expectNoAccessibilityViolations } from "../support/axe";
 import { t } from "../support/i18n";
 
 // Starts logged out and logs in itself: the flow under test is the login, and
@@ -34,4 +35,5 @@ test("office stays logged in across a hard reload and is logged out after logout
   await page.reload();
   await expect(signInButton(page)).toBeVisible();
   await expect(accountMenu(page)).toBeHidden();
+  await expectNoAccessibilityViolations(page, "the login page");
 });

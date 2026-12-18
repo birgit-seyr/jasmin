@@ -5,6 +5,7 @@ import {
   gotoCapturingAccessToken,
   test,
 } from "../support/auth";
+import { expectNoAccessibilityViolations } from "../support/axe";
 import { t } from "../support/i18n";
 
 const MEMBER_PAGE = /\/members\/members\/(\w+)$/;
@@ -28,13 +29,17 @@ test("a member edits their own contact details, sees their payment plan, and nob
     .filter({ hasText: t("members.next_payment") });
   await expect(nextCharge).toContainText(SHARE_TYPE);
   await expect(nextCharge).toContainText(t("abos.charge_status.PLANNED"));
+  await expectNoAccessibilityViolations(page, "the member page");
 
   // Contact details, through the account menu.
   const street = `Run${Date.now()} Street 1`;
   await accountMenu(page).click();
   await page.getByRole("menuitem", { name: t("profile.tab_my_data") }).click();
   const profile = page.getByRole("dialog", { name: t("profile.title") });
-  await profile.getByRole("textbox", { name: t("profile.address"), exact: true }).fill(street);
+  const address = profile.getByRole("textbox", { name: t("profile.address"), exact: true });
+  await expect(address).toBeVisible();
+  await expectNoAccessibilityViolations(page, "the profile dialog");
+  await address.fill(street);
   await profile.getByRole("textbox", { name: t("profile.zip_code") }).fill("12345");
   await profile.getByRole("textbox", { name: t("profile.city") }).fill("Kiwi Town");
   const saved = page.waitForResponse(
@@ -82,4 +87,31 @@ test("a member edits their own contact details, sees their payment plan, and nob
   await page.goto(`/members/members/${otherId}`);
   await expect(page.getByText(t("members.member_not_found"))).toBeVisible();
   await expect(page.getByText(OTHER_MEMBER_EMAIL)).toHaveCount(0);
+  await expectNoAccessibilityViolations(page, "the member-not-found page");
+});
+
+test.describe("in the dark theme", () => {
+  // The member persona keeps the default theme, which follows the device.
+  test.use({ colorScheme: "dark" });
+
+  test("the member page and the profile dialog pass axe", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(MEMBER_PAGE);
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+
+    await page.getByRole("button", { name: t("members.payment_plan_show") }).click();
+    await expect(
+      page.getByRole("listitem").filter({ hasText: t("members.next_payment") }),
+    ).toContainText(SHARE_TYPE);
+    await expectNoAccessibilityViolations(page, "the member page, dark");
+
+    await accountMenu(page).click();
+    await page.getByRole("menuitem", { name: t("profile.tab_my_data") }).click();
+    await expect(
+      page
+        .getByRole("dialog", { name: t("profile.title") })
+        .getByRole("textbox", { name: t("profile.address"), exact: true }),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page, "the profile dialog, dark");
+  });
 });

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { confirmStepUp, expect, test } from "../support/auth";
+import { expectNoAccessibilityViolations } from "../support/axe";
 import { formatTenantDate, isoWeek, nextMonday } from "../support/dates";
 import { t } from "../support/i18n";
 
@@ -69,15 +70,20 @@ test("office creates a member with a subscription from next week, and the share 
   const memberRow = page.getByRole("row").filter({ hasText: lastName });
   await memberRow.getByRole("link", { name: t("members.view_details") }).click();
   await expect(page.getByRole("heading", { name: `E2E ${lastName}` })).toBeVisible();
+  await expectNoAccessibilityViolations(page, "the member page, as the office sees it");
 
   // The subscription, from next Monday.
   await page.getByRole("button", { name: t("members.create_subscription") }).click();
-  await page
+  const variationCard = page
     .getByRole("dialog", { name: t("members.additional_subscription") })
-    .getByRole("button", { name: VARIATION_CARD })
-    .click();
+    .getByRole("button", { name: VARIATION_CARD });
+  await expect(variationCard).toBeVisible();
+  await expectNoAccessibilityViolations(page, "the share type picker");
+  await variationCard.click();
   const form = page.getByRole("dialog", { name: /E2E vegetables/ });
   const validFrom = form.getByRole("textbox", { name: t("abos.valid_from") });
+  await expect(validFrom).toBeVisible();
+  await expectNoAccessibilityViolations(page, "the subscription form");
   await validFrom.fill(formatTenantDate(startMonday));
   await validFrom.press("Enter");
   // AntD's role="option" elements are a hidden accessibility copy; the visible

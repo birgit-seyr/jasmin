@@ -8,8 +8,8 @@ generated client against the live API. It stays a handful of user journeys,
 not a second copy of the unit tests: anything Vitest + MSW or pytest can check
 belongs there.
 
-Playwright **1.64.0** (pinned in `package.json`), Chromium only (Playwright's
-bundled build, chromium-headless-shell 156).
+Playwright **1.66.0** (pinned in `package.json`), Chromium only (Playwright's
+bundled build, chromium-headless-shell 160).
 
 ## Running it
 
@@ -139,6 +139,12 @@ Step-up asks for the password only (the personas have no TOTP device);
 - **A flaky test is fixed or removed within the week**, not retried into green.
   CI retries once and reports a retry that passed as flaky.
 - `workers: 1`: every test shares the `e2e` tenant's schema.
+- **Every page a flow reaches gets an axe check**:
+  `expectNoAccessibilityViolations(page, "name")` from `support/axe.ts`, once
+  the page has settled. It fails on any critical or serious violation except
+  those listed in that file, each narrowed to its rule and element, and the
+  colour pairs its low-contrast list names. The lists only shrink: fix a listed
+  violation, then delete its entry in the same change.
 
 ## CI
 

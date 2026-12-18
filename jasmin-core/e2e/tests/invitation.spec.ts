@@ -1,4 +1,5 @@
 import { expect, logInWithPassword, test } from "../support/auth";
+import { expectNoAccessibilityViolations } from "../support/axe";
 import { BASE_URL } from "../support/env";
 import { t } from "../support/i18n";
 import { clearMailbox, linksIn, waitForMail } from "../support/mailhog";
@@ -75,9 +76,12 @@ test("an invited member sets a password through the mailed link and logs in", as
   try {
     const invitee = await inviteeContext.newPage();
     await invitee.goto(link ?? "");
-    await invitee
-      .getByLabel(t("auth.set_password.choose_password"), { exact: true })
-      .fill(password);
+    const choosePassword = invitee.getByLabel(t("auth.set_password.choose_password"), {
+      exact: true,
+    });
+    await expect(choosePassword).toBeVisible();
+    await expectNoAccessibilityViolations(invitee, "the set-password page");
+    await choosePassword.fill(password);
     await invitee
       .getByLabel(t("auth.set_password.confirm_password"), { exact: true })
       .fill(password);
