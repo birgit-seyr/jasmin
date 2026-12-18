@@ -177,7 +177,7 @@ export const useAutoSavedSettings = ({
 
   // Reset settings
   const handleReset = useCallback(() => {
-    loadSettings();
+    void loadSettings();
   }, [loadSettings]);
 
   // Get setting value
@@ -197,7 +197,7 @@ export const useAutoSavedSettings = ({
 
   // Load settings on mount and when tenant changes
   useEffect(() => {
-    loadSettings();
+    void loadSettings();
   }, [loadSettings]);
 
   return {

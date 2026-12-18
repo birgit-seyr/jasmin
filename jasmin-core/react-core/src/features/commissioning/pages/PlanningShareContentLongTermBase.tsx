@@ -363,7 +363,7 @@ export default function PlanningShareContentLongTermBase({
   );
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey:
         getCommissioningDefaultShareContentsBulkListListQueryKey(listParams),
     });
@@ -376,7 +376,7 @@ export default function PlanningShareContentLongTermBase({
   // The article column reads its own list, filtered by share option, so every
   // share-article list is refreshed for a new article to be offered there.
   const invalidateShareArticles = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningShareArticlesListQueryKey(),
     });
   }, [queryClient]);

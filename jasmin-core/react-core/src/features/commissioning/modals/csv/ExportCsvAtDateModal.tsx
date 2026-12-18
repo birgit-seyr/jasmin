@@ -95,7 +95,7 @@ export default function ExportCsvAtDateModal({
     );
     // The rows are those of the date last loaded, which the picker may have
     // moved away from since.
-    downloadCsvBlob(
+    void downloadCsvBlob(
       buildCsvString(headers, csvRows, dialect),
       `${filenamePrefix}_${loadedDate}`,
     );

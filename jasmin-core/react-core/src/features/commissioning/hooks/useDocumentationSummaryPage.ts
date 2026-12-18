@@ -129,7 +129,7 @@ export function useDocumentationSummaryPage({
   );
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey:
         getCommissioningDocumentationSummarySummaryRetrieveQueryKey(listParams),
     });

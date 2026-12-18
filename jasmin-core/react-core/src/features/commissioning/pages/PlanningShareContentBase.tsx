@@ -747,7 +747,7 @@ export default function PlanningShareContentBase({
   }
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningHarvestSharePlanningListQueryKey(listParams),
     });
   }, [queryClient, listParams]);
@@ -939,7 +939,7 @@ export default function PlanningShareContentBase({
 
   const handleSaveSuccess = useCallback(
     (savedRecord: TableRecord, action: "create" | "update") => {
-      refetchGranularity();
+      void refetchGranularity();
       // Refetch policy for the planning grid: NEVER invalidate on
       // CREATE or UPDATE. ``EditableTable`` already shows the new /
       // edited row in local state where the planner put it; refetching
@@ -1010,7 +1010,7 @@ export default function PlanningShareContentBase({
 
   const handleDeleteSuccess = useCallback(
     (_deletedKey: Key) => {
-      refetchGranularity();
+      void refetchGranularity();
       // Deletes change the visible row count — refetch so the table
       // mirrors the server state.
       invalidateData();

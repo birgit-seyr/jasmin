@@ -148,7 +148,8 @@ Step-up asks for the password only (the personas have no TOTP device);
 
 ## CI
 
-`.github/workflows/e2e.yml` runs the suite nightly and on `workflow_dispatch`
+`.github/workflows/e2e.yml` runs the suite on every push to main (a newer push
+cancels the running one), nightly and on `workflow_dispatch`
 against a fresh dev stack (gateway, frontend, backend, Postgres, Redis,
 MailHog), and uploads the HTML report and traces when it fails. Huey stays
 down: no flow waits on it (the invitation mail goes out in the request).

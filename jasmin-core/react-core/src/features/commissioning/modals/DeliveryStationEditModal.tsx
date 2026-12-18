@@ -55,7 +55,7 @@ export default function DeliveryStationEditModal({
   );
 
   const close = () => {
-    if (changed.current) queryClient.invalidateQueries();
+    if (changed.current) void queryClient.invalidateQueries();
     onClose();
   };
   const closeDialog = () => setOpenDialog(null);
@@ -64,7 +64,7 @@ export default function DeliveryStationEditModal({
   const savedDialog = () => {
     changed.current = true;
     setOpenDialog(null);
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningDeliveryStationsRetrieveQueryKey(deliveryStationId),
     });
   };

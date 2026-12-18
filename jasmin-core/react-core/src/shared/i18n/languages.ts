@@ -3,10 +3,11 @@
  * will store.
  *
  * The real list lives in ``apps/shared/languages.py`` (``LanguageChoices``)
- * and reaches the client as the generated ``UserLanguageEnum`` /
- * ``TenantLanguageEnum``. This module adds what a schema enum cannot carry —
- * a display label and the language's own name — so every picker,
- * type guard and payload builder reads one list instead of repeating its own.
+ * and reaches the client as the generated ``UserLanguageEnum``, which both the
+ * user's and the tenant's language fields use. This module adds what a schema
+ * enum cannot carry — a display label and the language's own name — so every
+ * picker, type guard and payload builder reads one list instead of repeating
+ * its own.
  *
  * This is narrower than "languages the UI can render": i18next also ships
  * ``fr`` and ``it`` bundles and will display them if detection selects one.

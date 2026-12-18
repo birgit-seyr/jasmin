@@ -148,5 +148,12 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -fsS http://localhost:8000/health/ || exit 1
 
+# The release deploy.sh builds (<UTC time>-<git hash>), which every error report
+# carries. Baked into the image, so the image a rollback switches back to
+# reports its own release. Empty outside a deploy. Last, as it changes with
+# every build.
+ARG JASMIN_RELEASE=""
+ENV JASMIN_RELEASE=${JASMIN_RELEASE}
+
 ENTRYPOINT ["/app/docker_entrypoint.sh"]
 CMD ["gunicorn"]

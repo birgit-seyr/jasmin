@@ -162,7 +162,7 @@ export default function DeliveryNotes() {
         t,
       );
 
-      refetchOrders();
+      void refetchOrders();
     },
     [t, tenant, getSetting, logoUrl, bioLogoUrl, refetchOrders],
   );
@@ -211,7 +211,7 @@ export default function DeliveryNotes() {
   const handleCloseModal = useCallback(() => {
     setModalVisible(false);
     setSelectedDeliveryNoteId(null);
-    refetchOrders();
+    void refetchOrders();
   }, [refetchOrders]);
 
   const apiFunctions = useMemo<ApiFunctions>(

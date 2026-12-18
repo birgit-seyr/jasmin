@@ -15,9 +15,10 @@
     "lint:pins": "node scripts/check-hygiene-pins.mjs",
     "knip": "knip --no-progress",
     "preview": "vite preview",
-    "test": "pkill -f 'node \\(vitest' || true; vitest --config vitest.config.ts",
-    "test:run": "pkill -f 'node \\(vitest' || true; vitest run --config vitest.config.ts",
-    "test:ui": "pkill -f 'node \\(vitest' || true; vitest --ui --config vitest.config.ts",
+    "test": "pkill -f 'vitest/dist/workers/[f]orks' || true; vitest --config vitest.config.ts",
+    "test:run": "pkill -f 'vitest/dist/workers/[f]orks' || true; vitest run --config vitest.config.ts",
+    "test:ui": "pkill -f 'vitest/dist/workers/[f]orks' || true; vitest --ui --config vitest.config.ts",
+    "test:coverage": "pkill -f 'vitest/dist/workers/[f]orks' || true; vitest run --coverage --config vitest.config.ts",
     "test:mutation": "stryker run",
     "type-check": "tsc --noEmit",
     "size": "node scripts/check-bundle-size.mjs"
@@ -59,14 +60,15 @@
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@tanstack/react-query-devtools": "^5.108.7",
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/leaflet": "^1.9.23",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.5.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.5",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -80,9 +82,15 @@
     "terser": "^5.51.4",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.75.0",
-    "vite": "^6.4.6",
-    "vitest": "^3.2.7",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
     "vitest-axe": "^0.1.0"
+  },
+  "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.8",
+      "qs": "^6.16.1"
+    }
   },
   "engines": {
     "node": ">=24.0.0",

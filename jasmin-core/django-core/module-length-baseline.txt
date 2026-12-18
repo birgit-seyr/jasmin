@@ -14,8 +14,8 @@ apps/commissioning/serializers/shares_serializer.py: 1094
 apps/commissioning/services/offer_service.py: 1051
 apps/commissioning/views/reseller_views.py: 1262
 apps/commissioning/viewsets/members_viewsets.py: 1502
-apps/commissioning/viewsets/resellers_viewsets.py: 1510
-apps/commissioning/viewsets/shares_viewsets.py: 2263
+apps/commissioning/viewsets/resellers_viewsets.py: 1515
+apps/commissioning/viewsets/shares_viewsets.py: 2269
 apps/payments/services.py: 1244
 apps/shared/super_admin/viewsets.py: 1160
-config/settings.py: 1278
+config/settings.py: 1277

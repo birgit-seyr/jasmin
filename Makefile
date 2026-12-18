@@ -113,9 +113,12 @@ huey:
 # (jasmin-postgres, published on host :5433). Uses the resolved venv interpreter
 # so it works regardless of pyenv/poetry shell state. Pass extra args via
 # PYTEST_ARGS, e.g.  make test-local PYTEST_ARGS="-k billing -x".
+# Two runs at once share the test database ``test_<TEST_DB>`` and break each
+# other; give the second its own, e.g.  make test-local TEST_DB=jasmin_second.
+TEST_DB ?= jasmin
 test-local:
 	cd $(DJANGO_DIR) && POSTGRES_HOST=localhost POSTGRES_PORT=5433 \
-		POSTGRES_DB=jasmin POSTGRES_USER=jasmin POSTGRES_PASSWORD=DontForgetMeAgain \
+		POSTGRES_DB=$(TEST_DB) POSTGRES_USER=jasmin POSTGRES_PASSWORD=DontForgetMeAgain \
 		$(PYTHON) -m pytest $(PYTEST_ARGS)
 
 # The backend tests that read react-core files — every test module naming it:
@@ -294,8 +297,9 @@ test-frontend:
 	$(COMPOSE_DEV) exec -e NODE_ENV=test frontend npm run test:run
 
 # Mutation testing of the money, ISO-week and tier-price helpers
-# (stryker.config.js), run by hand each quarter; not part of `check` or CI.
-# The report lands in react-core/reports/mutation/.
+# (stryker.config.js); not part of `check`. .github/workflows/mutation.yml runs
+# both halves each quarter and opens an issue with the result. The report lands
+# in react-core/reports/mutation/.
 .PHONY: mutation-frontend
 mutation-frontend:
 	$(COMPOSE_DEV) exec -e NODE_ENV=test frontend npm run test:mutation

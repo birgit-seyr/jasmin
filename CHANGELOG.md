@@ -18,6 +18,12 @@ refactors, tests and tooling stay in the commit log.
   with names looked up in `pg_catalog` only; a new data volume gets it by
   itself. The header of `postgres/pg_stat_statements.sh` has the query that
   lists the 20 slowest queries.
+- Error reports in GlitchTip name the release they come from
+  (`<UTC time>-<git hash>`, as `./scripts/rollback.sh` lists them), so you can
+  see which deploy brought an error and whether a rollback cleared it. Nothing
+  to do: `deploy.sh` builds the name into the backend image. Images built
+  before this release report none. The backend and huey containers now restart
+  on every deploy, also when the backend didn't change.
 
 ### Behaviour changes
 
@@ -54,6 +60,10 @@ refactors, tests and tooling stay in the commit log.
   links and formatting stay as written.
 - Variables in a customised email template are saved as placeholders, so the
   email shows the member's value instead of the variable's label.
+- Reseller invoices show no payment QR code while the farm's IBAN or name is
+  missing or the total is zero or negative (a cancellation), instead of a code
+  no banking app can pay from.
+  When the QR code can't be made, the invoice PDF still opens, without it.
 
 ## v2026.12.17
 

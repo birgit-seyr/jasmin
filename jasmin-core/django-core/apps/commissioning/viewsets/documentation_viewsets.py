@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import F, QuerySet, prefetch_related_objects
 from django.http import HttpResponse
 from drf_spectacular.utils import (
+    OpenApiParameter,
     OpenApiResponse,
     OpenApiTypes,
     extend_schema,
@@ -853,6 +854,9 @@ class DocumentationSummaryViewSet(RolePermissionsMixin, viewsets.ViewSet):
 
     @extend_schema(
         description="Update an existing additional theoretical amount for any documentation model.",
+        parameters=[
+            OpenApiParameter(name="id", location=OpenApiParameter.PATH, type=str)
+        ],
         request=_ADDITIONAL_THEORETICAL_REQUEST,
         responses={200: _SUMMARY_ROW_RESPONSE},
     )

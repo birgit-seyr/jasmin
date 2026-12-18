@@ -375,7 +375,7 @@ export function useOrdersData() {
   // only bumps the dots query; which lists a save reads again is up to
   // ``handleSaveSuccess``.
   const invalidateDaysWithOrders = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningDaysWithOrdersRetrieveQueryKey(listParams),
     });
   }, [queryClient, listParams]);
@@ -410,10 +410,10 @@ export function useOrdersData() {
         // Always refetch so the OrderInfoPanel (totals, finalized flags,
         // order number) stays in sync, and the crate list, which loses the
         // line's deposit crates with it.
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getCommissioningOrderContentsListQueryKey(listParams),
         });
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getCommissioningCrateContentsListQueryKey(listParams),
         });
         if (res?.order_deleted) {
@@ -424,7 +424,7 @@ export function useOrdersData() {
           setDataCrates([]);
           lastServerNote.current = "";
           setOrderNote("");
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getCommissioningDaysWithOrdersRetrieveQueryKey(listParams),
           });
         }
@@ -535,14 +535,14 @@ export function useOrdersData() {
   }
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningOrderContentsListQueryKey(listParams),
     });
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningDaysWithOrdersRetrieveQueryKey(listParams),
     });
     if (hasOrder) {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: getCommissioningCrateContentsListQueryKey(listParams),
       });
     }
@@ -841,7 +841,7 @@ export function useOrdersData() {
     const queryKey = hasOrder
       ? getCommissioningCrateContentsListQueryKey(listParams)
       : getCommissioningOrderContentsListQueryKey(listParams);
-    queryClient.invalidateQueries({ queryKey });
+    void queryClient.invalidateQueries({ queryKey });
   }, [queryClient, listParams, hasOrder]);
 
   // The latest un-persisted note edit, tagged with the order it belongs to.
@@ -866,7 +866,7 @@ export function useOrdersData() {
     const orderId = String(orderState.orderId);
     pendingNote.current = { orderId, note: orderNote };
 
-    const timer = setTimeout(async () => {
+    const saveNote = async () => {
       const noteToSave = orderNote;
       pendingNote.current = null;
       try {
@@ -879,7 +879,8 @@ export function useOrdersData() {
         // Re-arm so the edit is retried on the next flush instead of lost.
         pendingNote.current = { orderId, note: noteToSave };
       }
-    }, 800);
+    };
+    const timer = setTimeout(() => void saveNote(), 800);
 
     return () => clearTimeout(timer);
   }, [orderNote, orderState.orderId, t]);

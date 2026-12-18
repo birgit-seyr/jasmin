@@ -50,7 +50,9 @@ const RegisterPage = () => {
       void _ignored;
       await authRegisterCreate(payload as PublicRegisterRequest);
       setSuccess(true);
-      setTimeout(() => navigate("/login"), 2500);
+      setTimeout(() => {
+        void navigate("/login");
+      }, 2500);
     } catch (err: unknown) {
       setError(getErrorMessage(err, t("auth.apply.error")));
     } finally {

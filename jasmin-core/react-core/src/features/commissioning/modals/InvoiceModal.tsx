@@ -110,7 +110,7 @@ export default function InvoiceModal({
   );
 
   const invalidateInvoice = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningInvoicesRetrieveQueryKey(invoiceId!),
     });
   }, [queryClient, invoiceId]);

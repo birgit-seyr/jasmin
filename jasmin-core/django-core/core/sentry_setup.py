@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
@@ -57,4 +58,7 @@ def init_sentry(dsn: str, *, debug: bool) -> None:
         before_send=before_send,
         before_send_transaction=before_send_transaction,
         environment="development" if debug else "production",
+        # The release deploy.sh baked into the image (<UTC time>-<git hash>),
+        # which groups the errors by deploy. Unset outside a deploy.
+        release=os.environ.get("JASMIN_RELEASE", "").strip() or None,
     )

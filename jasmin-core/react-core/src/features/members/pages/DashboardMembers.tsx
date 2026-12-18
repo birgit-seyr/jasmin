@@ -3,12 +3,8 @@ import dayjs from "dayjs";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCommissioningMemberGrowthStatisticsList } from "@shared/api/generated/commissioning/commissioning";
-import {
-  ExplainerText,
-  StatsAreaChart,
-  type StatsAreaSeries,
-  PageHeader,
-} from "@shared/ui";
+import { ExplainerText, PageHeader } from "@shared/ui";
+import StatsAreaChart, { type StatsAreaSeries } from "@shared/ui/StatsAreaChart";
 import { buildMonthAxis } from "@shared/utils";
 import {
   useDateFormat,

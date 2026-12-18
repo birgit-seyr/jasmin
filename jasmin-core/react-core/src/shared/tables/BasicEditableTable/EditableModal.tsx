@@ -142,7 +142,7 @@ const EditableModal = <T extends TableRecord = TableRecord>({
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSave();
+      void handleSave();
     }
   };
 

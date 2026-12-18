@@ -247,7 +247,7 @@ export function useHarvestingListData({
   }, [rawData]);
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey:
         getCommissioningDocumentationSummarySummaryRetrieveQueryKey(listParams),
     });

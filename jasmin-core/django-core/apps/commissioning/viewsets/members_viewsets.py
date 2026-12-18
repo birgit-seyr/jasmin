@@ -1118,7 +1118,7 @@ class SubscriptionViewSet(
                     member=subscription.member,
                     document=contract,
                     ip_address=client_ip(request) or None,
-                    user_agent=request.META.get("HTTP_USER_AGENT", ""),
+                    user_agent=request.headers.get("user-agent", ""),
                 )
 
         created_subscription = self.refetch_for_response(subscription)

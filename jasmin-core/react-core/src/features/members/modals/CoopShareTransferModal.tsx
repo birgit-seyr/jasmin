@@ -120,10 +120,10 @@ export default function CoopShareTransferModal({
         meta: { silent: true },
         onSuccess: (result) => {
           // Both members' coop share lists and the members list totals change.
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getCommissioningCoopSharesListQueryKey(),
           });
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getCommissioningMembersListQueryKey(),
           });
           notify.success(

@@ -18,7 +18,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ShareWeightsByWeek, ShareWeightsSummary } from "@shared/api/generated/models";
-import type { StatsBarSeries } from "@shared/ui";
+import type { StatsBarSeries } from "@shared/ui/StatsBarChart";
 import { colorRamp } from "@shared/utils/colorRamp";
 import { VARIATION_PALETTE } from "@shared/utils/variationPalette";
 import { flushMicrotasks, profileRenders } from "@/test/profileRenders";

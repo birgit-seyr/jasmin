@@ -131,7 +131,9 @@ export default function UserMenu() {
           key: "logout",
           icon: <LogoutIcon />,
           label: t("common.logout"),
-          onClick: logout,
+          onClick: () => {
+            void logout();
+          },
           danger: true,
         },
       ]

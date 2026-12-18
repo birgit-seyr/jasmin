@@ -1,13 +1,21 @@
 name: E2E
 
-# Nightly and on demand only, in a workflow of its own so the schedule never
-# re-runs the CI jobs in ci.yml. Moves to pull requests once it has run two
-# weeks without a flaky test.
+# On every push to main, where changes land without pull requests, so a red
+# suite shows up with the push that broke it; nightly, as the stack runs on the
+# real clock and a date can break a flow without any push; and on demand.
+# scripts/release.sh refuses while the newest run on main isn't green. A
+# workflow of its own, so neither the schedule nor a re-run repeats the CI jobs
+# in ci.yml.
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: "30 2 * * *"
   workflow_dispatch:
 
+# A newer run on main cancels the one still running: pushes in quick
+# succession leave only the newest commit's run, which release.sh then waits
+# for.
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true

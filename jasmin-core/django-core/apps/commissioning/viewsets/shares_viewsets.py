@@ -25,6 +25,7 @@ from django.http import StreamingHttpResponse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
+    OpenApiParameter,
     OpenApiResponse,
     extend_schema,
     inline_serializer,
@@ -1580,6 +1581,9 @@ _DEFAULT_SHARE_CONTENT_ID_FIELDS: list[tuple[str, Any]] = [
     ("unit", str),
     ("size", str),
 ]
+_COMPOSITE_ID_PARAMETER = OpenApiParameter(
+    name="composite_id", location=OpenApiParameter.PATH, type=str
+)
 
 
 class DefaultShareContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
@@ -1693,6 +1697,7 @@ class DefaultShareContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
             "call rewrites exactly one composite slot identified by "
             "``year_shareArticleId_unit_size_shareOption``."
         ),
+        parameters=[_COMPOSITE_ID_PARAMETER],
         request=DefaultShareContentRequestSerializer,
         responses={200: DefaultShareContentResponseSerializer},
     )
@@ -1753,6 +1758,7 @@ class DefaultShareContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
             "``year_shareArticleId_unit_size_shareOption`` (``deleted_count`` "
             "counts the per-variation rows composing that slot)."
         ),
+        parameters=[_COMPOSITE_ID_PARAMETER],
         responses={
             200: inline_serializer(
                 name="DefaultShareContentBulkDeleteResponse",

@@ -154,7 +154,7 @@ export default function Invoices() {
   }, [selectedYear, selectedReseller, setSelectedRowKeys]);
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningOrdersOverviewListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

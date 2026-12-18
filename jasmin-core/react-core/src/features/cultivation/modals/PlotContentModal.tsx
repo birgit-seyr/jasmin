@@ -92,7 +92,7 @@ const PlotContentModal: FC<PlotContentModalProps> = ({
   }, [bedTypes]);
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCultivationPlotContentsListQueryKey(),
     });
   }, [queryClient]);
@@ -213,7 +213,7 @@ const PlotContentModal: FC<PlotContentModalProps> = ({
         onClose={() => setBedTypeModalOpen(false)}
         onSuccess={() => {
           setBedTypeModalOpen(false);
-          refetchBedTypes();
+          void refetchBedTypes();
         }}
         zIndex={1100}
       />

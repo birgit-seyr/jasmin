@@ -736,7 +736,7 @@ def public_register_view(request):
         data=serializer.validated_data,
         tenant=tenant,
         ip_address=client_ip(request),
-        user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        user_agent=request.headers.get("user-agent", ""),
     )
     return Response(result, status=status.HTTP_201_CREATED)
 

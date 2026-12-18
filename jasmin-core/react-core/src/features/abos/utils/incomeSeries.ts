@@ -1,6 +1,6 @@
 import type { Dayjs } from "dayjs";
 import { buildMonthAxis } from "@shared/utils";
-import type { StatsAreaSeries } from "@shared/ui";
+import type { StatsAreaSeries } from "@shared/ui/StatsAreaChart";
 
 /** One (month, amount-string) point as returned by the income_by_month endpoint. */
 export interface MonthlyIncomePoint {

@@ -39,7 +39,7 @@ export default function SuperAdminDashboard() {
     // deciding whether to bounce to login.
     if (authLoading) return;
     if (!isAuthenticated || !isSuperAdmin) {
-      navigate("/login");
+      void navigate("/login");
     }
   }, [authLoading, isAuthenticated, isSuperAdmin, navigate]);
 

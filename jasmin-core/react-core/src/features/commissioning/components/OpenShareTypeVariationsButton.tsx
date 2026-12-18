@@ -31,7 +31,7 @@ export default function OpenShareTypeVariationsButton({
           share_type={shareTypeId}
           share_type_name={shareTypeName}
           onClose={() => {
-            queryClient.invalidateQueries();
+            void queryClient.invalidateQueries();
             close();
           }}
         />

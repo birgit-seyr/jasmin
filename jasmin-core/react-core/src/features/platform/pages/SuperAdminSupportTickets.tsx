@@ -48,7 +48,7 @@ export default function SuperAdminSupportTickets() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!isAuthenticated || !isSuperAdmin) navigate("/login");
+    if (!isAuthenticated || !isSuperAdmin) void navigate("/login");
   }, [authLoading, isAuthenticated, isSuperAdmin, navigate]);
 
   const listQuery = useQuery<Paginated<AdminTicketListRow>>({

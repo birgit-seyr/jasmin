@@ -23,7 +23,7 @@ export default function ConfigurationButton() {
         aria-label={t("nav.configuration")}
         onClick={() => {
           switchSection(NAVIGATION_SECTIONS.CONFIGURATION);
-          navigate("/configuration/app");
+          void navigate("/configuration/app");
         }}
       />
       <ToolTipIcon title={t("tooltip.configuration_button")} />

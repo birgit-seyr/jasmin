@@ -1,0 +1,154 @@
+name: Coverage
+
+# Nightly and on demand: line coverage of both test suites, so the modules no
+# test executes show up. Report-only, without a floor: the totals go into the
+# run's summary and the reports are uploaded as artifacts. A workflow of its
+# own rather than beside the E2E suite, whose newest run scripts/release.sh
+# reads: a coverage job must not decide a release, and a push to main must not
+# cancel it.
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend (vitest, v8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: jasmin-core/react-core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: jasmin-core/react-core/.nvmrc
+          cache: npm
+          cache-dependency-path: jasmin-core/react-core/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Tests with coverage
+        # The coverage block in vitest.config.ts: every file under src/, the
+        # text summary in the log, the HTML report and coverage-summary.json.
+        run: npm run test:coverage
+
+      - name: Summarise
+        if: ${{ !cancelled() && hashFiles('jasmin-core/react-core/coverage/coverage-summary.json') != '' }}
+        run: |
+          jq -r '.total | "**Frontend coverage**: \(.lines.pct) % of lines (\(.lines.covered) of \(.lines.total)), \(.branches.pct) % of branches, \(.functions.pct) % of functions."' \
+            coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-frontend
+          path: jasmin-core/react-core/coverage/
+          retention-days: 30
+
+  backend:
+    name: Backend (pytest-cov)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: jasmin-core/django-core
+
+    # The Postgres service and environment of ci.yml's backend job, which runs
+    # the same suite.
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: jasmin
+          POSTGRES_USER: jasmin
+          POSTGRES_PASSWORD: jasmin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings
+      # As in ci.yml: the manage.py subprocesses the suite spawns would
+      # otherwise hit the production boot guards.
+      DEBUG: "True"
+      POSTGRES_DB: jasmin
+      POSTGRES_USER: jasmin
+      POSTGRES_PASSWORD: jasmin
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      DJANGO_SECRET_KEY: ci-only-not-secret
+      FIELD_ENCRYPTION_KEY: HeQ7tkqHP7nVB1hA7VkX0SVIan3y_NUFrjyeDnfzcXk=
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install Poetry
+        run: pipx install poetry==2.4.1
+
+      - name: Configure Poetry cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pypoetry
+          key: poetry-${{ runner.os }}-${{ hashFiles('jasmin-core/django-core/poetry.lock') }}
+
+      - name: Install dependencies
+        # Poetry runs under the runner's default Python, so it is pointed at
+        # the one setup-python installed (see ci.yml).
+        env:
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        run: |
+          poetry env use "$PYTHON_PATH"
+          poetry install --no-interaction --no-ansi
+
+      - name: Ghostscript and Pango for the e-invoice PDFs
+        # Without them the Factur-X tests skip, and their code would count as
+        # untested.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ghostscript libpango-1.0-0 libpangoft2-1.0-0
+
+      - name: Tests with coverage
+        # [tool.coverage] in pyproject.toml sets what counts. The terminal
+        # report lists the files below 100 % with their missed lines.
+        run: poetry run pytest -q --cov=apps --cov-report=term-missing:skip-covered --cov-report=html
+
+      - name: Summarise
+        if: ${{ !cancelled() && hashFiles('jasmin-core/django-core/.coverage') != '' }}
+        run: |
+          total=$(poetry run coverage report --format=total)
+          echo "**Backend coverage**: $total % of lines." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-backend
+          path: jasmin-core/django-core/htmlcov/
+          retention-days: 30

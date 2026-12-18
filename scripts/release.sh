@@ -11,15 +11,15 @@
 # once its CI run is green.
 #
 # Refuses unless on main, with a clean tree, level with origin/main, with CI
-# green for that commit, with the newest run of the nightly E2E suite
+# green for that commit, with the newest run of the E2E suite
 # (.github/workflows/e2e.yml) on main green (both asked through the GitHub CLI,
 # gh), and with something under "Unreleased".
 #
 # Usage: scripts/release.sh [--skip-e2e-check]     (or: make release)
 #   --skip-e2e-check  release without asking about the E2E suite, with a
 #                     warning: for a run that failed on something the release
-#                     doesn't touch, or a fix that can't wait for the next
-#                     night. SKIP_E2E_CHECK=1 in the environment does the same
+#                     doesn't touch, or a fix that can't wait for its E2E
+#                     run. SKIP_E2E_CHECK=1 in the environment does the same
 #                     (SKIP_E2E_CHECK=1 make release).
 # =============================================================================
 set -euo pipefail
@@ -103,9 +103,11 @@ if [ "$ci_state" != completed/success ]; then
   exit 1
 fi
 
-# The E2E suite runs nightly on main rather than on each commit, so its newest
-# run there decides: a red night stops the release until a fix is in and a run
-# (gh workflow run e2e.yml) is green.
+# The E2E suite runs on every push to main and nightly, and its newest run there
+# decides. HEAD is origin/main and its CI run above is green, so by now that is
+# the run its push started, or a later nightly one of the same commit; a red
+# run stops the release until a fix is in and a run (gh workflow run e2e.yml)
+# is green.
 if [ "$skip_e2e" = 1 ]; then
   echo "release: E2E check skipped; look at the newest run of e2e.yml before deploying" >&2
 else

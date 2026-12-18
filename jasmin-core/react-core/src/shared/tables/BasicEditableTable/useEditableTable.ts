@@ -292,7 +292,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
   );
 
   const edit = useCallback(
-    async (record: T) => {
+    (record: T) => {
       if (record.key === editingKey) return;
 
       form.resetFields();

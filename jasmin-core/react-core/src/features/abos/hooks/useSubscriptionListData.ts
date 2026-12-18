@@ -114,7 +114,7 @@ export function useSubscriptionListData() {
   );
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningAbosListQueryKey(),
     });
   }, [queryClient]);

@@ -593,9 +593,9 @@ const EditableTable = <T extends TableRecord = TableRecord>({
 
   const handleAddClick = useCallback(() => {
     if (isModalMode) {
-      handleModalAdd();
+      void handleModalAdd();
     } else {
-      add();
+      void add();
     }
   }, [isModalMode, handleModalAdd, add]);
 
@@ -622,7 +622,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
           currentData.filter((item) => item.key !== -1),
         );
       }
-      save(editingKey as Key).then((saved) => {
+      void save(editingKey as Key).then((saved) => {
         // A row whose save failed stays open with its error, or a refused
         // change would look saved; a new row that didn't save is dropped.
         if (!saved && editingKey !== -1) return;

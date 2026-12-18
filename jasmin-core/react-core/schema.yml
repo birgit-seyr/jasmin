@@ -35658,14 +35658,6 @@ components:
         * `basic` - Per day
         * `tours` - Tours
         * `stations` - Stations
-    DefaultPlantingModeEnum:
-      enum:
-      - PLANTING
-      - SOWING
-      type: string
-      description: |-
-        * `PLANTING` - P
-        * `SOWING` - S
     DefaultShareArticleInShare:
       type: object
       description: |-
@@ -45918,7 +45910,7 @@ components:
         operational config.
       properties:
         tenant_language:
-          $ref: '#/components/schemas/TenantLanguageEnum'
+          $ref: '#/components/schemas/UserLanguageEnum'
         hr_system_api_token:
           type: string
           writeOnly: true
@@ -46313,7 +46305,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
         default_planting_mode:
-          $ref: '#/components/schemas/DefaultPlantingModeEnum'
+          $ref: '#/components/schemas/PlantingModeEnum'
         default_pieces_per_plant:
           type: integer
           maximum: 2147483647
@@ -52945,7 +52937,7 @@ components:
           type: string
           readOnly: true
         tenant_language:
-          $ref: '#/components/schemas/TenantLanguageEnum'
+          $ref: '#/components/schemas/UserLanguageEnum'
         has_hr_system_api_token:
           type: boolean
           readOnly: true
@@ -53300,14 +53292,6 @@ components:
       required:
       - from_email
       - from_name
-    TenantLanguageEnum:
-      enum:
-      - en
-      - de
-      type: string
-      description: |-
-        * `en` - English
-        * `de` - German
     TenantNonStaffRead:
       type: object
       description: |-
@@ -53525,7 +53509,7 @@ components:
         operational config.
       properties:
         tenant_language:
-          $ref: '#/components/schemas/TenantLanguageEnum'
+          $ref: '#/components/schemas/UserLanguageEnum'
         hr_system_api_token:
           type: string
           writeOnly: true
@@ -55084,7 +55068,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
         default_planting_mode:
-          $ref: '#/components/schemas/DefaultPlantingModeEnum'
+          $ref: '#/components/schemas/PlantingModeEnum'
         default_pieces_per_plant:
           type: integer
           maximum: 2147483647
@@ -55152,7 +55136,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
         default_planting_mode:
-          $ref: '#/components/schemas/DefaultPlantingModeEnum'
+          $ref: '#/components/schemas/PlantingModeEnum'
         default_pieces_per_plant:
           type: integer
           maximum: 2147483647

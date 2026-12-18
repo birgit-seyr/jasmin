@@ -62,7 +62,7 @@ def _bounded(value: object) -> object:
 @require_POST
 def csp_report_view(request: HttpRequest) -> HttpResponse:
     try:
-        declared_length = int(request.META.get("CONTENT_LENGTH") or 0)
+        declared_length = int(request.headers.get("content-length") or 0)
     except ValueError:
         declared_length = 0  # unparseable header: the bounded read below still caps us
     if declared_length > _MAX_REPORT_BYTES:
@@ -76,7 +76,7 @@ def csp_report_view(request: HttpRequest) -> HttpResponse:
             "csp.violation.malformed ip=%s host=%s ua=%r",
             request.META.get("REMOTE_ADDR", "?"),
             request.get_host(),
-            request.META.get("HTTP_USER_AGENT", "")[:200],
+            request.headers.get("user-agent", "")[:200],
         )
         return HttpResponse(status=204)
 

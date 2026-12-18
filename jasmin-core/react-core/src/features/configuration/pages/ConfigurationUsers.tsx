@@ -151,7 +151,7 @@ export default function ConfigurationUsers() {
     [rawUsers],
   );
   const fetchUsers = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getAuthAdminUsersListQueryKey(),
     });
   }, [queryClient]);

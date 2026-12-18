@@ -50,7 +50,7 @@ export default function SellerEditModal({
   );
 
   const close = () => {
-    if (changed.current) queryClient.invalidateQueries();
+    if (changed.current) void queryClient.invalidateQueries();
     onClose();
   };
 

@@ -4,6 +4,7 @@ import logging
 from typing import Any
 
 from drf_spectacular.utils import (
+    OpenApiParameter,
     extend_schema,
     inline_serializer,
 )
@@ -49,6 +50,9 @@ logger = logging.getLogger(__name__)
 _PLANNING_PK_FORMAT = (
     "PK format: {year}_{delivery_week}_{share_article}_{unit}_{size}_{share_option}; "
     "an id without the share option names the slot in every option."
+)
+_PLANNING_ID_PARAMETER = OpenApiParameter(
+    name="id", location=OpenApiParameter.PATH, type=str
 )
 
 
@@ -135,6 +139,7 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
         return Response(group_data)
 
     @extend_schema(
+        parameters=[_PLANNING_ID_PARAMETER],
         request=HarvestSharePlanningUpdateRequestSerializer,
         responses={200: HarvestSharePlanningRowSerializer},
         description=f"Update share content. {_PLANNING_PK_FORMAT}",
@@ -185,6 +190,7 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
         return Response(group_data)
 
     @extend_schema(
+        parameters=[_PLANNING_ID_PARAMETER],
         request=HarvestSharePlanningUpdateRequestSerializer,
         responses={200: HarvestSharePlanningRowSerializer},
         description=(
@@ -198,6 +204,7 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
         return self.update(request, pk, partial=True)
 
     @extend_schema(
+        parameters=[_PLANNING_ID_PARAMETER],
         # Returns 200 with a message body, not the usual destroy 204.
         responses={
             200: inline_serializer(
@@ -219,6 +226,7 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
         )
 
     @extend_schema(
+        parameters=[_PLANNING_ID_PARAMETER],
         request=HarvestSharePlanningBackupRequestSerializer,
         responses={200: HarvestSharePlanningRowSerializer},
         description=(

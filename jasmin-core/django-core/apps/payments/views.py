@@ -82,7 +82,7 @@ class MySepaMandateView(APIView):
                 consent_document_id=data["consent_document_id"],
             ),
             ip_address=client_ip(request) or None,
-            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            user_agent=request.headers.get("user-agent", ""),
         )
         logger.info(
             "payments.billing_profile.member_mandate_signed member=%s created=%s "

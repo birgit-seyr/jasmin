@@ -124,7 +124,7 @@ export default function ConfigurationEmail() {
     mutation: {
       meta: { silent: true },
       onSuccess: () => {
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getTenantsEmailConfigListQueryKey(),
         });
       },
@@ -250,7 +250,7 @@ export default function ConfigurationEmail() {
         onSuccess: () => {
           notify.success(t("email_config.test_sent"));
           setTestModalOpen(false);
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getTenantsEmailConfigListQueryKey(),
           });
         },

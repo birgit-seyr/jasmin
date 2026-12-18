@@ -112,7 +112,9 @@ export default function ShareTypeVariationPriceModal({
     updateSettings.mutate(
       { data: { settings: { allows_solidarity_pricing: checked } } },
       {
-        onSuccess: () => refreshTenant(),
+        onSuccess: () => {
+          void refreshTenant();
+        },
         onError: (error) => {
           setAllowsSolidarity(!checked); // revert the optimistic toggle
           notify.error(getErrorMessage(error, t("common.error")));
@@ -130,7 +132,9 @@ export default function ShareTypeVariationPriceModal({
         },
       },
       {
-        onSuccess: () => refreshTenant(),
+        onSuccess: () => {
+          void refreshTenant();
+        },
         onError: (error) => {
           setTrialSubscriptionsHaveDifferentPrices(!checked); // revert
           notify.error(getErrorMessage(error, t("common.error")));

@@ -491,6 +491,11 @@ jobs:
         run: |
           $COMPOSE exec -T backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health/ready/', timeout=10).read().decode())"
 
+      - name: Django's deploy checks pass on the production settings
+        # A warning fails too; one accepted on purpose is silenced in the
+        # settings with its reason (SILENCED_SYSTEM_CHECKS).
+        run: $COMPOSE exec -T backend python manage.py check --deploy --fail-level WARNING
+
       - name: A tenant can be created (tenant migrations on the runtime image)
         # The runtime image is installed without the dev dependencies, which
         # every other job has; provisioning runs every tenant migration and

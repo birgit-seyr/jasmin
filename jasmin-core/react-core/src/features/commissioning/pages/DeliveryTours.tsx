@@ -290,7 +290,7 @@ export default function DeliveryTours() {
       onError: (error) => {
         notify.error(getErrorMessage(error, t("commissioning.tour_save_failed")));
         setPlanReload((count) => count + 1);
-        refetchTours();
+        void refetchTours();
       },
     },
   });

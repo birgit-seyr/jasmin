@@ -57,20 +57,33 @@ interface InvoiceQRData {
 }
 
 /**
- * Generate QR code for invoice payments using EPC format
+ * Generate QR code for invoice payments using EPC format.
+ *
+ * Resolves to ``null`` when the tenant's IBAN or name is missing or the amount
+ * isn't payable (the EPC format requires at least 0.01): a banking app refuses
+ * such a code, so the invoice goes without one.
  */
 export async function generatePaymentQRCode(
   invoiceData: InvoiceQRData,
   bankDetails: BankDetails,
   t: TFunction,
-): Promise<string> {
+): Promise<string | null> {
+  const amount = invoiceData.total_brutto;
+  if (
+    !bankDetails.iban.trim() ||
+    !bankDetails.beneficiary.trim() ||
+    !Number.isFinite(amount) ||
+    amount < 0.01
+  ) {
+    return null;
+  }
   const reference = `${invoiceData.prefix}-${invoiceData.invoice_number}`;
 
   return generateEPCQRCode({
     iban: bankDetails.iban,
     bic: bankDetails.bic,
     beneficiary: bankDetails.beneficiary,
-    amount: invoiceData.total_brutto,
+    amount,
     reference,
     remittanceInfo: `${t("commissioning.invoice")} ${reference}`,
   });

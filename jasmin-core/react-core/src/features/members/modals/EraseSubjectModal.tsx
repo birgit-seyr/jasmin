@@ -62,10 +62,10 @@ export default function EraseSubjectModal({
   };
 
   const refreshInbox = () => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getGdprAdminPendingDeletionsRetrieveQueryKey(),
     });
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getGdprAdminDecidedDeletionsListQueryKey(),
     });
   };

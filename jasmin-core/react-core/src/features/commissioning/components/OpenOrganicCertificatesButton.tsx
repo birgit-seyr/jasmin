@@ -31,7 +31,7 @@ export default function OpenOrganicCertificatesButton({
           reseller={sellerId}
           reseller_name={sellerName}
           onClose={() => {
-            queryClient.invalidateQueries();
+            void queryClient.invalidateQueries();
             close();
           }}
         />

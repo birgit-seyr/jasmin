@@ -1,0 +1,206 @@
+name: Mutation testing
+
+# Once a quarter and on demand: Stryker and mutmut over the money, ISO-week and
+# tier-price cores, and an issue with both results, so the owner gets them by
+# mail. A surviving mutant is either a missing test or a change no input can
+# observe; it is reported, not failed on.
+on:
+  schedule:
+    - cron: "0 6 1 1,4,7,10 *"
+  workflow_dispatch:
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend (Stryker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: jasmin-core/react-core
+    outputs:
+      summary: ${{ steps.summary.outputs.summary }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: jasmin-core/react-core/.nvmrc
+          cache: npm
+          cache-dependency-path: jasmin-core/react-core/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Stryker
+        # The JSON report feeds the summary, the HTML one is uploaded below.
+        run: npm run test:mutation -- --reporters clear-text,html,json
+
+      - name: Summarise
+        # The mutation score counts timeouts as killed, as Stryker's own does.
+        # Each survivor is shown as the source line and the line mutated.
+        id: summary
+        run: |
+          jq -r '
+            def count($status): map(select(.status == $status)) | length;
+            [.files | to_entries[] | .key as $file | (.value.source | split("\n")) as $lines
+              | .value.mutants[] | {file: $file, lines: $lines} + .] as $mutants
+            | ($mutants | count("Killed")) as $killed
+            | ($mutants | count("Survived")) as $survived
+            | ($mutants | count("Timeout")) as $timeout
+            | ($mutants | count("NoCoverage")) as $no_coverage
+            | "**Mutation score \(($killed + $timeout) * 10000 / ($killed + $timeout + $survived + $no_coverage) | round / 100) %**: \($killed) killed, \($survived) survived, \($timeout) timeout, \($no_coverage) no coverage.",
+              "",
+              if $survived == 0 then "No surviving mutants." else
+                "Surviving mutants:", "", "```diff",
+                ($mutants[] | select(.status == "Survived")
+                  | .location as $location
+                  | .lines[$location.start.line - 1 : $location.end.line] as $original
+                  | "# \(.file):\($location.start.line) \(.mutatorName)",
+                    ($original[] | "-\(.)"),
+                    ($original[0][:$location.start.column - 1] + .replacement + $original[-1][$location.end.column - 1:]
+                      | split("\n")[] | "+\(.)")),
+                "```"
+              end
+          ' reports/mutation/mutation.json > "$RUNNER_TEMP/summary.md"
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "summary<<SUMMARY_END"
+            cat "$RUNNER_TEMP/summary.md"
+            echo "SUMMARY_END"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload the HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stryker-report
+          path: jasmin-core/react-core/reports/mutation/mutation.html
+          retention-days: 90
+
+  backend:
+    name: Backend (mutmut)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The selected tests use no database (pytest_add_cli_args_test_selection
+    # in pyproject.toml), so no Postgres service.
+    defaults:
+      run:
+        working-directory: jasmin-core/django-core
+    outputs:
+      summary: ${{ steps.summary.outputs.summary }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install Poetry
+        run: pipx install poetry==2.4.1
+
+      - name: Configure Poetry cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pypoetry
+          key: poetry-${{ runner.os }}-${{ hashFiles('jasmin-core/django-core/poetry.lock') }}
+
+      - name: Install dependencies
+        # Poetry runs under the runner's default Python, so it is pointed at
+        # the one setup-python installed (see ci.yml).
+        env:
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        run: |
+          poetry env use "$PYTHON_PATH"
+          poetry install --no-interaction --no-ansi
+
+      - name: Run mutmut
+        run: poetry run mutmut run
+
+      - name: Summarise
+        # The score is counted as the frontend's, a mutant without a test as
+        # Stryker's "no coverage". mutmut diffs a mutant within its function, so
+        # a survivor is named by its function, not by a line of the file.
+        id: summary
+        run: |
+          poetry run mutmut export-cicd-stats
+          {
+            jq -r '"**Mutation score \((.killed + .timeout) * 10000 / (.killed + .timeout + .survived + .no_tests) | round / 100) %**: \(.killed) killed, \(.survived) survived, \(.timeout) timeout, \(.no_tests) no coverage."' ../django-core-mutants/mutmut-cicd-stats.json
+            echo
+            survivors=$(poetry run mutmut results | awk '$2 == "survived" { sub(/:$/, "", $1); print $1 }')
+            if [ -z "$survivors" ]; then
+              echo "No surviving mutants."
+            else
+              echo "Surviving mutants:"
+              echo
+              echo '```diff'
+              for mutant in $survivors; do
+                poetry run mutmut show "$mutant" | awk '/^(--- |\+\+\+ |@@ )/ { next } /^# / { sub(/: survived$/, "") } /^[-+#]/'
+              done
+              echo '```'
+            fi
+          } > "$RUNNER_TEMP/summary.md"
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "summary<<SUMMARY_END"
+            cat "$RUNNER_TEMP/summary.md"
+            echo "SUMMARY_END"
+          } >> "$GITHUB_OUTPUT"
+
+  issue:
+    name: Open the issue
+    needs: [frontend, backend]
+    # Also when a mutation job failed, which the issue then says.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write # gh issue create
+    steps:
+      - name: Open the issue
+        # Assigned to the owner, which notifies them even when they don't
+        # watch the repository.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          FRONTEND_SUMMARY: ${{ needs.frontend.outputs.summary }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          BACKEND_SUMMARY: ${{ needs.backend.outputs.summary }}
+        run: |
+          section() {
+            echo "## $1"
+            echo
+            if [ "$2" != success ]; then
+              echo "The job ended in **$2**; its log is in the run."
+              echo
+            fi
+            if [ -n "$3" ]; then
+              echo "$3"
+              echo
+            fi
+          }
+          {
+            echo "Run: $RUN_URL (Stryker's HTML report is its \`stryker-report\` artifact)."
+            echo
+            echo "A surviving mutant is either a missing test or a change no input can observe."
+            echo
+            section "Frontend (Stryker)" "$FRONTEND_RESULT" "$FRONTEND_SUMMARY"
+            section "Backend (mutmut)" "$BACKEND_RESULT" "$BACKEND_SUMMARY"
+          } > "$RUNNER_TEMP/issue.md"
+          gh issue create --title "Mutation testing, $(date -u +%F)" --body-file "$RUNNER_TEMP/issue.md" --assignee "$GITHUB_REPOSITORY_OWNER"

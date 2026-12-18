@@ -1,6 +1,6 @@
 import {
-  DefaultPlantingModeEnum,
   FertilizerRequirementEnum,
+  PlantingModeEnum,
 } from "@shared/api/generated/models";
 import { createEnumOptionsHook } from "@shared/hooks/internal/createEnumOptionsHook";
 
@@ -8,7 +8,7 @@ import { createEnumOptionsHook } from "@shared/hooks/internal/createEnumOptionsH
 // the shared unit/size hooks, driven by the generated enum const so the option
 // set stays in sync with the backend choices.
 const plantingMode = createEnumOptionsHook(
-  DefaultPlantingModeEnum,
+  PlantingModeEnum,
   (value, t) => t(`cultivation.planting_mode_${value.toLowerCase()}`),
 );
 export const usePlantingModeOptions = plantingMode.useEnumOptions;

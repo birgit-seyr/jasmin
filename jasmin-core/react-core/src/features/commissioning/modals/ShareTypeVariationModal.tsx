@@ -510,7 +510,7 @@ export default function ShareTypeVariationModal({
   const sizeColumns = useShareSizeColumns(data);
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningShareTypeVariationsListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

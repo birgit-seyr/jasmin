@@ -8,7 +8,7 @@
 
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -48,13 +48,13 @@ const httpError = (status: number, data: Record<string, unknown>) =>
     response: { status, data },
   });
 
-let onSend: ReturnType<typeof vi.fn>;
-let onClose: ReturnType<typeof vi.fn>;
+let onSend: Mock<(ids: string[]) => Promise<void>>;
+let onClose: Mock<() => void>;
 
 beforeEach(() => {
   Object.values(notify).forEach((fn) => fn.mockReset());
-  onSend = vi.fn().mockResolvedValue(undefined);
-  onClose = vi.fn();
+  onSend = vi.fn<(ids: string[]) => Promise<void>>().mockResolvedValue(undefined);
+  onClose = vi.fn<() => void>();
 });
 
 type Props = Partial<React.ComponentProps<typeof SendOffersModal>>;
@@ -65,7 +65,7 @@ function modal(props: Props = {}) {
       open
       onClose={onClose}
       resellers={RESELLERS}
-      onSend={onSend as (ids: string[]) => Promise<void>}
+      onSend={onSend}
       year={2026}
       week={42}
       offerGroupName="Gastro"

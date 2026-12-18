@@ -250,7 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // dedup, ROTATE_REFRESH_TOKENS would blacklist the cookie between the
     // two calls and force-log-out the user on every page reload.
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         // The refreshed user reaches ``meta`` through the subscription above.
         await performRefresh();
@@ -348,16 +348,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Routing
     if (isSuperAdminHost(window.location.hostname)) {
-      navigate("/admin");
+      void navigate("/admin");
     } else {
       const roles = user.roles;
       const memberId = user.member_id;
       if (roles.length === 1 && roles[0] === "member" && memberId) {
-        navigate(`/members/members/${memberId}`);
+        void navigate(`/members/members/${memberId}`);
       } else if (roles.length === 1 && roles[0] === "customer") {
-        navigate("/customer");
+        void navigate("/customer");
       } else {
-        navigate("/");
+        void navigate("/");
       }
     }
   }, [tenantCtx, navigate, setSession]);
@@ -465,7 +465,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       persistMeta(null);
       setError(null);
       // Both realms (tenant + super-admin) mount the login route at /login.
-      navigate("/login");
+      void navigate("/login");
     }
   }, [navigate, persistMeta]);
 

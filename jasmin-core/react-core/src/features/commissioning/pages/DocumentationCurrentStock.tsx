@@ -146,7 +146,7 @@ export default function DocumentationCurrentStock() {
     [rawData],
   );
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningCurrentStockComparisonListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

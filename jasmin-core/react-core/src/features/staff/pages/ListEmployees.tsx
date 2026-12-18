@@ -113,7 +113,7 @@ export default function ListEmployees() {
         meta: { silent: true },
         onSuccess: (result) => {
           notify.success(t("staff.hr_system_synced", { ...result }));
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getStaffEmployeesListQueryKey(),
           });
         },

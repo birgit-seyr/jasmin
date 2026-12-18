@@ -80,8 +80,8 @@ export const useCurrentDays = (delivery_week?: number, year?: number) => {
   }, [currentWeekQuery.data, nextWeekQuery.data]);
 
   const refetch = () => {
-    currentWeekQuery.refetch();
-    nextWeekQuery.refetch();
+    void currentWeekQuery.refetch();
+    void nextWeekQuery.refetch();
   };
 
   const dayNumbersPacking = useMemo(

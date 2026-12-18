@@ -63,7 +63,7 @@ export default function MyDataTab({ onRequestDeletion }: MyDataTabProps) {
       {showMember ? (
         <MemberSection
           onSaved={() => {
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
               queryKey: getCommissioningMyMemberDataRetrieveQueryKey(),
             });
           }}
@@ -71,7 +71,7 @@ export default function MyDataTab({ onRequestDeletion }: MyDataTabProps) {
       ) : showCustomer ? (
         <CustomerSection
           onSaved={() => {
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
               queryKey: getCommissioningMyCustomerDataRetrieveQueryKey(),
             });
           }}

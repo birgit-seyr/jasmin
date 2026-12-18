@@ -1,7 +1,8 @@
 // Mutation testing of the small cores whose tests must be airtight: the money
 // rounding, the ISO-week arithmetic and the tier-price picker. Run by hand
-// (`npm run test:mutation`, `make mutation-frontend`), not in CI: a surviving
-// mutant is either a missing test or a change no input can observe.
+// (`npm run test:mutation`, `make mutation-frontend`) and once a quarter by
+// .github/workflows/mutation.yml, never on a push: a surviving mutant is either
+// a missing test or a change no input can observe.
 export default {
   mutate: [
     'src/shared/utils/lineNetto.ts',

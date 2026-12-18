@@ -254,7 +254,7 @@ export default function Forecast() {
   );
   const invalidateData = useCallback(() => {
     setSelectedRowKeys([]);
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningForecastListQueryKey(listParams),
     });
   }, [queryClient, listParams, setSelectedRowKeys]);

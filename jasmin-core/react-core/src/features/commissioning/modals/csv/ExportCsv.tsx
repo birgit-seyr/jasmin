@@ -120,7 +120,7 @@ export default function ExportCsv({
           : value;
       }),
     );
-    downloadCsvBlob(buildCsvString(headers, rows, dialect), filename);
+    void downloadCsvBlob(buildCsvString(headers, rows, dialect), filename);
     onClose();
   }, [data, exportableColumns, selectedKeys, filename, onClose, dialect]);
 

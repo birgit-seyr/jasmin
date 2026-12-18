@@ -175,12 +175,12 @@ export default function DefaultShareArticlesInShare() {
     mutationFn: (payload: DefaultShareArticleInShareBulkUpsertRequest) =>
       commissioningDefaultShareArticlesInShareBulkUpsertCreate(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: defaultsQueryKey });
+      void queryClient.invalidateQueries({ queryKey: defaultsQueryKey });
     },
   });
 
   const invalidate = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: defaultsQueryKey });
+    void queryClient.invalidateQueries({ queryKey: defaultsQueryKey });
   }, [queryClient, defaultsQueryKey]);
   const { onSaveSuccess, onDeleteSuccess } =
     useInvalidateAfterTableMutation(invalidate);

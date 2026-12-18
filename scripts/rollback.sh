@@ -11,7 +11,9 @@
 # an earlier release's images and recreates backend, huey, frontend and
 # backup. The checkout stays where it is: revert or fix forward, push, and the
 # next ./scripts/update.sh deploys HEAD again — until then don't re-run it, or
-# it rebuilds the release you just left.
+# it rebuilds the release you just left. Each backend image carries its release
+# name (JASMIN_RELEASE), so the error reports after the switch name the release
+# that runs.
 #
 # Migrations are forward-only, so the earlier code runs on the database as it
 # is now. A release with a migration the database hasn't applied is refused:

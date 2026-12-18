@@ -35,7 +35,7 @@ export default function SuperAdminLoginPage() {
         // user metadata → AuthContext (persists to localStorage "auth" key,
         // tokens never touch localStorage).
         setSession(access, user);
-        navigate("/");
+        void navigate("/");
       } else {
         setError("Not authorized as super admin");
       }

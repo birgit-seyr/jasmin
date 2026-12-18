@@ -383,7 +383,7 @@ class MyCoopShareSubscribeView(APIView):
                     member=member,
                     document=contract_doc,
                     ip_address=client_ip(request) or None,
-                    user_agent=request.META.get("HTTP_USER_AGENT", ""),
+                    user_agent=request.headers.get("user-agent", ""),
                 )
         logger.info(
             "commissioning.coop_share.self_subscribe member=%s amount=%s "
@@ -528,7 +528,7 @@ class MySubscriptionSubscribeView(APIView):
                     member=member,
                     document=contract,
                     ip_address=client_ip(request) or None,
-                    user_agent=request.META.get("HTTP_USER_AGENT", ""),
+                    user_agent=request.headers.get("user-agent", ""),
                 )
         logger.info(
             "commissioning.subscription.self_subscribe member=%s variation=%s "

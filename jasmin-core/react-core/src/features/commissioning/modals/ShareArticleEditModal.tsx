@@ -116,7 +116,7 @@ export default function ShareArticleEditModal({
     changed.current = true;
   };
   const close = () => {
-    if (changed.current) queryClient.invalidateQueries();
+    if (changed.current) void queryClient.invalidateQueries();
     onClose();
   };
 

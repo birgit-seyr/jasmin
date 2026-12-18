@@ -7,8 +7,8 @@
  */
 import type { HostCapabilities } from './hostCapabilities';
 import type { TenantCurrentSettings } from './tenantCurrentSettings';
-import type { TenantLanguageEnum } from './tenantLanguageEnum';
 import type { TenantSettingsProperty } from './tenantSettingsProperty';
+import type { UserLanguageEnum } from './userLanguageEnum';
 
 /**
  * Full tenant payload — staff-only on read, admin-only on write.
@@ -37,7 +37,7 @@ export interface Tenant {
   readonly settings: TenantSettingsProperty;
   readonly capabilities: HostCapabilities;
   readonly app_icon_version: string;
-  tenant_language?: TenantLanguageEnum;
+  tenant_language?: UserLanguageEnum;
   readonly has_hr_system_api_token: boolean;
   readonly schema_name: string;
   /** @maxLength 200 */

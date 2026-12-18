@@ -1,6 +1,6 @@
 /**
  * The display list in ``../languages`` and the backend's ``LanguageChoices``
- * must carry exactly the same codes. The enums asserted against are generated
+ * must carry exactly the same codes. The enum asserted against is generated
  * from that Python list, so a language added on one side only fails here
  * rather than reaching a user as a rejected save or as a picker option
  * nothing can render.
@@ -8,10 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import {
-  TenantLanguageEnum,
-  UserLanguageEnum,
-} from "@shared/api/generated/models";
+import { UserLanguageEnum } from "@shared/api/generated/models";
 
 import {
   SUPPORTED_LANGUAGES,
@@ -22,15 +19,9 @@ import {
 const sorted = (codes: readonly string[]): string[] => [...codes].sort();
 
 describe("supported languages", () => {
-  it("holds exactly the codes user_language accepts", () => {
+  it("holds exactly the codes user_language and tenant_language accept", () => {
     expect(sorted(SUPPORTED_LANGUAGE_CODES)).toEqual(
       sorted(Object.values(UserLanguageEnum)),
-    );
-  });
-
-  it("holds exactly the codes tenant_language accepts", () => {
-    expect(sorted(SUPPORTED_LANGUAGE_CODES)).toEqual(
-      sorted(Object.values(TenantLanguageEnum)),
     );
   });
 

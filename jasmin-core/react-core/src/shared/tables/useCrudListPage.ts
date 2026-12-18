@@ -137,7 +137,7 @@ export function useCrudListPage<
     // Base list key (no params) — invalidateQueries prefix-matches, so a
     // params-scoped list (e.g. { is_seller: true }) still refreshes, and any
     // sibling scope on the same endpoint is refreshed too rather than left stale.
-    queryClient.invalidateQueries({ queryKey: resource.getListQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: resource.getListQueryKey() });
   }, [queryClient, resource]);
   const { onSaveSuccess, onDeleteSuccess } =
     useInvalidateAfterTableMutation(invalidate);

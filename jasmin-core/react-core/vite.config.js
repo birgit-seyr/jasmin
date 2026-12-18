@@ -12,13 +12,13 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
       // New domain-first layout:
-      '@app': path.resolve(__dirname, './src/app'),
-      '@shared': path.resolve(__dirname, './src/shared'),
-      '@features': path.resolve(__dirname, './src/features'),
-      '@hooks': path.resolve(__dirname, './src/shared/hooks'),
-      '@routing': path.resolve(__dirname, './src/app/routing'),
+      '@app': path.resolve(import.meta.dirname, './src/app'),
+      '@shared': path.resolve(import.meta.dirname, './src/shared'),
+      '@features': path.resolve(import.meta.dirname, './src/features'),
+      '@hooks': path.resolve(import.meta.dirname, './src/shared/hooks'),
+      '@routing': path.resolve(import.meta.dirname, './src/app/routing'),
       buffer: 'buffer/',
     }
   },

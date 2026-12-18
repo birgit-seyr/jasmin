@@ -136,7 +136,7 @@ def client_ip(request) -> str:
     """
     if request is None:
         return ""
-    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    xff = request.headers.get("x-forwarded-for", "")
     if xff:
         parts = [part.strip() for part in xff.split(",") if part.strip()]
         if parts:

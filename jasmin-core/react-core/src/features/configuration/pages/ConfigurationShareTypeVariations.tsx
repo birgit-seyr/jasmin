@@ -113,7 +113,7 @@ function ShareTypeTable({ shareOption, columns }: ShareTypeTableProps) {
   );
 
   const invalidateShareTypesList = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningShareTypesListQueryKey(listParams),
     });
   }, [queryClient, listParams]);
@@ -300,7 +300,7 @@ export default function ConfigurationShareTypeVariations() {
     // variations in the modal can change what the parent table derives (e.g.
     // the "active sizes" / sizes-in-use column). The base key prefix-matches
     // every per-share_option ShareTypeTable list query.
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningShareTypesListQueryKey(),
     });
   }, [queryClient]);

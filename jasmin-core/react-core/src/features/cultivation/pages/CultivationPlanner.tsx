@@ -292,7 +292,7 @@ export default function CultivationPlanner() {
   }, [year, t]);
 
   const invalidateSolutions = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCultivationPlanSolutionsListQueryKey(),
     });
   }, [queryClient]);
@@ -322,7 +322,7 @@ export default function CultivationPlanner() {
       notify.success(t("common.saved_successfully"));
       setEdits(null);
       invalidateSolutions();
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: ["cultivation", "plan_solutions"],
       });
     } catch (error) {

@@ -87,7 +87,7 @@ export default function ShareDays() {
   );
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningSharesGetDaysListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

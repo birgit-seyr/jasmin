@@ -27,14 +27,18 @@ describe("useAutoSave debounce", () => {
     // until typing pauses; a broken one fires once ~500ms after the FIRST key.
     act(() => result.current.markChanged("number"));
     for (let i = 0; i < 3; i++) {
-      act(() => vi.advanceTimersByTime(300));
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
       act(() => result.current.markChanged("number"));
     }
     // A debounce anchored on the FIRST keystroke would already have saved here.
     expect(save).not.toHaveBeenCalled();
 
     // Typing pauses → exactly one coalesced save.
-    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
     expect(save).toHaveBeenCalledTimes(1);
   });
 
@@ -45,9 +49,13 @@ describe("useAutoSave debounce", () => {
     );
 
     act(() => result.current.markChanged("number"));
-    act(() => vi.advanceTimersByTime(499));
+    act(() => {
+      vi.advanceTimersByTime(499);
+    });
     expect(save).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(save).toHaveBeenCalledTimes(1);
   });
 
@@ -58,7 +66,9 @@ describe("useAutoSave debounce", () => {
     );
 
     act(() => result.current.markChanged("select"));
-    act(() => vi.advanceTimersByTime(0));
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
     expect(save).toHaveBeenCalledTimes(1);
   });
 
@@ -75,7 +85,9 @@ describe("useAutoSave debounce", () => {
     );
 
     act(() => result.current.markChanged("checkbox"));
-    act(() => vi.advanceTimersByTime(0));
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
     expect(save).toHaveBeenCalledTimes(1);
     expect(result.current.saving).toBe(true);
 
@@ -83,7 +95,9 @@ describe("useAutoSave debounce", () => {
     await act(async () => finishFirstSave());
     expect(result.current.hasChanges).toBe(true);
 
-    act(() => vi.advanceTimersByTime(0));
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
     expect(save).toHaveBeenCalledTimes(2);
   });
 
@@ -94,7 +108,9 @@ describe("useAutoSave debounce", () => {
     );
 
     act(() => result.current.markChanged("number"));
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(save).not.toHaveBeenCalled();
   });
 });

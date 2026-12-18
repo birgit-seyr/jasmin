@@ -8,8 +8,10 @@
   // A component exported both by name and as default is an alias, not dead
   // code; an alias nobody imports still shows up as an unused export.
   "rules": { "duplicates": "off" },
-  // Orval writes the whole API surface; the app uses part of it.
-  "ignore": ["src/shared/api/generated/**"],
+  // Orval writes the whole API surface; the app uses part of it. The coverage
+  // report is gitignored at the repository root, which the dev container
+  // doesn't mount, so knip there can't see that rule.
+  "ignore": ["src/shared/api/generated/**", "coverage/**"],
   "ignoreDependencies": [
     // The npm polyfill that bufferGlobal.ts installs for @react-pdf; knip
     // reads the import as Node's built-in module.

@@ -317,10 +317,9 @@ export default function CustomerOrderPage() {
   });
 
   // Every row is saved, also those the "ordered" filter hides.
-  const saveAll = useCallback(
-    () => handleSaveAll(tableData),
-    [handleSaveAll, tableData],
-  );
+  const saveAll = useCallback(() => {
+    void handleSaveAll(tableData);
+  }, [handleSaveAll, tableData]);
 
   const columns = useCustomerOrderColumns({
     finalTiers,

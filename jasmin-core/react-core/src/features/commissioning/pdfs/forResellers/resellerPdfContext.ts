@@ -118,7 +118,7 @@ export function usePdfImageDataUrl(
   }
 
   useEffect(() => {
-    if (url) pdfImageDataUrl(url).then(setDataUrl);
+    if (url) void pdfImageDataUrl(url).then(setDataUrl);
   }, [url]);
 
   return dataUrl;

@@ -89,20 +89,28 @@ export default function InvoicePDFGenerator({
   useEffect(() => {
     if (!pdfData) return;
 
-    const processAsync = async () => {
-      const qrCode = await generatePaymentQRCode(
-        {
-          prefix: pdfData.invoice.prefix,
-          invoice_number: pdfData.invoice.invoice_number,
-          total_brutto: pdfData.totals.brutto,
-        },
-        bankDetails,
-        tenantT,
-      );
-      setQrCodeDataUrl(qrCode);
+    let cancelled = false;
+    // The QR code is an extra: when it can't be built, the invoice renders
+    // without it.
+    generatePaymentQRCode(
+      {
+        prefix: pdfData.invoice.prefix,
+        invoice_number: pdfData.invoice.invoice_number,
+        total_brutto: pdfData.totals.brutto,
+      },
+      bankDetails,
+      tenantT,
+    ).then(
+      (qrCode) => {
+        if (!cancelled) setQrCodeDataUrl(qrCode);
+      },
+      () => {
+        if (!cancelled) setQrCodeDataUrl(null);
+      },
+    );
+    return () => {
+      cancelled = true;
     };
-
-    processAsync();
   }, [pdfData, bankDetails, tenantT]);
 
   if (loading) return <Spin />;

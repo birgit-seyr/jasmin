@@ -199,10 +199,10 @@ export default function ChargesSubscriptions() {
           rows: created,
         }),
       );
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: getPaymentsChargeSchedulesListQueryKey(params),
       });
-      refetch();
+      void refetch();
     } catch {
       notify.error(t("abos.charges_regenerate_error"));
     } finally {

@@ -661,7 +661,7 @@ export default function Members() {
     // Without it, prefix-matching also invalidates the params-bearing
     // useMembers() variants other screens use (member dropdowns/selectors),
     // which is needless work.
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningMembersListQueryKey(),
       exact: true,
     });
@@ -988,7 +988,7 @@ export default function Members() {
         onCreated={() => {
           notify.success(t("members.invitation_sent"));
           // exact:true — scope to this page's key (see invalidateMembersList above).
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getCommissioningMembersListQueryKey(),
             exact: true,
           });

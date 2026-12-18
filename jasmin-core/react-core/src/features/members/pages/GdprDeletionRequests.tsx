@@ -44,10 +44,10 @@ export default function GdprDeletionRequests() {
         onSuccess: () => {
           notify.success(t("gdpr.rejected"));
           // Pending list shrinks; decided list gains a new row.
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getGdprAdminPendingDeletionsRetrieveQueryKey(),
           });
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getGdprAdminDecidedDeletionsListQueryKey(),
           });
           closeRejectModal();

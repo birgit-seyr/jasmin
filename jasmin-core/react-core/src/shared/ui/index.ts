@@ -31,10 +31,9 @@ export {
   RASTER_PICTURE_ACCEPT,
 } from './PictureUploadField';
 export { usePictureUpload } from './usePictureUpload';
-export { default as StatsAreaChart } from './StatsAreaChart';
-export type { StatsAreaSeries } from './StatsAreaChart';
-export { default as StatsBarChart } from './StatsBarChart';
-export type { StatsBarSeries } from './StatsBarChart';
+// StatsAreaChart and StatsBarChart are imported by their own path, never from
+// here: Rolldown loads every module this barrel re-exports with each chunk that
+// imports it, so they would put recharts (~170 kB gzip) on the app shell.
 export {
   StatusButton,
   LinkButton,

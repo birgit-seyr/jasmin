@@ -69,6 +69,7 @@ export default [
   {
     ignores: [
       'dist',
+      'coverage',
       'src/shared/api/generated',
     ],
   },

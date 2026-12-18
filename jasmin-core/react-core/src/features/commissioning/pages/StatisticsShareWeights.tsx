@@ -10,8 +10,9 @@ import type {
   ShareWeightsSummary,
 } from "@shared/api/generated/models";
 import { useIsDarkTheme } from "@shared/contexts/LocaleContext";
-import { ExplainerText, StatsBarChart, PageHeader } from "@shared/ui";
-import type { StatsBarSeries } from "@shared/ui";
+import { ExplainerText, PageHeader } from "@shared/ui";
+import StatsBarChart from "@shared/ui/StatsBarChart";
+import type { StatsBarSeries } from "@shared/ui/StatsBarChart";
 import {
   colorRamp,
   formatWeekKey,

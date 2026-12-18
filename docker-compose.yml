@@ -223,6 +223,10 @@ services:
     build:
       context: ./jasmin-core/django-core
       target: runtime
+      args:
+        # Set by deploy.sh to the release it tags; error reports name it. The
+        # image keeps it, so huey (same image) and a rollback report it too.
+        JASMIN_RELEASE: ${JASMIN_RELEASE:-}
     image: jasmin/backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     logging: *default-logging

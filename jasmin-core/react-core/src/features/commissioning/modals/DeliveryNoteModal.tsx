@@ -145,7 +145,7 @@ export default function DeliveryNoteModal({
   // disappears) and occasionally keeps a just-deleted row visible.
   // Round-tripping through the cache is the reliable fix.
   const invalidateDeliveryNote = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningDeliveryNotesRetrieveQueryKey(deliveryNoteId!),
     });
   }, [queryClient, deliveryNoteId]);

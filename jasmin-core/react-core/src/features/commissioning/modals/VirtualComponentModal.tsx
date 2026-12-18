@@ -172,7 +172,7 @@ export default function VirtualComponentModal({
         })),
       });
 
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: getCommissioningVirtualVariationComponentsListQueryKey({
           virtual_variation: String(share_type_variation),
         }),

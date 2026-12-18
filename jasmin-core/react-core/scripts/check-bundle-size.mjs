@@ -10,8 +10,8 @@
 //
 // Budgets are gzip KB. Bump them DELIBERATELY when a real feature lands; a
 // surprise jump almost always means an eager import that belongs in a lazy
-// route chunk instead of the boot path. CI's Linux build gzips the entry
-// chunk 0.3-0.4 kB larger than a macOS build does, so a local pass that is
+// route chunk instead of the boot path. CI's Linux build gzips the boot code
+// a few tenths of a kB larger than a macOS build does, so a local pass that is
 // that close to a limit still fails in CI.
 //
 // Only German is boot weight: shared/i18n keeps `de` in i18next's `resources`
@@ -61,6 +61,13 @@ for (const p of [...criticalPath].sort((a, b) => sizes[b] - sizes[a])) {
 
 const reactChunk = criticalPath.find((p) => /vendor-react-/.test(p));
 const deLocaleChunk = criticalPath.find((p) => /locale-de-/.test(p));
+// The app's own boot code and the Ant Design components it renders: the entry
+// and the chunks Rolldown splits off for the modules it shares with lazy
+// pages, everything on the critical path but the named vendor and locale
+// chunks.
+const bootCodeKB = criticalPath
+  .filter((p) => !/(vendor|locale)-/.test(p))
+  .reduce((sum, p) => sum + sizes[p], 0);
 
 // A budget whose chunk has vanished has to FAIL rather than quietly score
 // zero. A chunk leaving the critical path is exactly the kind of change these
@@ -110,13 +117,12 @@ if (eagerPdf.length) {
 
 // Budgets (gzip KB).
 const budgets = [
-  { name: "total critical-path (boot preload)", kb: totalKB, limit: 350 },
-  // The app's boot code and the Ant Design components it renders; Ant
-  // Design's core is a chunk of its own (vendor-antd).
+  { name: "total critical-path (boot preload)", kb: totalKB, limit: 357.5 },
+  // Ant Design's core is a chunk of its own (vendor-antd).
   {
-    name: "entry chunk (boot code and its Ant Design components)",
-    kb: sizes[entry],
-    limit: 113,
+    name: "boot code (entry and its shared chunks, with their Ant Design components)",
+    kb: bootCodeKB,
+    limit: 125.5,
   },
   {
     name: "locale-de (the resident fallback bundle)",

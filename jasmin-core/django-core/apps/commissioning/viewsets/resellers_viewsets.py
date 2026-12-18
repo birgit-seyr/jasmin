@@ -8,6 +8,7 @@ from django.contrib.postgres.aggregates import StringAgg
 from django.db.models import Count, F, Prefetch, QuerySet
 from django.db.models.expressions import Exists, OuterRef
 from drf_spectacular.utils import (
+    OpenApiParameter,
     OpenApiResponse,
     PolymorphicProxySerializer,
     extend_schema,
@@ -843,6 +844,9 @@ class CrateOrderContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
     @extend_schema(
         request=CrateOrderContentUpdateRequestSerializer,
         description="Update the crate line the id names.",
+        parameters=[
+            OpenApiParameter(name="id", location=OpenApiParameter.PATH, type=str)
+        ],
         responses={
             200: PolymorphicProxySerializer(
                 component_name="CrateOrderContentPartialUpdateResponse",
@@ -888,6 +892,7 @@ class CrateOrderContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
     @extend_schema(
         description="Delete the order's directly added crate rows on the line the id names.",
         parameters=[
+            OpenApiParameter(name="id", location=OpenApiParameter.PATH, type=str),
             catalogue_param("year", required=True),
             catalogue_param("delivery_week", required=True),
             catalogue_param("day_number", required=True),

@@ -1260,7 +1260,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
           officeMode={!selfService}
           onClose={() => {
             setSepaModalOpen(false);
-            refetchBillingProfiles();
+            void refetchBillingProfiles();
           }}
         />
       )}

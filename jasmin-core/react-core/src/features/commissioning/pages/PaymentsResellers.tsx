@@ -77,7 +77,7 @@ export default function PaymentsResellers() {
   );
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningOrdersOverviewListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

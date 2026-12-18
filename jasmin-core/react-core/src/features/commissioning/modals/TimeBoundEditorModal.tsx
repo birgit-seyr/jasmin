@@ -151,7 +151,7 @@ export default function TimeBoundEditorModal<T, TCreate = T, TUpdate = TCreate>(
   // modals are the documented carve-out. A delete refetches too, and every
   // change tells the page behind the modal.
   const refetchAfterChange = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: getListQueryKey(listParams) });
+    void queryClient.invalidateQueries({ queryKey: getListQueryKey(listParams) });
     onSave?.();
   }, [queryClient, getListQueryKey, listParams, onSave]);
 

@@ -25,7 +25,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.template.loader import render_to_string
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.request import Request
@@ -418,6 +418,9 @@ class BackgroundJobViewSet(RolePermissionsMixin, viewsets.ViewSet):
     @extend_schema(
         operation_id="notifications_jobs_retrieve",
         tags=["notifications"],
+        parameters=[
+            OpenApiParameter(name="id", location=OpenApiParameter.PATH, type=str)
+        ],
         responses={
             200: BackgroundJobSerializer,
             401: ErrorResponseSerializer,

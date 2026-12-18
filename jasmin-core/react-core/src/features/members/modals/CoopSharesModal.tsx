@@ -204,14 +204,14 @@ export default function CoopSharesModal({
   );
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningCoopSharesListQueryKey(listParams),
     });
     // Also refresh the parent Members list: it renders a server-computed
     // ``coop_shares_total`` per row, drives the ``total === 0`` min-equity
     // warning, and feeds the page total stat — none of which are keyed on the
     // coop-shares query, so they'd stay stale after an add / edit / delete here.
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningMembersListQueryKey(),
     });
   }, [queryClient, listParams]);

@@ -34,7 +34,7 @@ export function useWaitingListEntries() {
 
   const invalidateData = useCallback(() => {
     for (const params of [QUEUED_PARAMS, DECLINED_OR_EXPIRED_PARAMS]) {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: getCommissioningAbosListQueryKey(params),
       });
     }

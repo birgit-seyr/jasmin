@@ -212,6 +212,31 @@ class TestInitSentry:
         assert captured["trace_propagation_targets"] == []
         assert captured["environment"] == "production"
 
+    @pytest.mark.parametrize(
+        ("value", "release"),
+        [
+            ("20261218-120000-a1b2c3d", "20261218-120000-a1b2c3d"),
+            ("", None),
+            (None, None),
+        ],
+    )
+    def test_reports_the_release_the_image_was_built_as(
+        self, monkeypatch, value, release
+    ):
+        from core import sentry_setup
+
+        if value is None:
+            monkeypatch.delenv("JASMIN_RELEASE", raising=False)
+        else:
+            monkeypatch.setenv("JASMIN_RELEASE", value)
+        captured: dict = {}
+        monkeypatch.setattr(
+            sentry_setup.sentry_sdk, "init", lambda **kwargs: captured.update(kwargs)
+        )
+        sentry_setup.init_sentry("https://key@example.invalid/1", debug=False)
+
+        assert captured["release"] == release
+
 
 class TestScrubSecretPaths:
     @pytest.mark.parametrize(

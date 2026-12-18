@@ -97,7 +97,7 @@ export function useOffersData({
   );
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningOffersListQueryKey(offersListParams),
     });
   }, [queryClient, offersListParams]);
@@ -134,7 +134,7 @@ export function useOffersData({
   );
 
   const invalidateSendingStatus = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey:
         getCommissioningOfferSendingStatusListQueryKey(sendingStatusParams),
     });

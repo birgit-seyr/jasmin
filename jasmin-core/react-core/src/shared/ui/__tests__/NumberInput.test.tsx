@@ -201,7 +201,9 @@ describe("NumberInput in a form", () => {
 
     expect(form?.getFieldValue("fee")).toBe(2.75);
     expect(fee).not.toHaveFocus();
-    act(() => form?.getFieldInstance("fee").focus());
+    act(() => {
+      form?.getFieldInstance("fee").focus();
+    });
     expect(fee).toHaveFocus();
   });
 });

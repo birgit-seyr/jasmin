@@ -166,7 +166,7 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
           getNotificationsEmailTemplatesRetrieveQueryKey(slug!),
           data,
         );
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getNotificationsEmailTemplatesListQueryKey(),
         });
       },
@@ -184,7 +184,7 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
           getNotificationsEmailTemplatesRetrieveQueryKey(slug!),
           data,
         );
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getNotificationsEmailTemplatesListQueryKey(),
         });
         notify.success(t("email_templates.reset_done"));

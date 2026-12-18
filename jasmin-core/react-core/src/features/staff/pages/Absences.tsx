@@ -89,13 +89,13 @@ export default function Absences() {
           (employee) => employee.id === data.employee_id,
         );
         if (saved) showEmployee(data, saved);
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getStaffWeeklyPlanGridRetrieveQueryKey(),
         });
       },
       onError: (error, { data }) => {
         notify.error(getErrorMessage(error, t("staff.save_failed")));
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getStaffAbsencesWeekRetrieveQueryKey({
             year: data.year,
             week: data.week,
@@ -238,7 +238,7 @@ export default function Absences() {
             getStaffWeeklyPlanGridRetrieveQueryKey(),
             getStaffEmployeesListQueryKey(),
           ]) {
-            queryClient.invalidateQueries({ queryKey });
+            void queryClient.invalidateQueries({ queryKey });
           }
         },
         onError: (error) =>

@@ -320,12 +320,12 @@ export default function ConfigurationDeliveryDays() {
   );
 
   const invalidateShares = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningSharesDeliveryDaysListQueryKey(),
     });
   }, [queryClient]);
   const invalidateOrders = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningOrdersDeliveryDaysListQueryKey(),
     });
   }, [queryClient]);

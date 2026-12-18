@@ -47,7 +47,7 @@ export default function ResellerEditModal({
   );
 
   const close = () => {
-    if (changed.current) queryClient.invalidateQueries();
+    if (changed.current) void queryClient.invalidateQueries();
     onClose();
   };
 
@@ -79,7 +79,7 @@ export default function ResellerEditModal({
         onClose={() => setInvoiceSettingsOpen(false)}
         onSaved={() => {
           changed.current = true;
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getCommissioningResellersRetrieveQueryKey(resellerId),
           });
         }}

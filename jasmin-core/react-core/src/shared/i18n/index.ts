@@ -17,7 +17,9 @@ const resources = {
   }
 };
 
-i18n
+// i18next resolves ``init``'s promise even when loading fails; the error goes
+// to the callback, which isn't needed here.
+void i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({

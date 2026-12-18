@@ -41,7 +41,7 @@ export default function PaymentCyclesCard() {
         await commissioningPaymentCyclesPartialUpdate(String(cycle.id), {
           is_active: newActive,
         });
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getCommissioningPaymentCyclesListQueryKey(),
         });
       } catch (error) {

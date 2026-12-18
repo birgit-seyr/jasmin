@@ -6,7 +6,7 @@ import "@testing-library/jest-dom/vitest";
 // `expect(await axe(container)).toHaveNoViolations()` with the `axe` from
 // `./axe` — the layer that catches rendered-DOM a11y issues jsx-a11y (static,
 // raw JSX) can't see. The package's `extend-expect` entry registers nothing at
-// runtime and types the matcher on the `Vi` namespace that vitest 3 no longer
+// runtime and types the matcher on the `Vi` namespace that vitest no longer
 // reads, so the matcher is registered with expect.extend and typed below.
 import type { AxeMatchers } from "vitest-axe/matchers";
 import * as axeMatchers from "vitest-axe/matchers";
@@ -14,8 +14,8 @@ import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 import { cleanup, configure } from "@testing-library/react";
 
 declare module "vitest" {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- merging with vitest's Assertion needs its type parameter
-  interface Assertion<T = any> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- merging with vitest's Matchers needs its type parameters
+  interface Matchers<R, T> {
     toHaveNoViolations: AxeMatchers["toHaveNoViolations"];
   }
 }

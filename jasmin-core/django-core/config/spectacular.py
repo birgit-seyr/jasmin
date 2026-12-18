@@ -37,6 +37,12 @@ SPECTACULAR_SETTINGS = {
         "TicketStatusEnum": "apps.shared.support.models.TicketStatus",
         "TicketPriorityEnum": "apps.shared.support.models.TicketPriority",
         "AuthorKindEnum": "apps.shared.support.models.AuthorKind",
+        # The user's and the tenant's language fields share one choice set, as do
+        # ``default_planting_mode`` and ``planting_mode``. The language set keeps
+        # its older name: renaming the ``allOf`` ref of the nullable
+        # ``user_language`` reads to oasdiff as a breaking change.
+        "UserLanguageEnum": "apps.shared.languages.LanguageChoices",
+        "PlantingModeEnum": "apps.cultivation.models.choices.PlantingOptions",
         # A ``code`` field would otherwise name it ``CodeEnum``.
         "RetentionBlockerCodeEnum": "apps.gdpr.services.retention.RetentionBlockerCode",
         # Two request bodies have a ``model`` ChoiceField with different choice

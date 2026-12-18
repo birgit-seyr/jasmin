@@ -119,7 +119,7 @@ export default function WeeklyPlanCopyTools({
               }),
             );
           }
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getStaffWeeklyPlanGridRetrieveQueryKey({ year, week }),
           });
           onCopied();

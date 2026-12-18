@@ -53,7 +53,9 @@ export default function ResetPasswordPage() {
   // component unmounts first — otherwise navigate() can fire after unmount.
   useEffect(() => {
     if (!success) return;
-    const timer = setTimeout(() => navigate("/login"), 1800);
+    const timer = setTimeout(() => {
+      void navigate("/login");
+    }, 1800);
     return () => clearTimeout(timer);
   }, [success, navigate]);
 

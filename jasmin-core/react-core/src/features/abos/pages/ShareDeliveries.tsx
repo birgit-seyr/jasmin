@@ -256,7 +256,7 @@ export default function ShareDeliveries() {
   );
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningShareDeliveryOverviewListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

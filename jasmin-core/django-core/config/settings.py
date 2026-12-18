@@ -120,7 +120,6 @@ if _SENTRY_DSN:
 
 # TRANSLATION for pdfs:
 USE_I18N = True
-USE_L10N = True
 
 # Available languages
 LANGUAGES = [
@@ -138,8 +137,8 @@ LOCALE_PATHS = [
 ]
 
 
-# Security settings - SSL is handled by nginx, not Django
-SECURE_SSL_REDIRECT = False  # ← Nginx handles SSL, not Django
+SECURE_SSL_REDIRECT = False  # the gateway nginx redirects HTTP to HTTPS
+SILENCED_SYSTEM_CHECKS = ["security.W008"]  # check --deploy's warning about it
 
 # Trust nginx's X-Forwarded-Proto header
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

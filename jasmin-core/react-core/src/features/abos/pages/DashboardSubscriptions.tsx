@@ -1,6 +1,7 @@
 import { Card, DatePicker, Spin, Typography } from "antd";
 import dayjs from "dayjs";
-import { ExplainerText, StatsAreaChart, PageHeader } from "@shared/ui";
+import { ExplainerText, PageHeader } from "@shared/ui";
+import StatsAreaChart from "@shared/ui/StatsAreaChart";
 import { ReadOnlyReportTable } from "@shared/tables";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";

@@ -169,15 +169,14 @@ filterwarnings = [
     # supply a postal address). Drop this filter once sepaxml ships a
     # release that fixes the check.
     "ignore:Testing an element's truth value will always return True:DeprecationWarning:sepaxml.debit",
+    # Code that Django 6.0 removes fails its test now, while the fix is small.
+    "error::django.utils.deprecation.RemovedInDjango60Warning",
 ]
 
 # Coverage config (consumed by ``pytest-cov`` via the ``--cov`` flag).
-# Run locally with: ``poetry run pytest --cov=apps --cov-report=term``
-# CI integration deliberately deferred — wire ``--cov=apps
-# --cov-report=term`` into ``.github/workflows/ci.yml`` once a baseline
-# % is established locally, then pick ``--cov-fail-under=<N>`` 5-10
-# points below the baseline so accidental dips fail CI but won't get
-# disabled on day one.
+# Run locally with: ``poetry run pytest --cov=apps --cov-report=term``.
+# ``.github/workflows/coverage.yml`` collects it nightly, report-only: no
+# ``--cov-fail-under``, so a number never fails a run.
 [tool.coverage.run]
 source = ["apps"]
 # Line coverage only. Branch coverage is noisier (false negatives on

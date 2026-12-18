@@ -165,7 +165,7 @@ const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
   }, [data]);
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningDeliveryStationsDaysListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

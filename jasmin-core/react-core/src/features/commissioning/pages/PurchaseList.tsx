@@ -216,7 +216,7 @@ export default function PurchaseList() {
   // refreshes both weeks; next week's query refetches only while it's shown.
   const invalidateData = useCallback(() => {
     for (const params of [listParams, nextWeekParams]) {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey:
           getCommissioningDocumentationSummarySummaryRetrieveQueryKey(params),
       });

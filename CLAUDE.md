@@ -72,16 +72,20 @@ the matching section of Part 1.
   or after deploying (env vars, commands, services), and the behaviour users
   notice. Internal refactors, tests and tooling get no entry. Releases are cut
   by the user with `make release` (a `vYYYY.MM.DD` tag on main); never run it.
-  It refuses while the newest nightly E2E run on main isn't green
+  It refuses while the newest E2E run on main isn't green
   (`--skip-e2e-check` or `SKIP_E2E_CHECK=1` overrides, with a warning).
 - **A change that gives the host application something to do gets its
   `HOST-CHANGES.md` entry** under `## Unreleased`, in the same step: a new
   dependency of the modules it imports, a setting, a changed or newly refused
   field of a viewset or service the sync writes through
   (`apps/shared/tests/test_starts_inside_a_host.py` imports them). Written as
-  steps for the
-  host's developers. `make release` turns that section into the tag's only
-  when it lists something.
+  steps for the host's developers. `make release` turns that section into the
+  tag's only when it lists something. Two tests catch these changes:
+  `test_starts_inside_a_host.py` holds the packages the host's modules load to
+  its `HOST_DEPENDENCIES` list, and
+  `apps/commissioning/tests/tests_viewsets/test_host_sync_contract.py` makes
+  the sync's writes the way the sync makes them. A failure in either names the
+  step the host needs.
 - **The word "Tapir" never appears in a commit message, `CHANGELOG.md` or
   `HOST-CHANGES.md`.**
   Describe the case without the name: "when jasmin runs inside a host
@@ -452,6 +456,18 @@ back to a release that doesn't know the column, and every insert it makes
 into that table would fail on the constraint.
 `apps/shared/tests/test_new_columns_have_database_defaults.py` holds every
 migration after its app's cut-off to it.
+
+**A migration never drops, renames or retypes what the release before it
+uses.** While a deploy migrates, the old containers still serve, and
+`scripts/rollback.sh` runs the old code against the new schema. So
+`RemoveField`, `RenameField`, `DeleteModel`, `RenameModel`, `AlterModelTable`
+and an `AlterField` that changes a column's type (a longer `max_length` is
+fine) take two releases: the first stops using the column (a state-only
+removal in `SeparateDatabaseAndState`, or a new column filled alongside the
+old one), the next drops it and states why that is safe in a module-level
+`BREAKS_PREVIOUS_RELEASE = "<reason>"`.
+`apps/shared/tests/test_migrations_keep_the_previous_release_running.py` holds
+every migration after its app's cut-off to this.
 
 #### FinalizedProtectedMixin: keep Python + Postgres allowlists in sync
 
@@ -877,12 +893,15 @@ lists those tests under "skipped in CI". Locally (`CI` unset) a skip stays a
 skip. A test that would skip in CI for a reason of its own makes its own data
 instead.
 
-**Mutation testing, by hand each quarter.** `make mutation-backend` runs
+**Mutation testing, each quarter.** `make mutation-backend` runs
 mutmut (`[tool.mutmut]` in `pyproject.toml`) over `apps/shared/money.py`, the
 line-pricing helpers in `apps/commissioning/models/mixin.py`,
 `iso_week_utils.py` and the tier-price picker, with only their own
 database-free tests, and mutates only the lines those tests run. It is not part
-of `make check` or CI. A survivor is either a missing test — add one; a
+of `make check` or the CI on a push: `.github/workflows/mutation.yml` runs it
+with the frontend's on the 1st of January, April, July and October (or on
+demand) and opens one issue, "Mutation testing, <date>", with both scores and
+every surviving mutant. A survivor is either a missing test — add one; a
 tier-price case goes into the shared `tierPriceCases.json` — or a change no
 input can observe. The copy lands in `jasmin-core/django-core-mutants/`;
 `poetry run mutmut browse` in django-core shows the survivors. Property tests
@@ -961,7 +980,7 @@ vi.mock("react-i18next", () => ({
 
 | | |
 | --- | --- |
-| Runner | Vitest 3 + jsdom + @testing-library/react |
+| Runner | Vitest 5 + jsdom + @testing-library/react |
 | Configs | `vitest.config.ts` (jsdom default); per-file `// @vitest-environment node` pragma for Node-only suites (PDF generation, file I/O) |
 | Setup | `src/test/setup.ts` — jest-dom matchers, RTL cleanup, matchMedia/window polyfills (env-guarded so node-env files don't crash) |
 | MSW | `src/test/msw/server.ts` — `setupServer` with default 401 on `/auth/refresh/` so pages start logged-out. `setup.ts` wires `listen()` / `resetHandlers` / `close` — with an `onUnhandledRequest` callback, not `'error'`: it returns silently for static assets and wasm (`yoga.wasm`, pulled in by @react-pdf) and calls `print.error()` for everything else, so an unmocked API call still fails the test without dumping a binary blob into the output. |
@@ -1026,12 +1045,14 @@ vi.mock("react-i18next", () => ({
 - **Property tests** (`*.property.test.ts`) use fast-check with a bounded
   `numRuns`. `fc.assert` returns a promise and must be awaited, or a failing
   property passes.
-- **Mutation testing** (Stryker, `stryker.config.js`) runs by hand each
-  quarter over `src/shared/utils/lineNetto.ts`, `weekRange.ts` and
-  `tierPrice.ts`, against their own unit and property tests only: `make
-  mutation-frontend` (or `npm run test:mutation` in react-core). It is not part
-  of `make check` or CI. A surviving mutant gets a focused test unless no input
-  can observe it. The HTML report lands in `react-core/reports/mutation/`
+- **Mutation testing** (Stryker, `stryker.config.js`) runs over
+  `src/shared/utils/lineNetto.ts`, `weekRange.ts` and `tierPrice.ts`, against
+  their own unit and property tests only: `make mutation-frontend` (or `npm run
+  test:mutation` in react-core). It is not part of `make check` or the CI on a
+  push; the quarterly `.github/workflows/mutation.yml` runs it and puts the
+  score and the survivors into an issue, with the HTML report as the run's
+  `stryker-report` artifact. A surviving mutant gets a focused test unless no
+  input can observe it. The HTML report lands in `react-core/reports/mutation/`
   (gitignored).
 
 ---
@@ -1289,14 +1310,15 @@ POSTGRES_PORT=5433 poetry run pytest --maxfail=1 -q        # stop after first fa
 POSTGRES_PORT=5433 poetry run pytest --randomly-seed=1234  # replay one random order
 POSTGRES_PORT=5433 poetry run pytest -p no:randomly        # file order
 POSTGRES_PORT=5433 poetry run pytest --cov=apps --cov-report=html
-make mutation-backend                       # mutmut over the money, ISO-week and tier-price cores (host, ~2 min)
+make mutation-backend                       # mutmut over the money, ISO-week and tier-price cores (host, ~2 min; quarterly in mutation.yml)
 ```
 
 **`POSTGRES_PORT=5433` is not optional on the host.** The setting defaults to
 5432, where a native Postgres usually sits with no `jasmin` role, so a bare
 `poetry run pytest` errors in every fixture. `make test-local` sets it for you.
 Never run two pytest sessions at once — they share one schema and clobber each
-other; give a second run its own `POSTGRES_DB=<name>`.
+other; give a second run its own `POSTGRES_DB=<name>` (`make test-local
+TEST_DB=<name>`, which ignores a `POSTGRES_DB` passed to it).
 
 Pytest configuration lives in `pyproject.toml`:
 
@@ -1313,7 +1335,8 @@ Pytest configuration lives in `pyproject.toml`:
 cd jasmin-core/react-core
 npm run test:run                 # Run tests
 npm run type-check               # TypeScript check (no emit)
-npm run test:mutation            # Stryker on the money / ISO-week / tier-price helpers (by hand, quarterly; make mutation-frontend)
+npm run test:coverage            # v8 coverage, report-only; HTML in react-core/coverage/ (nightly in coverage.yml)
+npm run test:mutation            # Stryker on the money / ISO-week / tier-price helpers (quarterly in mutation.yml; make mutation-frontend)
 ```
 
 **E2E tests (Playwright):**
@@ -1328,7 +1351,8 @@ make e2e-ui                          # Playwright UI mode
 `jasmin-core/e2e/` is a package of its own (pinned `@playwright/test`, its own
 `npm run type-check`), outside react-core's lint, type-check and tests. It runs
 against the dev stack in its own `e2e` / `e2e_other` tenants, never in `test`.
-CI runs it nightly and on demand (`.github/workflows/e2e.yml`), not on PRs. Its
+CI runs it on every push to main, nightly and on demand
+(`.github/workflows/e2e.yml`); a newer push cancels the running suite. Its
 README holds the details; the rules:
 
 - Select by role and accessible name; a `data-testid` only where none fits.
@@ -1438,14 +1462,23 @@ npm run lint:fix                 # Auto-fix issues
   upgrade the base image's packages (`apt-get upgrade`, `apk upgrade`), so only
   a fix the distribution has announced but not yet published can fail, and
   `.trivyignore` skips one of those with an expiry date. It then boots them on
-  production settings with the app logged in as its own database role, and
-  takes a backup through a restore (`docker-smoke` boots the dev image)
+  production settings with the app logged in as its own database role, runs
+  Django's deploy checks (`check --deploy --fail-level WARNING`; an accepted
+  warning is silenced in `SILENCED_SYSTEM_CHECKS` with its reason), and takes a
+  backup through a restore (`docker-smoke` boots the dev image)
 - Gateway: the nginx config check, shellcheck over the shell scripts, hadolint
   over the Dockerfiles and zizmor over the workflows
 - Two "you forgot to regenerate" gates fail PRs most often: `makemigrations
   --check --dry-run`, and the schema-freshness diff (`spectacular` then
   `git diff --exit-code` on `schema.yml`)
 - Concurrency-cancels in-flight runs when a new commit lands on the same branch/PR
+- `mutation.yml` runs on a schedule, not on pushes: Stryker and mutmut on the
+  1st of January, April, July and October, or on demand. It opens one issue
+  with both scores and the surviving mutants, also when a job failed;
+  surviving mutants never fail it
+- `coverage.yml` runs nightly and on demand: vitest and pytest coverage, the
+  totals in the step summary and the HTML reports as artifacts. Report-only: a
+  number never fails it
 
 ### Production deployment
 
@@ -1613,8 +1646,12 @@ across `vite.config.js`, `vitest.config.ts` and `tsconfig.json`.
 
 - Path aliases: `@`, `@app`, `@shared`, `@features`, `@hooks`, `@routing`
 - API proxy: proxies `/api`, `/media`, `/static` to backend (tenant-aware)
-- Build: vendor chunks for React, the router, the API client, Ant Design's core
-  and the PDF stack; one chunk per language
+- Build (Rolldown): named chunks for React, the router, the API client, Ant
+  Design's config provider and the PDF stack (`codeSplitting.groups`), one per
+  language. Rolldown loads every module a barrel re-exports with each chunk
+  that imports the barrel, so a component with a heavy library (the recharts
+  charts) is imported by its own path, not through `@shared/ui`. `npm run size`
+  budgets the boot path and its boot code
 
 **Docker Compose** — multi-stage builds, dev vs. runtime targets, health checks
 

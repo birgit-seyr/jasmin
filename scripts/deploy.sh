@@ -173,6 +173,10 @@ log "building images (first build takes a few minutes)"
 # there's no git checkout.
 VITE_BUILD_ID="$(git rev-parse --short HEAD 2>/dev/null || date -u +%Y%m%d%H%M%S)"
 export VITE_BUILD_ID
+# The release these images are tagged as below. Baked into the backend image
+# too, where error reports (Sentry/GlitchTip) name it.
+RELEASE="$(date -u +%Y%m%d-%H%M%S)-${VITE_BUILD_ID}"
+export JASMIN_RELEASE="$RELEASE"
 # --pull and the pull below fetch the newest build of each tag (python:3.14-slim,
 # postgres:15-alpine, …), so OS and library fixes ship with every deploy instead
 # of waiting for someone to pull by hand. A registry hiccup — a Docker Hub rate
@@ -193,7 +197,6 @@ docker compose pull --quiet postgres redis gateway certbot uptime-kuma || \
 # a rebuild. The time is in the tag because an unchanged image (the backup one,
 # mostly) keeps its old creation time across builds.
 KEEP_RELEASES=5
-RELEASE="$(date -u +%Y%m%d-%H%M%S)-${VITE_BUILD_ID}"
 # The release tags of repository $1, newest first.
 release_tags() {
     docker image ls "$1" --format '{{.Tag}}' | grep -E '^[0-9]{8}-[0-9]{6}-' | sort -r || true

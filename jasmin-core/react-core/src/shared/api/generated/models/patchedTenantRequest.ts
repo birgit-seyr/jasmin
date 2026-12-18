@@ -5,7 +5,7 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
-import type { TenantLanguageEnum } from './tenantLanguageEnum';
+import type { UserLanguageEnum } from './userLanguageEnum';
 
 /**
  * Full tenant payload — staff-only on read, admin-only on write.
@@ -29,7 +29,7 @@ import type { TenantLanguageEnum } from './tenantLanguageEnum';
  * operational config.
  */
 export interface PatchedTenantRequest {
-  tenant_language?: TenantLanguageEnum;
+  tenant_language?: UserLanguageEnum;
   /**
      * @maxLength 500
      * @nullable

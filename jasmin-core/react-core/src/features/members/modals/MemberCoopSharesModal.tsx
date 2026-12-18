@@ -89,11 +89,11 @@ export default function MemberCoopSharesModal({
   const { mutate, isPending } = useCommissioningMyCoopSharesSubscribeCreate({
     mutation: {
       onSuccess: () => {
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getCommissioningMembersRetrieveQueryKey(memberId),
         });
         // The member self-view card splits confirmed/pending from my_member_data.
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getCommissioningMyMemberDataRetrieveQueryKey(),
         });
         reset();

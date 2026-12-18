@@ -114,7 +114,7 @@ export default function MarketPrices() {
     return rows as unknown as TableRecord[];
   }, [prices, pickedGroups, t]);
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningMarketPricesListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

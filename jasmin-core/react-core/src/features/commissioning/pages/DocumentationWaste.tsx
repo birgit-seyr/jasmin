@@ -126,7 +126,7 @@ export default function DocumentationWaste() {
       })) as unknown as TableRecord[];
   }, [rawData, selectedStorage]);
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningWasteListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

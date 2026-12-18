@@ -59,10 +59,10 @@ export default function PendingDeletionsTable({
           setApproveTarget(null);
           // Both lists are now stale: the approved row leaves pending
           // and shows up in decided.
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getGdprAdminPendingDeletionsRetrieveQueryKey(),
           });
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getGdprAdminDecidedDeletionsListQueryKey(),
           });
         },

@@ -99,13 +99,13 @@ export default function SaturdayShifts() {
             (employee) => employee.id === data.employee_id,
           );
           if (saved) showEmployee(data.year, saved.id, saved);
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getStaffWeeklyPlanGridRetrieveQueryKey(),
           });
         },
         onError: (error, { data }) => {
           notify.error(getErrorMessage(error, t("staff.save_failed")));
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getStaffSaturdayShiftsYearRetrieveQueryKey({
               year: data.year,
             }),

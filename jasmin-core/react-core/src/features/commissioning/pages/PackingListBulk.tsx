@@ -376,7 +376,7 @@ export default function PackingListBulk() {
   );
 
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningPackingListBulkListQueryKey(
         listParams as unknown as CommissioningPackingListBulkListParams,
       ),

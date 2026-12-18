@@ -97,7 +97,7 @@ export default function ShareWeightsSection({
     [rawData],
   );
   const invalidateData = useCallback(() => {
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningSharesListQueryKey(listParams),
     });
   }, [queryClient, listParams]);

@@ -9,7 +9,7 @@ resource and benefit from the standard ViewSet shape — including the
 
 from __future__ import annotations
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.request import Request
@@ -36,6 +36,11 @@ from .services import (
     update_user_admin,
 )
 from .services.two_factor_service import reset_by_admin, user_ids_with_two_factor
+
+# A plain ViewSet has no queryset to type the path's ``id`` from.
+_USER_ID_PARAMETER = OpenApiParameter(
+    name="id", location=OpenApiParameter.PATH, type=str
+)
 
 
 class AdminUserViewSet(RolePermissionsMixin, ViewSet):
@@ -129,6 +134,7 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
 
     @extend_schema(
         summary="Update a tenant user (admin)",
+        parameters=[_USER_ID_PARAMETER],
         request=AdminUserUpdateRequestSerializer,
         responses={
             200: AdminUserRowSerializer,
@@ -163,6 +169,7 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
             "Every resend is refused with 409 while the tenant has no SMTP "
             "host of its own."
         ),
+        parameters=[_USER_ID_PARAMETER],
         request=None,
         responses={
             200: AdminUserRowSerializer,
@@ -214,6 +221,7 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
             "accepted yet. The account row is kept, so a cancellation made in "
             "error is undone by resending rather than by re-provisioning."
         ),
+        parameters=[_USER_ID_PARAMETER],
         request=None,
         responses={
             200: AdminUserRowSerializer,
@@ -245,6 +253,7 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
             "until it does. Needs a fresh step-up; refused for the admin's own "
             "account and for a user without two-factor auth."
         ),
+        parameters=[_USER_ID_PARAMETER],
         request=None,
         responses={
             200: AdminUserRowSerializer,

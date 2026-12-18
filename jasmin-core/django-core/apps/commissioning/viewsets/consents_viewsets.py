@@ -395,7 +395,7 @@ class ConsentRecordViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             member=member,
             document=document,
             ip_address=client_ip(request) or None,
-            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            user_agent=request.headers.get("user-agent", ""),
         )
         return Response(
             ConsentRecordSerializer(record).data, status=status.HTTP_201_CREATED

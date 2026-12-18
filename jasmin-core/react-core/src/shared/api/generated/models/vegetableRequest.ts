@@ -5,8 +5,8 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
-import type { DefaultPlantingModeEnum } from './defaultPlantingModeEnum';
 import type { FertilizerRequirementEnum } from './fertilizerRequirementEnum';
+import type { PlantingModeEnum } from './plantingModeEnum';
 import type { VegetableUnitEnum } from './vegetableUnitEnum';
 
 export interface VegetableRequest {
@@ -25,7 +25,7 @@ export interface VegetableRequest {
   default_planting_lines: number;
   /** @pattern ^-?\d{0,2}(?:\.\d{0,2})?$ */
   default_distance_in_row: string;
-  default_planting_mode: DefaultPlantingModeEnum;
+  default_planting_mode: PlantingModeEnum;
   /**
      * @minimum -2147483648
      * @maximum 2147483647

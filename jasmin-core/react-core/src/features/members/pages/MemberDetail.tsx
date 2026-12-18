@@ -103,7 +103,7 @@ const MemberDetail = () => {
     mutation: {
       meta: { silent: true },
       onSuccess: () => {
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: getCommissioningShareDeliveryListQueryKey(),
         });
       },
@@ -190,10 +190,10 @@ const MemberDetail = () => {
   const handleDeliverySuccess = () => {
     setDeliveryModalVisible(false);
     setSelectedDelivery(null);
-    queryClient.invalidateQueries({
+    void queryClient.invalidateQueries({
       queryKey: getCommissioningShareDeliveryListQueryKey(),
     });
-    queryClient.invalidateQueries({ queryKey: getCommissioningAbosListQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getCommissioningAbosListQueryKey() });
   };
 
   // With the app-wide staleTime:0 the first (uncached) navigation renders
@@ -409,16 +409,16 @@ const MemberDetail = () => {
         onSuccess={() => {
           setNewSubscriptionModalVisible(false);
           setSubscribeSuccessOpen(true);
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getCommissioningAbosListQueryKey(subscriptionListParams),
           });
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getCommissioningShareDeliveryListQueryKey({
               member: id,
               year: currentYear,
             }),
           });
-          queryClient.invalidateQueries({
+          void queryClient.invalidateQueries({
             queryKey: getCommissioningShareDeliveryListQueryKey({
               member: id,
               year: currentYear + 1,
@@ -472,7 +472,7 @@ const MemberDetail = () => {
             setCoopSharesModalVisible(false);
             // Refresh the member detail so the card's coop_shares_total reflects
             // any shares just subscribed/edited in the modal.
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
               queryKey: getCommissioningMembersRetrieveQueryKey(id!),
             });
           }}

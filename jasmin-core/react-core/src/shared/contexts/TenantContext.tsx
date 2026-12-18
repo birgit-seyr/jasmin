@@ -214,7 +214,7 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
       }
     };
 
-    initTenant();
+    void initTenant();
 
     return () => {
       cancelled = true;
@@ -306,7 +306,7 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
         const tenantId = currentTenant.id ?? null;
         if (fullFetchedForIdRef.current === tenantId) return;
         fullFetchedForIdRef.current = tenantId;
-        refreshTenantFull();
+        void refreshTenantFull();
         unsubscribe();
       });
       return unsubscribe;
@@ -314,7 +314,7 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
 
     fullFetchedForIdRef.current = currentTenant.id;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- refreshTenantFull sets state only once its fetch resolves, never synchronously
-    refreshTenantFull();
+    void refreshTenantFull();
     // ``refreshTenantFull`` reads ``currentTenant?.id`` from its own
     // closure; the ref guard above is what prevents the effect from
     // re-firing on every state update.
