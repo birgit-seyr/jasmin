@@ -133,7 +133,7 @@ describe("PurchaseListPDF", () => {
       "—",
       "",
     ]);
-    expect(styleOf(within(rowOf("Ginger")).getAllByText("—")[0])).toMatchObject({
+    expect(styleOf(within(rowOf("Ginger")).getAllByText("—")[0]!)).toMatchObject({
       color: sheet.secondary,
     });
   });

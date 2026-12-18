@@ -73,7 +73,7 @@ const checkboxOf = (name: string) =>
   within(screen.getByText(name).closest("tr") as HTMLElement).getByRole(
     "checkbox",
   );
-const selectAll = () => screen.getAllByRole("checkbox")[0];
+const selectAll = () => screen.getAllByRole("checkbox")[0]!;
 
 describe("EditableTable row selection held by the page", () => {
   it("shows no tick once the last ticked row is unticked, and then selects only the next one", async () => {
@@ -190,7 +190,7 @@ describe("EditableTable row selection across pages", () => {
 
     expect(bulkActionIds()).toBe("0,1,2,3,4,5,6,7,8,9,10");
     // The pager sits above and below the table.
-    await userEvent.click(screen.getAllByTitle("2")[0]);
+    await userEvent.click(screen.getAllByTitle("2")[0]!);
     expect(checkboxOf("Pear 10")).toBeChecked();
     expect(checkboxOf("Pear 11")).not.toBeChecked();
 

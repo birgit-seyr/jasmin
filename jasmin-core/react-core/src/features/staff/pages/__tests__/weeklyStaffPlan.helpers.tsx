@@ -60,7 +60,7 @@ export const FRIDAY = 4;
 export const SATURDAY = 5;
 
 /** Anna on Monday and Ben on Wednesday, both on the first Harvest line. */
-export const PLANNED: WeeklyPlanAssignmentRequest[] = [
+export const PLANNED: [WeeklyPlanAssignmentRequest, WeeklyPlanAssignmentRequest] = [
   { category_id: HARVEST.id, row_index: 0, day: MONDAY, employee_id: ANNA.id },
   { category_id: HARVEST.id, row_index: 0, day: WEDNESDAY, employee_id: BEN.id },
 ];
@@ -150,13 +150,13 @@ export function gridCell(
 ): HTMLElement {
   const group = screen.getByText(category, { selector: "th" }).closest("tbody");
   if (!group) throw new Error(`No grid group for category ${category}`);
-  const row = within(group).getAllByRole("row")[line];
-  return within(row).getAllByRole("cell")[day];
+  const row = within(group).getAllByRole("row")[line]!;
+  return within(row).getAllByRole("cell")[day]!;
 }
 
 /** The cell's main button: picks up its occupant, or places what is held. */
 export function cellButton(category: string, line: number, day: number) {
-  return within(gridCell(category, line, day)).getAllByRole("button")[0];
+  return within(gridCell(category, line, day)).getAllByRole("button")[0]!;
 }
 
 export function removeButton(category: string, line: number, day: number) {

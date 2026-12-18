@@ -276,7 +276,7 @@ describe("useShareArticleListColumns column set", () => {
       ["kg_per_piece_M", "commissioning.kg_per_piece"],
       ["pieces_per_kg_M", "commissioning.pieces_per_kg"],
     ]) {
-      const column = findColumn(columns, key);
+      const column = findColumn(columns, key!);
       expect(column.hidden, key).toBeFalsy();
       expect(titleText(column.title)).toBe(title);
       expect(column.className).toBe("column-group-start");

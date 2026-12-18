@@ -625,7 +625,7 @@ export function useOrdersData() {
       );
       setData(dataWithTotals);
 
-      if (newData.length > 0 && newData[0].order_number) {
+      if (newData[0]?.order_number) {
         syncOrderStateFromRow(newData[0]);
       }
     },
@@ -644,7 +644,7 @@ export function useOrdersData() {
       // OrderInfoPanel's BulkActionButton stays disabled because
       // ``orderState.orderId`` is still null (its ``selectedIds``
       // collapses to ``[]`` and the button gates on that).
-      if (newData.length > 0 && newData[0].order_number) {
+      if (newData[0]?.order_number) {
         syncOrderStateFromRow(newData[0]);
       }
     },

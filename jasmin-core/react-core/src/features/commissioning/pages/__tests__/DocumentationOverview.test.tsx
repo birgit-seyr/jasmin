@@ -134,7 +134,7 @@ beforeEach(() => {
 
 function lastParams(): Record<string, unknown> {
   const calls = overviewHookMock.mock.calls;
-  return calls[calls.length - 1][0] as Record<string, unknown>;
+  return calls[calls.length - 1]![0] as Record<string, unknown>;
 }
 
 describe("DocumentationOverview — day filter", () => {
@@ -172,7 +172,7 @@ describe("DocumentationOverview — day filter", () => {
 
   it("gates the query on a chosen share article", () => {
     render(<DocumentationOverview />);
-    const [, opts] = overviewHookMock.mock.calls[0];
+    const [, opts] = overviewHookMock.mock.calls[0]!;
     expect((opts as { query: { enabled: boolean } }).query.enabled).toBe(false);
   });
 });

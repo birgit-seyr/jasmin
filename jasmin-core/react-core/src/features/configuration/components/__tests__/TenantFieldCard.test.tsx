@@ -85,7 +85,7 @@ describe("TenantFieldCard", () => {
     await user.tab();
 
     expect(stable.mutate).toHaveBeenCalledTimes(1);
-    expect(stable.mutate.mock.calls[0][1]).toEqual({
+    expect(stable.mutate.mock.calls[0]![1]).toEqual({
       id: "tenant-1",
       data: { uid: "ATU87654321" },
     });
@@ -117,7 +117,7 @@ describe("TenantFieldCard", () => {
 
     await user.type(screen.getByRole("textbox", { name: UID }), "9");
     await user.tab();
-    stable.mutate.mock.calls[0][0].mutation.onError();
+    stable.mutate.mock.calls[0]![0].mutation.onError();
 
     expect(stable.notifyError).toHaveBeenCalledWith("common.error_saving_data");
   });
@@ -128,7 +128,7 @@ describe("TenantFieldCard", () => {
 
     await user.type(screen.getByRole("textbox", { name: UID }), "9");
     await user.tab();
-    stable.mutate.mock.calls[0][0].mutation.onError({
+    stable.mutate.mock.calls[0]![0].mutation.onError({
       isAxiosError: true,
       response: { data: { message: "Too long." } },
     });
@@ -142,7 +142,7 @@ describe("TenantFieldCard", () => {
 
     await user.type(screen.getByRole("textbox", { name: UID }), "9");
     await user.tab();
-    stable.mutate.mock.calls[0][0].mutation.onSuccess();
+    stable.mutate.mock.calls[0]![0].mutation.onSuccess();
 
     expect(stable.notifySuccess).toHaveBeenCalledWith("common.saved_successfully");
   });
@@ -171,7 +171,7 @@ describe("TenantFieldCard", () => {
     await user.type(field, "orders@farm.test");
     await user.tab();
 
-    expect(stable.mutate.mock.calls[0][1]).toEqual({
+    expect(stable.mutate.mock.calls[0]![1]).toEqual({
       id: "tenant-1",
       data: { email_for_orders: "orders@farm.test" },
     });

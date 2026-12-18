@@ -69,7 +69,7 @@ describe("useTransferUndoColumn", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /members.undo_transfer/ }));
     const buttons = screen.getAllByRole("button", { name: /members.undo_transfer/ });
-    await userEvent.click(buttons[buttons.length - 1]);
+    await userEvent.click(buttons[buttons.length - 1]!);
 
     expect(mocks.mutate).toHaveBeenCalledWith({ id: "share-1" });
   });

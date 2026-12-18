@@ -213,7 +213,7 @@ describe("ConfigurationLabels", () => {
     );
     // The fifth preset: 63.5 x 38.1 mm, 3 x 7, with margins and a gap.
     const options = document.querySelectorAll<HTMLElement>(".ant-select-item-option");
-    await userEvent.click(options[4]);
+    await userEvent.click(options[4]!);
 
     expect(await saved()).toMatchObject({
       print_mode: "sheet",
@@ -234,7 +234,7 @@ describe("ConfigurationLabels", () => {
     await userEvent.click(screen.getByRole("button", { name: /commissioning\.labels\.test_print$/ }));
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    const { labels } = printed.documents[0].props as { labels: Record<string, string>[] };
+    const { labels } = printed.documents[0]!.props as { labels: Record<string, string>[] };
     expect(labels).toEqual([
       expect.objectContaining({
         reseller: "commissioning.labels.sample.reseller",

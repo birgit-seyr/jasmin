@@ -327,13 +327,13 @@ describe("DownloadCsvTemplateButton row errors", () => {
       "4",
       "5",
     ]);
-    expect(within(rows[0]).getByText("4")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("4")).toBeInTheDocument();
     expect(
-      within(rows[0]).getByText("Unknown member number."),
+      within(rows[0]!).getByText("Unknown member number."),
     ).toBeInTheDocument();
-    expect(within(rows[1]).getByText("5")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("5")).toBeInTheDocument();
     expect(
-      within(rows[1]).getByText("quantity: A valid integer is required."),
+      within(rows[1]!).getByText("quantity: A valid integer is required."),
     ).toBeInTheDocument();
   });
 

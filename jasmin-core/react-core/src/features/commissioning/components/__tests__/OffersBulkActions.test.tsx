@@ -211,7 +211,7 @@ describe("OffersBulkActions finalizing", () => {
 
     await waitFor(() => expect(onInvalidate).toHaveBeenCalledTimes(1));
     expect(notify.warning).toHaveBeenCalledTimes(1);
-    expect(notify.warning.mock.calls[0][0]).toContain("Offer has no price");
+    expect(notify.warning.mock.calls[0]![0]).toContain("Offer has no price");
     expect(notify.error).not.toHaveBeenCalled();
     expect(onClearSelection).toHaveBeenCalledTimes(1);
   });

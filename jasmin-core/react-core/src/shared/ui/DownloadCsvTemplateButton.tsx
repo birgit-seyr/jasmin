@@ -185,7 +185,7 @@ export default function DownloadCsvTemplateButton({
     //   row 1: machine-readable dataIndex names (the actual upload schema)
     //   row 2: short, comma-free type hint per column
     const titleRow = usableColumns.map(
-      (col, i) => nodeText(col.title) || headerRow[i],
+      (col) => nodeText(col.title) || String(col.dataIndex),
     );
     const typeRow = usableColumns.map(
       (col) => selectValuesHint(col) ?? t(typeHintKeyFor(col)),

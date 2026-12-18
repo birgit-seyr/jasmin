@@ -180,7 +180,7 @@ describe("ShareTypeVariationPriceModal — editor wiring", () => {
     rerender(modal());
 
     expect(capturedProps.length).toBeGreaterThan(1);
-    expect(capturedProps.at(-1)?.api).toBe(capturedProps[0].api);
+    expect(capturedProps.at(-1)?.api).toBe(capturedProps[0]!.api);
   });
 });
 

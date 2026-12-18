@@ -2,33 +2,8 @@ import { Alert, Button, Modal, Space } from "antd";
 import DOMPurify from "dompurify";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ReactQuill from "react-quill-new";
-import "react-quill-new/dist/quill.snow.css";
-import "@shared/quill/SanitizingClipboard";
 
-const modules = {
-  toolbar: [
-    [{ header: [1, 2, 3, false] }],
-    ["bold", "italic", "underline", "strike"],
-    [{ list: "ordered" }, { list: "bullet" }],
-    [{ color: [] }, { background: [] }],
-    ["link"],
-    ["clean"],
-  ],
-};
-
-const formats = [
-  "header",
-  "bold",
-  "italic",
-  "underline",
-  "strike",
-  "list",
-  "bullet",
-  "color",
-  "background",
-  "link",
-];
+import RichTextEditor from "@shared/richText/RichTextEditor";
 
 // DOMParser parses into a document of its own, which has no browsing context:
 // nothing in the HTML loads or runs. An element of the page's document is not
@@ -39,21 +14,19 @@ const htmlToPlainText = (html: string): string =>
 const getPlainTextLength = (html: string): number =>
   htmlToPlainText(html).length;
 
-const countLines = (html: string): number => {
-  if (!html) return 0;
-  const lines = html
-    .split(/<\/p>|<br>/gi)
-    .filter((line) => htmlToPlainText(line).trim().length > 0);
-  return lines.length;
-};
+// A line ends with a paragraph, a heading, a list item or a line break, and a
+// nested list starts a new one, so every list item is a line of its own as
+// the PDFs print it.
+const LINE_END = /<\/(?:p|h[1-6]|li)>|<(?:ol|ul)\b[^>]*>|<br\s*\/?>/gi;
 
-const getMaxCharsPerLine = (html: string): number => {
-  if (!html) return 0;
-  const lines = html
-    .split(/<\/p>|<br>/gi)
-    .map((line) => htmlToPlainText(line).trim().length);
-  return Math.max(...lines, 0);
-};
+const lineLengths = (html: string): number[] =>
+  html.split(LINE_END).map((line) => htmlToPlainText(line).trim().length);
+
+const countLines = (html: string): number =>
+  lineLengths(html).filter((length) => length > 0).length;
+
+const getMaxCharsPerLine = (html: string): number =>
+  Math.max(...lineLengths(html), 0);
 
 interface ValidationState {
   lines: number;
@@ -99,11 +72,9 @@ export default function RichTextEditorModal({
   warningCharsPerLine = null,
 }: RichTextEditorModalProps) {
   const { t } = useTranslation();
-  // Stored HTML is free text from the API, and Quill rebuilds the list items
-  // of Word markup in elements of the page's own document, where handlers in
-  // them can run. So the editor and the counters start from sanitized HTML.
-  // What Quill emits is passed back unsanitized: react-quill-new reloads the
-  // editor whenever ``value`` differs from the HTML it last emitted.
+  // Stored HTML is free text from the API, so the counters start from
+  // sanitized HTML (the editor sanitizes what it loads itself). What the
+  // editor emits is its own HTML and is passed back as it is.
   const storedHtml = useMemo(() => DOMPurify.sanitize(value || ""), [value]);
   // The caller (SettingsPage) gives this component a fresh React
   // ``key`` on every open, so ``useState(storedHtml)`` initialises
@@ -275,17 +246,12 @@ export default function RichTextEditorModal({
             </span>
           )}
         </div>
-        <ReactQuill
-          theme="snow"
+        <RichTextEditor
           value={content}
           onChange={setContent}
-          modules={modules}
-          formats={formats}
-          placeholder={
-            placeholder ||
-            t("common.enter_description")
-          }
-          className="rich-text-editor-quill"
+          strike
+          placeholder={placeholder || t("common.enter_description")}
+          ariaLabel={title || t("common.edit_description")}
         />
       </div>
     </Modal>

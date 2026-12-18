@@ -1,6 +1,6 @@
 /**
- * RichTextEditorModal with the real Quill editor, which converts the stored
- * HTML it is given as soon as the modal opens.
+ * RichTextEditorModal with the real editor, which reads the stored HTML it is
+ * given as soon as the modal opens.
  */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,21 +23,21 @@ vi.mock("react-i18next", () => ({
 
 import RichTextEditorModal from "../RichTextEditorModal";
 
-// Word's list markup: Quill rebuilds each list item in an element of the
-// page's own document.
+// Word's list markup, with an element that would run code once upgraded.
 const WORD_LIST_HTML =
   '<html xmlns:w="urn:schemas-microsoft-com:office:word"><body>' +
   '<p style="mso-list:l0 level1">Bring&nbsp;a&nbsp;bag<word-list-probe></word-list-probe></p>' +
   "</body></html>";
 
-// The HTML the editor saves, with a link Quill opens in a new tab.
-const EDITOR_HTML =
+// Saved with the earlier editor: a blank line and a bulleted list.
+const STORED_HTML =
   "<h2>Pick-up</h2>" +
   "<p>Collect&nbsp;at&nbsp;the&nbsp;<strong>barn</strong>.</p>" +
+  "<p><br></p>" +
   "<ul><li>Bring&nbsp;a&nbsp;bag</li></ul>" +
-  '<p><a href="https://example.org/map" rel="noopener noreferrer" target="_blank">Map</a></p>';
+  '<p><a href="https://example.org/map">Map</a></p>';
 
-describe("RichTextEditorModal with Quill", () => {
+describe("RichTextEditorModal with the editor", () => {
   it("opens Word list markup without running anything in it", async () => {
     const constructed = vi.fn();
     customElements.define(
@@ -63,22 +63,53 @@ describe("RichTextEditorModal with Quill", () => {
     expect(constructed).not.toHaveBeenCalled();
   });
 
-  it("saves the editor's own HTML unchanged", async () => {
+  it("saves the stored HTML unchanged when nothing was edited", async () => {
     const onSave = vi.fn();
     const onClose = vi.fn();
     render(
       <RichTextEditorModal
         visible
-        value={EDITOR_HTML}
+        value={STORED_HTML}
         onSave={onSave}
         onClose={onClose}
       />,
     );
-    expect(await screen.findByText("Map")).toHaveAttribute("target", "_blank");
+    expect(await screen.findByText("Map")).toHaveAttribute(
+      "href",
+      "https://example.org/map",
+    );
 
     await userEvent.click(screen.getByRole("button", { name: /common\.save/ }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(onSave).toHaveBeenCalledWith(EDITOR_HTML);
+    expect(onSave).toHaveBeenCalledWith(STORED_HTML);
+  });
+
+  it("keeps the blank line and the bullets once the text is edited", async () => {
+    const onSave = vi.fn();
+    render(
+      <RichTextEditorModal
+        visible
+        value={STORED_HTML}
+        onSave={onSave}
+        onClose={vi.fn()}
+        maxLines={10}
+      />,
+    );
+
+    // The cursor starts in the heading, which turns into a paragraph.
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "common.rich_text.clear_formatting",
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /common\.save/ }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const saved = onSave.mock.lastCall?.[0] as string;
+    expect(saved).toMatch(/^<p>Pick-up<\/p>/);
+    expect(saved).toContain("<p><br></p>");
+    expect(saved).toContain("<ul><li>Bring&nbsp;a&nbsp;bag</li></ul>");
+    expect(screen.getByText("common.lines: 4 / 10")).toBeInTheDocument();
   });
 });

@@ -132,7 +132,7 @@ describe("DocumentationCurrentStockMobileCard contents", () => {
     unmount();
 
     renderCard(stockRow({ amount: 0 }));
-    expect(figures()[1][1]).toBe("0");
+    expect(figures()[1]![1]).toBe("0");
     expect(actualAmount()).toHaveClass("is-actual");
     expect(actualAmount()).not.toHaveClass("has-amount");
   });

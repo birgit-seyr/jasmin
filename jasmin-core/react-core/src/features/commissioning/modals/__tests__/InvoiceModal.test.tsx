@@ -896,7 +896,7 @@ describe("InvoiceModal crate lines", () => {
       screen.getByText("commissioning.netto (19%): 11,00 €"),
     ).toBeInTheDocument();
 
-    const amount = await openAt(user, crateRows()[1], AMOUNT);
+    const amount = await openAt(user, crateRows()[1]!, AMOUNT);
 
     expect(screen.getAllByRole("button", { name: "table.save" })).toHaveLength(1);
     expect(editingRow()).toBe(crateRows()[1]);
@@ -976,7 +976,7 @@ describe("InvoiceModal crate lines", () => {
     );
     await waitFor(() => expect(shownUnder(AMOUNT)).toEqual(["4"]));
 
-    const discount = await openAt(user, crateRows()[0], DISCOUNT);
+    const discount = await openAt(user, crateRows()[0]!, DISCOUNT);
     await user.clear(discount);
     await user.type(discount, "10");
     await saveLine(user);

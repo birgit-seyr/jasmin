@@ -5,7 +5,11 @@
 
 import { ROLES } from "@shared/auth/roles";
 
-export const ACCOUNT_STATUS_COLORS: Record<string, { bg: string; color: string }> = {
+// ``inactive`` is the colour of a status without one of its own.
+export const ACCOUNT_STATUS_COLORS: {
+  inactive: { bg: string; color: string };
+  [status: string]: { bg: string; color: string };
+} = {
   active: { bg: "var(--color-success-bg)", color: "var(--color-share-content)" },
   pending_approval: {
     bg: "var(--color-warning-bg)",

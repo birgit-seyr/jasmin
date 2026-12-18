@@ -131,7 +131,7 @@ function invoiceDay(dateString: string): Date {
 }
 
 function formatDate(dateString: string): string {
-  return invoiceDay(dateString).toISOString().split("T")[0].replace(/-/g, "");
+  return invoiceDay(dateString).toISOString().slice(0, 10).replace(/-/g, "");
 }
 
 function formatDueDate(dateString: string, daysToAdd: number): string {
@@ -139,7 +139,7 @@ function formatDueDate(dateString: string, daysToAdd: number): string {
   // Use UTC ms arithmetic so DST transitions can't shift the result by a
   // day; ZUGFeRD dates are calendar-day (qualifier 102) anyway.
   const due = new Date(invoiceDay(dateString).getTime() + daysToAdd * 86_400_000);
-  return due.toISOString().split("T")[0].replace(/-/g, "");
+  return due.toISOString().slice(0, 10).replace(/-/g, "");
 }
 
 // ─── XML generation ─────────────────────────────────────────────────────────

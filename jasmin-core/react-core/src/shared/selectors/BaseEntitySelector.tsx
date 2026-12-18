@@ -90,7 +90,8 @@ export default function BaseEntitySelector<V extends string | number | null>({
   // Auto-select / preserve-selection logic
   useEffect(() => {
     if (loading) return;
-    if (!options.length) {
+    const [firstOption] = options;
+    if (!firstOption) {
       if (preserveSelection && emptyValue !== undefined && value !== emptyValue) {
         onValueChange(emptyValue);
       }
@@ -102,7 +103,7 @@ export default function BaseEntitySelector<V extends string | number | null>({
     const isMissing = value === null || value === undefined || !currentExists;
 
     if (preserveSelection ? isMissing : autoSelectFirst && !value) {
-      onValueChange(options[0].value);
+      onValueChange(firstOption.value);
     }
   }, [
     options,

@@ -96,9 +96,9 @@ export default function LabelCanvas({
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) =>
-      setFrameWidth(entry.contentRect.width),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setFrameWidth(entry.contentRect.width);
+    });
     observer.observe(frame);
     return () => observer.disconnect();
   }, []);

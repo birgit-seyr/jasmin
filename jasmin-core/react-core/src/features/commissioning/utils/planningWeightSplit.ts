@@ -140,42 +140,39 @@ export function suggestPerShareAmounts(
 
   const perWeightUnit = targetTotal / denominator;
 
-  const amountsByVariation: Record<string, number> = {};
-  const lost: Record<string, number> = {};
-  for (const v of eligible) {
+  const allocations = eligible.map((v) => {
     const exact = v.targetWeight * perWeightUnit;
-    amountsByVariation[v.variationId] = floorToStep(exact, floorStep);
+    const amount = floorToStep(exact, floorStep);
     // Rounded so sizes that lost the same count as a tie, as in the Python.
-    lost[v.variationId] = Number(
-      (exact - amountsByVariation[v.variationId]).toFixed(9),
-    );
-  }
-  const handedOut = (v: VariationWeightCount) =>
-    (v.subscriberCount || 0) * amountsByVariation[v.variationId] * weeksOf(v);
+    return { v, amount, lost: Number((exact - amount).toFixed(9)) };
+  });
+  const handedOut = ({ v, amount }: (typeof allocations)[number]) =>
+    (v.subscriberCount || 0) * amount * weeksOf(v);
 
-  let rest = targetTotal - eligible.reduce((sum, v) => sum + handedOut(v), 0);
+  let rest =
+    targetTotal -
+    allocations.reduce((sum, allocation) => sum + handedOut(allocation), 0);
   // The size that lost most first, the heavier one on a tie.
-  const byLoss = [...eligible].sort(
-    (a, b) =>
-      lost[b.variationId] - lost[a.variationId] ||
-      b.targetWeight - a.targetWeight,
+  const byLoss = [...allocations].sort(
+    (a, b) => b.lost - a.lost || b.v.targetWeight - a.v.targetWeight,
   );
-  for (const v of byLoss) {
-    const cost = (v.subscriberCount || 0) * floorStep * weeksOf(v);
-    if (lost[v.variationId] > EPSILON && cost > 0 && cost <= rest + EPSILON) {
-      amountsByVariation[v.variationId] = Number(
-        (amountsByVariation[v.variationId] + floorStep).toFixed(6),
-      );
+  for (const allocation of byLoss) {
+    const cost =
+      (allocation.v.subscriberCount || 0) * floorStep * weeksOf(allocation.v);
+    if (allocation.lost > EPSILON && cost > 0 && cost <= rest + EPSILON) {
+      allocation.amount = Number((allocation.amount + floorStep).toFixed(6));
       rest -= cost;
     }
   }
 
+  const amountsByVariation: Record<string, number> = {};
   let actualTotal = 0;
-  for (const v of eligible) {
-    if (amountsByVariation[v.variationId] > capThreshold) {
-      amountsByVariation[v.variationId] = cap;
+  for (const allocation of allocations) {
+    if (allocation.amount > capThreshold) {
+      allocation.amount = cap;
     }
-    actualTotal += handedOut(v);
+    amountsByVariation[allocation.v.variationId] = allocation.amount;
+    actualTotal += handedOut(allocation);
   }
 
   return {

@@ -82,7 +82,7 @@ describe("FriendlyCaptcha", () => {
       expect.objectContaining({ sitekey: "FCtestsitekey", startMode: "auto" }),
     );
     // Mounted on a child of the rendered container, which React keeps.
-    const [widget] = fake.widgets;
+    const widget = fake.widgets[0]!;
     expect(widget.element.parentElement).toBe(container.firstChild);
 
     act(() => widget.emit("frc:widget.complete", "token-1"));
@@ -93,7 +93,7 @@ describe("FriendlyCaptcha", () => {
   it("clears the token when it expires", () => {
     const onSolution = vi.fn();
     render(<FriendlyCaptcha onSolution={onSolution} />);
-    const [widget] = fake.widgets;
+    const widget = fake.widgets[0]!;
 
     act(() => widget.emit("frc:widget.complete", "token-1"));
     act(() => widget.emit("frc:widget.expire", ""));
@@ -105,7 +105,7 @@ describe("FriendlyCaptcha", () => {
     const onSolution = vi.fn();
     const ref = createRef<FriendlyCaptchaHandle>();
     render(<FriendlyCaptcha ref={ref} onSolution={onSolution} />);
-    const [widget] = fake.widgets;
+    const widget = fake.widgets[0]!;
     act(() => widget.emit("frc:widget.complete", "token-1"));
 
     act(() => ref.current?.reset());
@@ -117,7 +117,7 @@ describe("FriendlyCaptcha", () => {
   it("destroys the widget and clears the token on unmount", () => {
     const onSolution = vi.fn();
     const { unmount } = render(<FriendlyCaptcha onSolution={onSolution} />);
-    const [widget] = fake.widgets;
+    const widget = fake.widgets[0]!;
     act(() => widget.emit("frc:widget.complete", "token-1"));
 
     unmount();
@@ -132,7 +132,7 @@ describe("FriendlyCaptcha", () => {
     const { rerender } = render(<FriendlyCaptcha onSolution={first} />);
 
     rerender(<FriendlyCaptcha onSolution={second} />);
-    act(() => fake.widgets[0].emit("frc:widget.complete", "token-1"));
+    act(() => fake.widgets[0]!.emit("frc:widget.complete", "token-1"));
 
     expect(fake.createWidget).toHaveBeenCalledTimes(1);
     expect(second).toHaveBeenLastCalledWith("token-1");

@@ -64,6 +64,15 @@ refactors, tests and tooling stay in the commit log.
   missing or the total is zero or negative (a cancellation), instead of a code
   no banking app can pay from.
   When the QR code can't be made, the invoice PDF still opens, without it.
+- The text editor (email templates, consent documents, the privacy policy,
+  order instructions, delivery station details, share type descriptions) has a
+  new toolbar with the same formatting as before. Colours come from 14 named
+  swatches, and a link is set or removed in a small popover. Texts written
+  before load as they were, bullet lists and blank lines included. In the
+  reseller document texts, which have a line limit, each heading and list item
+  now counts as a line of its own, as the PDF prints it; a text with a list
+  that fitted before may need shortening before it can be saved again.
+- Reseller PDFs show the text and background colours set in the editor.
 
 ## v2026.12.17
 

@@ -88,11 +88,11 @@ describe("PaymentsCard", () => {
   it("shows the empty state and disables the queries when there is no member", () => {
     renderCard({});
     expect(screen.getByText("members.no_payments")).toBeInTheDocument();
-    const [, options] = chargesHook.mock.calls[0];
+    const [, options] = chargesHook.mock.calls[0]!;
     expect((options as { query: { enabled: boolean } }).query.enabled).toBe(
       false,
     );
-    const [, profileOptions] = profilesHook.mock.calls[0];
+    const [, profileOptions] = profilesHook.mock.calls[0]!;
     expect(
       (profileOptions as { query: { enabled: boolean } }).query.enabled,
     ).toBe(false);

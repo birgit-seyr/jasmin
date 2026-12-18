@@ -82,9 +82,8 @@ export default function DeliveryStationFees() {
     ) => {
       const quantity = row.billed_quantity;
       const text = writeNumber(quantity, quantityDecimals(quantity));
-      return row.quantity_unit in FEE_QUANTITY_UNIT_KEYS
-        ? `${text} ${t(FEE_QUANTITY_UNIT_KEYS[row.quantity_unit], { count: Number(quantity) })}`
-        : text;
+      const unitKey = FEE_QUANTITY_UNIT_KEYS[row.quantity_unit];
+      return unitKey ? `${text} ${t(unitKey, { count: Number(quantity) })}` : text;
     },
     [t],
   );

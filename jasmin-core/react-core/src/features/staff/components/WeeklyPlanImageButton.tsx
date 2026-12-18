@@ -51,8 +51,8 @@ export default function WeeklyPlanImageButton({
       const png = await renderWeeklyPlanPng({
         title: t("staff.weekly_plan_image_title", {
           week,
-          from: formatDate(dateOf(STAFF_WEEKDAYS[0])),
-          until: formatDate(dateOf(STAFF_WEEKDAYS[STAFF_WEEKDAYS.length - 1])),
+          from: formatDate(dateOf(Math.min(...STAFF_WEEKDAYS))),
+          until: formatDate(dateOf(Math.max(...STAFF_WEEKDAYS))),
         }),
         days: STAFF_WEEKDAYS.map((day) => ({
           name: t(`commissioning.weekdays.${day}`),

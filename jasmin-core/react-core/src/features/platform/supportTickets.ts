@@ -52,19 +52,22 @@ export const TICKET_STATUSES = [
 
 // Mirrors the userManagement.ts ACCOUNT_STATUS_COLORS pattern (inline bg/color
 // on a sa-badge-style pill), so the platform page needs no new CSS class.
-export const SUPPORT_STATUS_COLORS: Record<string, { bg: string; color: string }> =
-  {
-    open: { bg: "var(--color-info-bg)", color: "var(--color-info-text)" },
-    in_progress: {
-      bg: "var(--color-warning-bg)",
-      color: "var(--color-warning-text)",
-    },
-    resolved: {
-      bg: "var(--color-success-bg)",
-      color: "var(--color-share-content)",
-    },
-    closed: {
-      bg: "var(--color-bg-hover)",
-      color: "var(--color-text-secondary)",
-    },
-  };
+// ``closed`` is the colour of a status without one of its own.
+export const SUPPORT_STATUS_COLORS: {
+  closed: { bg: string; color: string };
+  [status: string]: { bg: string; color: string };
+} = {
+  open: { bg: "var(--color-info-bg)", color: "var(--color-info-text)" },
+  in_progress: {
+    bg: "var(--color-warning-bg)",
+    color: "var(--color-warning-text)",
+  },
+  resolved: {
+    bg: "var(--color-success-bg)",
+    color: "var(--color-share-content)",
+  },
+  closed: {
+    bg: "var(--color-bg-hover)",
+    color: "var(--color-text-secondary)",
+  },
+};

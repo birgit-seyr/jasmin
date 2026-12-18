@@ -113,7 +113,7 @@ describe("useShareArticleModal", () => {
     await userEvent.click(screen.getByRole("button", { name: "save" }));
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toMatchObject({
+    expect(api.create.mock.calls[0]![0]).toMatchObject({
       name: "Lemons Purchased",
       is_purchased: true,
       share_option_list: ["HARVEST_SHARE", "HARVEST_SHARE_FRUIT"],
@@ -127,7 +127,7 @@ describe("useShareArticleModal", () => {
     act(() => modal.openModal({ name: "Lemons Purchased" }));
     await userEvent.click(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toMatchObject({ is_purchased: true });
+    expect(api.create.mock.calls[0]![0]).toMatchObject({ is_purchased: true });
   });
 
   it("starts a new article as grown on a farm that buys nothing in, whatever the page hands it", () => {

@@ -163,7 +163,7 @@ async function clickDay(user: User, isoDate: string) {
 }
 
 async function pickRange(user: User, from: string, to: string) {
-  await user.click(rangeInputs()[0]);
+  await user.click(rangeInputs()[0]!);
   await clickDay(user, from);
   await clickDay(user, to);
   await waitFor(() => expect(downloadButton()).toBeEnabled());
@@ -183,7 +183,7 @@ function readFile(blob: Blob): Promise<string> {
 async function download(user: User) {
   await user.click(downloadButton());
   await waitFor(() => expect(downloads.files).toHaveLength(1));
-  const [file] = downloads.files;
+  const file = downloads.files[0]!;
   return { name: file.name, type: file.blob.type, content: await readFile(file.blob) };
 }
 
@@ -245,7 +245,7 @@ describe("ExportCsvDateRangeModal", () => {
     const { user } = renderPage();
     await openExport(user);
 
-    await user.click(rangeInputs()[0]);
+    await user.click(rangeInputs()[0]!);
     await user.click(within(openCalendar()).getByText("common.last_month"));
     await waitFor(() => expect(downloadButton()).toBeEnabled());
     await download(user);

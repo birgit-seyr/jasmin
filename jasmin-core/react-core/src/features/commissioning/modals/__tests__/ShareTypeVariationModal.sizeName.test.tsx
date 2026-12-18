@@ -27,8 +27,7 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-vi.mock("react-quill-new", () => ({ default: () => null }));
-vi.mock("@shared/quill/SanitizingClipboard", () => ({}));
+vi.mock("@shared/richText/RichTextEditor", () => ({ default: () => null }));
 
 vi.mock("@hooks/configuration/useTenant", async () => {
   const { makeUseTenantMock } = await import("@/test/tenantMock");
@@ -325,7 +324,7 @@ describe("ShareTypeVariationModal size names where jasmin offers the share types
     await userEvent.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({ size: "M", size_name: "Familienkiste" }),
     );
   });
@@ -399,7 +398,7 @@ describe("ShareTypeVariationModal size names where a host brings the sizes", () 
     await userEvent.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    expect(api.update.mock.calls[0][1]).not.toHaveProperty("size_name");
+    expect(api.update.mock.calls[0]![1]).not.toHaveProperty("size_name");
     expect(within(rowWithCapacity(120)).getByText("Familienkiste")).toBeInTheDocument();
   });
 });

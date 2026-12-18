@@ -209,7 +209,7 @@ describe("handleSaveAll — create + update routing", () => {
 
     expect(createMock).toHaveBeenCalledTimes(1);
     expect(updateMock).not.toHaveBeenCalled();
-    const [payload] = createMock.mock.calls[0];
+    const [payload] = createMock.mock.calls[0]!;
     expect(payload).not.toHaveProperty("price_per_unit");
     expect(payload).toEqual({
       offer: OFFER_ID,
@@ -256,7 +256,7 @@ describe("handleSaveAll — create + update routing", () => {
 
     expect(updateMock).toHaveBeenCalledTimes(1);
     expect(createMock).not.toHaveBeenCalled();
-    const [orderId, payload] = updateMock.mock.calls[0];
+    const [orderId, payload] = updateMock.mock.calls[0]!;
     expect(orderId).toBe(ORDER_CONTENT_ID);
     expect(payload).toEqual({
       amount: "12.000", // 6 * amount_per_pu(2)
@@ -272,7 +272,7 @@ describe("handleSaveAll — create + update routing", () => {
       await result.current.handleSaveAll([orderedRow]);
     });
 
-    const [orderId, payload] = updateMock.mock.calls[0];
+    const [orderId, payload] = updateMock.mock.calls[0]!;
     expect(orderId).toBe(ORDER_CONTENT_ID);
     expect(payload).not.toHaveProperty("unit");
     expect(payload).toEqual({

@@ -201,7 +201,7 @@ describe("useOrganicStatusColumn", () => {
       required: false,
       sortable: true,
     });
-    expect(column.options).toEqual([
+    expect(column!.options).toEqual([
       { value: "conventional", label: "commissioning.organic.conventional" },
       { value: "in_conversion", label: "commissioning.organic.in_conversion" },
       { value: "organic", label: "commissioning.organic.organic" },
@@ -220,7 +220,7 @@ describe("useOrganicStatusColumn", () => {
     tenantState.organicControlNumber = "DE-ÖKO-006";
     const { result } = renderHook(() => useOrganicStatusColumn());
 
-    renderCell(result.current[0], value, row({ organic_status: value }));
+    renderCell(result.current[0]!, value, row({ organic_status: value }));
 
     expect(screen.getByText(shown)).toBeInTheDocument();
   });

@@ -41,7 +41,7 @@ describe("CsvColumnsTable", () => {
       ["member_number", "common.yes", "The member's number"],
       ["note", "common.no", "Anything else"],
     ]);
-    expect(within(rows[0]).getByText("member_number").tagName).toBe("CODE");
+    expect(within(rows[0]!).getByText("member_number").tagName).toBe("CODE");
   });
 
   it("leaves out the columns the template leaves out", () => {

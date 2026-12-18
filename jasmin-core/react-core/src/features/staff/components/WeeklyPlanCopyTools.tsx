@@ -134,6 +134,7 @@ export default function WeeklyPlanCopyTools({
 
   const handleCopy = () => {
     const [fromYear, fromWeek] = source.split("-").map(Number);
+    if (fromYear === undefined || fromWeek === undefined) return;
     copyWeek({
       data: { year, from_year: fromYear, from_week: fromWeek, to_week: week },
     });

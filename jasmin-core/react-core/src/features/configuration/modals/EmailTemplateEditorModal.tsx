@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import type { Editor } from "@tiptap/react";
 import {
   Button,
   Card,
@@ -13,9 +14,6 @@ import {
 } from "antd";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ReactQuill from "react-quill-new";
-import "react-quill-new/dist/quill.snow.css";
-import "@shared/quill/SanitizingClipboard";
 
 import type {
   PatchedEmailTemplateUpdateRequest,
@@ -30,52 +28,17 @@ import {
   useNotificationsEmailTemplatesTestSend,
 } from "@shared/api/generated/notifications/notifications";
 import { ResetIcon, SendIcon } from "@shared/icons";
+import RichTextEditor from "@shared/richText/RichTextEditor";
 import {
   chipsToPlaceholders,
   chipsToPlainText,
   placeholdersToChips,
   plainTextToChips,
-} from "@shared/quill/VariableBlot";
+} from "@shared/richText/templateVariables";
 import { notify } from "@shared/utils";
 import { LoadingState, ToolTipIcon } from "@shared/ui";
 
 const { Text, Paragraph } = Typography;
-
-const QUILL_MODULES = {
-  toolbar: [
-    [{ header: [1, 2, 3, false] }],
-    ["bold", "italic", "underline"],
-    [{ list: "ordered" }, { list: "bullet" }],
-    [{ color: [] }, { background: [] }],
-    ["link"],
-    ["clean"],
-  ],
-};
-
-const QUILL_FORMATS = [
-  "header",
-  "bold",
-  "italic",
-  "underline",
-  "list",
-  "bullet",
-  "color",
-  "background",
-  "link",
-  "tplVar",
-];
-
-// Subject line: no toolbar, only the variable chip blot, Enter disabled.
-const SUBJECT_MODULES = {
-  toolbar: false,
-  keyboard: {
-    bindings: {
-      enter: { key: 13, handler: () => false },
-      shift_enter: { key: 13, shiftKey: true, handler: () => false },
-    },
-  },
-};
-const SUBJECT_FORMATS = ["tplVar"];
 
 interface Props {
   slug: string | null;
@@ -92,8 +55,8 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
     "body_html",
   );
 
-  const subjectQuillRef = useRef<ReactQuill | null>(null);
-  const quillRef = useRef<ReactQuill | null>(null);
+  const subjectEditorRef = useRef<Editor | null>(null);
+  const bodyEditorRef = useRef<Editor | null>(null);
 
   const { data: detail, isLoading } = useNotificationsEmailTemplatesRetrieve(
     slug ?? "",
@@ -202,13 +165,12 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
   });
 
   const insertVariable = (name: string, label: string) => {
-    const ref = activeField === "subject" ? subjectQuillRef : quillRef;
-    const quill = ref.current?.getEditor();
-    if (!quill) return;
-    const range = quill.getSelection(true);
-    const index = range ? range.index : quill.getLength();
-    quill.insertEmbed(index, "tplVar", { name, label }, "user");
-    quill.setSelection(index + 1, 0, "user");
+    const ref = activeField === "subject" ? subjectEditorRef : bodyEditorRef;
+    ref.current
+      ?.chain()
+      .focus()
+      .insertContent({ type: "tplVar", attrs: { name, label } })
+      .run();
   };
 
   // Label + description in the registry are hardcoded German. Look up
@@ -274,28 +236,27 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
 
               <div className="email-tpl-subject">
                 <Text strong>{t("email_templates.subject")}</Text>
-                <ReactQuill
-                  ref={subjectQuillRef}
-                  theme="snow"
+                <RichTextEditor
+                  editorRef={subjectEditorRef}
+                  singleLine
+                  variables
                   value={subjectHtml}
                   onChange={setSubjectHtml}
                   onFocus={() => setActiveField("subject")}
-                  modules={SUBJECT_MODULES}
-                  formats={SUBJECT_FORMATS}
                   placeholder={detail.default_subject}
+                  ariaLabel={t("email_templates.subject")}
                 />
               </div>
 
               <div className="email-tpl-editor">
-                <ReactQuill
-                  ref={quillRef}
-                  theme="snow"
+                <RichTextEditor
+                  editorRef={bodyEditorRef}
+                  variables
                   value={bodyHtml}
                   onChange={setBodyHtml}
                   onFocus={() => setActiveField("body_html")}
-                  modules={QUILL_MODULES}
-                  formats={QUILL_FORMATS}
-                  className="bg-base mt-4"
+                  ariaLabel={t("email_templates.body")}
+                  className="mt-4"
                 />
               </div>
 
@@ -324,12 +285,12 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
                           <Text type="secondary" className="text-12">
                             {t("email_templates.subject")}
                           </Text>
-                          <ReactQuill
-                            theme="snow"
-                            value={defaultSubjectChips}
+                          <RichTextEditor
+                            singleLine
+                            variables
                             readOnly
-                            modules={{ toolbar: false }}
-                            formats={SUBJECT_FORMATS}
+                            value={defaultSubjectChips}
+                            ariaLabel={t("email_templates.default_subject")}
                           />
                         </div>
 
@@ -337,13 +298,12 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
                           <Text type="secondary" className="text-12">
                             {t("email_templates.body")}
                           </Text>
-                          <ReactQuill
-                            theme="snow"
-                            value={defaultBodyChips}
+                          <RichTextEditor
+                            variables
                             readOnly
-                            modules={{ toolbar: false }}
-                            formats={QUILL_FORMATS}
-                            className="email-tpl-default-body-editor mt-4"
+                            value={defaultBodyChips}
+                            ariaLabel={t("email_templates.default_body")}
+                            className="mt-4"
                           />
                         </div>
                       </Space>

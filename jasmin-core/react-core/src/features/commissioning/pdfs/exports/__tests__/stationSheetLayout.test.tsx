@@ -79,7 +79,7 @@ const stationPage = (stationName: string, members: number) => ({
   rows: Array.from({ length: members }, (_, index) => ({
     id: `member-${index}`,
     name: `Member ${String(index).padStart(3, "0")}`,
-    [COLUMNS[index % COLUMNS.length].key]: 1,
+    [COLUMNS[index % COLUMNS.length]!.key]: 1,
   })),
 });
 

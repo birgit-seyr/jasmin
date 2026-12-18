@@ -120,7 +120,7 @@ describe("MemberBankDetailsModal", () => {
 
     // Two "change" buttons (account_owner first, iban second). Open the iban one.
     const changeButtons = screen.getAllByText("profile.change_value");
-    fireEvent.click(changeButtons[1]);
+    fireEvent.click(changeButtons[1]!);
 
     fireEvent.change(screen.getByLabelText("members.iban"), {
       target: { value: "DE89370400440532013000" },
@@ -139,7 +139,7 @@ describe("MemberBankDetailsModal", () => {
     renderModal();
 
     const changeButtons = screen.getAllByText("profile.change_value");
-    fireEvent.click(changeButtons[1]);
+    fireEvent.click(changeButtons[1]!);
 
     fireEvent.change(screen.getByLabelText("members.iban"), {
       target: { value: "not-an-iban" },

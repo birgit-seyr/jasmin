@@ -143,7 +143,7 @@ async function registerThroughTheWizard(
 
 /** The ``user_language`` the account was registered with. */
 const registeredLanguage = () =>
-  (registerAccount.mock.calls[0][0] as { data: { user_language: string } })
+  (registerAccount.mock.calls[0]![0] as { data: { user_language: string } })
     .data.user_language;
 
 describe("RegistrationPage language", () => {

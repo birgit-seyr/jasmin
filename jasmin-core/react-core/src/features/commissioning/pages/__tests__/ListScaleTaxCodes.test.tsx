@@ -124,12 +124,12 @@ describe("ListScaleTaxCodes", () => {
 
     await user.click(screen.getByRole("button", { name: /table\.add_record/ }));
     const [rate, code] = editedInputs();
-    await user.type(rate, "0");
-    await user.type(code, "3");
+    await user.type(rate!, "0");
+    await user.type(code!, "3");
     await user.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    const [payload] = api.create.mock.calls[0];
+    const [payload] = api.create.mock.calls[0]!;
     expect(Number(payload.tax_rate)).toBe(0);
     expect(Number(payload.code)).toBe(3);
   });

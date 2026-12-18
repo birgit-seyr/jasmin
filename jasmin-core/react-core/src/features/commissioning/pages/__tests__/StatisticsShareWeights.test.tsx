@@ -209,7 +209,7 @@ describe("StatisticsShareWeights", () => {
     renderPage();
 
     await waitFor(() => expect(api.shareWeightsByWeek).toHaveBeenCalledTimes(1));
-    expect(api.shareWeightsByWeek.mock.calls[0][0]).toEqual({ start_date: "2026-01-01", end_date: "2026-12-31" });
+    expect(api.shareWeightsByWeek.mock.calls[0]![0]).toEqual({ start_date: "2026-01-01", end_date: "2026-12-31" });
     expect(screen.getByRole("heading", { name: "commissioning.statistics_share_weights" })).toBeInTheDocument();
     expect(screen.getByText("commissioning.statistics_share_weights_target_hint")).toBeInTheDocument();
     expect(screen.getByText("explainers.statistics_share_weights")).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe("StatisticsShareWeights", () => {
     renderPage();
     await screen.findByRole("table", { name: CHART });
 
-    expect(api.shareWeightsByWeek.mock.calls[0][0]).toEqual({ start_date: "2026-07-01", end_date: "2027-06-30" });
+    expect(api.shareWeightsByWeek.mock.calls[0]![0]).toEqual({ start_date: "2026-07-01", end_date: "2027-06-30" });
     const { rows } = chartTable();
     expect(rows.get("40/2026")).toEqual(["2,450 kg", "2,500 kg", "", "4,000 kg"]);
     expect(rows.has("1/2027")).toBe(true);
@@ -250,9 +250,9 @@ describe("StatisticsShareWeights", () => {
 
     const [small, smallTarget, medium, mediumTarget] = chart.series;
     expect(small).toMatchObject({ id: "average_v-s", label: SMALL });
-    expect(small.reference).toBeUndefined();
-    expect(smallTarget).toMatchObject({ id: "target_v-s", color: small.color, reference: true });
-    expect(mediumTarget).toMatchObject({ id: "target_v-m", color: medium.color, reference: true });
+    expect(small!.reference).toBeUndefined();
+    expect(smallTarget).toMatchObject({ id: "target_v-s", color: small!.color, reference: true });
+    expect(mediumTarget).toMatchObject({ id: "target_v-m", color: medium!.color, reference: true });
   });
 
   it("shades a share type's variations in its hue, in their order, and gives another share type its own", async () => {
@@ -268,8 +268,8 @@ describe("StatisticsShareWeights", () => {
     const bars = chart.series.filter((series) => !series.reference);
     expect(bars.map((bar) => bar.label)).toEqual([SMALL, MEDIUM, "Eggs · L"]);
     expect(bars.map((bar) => bar.color)).toEqual([
-      ...colorRamp(VARIATION_PALETTE[0], 2, false),
-      VARIATION_PALETTE[1].toLowerCase(),
+      ...colorRamp(VARIATION_PALETTE[0]!, 2, false),
+      VARIATION_PALETTE[1]!.toLowerCase(),
     ]);
   });
 
@@ -303,7 +303,7 @@ describe("StatisticsShareWeights", () => {
 
     const bars = chart.series.filter((series) => !series.reference);
     expect(bars.map((bar) => bar.label)).toEqual([SMALL, MEDIUM]);
-    expect(bars.map((bar) => bar.color)).toEqual(colorRamp(VARIATION_PALETTE[0], 2, false));
+    expect(bars.map((bar) => bar.color)).toEqual(colorRamp(VARIATION_PALETTE[0]!, 2, false));
     expect(chartTable().rows.get("42")).toEqual(["2,550 kg", "2,500 kg", "", "4,000 kg"]);
   });
 
@@ -331,8 +331,8 @@ describe("StatisticsShareWeights", () => {
     const bars = chart.series.filter((series) => !series.reference);
     expect(bars.map((bar) => bar.id)).toEqual(["average_v-u1", "average_v-u2"]);
     expect(bars.map((bar) => bar.color)).toEqual([
-      VARIATION_PALETTE[0].toLowerCase(),
-      VARIATION_PALETTE[1].toLowerCase(),
+      VARIATION_PALETTE[0]!.toLowerCase(),
+      VARIATION_PALETTE[1]!.toLowerCase(),
     ]);
   });
 
@@ -378,7 +378,7 @@ describe("StatisticsShareWeights", () => {
       Array.from(within(card).getByText(label).closest("tr")!.querySelectorAll("td"), (cell) => cell.textContent);
 
     await waitFor(() => expect(within(card).getByText(SMALL)).toBeInTheDocument());
-    expect(api.shareWeightsSummary.mock.calls[0][0]).toEqual({ start_date: "2026-01-01", end_date: "2026-12-31" });
+    expect(api.shareWeightsSummary.mock.calls[0]![0]).toEqual({ start_date: "2026-01-01", end_date: "2026-12-31" });
     expect(cellsOf(SMALL)).toEqual([SMALL, "4", "2,525 ± 0,299 kg", "2,500 kg", "+0,100 kg"]);
     expect(cellsOf(MEDIUM)).toEqual([MEDIUM, "1", "3,800 kg", "4,000 kg", "−0,200 kg"]);
     expect(cellsOf("Eggs · L")).toEqual(["Eggs · L", "0", "—", "—", "—"]);

@@ -128,10 +128,11 @@ export function parseDayVariationKey(key: string): ParsedDayVariationKey | null 
   const match = DAY_VARIATION_RE.exec(key);
   if (!match) return null;
   const [, prefix, dayId, variationId, tour, station] = match;
+  // The first three groups are not optional, so a match always fills them.
   return {
-    prefix,
-    dayId,
-    variationId,
+    prefix: prefix!,
+    dayId: dayId!,
+    variationId: variationId!,
     tour,
     station,
     tier: tour !== undefined ? "tour" : station !== undefined ? "station" : "bare",

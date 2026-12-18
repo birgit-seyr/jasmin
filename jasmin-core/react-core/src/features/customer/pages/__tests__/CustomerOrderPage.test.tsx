@@ -206,7 +206,7 @@ function renderPage({ route = "/customer/r-1" } = {}) {
 // The page calls its seam hooks and children every render; the LAST call
 // holds the values of the final committed state.
 const lastArg = <T,>(mock: ReturnType<typeof vi.fn>) =>
-  mock.mock.calls[mock.mock.calls.length - 1][0] as T;
+  mock.mock.calls[mock.mock.calls.length - 1]![0] as T;
 const lastColumnsParams = () =>
   lastArg<{ isReadOnly: boolean; orderLocked: boolean }>(
     useCustomerOrderColumnsMock,
@@ -506,7 +506,7 @@ describe("the order", () => {
     expect(within(offersCard).queryByText("Leeks")).not.toBeInTheDocument();
 
     lastSummaryProps().onSave();
-    const savedRows = handleSaveAllMock.mock.calls[0][0] as { id: string }[];
+    const savedRows = handleSaveAllMock.mock.calls[0]![0] as { id: string }[];
     expect(savedRows.map((row) => row.id)).toEqual(["offer-a", "offer-b"]);
   });
 });

@@ -198,7 +198,7 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
     expect(seller!.getElementsByTagName("ram:Name")[0]?.textContent).toBe(
       "Marillenhof CSA",
     );
-    const addr = seller!.getElementsByTagName("ram:PostalTradeAddress")[0];
+    const addr = seller!.getElementsByTagName("ram:PostalTradeAddress")[0]!;
     expect(addr.getElementsByTagName("ram:PostcodeCode")[0]?.textContent).toBe(
       "3500",
     );
@@ -217,7 +217,7 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
       "ram:SpecifiedTaxRegistration",
     )[0];
     expect(vatReg).toBeDefined();
-    const vatId = vatReg.getElementsByTagName("ram:ID")[0];
+    const vatId = vatReg!.getElementsByTagName("ram:ID")[0];
     expect(vatId?.getAttribute("schemeID")).toBe("VA");
     expect(vatId?.textContent).toBe("ATU12345678");
   });
@@ -228,7 +228,7 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
     expect(buyer!.getElementsByTagName("ram:Name")[0]?.textContent).toBe(
       "Bio Markt Wien",
     );
-    const addr = buyer!.getElementsByTagName("ram:PostalTradeAddress")[0];
+    const addr = buyer!.getElementsByTagName("ram:PostalTradeAddress")[0]!;
     expect(addr.getElementsByTagName("ram:PostcodeCode")[0]?.textContent).toBe(
       "1010",
     );
@@ -333,7 +333,7 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
       const el = settlement.getElementsByTagName(tag)[0];
       expect(el, `${tag} must be emitted`).toBeDefined();
       expect(
-        el.hasAttribute("currencyID"),
+        el!.hasAttribute("currencyID"),
         `${tag} must NOT carry currencyID (CII-DT-031)`,
       ).toBe(false);
     }
@@ -381,7 +381,7 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
       // currencyID at all (CII-DT-031).
       expect(
         settlement
-          .getElementsByTagName("ram:TaxTotalAmount")[0]
+          .getElementsByTagName("ram:TaxTotalAmount")[0]!
           .getAttribute("currencyID"),
       ).toBe("USD");
       for (const tag of [
@@ -392,7 +392,7 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
       ]) {
         const el = settlement.getElementsByTagName(tag)[0];
         expect(
-          el.hasAttribute("currencyID"),
+          el!.hasAttribute("currencyID"),
           `${tag} must NOT carry currencyID (CII-DT-031)`,
         ).toBe(false);
       }
@@ -408,12 +408,12 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
     const contact = seller.getElementsByTagName("ram:DefinedTradeContact")[0];
     expect(contact, "DefinedTradeContact must be emitted").toBeDefined();
     expect(
-      contact
+      contact!
         .getElementsByTagName("ram:TelephoneUniversalCommunication")[0]
         ?.getElementsByTagName("ram:CompleteNumber")[0]?.textContent,
     ).toBe("+43 1 234 5678");
     expect(
-      contact
+      contact!
         .getElementsByTagName("ram:EmailURIUniversalCommunication")[0]
         ?.getElementsByTagName("ram:URIID")[0]?.textContent,
     ).toBe("office@marillenhof.example");
@@ -750,9 +750,9 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
       .filter((p) => p.idx >= 0);
     for (let k = 1; k < positions.length; k++) {
       expect(
-        positions[k].idx,
-        `${positions[k].tag} must come after ${positions[k - 1].tag}`,
-      ).toBeGreaterThan(positions[k - 1].idx);
+        positions[k]!.idx,
+        `${positions[k]!.tag} must come after ${positions[k - 1]!.tag}`,
+      ).toBeGreaterThan(positions[k - 1]!.idx);
     }
   });
 });

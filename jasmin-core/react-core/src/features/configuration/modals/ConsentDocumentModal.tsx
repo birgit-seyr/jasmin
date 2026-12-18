@@ -13,9 +13,6 @@ import dayjs, { Dayjs } from "dayjs";
 import DOMPurify from "dompurify";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import ReactQuill from "react-quill-new";
-import "react-quill-new/dist/quill.snow.css";
-import "@shared/quill/SanitizingClipboard";
 import {
   getCommissioningConsentDocumentsListQueryKey,
   useCommissioningConsentDocumentsCreate,
@@ -24,23 +21,11 @@ import {
   ConsentKindEnum,
   type ConsentDocument,
 } from "@shared/api/generated/models";
+import RichTextEditor from "@shared/richText/RichTextEditor";
 import { notify, toApiDate } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 
 const { Text } = Typography;
-
-// Full rich-text toolbar (same set as the email-template editor) — consent
-// documents are authored as HTML and rendered (sanitised) to members.
-const QUILL_MODULES = {
-  toolbar: [
-    [{ header: [1, 2, 3, false] }],
-    ["bold", "italic", "underline", "strike"],
-    [{ list: "ordered" }, { list: "bullet" }],
-    [{ color: [] }, { background: [] }],
-    ["link"],
-    ["clean"],
-  ],
-};
 
 export type ConsentDocumentModalMode = "create" | "view";
 
@@ -181,7 +166,7 @@ export default function ConsentDocumentModal({
             </Text>
             <div
               className="consent-document-box consent-document-preview mt-8"
-              // Body is office-authored HTML (Quill); sanitise on render.
+              // Body is office-authored HTML; sanitise on render.
               dangerouslySetInnerHTML={{
                 __html: DOMPurify.sanitize(document.body),
               }}
@@ -242,12 +227,13 @@ export default function ConsentDocumentModal({
           <DatePicker className="w-full" format={dateFormat} />
         </Form.Item>
 
+        {/* Authored as HTML and rendered, sanitised, to members. */}
         <Form.Item
           name="body"
           label={t("consent.admin.body_label")}
           rules={[{ required: true }]}
         >
-          <ReactQuill theme="snow" modules={QUILL_MODULES} />
+          <RichTextEditor strike ariaLabel={t("consent.admin.body_label")} />
         </Form.Item>
       </Form>
 

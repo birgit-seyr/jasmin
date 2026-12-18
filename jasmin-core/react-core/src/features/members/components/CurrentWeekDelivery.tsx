@@ -221,6 +221,11 @@ const CurrentWeekDelivery = ({
 
   if (groups.length === 0) return null;
 
+  const shortWeekday = (dayNumber: number) => {
+    const dayKey = DELIVERY_DAY_SHORT_KEYS[dayNumber];
+    return dayKey ? t(dayKey) : "";
+  };
+
   return (
     <section className="current-week">
       <h3 className="member-deliveries__heading">
@@ -230,7 +235,7 @@ const CurrentWeekDelivery = ({
         <div key={group.orderedVariation} className="current-week__group">
           <div className="current-week__date">
             <span className="current-week__weekday">
-              {t(DELIVERY_DAY_SHORT_KEYS[group.delivery.delivery_day_number])}
+              {shortWeekday(group.delivery.delivery_day_number)}
             </span>
             <span className="current-week__day">
               {formatDate(deliveryDate(group.delivery), mobileDateFormat)}

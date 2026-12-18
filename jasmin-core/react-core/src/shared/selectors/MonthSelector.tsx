@@ -55,16 +55,23 @@ const MonthSelector = ({
     [setSelectedMonth],
   );
 
+  const selectMonthAt = useCallback(
+    (index: number) => {
+      const month = orderedMonths[index];
+      if (month !== undefined) setSelectedMonth(month);
+    },
+    [setSelectedMonth, orderedMonths],
+  );
+
   const nextMonth = useCallback(() => {
     if (selectedMonth === "all" || selectedMonth === null) {
-      setSelectedMonth(orderedMonths[0]);
+      selectMonthAt(0);
       return;
     }
 
     const currentIndex = orderedMonths.indexOf(selectedMonth);
-    const nextIndex = (currentIndex + 1) % orderedMonths.length;
-    setSelectedMonth(orderedMonths[nextIndex]);
-  }, [selectedMonth, setSelectedMonth, orderedMonths]);
+    selectMonthAt((currentIndex + 1) % orderedMonths.length);
+  }, [selectedMonth, selectMonthAt, orderedMonths]);
 
   const prevMonth = useCallback(() => {
     if (selectedMonth === "all" || selectedMonth === null) {
@@ -72,10 +79,10 @@ const MonthSelector = ({
     }
 
     const currentIndex = orderedMonths.indexOf(selectedMonth);
-    const prevIndex =
-      currentIndex === 0 ? orderedMonths.length - 1 : currentIndex - 1;
-    setSelectedMonth(orderedMonths[prevIndex]);
-  }, [selectedMonth, setSelectedMonth, orderedMonths]);
+    selectMonthAt(
+      currentIndex === 0 ? orderedMonths.length - 1 : currentIndex - 1,
+    );
+  }, [selectedMonth, selectMonthAt, orderedMonths]);
 
   // Create month options
   const monthOptions = useMemo(() => {

@@ -240,34 +240,30 @@ export default function Invoices() {
           groupName = t("commissioning.all_items");
       }
 
-      if (!groups[groupKey]) {
-        groups[groupKey] = {
-          key: groupKey,
-          name: groupName,
-          items: [],
-          totalAmount: 0,
-          canInvoice: true,
-        };
-      }
+      const group = (groups[groupKey] ??= {
+        key: groupKey,
+        name: groupName,
+        items: [],
+        totalAmount: 0,
+        canInvoice: true,
+      });
 
-      groups[groupKey].items.push(item);
+      group.items.push(item);
       // A summary invoice's full amount stands at each of its deliveries;
       // the sum counts each delivery's own share of it.
-      groups[groupKey].totalAmount += parseFloat(
-        item.delivery_sum_netto || "0",
-      );
+      group.totalAmount += parseFloat(item.delivery_sum_netto || "0");
 
       if (item.has_invoice) {
-        groups[groupKey].canInvoice = false;
+        group.canInvoice = false;
       }
     });
 
     const sortedGroups: Record<string, GroupData> = {};
-    Object.keys(groups)
-      .sort()
+    Object.entries(groups)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .reverse()
-      .forEach((key) => {
-        sortedGroups[key] = groups[key];
+      .forEach(([key, group]) => {
+        sortedGroups[key] = group;
       });
 
     return sortedGroups;

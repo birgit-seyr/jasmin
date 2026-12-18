@@ -161,7 +161,7 @@ describe("mergePurchaseListRows", () => {
       note: "next week's note",
     });
 
-    const [added] = mergePurchaseListRows([], [next]);
+    const added = mergePurchaseListRows([], [next])[0]!;
 
     expect(added.id).toBe("next_week_only:leek_KG_M_seller-1");
     expect(isNextWeekOnlyRowKey(added.id)).toBe(true);

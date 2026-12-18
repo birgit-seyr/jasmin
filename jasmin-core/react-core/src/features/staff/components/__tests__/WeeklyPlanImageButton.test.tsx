@@ -89,7 +89,7 @@ describe("WeeklyPlanImageButton", () => {
     await user.click(renderButton());
 
     await waitFor(() => expect(downloadBlobMock).toHaveBeenCalledTimes(1));
-    const image = renderMock.mock.calls[0][0];
+    const image = renderMock.mock.calls[0]![0];
     expect(image.title).toBe("staff.weekly_plan_image_title");
     expect(image.days.map((day: { name: string }) => day.name)).toEqual(
       [0, 1, 2, 3, 4, 5].map((day) => `commissioning.weekdays.${day}`),
@@ -99,7 +99,7 @@ describe("WeeklyPlanImageButton", () => {
       { name: "Harvest", rows: [[ANNA, null, null, null, null, null]] },
       { name: "Packing", rows: [[null, null, null, null, null, null]] },
     ]);
-    expect(downloadBlobMock.mock.calls[0][1]).toBe(
+    expect(downloadBlobMock.mock.calls[0]![1]).toBe(
       "staff.weekly_staff_plan_2026_commissioning.KW41.png",
     );
   });

@@ -57,7 +57,6 @@ MAX_PACKING_STATION = 10
 # description the schema documents them by.
 _BOOL_PARAMS = {
     "is_trial": "Filter by trial status (true for trial, false for non-trial)",
-    "include_next_week": "Include data from the following week",
     "is_preparation_lists": "Filter by short-term storage (preparation lists)",
     "current": "Filter for current prices (valid_until is null)",
     "get_price_info": "Include price information in response",

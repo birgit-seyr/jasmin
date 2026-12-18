@@ -112,7 +112,7 @@ describe("CsvImportButton", () => {
 
   describe("upload", () => {
     const post = vi.mocked(commissioningDataImportCreate);
-    const sentBody = () => post.mock.calls[0][0]!;
+    const sentBody = () => post.mock.calls[0]![0]!;
 
     async function importFile() {
       post.mockResolvedValue({
@@ -126,7 +126,7 @@ describe("CsvImportButton", () => {
       await open();
       const inputs = document.querySelectorAll<HTMLInputElement>('input[type="file"]');
       await userEvent.upload(
-        inputs[inputs.length - 1],
+        inputs[inputs.length - 1]!,
         new File(["name\nTractor hire\n"], "things.csv", { type: "text/csv" }),
       );
       await waitFor(() => expect(post).toHaveBeenCalledTimes(1));

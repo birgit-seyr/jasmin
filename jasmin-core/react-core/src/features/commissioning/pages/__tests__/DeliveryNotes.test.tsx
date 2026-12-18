@@ -337,7 +337,7 @@ describe("DeliveryNotes mount", () => {
   it("queries the orders overview with year + delivery_week (current ISO week defaults)", () => {
     renderPage();
     expect(ordersOverviewListHookMock).toHaveBeenCalled();
-    const [params] = ordersOverviewListHookMock.mock.calls[0];
+    const [params] = ordersOverviewListHookMock.mock.calls[0]!;
     const p = params as { year: number; delivery_week?: number };
     // The year and week are today's, read when the page mounts.
     // We don't pin the values — just verify the shape.
@@ -398,7 +398,7 @@ describe("bulk finalize button", () => {
     await waitFor(() => {
       expect(bulkFinalizeMock).toHaveBeenCalledTimes(1);
     });
-    const arg = bulkFinalizeMock.mock.calls[0][0] as {
+    const arg = bulkFinalizeMock.mock.calls[0]![0] as {
       ids: (string | number)[];
       model: string;
     };
@@ -417,7 +417,7 @@ describe("bulk finalize button", () => {
     await waitFor(() =>
       expect(generateAndUploadDeliveryNotePDF).toHaveBeenCalledTimes(1),
     );
-    const [id, tenant] = vi.mocked(generateAndUploadDeliveryNotePDF).mock.calls[0];
+    const [id, tenant] = vi.mocked(generateAndUploadDeliveryNotePDF).mock.calls[0]!;
     expect(id).toBe("dn-7");
     expect(tenant).toEqual({ tenant_language: "fr" });
     expect(loadTenantLanguageT).toHaveBeenCalledWith({ tenant_language: "fr" });

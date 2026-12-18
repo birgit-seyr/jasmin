@@ -48,7 +48,7 @@ export const functionLengthPins = {
   "src/features/commissioning/modals/DeliveryStationDetailModal.tsx": 406,
   "src/features/commissioning/modals/ShareTypeVariationModal.tsx": 425,
   "src/features/commissioning/pages/Forecast.tsx": 427,
-  "src/features/commissioning/pages/Invoices.tsx": 572,
+  "src/features/commissioning/pages/Invoices.tsx": 568,
   "src/features/commissioning/pages/LoggingStorage.tsx": 451,
   "src/features/commissioning/pages/Orders.tsx": 449,
   "src/features/commissioning/pages/PlanningShareContentBase.tsx": 812,
@@ -58,7 +58,7 @@ export const functionLengthPins = {
   "src/features/members/pages/Members.tsx": 749,
   "src/shared/tables/BasicEditableTable/EditableTable.tsx": 696,
   "src/shared/tables/BasicEditableTable/FormInput.tsx": 413,
-  "src/shared/tables/BasicEditableTable/useEditableTable.ts": 473,
+  "src/shared/tables/BasicEditableTable/useEditableTable.ts": 474,
 };
 
 // Total file length, blank lines and comments INCLUDED — a file you have to

@@ -413,7 +413,7 @@ describe("CommissioningListPacking share options", () => {
 
     expect(tables()).toHaveLength(1);
     expect(headings()).toEqual([]);
-    expect(rowsOf(tables()[0])[0]).toEqual(["Carrots", BUNCH, "18,0"]);
+    expect(rowsOf(tables()[0]!)[0]).toEqual(["Carrots", BUNCH, "18,0"]);
     expect(api.planning).toHaveBeenCalledTimes(1);
     expect(api.planning).toHaveBeenCalledWith(planningRequest(VEGETABLES));
   });
@@ -465,7 +465,7 @@ describe("CommissioningListPacking rows", () => {
     renderPage();
     await screen.findByText("Carrots");
 
-    expect(rowsOf(tables()[0])).toEqual([
+    expect(rowsOf(tables()[0]!)).toEqual([
       ["Carrots", BUNCH, "18,0"],
       // 12.5 kilos with the buffer.
       ["Beans", KG, "13,00"],
@@ -488,7 +488,7 @@ describe("CommissioningListPacking rows", () => {
     renderPage();
     await screen.findByText("Carrots");
 
-    expect(rowsOf(tables()[0])).toEqual([
+    expect(rowsOf(tables()[0]!)).toEqual([
       ["Potatoes", KG, "1,250.00"],
       ["Carrots", BUNCH, "12.0"],
     ]);
@@ -496,13 +496,13 @@ describe("CommissioningListPacking rows", () => {
     await userEvent.click(downloadButton());
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    expect(printed.documents[0].props.groups).toEqual([
+    expect(printed.documents[0]!.props.groups).toEqual([
       {
         label: VEGETABLES_HEADING,
         rows: [onPaper("Potatoes", KG, "1,250.00"), onPaper("Carrots", BUNCH, "12.0")],
       },
     ]);
-    expect(printed.documents[0].props.decimalChar).toBe(".");
+    expect(printed.documents[0]!.props.decimalChar).toBe(".");
   });
 
   it("leaves out the articles no share needs that day", async () => {
@@ -520,7 +520,7 @@ describe("CommissioningListPacking rows", () => {
     renderPage();
     await screen.findByText("Carrots");
 
-    expect(rowsOf(tables()[0])).toEqual([["Carrots", BUNCH, "12,0"]]);
+    expect(rowsOf(tables()[0]!)).toEqual([["Carrots", BUNCH, "12,0"]]);
   });
 
   it("adds the size column, on screen and on paper, when the farm shows sizes", async () => {
@@ -538,7 +538,7 @@ describe("CommissioningListPacking rows", () => {
     await userEvent.click(downloadButton());
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    const { props } = printed.documents[0];
+    const { props } = printed.documents[0]!;
     expect(props.showSize).toBe(true);
     // The usual medium size goes without a label on paper.
     expect(props.groups).toEqual([
@@ -810,7 +810,7 @@ describe("CommissioningListPacking download", () => {
       "commissioning.commissioning_list_packing_2026_commissioning.KW41_COMMONWEEKDAYTUESDAY.pdf",
     );
     expect(printed.documents).toHaveLength(1);
-    const [{ template, props }] = printed.documents;
+    const { template, props } = printed.documents[0]!;
     expect(template).toBe("CommissioningListPackingPDF");
     expect(props).toMatchObject({
       tenant: { name: "Green Acres", logoUrl: "https://example.test/logo.png" },
@@ -845,8 +845,8 @@ describe("CommissioningListPacking download", () => {
     expect(printed.files).toEqual([
       "commissioning.commissioning_list_packing_2026_commissioning.KW41_COMMONWEEKDAYFRIDAY.pdf",
     ]);
-    expect(printed.documents[0].props).toMatchObject({ dayName: "COMMON.WEEKDAY_FRIDAY" });
-    expect(printed.documents[0].props.groups).toEqual([
+    expect(printed.documents[0]!.props).toMatchObject({ dayName: "COMMON.WEEKDAY_FRIDAY" });
+    expect(printed.documents[0]!.props.groups).toEqual([
       {
         label: VEGETABLES_HEADING,
         rows: [onPaper("Carrots", BUNCH, "12,0"), onPaper("Radishes", BUNCH, "10,0")],
@@ -881,8 +881,8 @@ describe("CommissioningListPacking download", () => {
 
     await waitFor(() => expect(printed.files).toHaveLength(1));
     expect(printed.files[0]).toMatch(/_2026_commissioning\.KW42(_\w+)?\.pdf$/);
-    expect(printed.documents[0].props).toMatchObject({ year: 2026, week: 42 });
-    expect(printed.documents[0].props.groups).toEqual([
+    expect(printed.documents[0]!.props).toMatchObject({ year: 2026, week: 42 });
+    expect(printed.documents[0]!.props.groups).toEqual([
       { label: VEGETABLES_HEADING, rows: [onPaper("Beetroot", BUNCH, "6,0")] },
     ]);
   });

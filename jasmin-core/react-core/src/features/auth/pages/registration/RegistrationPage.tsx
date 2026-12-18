@@ -65,7 +65,7 @@ export default function RegistrationPage() {
   const next = () => setCurrent((c) => Math.min(c + 1, steps.length - 1));
   const back = () => setCurrent((c) => Math.max(c - 1, 0));
 
-  const { Component } = steps[current];
+  const Component = steps[current]?.Component;
 
   return (
     // The language the wizard is filled in becomes the new member's
@@ -92,7 +92,9 @@ export default function RegistrationPage() {
           className="mb-24"
         />
 
-        <Component data={data} update={update} next={next} back={back} />
+        {Component && (
+          <Component data={data} update={update} next={next} back={back} />
+        )}
 
         <div className="text-center mt-16">
           <Text type="secondary" className="text-12">

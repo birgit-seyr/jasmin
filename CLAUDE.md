@@ -761,9 +761,16 @@ cards/sections are co-located in `src/features/<app>/components/`. See
 - **A component is its module's default export as `export default function
   Name()`**, not declared first and exported below. Existing files of the
   other form change only when touched anyway.
-- **Frontend source is TypeScript** — `.ts`/`.tsx`, no new `.js`/`.jsx` in
-  `src/`. ESLint's plain-JS `no-unused-vars` can't see a name used only in
-  JSX, and type-check skips `.jsx`.
+- **Frontend source is TypeScript** — `.ts`/`.tsx` only; `tsconfig.json`
+  doesn't allow JavaScript in `src/`. ESLint's plain-JS `no-unused-vars` can't
+  see a name used only in JSX.
+- **An indexed access may be `undefined`** (`noUncheckedIndexedAccess`):
+  `array[i]` and `record[key]` are typed with it. Handle the missing case — a
+  guard, a default the surrounding code already uses, destructuring, `for…of`
+  or `Object.entries` instead of an index. A `!` only where the line beside it
+  proves presence (a capture group the pattern always fills, a non-empty
+  constant), never a cast that drops `undefined`. In tests a `!` is fine, but
+  never `?.` on an action, which would skip it silently.
 - **Every `eslint-disable` says why**, in ESLint's own syntax on the directive:
   `// eslint-disable-next-line <rule> -- <reason>`. A comment elsewhere in the
   function doesn't count. `src/test/eslint-disable-reasons.test.ts` enforces it.

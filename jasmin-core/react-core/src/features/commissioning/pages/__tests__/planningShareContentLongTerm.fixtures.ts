@@ -150,7 +150,7 @@ export function savedSlot(id: string | null, payload: Record<string, unknown>): 
   );
   return planRow({
     ...amounts,
-    year: Number(year), share_article: shareArticle, unit, size,
+    year: Number(year), share_article: shareArticle!, unit, size,
     share_option: String(payload.share_option),
     range_1: Number(payload.range_1), range_2: Number(payload.range_2),
     only_odd_weeks: Boolean(payload.only_odd_weeks),

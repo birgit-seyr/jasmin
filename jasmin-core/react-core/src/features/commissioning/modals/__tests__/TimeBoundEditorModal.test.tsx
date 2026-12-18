@@ -448,7 +448,7 @@ describe("TimeBoundEditorModal saving", () => {
     await userEvent.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({
         article: "art-carrot",
         note: "Spring",

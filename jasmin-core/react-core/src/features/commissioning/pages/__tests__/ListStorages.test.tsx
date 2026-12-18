@@ -133,7 +133,7 @@ function refuseIfInvalid(errors: Record<string, string[]>) {
   const fields = Object.keys(errors);
   if (fields.length === 0) return;
   throw httpError(400, {
-    code: "validation_error", message: errors[fields[0]][0], details: errors,
+    code: "validation_error", message: errors[fields[0]!]![0], details: errors,
     ...(fields.length === 1 ? { field: fields[0] } : {}),
   });
 }
@@ -252,7 +252,7 @@ describe("ListStorages loading and layout", () => {
 
     expect(await screen.findByText("Cold room")).toBeInTheDocument();
     expect(api.listStorages).toHaveBeenCalledTimes(1);
-    expect(api.listStorages.mock.calls[0][0]).toBeUndefined();
+    expect(api.listStorages.mock.calls[0]![0]).toBeUndefined();
   });
 
   it("shows a spinner over the table while the storages load", async () => {
@@ -348,8 +348,8 @@ describe("ListStorages editing", () => {
     await saveRow(user);
 
     await updatedOnce();
-    expect(api.updateStorage.mock.calls[0][0]).toBe("storage-cellar");
-    expect(api.updateStorage.mock.calls[0][1]).toEqual(expect.objectContaining({ name: "Potato cellar" }));
+    expect(api.updateStorage.mock.calls[0]![0]).toBe("storage-cellar");
+    expect(api.updateStorage.mock.calls[0]![1]).toEqual(expect.objectContaining({ name: "Potato cellar" }));
     expect(stored("storage-cellar")).toEqual({ ...CELLAR, name: "Potato cellar" });
     const cellar = await waitFor(() => rowOf("Potato cellar"));
     expect(flag(cellar, LONG_TERM)).toBeChecked();
@@ -368,7 +368,7 @@ describe("ListStorages editing", () => {
     await saveRow(user);
 
     await updatedOnce();
-    expect(api.updateStorage.mock.calls[0][1]).toEqual(
+    expect(api.updateStorage.mock.calls[0]![1]).toEqual(
       expect.objectContaining({ name: "Cold room", is_short_term_harvest_storage: true }),
     );
     expect(stored("storage-cold")).toEqual(COLD_ROOM);

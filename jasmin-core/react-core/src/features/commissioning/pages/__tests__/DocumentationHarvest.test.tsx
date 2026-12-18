@@ -160,7 +160,7 @@ function findHarvest(id: string): [string, HarvestRow] {
 function replaceHarvest(id: string, change: Partial<HarvestRow>): HarvestRow {
   const [day, row] = findHarvest(id);
   const updated = { ...row, ...change };
-  farm.harvests[day] = farm.harvests[day].map((each) => (each.id === id ? updated : each));
+  farm.harvests[day] = farm.harvests[day]!.map((each) => (each.id === id ? updated : each));
   return updated;
 }
 
@@ -211,7 +211,7 @@ const selectedIn = (name: string) => selectionOf(screen.getByRole("combobox", { 
 function openDropdown(): HTMLElement {
   const open = document.querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
   if (open.length === 0) throw new Error("No select dropdown is open");
-  return open[open.length - 1];
+  return open[open.length - 1]!;
 }
 
 async function choose(combobox: HTMLElement, option: string) {
@@ -240,7 +240,7 @@ const bodyRows = () =>
 /** The cell of a row under the column whose header names ``header``. */
 function cellOf(name: string, header: string): HTMLElement {
   const column = screen.getAllByRole("columnheader").findIndex((cell) => cell.textContent?.includes(header));
-  return within(rowOf(name)).getAllByRole("cell")[column];
+  return within(rowOf(name)).getAllByRole("cell")[column]!;
 }
 
 /** The row being edited: the one whose actual harvest is an input. */
@@ -330,7 +330,7 @@ beforeEach(() => {
   );
   api.destroy.mockReset().mockImplementation(async (id: string) => {
     const [day] = findHarvest(id);
-    farm.harvests[day] = farm.harvests[day].filter((row) => row.id !== id);
+    farm.harvests[day] = farm.harvests[day]!.filter((row) => row.id !== id);
   });
   api.finalize.mockReset().mockImplementation(async ({ ids }: { ids: string[] }) => {
     ids.forEach((id) => replaceHarvest(id, { is_finalized: true }));
@@ -339,7 +339,7 @@ beforeEach(() => {
   // The expected amount becomes the actual harvest of the matching row.
   api.setAsExpected.mockReset().mockImplementation(async ({ selectedData }: { selectedData: Payload[] }) => {
     for (const item of selectedData) {
-      const row = farm.harvests[dayOf(item)].find(
+      const row = farm.harvests[dayOf(item)]!.find(
         (candidate) =>
           candidate.share_article === item.id &&
           candidate.unit === item.theoretical_harvest_unit &&

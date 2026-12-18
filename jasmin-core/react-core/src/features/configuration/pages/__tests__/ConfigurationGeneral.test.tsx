@@ -112,7 +112,7 @@ describe("ConfigurationGeneral tenant language", () => {
       await stable.saving.save?.();
     });
 
-    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     expect(body).toMatchObject({ name: "Test Farm" });
     expect(body).not.toHaveProperty("tenant_language");
   });
@@ -137,7 +137,7 @@ describe("ConfigurationGeneral organic documentation, VAT ID and order email", (
     await act(async () => {
       await stable.saving.save?.();
     });
-    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     expect(body).not.toHaveProperty("organic_control_number");
     expect(body).not.toHaveProperty("uid");
     expect(body).not.toHaveProperty("email_for_orders");
@@ -284,7 +284,7 @@ describe("ConfigurationGeneral inside a host application", () => {
     await act(async () => {
       await stable.saving.save?.();
     });
-    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     expect(body).not.toHaveProperty("app_short_name");
   });
 });

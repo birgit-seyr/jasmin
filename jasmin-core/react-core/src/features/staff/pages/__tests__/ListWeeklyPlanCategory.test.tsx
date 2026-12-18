@@ -146,7 +146,7 @@ function editedInputs() {
     .closest("tr");
   if (!row) throw new Error("No row is being edited");
   const [sortOrder, name, maxLines] = within(row).getAllByRole("textbox");
-  return { sortOrder, name, maxLines };
+  return { sortOrder: sortOrder!, name: name!, maxLines: maxLines! };
 }
 
 async function addCategory(
@@ -255,7 +255,7 @@ describe("ListWeeklyPlanCategory", () => {
     await addCategory(user, { sortOrder: "4", name: "Weeding", maxLines: "2" });
 
     await waitFor(() => expect(staffApi.createCategory).toHaveBeenCalledTimes(1));
-    const [payload] = staffApi.createCategory.mock.calls[0];
+    const [payload] = staffApi.createCategory.mock.calls[0]!;
     expect(payload).toMatchObject({ is_active: true, name: "Weeding" });
     expect(Number(payload.sort_order)).toBe(4);
     expect(Number(payload.max_lines)).toBe(2);
@@ -269,7 +269,7 @@ describe("ListWeeklyPlanCategory", () => {
     await addCategory(user, { name: "Weeding", maxLines: "2" });
 
     await waitFor(() => expect(staffApi.createCategory).toHaveBeenCalledTimes(1));
-    const [payload] = staffApi.createCategory.mock.calls[0];
+    const [payload] = staffApi.createCategory.mock.calls[0]!;
     expect([undefined, null, ""]).toContain(payload.sort_order);
   });
 
@@ -313,7 +313,7 @@ describe("ListWeeklyPlanCategory", () => {
     await user.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(staffApi.updateCategory).toHaveBeenCalledTimes(1));
-    const [id, payload] = staffApi.updateCategory.mock.calls[0];
+    const [id, payload] = staffApi.updateCategory.mock.calls[0]!;
     expect(id).toBe("cat-packing");
     expect(payload).toMatchObject({ is_active: true, name: "Packing" });
     expect(Number(payload.max_lines)).toBe(4);
@@ -352,7 +352,7 @@ describe("ListWeeklyPlanCategory", () => {
         text.includes(deErrors.staff.weekly_plan_category_shrink_blocked),
       ),
     ).toBeInTheDocument();
-    expect(staffApi.updateCategory.mock.calls[0][0]).toBe("cat-harvest");
+    expect(staffApi.updateCategory.mock.calls[0]![0]).toBe("cat-harvest");
     // The row stays open so the office can correct the count.
     expect(editedInputs().maxLines).toHaveAttribute("aria-invalid", "true");
   });

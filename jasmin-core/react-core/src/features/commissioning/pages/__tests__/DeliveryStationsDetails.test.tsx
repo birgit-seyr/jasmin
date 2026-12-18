@@ -390,7 +390,7 @@ function pending<T>() {
 /** The one document printed so far. */
 function printedDocument(template = "DeliveryStationDetailsPDF") {
   expect(printed.documents).toHaveLength(1);
-  const [document] = printed.documents;
+  const document = printed.documents[0]!;
   expect(document.template).toBe(template);
   return document.props;
 }

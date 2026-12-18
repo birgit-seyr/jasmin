@@ -35,6 +35,8 @@
   "category_users": "Benutzerkonten",
   "category_office": "Büro",
   "body": "Inhalt",
+  "default_subject": "Betreff der Standardvorlage",
+  "default_body": "Inhalt der Standardvorlage",
   "show_default": "Standardvorlage anzeigen",
   "default_reference_help": "Schreibgeschützte Referenz der ausgelieferten Standardvorlage in der Sprache der Organisation. Über 'Auf Standard zurücksetzen' lässt sich die Anpassung jederzeit durch diesen Inhalt ersetzen.",
   "label": {

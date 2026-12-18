@@ -241,7 +241,7 @@ describe("groupComboColumns", () => {
     );
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ id: "__none__", name: "No base" });
-    expect(groups[0].cols).toHaveLength(2);
+    expect(groups[0]!.cols).toHaveLength(2);
   });
 
   it("returns no groups for no columns", () => {

@@ -316,7 +316,7 @@ describe("ShareArticleExtraPriceModal saving", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({
         share_article: "art-juice",
         valid_from: "2026-10-12",

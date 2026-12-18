@@ -80,7 +80,8 @@ export function withSizeName(
   variationStrings: readonly (string | null | undefined)[],
 ): string[] {
   return variationStrings.filter((text): text is string => {
-    const parts = (text ?? "").split(/ [-–] /);
-    return parts.length > 1 && !SIZE_CODES.has(parts[parts.length - 1]);
+    const [, ...afterFirst] = (text ?? "").split(/ [-–] /);
+    const last = afterFirst.at(-1);
+    return last !== undefined && !SIZE_CODES.has(last);
   });
 }

@@ -157,7 +157,7 @@ function collectReferences(): Reference[] {
       re.lastIndex = 0;
       let match: RegExpExecArray | null;
       while ((match = re.exec(text)) !== null) {
-        const key = match[1];
+        const key = match[1]!;
         // Only flag dotted keys — single-word "args" like t("foo") in
         // unit tests usually aren't namespaced keys. If you DO have
         // top-level keys without a dot (rare), drop this filter.
@@ -172,9 +172,9 @@ function collectReferences(): Reference[] {
     PROP_KEY_RE.lastIndex = 0;
     let propMatch: RegExpExecArray | null;
     while ((propMatch = PROP_KEY_RE.exec(text)) !== null) {
-      const key = propMatch[1];
+      const key = propMatch[1]!;
       if (!key.includes(".")) continue;
-      if (!DE_NAMESPACES.has(key.split(".")[0])) continue;
+      if (!DE_NAMESPACES.has(key.split(".")[0]!)) continue;
       refs.push({ key, file: relPath, line: lineNumber(text, propMatch.index) });
     }
   }

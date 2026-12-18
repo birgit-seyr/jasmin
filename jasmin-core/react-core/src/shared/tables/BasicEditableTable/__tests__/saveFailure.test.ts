@@ -28,7 +28,7 @@ const texts: Record<string, (options: { fields?: string; count?: number }) => st
     count === 1 ? `Required field not filled in: ${fields}` : `Required fields not filled in: ${fields}`,
 };
 const messages = ((key: string, options: { fields?: string; count?: number } = {}) =>
-  texts[key](options)) as unknown as TFunction;
+  texts[key]!(options)) as unknown as TFunction;
 
 /** The form's own refusal, as AntD's validateFields rejects. */
 const formRefusal = (errorFields: { name: string[]; errors: string[] }[]) => ({

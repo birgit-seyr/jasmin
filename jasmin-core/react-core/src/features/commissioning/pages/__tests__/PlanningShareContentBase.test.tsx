@@ -840,8 +840,8 @@ describe("PlanningShareContentBase tour planning", () => {
       dataIndex: "day_dfri_variation_vsmall",
       inputType: "positive_decimal2",
     });
-    expect(friday.children?.[0].children).toBeUndefined();
-    expect(friday.children?.[1].children).toBeUndefined();
+    expect(friday.children![0]!.children).toBeUndefined();
+    expect(friday.children![1]!.children).toBeUndefined();
   });
 
   it("saves the tour cells of a toured day and the whole-day cells of a day without tours", () => {

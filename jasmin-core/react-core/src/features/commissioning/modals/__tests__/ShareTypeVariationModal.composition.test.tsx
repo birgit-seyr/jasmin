@@ -25,8 +25,7 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-vi.mock("react-quill-new", () => ({ default: () => null }));
-vi.mock("@shared/quill/SanitizingClipboard", () => ({}));
+vi.mock("@shared/richText/RichTextEditor", () => ({ default: () => null }));
 
 vi.mock("@hooks/configuration/useTenant", async () => {
   const { makeUseTenantMock } = await import("@/test/tenantMock");

@@ -338,13 +338,13 @@ function bodyRows(): HTMLTableRowElement[] {
 function backupRow(): HTMLTableRowElement {
   const rows = bodyRows();
   if (rows.length !== 1) throw new Error(`Expected one backup row, found ${rows.length}`);
-  return rows[0];
+  return rows[0]!;
 }
 
 /** The backup row's cell under the article, unit or size header. */
 function cellUnder(title: string): HTMLTableCellElement {
   const header = within(dialog()).getByRole("columnheader", { name: title });
-  return backupRow().cells[(header as HTMLTableCellElement).cellIndex];
+  return backupRow().cells[(header as HTMLTableCellElement).cellIndex]!;
 }
 
 interface AmountColumn {
@@ -362,15 +362,15 @@ function amountColumns(): AmountColumn[] {
     dialog().querySelectorAll<HTMLTableRowElement>(".ant-table-thead > tr"),
   );
   // The actions, article, unit and size headers span both header rows.
-  const spanning = Array.from(groupRow.cells).filter((cell) => cell.rowSpan > 1);
-  const groupOfLeaf = Array.from(groupRow.cells)
+  const spanning = Array.from(groupRow!.cells).filter((cell) => cell.rowSpan > 1);
+  const groupOfLeaf = Array.from(groupRow!.cells)
     .filter((cell) => cell.rowSpan === 1)
     .flatMap((cell) => Array<string>(cell.colSpan).fill(cell.textContent ?? ""));
   const row = backupRow();
-  return Array.from(leafRow.cells).map((leaf, index) => ({
-    group: groupOfLeaf[index],
+  return Array.from(leafRow!.cells).map((leaf, index) => ({
+    group: groupOfLeaf[index]!,
     leaf: leaf.textContent ?? "",
-    cell: row.cells[spanning.length + index],
+    cell: row.cells[spanning.length + index]!,
   }));
 }
 
@@ -456,7 +456,7 @@ beforeEach(() => {
   api.update
     .mockReset()
     .mockImplementation(async (id: string, payload: Record<string, unknown>) => {
-      const saved = savedRow(serverRows[id], payload);
+      const saved = savedRow(serverRows[id]!, payload);
       serverRows[id] = saved;
       return saved;
     });
@@ -544,12 +544,12 @@ describe("BackupModal contents", () => {
     await renderOpen();
 
     const widths = amountColumns().map(
-      ({ cell }) => dialog().querySelectorAll<HTMLElement>("col")[cell.cellIndex].style.width,
+      ({ cell }) => dialog().querySelectorAll<HTMLElement>("col")[cell.cellIndex]!.style.width,
     );
     const [small, large] = widths;
     expect(widths).toEqual(["6em", large, "6em", large]);
     expect(small).toBe("6em");
-    expect(parseFloat(large)).toBeGreaterThan(6);
+    expect(parseFloat(large!)).toBeGreaterThan(6);
   });
 
   it("shows the amounts in the tenant's number format", async () => {
@@ -815,7 +815,7 @@ describe("BackupModal editing", () => {
     modal.close();
     // The page has fetched its rows again; Thursday's small share has changed
     // since, by another hand.
-    await modal.open({ ...serverRows[CARROTS.id], [backupKey("sdd-thu", "var-small")]: "0.250" });
+    await modal.open({ ...serverRows[CARROTS.id]!, [backupKey("sdd-thu", "var-small")]: "0.250" });
 
     expect(shownAmounts()).toEqual({
       ...CARROT_BACKUP,

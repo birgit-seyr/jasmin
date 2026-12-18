@@ -33,7 +33,7 @@ function routePaths(): string[] {
   for (const dir of ["src/app", "src/features"]) {
     for (const file of sourceFiles(join(REACT_CORE, dir))) {
       for (const match of readFileSync(file, "utf8").matchAll(/\bpath(?:=|:\s*)["']([^"']+)["']/g)) {
-        paths.push(match[1]);
+        paths.push(match[1]!);
       }
     }
   }
@@ -43,7 +43,7 @@ function routePaths(): string[] {
 /** The API paths of the OpenAPI schema. */
 function apiPaths(): string[] {
   return [...readFileSync(join(REACT_CORE, "schema.yml"), "utf8").matchAll(/^ {2}(\/api\/\S+):$/gm)].map(
-    (match) => match[1],
+    (match) => match[1]!,
   );
 }
 
@@ -127,7 +127,7 @@ describe("an error report sent with the privacy options", () => {
 
   /** The error events among the envelopes sent: ``[header, [[item, event]]]``. */
   const sentEvents = () =>
-    sent.map((envelope) => (envelope as [unknown, [unknown, Sentry.ErrorEvent][]])[1][0][1]);
+    sent.map((envelope) => (envelope as [unknown, [unknown, Sentry.ErrorEvent][]])[1][0]![1]);
 
   beforeEach(() => {
     sent = [];

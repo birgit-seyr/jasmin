@@ -1,4 +1,5 @@
-/* Email template editor — friendly variable chips inside Quill. */
+/* Email template editor — friendly variable chips inside the rich-text
+   editor. */
 
 .email-tpl-var {
   display: inline-block;
@@ -27,46 +28,20 @@
   font-weight: 600;
 }
 
+/* A chip the cursor has selected. */
+.email-tpl-var.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+}
+
 /* Make the WYSIWYG body comfortably tall in the editor modal. */
-.email-tpl-editor .ql-container {
+.email-tpl-editor .rich-text-editor-content {
   min-height: 420px;
   font-size: 14px;
 }
 
-.email-tpl-editor .ql-editor {
-  min-height: 420px;
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-/* Subject line: render Quill as a single-line input. */
-.email-tpl-subject .ql-toolbar {
-  display: none;
-}
-
-.email-tpl-subject .ql-container {
-  border: 1px solid var(--color-border) !important;
-  border-radius: 6px;
-  font-size: 14px;
-  background: var(--color-bg-base);
+.email-tpl-subject .rich-text-editor {
   margin-top: 4px;
-}
-
-.email-tpl-subject .ql-editor {
-  min-height: 0;
-  padding: 4px 11px;
-  white-space: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
-.email-tpl-subject .ql-editor p {
-  margin: 0;
-}
-
-/* The read-only default body, set apart from the editable one. */
-.email-tpl-default-body-editor {
-  background: var(--color-bg-elevated);
+  font-size: 14px;
 }
 
 .ant-input.email-tpl-test-recipient {

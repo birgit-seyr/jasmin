@@ -46,7 +46,10 @@ const resolvedAgain = <T extends TableRecord>(
   resolve: (rows: T[]) => T[],
 ): T[] => {
   const resolved = resolve(rows);
-  return resolved.every((row, index) => sameFields(row, rows[index]))
+  return resolved.every((row, index) => {
+    const before = rows[index];
+    return before !== undefined && sameFields(row, before);
+  })
     ? rows
     : resolved;
 };
@@ -486,12 +489,13 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
           key,
           row: transformedRow,
         });
-        if (Object.keys(errors).length > 0) {
+        const [firstError] = Object.values(errors);
+        if (firstError !== undefined) {
           // Both: mark the offending field with a red border via formErrors
           // AND surface the message in the banner above the table (no
           // toast) — the banner stays until the user fixes the row.
           setFormErrors(errors);
-          setSaveErrorMessage(Object.values(errors)[0]);
+          setSaveErrorMessage(firstError);
           return false;
         }
 
@@ -519,8 +523,8 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
         setSaveErrorMessage(null);
 
         if (key === -1) {
-          const newRecord = { ...transformRowsFromApi([savedRecord])[0], key: (savedRecord as T).id };
-          const newDataWithRecord = [newRecord, ...data.filter((item) => item.key !== -1)];
+          const newRecords = transformRowsFromApi([savedRecord]).map((row) => ({ ...row, key: (savedRecord as T).id }));
+          const newDataWithRecord = [...newRecords, ...data.filter((item) => item.key !== -1)];
           setData(newDataWithRecord);
           const newId = (savedRecord as T).id;
           if (typeof newId === "string" && newId) {

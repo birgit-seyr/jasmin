@@ -201,13 +201,14 @@ export function useCustomerOrderMutations({
       let hadError = false;
 
       results.forEach((result, index) => {
-        const offerId = dirty[index].id as string;
+        const offerId = dirty[index]!.id as string;
         if (result.status === "fulfilled") {
           delete nextStockErrors[offerId];
           return;
         }
         hadError = true;
-        nextAmounts[offerId] = orderAmounts[offerId];
+        const typedAmount = orderAmounts[offerId];
+        if (typedAmount !== undefined) nextAmounts[offerId] = typedAmount;
         if (getErrorCode(result.reason) === "order_content.insufficient_stock") {
           const details = getErrorDetails(result.reason);
           nextStockErrors[offerId] = {

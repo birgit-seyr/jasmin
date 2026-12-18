@@ -328,7 +328,7 @@ export default function PackingListBulk() {
 
   const stationPages = useMemo<PackingListBulkPage[] | null>(
     () =>
-      data.length > 0
+      data[0]
         ? [
             {
               deliveryStationName: data[0].delivery_station_name,

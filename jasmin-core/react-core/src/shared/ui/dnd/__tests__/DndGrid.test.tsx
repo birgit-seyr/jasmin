@@ -53,7 +53,7 @@ describe("DnD grid — click/keyboard placement", () => {
     await user.click(screen.getByRole("button", { name: "empty-0" }));
 
     expect(onPlace).toHaveBeenCalledTimes(1);
-    const [payload, to] = onPlace.mock.calls[0];
+    const [payload, to] = onPlace.mock.calls[0]!;
     expect(payload.chip.id).toBe("s1");
     expect(payload.from).toBeUndefined(); // came from the palette
     expect(to).toEqual({ row: 0, col: 0 });
@@ -68,7 +68,7 @@ describe("DnD grid — click/keyboard placement", () => {
     await user.click(screen.getByRole("button", { name: "empty-1" }));
 
     expect(onPlace).toHaveBeenCalledTimes(1);
-    const [payload, to] = onPlace.mock.calls[0];
+    const [payload, to] = onPlace.mock.calls[0]!;
     expect(payload.chip.id).toBe("s1");
     expect(payload.from).toEqual({ row: 0, col: 0 }); // a move, not a palette drop
     expect(to).toEqual({ row: 0, col: 1 });
@@ -142,7 +142,7 @@ describe("DnD grid — click/keyboard placement", () => {
     });
 
     expect(onPlace).toHaveBeenCalledTimes(1);
-    const [payload, to] = onPlace.mock.calls[0];
+    const [payload, to] = onPlace.mock.calls[0]!;
     expect(payload.chip.id).toBe("s1");
     expect(to).toEqual({ row: 0, col: 1 });
   });
@@ -211,7 +211,7 @@ describe("DnD grid — cells that refuse a chip", () => {
     await user.click(screen.getByRole("button", { name: "empty-1" }));
 
     expect(onPlace).toHaveBeenCalledTimes(1);
-    expect(onPlace.mock.calls[0][1]).toEqual({ row: 0, col: 1 });
+    expect(onPlace.mock.calls[0]![1]).toEqual({ row: 0, col: 1 });
   });
 
   it("flags a cell on request", () => {

@@ -371,7 +371,7 @@ describe("PaymentsResellers mount", () => {
   it("queries the orders overview with year + delivery_week derived from dayjs", () => {
     renderPage();
     expect(ordersOverviewHookMock).toHaveBeenCalled();
-    const [params] = ordersOverviewHookMock.mock.calls[0];
+    const [params] = ordersOverviewHookMock.mock.calls[0]!;
     const p = params as {
       year: number;
       delivery_week?: number;
@@ -461,7 +461,7 @@ describe("per-row Set-to-paid button", () => {
     await waitFor(() => {
       expect(bulkSetToPaidMock).toHaveBeenCalledTimes(1);
     });
-    const arg = bulkSetToPaidMock.mock.calls[0][0] as {
+    const arg = bulkSetToPaidMock.mock.calls[0]![0] as {
       ids: (string | number)[];
       model: string;
     };
@@ -541,7 +541,7 @@ describe("bulk action bar", () => {
     await waitFor(() => {
       expect(bulkSetToPaidMock).toHaveBeenCalledTimes(1);
     });
-    const arg = bulkSetToPaidMock.mock.calls[0][0] as {
+    const arg = bulkSetToPaidMock.mock.calls[0]![0] as {
       ids: (string | number)[];
       model: string;
     };
@@ -565,7 +565,7 @@ describe("bulk action bar", () => {
     // — verify both args reach the underlying call. `undo` is a boolean: the
     // param is catalogued as a bool and the generated client types it as one
     // (it serialises to the same `?undo=true` on the wire).
-    const call = bulkSetToPaidMock.mock.calls[0];
+    const call = bulkSetToPaidMock.mock.calls[0]!;
     expect(call[0]).toMatchObject({ ids: ["ord-1"], model: "invoice" });
     expect(call[1]).toEqual({ undo: true });
   });
@@ -577,7 +577,7 @@ describe("bulk action bar", () => {
     await waitFor(() => {
       expect(bulkSendRemindersMock).toHaveBeenCalledTimes(1);
     });
-    const arg = bulkSendRemindersMock.mock.calls[0][0] as {
+    const arg = bulkSendRemindersMock.mock.calls[0]![0] as {
       ids: (string | number)[];
       model: string;
     };

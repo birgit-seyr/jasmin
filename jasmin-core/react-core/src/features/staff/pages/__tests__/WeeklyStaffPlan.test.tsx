@@ -127,7 +127,7 @@ import {
 function lastSavedWeek(): WeeklyPlanReplaceRequest {
   const calls = staffApi.replaceWeek.mock.calls;
   if (calls.length === 0) throw new Error("The week was never saved");
-  const saved = calls[calls.length - 1][0] as WeeklyPlanReplaceRequest;
+  const saved = calls[calls.length - 1]![0] as WeeklyPlanReplaceRequest;
   return { ...saved, assignments: sortedAssignments(...saved.assignments) };
 }
 

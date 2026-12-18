@@ -162,7 +162,7 @@ function rowOf(name: string): HTMLElement {
 
 /** The cross of an employee's ISO week. */
 const cross = (name: string, week: number) =>
-  within(rowOf(name)).getAllByRole("checkbox")[week - 1];
+  within(rowOf(name)).getAllByRole("checkbox")[week - 1]!;
 
 const bodyRows = () =>
   Array.from(
@@ -244,7 +244,7 @@ describe("SaturdayShifts", () => {
     ).toHaveLength(53);
     expect(within(rowOf("Anna")).getAllByRole("checkbox")).toHaveLength(53);
     const countOf = (name: string) =>
-      within(rowOf(name)).getAllByRole("cell")[1].textContent;
+      within(rowOf(name)).getAllByRole("cell")[1]!.textContent;
     expect([countOf("Anna"), countOf("Ben")]).toEqual(["2", "1"]);
   });
 
@@ -393,7 +393,7 @@ describe("SaturdayShifts", () => {
     expect(bodyRows()[0]).toBe(rowOf("Anna"));
 
     await user.click(
-      screen.getAllByRole("columnheader", { name: /staff\.week_option/ })[7 - 1],
+      screen.getAllByRole("columnheader", { name: /staff\.week_option/ })[7 - 1]!,
     );
 
     expect(bodyRows()[0]).toBe(rowOf("Ben"));
@@ -403,7 +403,7 @@ describe("SaturdayShifts", () => {
     const { user } = renderPage();
     await screen.findByText("Anna");
     await user.click(
-      screen.getAllByRole("columnheader", { name: /staff\.week_option/ })[7 - 1],
+      screen.getAllByRole("columnheader", { name: /staff\.week_option/ })[7 - 1]!,
     );
     expect(bodyRows()[0]).toBe(rowOf("Ben"));
 
@@ -432,7 +432,7 @@ describe("SaturdayShifts", () => {
     await screen.findByText("Anna");
     const totals = rowOf("staff.sum");
     const onDuty = (week: number) =>
-      within(totals).getAllByRole("cell")[week - 1].textContent;
+      within(totals).getAllByRole("cell")[week - 1]!.textContent;
 
     expect([onDuty(3), onDuty(7), onDuty(8)]).toEqual(["2", "1", "0"]);
 

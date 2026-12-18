@@ -77,7 +77,7 @@ describe("MarketMemberListPDF", () => {
     for (const name of ["Abel", "Bauer"]) {
       const cells = [...rowOf(name).children];
       expect(cells).toHaveLength(4);
-      expect(styleOf(cells[3].firstElementChild)).toMatchObject({
+      expect(styleOf(cells[3]!.firstElementChild)).toMatchObject({
         borderColor: sheet.tick,
       });
     }

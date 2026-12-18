@@ -147,5 +147,44 @@
     "12": "Dec"
   },
   "picture_must_be_square": "The image must be square — this one is {{width}}x{{height}} pixels.",
-  "picture_too_small": "The image must be at least {{min}}x{{min}} pixels — this one is {{width}} pixels wide."
+  "picture_too_small": "The image must be at least {{min}}x{{min}} pixels — this one is {{width}} pixels wide.",
+  "rich_text": {
+    "toolbar": "Formatting",
+    "text_style": "Text style",
+    "paragraph": "Normal",
+    "heading_1": "Heading 1",
+    "heading_2": "Heading 2",
+    "heading_3": "Heading 3",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strikethrough",
+    "ordered_list": "Numbered list",
+    "bullet_list": "Bulleted list",
+    "text_color": "Text color",
+    "background_color": "Background color",
+    "color": {
+      "black": "Black",
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple",
+      "white": "White",
+      "light_red": "Light red",
+      "light_orange": "Light orange",
+      "light_yellow": "Light yellow",
+      "light_green": "Light green",
+      "light_blue": "Light blue",
+      "light_purple": "Light purple"
+    },
+    "remove_color": "Remove color",
+    "link": "Link",
+    "link_address": "Link address",
+    "apply_link": "Apply",
+    "remove_link": "Remove link",
+    "invalid_link": "Only addresses starting with http, https, mailto, tel or sms are allowed.",
+    "clear_formatting": "Clear formatting"
+  }
 }

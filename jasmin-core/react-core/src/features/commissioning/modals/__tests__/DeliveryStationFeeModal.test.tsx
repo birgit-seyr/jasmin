@@ -94,7 +94,7 @@ function feeRefusal(value: unknown): string | null {
   const text = String(value);
   if (!/^-?\d+(\.\d+)?$/.test(text)) return "A valid number is required.";
   const [whole, fraction = ""] = text.replace("-", "").split(".");
-  if (whole.replace(/^0+(?=\d)/, "").length > 6) {
+  if (whole!.replace(/^0+(?=\d)/, "").length > 6) {
     return "Ensure that there are no more than 6 digits before the decimal point.";
   }
   if (fraction.length > 2) return "Ensure that there are no more than 2 decimal places.";
@@ -241,7 +241,7 @@ describe("DeliveryStationFeeModal saving", () => {
     await user.click(saveButton());
 
     await savedOnce();
-    expect(api.updateStation.mock.calls[0][0]).toBe("st-school");
+    expect(api.updateStation.mock.calls[0]![0]).toBe("st-school");
     expect(sentFee()).toBe("2.75");
     expect(stored("st-school")).toEqual({ ...SCHOOL, fee_per_box_net: "2.75" });
     expect(notify.success).toHaveBeenCalledWith("delivery_stations.fee_saved");

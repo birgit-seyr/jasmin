@@ -32,8 +32,8 @@ describe("buildMonthlyIncomeSeries", () => {
     const { data } = buildMonthlyIncomeSeries([], range, SERIES);
     // end = 2026-03, minStart = 2026-03 - 11 = 2025-04 → 12 months inclusive.
     expect(data.length).toBe(12);
-    expect(data[0].label).toBe("Apr '25");
-    expect(data[data.length - 1].label).toBe("Mar '26");
+    expect(data[0]?.label).toBe("Apr '25");
+    expect(data[data.length - 1]?.label).toBe("Mar '26");
     // Empty input → every month zero.
     expect(data.every((d) => d.income === 0)).toBe(true);
   });

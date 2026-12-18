@@ -64,7 +64,7 @@ export function stockTakenByRow(
 ): Map<DocumentationSummaryRecord, number> {
   const taken = new Map<DocumentationSummaryRecord, number>();
   for (const lineRows of rowsByLine(rows).values()) {
-    let left = Math.max(Number(lineRows[0].theoretical_current_stock) || 0, 0);
+    let left = Math.max(Number(lineRows[0]?.theoretical_current_stock) || 0, 0);
     lineRows.forEach((row, index) => {
       const need =
         Number(row.theoretical_purchase_amount ?? 0) +

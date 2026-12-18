@@ -115,12 +115,13 @@ const BulkActionButton = <
       }
 
       const skipped = partialFailures(responseData);
-      if (skipped.length > 0) {
+      const [firstSkipped] = skipped;
+      if (firstSkipped) {
         notify.warning(
           i18n.t("table.bulk_partial_skipped", {
             skipped: skipped.length,
             total: selectedIds.length,
-            reason: failureReason(skipped[0]),
+            reason: failureReason(firstSkipped),
           }),
         );
       } else if (successMessage) {

@@ -21,7 +21,7 @@ describe("suggestPerShareAmounts", () => {
   it("scales each size with its weight (mirror: {S:5.0, M:10.0})", () => {
     const r = suggestPerShareAmounts(100, 1, smallAndMediumVariations(10, 5));
     expect(r.amountsByVariation).toEqual({ S: 5, M: 10 });
-    expect(r.amountsByVariation.S * 2).toBe(r.amountsByVariation.M);
+    expect(r.amountsByVariation.S! * 2).toBe(r.amountsByVariation.M);
   });
 
   it("hands out the whole total when it divides cleanly", () => {

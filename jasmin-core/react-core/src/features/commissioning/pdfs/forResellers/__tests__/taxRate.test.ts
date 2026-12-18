@@ -94,9 +94,9 @@ describe("computeTaxBreakdown — multiple rates", () => {
 
     // netto = 10.00 (after rounding the sum once)
     // tax = 0.70
-    expect(result[0].netto).toBe(10);
-    expect(result[0].tax).toBe(0.7);
-    expect(result[0].brutto).toBe(10.7);
+    expect(result[0]!.netto).toBe(10);
+    expect(result[0]!.tax).toBe(0.7);
+    expect(result[0]!.brutto).toBe(10.7);
   });
 });
 

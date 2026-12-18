@@ -5,7 +5,7 @@
  * real EditableTable, time-bound and status column hooks and the rich-text
  * editor modal; the generated commissioning client is the mocking boundary,
  * its list hooks real TanStack queries around spies that answer from an
- * in-memory server. Quill is replaced by a plain textarea.
+ * in-memory server. The rich-text editor is replaced by a plain textarea.
  *
  * The clock is frozen on Tuesday 6 October 2026 (ISO week 41), which decides
  * the window the capacity floor is read from, which station days are past,
@@ -73,7 +73,7 @@ vi.mock("@shared/utils", async (importOriginal) => ({
   notify,
 }));
 
-vi.mock("react-quill-new", () => ({
+vi.mock("@shared/richText/RichTextEditor", () => ({
   default: (props: { value: string; onChange: (content: string) => void }) => (
     <textarea
       aria-label="Text"
@@ -82,8 +82,6 @@ vi.mock("react-quill-new", () => ({
     />
   ),
 }));
-// The textarea stands in for Quill, so there is no clipboard to register.
-vi.mock("@shared/quill/SanitizingClipboard", () => ({}));
 
 const api = vi.hoisted(() => ({
   deliveryDays: vi.fn(),
@@ -219,7 +217,7 @@ function cellOf(row: HTMLElement, header: RegExp): HTMLElement {
   const index = (
     screen.getByRole("columnheader", { name: header }) as HTMLTableCellElement
   ).cellIndex;
-  return (row as HTMLTableRowElement).cells[index];
+  return (row as HTMLTableRowElement).cells[index]!;
 }
 
 const textOf = (row: HTMLElement, header: RegExp) =>
@@ -614,7 +612,7 @@ describe("DeliveryStationDetailModal new station day", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    const payload = api.create.mock.calls[0][0];
+    const payload = api.create.mock.calls[0]![0];
     expect(payload).toEqual(
       expect.objectContaining({
         delivery_station: "station-mill",
@@ -644,7 +642,7 @@ describe("DeliveryStationDetailModal new station day", () => {
       await screen.findByRole("button", { name: "delivery_stations.takeover_confirm" }),
     );
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({ delivery_day: "sdd-tue", valid_from: "2026-10-19" }),
     );
   });
@@ -689,7 +687,7 @@ describe("DeliveryStationDetailModal new station day", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({ delivery_day: "sdd-thu", valid_from: "2026-10-26" }),
     );
     expect(await screen.findByText("26.10.2026")).toBeInTheDocument();
@@ -759,7 +757,7 @@ describe("DeliveryStationDetailModal saved station days", () => {
     await save();
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    const [id, patch] = api.update.mock.calls[0];
+    const [id, patch] = api.update.mock.calls[0]!;
     expect(id).toBe("sd-tue");
     expect(Number(patch.capacity)).toBe(14);
     await waitFor(() => expect(textOf(rowStarting("29.12.2025"), HEADER.capacity)).toBe("14"));
@@ -790,7 +788,7 @@ describe("DeliveryStationDetailModal saved station days", () => {
     await typeInto(PICKUP_END, "19:15{Enter}");
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    const [id, patch] = api.update.mock.calls[0];
+    const [id, patch] = api.update.mock.calls[0]!;
     expect(id).toBe("sd-tue");
     expect(patch).toEqual(
       expect.objectContaining({

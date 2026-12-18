@@ -407,11 +407,11 @@ describe("PackingListBoxes matrix", () => {
     await userEvent.click(downloadButton());
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    const { cellText, data } = printed.documents[0].props as {
+    const { cellText, data } = printed.documents[0]!.props as {
       cellText: (value: unknown, item: Record<string, unknown>) => string;
       data: Record<string, unknown>[];
     };
-    expect(TUESDAY_COLUMNS.map((column) => cellText(data[0][column.key], data[0]))).toEqual([
+    expect(TUESDAY_COLUMNS.map((column) => cellText(data[0]![column.key], data[0]!))).toEqual([
       "0,50",
       "0,25",
       "1,25",
@@ -438,7 +438,7 @@ describe("PackingListBoxes matrix", () => {
     await userEvent.click(downloadButton());
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    expect(printed.documents[0].props).toMatchObject({ showSize: true });
+    expect(printed.documents[0]!.props).toMatchObject({ showSize: true });
   });
 
   it("leaves out the share sizes packed loose, as each says, whatever the farm's mode", async () => {
@@ -511,7 +511,7 @@ describe("PackingListBoxes for a farm that uploads its weekly share amounts", ()
     await userEvent.click(downloadButton());
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    expect(printed.documents[0].props).toMatchObject({
+    expect(printed.documents[0]!.props).toMatchObject({
       columns: MEMBER_COLUMNS,
       showCountRow: false,
     });
@@ -591,7 +591,7 @@ describe("PackingListBoxes choosing the day", () => {
         "commissioning.packing_list_boxes_2026_commissioning.KW41_COMMONWEEKDAYFRIDAY.pdf",
       ]),
     );
-    expect(printed.documents[0].props).toMatchObject({ dayName: "COMMON.WEEKDAY_FRIDAY" });
+    expect(printed.documents[0]!.props).toMatchObject({ dayName: "COMMON.WEEKDAY_FRIDAY" });
   });
 
   it("shows the share weights of the day it lists", async () => {
@@ -885,7 +885,7 @@ describe("PackingListBoxes download", () => {
       ]),
     );
     expect(printed.documents).toHaveLength(1);
-    const [{ template, props }] = printed.documents;
+    const { template, props } = printed.documents[0]!;
     expect(template).toBe("PackingBoxesMatrixPDF");
     expect(props).toMatchObject({
       columns: TUESDAY_BOXES.columns,

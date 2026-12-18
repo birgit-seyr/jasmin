@@ -159,13 +159,13 @@ export const useAutoSavedSettings = ({
     (key: string, value: unknown, fieldType?: string) => {
       setSettings((prev) => {
         const newSettings: Record<string, unknown> = { ...prev };
-        const keys = key.split(".");
+        const [section, field, ...deeper] = key.split(".");
 
-        if (keys.length === 1) {
-          newSettings[keys[0]] = value;
-        } else if (keys.length === 2) {
-          if (!newSettings[keys[0]]) newSettings[keys[0]] = {};
-          (newSettings[keys[0]] as Record<string, unknown>)[keys[1]] = value;
+        if (field === undefined) {
+          newSettings[key] = value;
+        } else if (section !== undefined && deeper.length === 0) {
+          if (!newSettings[section]) newSettings[section] = {};
+          (newSettings[section] as Record<string, unknown>)[field] = value;
         }
 
         return newSettings;

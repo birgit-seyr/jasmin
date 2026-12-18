@@ -145,7 +145,7 @@ const untouchedSections = [
   ["nav.warehouse", "/warehouse/dashboard"],
   ["nav.economics", "/economics/dashboard"],
   ["nav.cultivation", "/cultivation/dashboard"],
-];
+] as const;
 
 function renderNavigation() {
   return render(

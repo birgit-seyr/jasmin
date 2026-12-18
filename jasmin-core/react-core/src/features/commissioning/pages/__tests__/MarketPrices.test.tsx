@@ -302,7 +302,7 @@ describe("MarketPrices", () => {
     expect(grid().pagination).toBe(true);
     // The selection reaches past the visible page.
     expect(
-      (grid().rowSelection?.selections as { key?: string }[])[0].key,
+      (grid().rowSelection?.selections as { key?: string }[])[0]!.key,
     ).toBe("all-pages");
     expect(within(changed).getByText("3.49 €").tagName).toBe("STRONG");
     expect(within(changed).getByText("3.29 €")).toBeInTheDocument();
@@ -602,7 +602,7 @@ describe("MarketPrices", () => {
 
     await waitFor(() => expect(downloadBlobMock).toHaveBeenCalledTimes(1));
     expect(api.scaleExport).toHaveBeenCalledWith({ year: YEAR, delivery_week: WEEK });
-    const [blob, filename] = downloadBlobMock.mock.calls[0];
+    const [blob, filename] = downloadBlobMock.mock.calls[0]!;
     expect(blob).toBe(file);
     expect(filename).toMatch(new RegExp(`^commissioning\\.scale_export_${YEAR}_.*\\.xlsx$`));
   });

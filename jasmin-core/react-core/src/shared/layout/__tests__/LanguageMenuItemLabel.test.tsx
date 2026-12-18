@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { SUPPORTED_LANGUAGES } from "@shared/i18n/languages";
 import LanguageMenuItemLabel from "../LanguageMenuItemLabel";
 
-const [GERMAN, ENGLISH] = SUPPORTED_LANGUAGES;
+const GERMAN = SUPPORTED_LANGUAGES[0]!;
+const ENGLISH = SUPPORTED_LANGUAGES[1]!;
 
 function renderEntry(isCurrent: boolean, language = GERMAN) {
   // The menu renders each entry inside a menu item; its accessible name is

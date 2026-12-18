@@ -33,7 +33,7 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-vi.mock("react-quill-new", () => ({
+vi.mock("@shared/richText/RichTextEditor", () => ({
   default: ({
     value,
     onChange,
@@ -48,8 +48,6 @@ vi.mock("react-quill-new", () => ({
     />
   ),
 }));
-// The textarea stands in for Quill, so there is no clipboard to register.
-vi.mock("@shared/quill/SanitizingClipboard", () => ({}));
 
 // The tenant's settings per test, and its reload, which the packing mode the
 // sizes add up to needs after every change.
@@ -601,7 +599,7 @@ describe("ShareTypeVariationModal sizes over time", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({
         share_type: "st-veg",
         size: "M",
@@ -635,10 +633,10 @@ describe("ShareTypeVariationModal sizes over time", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({ size: "L", is_packed_bulk: loose }),
     );
-    expect(api.create.mock.calls[0][0]).not.toHaveProperty("packing");
+    expect(api.create.mock.calls[0]![0]).not.toHaveProperty("packing");
     await waitFor(() => expect(tenantSettings.refreshTenant).toHaveBeenCalled());
   });
 
@@ -653,7 +651,7 @@ describe("ShareTypeVariationModal sizes over time", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({
         size: "L",
         valid_from: "2026-10-12",
@@ -746,7 +744,7 @@ describe("ShareTypeVariationModal sizes over time", () => {
     await save();
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    const [id, payload] = api.update.mock.calls[0];
+    const [id, payload] = api.update.mock.calls[0]!;
     expect(id).toBe("v-m");
     expect(payload).toMatchObject({ sort_order: "4" });
     expect(payload).not.toHaveProperty("picture");

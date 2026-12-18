@@ -20,8 +20,7 @@ export const useOfferGroups = () => {
   // pre-selected for new resellers. Falls back to the lowest-numbered group
   // (the list is ordered by number) if the flag is somehow absent.
   const defaultOfferGroupId = useMemo(() => {
-    if (!data || data.length === 0) return undefined;
-    return (data.find((og) => og.is_default) ?? data[0]).id;
+    return (data?.find((og) => og.is_default) ?? data?.[0])?.id;
   }, [data]);
 
   return {

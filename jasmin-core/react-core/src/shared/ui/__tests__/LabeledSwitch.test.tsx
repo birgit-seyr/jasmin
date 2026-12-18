@@ -27,7 +27,7 @@ describe("LabeledSwitch", () => {
 
     expect(onChange).toHaveBeenCalledTimes(1);
     // AntD Switch invokes onChange(checked, event) — assert only the first arg.
-    expect(onChange.mock.calls[0][0]).toBe(true);
+    expect(onChange.mock.calls[0]![0]).toBe(true);
   });
 
   it("clicking the label also toggles the switch (htmlFor wiring)", async () => {
@@ -45,7 +45,7 @@ describe("LabeledSwitch", () => {
     await user.click(screen.getByText("Show details"));
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange.mock.calls[0][0]).toBe(true);
+    expect(onChange.mock.calls[0]![0]).toBe(true);
   });
 
   it("reflects the controlled `value` in aria-checked", () => {
@@ -78,6 +78,6 @@ describe("HideInactiveSwitch", () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("switch"));
-    expect(onChange.mock.calls[0][0]).toBe(true);
+    expect(onChange.mock.calls[0]![0]).toBe(true);
   });
 });

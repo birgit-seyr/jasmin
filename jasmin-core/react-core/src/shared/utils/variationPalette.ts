@@ -17,7 +17,7 @@ export const VARIATION_PALETTE = [
   "#56B4E9", // sky blue
   "#999999", // grey
   "#000000", // black
-];
+] as const;
 
 /** The same palette for the dark theme, with white in black's place. */
 export const VARIATION_PALETTE_DARK = [
@@ -29,7 +29,7 @@ export const VARIATION_PALETTE_DARK = [
   "#56B4E9", // sky blue
   "#999999", // grey
   "#FFFFFF", // white
-];
+] as const;
 
 /** A variation's name in a chart legend: its share type and its size label,
  *  "Vegetables · S"; either alone when the other is empty. */

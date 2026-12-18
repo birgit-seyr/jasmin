@@ -1,51 +1,59 @@
 /**
- * Quill custom embed blot used by the email-template editor.
+ * Template variables in the email-template editor.
  *
- * Renders inserted template variables (e.g. ``user.first_name``) as
- * read-only "chips" displaying a human-friendly label
- * (``Vorname Mitglied``). On save, the chip is converted back to its
- * raw ``{{ user.first_name }}`` placeholder so the backend renderer can
- * substitute it.
- *
- * Importing this module registers the blot with Quill (side-effect).
+ * An inserted variable (e.g. ``user.first_name``) shows as a read-only chip
+ * with a human-friendly label (``Vorname Mitglied``):
+ * ``<span class="email-tpl-var" data-var="user.first_name" contenteditable="false">Vorname Mitglied</span>``.
+ * On save, the chip turns back into its ``{{ user.first_name }}`` placeholder
+ * so the backend renderer can substitute it.
  */
-import { Quill } from "react-quill-new";
+import { mergeAttributes, Node } from "@tiptap/react";
 
-const Embed: any = Quill.import("blots/embed");
+export const TemplateVariable = Node.create({
+  name: "tplVar",
+  group: "inline",
+  inline: true,
+  atom: true,
 
-interface VariableValue {
-  name: string;
-  label: string;
-}
-
-class VariableBlot extends Embed {
-  static blotName = "tplVar";
-  static tagName = "span";
-  static className = "email-tpl-var";
-
-  static create(value: VariableValue) {
-    const node: HTMLElement = super.create(value);
-    node.setAttribute("data-var", value.name);
-    node.setAttribute("contenteditable", "false");
-    node.textContent = value.label || `{{ ${value.name} }}`;
-    return node;
-  }
-
-  static value(node: HTMLElement): VariableValue {
+  addAttributes() {
     return {
-      name: node.getAttribute("data-var") || "",
-      label: node.textContent || "",
+      name: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-var") ?? "",
+        renderHTML: (attributes) => ({ "data-var": attributes.name }),
+      },
+      label: {
+        default: "",
+        parseHTML: (element) => element.textContent,
+        rendered: false,
+      },
     };
-  }
-}
+  },
 
-Quill.register(VariableBlot, true);
+  parseHTML() {
+    return [{ tag: "span.email-tpl-var[data-var]" }];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    const { name, label } = node.attrs as { name: string; label: string };
+    return [
+      "span",
+      mergeAttributes({ class: "email-tpl-var" }, HTMLAttributes, {
+        contenteditable: "false",
+      }),
+      label || `{{ ${name} }}`,
+    ];
+  },
+
+  renderText({ node }) {
+    return `{{ ${(node.attrs as { name: string }).name} }}`;
+  },
+});
 
 /**
  * ``html`` parsed, with every chip replaced by its ``{{ name }}`` placeholder.
- * Quill wraps a chip's label in markup of its own, so the chip is found as an
- * element, whatever it holds. DOMParser's document has no browsing context:
- * nothing in the HTML loads or runs.
+ * The chip is found as an element, whatever it holds. DOMParser's document
+ * has no browsing context: nothing in the HTML loads or runs.
  */
 function parseWithPlaceholders(html: string): Document {
   const doc = new DOMParser().parseFromString(html, "text/html");

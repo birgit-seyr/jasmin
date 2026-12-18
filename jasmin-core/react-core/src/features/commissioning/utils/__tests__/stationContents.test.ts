@@ -64,7 +64,7 @@ describe("buildStationContentsCards", () => {
   it("marks organic and in-conversion articles where the farm is certified", () => {
     const [card] = buildStationContentsCards([share()], labels());
 
-    expect(card.lines.map((line) => [line.name, line.organicStatus])).toEqual([
+    expect(card!.lines.map((line) => [line.name, line.organicStatus])).toEqual([
       ["Bread", "organic"],
       ["Carrots", null],
       ["Leek", "in_conversion"],
@@ -78,11 +78,11 @@ describe("buildStationContentsCards", () => {
       labels({ showsSellers: false }),
     );
 
-    expect(shown.lines[2]).toMatchObject({
+    expect(shown!.lines[2]).toMatchObject({
       name: "Leek",
       sellerName: "Gärtnerei Moser",
     });
-    expect(hidden.lines[2]).toMatchObject({ name: "Leek", sellerName: "" });
+    expect(hidden!.lines[2]).toMatchObject({ name: "Leek", sellerName: "" });
   });
 
   it("marks nothing organic where the farm has no control number", () => {
@@ -91,7 +91,7 @@ describe("buildStationContentsCards", () => {
       labels({ marksOrganic: false }),
     );
 
-    expect(card.lines.every((line) => line.organicStatus === null)).toBe(true);
+    expect(card!.lines.every((line) => line.organicStatus === null)).toBe(true);
   });
 
   it("leaves out the size of a one-size share", () => {
@@ -100,7 +100,7 @@ describe("buildStationContentsCards", () => {
       labels(),
     );
 
-    expect(card.sizeLabel).toBe("");
+    expect(card!.sizeLabel).toBe("");
   });
 
   it("names a share's size by its name where it has one, by its size otherwise", () => {
@@ -113,9 +113,9 @@ describe("buildStationContentsCards", () => {
       labels(),
     );
 
-    expect(named.sizeLabel).toBe("Family box");
-    expect(unnamed.sizeLabel).toBe("size M");
-    expect(namedOneSize.sizeLabel).toBe("Bag");
+    expect(named!.sizeLabel).toBe("Family box");
+    expect(unnamed!.sizeLabel).toBe("size M");
+    expect(namedOneSize!.sizeLabel).toBe("Bag");
   });
 });
 
@@ -128,7 +128,7 @@ describe("packing kind", () => {
         labels(),
       );
 
-      expect(card.loose).toBe(flag);
+      expect(card!.loose).toBe(flag);
     },
   );
 

@@ -13,8 +13,3 @@ perm  # Django's has_perm(perm, obj): apps/shared/super_admin/models.py
 
 # Keyword-only parameters of typing overloads: apps/cultivation/models/base.py
 null
-
-# A query parameter the summary endpoint accepts and passes on, which
-# DocumentationSummaryService.get_summary does not read:
-# apps/commissioning/services/documentation_summary_service.py
-include_next_week

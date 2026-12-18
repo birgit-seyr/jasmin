@@ -99,7 +99,7 @@ describe("BulkActionButton", () => {
     await user.click(screen.getByRole("button", { name: /finalize/i }));
 
     expect(notify.warning).toHaveBeenCalledTimes(1);
-    expect(notify.warning.mock.calls[0][0]).toContain("already counted");
+    expect(notify.warning.mock.calls[0]![0]).toContain("already counted");
     // The warning replaces the green toast; the caller still refreshes.
     expect(notify.success).not.toHaveBeenCalled();
     expect(onSuccess).toHaveBeenCalledTimes(1);
@@ -134,7 +134,7 @@ describe("BulkActionButton", () => {
         reason: i18n.t("errors.commissioning.past_week"),
       }),
     );
-    expect(notify.warning.mock.calls[0][0]).not.toContain(
+    expect(notify.warning.mock.calls[0]![0]).not.toContain(
       "This week is in the past.",
     );
   });
@@ -144,7 +144,7 @@ describe("BulkActionButton", () => {
       { id: "a", error: "Something odd happened", code: "no_such.code" },
     ]);
 
-    expect(notify.warning.mock.calls[0][0]).toContain("Something odd happened");
+    expect(notify.warning.mock.calls[0]![0]).toContain("Something odd happened");
   });
 
   it("asks for a selection in the user's language when clicked with none", async () => {

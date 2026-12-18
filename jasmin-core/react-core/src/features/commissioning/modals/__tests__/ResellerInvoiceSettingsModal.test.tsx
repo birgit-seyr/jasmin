@@ -199,7 +199,7 @@ describe("ResellerInvoiceSettingsModal saving", () => {
     await save();
 
     await waitFor(() => expect(partialUpdateMock).toHaveBeenCalledTimes(1));
-    const [id, payload] = partialUpdateMock.mock.calls[0];
+    const [id, payload] = partialUpdateMock.mock.calls[0]!;
     expect(id).toBe("res-1");
     expect(payload).toEqual({
       customer_number: 1042,
@@ -236,7 +236,7 @@ describe("ResellerInvoiceSettingsModal saving", () => {
     await save();
 
     await waitFor(() => expect(partialUpdateMock).toHaveBeenCalledTimes(1));
-    expect(partialUpdateMock.mock.calls[0][1]).toMatchObject({
+    expect(partialUpdateMock.mock.calls[0]![1]).toMatchObject({
       invoice_via_email: false,
     });
   });
@@ -249,7 +249,7 @@ describe("ResellerInvoiceSettingsModal saving", () => {
     await save();
 
     await waitFor(() => expect(partialUpdateMock).toHaveBeenCalledTimes(1));
-    expect(partialUpdateMock.mock.calls[0][1]).toMatchObject({
+    expect(partialUpdateMock.mock.calls[0]![1]).toMatchObject({
       iban: "DE89370400440532013000",
     });
   });
@@ -271,7 +271,7 @@ describe("ResellerInvoiceSettingsModal saving", () => {
     await save();
 
     await waitFor(() => expect(partialUpdateMock).toHaveBeenCalledTimes(1));
-    expect(partialUpdateMock.mock.calls[0][1]).toMatchObject({
+    expect(partialUpdateMock.mock.calls[0]![1]).toMatchObject({
       payment_terms_in_days: 30,
       early_payment_discount_percent: "3.75",
       early_payment_discount_days: 7,
@@ -401,7 +401,7 @@ describe("ResellerInvoiceSettingsModal on a tenant that writes a decimal comma",
     await save();
 
     await waitFor(() => expect(partialUpdateMock).toHaveBeenCalledTimes(1));
-    expect(partialUpdateMock.mock.calls[0][1]).toMatchObject({
+    expect(partialUpdateMock.mock.calls[0]![1]).toMatchObject({
       early_payment_discount_percent: "3.75",
       payment_terms_in_days: 15,
     });

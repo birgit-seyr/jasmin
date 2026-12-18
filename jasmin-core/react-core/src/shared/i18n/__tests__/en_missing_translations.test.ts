@@ -47,7 +47,7 @@ describe("EN i18n coverage (warn-only)", () => {
 
     const byNamespace = new Map<string, number>();
     for (const key of missing) {
-      const namespace = key.split(".")[0];
+      const namespace = key.split(".")[0]!;
       byNamespace.set(namespace, (byNamespace.get(namespace) ?? 0) + 1);
     }
 

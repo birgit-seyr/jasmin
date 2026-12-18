@@ -45,11 +45,12 @@ export function useStationDayTakeover(
       const dayNumber = deliveryDays.find((day) =>
         sameCellValue(day.id, newDay.delivery_day),
       )?.day_number;
+      const weekdayKey =
+        typeof dayNumber === "number" ? WEEKDAY_KEYS[dayNumber] : undefined;
       return modal.confirm({
         title: t("delivery_stations.takeover_title"),
         content: t("delivery_stations.takeover_text", {
-          weekday:
-            typeof dayNumber === "number" ? t(WEEKDAY_KEYS[dayNumber]) : "",
+          weekday: weekdayKey ? t(weekdayKey) : "",
           since: formatDate(replaced.valid_from as string),
           from: formatDate(from),
           until: formatDate(dayjs(from).subtract(1, "day")),

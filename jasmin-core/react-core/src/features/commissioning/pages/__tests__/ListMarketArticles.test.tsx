@@ -197,8 +197,8 @@ describe("ListMarketArticles", () => {
     await user.click(screen.getByRole("button", { name: /table\.add_record/ }));
     const row = screen.getByRole("button", { name: "table.save" }).closest("tr")!;
     const [pluNumber, name] = within(row).getAllByRole("textbox");
-    await user.type(pluNumber, "3502");
-    await user.type(name, "Acacia honey 500g");
+    await user.type(pluNumber!, "3502");
+    await user.type(name!, "Acacia honey 500g");
     await user.click(within(row).getByRole("combobox", { name: "commissioning.unit" }));
     await user.click(
       await waitFor(() => {
@@ -212,7 +212,7 @@ describe("ListMarketArticles", () => {
     await user.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    const [payload] = api.create.mock.calls[0];
+    const [payload] = api.create.mock.calls[0]!;
     expect(Number(payload.plu_number)).toBe(3502);
     expect(payload.name).toBe("Acacia honey 500g");
     expect(payload.share_article ?? null).toBeNull();
@@ -232,7 +232,7 @@ describe("ListMarketArticles", () => {
     await user.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    expect(api.update.mock.calls[0][1]).toMatchObject({ product_group: "pg-apples" });
+    expect(api.update.mock.calls[0]![1]).toMatchObject({ product_group: "pg-apples" });
   });
 
   it("shows only the PLUs of the picked product group, and all of them again", async () => {
@@ -311,8 +311,8 @@ describe("ListMarketArticles", () => {
     await user.click(screen.getByRole("button", { name: /table\.add_record/ }));
     const row = screen.getByRole("button", { name: "table.save" }).closest("tr")!;
     const [pluNumber, name] = within(row).getAllByRole("textbox");
-    await user.type(pluNumber, "103");
-    await user.type(name, "Boskoop apple");
+    await user.type(pluNumber!, "103");
+    await user.type(name!, "Boskoop apple");
     await user.click(within(row).getByRole("combobox", { name: "commissioning.unit" }));
     await user.click(
       await waitFor(() => {
@@ -326,7 +326,7 @@ describe("ListMarketArticles", () => {
     await user.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toMatchObject({ product_group: "pg-apples" });
+    expect(api.create.mock.calls[0]![0]).toMatchObject({ product_group: "pg-apples" });
     await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
 
     await user.click(groupFilter);
@@ -356,13 +356,13 @@ describe("ListMarketArticles", () => {
 
     await user.click(within(rowOf("Topaz apple")).getByRole("button", { name: "table.edit" }));
     const [, name] = editedInputs();
-    await user.clear(name);
-    await user.type(name, "Topaz apple, organic");
+    await user.clear(name!);
+    await user.type(name!, "Topaz apple, organic");
     await user.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    expect(api.update.mock.calls[0][0]).toBe("plu-102");
-    expect(api.update.mock.calls[0][1]).toMatchObject({
+    expect(api.update.mock.calls[0]![0]).toBe("plu-102");
+    expect(api.update.mock.calls[0]![1]).toMatchObject({
       name: "Topaz apple, organic",
       share_article: "art-apple",
       unit: "KG",

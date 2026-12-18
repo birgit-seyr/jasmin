@@ -19,7 +19,7 @@ describe("createStringSorter", () => {
   it("treats null/undefined as empty string", () => {
     const rows = [{ name: "x" }, { name: null }, { name: undefined }];
     rows.sort(sorter);
-    expect(rows[0].name == null || rows[0].name === undefined).toBe(true);
+    expect(rows[0]!.name == null || rows[0]!.name === undefined).toBe(true);
   });
 });
 
@@ -55,7 +55,7 @@ describe("createBooleanSorter", () => {
   it("treats truthy/falsy values consistently", () => {
     const rows = [{ b: 0 }, { b: "yes" }, { b: null }];
     rows.sort(createBooleanSorter("b"));
-    expect(!!rows[0].b).toBe(true);
+    expect(!!rows[0]!.b).toBe(true);
   });
 });
 
@@ -82,8 +82,8 @@ describe("createDateSorter", () => {
       { d: "2023-12-31" },
     ];
     rows.sort(createDateSorter("d"));
-    expect(rows[0].d).toBe("2023-12-31");
-    expect(rows[1].d).toBe("2024-01-01");
+    expect(rows[0]!.d).toBe("2023-12-31");
+    expect(rows[1]!.d).toBe("2024-01-01");
     // last two are null/undefined in some order
     expect(rows.slice(2).every((r) => r.d == null)).toBe(true);
   });
@@ -91,7 +91,7 @@ describe("createDateSorter", () => {
   it("places nulls first when nullsLast=false", () => {
     const rows = [{ d: "2024-01-01" }, { d: null }];
     rows.sort(createDateSorter("d", false));
-    expect(rows[0].d).toBeNull();
+    expect(rows[0]!.d).toBeNull();
   });
 
   it("returns 0 when both sides are null", () => {

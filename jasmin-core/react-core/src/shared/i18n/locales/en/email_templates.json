@@ -35,6 +35,8 @@
   "category_users": "User accounts",
   "category_office": "Office",
   "body": "Body",
+  "default_subject": "Default subject",
+  "default_body": "Default body",
   "show_default": "Show shipped default",
   "default_reference_help": "Read-only reference of the shipped default for this template, in your tenant language. Use 'Reset to default' to revert your customization to this content.",
   "label": {

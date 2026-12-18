@@ -77,6 +77,11 @@ const columnsFor = (view: View = office): Column[] => build(view).columns;
 const groupChildren = (id: string, view: View = office): Column[] =>
   findColumn(columnsFor(view), id).children ?? [];
 
+const shareAndOrder = (id: string): [Column, Column] => {
+  const [share, order] = groupChildren(id);
+  return [share!, order!];
+};
+
 beforeEach(() => {
   tenantState.settings = { show_size_column: true };
   shareArticleQueries.length = 0;
@@ -133,7 +138,7 @@ describe("useHarvestingListColumns office layout", () => {
       "amount",
       "amount_harvesting_list",
     ]) {
-      const [share, order] = groupChildren(id);
+      const [share, order] = shareAndOrder(id);
       expect(findColumn(columnsFor(), id).className).toBe("column-group-start");
       expect(share.className).toBe("column-group-start");
       expect(order.className).toBeUndefined();
@@ -141,7 +146,7 @@ describe("useHarvestingListColumns office layout", () => {
   });
 
   it("titles the children share content and order content", () => {
-    const [share, order] = groupChildren("computed_to_harvest");
+    const [share, order] = shareAndOrder("computed_to_harvest");
 
     expect(titleText(share.title)).toBe("commissioning.title_share_content");
     expect(titleText(order.title)).toBe("commissioning.title_order_content");
@@ -238,27 +243,27 @@ describe("useHarvestingListColumns office layout", () => {
 
 describe("useHarvestingListColumns amount cells", () => {
   it("shows a kilo amount at two decimals in the farm's format", () => {
-    const [share] = groupChildren("theoretical_harvest_amount");
+    const [share] = shareAndOrder("theoretical_harvest_amount");
 
     expect(cellText(share, "12.5", carrotRow)).toBe("12,50");
     expect(cellText(share, 1234.5, carrotRow)).toBe("1.234,50");
   });
 
   it("shows a bunch amount at one decimal", () => {
-    const [share] = groupChildren("theoretical_harvest_amount");
+    const [share] = shareAndOrder("theoretical_harvest_amount");
 
     expect(cellText(share, 30, radishRow)).toBe("30,0");
   });
 
   it("shows an amount without a unit at two decimals", () => {
-    const [share] = groupChildren("computed_to_harvest");
+    const [share] = shareAndOrder("computed_to_harvest");
 
     expect(cellText(share, 4, { key: "x" })).toBe("4,00");
   });
 
   it("follows the farm's number locale", () => {
     tenantState.settings = { show_size_column: true, number_locale: "en-US" };
-    const [share] = groupChildren("theoretical_harvest_amount");
+    const [share] = shareAndOrder("theoretical_harvest_amount");
 
     expect(cellText(share, 1234.5, carrotRow)).toBe("1,234.50");
   });
@@ -266,14 +271,14 @@ describe("useHarvestingListColumns amount cells", () => {
   it.each([0, null, undefined, "", "n/a"])(
     "leaves an amount of %s blank",
     (value) => {
-      const [, order] = groupChildren("computed_still_in_stock");
+      const [, order] = shareAndOrder("computed_still_in_stock");
 
       expect(cellText(order, value, carrotRow)).toBe("");
     },
   );
 
   it("colours share content and order content apart", () => {
-    const [share, order] = groupChildren("computed_to_harvest");
+    const [share, order] = shareAndOrder("computed_to_harvest");
 
     expect(
       renderCell(share, 9.5, carrotRow).querySelector("span"),
@@ -287,7 +292,7 @@ describe("useHarvestingListColumns amount cells", () => {
   });
 
   it("shows the additional harvest, in bold, from its own field", () => {
-    const [share, order] = groupChildren("amount");
+    const [share, order] = shareAndOrder("amount");
 
     const shareCell = renderCell(share, 2, carrotRow);
     expect(shareCell.textContent).toBe("2,25");
@@ -299,7 +304,7 @@ describe("useHarvestingListColumns amount cells", () => {
   });
 
   it("shows the harvesting-list amount with its PU count below", () => {
-    const [share] = groupChildren("amount_harvesting_list");
+    const [share] = shareAndOrder("amount_harvesting_list");
 
     const cell = renderCell(share, undefined, carrotRow);
 
@@ -308,7 +313,7 @@ describe("useHarvestingListColumns amount cells", () => {
   });
 
   it("shows the harvesting-list amount alone when there is no PU count", () => {
-    const [, order] = groupChildren("amount_harvesting_list");
+    const [, order] = shareAndOrder("amount_harvesting_list");
 
     const cell = renderCell(order, undefined, carrotRow);
 
@@ -317,13 +322,13 @@ describe("useHarvestingListColumns amount cells", () => {
   });
 
   it("leaves the harvesting-list amount blank for a row without one", () => {
-    const [share] = groupChildren("amount_harvesting_list");
+    const [share] = shareAndOrder("amount_harvesting_list");
 
     expect(cellText(share, undefined, radishRow)).toBe("");
   });
 
   it("colours the harvesting-list amounts by share and order content", () => {
-    const [share, order] = groupChildren("amount_harvesting_list");
+    const [share, order] = shareAndOrder("amount_harvesting_list");
 
     const shareCell = renderCell(share, undefined, carrotRow).firstElementChild;
     const orderCell = renderCell(order, undefined, carrotRow).firstElementChild;

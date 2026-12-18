@@ -175,7 +175,7 @@ function tenantCells(schemaName: string): Record<string, HTMLElement> {
     .map((header) => header.textContent ?? "");
   const cells = within(row).getAllByRole("cell");
   return Object.fromEntries(
-    headers.map((header, index) => [header, cells[index]]),
+    headers.map((header, index) => [header, cells[index]!]),
   );
 }
 
@@ -253,11 +253,11 @@ describe("SuperAdminDashboard tenants", () => {
     renderPage();
     await findTenantsSection();
 
-    expect(tenantCells("farm_north").status.firstElementChild).toHaveClass(
+    expect(tenantCells("farm_north").status!.firstElementChild).toHaveClass(
       "sa-badge",
       "sa-badge--active",
     );
-    expect(tenantCells("garden_south").status.firstElementChild).toHaveClass(
+    expect(tenantCells("garden_south").status!.firstElementChild).toHaveClass(
       "sa-badge",
       "sa-badge--inactive",
     );
@@ -277,7 +277,7 @@ describe("SuperAdminDashboard tenants", () => {
     await findTenantsSection();
 
     const east = tenantCells("farm_east");
-    expect(east.status.firstElementChild).toHaveClass("sa-badge--active");
+    expect(east.status!.firstElementChild).toHaveClass("sa-badge--active");
     expect(east.domain).toHaveTextContent("No domain");
     expect(east.created).toHaveTextContent("N/A");
     expect(east.duration).toHaveTextContent("N/A");
@@ -302,7 +302,7 @@ describe("SuperAdminDashboard tenants", () => {
     await findTenantsSection();
 
     await user.click(
-      within(tenantCells("garden_south")[""]).getByRole("button", {
+      within(tenantCells("garden_south")[""]!).getByRole("button", {
         name: "Details",
       }),
     );

@@ -157,7 +157,7 @@ const columnTitles = () =>
 async function startNewShareDay() {
   await screen.findAllByText("configuration.acronym_wednesday");
   const [shareDaysAdd] = screen.getAllByRole("button", { name: /table\.add_record/ });
-  await userEvent.click(shareDaysAdd);
+  await userEvent.click(shareDaysAdd!);
 }
 
 /** The rows of the share delivery days, the page's first table. */
@@ -312,7 +312,7 @@ describe("ConfigurationDeliveryDays where the host brings the delivery days", ()
     renderPage();
     await screen.findAllByText("configuration.acronym_wednesday");
 
-    await userEvent.click(within(shareDayRows()[1]).getByRole("button", { name: "table.edit" }));
+    await userEvent.click(within(shareDayRows()[1]!).getByRole("button", { name: "table.edit" }));
 
     const row = editingRow();
     expect(within(row).queryByLabelText("configuration.valid_from")).not.toBeInTheDocument();

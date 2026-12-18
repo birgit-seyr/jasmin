@@ -1,5 +1,157 @@
+/* The rich-text editor (src/shared/richText): a field with a toolbar over the
+   text, drawn like AntD's inputs. */
+.rich-text-editor {
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.rich-text-editor:hover {
+  border-color: var(--color-primary-hover);
+}
+
+.rich-text-editor:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-light);
+}
+
+.rich-text-editor--read-only,
+.rich-text-editor--read-only:hover,
+.rich-text-editor--read-only:focus-within {
+  border-color: var(--color-border);
+  box-shadow: none;
+  background: var(--color-bg-elevated);
+}
+
+.rich-text-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  border-radius: 6px 6px 0 0;
+}
+
+.rich-text-toolbar-group {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.ant-btn.rich-text-toolbar-active {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.rich-text-heading-select {
+  min-width: 130px;
+}
+
+.rich-text-color-panel,
+.rich-text-link-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.rich-text-link-panel {
+  width: 300px;
+}
+
+.rich-text-swatches {
+  display: grid;
+  grid-template-columns: repeat(7, 24px);
+  gap: 4px;
+}
+
+.rich-text-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  background: none;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.rich-text-swatch svg {
+  width: 100%;
+  height: 100%;
+}
+
+.rich-text-swatch:hover,
+.rich-text-swatch[aria-pressed="true"] {
+  border-color: var(--color-primary);
+}
+
+.rich-text-swatch:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* The text itself. Paragraphs carry no margin: a blank line is an empty
+   paragraph of its own. */
+.rich-text-editor-content {
+  min-height: 200px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px 11px;
+  outline: none;
+  line-height: 1.5;
+}
+
+.rich-text-editor-content p {
+  margin: 0;
+}
+
+.rich-text-editor-content h1,
+.rich-text-editor-content h2,
+.rich-text-editor-content h3 {
+  margin: 0.4em 0 0.2em;
+  color: inherit;
+}
+
+.rich-text-editor-content ol,
+.rich-text-editor-content ul {
+  margin: 0;
+  padding-left: 1.5em;
+}
+
+.rich-text-editor-content a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.rich-text-editor-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-text-tertiary);
+  pointer-events: none;
+}
+
+.rich-text-editor--read-only .rich-text-editor-content {
+  min-height: 0;
+}
+
+/* One line, like an AntD input. */
+.rich-text-editor--single-line .rich-text-editor-content {
+  min-height: 0;
+  padding: 4px 11px;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
 /* RichTextEditorModal's body: the validation warnings, the length counters
-   and the Quill editor. */
+   and the editor. */
 .rich-text-editor-body {
   min-height: 300px;
 }
@@ -17,7 +169,6 @@
   margin-right: 16px;
 }
 
-.rich-text-editor-quill {
+.rich-text-editor-body .rich-text-editor-content {
   height: 250px;
-  margin-bottom: 50px;
 }

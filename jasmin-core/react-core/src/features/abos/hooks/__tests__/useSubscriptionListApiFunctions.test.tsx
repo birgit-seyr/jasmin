@@ -68,7 +68,7 @@ describe("useSubscriptionListApiFunctions", () => {
     const result = await apiFunctions.create!(ROW);
 
     expect(createMock).toHaveBeenCalledTimes(2);
-    expect(createMock.mock.calls[1][0]).toEqual({
+    expect(createMock.mock.calls[1]![0]).toEqual({
       ...ROW,
       on_waiting_list: true,
     });

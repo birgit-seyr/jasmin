@@ -251,19 +251,16 @@ export default function DeliveryTours() {
 
     if (tours.length > 0) {
       tours.forEach((tour) => {
-        const tourIndex = tour.tour_number - 1;
-        if (tourIndex >= 0 && tourIndex < emptyTourPlans.length) {
+        const tourPlan = emptyTourPlans[tour.tour_number - 1];
+        if (tourPlan) {
           tour.positions.forEach((position) => {
             const positionIndex = position.position - 1;
-            if (
-              positionIndex >= 0 &&
-              positionIndex < emptyTourPlans[tourIndex].length
-            ) {
+            if (positionIndex >= 0 && positionIndex < tourPlan.length) {
               const station = stations.find(
                 (s) => s.value === position.delivery_station_id,
               );
               if (station) {
-                emptyTourPlans[tourIndex][positionIndex] = station;
+                tourPlan[positionIndex] = station;
               }
             }
           });
@@ -318,32 +315,34 @@ export default function DeliveryTours() {
     userEditedRef.current = true;
     setTourPlans((prev) => {
       const next = prev.map((tour) => [...tour]);
+      const toTour = next[to.col];
       if (payload.from) {
-        const moved = next[payload.from.col]?.[payload.from.row] ?? null;
-        const target = next[to.col]?.[to.row] ?? null;
-        if (next[payload.from.col]) {
-          next[payload.from.col][payload.from.row] = null;
+        const fromTour = next[payload.from.col];
+        const moved = fromTour?.[payload.from.row] ?? null;
+        const target = toTour?.[to.row] ?? null;
+        if (fromTour) {
+          fromTour[payload.from.row] = null;
         }
-        if (next[to.col]) {
-          next[to.col][to.row] = moved;
+        if (toTour) {
+          toTour[to.row] = moved;
         }
-        if (target && next[payload.from.col]) {
-          next[payload.from.col][payload.from.row] = target;
+        if (target && fromTour) {
+          fromTour[payload.from.row] = target;
         }
       } else {
         const station = deliveryStationsRef.current.find(
           (s) => s.value === payload.chip.id,
         );
         if (!station) return prev;
-        next.forEach((tour, col) =>
+        next.forEach((tour) =>
           tour.forEach((slot, row) => {
             if (slot && slot.value === station.value) {
-              next[col][row] = null;
+              tour[row] = null;
             }
           }),
         );
-        if (next[to.col]) {
-          next[to.col][to.row] = station;
+        if (toTour) {
+          toTour[to.row] = station;
         }
       }
       return next;
@@ -354,8 +353,9 @@ export default function DeliveryTours() {
     userEditedRef.current = true;
     setTourPlans((prev) => {
       const next = prev.map((tour) => [...tour]);
-      if (next[pos.col]) {
-        next[pos.col][pos.row] = null;
+      const tour = next[pos.col];
+      if (tour) {
+        tour[pos.row] = null;
       }
       return next;
     });

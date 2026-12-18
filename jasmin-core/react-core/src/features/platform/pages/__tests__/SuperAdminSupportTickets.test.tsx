@@ -227,7 +227,7 @@ function columnOf(tenant: string, column: string): string[] {
   return within(group)
     .getAllByRole("row")
     .slice(1)
-    .map((row) => within(row).getAllByRole("cell")[index].textContent ?? "");
+    .map((row) => within(row).getAllByRole("cell")[index]!.textContent ?? "");
 }
 
 /** A ticket row's cells keyed by their column header. */
@@ -238,7 +238,7 @@ function rowCells(subject: string): Record<string, string> {
     .map((header) => header.textContent ?? "");
   const cells = within(row).getAllByRole("cell");
   return Object.fromEntries(
-    headers.map((header, index) => [header, cells[index].textContent ?? ""]),
+    headers.map((header, index) => [header, cells[index]!.textContent ?? ""]),
   );
 }
 

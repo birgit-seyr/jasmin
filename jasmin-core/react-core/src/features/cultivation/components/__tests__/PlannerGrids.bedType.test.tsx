@@ -90,7 +90,7 @@ describe("bed-type shading", () => {
     setup(vi.fn());
     pickUpChip();
 
-    expect(screen.getAllByRole("gridcell")[LEGAL_START].className).toContain(
+    expect(screen.getAllByRole("gridcell")[LEGAL_START]!.className).toContain(
       "cultivation-planner__cell--available",
     );
   });
@@ -99,7 +99,7 @@ describe("bed-type shading", () => {
     setup(vi.fn());
     pickUpChip();
 
-    const cell = screen.getAllByRole("gridcell")[WRONG_TYPE_CELL];
+    const cell = screen.getAllByRole("gridcell")[WRONG_TYPE_CELL]!;
     expect(cell.className).toContain("cultivation-planner__cell--blocked");
     expect(cell.getAttribute("aria-label")).toContain("blocked_wrong_bed_type");
   });
@@ -111,7 +111,7 @@ describe("bed-type shading", () => {
     // The crop's OWN type is here — the problem is that the run would not fit
     // before the block ends. Saying "wrong bed type" here would name the very
     // type the gardener asked for.
-    const cell = screen.getAllByRole("gridcell")[OVERRUN_CELL];
+    const cell = screen.getAllByRole("gridcell")[OVERRUN_CELL]!;
     expect(cell.className).toContain("cultivation-planner__cell--blocked");
     expect(cell.getAttribute("aria-label")).toContain(
       "blocked_bed_type_overrun",
@@ -125,7 +125,7 @@ describe("keyboard/click placement honours the same gate as dragging", () => {
     setup(onDropBatch);
     pickUpChip();
 
-    fireEvent.click(screen.getAllByRole("gridcell")[WRONG_TYPE_CELL]);
+    fireEvent.click(screen.getAllByRole("gridcell")[WRONG_TYPE_CELL]!);
 
     expect(onDropBatch).not.toHaveBeenCalled();
   });
@@ -137,7 +137,7 @@ describe("keyboard/click placement honours the same gate as dragging", () => {
       key: "Enter",
     });
 
-    fireEvent.keyDown(screen.getAllByRole("gridcell")[WRONG_TYPE_CELL], {
+    fireEvent.keyDown(screen.getAllByRole("gridcell")[WRONG_TYPE_CELL]!, {
       key: "Enter",
     });
 
@@ -149,7 +149,7 @@ describe("keyboard/click placement honours the same gate as dragging", () => {
     setup(onDropBatch);
     pickUpChip();
 
-    fireEvent.click(screen.getAllByRole("gridcell")[OVERRUN_CELL]);
+    fireEvent.click(screen.getAllByRole("gridcell")[OVERRUN_CELL]!);
 
     expect(onDropBatch).not.toHaveBeenCalled();
   });
@@ -159,7 +159,7 @@ describe("keyboard/click placement honours the same gate as dragging", () => {
     setup(onDropBatch);
     pickUpChip();
 
-    fireEvent.click(screen.getAllByRole("gridcell")[LEGAL_START]);
+    fireEvent.click(screen.getAllByRole("gridcell")[LEGAL_START]!);
 
     expect(onDropBatch).toHaveBeenCalledWith("carrots", "A", LEGAL_START);
   });

@@ -130,7 +130,7 @@ const shownTour = () => selectRoot().querySelector(".ant-select-selection-item")
 function openDropdown(): HTMLElement {
   const open = document.querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
   if (open.length === 0) throw new Error("No select dropdown is open");
-  return open[open.length - 1];
+  return open[open.length - 1]!;
 }
 
 const listedTours = () =>

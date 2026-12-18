@@ -519,7 +519,7 @@ describe("DeliveryStationFees CSV", () => {
   }
 
   async function pickPreset(user: User, dialog: HTMLElement, preset: string) {
-    await user.click(within(dialog).getAllByRole("textbox")[0]);
+    await user.click(within(dialog).getAllByRole("textbox")[0]!);
     await user.click(within(openPopup(".ant-picker-dropdown")).getByText(preset));
   }
 
@@ -541,7 +541,7 @@ describe("DeliveryStationFees CSV", () => {
 
     await waitFor(() => expect(downloads.files).toHaveLength(1));
     expect(api.listFees).toHaveBeenCalledWith({ start_date: "2026-09-01", end_date: "2026-09-30" });
-    expect(downloads.files[0].filename).toBe("station_fees_2026-09-01_2026-09-30.csv");
+    expect(downloads.files[0]!.filename).toBe("station_fees_2026-09-01_2026-09-30.csv");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(amountsOf("Farm shop")[2]).toBe("9.00 €");
   });
@@ -553,7 +553,7 @@ describe("DeliveryStationFees CSV", () => {
     await user.click(downloadIn(dialog));
     await waitFor(() => expect(downloads.files).toHaveLength(1));
 
-    const [header, ...lines] = await csvLines(downloads.files[0].blob);
+    const [header, ...lines] = await csvLines(downloads.files[0]!.blob);
 
     expect(header).toEqual([STATION, "commissioning.fee_type", QUANTITY, RATE, TOTAL]);
     expect(lines.map(([station, feeType]) => [station, feeType])).toEqual([
@@ -563,8 +563,8 @@ describe("DeliveryStationFees CSV", () => {
       ["st-church-hall", PER_MONTH],
     ]);
     // September is a whole month, and 30 of the year's 365 days.
-    expect(lines.map(([, , quantity]) => csvAmount(quantity.split(" ")[0]))).toEqual([30, 40, 0.0822, 1]);
-    expect(lines.map(([, , , rate, total]) => [csvAmount(rate), csvAmount(total)])).toEqual([
+    expect(lines.map(([, , quantity]) => csvAmount(quantity!.split(" ")[0]!))).toEqual([30, 40, 0.0822, 1]);
+    expect(lines.map(([, , , rate, total]) => [csvAmount(rate!), csvAmount(total!)])).toEqual([
       [1.5, 45],
       [0.8, 32],
       [120, 9.86],
@@ -577,7 +577,7 @@ describe("DeliveryStationFees CSV", () => {
     await pickPreset(user, dialog, "common.last_month");
     await user.click(downloadIn(dialog));
     await waitFor(() => expect(downloads.files).toHaveLength(1));
-    return (await readText(downloads.files[0].blob)).replace(/^﻿/, "").split("\n");
+    return (await readText(downloads.files[0]!.blob)).replace(/^﻿/, "").split("\n");
   }
 
   it("writes the amounts with a decimal comma and the unit by name in the German format", async () => {

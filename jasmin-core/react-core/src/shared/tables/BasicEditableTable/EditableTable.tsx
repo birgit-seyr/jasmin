@@ -607,7 +607,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
   );
 
   const handleCellClick = useCallback(
-    (record: T, dataIndex: string) => {
+    (record: T, dataIndex: string | undefined) => {
       if (record.key === "summary-row") return;
       if (!allowsRow(permissions.canEditRecord, record)) return;
       if (isModalMode) {

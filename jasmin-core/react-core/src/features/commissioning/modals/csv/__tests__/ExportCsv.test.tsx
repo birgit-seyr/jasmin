@@ -96,7 +96,7 @@ function readFile(blob: Blob): Promise<string> {
 
 async function downloadedLines(): Promise<string[]> {
   expect(downloads.files).toHaveLength(1);
-  const content = await readFile(downloads.files[0].blob);
+  const content = await readFile(downloads.files[0]!.blob);
   return content.replace(/^﻿/, "").trim().split(/\r?\n/);
 }
 
@@ -116,7 +116,7 @@ describe("ExportCsv columns", () => {
 
     await user.click(screen.getByRole("button", { name: /common\.download/ }));
 
-    expect(downloads.files[0].name).toBe("Extras.csv");
+    expect(downloads.files[0]!.name).toBe("Extras.csv");
     const [header, ...rows] = await downloadedLines();
     expect(header).toBe("Active,Name,Unit,Description");
     expect(rows).toHaveLength(2);

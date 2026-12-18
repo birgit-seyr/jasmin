@@ -7,9 +7,8 @@ export function weekdayLabel(
   dayNumber: number | string | null | undefined,
 ): string {
   if (dayNumber == null || dayNumber === "") return "";
-  const index = Number(dayNumber);
-  if (!Number.isInteger(index) || index < 0 || index > 6) return "";
-  return t(WEEKDAY_KEYS[index]);
+  const key = WEEKDAY_KEYS[Number(dayNumber)];
+  return key ? t(key) : "";
 }
 
 /** "<station short_name> — <weekday>" label for a member-facing station-day row. */

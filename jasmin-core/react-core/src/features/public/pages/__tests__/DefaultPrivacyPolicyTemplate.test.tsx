@@ -82,7 +82,7 @@ describe("DefaultPrivacyPolicyTemplate", () => {
     render(<DefaultPrivacyPolicyTemplate tenant={tenant} />);
 
     expect(mocks.formatDate).toHaveBeenCalledTimes(1);
-    const rawDate = String(mocks.formatDate.mock.calls[0][0]);
+    const rawDate = String(mocks.formatDate.mock.calls[0]![0]);
     expect(rawDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
     expect(

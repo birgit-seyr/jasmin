@@ -695,7 +695,7 @@ describe("PackingListBulk downloads", () => {
       expect(printed.files).toEqual([`farm:commissioning.packing_list_bulk_${weekAndDay}.pdf`]),
     );
     expect(printed.documents).toHaveLength(1);
-    const [{ template, props }] = printed.documents;
+    const { template, props } = printed.documents[0]!;
     expect(template).toBe("PackingListBulkPDF");
     expect(props).toMatchObject({
       tenant: { name: "Green Acres", logoUrl: "https://example.test/logo.png" },
@@ -739,7 +739,7 @@ describe("PackingListBulk downloads", () => {
         `farm:commissioning.packing_list_bulk_${weekAndDay}_farm:commissioning.all_day.pdf`,
       ]),
     );
-    const [{ template, props }] = printed.documents;
+    const { template, props } = printed.documents[0]!;
     expect(template).toBe("PackingListBulkPDF");
     expect(props).toMatchObject({
       tenant: { name: "Green Acres", logoUrl: "https://example.test/logo.png" },
@@ -771,7 +771,7 @@ describe("PackingListBulk downloads", () => {
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
     expect(
-      (printed.documents[0].props.pages as { deliveryStationName: string }[]).map(
+      (printed.documents[0]!.props.pages as { deliveryStationName: string }[]).map(
         (page) => page.deliveryStationName,
       ),
     ).toEqual(["Farm shop"]);
@@ -789,7 +789,7 @@ describe("PackingListBulk downloads", () => {
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
     expect(
-      (printed.documents[0].props.pages as { data: unknown[] }[])[0].data,
+      (printed.documents[0]!.props.pages as { data: unknown[] }[])[0]!.data,
     ).toEqual([expect.objectContaining({ total_amount_text: "4,50" })]);
   });
 

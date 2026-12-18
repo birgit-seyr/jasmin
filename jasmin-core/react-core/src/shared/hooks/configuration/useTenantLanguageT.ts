@@ -10,7 +10,7 @@ type TenantWithLanguage = { tenant_language?: unknown } | null | undefined;
 const tenantLanguage = (tenant: TenantWithLanguage): string =>
   ((tenant?.tenant_language as string | null | undefined) || "de")
     .toLowerCase()
-    .split(/[-_]/)[0];
+    .split(/[-_]/)[0] ?? "de";
 
 /**
  * The farm's ``t`` for a PDF the server keeps, as ``useTenantLanguageT`` gives

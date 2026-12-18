@@ -64,7 +64,7 @@ async function editAndSave() {
   for (const [label, value] of [
     ["profile.first_name", "Ada"],
     ["profile.last_name", "Byron"],
-  ]) {
+  ] as const) {
     const input = screen.getByLabelText(label);
     await userEvent.clear(input);
     await userEvent.type(input, value);

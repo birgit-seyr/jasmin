@@ -228,7 +228,9 @@ export default function PlotGrid({
         {plot.name || plot.id}
         <span className="cultivation-planner__plot-meta">
           {t("cultivation.beds_and_cells", { beds, cells: capacity })}
-          {segments.length === 1 ? ` · ${segments[0].bed_type_name}` : ""}
+          {segments.length === 1 && segments[0]
+            ? ` · ${segments[0].bed_type_name}`
+            : ""}
         </span>
       </div>
       <div

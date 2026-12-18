@@ -385,7 +385,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   // With exactly one allowed payment cycle there is nothing to choose — seed
   // it so the fixed (disabled) field below still carries a value into submit.
   useEffect(() => {
-    if (paymentCycles.length === 1) {
+    if (paymentCycles.length === 1 && paymentCycles[0]) {
       form.setFieldsValue({ payment_cycle: paymentCycles[0].value });
     }
   }, [paymentCycles, form]);

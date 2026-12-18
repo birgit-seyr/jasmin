@@ -267,7 +267,7 @@ describe("useEditableTable", () => {
       await result.current.save("r1", { amount: "", number: "" });
     });
 
-    expect(customSave.mock.calls[0][0]).toEqual({ amount: "", number: "" });
+    expect(customSave.mock.calls[0]![0]).toEqual({ amount: "", number: "" });
     expect(apiFunctions.update).toHaveBeenCalledWith("r1", { amount: 0, number: null });
   });
 
@@ -505,7 +505,7 @@ describe("useEditableTable", () => {
       await result.current.add();
     });
 
-    expect(result.current.data[0].key).toBe(-1);
+    expect(result.current.data[0]?.key).toBe(-1);
     expect(result.current.data).toHaveLength(2);
     expect(result.current.editingKey).toBe(-1);
   });

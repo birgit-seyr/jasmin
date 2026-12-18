@@ -291,7 +291,7 @@ function renderModal(
  *  label "M" appears twice inside the card (placeholder + strong text); click
  *  the enclosing ``.ant-card`` (which carries the onClick) of the first. */
 function selectVariation() {
-  const label = screen.getAllByText("M")[0];
+  const label = screen.getAllByText("M")[0]!;
   const card = label.closest(".ant-card");
   if (!card) throw new Error("variation card not found");
   fireEvent.click(card);
@@ -379,7 +379,7 @@ describe("NewSubscriptionModal — solidarity price gating", () => {
     fireEvent.click(screen.getByText("common.save"));
 
     await waitFor(() => expect(subscribeCreateMock).toHaveBeenCalledTimes(1));
-    const payload = subscribeCreateMock.mock.calls[0][0];
+    const payload = subscribeCreateMock.mock.calls[0]![0];
     expect(payload.price_per_delivery).toBe("8");
     expect(typeof payload.price_per_delivery).toBe("string");
     expect(abosCreateMock).not.toHaveBeenCalled();
@@ -404,7 +404,7 @@ describe("NewSubscriptionModal — solidarity price gating", () => {
     fireEvent.click(screen.getByText("common.save"));
 
     await waitFor(() => expect(subscribeCreateMock).toHaveBeenCalledTimes(1));
-    const payload = subscribeCreateMock.mock.calls[0][0];
+    const payload = subscribeCreateMock.mock.calls[0]![0];
     expect("price_per_delivery" in payload).toBe(false);
   });
 
@@ -431,7 +431,7 @@ describe("NewSubscriptionModal — solidarity price gating", () => {
     fireEvent.click(screen.getByText("common.save"));
 
     await waitFor(() => expect(abosCreateMock).toHaveBeenCalledTimes(1));
-    const payload = abosCreateMock.mock.calls[0][0];
+    const payload = abosCreateMock.mock.calls[0]![0];
     expect(payload.price_per_delivery).toBe("12");
     expect(subscribeCreateMock).not.toHaveBeenCalled();
   });
@@ -584,7 +584,7 @@ describe("NewSubscriptionModal — subscription contract", () => {
     fireEvent.click(screen.getByText("common.save"));
 
     await waitFor(() => expect(abosCreateMock).toHaveBeenCalledTimes(1));
-    expect(abosCreateMock.mock.calls[0][0].subscription_contract_document).toBe(
+    expect(abosCreateMock.mock.calls[0]![0].subscription_contract_document).toBe(
       "contract-1",
     );
   });

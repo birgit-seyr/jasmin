@@ -81,7 +81,7 @@ describe("ResellerOrderMobileCards", () => {
   it("shows the amount and the PUs it fills, with the PU size, in the farm's number format", () => {
     render(<ResellerOrderMobileCards lines={[orderLine({ amount: 1234.5, amount_per_pu: 2.5 })]} />);
 
-    expect(metrics(cards()[0])).toEqual([
+    expect(metrics(cards()[0]!)).toEqual([
       ["commissioning.amount", "1.234,5", KG],
       [PU, "493,8", `(2,50 ${KG}/${PU})`],
     ]);
@@ -91,7 +91,7 @@ describe("ResellerOrderMobileCards", () => {
     numberLocale.value = "en-US";
     render(<ResellerOrderMobileCards lines={[orderLine({ amount: 1234.5, amount_per_pu: 2.5 })]} />);
 
-    expect(metrics(cards()[0])).toEqual([
+    expect(metrics(cards()[0]!)).toEqual([
       ["commissioning.amount", "1,234.5", KG],
       [PU, "493.8", `(2.50 ${KG}/${PU})`],
     ]);
@@ -122,7 +122,7 @@ describe("ResellerOrderMobileCards", () => {
   it("shows a dash for an amount that isn't a number", () => {
     render(<ResellerOrderMobileCards lines={[orderLine({ amount: undefined as unknown as number })]} />);
 
-    expect(metrics(cards()[0])).toEqual([["commissioning.amount", "-", KG]]);
+    expect(metrics(cards()[0]!)).toEqual([["commissioning.amount", "-", KG]]);
   });
 
   it("labels the unit, and shows a unit it doesn't know as it is", () => {
@@ -132,8 +132,8 @@ describe("ResellerOrderMobileCards", () => {
       />,
     );
 
-    expect(metrics(cards()[0])[0][2]).toBe("commissioning.units.pcs");
-    expect(metrics(cards()[1])[0][2]).toBe("CRATE");
+    expect(metrics(cards()[0]!)[0]![2]).toBe("commissioning.units.pcs");
+    expect(metrics(cards()[1]!)[0]![2]).toBe("CRATE");
   });
 
   it("shows the line's note only when it has one", () => {
@@ -142,7 +142,7 @@ describe("ResellerOrderMobileCards", () => {
     );
 
     expect(screen.getByText("Ohne Grün")).toBeInTheDocument();
-    expect(cards()[1].querySelector(".text-meta")).toBeNull();
+    expect(cards()[1]!.querySelector(".text-meta")).toBeNull();
   });
 
   it("is read-only: no card is a button", () => {

@@ -358,7 +358,7 @@ describe("ListDeliveryStations loading and layout", () => {
 
     expect(await screen.findByText("Farm shop")).toBeInTheDocument();
     expect(api.listStations).toHaveBeenCalledTimes(1);
-    expect(api.listStations.mock.calls[0][0]).toBeUndefined();
+    expect(api.listStations.mock.calls[0]![0]).toBeUndefined();
   });
 
   it("shows a spinner over the table while the stations load", async () => {
@@ -664,7 +664,7 @@ describe("ListDeliveryStations editing and deleting", () => {
     await saveRow(user);
 
     await updatedOnce();
-    expect(api.updateStation.mock.calls[0][0]).toBe("st-school");
+    expect(api.updateStation.mock.calls[0]![0]).toBe("st-school");
     // A number cell edits, and so saves, its value as text.
     expect(updated()).toEqual({
       ...SCHOOL, number: "2", phone: "+43 732 299", email: "kanzlei@schule.example", is_also_reseller: true,
@@ -690,7 +690,7 @@ describe("ListDeliveryStations editing and deleting", () => {
     await saveRow(user);
 
     await updatedOnce();
-    expect(api.updateStation.mock.calls[0][0]).toBe("st-farm-shop");
+    expect(api.updateStation.mock.calls[0]![0]).toBe("st-farm-shop");
     expect(updated()).toEqual({ ...FARM_SHOP, number: "1", email: "laden@hofladen.example" });
   });
 

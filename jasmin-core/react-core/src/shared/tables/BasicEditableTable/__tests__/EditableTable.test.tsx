@@ -70,7 +70,7 @@ describe("EditableTable", () => {
     const { container } = renderTable();
 
     await userEvent.click(
-      (await screen.findAllByRole("button", { name: "table.edit" }))[0],
+      (await screen.findAllByRole("button", { name: "table.edit" }))[0]!,
     );
 
     // The first cell takes focus a frame later, ready to be typed over.
@@ -114,7 +114,7 @@ describe("EditableTable select search", () => {
       />,
     );
     await userEvent.click(
-      (await screen.findAllByRole("button", { name: "table.edit" }))[0],
+      (await screen.findAllByRole("button", { name: "table.edit" }))[0]!,
     );
 
     await userEvent.type(screen.getByRole("combobox", { name: "Day" }), "tues");
@@ -151,7 +151,7 @@ describe("EditableTable cell errors for screen readers", () => {
         uniqueCheckMessage="This name is taken"
       />,
     );
-    await userEvent.click((await screen.findAllByRole("button", { name: "table.edit" }))[0]);
+    await userEvent.click((await screen.findAllByRole("button", { name: "table.edit" }))[0]!);
     return screen.getByRole("textbox", { name: "Name" });
   }
 

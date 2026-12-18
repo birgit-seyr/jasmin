@@ -263,9 +263,9 @@ describe("OrganicCertificatesModal certificate history", () => {
     const rows = bodyRows();
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("AT-BIO-301-0002");
-    expect(within(rows[0]).getByText("29.12.2025")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("06.01.2025")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("28.12.2025")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("29.12.2025")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("06.01.2025")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("28.12.2025")).toBeInTheDocument();
   });
 
   it("links a certificate's document in a new tab, and shows nothing for one without", async () => {
@@ -305,7 +305,7 @@ describe("OrganicCertificatesModal certificate history", () => {
     const buttons = within(screen.getByRole("dialog")).getAllByRole("button", {
       name: /common\.close/,
     });
-    await userEvent.click(buttons[buttons.length - 1]);
+    await userEvent.click(buttons[buttons.length - 1]!);
 
     expect(onClose).toHaveBeenCalled();
   });
@@ -347,7 +347,7 @@ describe("OrganicCertificatesModal new certificate", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({
         reseller: SELLER,
         valid_from: "2026-10-12",
@@ -372,7 +372,7 @@ describe("OrganicCertificatesModal new certificate", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    const sent = api.create.mock.calls[0][0] as Record<string, unknown>;
+    const sent = api.create.mock.calls[0]![0] as Record<string, unknown>;
     expect(sent).toEqual(expect.objectContaining({ reseller: SELLER, valid_from: "2026-10-12" }));
     expect(sent.certificate_number ?? null).toBeNull();
     expect(sent.link ?? null).toBeNull();

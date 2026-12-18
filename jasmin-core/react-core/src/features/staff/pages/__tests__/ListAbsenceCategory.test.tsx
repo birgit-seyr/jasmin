@@ -230,7 +230,7 @@ describe("ListAbsenceCategory", () => {
     await waitFor(() =>
       expect(staffApi.createAbsenceCategory).toHaveBeenCalledTimes(1),
     );
-    const [payload] = staffApi.createAbsenceCategory.mock.calls[0];
+    const [payload] = staffApi.createAbsenceCategory.mock.calls[0]!;
     expect(payload).toMatchObject({ is_active: true, name: "Illness" });
     expect(payload).not.toHaveProperty("year");
     expect(await screen.findByText("Illness")).toBeInTheDocument();
@@ -267,7 +267,7 @@ describe("ListAbsenceCategory", () => {
     await waitFor(() =>
       expect(staffApi.updateAbsenceCategory).toHaveBeenCalledTimes(1),
     );
-    const [id, payload] = staffApi.updateAbsenceCategory.mock.calls[0];
+    const [id, payload] = staffApi.updateAbsenceCategory.mock.calls[0]!;
     expect(id).toBe("abs-training");
     expect(payload).toMatchObject({ is_active: true, name: "Course" });
     expect(await screen.findByText("Course")).toBeInTheDocument();

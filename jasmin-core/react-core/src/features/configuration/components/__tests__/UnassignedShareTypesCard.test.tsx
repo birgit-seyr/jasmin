@@ -62,7 +62,7 @@ async function pick(shareTypeName: string, option: string) {
   const choices = await screen.findAllByText(`commissioning.share_option.${option}`, {
     selector: ".ant-select-item-option-content",
   });
-  fireEvent.click(choices[choices.length - 1]);
+  fireEvent.click(choices[choices.length - 1]!);
 }
 
 beforeEach(() => {

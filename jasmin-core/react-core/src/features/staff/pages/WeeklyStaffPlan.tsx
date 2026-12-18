@@ -233,7 +233,7 @@ export default function WeeklyStaffPlan() {
     userEditedRef.current = false;
     if (selectedWeek == null) return;
     const assignments = Object.entries(cells).map(([key, employeeId]) => {
-      const [categoryId, rowIndex, day] = key.split("|");
+      const [categoryId = "", rowIndex, day] = key.split("|");
       return {
         category_id: categoryId,
         row_index: Number(rowIndex),

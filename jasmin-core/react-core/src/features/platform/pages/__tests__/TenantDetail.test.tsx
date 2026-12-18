@@ -406,7 +406,7 @@ describe("TenantDetail active switch", () => {
     await user.click(await screen.findByRole("button", { name: "Deactivate" }));
 
     expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm.mock.calls[0][0]).toContain('Deactivate "North Farm"?');
+    expect(confirm.mock.calls[0]![0]).toContain('Deactivate "North Farm"?');
     expect(api.patch).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Deactivate" })).toBeEnabled();
   });
@@ -498,10 +498,10 @@ describe("TenantDetail users", () => {
     await findUserRow(ADA.email);
 
     const [adminTable, otherTable] = userTables();
-    expect(within(adminTable).getByText(ADA.email)).toBeInTheDocument();
-    expect(within(adminTable).queryByText(OLLY.email)).not.toBeInTheDocument();
-    expect(within(otherTable).getByText(OLLY.email)).toBeInTheDocument();
-    expect(within(otherTable).queryByText(ADA.email)).not.toBeInTheDocument();
+    expect(within(adminTable!).getByText(ADA.email)).toBeInTheDocument();
+    expect(within(adminTable!).queryByText(OLLY.email)).not.toBeInTheDocument();
+    expect(within(otherTable!).getByText(OLLY.email)).toBeInTheDocument();
+    expect(within(otherTable!).queryByText(ADA.email)).not.toBeInTheDocument();
   });
 
   it("shows an active user's name, roles, status, join date and last login", async () => {

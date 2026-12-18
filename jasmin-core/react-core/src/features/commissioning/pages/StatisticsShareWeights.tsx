@@ -147,10 +147,13 @@ export default function StatisticsShareWeights() {
     }
     const colorOf = new Map<SizeSeries, string>();
     for (const group of sizesByShareType.values()) {
-      const base = palette[group[0].first.share_type_rank % palette.length];
-      colorRamp(base, group.length, isDark).forEach((color, index) =>
-        colorOf.set(group[index], color),
-      );
+      const [firstSize] = group;
+      if (!firstSize) continue;
+      const base = palette[firstSize.first.share_type_rank % palette.length]!;
+      colorRamp(base, group.length, isDark).forEach((color, index) => {
+        const size = group[index];
+        if (size) colorOf.set(size, color);
+      });
     }
 
     // Bare ISO week number on the x-axis — "week/year" once the range spans
@@ -160,24 +163,23 @@ export default function StatisticsShareWeights() {
     const weekKeys = range ? termWeekKeys(range[0], range[1]) : [];
     const spansYears =
       new Set(weekKeys.map((weekKey) => weekKey.split("-")[0])).size > 1;
-    const chartData = weekKeys.map(
-      (weekKey) =>
-        ({
-          key: weekKey,
-          label: spansYears
-            ? formatWeekKey(weekKey)
-            : Number(weekKey.split("-")[1]),
-        }) as Record<string, string | number | null>,
-    );
+    const weekRows = weekKeys.map((weekKey) => ({
+      weekKey,
+      row: {
+        key: weekKey,
+        label: spansYears
+          ? formatWeekKey(weekKey)
+          : Number(weekKey.split("-")[1]),
+      } as Record<string, string | number | null>,
+    }));
+    const chartData = weekRows.map(({ row }) => row);
 
     const series: StatsBarSeries[] = sizes.flatMap((size) => {
       const id = size.first.share_type_variation;
       const targets = weekTargets(size, weekKeys);
-      chartData.forEach((row, index) => {
-        row[`average_${id}`] = weekAverage(
-          size.pointsByWeek.get(weekKeys[index]),
-        );
-        row[`target_${id}`] = targets[index];
+      weekRows.forEach(({ weekKey, row }, index) => {
+        row[`average_${id}`] = weekAverage(size.pointsByWeek.get(weekKey));
+        row[`target_${id}`] = targets[index] ?? null;
       });
       const label = variationLabel(
         size.first.share_type_name,

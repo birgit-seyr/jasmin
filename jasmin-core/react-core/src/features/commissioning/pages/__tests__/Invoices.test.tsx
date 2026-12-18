@@ -384,7 +384,7 @@ describe("Invoices mount", () => {
   it("queries the orders overview with year (current dayjs year)", () => {
     renderPage();
     expect(ordersOverviewHookMock).toHaveBeenCalled();
-    const [params] = ordersOverviewHookMock.mock.calls[0];
+    const [params] = ordersOverviewHookMock.mock.calls[0]!;
     const p = params as { year: number };
     expect(typeof p.year).toBe("number");
   });
@@ -399,7 +399,7 @@ describe("Invoices mount", () => {
   it("leaves the reseller dropdown unfiltered so invoiced resellers stay reachable", () => {
     renderPage();
     expect(resellerSelectorPropsMock).toHaveBeenCalled();
-    const props = resellerSelectorPropsMock.mock.calls[0][0] as {
+    const props = resellerSelectorPropsMock.mock.calls[0]![0] as {
       has_orders_without_invoice?: boolean;
     };
     // Narrowing the dropdown to resellers with an OPEN order would strand a
@@ -516,7 +516,7 @@ describe("bulk finalize", () => {
     });
     expect(generateAndUploadInvoicePDF).toHaveBeenCalledTimes(2);
     expect(storedDeliveryNotes()).toEqual(["dn-77", "dn-78"]);
-    const [, tenant] = vi.mocked(generateAndUploadInvoicePDF).mock.calls[0];
+    const [, tenant] = vi.mocked(generateAndUploadInvoicePDF).mock.calls[0]!;
     expect(tenant).toEqual({ tenant_language: "fr" });
   });
 
@@ -553,7 +553,7 @@ describe("bulk finalize", () => {
     expect(
       vi.mocked(generateAndUploadInvoicePDF).mock.invocationCallOrder[0],
     ).toBeLessThan(
-      vi.mocked(generateAndUploadDeliveryNotePDF).mock.invocationCallOrder[0],
+      vi.mocked(generateAndUploadDeliveryNotePDF).mock.invocationCallOrder[0]!,
     );
   });
 
@@ -759,7 +759,7 @@ describe("storno flow", () => {
     await waitFor(() =>
       expect(generateAndUploadInvoicePDF).toHaveBeenCalledTimes(1),
     );
-    const [stornoId] = vi.mocked(generateAndUploadInvoicePDF).mock.calls[0];
+    const [stornoId] = vi.mocked(generateAndUploadInvoicePDF).mock.calls[0]!;
     expect(stornoId).toBe("storno-1");
   });
 

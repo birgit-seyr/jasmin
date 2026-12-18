@@ -83,7 +83,7 @@ const MEDIUM_BREAD_NAMED: PackingBoxesMatrixColumn = {
 
 /** A page's column labels: their widths, and the font size of a text. */
 function columnLabels(page: HTMLElement) {
-  const [, labels] = fixedRows(page);
+  const labels = fixedRows(page)[1]!;
   return {
     widths: Array.from(labels.children, (cell) => styleOf(cell).width),
     fontSizeOf: (text: string) =>
@@ -166,8 +166,8 @@ describe("PackingBoxesMatrixPDF", () => {
     const { container } = renderPackingList();
 
     const [groupRow, labels] = fixedRows(container);
-    expect(within(groupRow).getByText("Veg")).toBeInTheDocument();
-    expect(labels.textContent).toBe(
+    expect(within(groupRow!).getByText("Veg")).toBeInTheDocument();
+    expect(labels!.textContent).toBe(
       [
         "commissioning.vegetables_and_fruits",
         "commissioning.unit",
@@ -181,7 +181,7 @@ describe("PackingBoxesMatrixPDF", () => {
       ].join(""),
     );
     const comboOf = (size: string) =>
-      within(labels).getByText(size).closest("[data-pdf='view']");
+      within(labels!).getByText(size).closest("[data-pdf='view']");
     expect(styleOf(comboOf("commissioning.S")).borderLeftColor).toBe(sheet.groupRule);
     expect(styleOf(comboOf("commissioning.M")).borderLeftColor).toBe(sheet.guide);
   });
@@ -292,8 +292,8 @@ describe("DeliveryStationsOverviewPDF", () => {
       ["Town hall", "6", "2"],
     ]);
     const [groupRow, labels] = fixedRows(firstTour);
-    expect(groupRow.textContent).toBe("Veg");
-    expect(labels.textContent).toBe(
+    expect(groupRow!.textContent).toBe("Veg");
+    expect(labels!.textContent).toBe(
       "commissioning.delivery_stationcommissioning.Scommissioning.MBread·commissioning.SHoney",
     );
   });
@@ -322,7 +322,7 @@ describe("DeliveryStationsOverviewPDF", () => {
       (row) => {
         const route = row.firstElementChild!;
         const [above, , below] = Array.from(route.children);
-        return [styleOf(above).backgroundColor, styleOf(below).backgroundColor];
+        return [styleOf(above!).backgroundColor, styleOf(below!).backgroundColor];
       },
     );
     expect(routes).toEqual([

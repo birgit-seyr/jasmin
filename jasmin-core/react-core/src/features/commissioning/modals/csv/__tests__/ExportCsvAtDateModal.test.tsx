@@ -211,7 +211,7 @@ function readFile(blob: Blob): Promise<string> {
 async function download(user: User) {
   await user.click(downloadButton());
   expect(downloads.files).toHaveLength(1);
-  const [file] = downloads.files;
+  const file = downloads.files[0]!;
   return { name: file.name, type: file.blob.type, content: await readFile(file.blob) };
 }
 

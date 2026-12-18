@@ -35,7 +35,7 @@ export function useOrderingDeadline(
     );
     let deadline: dayjs.Dayjs;
     if (lastTime) {
-      const [h, m] = lastTime.split(":").map(Number);
+      const [h = 0, m = 0] = lastTime.split(":").map(Number);
       deadline = deadlineDate.hour(h).minute(m).second(0);
     } else {
       deadline = deadlineDate.endOf("day");

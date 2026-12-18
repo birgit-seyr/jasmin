@@ -397,7 +397,7 @@ describe("SepaSetupModal — mandate already in use", () => {
 
     await waitFor(() => expect(patchMutateMock).toHaveBeenCalledTimes(1));
     expect(replaceMutateMock).not.toHaveBeenCalled();
-    const patched = patchMutateMock.mock.calls[0][0] as {
+    const patched = patchMutateMock.mock.calls[0]![0] as {
       id: string;
       data: Record<string, unknown>;
     };
@@ -443,7 +443,7 @@ describe("SepaSetupModal — mandate already in use", () => {
       },
     });
     // The reference the bank matches collections against is minted server-side.
-    const replaced = replaceMutateMock.mock.calls[0][0] as {
+    const replaced = replaceMutateMock.mock.calls[0]![0] as {
       data: Record<string, unknown>;
     };
     expect(replaced.data).not.toHaveProperty("sepa_mandate_reference");

@@ -49,10 +49,7 @@ export default function OrderAmountCell({
 
   // The current ordered PU amount, unless an edit is pending. An order takes
   // whole PUs and no negative amount.
-  const current =
-    offerId in orderAmounts
-      ? orderAmounts[offerId]
-      : Math.round(ordered ?? 0);
+  const current = orderAmounts[offerId] ?? Math.round(ordered ?? 0);
   const article =
     ("offer_share_article_name" in record
       ? record.offer_share_article_name

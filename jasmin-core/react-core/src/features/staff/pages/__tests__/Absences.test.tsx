@@ -180,7 +180,7 @@ function rowOf(name: string): HTMLElement {
 const cross = (name: string, day: number) =>
   within(rowOf(name)).getAllByRole("checkbox", {
     name: /^staff\.absent_on_day/,
-  })[day];
+  })[day]!;
 
 const syncButton = () =>
   screen.getByRole("button", { name: /staff\.sync_from_hr_system/ });
@@ -373,7 +373,7 @@ describe("Absences", () => {
     await waitFor(() =>
       expect(staffApi.saveEmployeeWeek).toHaveBeenCalledTimes(1),
     );
-    expect(staffApi.saveEmployeeWeek.mock.calls[0][0].days["1"]).toBeNull();
+    expect(staffApi.saveEmployeeWeek.mock.calls[0]![0].days["1"]).toBeNull();
   });
 
   it("holds a row's crosses until its save is back", async () => {

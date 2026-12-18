@@ -10,11 +10,12 @@ export function useListedDeliveryDay(
   initialDay: number | null = null,
 ) {
   const [selectedDay, setSelectedDay] = useState<number | null>(initialDay);
+  const firstDay = dayNumbers[0];
   if (
-    dayNumbers.length > 0 &&
+    firstDay !== undefined &&
     !dayNumbers.some((day) => day === selectedDay)
   ) {
-    setSelectedDay(dayNumbers[0]);
+    setSelectedDay(firstDay);
   }
   return [selectedDay, setSelectedDay] as const;
 }

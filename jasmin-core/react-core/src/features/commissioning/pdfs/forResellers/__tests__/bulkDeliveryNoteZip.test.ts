@@ -89,7 +89,7 @@ describe("downloadSelectedDeliveryNotePdfsZip", () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(2);
     expect(zipFilesToBlobMock).toHaveBeenCalledTimes(1);
-    const entries = zipFilesToBlobMock.mock.calls[0][0] as { name: string }[];
+    const entries = zipFilesToBlobMock.mock.calls[0]![0] as { name: string }[];
     expect(entries.map((e) => e.name)).toEqual([
       "farm:delivery_note-LS-1.pdf",
       "farm:delivery_note-LS-2.pdf",

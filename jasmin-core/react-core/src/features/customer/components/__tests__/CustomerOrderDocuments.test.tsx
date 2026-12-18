@@ -80,12 +80,12 @@ describe("without documents", () => {
   it("fetches nothing and disables both links", () => {
     render(<CustomerOrderDocuments documents={NONE} />);
 
-    expect(deliveryNoteRetrieveMock.mock.calls[0][1].query?.enabled).toBe(
+    expect(deliveryNoteRetrieveMock.mock.calls[0]![1].query?.enabled).toBe(
       false,
     );
     // invoice retrieve + storno retrieve both route through this hook.
-    expect(invoiceRetrieveMock.mock.calls[0][1].query?.enabled).toBe(false);
-    expect(invoiceRetrieveMock.mock.calls[1][1].query?.enabled).toBe(false);
+    expect(invoiceRetrieveMock.mock.calls[0]![1].query?.enabled).toBe(false);
+    expect(invoiceRetrieveMock.mock.calls[1]![1].query?.enabled).toBe(false);
     expect(
       screen.getByRole("button", { name: DELIVERY_NOTE_LINK }),
     ).toBeDisabled();
@@ -103,7 +103,7 @@ describe("delivery note", () => {
 
   it("is not fetched while it is a draft", () => {
     render(<CustomerOrderDocuments documents={deliveryNote(false)} />);
-    expect(deliveryNoteRetrieveMock.mock.calls[0][1].query?.enabled).toBe(
+    expect(deliveryNoteRetrieveMock.mock.calls[0]![1].query?.enabled).toBe(
       false,
     );
     expect(
@@ -113,8 +113,8 @@ describe("delivery note", () => {
 
   it("is fetched once finalized; the link waits for the file", () => {
     render(<CustomerOrderDocuments documents={deliveryNote(true)} />);
-    expect(deliveryNoteRetrieveMock.mock.calls[0][0]).toBe("dn-123");
-    expect(deliveryNoteRetrieveMock.mock.calls[0][1].query?.enabled).toBe(
+    expect(deliveryNoteRetrieveMock.mock.calls[0]![0]).toBe("dn-123");
+    expect(deliveryNoteRetrieveMock.mock.calls[0]![1].query?.enabled).toBe(
       true,
     );
     expect(
@@ -159,7 +159,7 @@ describe("invoice", () => {
 
   it("is not fetched while it is a draft", () => {
     render(<CustomerOrderDocuments documents={invoice(false)} />);
-    expect(invoiceRetrieveMock.mock.calls[0][1].query?.enabled).toBe(false);
+    expect(invoiceRetrieveMock.mock.calls[0]![1].query?.enabled).toBe(false);
     expect(screen.getByRole("button", { name: INVOICE_LINK })).toBeDisabled();
   });
 
@@ -169,7 +169,7 @@ describe("invoice", () => {
     });
     render(<CustomerOrderDocuments documents={invoice(true)} />);
 
-    expect(invoiceRetrieveMock.mock.calls[0][0]).toBe("inv-555");
+    expect(invoiceRetrieveMock.mock.calls[0]![0]).toBe("inv-555");
     const link = screen.getByRole("button", { name: INVOICE_LINK });
     await userEvent.click(link);
     expect(windowOpenSpy).toHaveBeenCalledWith(

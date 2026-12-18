@@ -78,9 +78,9 @@ function sharedRecapCycle(rows: readonly ChargeSchedule[]): BillingCycle | null 
         : 0;
     cycles.add(cycleOf(days));
   }
-  if (cycles.size !== 1) return null;
-  const only = [...cycles][0];
-  return only === "weekly" ? null : only;
+  const [only, ...others] = cycles;
+  if (!only || others.length > 0 || only === "weekly") return null;
+  return only;
 }
 
 /** Sorts the future groups into recap windows; null without a shared cycle. */
@@ -88,10 +88,10 @@ function buildRecap(
   rows: readonly ChargeSchedule[],
   future: PaymentGroup[],
 ): Recap | null {
-  const recapCycle = future.length ? sharedRecapCycle(rows) : null;
-  if (!recapCycle) return null;
+  const first = future[0]?.date;
+  const recapCycle = first ? sharedRecapCycle(rows) : null;
+  if (!first || !recapCycle) return null;
   const months = CYCLE_MONTHS[recapCycle];
-  const first = future[0].date;
   const anchor = months > 0 ? first.startOf("month") : first.startOf("day");
   const windowIndexFor = (d: dayjs.Dayjs) =>
     months > 0

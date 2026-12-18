@@ -168,27 +168,27 @@ describe("useBoxCombinationColumns layout", () => {
       ["OBST", ["commissioning.M"]],
       [NO_BASE, [`${NO_BASE}HONIG·commissioning.M`]],
     ]);
-    expect(groups[2].key).toBe("group___none__");
+    expect(groups[2]!.key).toBe("group___none__");
   });
 
   it("keys each leaf by its combination and gives it the asked-for width", () => {
-    const [group] = columnsFor([combination("combo_v1|", VEG, "M", 0)], { width: "7em" });
+    const group = columnsFor([combination("combo_v1|", VEG, "M", 0)], { width: "7em" })[0]!;
 
     expect(group.children?.[0]).toMatchObject({ key: "combo_v1|", dataIndex: "combo_v1|", align: "center", width: "7em" });
   });
 
   it("widens a combination for the names of its sizes only", () => {
     const longName = "mittelmittelmittel";
-    const [group] = columnsFor([
+    const group = columnsFor([
       combination("a-codes", VEG, "S", 0, [HONEY_M, BREAD_L]),
       combination("b-base", VEG, "M", 1, [], longName),
       combination("c-add-on", VEG, "L", 2, [addOn("HONIG", "M", 0, longName)]),
-    ]);
+    ])[0]!;
     const [codes, namedBase, namedAddOn] = group.children ?? [];
 
-    expect(codes.width).toBe("5em");
-    expect(parseFloat(String(namedBase.width))).toBeGreaterThan(textWidth(longName));
-    expect(parseFloat(String(namedAddOn.width))).toBeGreaterThan(
+    expect(codes!.width).toBe("5em");
+    expect(parseFloat(String(namedBase!.width))).toBeGreaterThan(textWidth(longName));
+    expect(parseFloat(String(namedAddOn!.width))).toBeGreaterThan(
       textWidth("L") + 0.7 * textWidth(`HONIG·${longName}`),
     );
   });
@@ -213,7 +213,7 @@ describe("useBoxCombinationColumns layout", () => {
 
 describe("useBoxCombinationColumns cells", () => {
   const leaf = (options?: Parameters<typeof useBoxCombinationColumns>[1]) =>
-    columnsFor([combination("c-veg-m", VEG, "M", 0)], options)[0].children![0];
+    columnsFor([combination("c-veg-m", VEG, "M", 0)], options)[0]!.children![0]!;
   const record: TableRecord = { key: "st-hof", id: "st-hof", "c-veg-m": 1200 };
 
   it.each([

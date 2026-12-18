@@ -192,7 +192,7 @@ const selectedIn = (name: string) => selectionOf(screen.getByRole("combobox", { 
 function openDropdown(): HTMLElement {
   const open = document.querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
   if (open.length === 0) throw new Error("No select dropdown is open");
-  return open[open.length - 1];
+  return open[open.length - 1]!;
 }
 
 async function choose(combobox: HTMLElement, option: string) {
@@ -224,7 +224,7 @@ const headerTexts = () => screen.getAllByRole("columnheader").map((header) => he
 function cellIn(row: HTMLElement, header: string): HTMLElement {
   const column = headerTexts().indexOf(header);
   if (column < 0) throw new Error(`No column ${header}`);
-  return within(row).getAllByRole("cell")[column];
+  return within(row).getAllByRole("cell")[column]!;
 }
 
 const cellOf = (name: string, header: string) => cellIn(rowOf(name), header);

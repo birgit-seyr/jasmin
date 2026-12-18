@@ -127,15 +127,15 @@ describe("CommissioningListPackingPDF", () => {
       ["Potatoes", "176,00kg", ""],
       ["Apples", "25,00kg", ""],
     ]);
-    expect(styleOf(within(rows[1]).getByText("176").parentElement)).toMatchObject({ minWidth: 48 });
-    expect(styleOf(rows[0]).borderBottomColor).toBe(sheet.rowRule);
-    expect(styleOf(rows[1]).borderBottomColor).toBe(sheet.accent);
+    expect(styleOf(within(rows[1]!).getByText("176").parentElement)).toMatchObject({ minWidth: 48 });
+    expect(styleOf(rows[0]!).borderBottomColor).toBe(sheet.rowRule);
+    expect(styleOf(rows[1]!).borderBottomColor).toBe(sheet.accent);
   });
 
   it("adds the size column when the farm shows sizes", () => {
     const { container } = renderPacking({ showSize: true });
-    expect(labelRows(container)[0].textContent).toBe("VegetablesSizeTotalDone");
-    expect(cellsOf(rowsOf(container)[1])).toEqual(["Potatoes", "small", "176,00kg", ""]);
+    expect(labelRows(container)[0]!.textContent).toBe("VegetablesSizeTotalDone");
+    expect(cellsOf(rowsOf(container)[1]!)).toEqual(["Potatoes", "small", "176,00kg", ""]);
   });
 
   it("leaves the week out of the head and the foot while none is chosen", () => {
@@ -178,22 +178,22 @@ describe("PackingListBulkPDF", () => {
     const { container } = renderBulk();
     const pages = Array.from(container.querySelectorAll<HTMLElement>("[data-pdf='page']"));
     expect(pages).toHaveLength(2);
-    expect(within(pages[0]).getByText("Loose packing list")).toBeInTheDocument();
-    expect(within(pages[0]).getByText("Delivery station")).toBeInTheDocument();
-    expect(within(pages[0]).getByText("Farm shop")).toBeInTheDocument();
-    expect(within(pages[1]).getByText("Market")).toBeInTheDocument();
+    expect(within(pages[0]!).getByText("Loose packing list")).toBeInTheDocument();
+    expect(within(pages[0]!).getByText("Delivery station")).toBeInTheDocument();
+    expect(within(pages[0]!).getByText("Farm shop")).toBeInTheDocument();
+    expect(within(pages[1]!).getByText("Market")).toBeInTheDocument();
   });
 
   it("names the list, its week and day in the foot, with the station's pages counted after its name", () => {
     const { container } = renderBulk();
     const [farmShop] = container.querySelectorAll<HTMLElement>("[data-pdf='page']");
-    expect(within(farmShop).getByText("Loose packing list · KW 41/2026 · TUESDAY")).toBeInTheDocument();
-    expect(within(farmShop).getByText("Farm shop · Page 1 of 2")).toBeInTheDocument();
+    expect(within(farmShop!).getByText("Loose packing list · KW 41/2026 · TUESDAY")).toBeInTheDocument();
+    expect(within(farmShop!).getByText("Farm shop · Page 1 of 2")).toBeInTheDocument();
   });
 
   it("prints each article with its size, its total cut at the decimal mark, its note and a tick box", () => {
     const { container } = renderBulk();
-    expect(labelRows(container)[0].textContent).toBe(
+    expect(labelRows(container)[0]!.textContent).toBe(
       "Vegetables and fruitsSizeTotalNoteDone",
     );
     expect(rowsOf(container).map((row) => cellsOf(row))).toEqual([
@@ -201,14 +201,14 @@ describe("PackingListBulkPDF", () => {
       ["Apples", "medium", "6,60kg", "Topaz", ""],
       ["Leeks", "", "—", "", ""],
     ]);
-    expect(styleOf(within(rowsOf(container)[0]).getByText("3").parentElement)).toMatchObject({
+    expect(styleOf(within(rowsOf(container)[0]!).getByText("3").parentElement)).toMatchObject({
       minWidth: 60,
     });
   });
 
   it("leaves the size column out when the farm doesn't show sizes", () => {
     const { container } = renderBulk({ showSize: false });
-    expect(labelRows(container)[0].textContent).toBe("Vegetables and fruitsTotalNoteDone");
-    expect(cellsOf(rowsOf(container)[1])).toEqual(["Apples", "6,60kg", "Topaz", ""]);
+    expect(labelRows(container)[0]!.textContent).toBe("Vegetables and fruitsTotalNoteDone");
+    expect(cellsOf(rowsOf(container)[1]!)).toEqual(["Apples", "6,60kg", "Topaz", ""]);
   });
 });

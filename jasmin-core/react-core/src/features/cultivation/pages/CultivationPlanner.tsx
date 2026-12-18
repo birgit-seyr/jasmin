@@ -96,9 +96,8 @@ function pickListedSolutionId(
   solutions: readonly CultivationPlanSolution[] | undefined,
   selectedId: string | undefined,
 ): string | undefined {
-  if (!solutions?.length) return undefined;
-  if (solutions.some((s) => s.id === selectedId)) return selectedId;
-  return (solutions.find((s) => s.chosen) ?? solutions[0]).id;
+  if (solutions?.some((s) => s.id === selectedId)) return selectedId;
+  return (solutions?.find((s) => s.chosen) ?? solutions?.[0])?.id;
 }
 
 export default function CultivationPlanner() {

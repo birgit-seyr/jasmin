@@ -473,7 +473,7 @@ describe("ExternalCodeMappingsModal contents", () => {
     // name come along.
     for (const list of [api.mappings, api.variations, api.stations, api.deliveryDays]) {
       expect(list).toHaveBeenCalledTimes(1);
-      expect(list.mock.calls[0][0] ?? {}).toEqual({});
+      expect(list.mock.calls[0]![0] ?? {}).toEqual({});
     }
   });
 

@@ -43,7 +43,7 @@ const STORED_URL = "https://hr.example.com/api/employees";
 
 /** The PATCH body of the n-th save. */
 function saved(call: number) {
-  const [variables] = stable.mutate.mock.calls[call];
+  const [variables] = stable.mutate.mock.calls[call]!;
   return variables;
 }
 

@@ -123,7 +123,7 @@ const placeholderShown = () =>
 function openDropdown(): HTMLElement {
   const open = document.querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
   if (open.length === 0) throw new Error("No select dropdown is open");
-  return open[open.length - 1];
+  return open[open.length - 1]!;
 }
 
 const listedStations = () =>
@@ -174,7 +174,7 @@ describe("DeliveryStationSelector options", () => {
     renderPage({ allStations: true });
 
     await waitFor(() => expect(api.stations).toHaveBeenCalledTimes(1));
-    expect(api.stations.mock.calls[0][0]).toEqual({ is_active: true });
+    expect(api.stations.mock.calls[0]![0]).toEqual({ is_active: true });
     await userEvent.click(stationSelect());
     await waitFor(() => expect(listedStations()).toHaveLength(4));
   });

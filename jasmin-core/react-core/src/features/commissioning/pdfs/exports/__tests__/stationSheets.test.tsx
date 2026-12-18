@@ -159,7 +159,7 @@ describe("StationContentsPDF", () => {
       const { unmount } = render(
         <StationContentsPDF
           pages={[
-            { ...page, cards: [{ ...page.cards[0], shareTypeName, sizeLabel }] },
+            { ...page, cards: [{ ...page.cards[0]!, shareTypeName, sizeLabel }] },
           ]}
           tenant={TENANT}
           t={shortCounts}
@@ -472,7 +472,7 @@ describe("DeliveryStationDetailsPDF", () => {
 
     const header = Array.from(
       container.querySelectorAll<HTMLElement>("[data-fixed='true']"),
-    )[1];
+    )[1]!;
     expect(within(header).getByText("commissioning.S")).toBeInTheDocument();
     expect(within(header).getByText("commissioning.M")).toBeInTheDocument();
     // An add-on in one size shows no size.
@@ -512,7 +512,7 @@ describe("DeliveryStationDetailsPDF", () => {
 
     const header = Array.from(
       container.querySelectorAll<HTMLElement>("[data-fixed='true']"),
-    )[1];
+    )[1]!;
     const code = within(header).getByText("commissioning.S");
     const name = within(header).getByText("Family box");
     expect(within(header).getByText("+ Honey Jar")).toBeInTheDocument();
@@ -522,7 +522,7 @@ describe("DeliveryStationDetailsPDF", () => {
     const [, codeColumn, nameColumn] = Array.from(header.children);
     expect(codeColumn).toContainElement(code);
     expect(nameColumn).toContainElement(name);
-    expect(styleOf(nameColumn).width).toBe(styleOf(codeColumn).width);
+    expect(styleOf(nameColumn!).width).toBe(styleOf(codeColumn!).width);
   });
 
   it("counts a combination without a base as loose when all its add-ons are", () => {
@@ -611,9 +611,11 @@ describe("DeliveryStationDetailsPDF", () => {
       />,
     );
 
-    const [note, list] = Array.from(
+    const pages = Array.from(
       container.querySelectorAll<HTMLElement>("[data-pdf='page']"),
     );
+    const note = pages[0]!;
+    const list = pages[1]!;
     expect(within(list).getByText("commissioning.pickup_sheet.pill")).toBeInTheDocument();
     const noteText = textOf(note);
     expect(noteText).toContain("commissioning.station_delivery_note.title");

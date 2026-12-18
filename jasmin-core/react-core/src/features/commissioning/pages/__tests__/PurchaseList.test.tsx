@@ -345,7 +345,7 @@ function rowOf(shareArticle: string): TableRecord {
   if (rows.length !== 1) {
     throw new Error(`${rows.length} rows for ${shareArticle}, expected one`);
   }
-  return rows[0];
+  return rows[0]!;
 }
 
 async function includeNextWeek() {
@@ -372,7 +372,7 @@ function lastNextWeekParams(): Record<string, unknown> {
     ([, options]) => options !== undefined,
   );
   if (calls.length === 0) throw new Error("next week was never asked for");
-  return calls[calls.length - 1][0] as Record<string, unknown>;
+  return calls[calls.length - 1]![0] as Record<string, unknown>;
 }
 
 beforeEach(() => {

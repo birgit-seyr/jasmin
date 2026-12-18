@@ -149,12 +149,12 @@ async function saveAmounts(...amounts: string[]) {
   const inputs = within(screen.getByRole("dialog")).getAllByRole("textbox");
   expect(inputs).toHaveLength(amounts.length);
   for (const [index, amount] of amounts.entries()) {
-    await userEvent.clear(inputs[index]);
-    await userEvent.type(inputs[index], amount);
+    await userEvent.clear(inputs[index]!);
+    await userEvent.type(inputs[index]!, amount);
   }
   await userEvent.click(screen.getByRole("button", { name: "table.save" }));
   await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-  return api.update.mock.calls[0][1] as Record<string, unknown>;
+  return api.update.mock.calls[0]![1] as Record<string, unknown>;
 }
 
 beforeEach(() => {

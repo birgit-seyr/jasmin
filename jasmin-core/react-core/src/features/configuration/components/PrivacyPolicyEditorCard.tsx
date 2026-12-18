@@ -17,8 +17,8 @@ const { Text } = Typography;
  * Per-tenant privacy-policy override (GDPR Art. 13/14 info duties).
  *
  * Mirrors the entry-line settings pattern: a trigger row inside a card
- * opens the shared ``RichTextEditorModal`` (same Quill-based component
- * the entry_line_* settings use). The only difference is the storage
+ * opens the shared ``RichTextEditorModal`` (the same editor the
+ * entry_line_* settings use). The only difference is the storage
  * layer — entry_lines write to the ``TenantSettings`` overlay,
  * ``privacy_policy_html`` is a ``Tenant`` row column so it can ride on
  * the anonymous ``CurrentTenantSerializer`` allowlist that the public
@@ -68,11 +68,13 @@ export default function PrivacyPolicyEditorCard() {
 
   const handleSave = async (content: string) => {
     if (!tenantId) return;
-    // Quill normalises an empty editor to ``<p><br></p>``; store that
-    // as a true empty string so the public page falls back to the
-    // i18n template rather than rendering an empty paragraph.
-    const normalised =
-      content.trim() === "" || content === "<p><br></p>" ? "" : content;
+    // An emptied editor holds one empty paragraph, ``<p><br></p>`` (or
+    // ``<p></p>``); store that as a true empty string so the public page
+    // falls back to the i18n template rather than rendering an empty
+    // paragraph.
+    const normalised = ["", "<p><br></p>", "<p></p>"].includes(content.trim())
+      ? ""
+      : content;
     // Awaited, so the editor stays open with the text when the save fails
     // (``onError`` above reports it).
     await mutateAsync({

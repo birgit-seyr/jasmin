@@ -94,13 +94,15 @@ const UpcomingDeliveries = ({
       sortKey: yearWeekKey(delivery.year, delivery.delivery_week),
       delivery,
     }));
-    if (deliveryRows.length === 0) return [];
+    const firstRow = deliveryRows[0];
+    const lastRow = deliveryRows.at(-1);
+    if (!firstRow || !lastRow) return [];
 
     // Paging stays delivery-driven: the paused weeks fill the span between
     // the first shown week (this week, unless earlier ones are shown) and the
     // last shown delivery.
-    const first = visiblePast.length > 0 ? deliveryRows[0].sortKey : currentKey;
-    const last = deliveryRows[deliveryRows.length - 1].sortKey;
+    const first = visiblePast.length > 0 ? firstRow.sortKey : currentKey;
+    const last = lastRow.sortKey;
     const seen = new Set<string>();
     const gapRows: Row[] = [];
     for (const gap of exceptionGaps) {
@@ -150,6 +152,7 @@ const UpcomingDeliveries = ({
     }
 
     const { delivery } = row;
+    const dayKey = DELIVERY_DAY_SHORT_KEYS[delivery.delivery_day_number];
     const date = formatDate(
       deliveryDate(delivery),
       delivery.year === currentYear ? mobileDateFormat : null,
@@ -161,7 +164,7 @@ const UpcomingDeliveries = ({
       >
         <span className="delivery-row__when">
           {weekLabel(delivery.year, delivery.delivery_week)} ·{" "}
-          {t(DELIVERY_DAY_SHORT_KEYS[delivery.delivery_day_number])} {date}
+          {dayKey && t(dayKey)} {date}
         </span>
         <span className="delivery-row__what">
           <span>{orderedShareName(delivery, getShareTypeVariationSizeLabel)}</span>

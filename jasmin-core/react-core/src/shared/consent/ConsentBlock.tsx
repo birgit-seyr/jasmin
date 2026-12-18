@@ -146,7 +146,7 @@ export default function ConsentBlock({
           ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char] ??
           char,
       );
-    // Body is office-authored HTML (Quill) — sanitise before injecting.
+    // Body is office-authored HTML — sanitise before injecting.
     const bodyHtml = DOMPurify.sanitize(document.body);
     const addressHtml = officeAddressLines
       .map((line) => `<div>${escape(line)}</div>`)
@@ -216,7 +216,7 @@ export default function ConsentBlock({
       <div
         lang={documentLanguage}
         className="consent-document-box consent-document-block"
-        // Body is office-authored HTML (Quill); sanitise before rendering.
+        // Body is office-authored HTML; sanitise before rendering.
         dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(document.body) }}
       />
       <Text type="secondary" className="text-11 d-block mb-8">

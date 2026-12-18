@@ -129,7 +129,7 @@ describe("generateAndUploadOfferPDFs", () => {
       "res-1",
       "res-2",
     ]);
-    const [body] = api.upload.mock.calls[0];
+    const [body] = api.upload.mock.calls[0]!;
     expect(body).toMatchObject({ offer_group: "og-1", year: 2026, delivery_week: 15 });
     expect(body.file.name).toBe("offer.pdf");
     expect(body.file.type).toBe("application/pdf");

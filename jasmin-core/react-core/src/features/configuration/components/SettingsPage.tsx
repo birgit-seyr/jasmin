@@ -181,10 +181,9 @@ export default function SettingsPage({
   // Bumped each time the editor opens. Used as the React ``key`` on
   // ``<RichTextEditorModal />`` below so every open creates a fresh
   // component instance — its ``useState(value || "")`` then
-  // initialises with the value just passed in. Without this, the modal
-  // mounts once at page load with ``value=""``, the state sticks at
-  // ``""``, and the first open after that race-conditions a
-  // ``setContent`` update against ReactQuill's async mount lifecycle.
+  // initialises with the value just passed in, and the editor mounts with
+  // it. Without this, the modal mounts once at page load with
+  // ``value=""`` and its state sticks at ``""``.
   const [richTextModalNonce, setRichTextModalNonce] = useState(0);
 
   const openRichTextEditor = useCallback(

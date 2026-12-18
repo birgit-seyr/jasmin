@@ -118,7 +118,7 @@ describe("WeeklyStaffPlan image", () => {
     );
 
     await waitFor(() => expect(downloadBlobMock).toHaveBeenCalledTimes(1));
-    expect(renderMock.mock.calls[0][0].categories).toEqual([
+    expect(renderMock.mock.calls[0]![0].categories).toEqual([
       {
         name: "Harvest",
         rows: [

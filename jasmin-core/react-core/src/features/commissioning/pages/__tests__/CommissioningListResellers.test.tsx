@@ -593,7 +593,7 @@ describe("CommissioningListResellers cards", () => {
     await userEvent.click(downloadButton());
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    expect(printed.documents[0].props).toMatchObject({ locale: "en-US" });
+    expect(printed.documents[0]!.props).toMatchObject({ locale: "en-US" });
   });
 
   it("lists an article ordered in two units as two lines, also once the order is fetched again", async () => {
@@ -625,7 +625,7 @@ describe("CommissioningListResellers cards", () => {
     renderPage();
     await screen.findByText("Farm Shop");
 
-    expect(rowsOf("Farm Shop")[0][1]).toBe(`Carrots, ${LARGE}`);
+    expect(rowsOf("Farm Shop")[0]![1]).toBe(`Carrots, ${LARGE}`);
   });
 
   it("says there are no orders, and offers nothing to download, on a day whose orders are all empty", async () => {
@@ -771,7 +771,7 @@ describe("CommissioningListResellers download", () => {
       ]),
     );
     expect(printed.documents).toHaveLength(1);
-    const [{ template, props }] = printed.documents;
+    const { template, props } = printed.documents[0]!;
     expect(template).toBe("CommissioningListResellersPDF");
     expect(props).toMatchObject({
       tenant: { name: "Green Acres", logoUrl: "https://example.test/logo.png" },
@@ -796,7 +796,7 @@ describe("CommissioningListResellers download", () => {
         "commissioning.commissioning_list_reseller_2026_commissioning.KW41_COMMONWEEKDAYTHURSDAY.pdf",
       ]),
     );
-    expect(printed.documents[0].props).toMatchObject({
+    expect(printed.documents[0]!.props).toMatchObject({
       week: 41,
       dayName: "COMMON.WEEKDAY_THURSDAY",
       data: THURSDAY_ORDERS,

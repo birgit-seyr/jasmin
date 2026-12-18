@@ -19,7 +19,7 @@ export const PASTEL_PALETTE = [
 ] as const;
 
 export function pastelColorForIndex(index: number): string {
-  return PASTEL_PALETTE[index % PASTEL_PALETTE.length];
+  return PASTEL_PALETTE[index % PASTEL_PALETTE.length]!;
 }
 
 /** Stable ``id → colour`` map: the i-th distinct id gets the i-th palette

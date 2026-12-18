@@ -49,7 +49,7 @@ apps/commissioning/services/documentation_summary_service.py: PLR0913 Too many p
 apps/commissioning/services/documentation_summary_service.py: PLR0913 Too many parameters in function definition (6 > 5)
 apps/commissioning/services/documentation_summary_service.py: PLR0913 Too many parameters in function definition (6 > 5)
 apps/commissioning/services/documentation_summary_service.py: PLR0913 Too many parameters in function definition (7 > 5)
-apps/commissioning/services/documentation_summary_service.py: PLR0913 Too many parameters in function definition (9 > 5)
+apps/commissioning/services/documentation_summary_service.py: PLR0913 Too many parameters in function definition (8 > 5)
 apps/commissioning/services/documentation_summary_service.py: PLR0913 Too many parameters in function definition (9 > 5)
 apps/commissioning/services/email_dispatch.py: PLR0913 Too many parameters in function definition (9 > 5)
 apps/commissioning/services/forecast_service.py: C901 `_build_share_content_changes` is too complex (11 > 10)

@@ -183,7 +183,7 @@ describe("no raw decimal interpolation in cell/PDF renders", () => {
           // Marker may be on the same line OR the line immediately above.
           const marker = "lint-allow: no-raw-decimal";
           if (line.includes(marker)) return;
-          if (i > 0 && lines[i - 1].includes(marker)) return;
+          if (i > 0 && lines[i - 1]!.includes(marker)) return;
           if (
             TEMPLATE_RE.test(line) ||
             JSX_RE.test(line) ||

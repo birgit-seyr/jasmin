@@ -187,7 +187,7 @@ describe("Offers sending with PDFs", () => {
       }),
     );
     expect(uploadPdfs.mock.invocationCallOrder[0]).toBeLessThan(
-      sendEmails.mock.invocationCallOrder[0],
+      sendEmails.mock.invocationCallOrder[0]!,
     );
   });
 

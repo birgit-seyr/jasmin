@@ -367,7 +367,7 @@ const rowOf = (text: string) =>
 function columnNames(): string[] {
   const [top, bottom] = Array.from(harvestTable().querySelectorAll<HTMLElement>("thead > tr"));
   const leaves = bottom ? Array.from(bottom.querySelectorAll<HTMLElement>(":scope > th")) : [];
-  return Array.from(top.querySelectorAll<HTMLElement>(":scope > th")).flatMap((header) => {
+  return Array.from(top!.querySelectorAll<HTMLElement>(":scope > th")).flatMap((header) => {
     const span = Number(header.getAttribute("colspan") ?? 1);
     return span === 1 ? [textOf(header)] : leaves.splice(0, span).map((leaf) => under(textOf(header), textOf(leaf)));
   });
@@ -774,7 +774,7 @@ describe("correcting the plan", () => {
     await userEvent.type(field(SHARES), "6");
     await save();
     await waitFor(() =>
-      expect(cellsOf(bodyRows()[0])).toMatchObject({
+      expect(cellsOf(bodyRows()[0]!)).toMatchObject({
         [ARTICLE]: "Kohlrabi", [under(ADDED, SHARES)]: "6,0", [CRATE]: "E1", [under(TOTAL, SHARES)]: `6,0 ${PCS} / 0,5 ${PU}`,
       }),
     );
@@ -858,7 +858,7 @@ describe("download", () => {
     await userEvent.click(downloadButton());
     await waitFor(() => expect(printed.files).toEqual(["commissioning.harvesting_list_2026_commissioning.KW41_COMMONWEEKDAYTUESDAY.pdf"]));
     expect(printed.documents).toHaveLength(1);
-    const [{ template, props }] = printed.documents;
+    const { template, props } = printed.documents[0]!;
     expect(template).toBe("HarvestingListPDF");
     expect(props).toMatchObject({
       year: 2026, week: 41, dayName: "COMMON.WEEKDAY_TUESDAY", showsResellers: true,
@@ -888,7 +888,7 @@ describe("download", () => {
 
     await userEvent.click(downloadButton());
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    expect(printed.documents[0].props.showsResellers).toBe(false);
+    expect(printed.documents[0]!.props.showsResellers).toBe(false);
   });
 });
 

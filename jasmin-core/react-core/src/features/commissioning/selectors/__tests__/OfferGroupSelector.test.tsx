@@ -101,7 +101,7 @@ async function chooseGroup(label: string) {
   await userEvent.click(groupSelect());
   const open = document.querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
   const option = Array.from(
-    open[open.length - 1].querySelectorAll(".ant-select-item-option-content"),
+    open[open.length - 1]!.querySelectorAll(".ant-select-item-option-content"),
   ).find((content) => content.textContent === label);
   if (!option) throw new Error(`No offer group ${label}`);
   await userEvent.click(option);

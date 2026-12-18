@@ -92,6 +92,6 @@ describe("OnboardingModeSwitch", () => {
     await userEvent.click(toggle);
 
     expect(hookState.onChange).toHaveBeenCalledTimes(1);
-    expect(hookState.onChange.mock.calls[0][0]).toBe(true);
+    expect(hookState.onChange.mock.calls[0]![0]).toBe(true);
   });
 });

@@ -781,7 +781,6 @@ class DocumentationSummaryViewSet(RolePermissionsMixin, viewsets.ViewSet):
             catalogue_param("is_past"),
             catalogue_param("model", required=True),
             catalogue_param("seller"),
-            catalogue_param("include_next_week"),
             catalogue_param("is_preparation_lists"),
         ],
         description="Get documentation summary grouped by share article, unit, and size.",
@@ -806,7 +805,6 @@ class DocumentationSummaryViewSet(RolePermissionsMixin, viewsets.ViewSet):
                 "day_number",
                 "is_past",
                 "seller",
-                "include_next_week",
                 "is_preparation_lists",
             ],
         )
@@ -817,7 +815,6 @@ class DocumentationSummaryViewSet(RolePermissionsMixin, viewsets.ViewSet):
             params["model"],
             params["day_number"],
             params["is_past"],
-            include_next_week=params["include_next_week"],
             seller=params["seller"],
             is_preparation_lists=params["is_preparation_lists"],
         )

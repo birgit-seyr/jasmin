@@ -260,15 +260,18 @@ function StationPage({
                   style={styles.box}
                 />
               </View>
-              {member.weeks.map((week, weekIndex) => (
-                <WeekCell
-                  key={page.weeks[weekIndex]?.week ?? weekIndex}
-                  week={week}
-                  otherBox={boxes.byWeek[weekIndex]}
-                  otherBoxNamed={isNamed(boxes.byWeek[weekIndex])}
-                  t={t}
-                />
-              ))}
+              {member.weeks.map((week, weekIndex) => {
+                const otherBox = boxes.byWeek[weekIndex] ?? null;
+                return (
+                  <WeekCell
+                    key={page.weeks[weekIndex]?.week ?? weekIndex}
+                    week={week}
+                    otherBox={otherBox}
+                    otherBoxNamed={isNamed(otherBox)}
+                    t={t}
+                  />
+                );
+              })}
             </View>
           );
         })}

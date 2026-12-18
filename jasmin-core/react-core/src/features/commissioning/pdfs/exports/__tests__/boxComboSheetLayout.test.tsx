@@ -78,7 +78,7 @@ const NAMED_COLUMNS = COLUMNS.map((col, index) => ({
     "Familienkiste",
     "Kleiner Anteil ohne Kartoffeln",
     "mittelmittelmittel",
-  ][index],
+  ][index]!,
   add_ons: col.add_ons.map((addOn) => ({ ...addOn, size_name: "klein" })),
 }));
 

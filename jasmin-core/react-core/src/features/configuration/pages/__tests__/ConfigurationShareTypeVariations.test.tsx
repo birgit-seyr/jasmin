@@ -309,7 +309,7 @@ describe("ConfigurationShareTypeVariations where the farm keeps its share types"
     const cell = (await screen.findByText(sizeName || "commissioning.S")).closest("td")!;
 
     const columns = cell.closest("table")!.querySelectorAll("col");
-    const width = parseFloat(columns[cell.cellIndex].style.width);
+    const width = parseFloat(columns[cell.cellIndex]!.style.width);
 
     expect(width > 14).toBe(wider);
   });
@@ -396,7 +396,7 @@ describe("ConfigurationShareTypeVariations where the farm keeps its share types"
       ]);
       renderPage();
       // Name and short name both read "Eggs".
-      const row = (await screen.findAllByText("Eggs"))[0].closest("tr")!;
+      const row = (await screen.findAllByText("Eggs"))[0]!.closest("tr")!;
 
       await userEvent.click(within(row).getByRole("button", { name: "table.edit" }));
       const editing = screen.getByRole("button", { name: "table.save" }).closest("tr")!;
@@ -481,7 +481,7 @@ describe("ConfigurationShareTypeVariations where a host syncs the share types in
     api.updateShareType.mockReset().mockImplementation(async (_id, changes) => changes);
     renderPage();
     // Name and short name both read "Eggs".
-    const row = (await screen.findAllByText("Eggs"))[0].closest("tr")!;
+    const row = (await screen.findAllByText("Eggs"))[0]!.closest("tr")!;
 
     await userEvent.click(within(row).getByRole("button", { name: "table.edit" }));
     const editing = screen.getByRole("button", { name: "table.save" }).closest("tr")!;

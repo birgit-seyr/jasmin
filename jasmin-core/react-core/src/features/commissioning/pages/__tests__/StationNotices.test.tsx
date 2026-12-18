@@ -366,7 +366,7 @@ describe("StationNotices", () => {
         "commissioning.station_contents.file_name_2026_commissioning.KW41_COMMONWEEKDAYTUESDAY_Farm_shop.pdf",
       ]),
     );
-    const [{ template, props }] = printed.documents;
+    const { template, props } = printed.documents[0]!;
     expect(template).toBe("StationContentsPDF");
     expect(props.tenant).toEqual(TENANT_ON_THE_PDF);
     expect(props.pages).toEqual([
@@ -390,12 +390,12 @@ describe("StationNotices", () => {
     await userEvent.click(download(STATION_NOTICE));
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    const [page] = printed.documents[0].props.pages as {
+    const [page] = printed.documents[0]!.props.pages as {
       marksKind: boolean;
       cards: { key: string; loose: boolean }[];
     }[];
-    expect(page.marksKind).toBe(true);
-    expect(page.cards.map((card) => [card.key, card.loose])).toEqual([
+    expect(page!.marksKind).toBe(true);
+    expect(page!.cards.map((card) => [card.key, card.loose])).toEqual([
       ["var-veg-s", false],
       ["var-fruit", true],
     ]);
@@ -414,7 +414,7 @@ describe("StationNotices", () => {
       ]),
     );
     expect(
-      (printed.documents[0].props.pages as { stationName: string }[]).map(
+      (printed.documents[0]!.props.pages as { stationName: string }[]).map(
         (page) => page.stationName,
       ),
     ).toEqual(["Farm shop", "Market"]);
@@ -431,7 +431,7 @@ describe("StationNotices", () => {
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
     expect(
-      (printed.documents[0].props.pages as { key: string }[]).map(
+      (printed.documents[0]!.props.pages as { key: string }[]).map(
         (page) => page.key,
       ),
     ).toEqual([

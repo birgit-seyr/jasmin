@@ -2,7 +2,7 @@
  * RichTextEditorModal: the editor for descriptions, delivery-day
  * instructions, the privacy policy and rich-text settings. It closes once the
  * caller's save is done and stays open with the text when the save fails.
- * Quill is replaced by a plain textarea; the rest is real.
+ * The editor is replaced by a plain textarea; the rest is real.
  */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,7 +24,7 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-vi.mock("react-quill-new", () => ({
+vi.mock("@shared/richText/RichTextEditor", () => ({
   default: ({
     value,
     onChange,
@@ -39,8 +39,6 @@ vi.mock("react-quill-new", () => ({
     />
   ),
 }));
-// The textarea stands in for Quill, so there is no clipboard to register.
-vi.mock("@shared/quill/SanitizingClipboard", () => ({}));
 
 import RichTextEditorModal from "../RichTextEditorModal";
 
@@ -74,7 +72,7 @@ async function replaceText(text: string) {
   await userEvent.type(editor, text);
 }
 
-// Quill's semantic HTML, which the editor saves: every space is an &nbsp;.
+// The semantic HTML the earlier editor saved: every space is an &nbsp;.
 const FOOTER_COLUMN_HTML =
   "<p>Farm&nbsp;Example</p><p>Main&nbsp;Street&nbsp;1</p><p>12345&nbsp;Town</p>";
 const INSTRUCTIONS_HTML =
@@ -84,8 +82,13 @@ const INSTRUCTIONS_HTML =
   "<ul><li>Bring&nbsp;a&nbsp;bag</li><li>Ring&nbsp;the&nbsp;<em>bell</em></li></ul>" +
   '<p><a href="https://example.org/map" rel="noopener noreferrer" target="_blank">Map</a>' +
   '&nbsp;and&nbsp;<span style="color: rgb(230, 0, 0);">hours</span></p>';
-// The HTML of Quill's editing surface: plain spaces, and a list item carries
-// its type and Quill's marker span.
+// The HTML the editor saves: a list item's text in a paragraph of its own,
+// and a nested list inside its parent item.
+const EDITOR_HTML =
+  "<p>Collect at the barn.</p><p><br></p>" +
+  "<ol><li><p>Order</p><ul><li><p>by Monday</p></li></ul></li><li><p>Collect</p></li></ol>";
+// The HTML of the earlier editor's editing surface: plain spaces, and a list
+// item carries its type and a marker span.
 const EDITING_SURFACE_HTML =
   "<p>Collect at the barn.</p><p><br></p>" +
   '<ol><li data-list="bullet"><span class="ql-ui" contenteditable="false"></span>Bring a bag</li>' +
@@ -178,12 +181,13 @@ describe("RichTextEditorModal", () => {
     expect(saveButton()).toBeDisabled();
   });
 
-  // A line ends at a paragraph or a break, so a heading or a list counts
-  // towards the line that follows it.
+  // A line ends at a paragraph, a heading, a list item or a break: every list
+  // item is a line, as the PDFs print it.
   it.each([
     ["a footer column", FOOTER_COLUMN_HTML, 3, 35, 13],
-    ["formatted instructions", INSTRUCTIONS_HTML, 2, 64, 37],
-    ["the editing surface's HTML", EDITING_SURFACE_HTML, 2, 51, 31],
+    ["formatted instructions", INSTRUCTIONS_HTML, 5, 64, 20],
+    ["the editor's lists", EDITOR_HTML, 4, 41, 20],
+    ["the editing surface's HTML", EDITING_SURFACE_HTML, 4, 51, 20],
   ])(
     "counts the lines, characters and longest line of %s",
     (_label, value, lines, characters, longestLine) => {

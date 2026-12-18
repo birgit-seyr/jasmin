@@ -328,8 +328,8 @@ export function useDeliveryDayColumns({
     const withGroupStart = (
       columns: EditableColumnConfig<TableRecord>[],
     ): EditableColumnConfig<TableRecord>[] => {
-      if (columns.length === 0) return columns;
-      const first = columns[0];
+      const [first, ...rest] = columns;
+      if (!first) return columns;
       if (first.children) {
         return [
           {
@@ -337,25 +337,22 @@ export function useDeliveryDayColumns({
             className: "column-group-start",
             children: withGroupStart(first.children),
           },
-          ...columns.slice(1),
+          ...rest,
         ];
       }
-      return [
-        { ...first, className: "column-group-start" },
-        ...columns.slice(1),
-      ];
+      return [{ ...first, className: "column-group-start" }, ...rest];
     };
 
     /** Mark the first leaf column of a group with column-variation-start. */
     const withVariationStart = (
       col: EditableColumnConfig<TableRecord>,
     ): EditableColumnConfig<TableRecord> => {
-      if (col.children?.length) {
-        const children = col.children;
+      const [firstChild, ...otherChildren] = col.children ?? [];
+      if (firstChild) {
         return {
           ...col,
           className: [col.className, "column-variation-start"].filter(Boolean).join(" "),
-          children: [withVariationStart(children[0]), ...children.slice(1)],
+          children: [withVariationStart(firstChild), ...otherChildren],
         };
       }
       return {
@@ -366,7 +363,8 @@ export function useDeliveryDayColumns({
 
     // One cell per size for the whole week, in the first day's whole-day
     // cell (``weekCellKey``); each day keeps its total and stock columns.
-    if (weekMode && shareDeliveryDays.length > 0) {
+    const firstDeliveryDay = shareDeliveryDays[0];
+    if (weekMode && firstDeliveryDay) {
       const weekColumn: EditableColumnConfig<TableRecord> = {
         title: t("commissioning.planning_week_column"),
         dataIndex: "week",
@@ -376,7 +374,7 @@ export function useDeliveryDayColumns({
         children: withGroupStart(
           shareTypeVariations.map((variation, varIndex) => {
             const col = createBasicVariationColumn(
-              shareDeliveryDays[0],
+              firstDeliveryDay,
               variation,
               getShareTypeVariationSizeLabelPure(variation.size, t, variation.size_name),
             );

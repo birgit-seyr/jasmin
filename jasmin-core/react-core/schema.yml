@@ -8586,11 +8586,6 @@ paths:
             value: 52
             summary: Week 52
       - in: query
-        name: include_next_week
-        schema:
-          type: boolean
-        description: Include data from the following week
-      - in: query
         name: is_past
         schema:
           type: boolean

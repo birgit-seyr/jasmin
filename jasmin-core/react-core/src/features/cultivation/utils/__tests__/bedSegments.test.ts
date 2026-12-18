@@ -135,9 +135,9 @@ describe("segmentForCell", () => {
 
 describe("segment geometry in beds", () => {
   it("maps blocks onto the bed rows the grid draws", () => {
-    expect(segmentStartBed(SEGMENTS[0], 5)).toBe(0);
-    expect(segmentBedCount(SEGMENTS[0], 5)).toBe(16);
-    expect(segmentStartBed(SEGMENTS[1], 5)).toBe(16);
-    expect(segmentBedCount(SEGMENTS[1], 5)).toBe(8);
+    expect(segmentStartBed(SEGMENTS[0]!, 5)).toBe(0);
+    expect(segmentBedCount(SEGMENTS[0]!, 5)).toBe(16);
+    expect(segmentStartBed(SEGMENTS[1]!, 5)).toBe(16);
+    expect(segmentBedCount(SEGMENTS[1]!, 5)).toBe(8);
   });
 });

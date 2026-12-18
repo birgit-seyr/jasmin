@@ -207,7 +207,7 @@ function rowOf(text: string): HTMLElement {
 async function download() {
   await userEvent.click(screen.getByRole("button", { name: DOWNLOAD }));
   await waitFor(() => expect(printed.documents).toHaveLength(1));
-  return printed.documents[0].props as {
+  return printed.documents[0]!.props as {
     labels: Record<string, string>[];
     startPosition?: number;
   };

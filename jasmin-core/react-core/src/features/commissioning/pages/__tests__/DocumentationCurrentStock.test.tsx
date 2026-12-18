@@ -177,7 +177,7 @@ function recordCount(compositeId: string, body: SaveBody) {
   const [articleId, unit, size, storageId] = compositeId.split("_");
   const before = farm.rows.find((row) => row.id === compositeId) ?? {
     ...stockRow(farm.articles.find((item) => item.id === articleId)!),
-    id: compositeId, unit, size, storage_id: storageId,
+    id: compositeId, unit: unit!, size: size!, storage_id: storageId!,
   };
   const saved: StockComparison = {
     ...before,
@@ -679,8 +679,8 @@ describe("DocumentationCurrentStock counting an article that is not listed", () 
     await save();
 
     await waitFor(() => expect(bodyRows()).toHaveLength(4));
-    expect(within(bodyRows()[0]).getByText("Radishes")).toBeInTheDocument();
-    expect(within(bodyRows()[0]).getByText("6")).toBeInTheDocument();
+    expect(within(bodyRows()[0]!).getByText("Radishes")).toBeInTheDocument();
+    expect(within(bodyRows()[0]!).getByText("6")).toBeInTheDocument();
     const [id, body] = lastSave();
     expect(id).toBe("art-radishes_BUNCH_M_st-cellar_2026_41_1");
     expect(Number(body.amount)).toBe(6);
@@ -793,7 +793,7 @@ describe("DocumentationCurrentStock bulk actions", () => {
     await userEvent.click(screen.getByRole("button", { name: FINALIZE }));
 
     await waitFor(() => expect(api.finalize).toHaveBeenCalledTimes(1));
-    expect([...(api.finalize.mock.calls[0][0] as { ids: string[] }).ids].sort()).toEqual(
+    expect([...(api.finalize.mock.calls[0]![0] as { ids: string[] }).ids].sort()).toEqual(
       [CARROTS_ROW.id, LETTUCE_ROW.id].sort(),
     );
     await waitFor(() =>

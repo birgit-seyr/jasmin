@@ -86,7 +86,8 @@ const SharesDeliveryDaySelector = ({
   // none is picked, and clearing it here would undo that in a loop.
   useEffect(() => {
     if (pending) return;
-    if (!enrichedDays.length) {
+    const [firstDay] = enrichedDays;
+    if (!firstDay) {
       if (isWeekScoped && selectedSharesDeliveryDay !== null) {
         setSelectedSharesDeliveryDay(null);
       }
@@ -98,7 +99,7 @@ const SharesDeliveryDaySelector = ({
         : enrichedDays.some((day) => day.value === selectedSharesDeliveryDay);
     if (!keepPick) {
       setSelectedSharesDeliveryDay(
-        include_null_option ? null : enrichedDays[0].value,
+        include_null_option ? null : firstDay.value,
       );
     }
   }, [
@@ -141,8 +142,8 @@ const SharesDeliveryDaySelector = ({
   const canGoNext = currentIndex < sortedDays.length - 1;
 
   const prevDay = useCallback(() => {
-    if (canGoPrev) {
-      const prev = sortedDays[currentIndex - 1];
+    const prev = sortedDays[currentIndex - 1];
+    if (canGoPrev && prev) {
       setSelectedSharesDeliveryDay(prev.id!);
       if (onSharesDeliveryDayChange) onSharesDeliveryDayChange(prev.id!, prev);
     }
@@ -155,8 +156,8 @@ const SharesDeliveryDaySelector = ({
   ]);
 
   const nextDay = useCallback(() => {
-    if (canGoNext) {
-      const next = sortedDays[currentIndex + 1];
+    const next = sortedDays[currentIndex + 1];
+    if (canGoNext && next) {
       setSelectedSharesDeliveryDay(next.id!);
       if (onSharesDeliveryDayChange) onSharesDeliveryDayChange(next.id!, next);
     }

@@ -40,10 +40,11 @@ export function useDeliveryStationOfDay(
     deliveryStations.some((station) => station.value === selectedDeliveryStation);
 
   if (deliveryDayId !== null && !loading && !isStationOfDay) {
+    const firstStation = deliveryStations[0];
     if (selectedDeliveryStation !== null) {
       setSelectedDeliveryStation(null);
-    } else if (selectFirst && deliveryStations.length > 0) {
-      setSelectedDeliveryStation(deliveryStations[0].value);
+    } else if (selectFirst && firstStation) {
+      setSelectedDeliveryStation(firstStation.value);
     }
   }
 

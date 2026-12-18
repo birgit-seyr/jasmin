@@ -123,7 +123,7 @@ describe("OrderDaySelectors", () => {
       oddDefaults: { ...NO_DEFAULTS, default_harvesting_day: 0 },
     });
 
-    const differing = screen.getByText(`${DAYS[0].label}:`);
+    const differing = screen.getByText(`${DAYS[0]!.label}:`);
     expect(differing).toHaveClass("order-day-label-differs");
   });
 

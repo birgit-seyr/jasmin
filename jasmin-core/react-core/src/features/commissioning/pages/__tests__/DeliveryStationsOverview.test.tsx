@@ -492,8 +492,8 @@ describe("DeliveryStationsOverview tours", () => {
     await userEvent.click(downloadButton());
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    const [firstTour] = printed.documents[0].props.tours as TourOverview[];
-    expect(firstTour.columns).toEqual([MEDIUM_WITH_HONEY, SMALL, HONEY_ONLY, MEDIUM]);
+    const [firstTour] = printed.documents[0]!.props.tours as TourOverview[];
+    expect(firstTour!.columns).toEqual([MEDIUM_WITH_HONEY, SMALL, HONEY_ONLY, MEDIUM]);
   });
 
   it("leaves out a size packed loose as it says, also where the farm's other sizes are boxed", async () => {
@@ -558,7 +558,7 @@ describe("DeliveryStationsOverview tours", () => {
     await userEvent.click(downloadButton());
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
-    expect(printed.documents[0].props.tours).toEqual([
+    expect(printed.documents[0]!.props.tours).toEqual([
       { tour_number: 1, columns: [SMALL, MEDIUM], stations: [SCHOOL, LIBRARY] },
     ]);
   });
@@ -658,7 +658,7 @@ describe("DeliveryStationsOverview for a farm that uploads its weekly share amou
       shareColumn("veg", "Vegetables", "M", "Family box"),
       shareColumn("honey", "Honey", "ONE_SIZE", "Jar"),
     ];
-    const shop = stop("farm-shop", 1, "Farm shop", null, { [variations[0].key]: 3 });
+    const shop = stop("farm-shop", 1, "Farm shop", null, { [variations[0]!.key]: 3 });
     farm.overviews[scope(TUESDAY)] = overview(TUESDAY, [tour(1, [], [shop])], { variations });
     renderPage();
     await screen.findByText("Farm shop");
@@ -681,7 +681,7 @@ describe("DeliveryStationsOverview for a farm that uploads its weekly share amou
 
   it("drops a tour that delivers only shares packed in bulk", async () => {
     farm.overviews[scope(TUESDAY)] = overview(TUESDAY, [
-      UPLOADED_TUESDAY_TOURS[0],
+      UPLOADED_TUESDAY_TOURS[0]!,
       tour(2, [], [stop("bakery", 1, "Bakery", null, shares(0, 0, 6, 0))]),
     ]);
     renderPage();
@@ -745,7 +745,7 @@ describe("DeliveryStationsOverview choosing the day", () => {
         "commissioning.deliveries_overview_2026_commissioning.KW41_COMMONWEEKDAYFRIDAY.pdf",
       ]),
     );
-    expect(printed.documents[0].props).toMatchObject({
+    expect(printed.documents[0]!.props).toMatchObject({
       week: 41,
       dayName: "COMMON.WEEKDAY_FRIDAY",
     });
@@ -941,7 +941,7 @@ describe("DeliveryStationsOverview download", () => {
       ]),
     );
     expect(printed.documents).toHaveLength(1);
-    const [{ template, props }] = printed.documents;
+    const { template, props } = printed.documents[0]!;
     expect(template).toBe("DeliveryStationsOverviewPDF");
     // The sheet's head: the farm, and the week, day and year.
     expect(props).toMatchObject({

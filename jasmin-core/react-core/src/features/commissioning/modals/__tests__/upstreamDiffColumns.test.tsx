@@ -57,7 +57,7 @@ describe("withUpstreamDiffs", () => {
       { dataIndex: "unit", title: "Unit", key: "unit" },
       { dataIndex: "size", title: "Size", key: "size" },
     ]);
-    expect(columns[0].width).toBe("6em");
+    expect(columns[0]!.width).toBe("6em");
   });
 
   it("renders an unchanged cell through the column's own renderer, without an original", () => {

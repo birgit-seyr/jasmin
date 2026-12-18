@@ -57,7 +57,7 @@ describe("ErrorBoundary", () => {
       screen.getByRole("button", { name: "Seite neu laden" }),
     ).toBeInTheDocument();
     expect(sentry.captureReactException).toHaveBeenCalledTimes(1);
-    const [reported, info] = sentry.captureReactException.mock.calls[0];
+    const [reported, info] = sentry.captureReactException.mock.calls[0]!;
     expect(reported).toBe(error);
     expect(info.componentStack).toContain("Crash");
   });

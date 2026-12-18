@@ -62,7 +62,7 @@ const savingApi = () => ({
 
 async function renameCarrotsTo(name: string) {
   await userEvent.click(
-    (await screen.findAllByRole("button", { name: "table.edit" }))[0],
+    (await screen.findAllByRole("button", { name: "table.edit" }))[0]!,
   );
   const input = await screen.findByDisplayValue("Carrots");
   await userEvent.clear(input);
@@ -142,7 +142,7 @@ describe("EditableTable rows after a save", () => {
     );
 
     await userEvent.click(
-      (await screen.findAllByRole("button", { name: "table.edit" }))[0],
+      (await screen.findAllByRole("button", { name: "table.edit" }))[0]!,
     );
 
     expect(await screen.findByDisplayValue("Parsnips")).toBeInTheDocument();
@@ -192,7 +192,7 @@ describe("EditableTable rows after a save", () => {
     expect(screen.getByText("Parsnips")).toBeInTheDocument();
     expect(screen.queryByText("Carrots")).not.toBeInTheDocument();
     await userEvent.click(
-      (await screen.findAllByRole("button", { name: "table.edit" }))[0],
+      (await screen.findAllByRole("button", { name: "table.edit" }))[0]!,
     );
     expect(await screen.findByDisplayValue("Parsnips")).toBeInTheDocument();
   });
@@ -281,7 +281,7 @@ describe("EditableTable rows", () => {
     );
 
     await userEvent.click(
-      (await screen.findAllByRole("button", { name: "table.delete" }))[0],
+      (await screen.findAllByRole("button", { name: "table.delete" }))[0]!,
     );
     await userEvent.click(await screen.findByRole("button", { name: "table.yes" }));
 
@@ -313,7 +313,7 @@ describe("EditableTable rows", () => {
         />,
       );
       await userEvent.click(
-        (await screen.findAllByRole("button", { name: "table.edit" }))[0],
+        (await screen.findAllByRole("button", { name: "table.edit" }))[0]!,
       );
       const input = await screen.findByDisplayValue("Carrots");
       await userEvent.clear(input);
@@ -360,7 +360,7 @@ describe("EditableTable rows", () => {
     );
     const { rerender } = render(table(ROWS));
     await userEvent.click(
-      (await screen.findAllByRole("button", { name: "table.edit" }))[0],
+      (await screen.findAllByRole("button", { name: "table.edit" }))[0]!,
     );
 
     rerender(table([{ ...CARROTS, name: "Washed carrots" }, LEEKS]));
@@ -368,7 +368,7 @@ describe("EditableTable rows", () => {
     await userEvent.click(screen.getByRole("button", { name: "table.save" }));
 
     await vi.waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    expect(api.update.mock.calls[0][1]).toMatchObject({ opened_name: "Carrots" });
+    expect(api.update.mock.calls[0]![1]).toMatchObject({ opened_name: "Carrots" });
   });
 
   it("counts a value a row hidden from the table holds as taken", async () => {
@@ -422,7 +422,7 @@ describe("EditableTable rows", () => {
     );
 
     await userEvent.click(
-      (await screen.findAllByRole("button", { name: "table.edit" }))[0],
+      (await screen.findAllByRole("button", { name: "table.edit" }))[0]!,
     );
 
     expect(

@@ -136,7 +136,7 @@ function refuseIfInvalid(errors: Record<string, string[]>) {
   const fields = Object.keys(errors);
   if (fields.length === 0) return;
   throw httpError(400, {
-    code: "validation_error", message: errors[fields[0]][0], details: errors,
+    code: "validation_error", message: errors[fields[0]!]![0], details: errors,
     ...(fields.length === 1 ? { field: fields[0] } : {}),
   });
 }
@@ -295,7 +295,7 @@ describe("ListPlots loading and layout", () => {
 
     expect(await screen.findByText("North field")).toBeInTheDocument();
     expect(api.listPlots).toHaveBeenCalledTimes(1);
-    expect(api.listPlots.mock.calls[0][0]).toBeUndefined();
+    expect(api.listPlots.mock.calls[0]![0]).toBeUndefined();
   });
 
   it("shows a spinner over the table while the plots load", async () => {
@@ -379,7 +379,7 @@ describe("ListPlots new plot", () => {
     await saveRow(user);
 
     await createdOnce();
-    expect(api.createPlot.mock.calls[0][0]).toEqual(expect.objectContaining({ is_active: true, name: "South field" }));
+    expect(api.createPlot.mock.calls[0]![0]).toEqual(expect.objectContaining({ is_active: true, name: "South field" }));
     expect(stored("plot-new-1")).toEqual(plot({ id: "plot-new-1", name: "South field" }));
     await waitFor(() => expect(activeFlag(rowOf("South field"))).toBeChecked());
     expect(api.listPlots).toHaveBeenCalledTimes(1);
@@ -394,7 +394,7 @@ describe("ListPlots new plot", () => {
     await saveRow(user);
 
     await createdOnce();
-    expect(api.createPlot.mock.calls[0][0]).toEqual(expect.objectContaining({ is_active: false, name: "Fallow strip" }));
+    expect(api.createPlot.mock.calls[0]![0]).toEqual(expect.objectContaining({ is_active: false, name: "Fallow strip" }));
     expect(stored("plot-new-1")?.is_active).toBe(false);
   });
 
@@ -443,7 +443,7 @@ describe("ListPlots new plot", () => {
     await saveRow(user);
 
     await waitFor(() => expect(api.createPlot).toHaveBeenCalledTimes(2));
-    expect(api.createPlot.mock.calls[1][0]).toEqual(expect.objectContaining({ name: "Old orchard" }));
+    expect(api.createPlot.mock.calls[1]![0]).toEqual(expect.objectContaining({ name: "Old orchard" }));
     await waitFor(() => expect(screen.queryByText(DUPLICATE_NAME)).not.toBeInTheDocument());
   });
 
@@ -470,8 +470,8 @@ describe("ListPlots editing and deleting", () => {
     await saveRow(user);
 
     await updatedOnce();
-    expect(api.updatePlot.mock.calls[0][0]).toBe("plot-greenhouse");
-    expect(api.updatePlot.mock.calls[0][1]).toEqual(
+    expect(api.updatePlot.mock.calls[0]![0]).toBe("plot-greenhouse");
+    expect(api.updatePlot.mock.calls[0]![1]).toEqual(
       expect.objectContaining({ is_active: true, name: "Greenhouse A" }),
     );
     expect(stored("plot-greenhouse")).toEqual({ ...GREENHOUSE, name: "Greenhouse A" });

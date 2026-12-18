@@ -90,7 +90,7 @@ export function useSubscriptionVariationStats(
       map.set(v.id, {
         id: v.id,
         label,
-        color: palette[i % palette.length],
+        color: palette[i % palette.length]!,
       });
     });
     return map;

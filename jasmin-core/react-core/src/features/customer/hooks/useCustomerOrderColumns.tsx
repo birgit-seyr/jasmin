@@ -103,13 +103,11 @@ export function useCustomerOrderColumns({
         key: "price",
         align: "right" as const,
         render: (_: unknown, record) => {
-          const tierLines = finalTiers
-            .slice(1, TIER_PRICE_KEYS.length)
-            .map((tier, index) => ({
-              tier,
-              price: pricePerUnit(record[TIER_PRICE_KEYS[index + 1]], record.unit),
-            }))
-            .filter((line) => line.price);
+          const tierLines = TIER_PRICE_KEYS.slice(1).flatMap((priceKey, index) => {
+            const tier = finalTiers[index + 1];
+            const price = pricePerUnit(record[priceKey], record.unit);
+            return tier !== undefined && price ? [{ tier, price }] : [];
+          });
           return (
             <>
               <div>{pricePerUnit(record.price_1, record.unit) ?? "-"}</div>

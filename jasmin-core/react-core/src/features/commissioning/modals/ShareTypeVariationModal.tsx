@@ -854,8 +854,7 @@ export default function ShareTypeVariationModal({
       {targetWeights.modal}
       <RichTextEditorModal
         // Fresh key per opened record so the editor remounts and
-        // useState(value) picks up the description — without it, ReactQuill
-        // mounts empty and only fills on the second open.
+        // useState(value) picks up that record's description.
         key={selectedDescriptionRecord?.id ?? "desc"}
         visible={descriptionModalVisible}
         zIndex={1100}

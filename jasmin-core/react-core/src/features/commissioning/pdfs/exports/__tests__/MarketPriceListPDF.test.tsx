@@ -107,7 +107,7 @@ describe("MarketPriceListPDF", () => {
     renderList();
     const labels = screen.getAllByText("commissioning.plu_number");
     expect(labels).toHaveLength(1);
-    expect(labels[0].closest("[data-fixed='true']")?.textContent).toBe(
+    expect(labels[0]!.closest("[data-fixed='true']")?.textContent).toBe(
       "commissioning.plu_numbercommissioning.market_labelcommissioning.gross_price",
     );
   });
@@ -131,8 +131,8 @@ describe("MarketPriceListPDF", () => {
     renderList({
       groups: [
         {
-          ...GROUPS[0],
-          rows: GROUPS[0].rows.map((row) => ({ ...row, is_changed: false })),
+          ...GROUPS[0]!,
+          rows: GROUPS[0]!.rows.map((row) => ({ ...row, is_changed: false })),
         },
       ],
     });

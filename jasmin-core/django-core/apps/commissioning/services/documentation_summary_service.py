@@ -487,7 +487,6 @@ class DocumentationSummaryService:
         day_number: int | None = None,
         is_past: bool = False,
         single_id: str | None = None,
-        include_next_week: bool = False,
         seller: str | None = None,
         is_preparation_lists: bool = False,
     ) -> list[dict[str, Any]]:
@@ -501,7 +500,6 @@ class DocumentationSummaryService:
             day_number: Specific delivery day_number (optional)
             is_past: Whether to include past data
             single_id: Filter to single entry ID
-            include_next_week: Include next week's data
             seller: Keep this seller's rows (purchase only); a row's plan is
                 decided across all suppliers of its slot first
             is_preparation_lists: Filter by short-term storage

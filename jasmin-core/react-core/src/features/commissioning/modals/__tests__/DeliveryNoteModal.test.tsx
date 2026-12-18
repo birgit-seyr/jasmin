@@ -773,7 +773,7 @@ describe("DeliveryNoteModal crate lines", () => {
     await waitFor(() => expect(shownUnder(AMOUNT)).toEqual(["4", "2"]));
     expect(shownUnder(CRATE_TYPE)).toEqual(["Small", "Small"]);
 
-    const amount = await openAt(user, crateRows()[1], AMOUNT);
+    const amount = await openAt(user, crateRows()[1]!, AMOUNT);
 
     expect(screen.getAllByRole("button", { name: "table.save" })).toHaveLength(1);
     expect(editingRow()).toBe(crateRows()[1]);
@@ -847,7 +847,7 @@ describe("DeliveryNoteModal crate lines", () => {
     );
     await waitFor(() => expect(shownUnder(AMOUNT)).toEqual(["4"]));
 
-    const note = await openAt(user, crateRows()[0], NOTE);
+    const note = await openAt(user, crateRows()[0]!, NOTE);
     await user.type(note, "Two came back broken");
     await saveLine(user);
     await waitFor(() =>

@@ -3,12 +3,13 @@ import type { Style } from "@react-pdf/types";
 import { Fragment, type ReactNode } from "react";
 
 /**
- * Render Quill-saved HTML inside a react-pdf document while preserving
- * its blocks (paragraphs, headings, list items) and inline formatting.
+ * Render the rich-text editor's saved HTML inside a react-pdf document while
+ * preserving its blocks (paragraphs, headings, list items) and inline
+ * formatting.
  *
  * Parsing uses a regex tokenizer rather than ``DOMParser`` because the
  * PDF fixture tests run with ``@vitest-environment node`` where
- * ``DOMParser`` doesn't exist. Quill emits a small, well-formed subset
+ * ``DOMParser`` doesn't exist. The editor emits a small, well-formed subset
  * of HTML, so a hand-rolled tokenizer is enough and avoids a polyfill.
  *
  * Tags handled:
@@ -22,17 +23,21 @@ import { Fragment, type ReactNode } from "react";
  *   - ``<s>``/``<strike>``/``<del>`` → line-through
  *   - ``<a>``      → underline (we don't generate real PDF links here,
  *     just visually mark them so a copy-out has the address)
+ *   - ``<span style="color: …; background-color: …">`` → text and
+ *     background colour, the only styles the backend's allowlist keeps
  *
- * Lists come in two shapes. The editor saves Quill's semantic HTML —
- * ``<ol>`` for numbered and ``<ul>`` for bulleted items, a deeper level
- * as a list nested inside its parent ``<li>``. Quill's raw editor HTML
+ * Lists come in two shapes. The editor saves semantic HTML — ``<ol>`` for
+ * numbered and ``<ul>`` for bulleted items, a deeper level as a list nested
+ * inside its parent ``<li>``, the item's text in a ``<p>`` of its own (texts
+ * saved with the earlier editor have it bare). That editor's raw HTML
  * instead puts every item in one ``<ol>``, marks the kind on the item
  * (``<li data-list="bullet">``) and the depth as a ``ql-indent-N`` class.
  * Both are read here: ``data-list`` overrides the list tag, and the
- * indent class adds to the nesting depth.
+ * indent class adds to the nesting depth. A second paragraph in an item
+ * prints indented with the item, without a marker.
  *
  * Unknown tags fall through transparently — their children render with
- * the inherited style. Colour isn't handled.
+ * the inherited style.
  */
 
 type TextDecoration = "underline" | "line-through" | "underline line-through";
@@ -41,6 +46,8 @@ interface InlineStyle {
   fontWeight?: "bold";
   fontStyle?: "italic";
   textDecoration?: TextDecoration;
+  color?: string;
+  backgroundColor?: string;
 }
 
 interface Run {
@@ -132,8 +139,9 @@ function tokenize(html: string): Token[] {
     if (match.index > cursor) {
       tokens.push({ type: "text", value: html.slice(cursor, match.index) });
     }
-    const raw = match[0];
-    const tag = match[1].toLowerCase();
+    const [raw, tagName] = match;
+    // TAG_RE's first group is not optional, so a match always fills it.
+    const tag = tagName!.toLowerCase();
     const selfClosing = !!match[2] || VOID_TAGS.has(tag);
     if (selfClosing) {
       tokens.push({ type: "void", tag });
@@ -158,9 +166,24 @@ function addDecoration(
   return "underline line-through";
 }
 
-function applyTagStyle(tag: string, base: InlineStyle): InlineStyle {
+// A colour react-pdf can paint: hex, ``rgb()`` / ``rgba()`` or a name.
+const COLOR_VALUE = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i;
+
+function styleColor(raw: string, property: string): string | undefined {
+  const value = new RegExp(`(?:^|[\\s;"'])${property}\\s*:\\s*([^;"']+)`, "i")
+    .exec(raw)?.[1]
+    ?.trim();
+  return value && COLOR_VALUE.test(value) ? value : undefined;
+}
+
+function applyTagStyle(tag: string, raw: string, base: InlineStyle): InlineStyle {
   const next: InlineStyle = { ...base };
-  if (tag === "strong" || tag === "b") next.fontWeight = "bold";
+  if (tag === "span") {
+    const color = styleColor(raw, "color");
+    const backgroundColor = styleColor(raw, "background-color");
+    if (color) next.color = color;
+    if (backgroundColor) next.backgroundColor = backgroundColor;
+  } else if (tag === "strong" || tag === "b") next.fontWeight = "bold";
   else if (tag === "em" || tag === "i") next.fontStyle = "italic";
   else if (tag === "u" || tag === "a") {
     next.textDecoration = addDecoration(base.textDecoration, "underline");
@@ -196,9 +219,11 @@ class HtmlBlockParser {
   // Item counter per nesting depth; deeper counters restart whenever a
   // shallower item appears.
   private counters: number[] = [];
+  // The depth of each open list item.
+  private readonly items: number[] = [];
 
   private topStyle(): InlineStyle {
-    return this.styleStack[this.styleStack.length - 1];
+    return this.styleStack.at(-1) ?? {};
   }
 
   private flush(nextKind: BlockKind = { type: "paragraph" }) {
@@ -231,7 +256,7 @@ class HtmlBlockParser {
     } else if (tag === "li") {
       this.openListItem(raw);
     } else {
-      this.styleStack.push(applyTagStyle(tag, this.topStyle()));
+      this.styleStack.push(applyTagStyle(tag, raw, this.topStyle()));
     }
   }
 
@@ -244,11 +269,22 @@ class HtmlBlockParser {
       this.counters[depth] = (this.counters[depth] ?? 0) + 1;
       marker = `${this.counters[depth]}.`;
     }
+    this.items.push(depth);
     this.flush({ type: "listItem", marker, depth });
   }
 
   close(tag: string) {
-    if (tag === "p" || tag === "li" || HEADING_LEVELS[tag]) {
+    if (tag === "p") {
+      const itemDepth = this.items.at(-1);
+      this.flush(
+        itemDepth === undefined
+          ? undefined
+          : { type: "listItem", marker: "", depth: itemDepth },
+      );
+    } else if (tag === "li") {
+      this.items.pop();
+      this.flush();
+    } else if (HEADING_LEVELS[tag]) {
       this.flush();
     } else if (tag === "ol" || tag === "ul") {
       this.flush();
@@ -256,7 +292,7 @@ class HtmlBlockParser {
       if (this.lists.length === 0) this.counters = [];
     } else if (this.styleStack.length > 1) {
       // Pop the matching style frame. We don't validate that the
-      // closing tag matches the open — Quill output is well-formed, so a
+      // closing tag matches the open — the editor's output is well-formed, so a
       // mismatched ``</strong>`` against an open ``<em>`` would already
       // be broken at the source.
       this.styleStack.pop();
@@ -283,7 +319,11 @@ function parseHtml(html: string): Block[] {
 
 function styleIsEmpty(style: InlineStyle): boolean {
   return (
-    !style.fontWeight && !style.fontStyle && !style.textDecoration
+    !style.fontWeight &&
+    !style.fontStyle &&
+    !style.textDecoration &&
+    !style.color &&
+    !style.backgroundColor
   );
 }
 
@@ -358,7 +398,7 @@ function BlockView({ block, style }: { block: Block; style?: Style }) {
 }
 
 export interface PDFRichTextProps {
-  /** Quill-saved HTML. ``null``/``undefined``/``""`` renders nothing. */
+  /** The editor's saved HTML. ``null``/``undefined``/``""`` renders nothing. */
   html?: string | null;
   /** Optional baseline style applied to every paragraph wrapper. */
   style?: Style;

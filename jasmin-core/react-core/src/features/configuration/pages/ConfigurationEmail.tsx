@@ -271,9 +271,11 @@ export default function ConfigurationEmail() {
   // Declarative config for the simple sections (mirrors ConfigurationMembers.tsx).
   // Status and SMTP Credentials remain bespoke below — they need
   // encrypted write-only fields and custom switch labels.
-  const settingsConfig = useMemo<SettingsCategory[]>(
-    () => [
-      {
+  const settingsConfig = useMemo<
+    Record<"sender" | "rateLimit" | "invoice", SettingsCategory>
+  >(
+    () => ({
+      sender: {
         category: "sender",
         title: t("email_config.sender_title"),
         settings: [
@@ -299,7 +301,7 @@ export default function ConfigurationEmail() {
           },
         ],
       },
-      {
+      rateLimit: {
         category: "rate_limit",
         title: t("email_config.rate_limit_title"),
         settings: [
@@ -313,7 +315,7 @@ export default function ConfigurationEmail() {
           },
         ],
       },
-      {
+      invoice: {
         category: "invoice",
         title: t("email_config.invoice_settings_title"),
         settings: [
@@ -326,7 +328,7 @@ export default function ConfigurationEmail() {
           },
         ],
       },
-    ],
+    }),
     [t, tenant?.name],
   );
 
@@ -425,7 +427,7 @@ export default function ConfigurationEmail() {
         </Card>
 
         {/* Sender Identity (declarative) */}
-        {renderDeclarativeCategory(settingsConfig[0])}
+        {renderDeclarativeCategory(settingsConfig.sender)}
 
         {/* SMTP Credentials */}
         <Card
@@ -503,10 +505,10 @@ export default function ConfigurationEmail() {
         </Card>
 
         {/* Rate Limiting (declarative) */}
-        {countsEmails && renderDeclarativeCategory(settingsConfig[1])}
+        {countsEmails && renderDeclarativeCategory(settingsConfig.rateLimit)}
 
         {/* Invoice Settings (declarative) */}
-        {renderDeclarativeCategory(settingsConfig[2])}
+        {renderDeclarativeCategory(settingsConfig.invoice)}
       </Space>
 
       {/* Test Email Modal */}

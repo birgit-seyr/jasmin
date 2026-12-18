@@ -59,7 +59,7 @@ const storeInvoice = () => generateAndUploadInvoicePDF("inv-12", FARM, noSetting
 const storeDeliveryNote = () => generateAndUploadDeliveryNotePDF("dn-31", FARM, noSetting, null);
 
 const uploadedFileName = (field: string) =>
-  ((upload.mock.calls[0][1] as FormData).get(field) as File).name;
+  ((upload.mock.calls[0]![1] as FormData).get(field) as File).name;
 
 beforeEach(() => {
   rendered.length = 0;
@@ -72,7 +72,7 @@ describe("stored reseller documents", () => {
     await storeInvoice();
 
     expect(loadTenantLanguageT).toHaveBeenCalledWith(FARM);
-    const t = rendered[0].t as (key: string) => string;
+    const t = rendered[0]!.t as (key: string) => string;
     expect(t("commissioning.amount")).toBe("farm:commissioning.amount");
     expect(uploadedFileName("file")).toBe("farm:commissioning.invoice-RE-12.pdf");
     expect(uploadedFileName("xml_file")).toBe("farm:commissioning.invoice-RE-12.xml");
@@ -82,7 +82,7 @@ describe("stored reseller documents", () => {
     await storeDeliveryNote();
 
     expect(loadTenantLanguageT).toHaveBeenCalledWith(FARM);
-    const t = rendered[0].t as (key: string) => string;
+    const t = rendered[0]!.t as (key: string) => string;
     expect(t("commissioning.amount")).toBe("farm:commissioning.amount");
     expect(uploadedFileName("file")).toBe("farm:commissioning.delivery_note-LS-31.pdf");
   });

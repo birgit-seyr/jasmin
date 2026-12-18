@@ -644,7 +644,7 @@ describe("LoggingStorage storage ledger", () => {
     // The ledger has a page-size select above and below it.
     const ledgerWrapper = ledgerTable().closest(".ant-table-wrapper") as HTMLElement;
     await chooseOption(
-      within(ledgerWrapper).getAllByRole("combobox", { name: "Page Size" })[0],
+      within(ledgerWrapper).getAllByRole("combobox", { name: "Page Size" })[0]!,
       "20 table.items_per_page",
     );
 

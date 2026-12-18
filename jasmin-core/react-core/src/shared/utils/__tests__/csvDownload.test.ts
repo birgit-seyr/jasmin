@@ -22,7 +22,7 @@ const CSV = "Nr;Name\n1;Karotten\n";
 
 async function savedBytes(): Promise<number[]> {
   expect(downloads.files).toHaveLength(1);
-  return [...new Uint8Array(await downloads.files[0].blob.arrayBuffer())];
+  return [...new Uint8Array(await downloads.files[0]!.blob.arrayBuffer())];
 }
 
 const utf8 = (text: string) => [...new TextEncoder().encode(text)];
@@ -36,8 +36,8 @@ describe("downloadCsvBlob", () => {
     await downloadCsvBlob(CSV, "members");
 
     expect(await savedBytes()).toEqual([...BOM, ...utf8(CSV)]);
-    expect(downloads.files[0].name).toBe("members.csv");
-    expect(downloads.files[0].blob.type).toBe("text/csv;charset=utf-8;");
+    expect(downloads.files[0]?.name).toBe("members.csv");
+    expect(downloads.files[0]?.blob.type).toBe("text/csv;charset=utf-8;");
   });
 
   it("saves a string at once, before the returned promise settles", () => {
@@ -62,7 +62,7 @@ describe("downloadCsvBlob", () => {
     await downloadCsvBlob(new Blob([`﻿${CSV}`], { type: "text/csv" }), "members");
 
     expect(await savedBytes()).toEqual([...BOM, ...utf8(CSV)]);
-    expect(downloads.files[0].blob.type).toBe("text/csv;charset=utf-8;");
+    expect(downloads.files[0]?.blob.type).toBe("text/csv;charset=utf-8;");
   });
 
   it("prepends a BOM to a blob shorter than one", async () => {

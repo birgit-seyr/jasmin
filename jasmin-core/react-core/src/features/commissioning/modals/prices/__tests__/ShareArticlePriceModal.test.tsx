@@ -409,7 +409,7 @@ describe("ShareArticlePriceModal saving", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    expect(api.create.mock.calls[0][0]).toEqual(
+    expect(api.create.mock.calls[0]![0]).toEqual(
       expect.objectContaining({ tax_rate: "10.00", net_price_for_boxes_kg: "2.60" }),
     );
   });
@@ -430,7 +430,7 @@ describe("ShareArticlePriceModal saving", () => {
     await save();
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    const payload = api.create.mock.calls[0][0];
+    const payload = api.create.mock.calls[0]![0];
     expect(payload).toEqual(
       expect.objectContaining({
         share_article: "art-carrot",
@@ -503,7 +503,7 @@ describe("ShareArticlePriceModal saving", () => {
     await save();
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    expect(api.update.mock.calls[0][1]).toEqual(
+    expect(api.update.mock.calls[0]![1]).toEqual(
       expect.objectContaining({
         net_price_for_boxes_kg: "2.45",
         net_price_for_orders_kg_1: "2.10",
@@ -525,7 +525,7 @@ describe("ShareArticlePriceModal saving", () => {
     await save();
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    expect(api.update.mock.calls[0][1].net_price_for_orders_kg_3).toBe("");
+    expect(api.update.mock.calls[0]![1].net_price_for_orders_kg_3).toBe("");
     await waitFor(() =>
       expect(amountsIn(rowOf("2,40 €"))).toEqual(["2,40 €", "2,10 €", "1,95 €"]),
     );

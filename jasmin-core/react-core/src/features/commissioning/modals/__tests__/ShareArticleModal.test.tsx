@@ -693,7 +693,7 @@ describe("ShareArticleModal refusals", () => {
     await user.click(saveButton());
 
     await waitFor(() => expect(api.createArticle).toHaveBeenCalledTimes(2));
-    expect(api.createArticle.mock.calls[1][0]).toEqual(api.createArticle.mock.calls[0][0]);
+    expect(api.createArticle.mock.calls[1]![0]).toEqual(api.createArticle.mock.calls[0]![0]);
     await dialogClosed();
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });

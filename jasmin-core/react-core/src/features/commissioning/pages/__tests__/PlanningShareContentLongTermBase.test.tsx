@@ -249,7 +249,7 @@ async function targetTotalRow(name: string) {
 }
 
 const lastPayload = (spy: typeof api.create) =>
-  spy.mock.calls[spy.mock.calls.length - 1].at(-1) as Record<string, unknown>;
+  spy.mock.calls[spy.mock.calls.length - 1]!.at(-1) as Record<string, unknown>;
 
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });

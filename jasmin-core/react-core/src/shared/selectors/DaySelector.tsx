@@ -64,8 +64,9 @@ export default function DaySelector<TDay extends number = number>({
     const validDays = days.filter((day): day is TDay => day !== null);
     const currentIndex = validDays.indexOf(selectedDay!);
 
-    if (currentIndex < validDays.length - 1) {
-      setSelectedDay(validDays[currentIndex + 1]);
+    const next = validDays[currentIndex + 1];
+    if (next !== undefined) {
+      setSelectedDay(next);
     }
   }, [selectedDay, days, setSelectedDay]);
 
@@ -75,8 +76,9 @@ export default function DaySelector<TDay extends number = number>({
     const validDays = days.filter((day): day is TDay => day !== null);
     const currentIndex = validDays.indexOf(selectedDay!);
 
-    if (currentIndex > 0) {
-      setSelectedDay(validDays[currentIndex - 1]);
+    const previous = currentIndex > 0 ? validDays[currentIndex - 1] : undefined;
+    if (previous !== undefined) {
+      setSelectedDay(previous);
     }
   }, [selectedDay, days, setSelectedDay]);
 

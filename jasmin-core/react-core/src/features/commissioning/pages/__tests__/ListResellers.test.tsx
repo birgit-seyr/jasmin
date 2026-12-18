@@ -593,7 +593,7 @@ describe("ListResellers new reseller", () => {
       }),
     );
     // A Skonto is the reseller's own; a stored tenant value isn't pre-filled.
-    expect(api.createReseller.mock.calls[0][0].early_payment_discount_percent ?? null).toBeNull();
+    expect(api.createReseller.mock.calls[0]![0].early_payment_discount_percent ?? null).toBeNull();
     await screen.findByText("Gasthaus Linde");
     expect(within(rowOf("Gasthaus Linde")).getByText("Standard")).toBeInTheDocument();
     expect(statusButton("Gasthaus Linde")).toHaveAccessibleName("button_library.user_not_invited");

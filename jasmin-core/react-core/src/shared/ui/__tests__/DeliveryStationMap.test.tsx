@@ -44,7 +44,7 @@ describe("DeliveryStationMap", () => {
     const dots = stationDots(container);
     expect(dots).toHaveLength(1);
     expect(dots[0]).toHaveAttribute("title", label);
-    expect(dots[0].childNodes).toHaveLength(0);
+    expect(dots[0]?.childNodes).toHaveLength(0);
     expect(container.querySelector(".leaflet-marker-pane img")).toBeNull();
     expect(container.querySelector("[onerror]")).toBeNull();
   });

@@ -233,7 +233,7 @@ describe("CoopShareTransferModal", () => {
     await waitFor(() => expect(mutateMock).toHaveBeenCalledTimes(1));
     const today = dayjs();
     const date = today.format("DD.MM.YYYY");
-    expect(mutateMock.mock.calls[0][0]).toEqual({
+    expect(mutateMock.mock.calls[0]![0]).toEqual({
       data: {
         from_member: "member-giver",
         to_member: "member-receiver",
@@ -260,7 +260,7 @@ describe("CoopShareTransferModal", () => {
     fireEvent.click(screen.getByTestId("primary"));
 
     await waitFor(() => expect(mutateMock).toHaveBeenCalledTimes(1));
-    const { data } = mutateMock.mock.calls[0][0];
+    const { data } = mutateMock.mock.calls[0]![0];
     expect(data.note).toBe("sold to a neighbour");
     expect(data.from_member_note).toMatch(/ – sold to a neighbour$/);
     expect(data.to_member_note).toMatch(/ – sold to a neighbour$/);
@@ -309,7 +309,7 @@ describe("CoopShareTransferModal", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByTestId("primary"));
     await waitFor(() => expect(mutateMock).toHaveBeenCalledTimes(1));
-    expect(mutateMock.mock.calls[0][0].data.confirm_member_cancellation).toBe(true);
+    expect(mutateMock.mock.calls[0]![0].data.confirm_member_cancellation).toBe(true);
   });
 
   it("explains the refusal for a member with active subscriptions", async () => {

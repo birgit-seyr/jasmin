@@ -123,7 +123,7 @@ describe("GdprSubjectActions", () => {
 
     await waitFor(() => expect(state.downloadBlob).toHaveBeenCalledOnce());
     expect(state.exportMember).toHaveBeenCalledWith("MeMbEr000001");
-    const [blob, filename] = state.downloadBlob.mock.calls[0];
+    const [blob, filename] = state.downloadBlob.mock.calls[0]!;
     expect(filename).toBe("personal-data-member-MeMbEr000001.json");
     expect(JSON.parse(await readBlob(blob as Blob))).toEqual({
       subject: { member_id: "x" },

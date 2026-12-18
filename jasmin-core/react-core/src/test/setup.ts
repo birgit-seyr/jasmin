@@ -79,6 +79,17 @@ if (typeof window !== "undefined") {
     realGetComputedStyle(element)) as typeof window.getComputedStyle;
 }
 
+// The rich-text editor (ProseMirror) measures the selection to scroll it into
+// view and asks which element a click landed on. jsdom has no layout: a range
+// has no boxes and no point holds an element.
+if (typeof window !== "undefined") {
+  const emptyRect = () => DOMRect.fromRect();
+  Range.prototype.getClientRects ??= () =>
+    [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect ??= emptyRect;
+  document.elementFromPoint ??= () => null;
+}
+
 // Some libraries (antd, MUI) probe matchMedia. jsdom doesn't ship it.
 if (typeof window !== "undefined" && !window.matchMedia) {
   window.matchMedia = (query: string) =>

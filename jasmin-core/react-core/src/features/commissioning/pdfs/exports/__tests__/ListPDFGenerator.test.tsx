@@ -98,7 +98,7 @@ describe("ListPDFGenerator", () => {
     await userEvent.click(screen.getByRole("button", { name: /Download/ }));
 
     await waitFor(() => expect(downloadBlobMock).toHaveBeenCalled());
-    expect(pdfMock.mock.calls[0][0].props).toEqual({ rows: ["Abel"] });
+    expect(pdfMock.mock.calls[0]![0].props).toEqual({ rows: ["Abel"] });
   });
 
   it("tells the user when the props could not be fetched", async () => {

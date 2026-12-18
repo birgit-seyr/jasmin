@@ -215,7 +215,7 @@ describe("DocumentationHarvestMobileCard contents", () => {
           additional_theoretical_harvest_amount: 0.2,
         }),
       });
-      expect(figures()[0][1]).toBe(summed);
+      expect(figures()[0]![1]).toBe(summed);
     },
   );
 });

@@ -91,11 +91,11 @@ describe("api.ts step-up interceptor with a multipart body", () => {
       expect.objectContaining({ refresh: performRefresh }),
     );
     expect(sent).toHaveLength(2);
-    expect(sent[0].authorization).toBe("Bearer plain-token");
-    expect(sent[1].authorization).toBe("Bearer stepped-up-token");
+    expect(sent[0]?.authorization).toBe("Bearer plain-token");
+    expect(sent[1]?.authorization).toBe("Bearer stepped-up-token");
     // The retry sends the very same FormData, not a JSON serialisation of it.
-    expect(sent[1].data).toBe(form);
-    const retried = sent[1].data as FormData;
+    expect(sent[1]?.data).toBe(form);
+    const retried = sent[1]!.data as FormData;
     expect(retried.get("model_name")).toBe("sepa_mandate");
     expect((retried.get("file") as File).name).toBe("mandates.csv");
   });

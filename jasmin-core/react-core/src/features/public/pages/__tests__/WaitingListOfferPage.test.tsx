@@ -244,7 +244,7 @@ describe("a loaded offer", () => {
 
     renderPage("tok-from-the-url-42");
 
-    expect(retrieveMock.mock.calls[0][0]).toBe("tok-from-the-url-42");
+    expect(retrieveMock.mock.calls[0]![0]).toBe("tok-from-the-url-42");
   });
 
   it("omits a detail row whose value the payload does not carry", () => {

@@ -20,8 +20,6 @@ export type CommissioningDocumentationSummarySummaryRetrieveParams = {
    * @maximum 53
    */
   delivery_week: number;
-  /** Include data from the following week */
-  include_next_week?: boolean;
   /** When true, includes archived/historical data. When false (default), delivery weeks more than about two months back are left out. */
   is_past?: boolean;
   /** Filter by short-term storage (preparation lists) */

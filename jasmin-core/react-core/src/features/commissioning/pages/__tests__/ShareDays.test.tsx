@@ -133,7 +133,7 @@ type PlannedDay = { year: number; week: number; day: number } & DayFields;
 
 const planned = (
   year: number, week: number, day: number, changes: Partial<DayFields> = {},
-): PlannedDay => ({ year, week, day, changed_day_number: null, ...USUAL[day], ...changes });
+): PlannedDay => ({ year, week, day, changed_day_number: null, ...USUAL[day]!, ...changes });
 
 /** What the Tuesday row shows in a week that keeps Tuesday's usual days. */
 const USUAL_TUESDAY = {
@@ -148,7 +148,7 @@ let plan: PlannedDay[];
  *  work day other than the delivery day's usual one is flagged as changed. */
 function planningRow(share: PlannedDay): ShareDayPlanningRow {
   const changed = (field: WorkDay) =>
-    share[field] !== null && share[field] !== USUAL[share.day][field];
+    share[field] !== null && share[field] !== USUAL[share.day]![field];
   return {
     id: share.day + 1,
     delivery_day: share.day,
@@ -193,7 +193,7 @@ function applyDays(body: SaveBody, params: DaysParams) {
     for (const field of DAY_FIELDS) {
       if (!(field in body)) continue;
       const value = body[field] as number | null;
-      next[field] = value ?? (field === "changed_day_number" ? null : USUAL[share.day][field]);
+      next[field] = value ?? (field === "changed_day_number" ? null : USUAL[share.day]![field]);
     }
     return next;
   });

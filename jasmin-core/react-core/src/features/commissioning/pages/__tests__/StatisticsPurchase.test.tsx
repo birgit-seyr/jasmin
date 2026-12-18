@@ -128,7 +128,7 @@ const CHART = "commissioning.statistics_purchase_chart_title";
 const NO_DATA = "commissioning.statistics_purchase_no_data";
 
 const rangeInputs = () => {
-  const picker = screen.getAllByLabelText("commissioning.statistics_purchase_date_range")[0].closest<HTMLElement>(".ant-picker");
+  const picker = screen.getAllByLabelText("commissioning.statistics_purchase_date_range")[0]!.closest<HTMLElement>(".ant-picker");
   if (!picker) throw new Error("No range picker");
   return within(picker).getAllByRole("textbox");
 };
@@ -158,7 +158,7 @@ type User = ReturnType<typeof userEvent.setup>;
 // until the weeks have loaded.
 async function pickPreset(user: User, preset: string) {
   await waitFor(() => expect(spinner()).toBeNull());
-  await user.click(rangeInputs()[0]);
+  await user.click(rangeInputs()[0]!);
   await user.click(within(openPopup(".ant-picker-dropdown")).getByText(preset));
 }
 

@@ -118,17 +118,18 @@ const LabelsPDF = ({ layout, labels, startPosition = 1 }: LabelsPDFProps) => {
         {/* A fixed list, built once per download: the index is a stable key. */}
         {pages.map((page, pageIndex) => (
           <Page key={pageIndex} size={[mmToPt(A4_MM.width), mmToPt(A4_MM.height)]}>
-            {page.map((label, slotIndex) =>
-              label ? (
+            {page.map((label, slotIndex) => {
+              const slot = slots[slotIndex];
+              return label && slot ? (
                 <LabelFace
                   key={slotIndex}
                   layout={layout}
                   label={label}
-                  left={slots[slotIndex].x}
-                  top={slots[slotIndex].y}
+                  left={slot.x}
+                  top={slot.y}
                 />
-              ) : null,
-            )}
+              ) : null;
+            })}
           </Page>
         ))}
       </Document>

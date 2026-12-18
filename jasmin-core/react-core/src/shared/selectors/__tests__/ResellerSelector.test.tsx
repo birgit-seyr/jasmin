@@ -63,7 +63,7 @@ beforeEach(() => {
 
 function lastSelectProps(): StubSelectProps {
   const calls = selectPropsMock.mock.calls;
-  return calls[calls.length - 1][0] as StubSelectProps;
+  return calls[calls.length - 1]![0] as StubSelectProps;
 }
 
 function renderSelector(props: Record<string, unknown> = {}) {
@@ -78,7 +78,7 @@ function renderSelector(props: Record<string, unknown> = {}) {
 
 function lastParams(): Record<string, unknown> {
   const calls = listHookMock.mock.calls;
-  return calls[calls.length - 1][0] as Record<string, unknown>;
+  return calls[calls.length - 1]![0] as Record<string, unknown>;
 }
 
 describe("ResellerSelector — has_orders_without_invoice", () => {

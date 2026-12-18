@@ -82,7 +82,7 @@ export default function TenantRateLimits({
   const setCap = (action: string, bound: Bound, value: string) =>
     setDraft((current) => ({
       ...current,
-      [action]: { ...current[action], [bound]: value },
+      [action]: { weekly: "", per_minute: "", ...current[action], [bound]: value },
     }));
 
   const save = async () => {

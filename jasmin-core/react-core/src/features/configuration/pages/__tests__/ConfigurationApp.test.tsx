@@ -153,7 +153,7 @@ function lockIcons(): HTMLElement[] {
 function savedNavigation(): Record<string, unknown> {
   const calls = vi.mocked(tenantsTenantsPartialUpdate).mock.calls;
   expect(calls).toHaveLength(1);
-  const body = calls[0][1] as { navigation?: Record<string, unknown> };
+  const body = calls[0]![1] as { navigation?: Record<string, unknown> };
   return body.navigation ?? {};
 }
 
@@ -348,7 +348,7 @@ describe("ConfigurationApp sales channels", () => {
         has_markets: false,
       }),
     });
-    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     expect(tenantBody).not.toHaveProperty("sells_to_resellers");
     expect(tenantBody).not.toHaveProperty("has_markets");
   });
@@ -385,7 +385,7 @@ describe("ConfigurationApp sales channels", () => {
     expect(tenantsSettingsUpdateCurrentSettingsUpdate).toHaveBeenCalledWith({
       settings: { has_purchases: false },
     });
-    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     expect(tenantBody).not.toHaveProperty("has_purchases");
   });
 });
@@ -450,7 +450,7 @@ describe("ConfigurationApp organic documentation", () => {
       await stable.save?.();
     });
 
-    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     expect(tenantBody).toMatchObject({ organic_control_number: "AT-BIO-301" });
   });
 
@@ -479,7 +479,7 @@ describe("ConfigurationApp organic documentation", () => {
     expect(tenantsSettingsUpdateCurrentSettingsUpdate).toHaveBeenCalledWith({
       settings: { uses_organic_documentation: false },
     });
-    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     expect(tenantBody).not.toHaveProperty("uses_organic_documentation");
   });
 });
@@ -585,7 +585,7 @@ describe("ConfigurationApp HR-system card", () => {
       await stable.save?.();
     });
 
-    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     for (const field of [
       "uses_hr_system",
       "hr_system_employees_url",
@@ -669,7 +669,7 @@ describe("ConfigurationApp tenant language", () => {
       await stable.save?.();
     });
 
-    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     expect(body).toMatchObject({ tenant_language: "de" });
   });
 });
@@ -716,7 +716,7 @@ describe("ConfigurationApp installed-app card", () => {
       await stable.save?.();
     });
 
-    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0][1];
+    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
     expect(body).toMatchObject({ app_short_name: "Hof" });
   });
 });
@@ -763,7 +763,7 @@ describe("ConfigurationApp terms card", () => {
     });
 
     const overlay = vi.mocked(tenantsSettingsUpdateCurrentSettingsUpdate).mock
-      .calls[0][0];
+      .calls[0]![0];
     expect(overlay.settings).not.toHaveProperty("station_term");
   });
 

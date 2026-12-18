@@ -250,7 +250,7 @@ const headerTexts = () => screen.getAllByRole("columnheader").map((header) => he
 function cellOf(label: string, header: string): HTMLElement {
   const column = headerTexts().indexOf(header);
   if (column < 0) throw new Error(`No column ${header}`);
-  return within(rowOf(label)).getAllByRole("cell")[column];
+  return within(rowOf(label)).getAllByRole("cell")[column]!;
 }
 
 /** What a share's row shows from its target weight to the average. */

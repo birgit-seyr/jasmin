@@ -145,7 +145,7 @@ function refuseIfInvalid(errors: Record<string, string[]>) {
   const fields = Object.keys(errors);
   if (fields.length === 0) return;
   throw httpError(400, {
-    code: "validation_error", message: errors[fields[0]][0], details: errors,
+    code: "validation_error", message: errors[fields[0]!]![0], details: errors,
     ...(fields.length === 1 ? { field: fields[0] } : {}),
   });
 }
@@ -319,7 +319,7 @@ describe("ListOfferGroups loading and layout", () => {
 
     expect(await screen.findByText("Gastro")).toBeInTheDocument();
     expect(api.listGroups).toHaveBeenCalledTimes(1);
-    expect(api.listGroups.mock.calls[0][0]).toBeUndefined();
+    expect(api.listGroups.mock.calls[0]![0]).toBeUndefined();
   });
 
   it("shows a spinner over the table while the groups load", async () => {
@@ -438,13 +438,13 @@ describe("ListOfferGroups new group", () => {
     await saveRow(user);
 
     await createdOnce();
-    expect(api.createGroup.mock.calls[0][0]).toEqual(
+    expect(api.createGroup.mock.calls[0]![0]).toEqual(
       expect.objectContaining({
         number: "3", name: "Kantinen",
         rabatt_price_tier_2: "4", rabatt_price_tier_3: "8", valid_from: TODAY,
       }),
     );
-    expect(api.createGroup.mock.calls[0][0]).not.toHaveProperty("is_active");
+    expect(api.createGroup.mock.calls[0]![0]).not.toHaveProperty("is_active");
     expect(stored("og-new-1")).toEqual(
       group({ id: "og-new-1", number: 3, name: "Kantinen", rabatt_price_tier_2: 4, rabatt_price_tier_3: 8 }),
     );
@@ -495,7 +495,7 @@ describe("ListOfferGroups new group", () => {
     await saveRow(user);
 
     await createdOnce();
-    expect(api.createGroup.mock.calls[0][0]).toEqual(expect.objectContaining({ number: "6", name: "Kantinen" }));
+    expect(api.createGroup.mock.calls[0]![0]).toEqual(expect.objectContaining({ number: "6", name: "Kantinen" }));
     expect(screen.queryByText(DUPLICATE_NUMBER)).not.toBeInTheDocument();
   });
 
@@ -528,14 +528,14 @@ describe("ListOfferGroups editing and deleting", () => {
     await saveRow(user);
 
     await updatedOnce();
-    expect(api.updateGroup.mock.calls[0][0]).toBe("og-gastro");
-    expect(api.updateGroup.mock.calls[0][1]).toEqual(
+    expect(api.updateGroup.mock.calls[0]![0]).toBe("og-gastro");
+    expect(api.updateGroup.mock.calls[0]![1]).toEqual(
       expect.objectContaining({
         number: "2", name: "Gastro",
         rabatt_price_tier_2: "7", rabatt_price_tier_3: "10", valid_from: TODAY,
       }),
     );
-    expect(api.updateGroup.mock.calls[0][1]).not.toHaveProperty("is_active");
+    expect(api.updateGroup.mock.calls[0]![1]).not.toHaveProperty("is_active");
     expect(stored("og-gastro")).toEqual({ ...GASTRO, rabatt_price_tier_2: 7 });
     await waitFor(() => expect(cellOf(rowOf("Gastro"), TIER_3)).toHaveTextContent("7 %"));
     expect(api.listGroups).toHaveBeenCalledTimes(1);

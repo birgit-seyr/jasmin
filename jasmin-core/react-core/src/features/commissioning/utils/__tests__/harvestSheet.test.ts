@@ -129,7 +129,7 @@ describe("buildHarvestSheetRows", () => {
       t,
     );
 
-    expect(rows[0].shares).toEqual({
+    expect(rows[0]!.shares).toEqual({
       amount: { whole: "30", fraction: ",00" },
       packagingUnits: "3",
     });
@@ -146,7 +146,7 @@ describe("buildHarvestSheetRows", () => {
       t,
     );
 
-    expect(rows[0].shares?.amount).toEqual({ whole: "1,250", fraction: ".50" });
+    expect(rows[0]!.shares?.amount).toEqual({ whole: "1,250", fraction: ".50" });
   });
 
   it("carries the article with a size other than medium in the sheet's language, the crate and the note, empty where the row has none", () => {

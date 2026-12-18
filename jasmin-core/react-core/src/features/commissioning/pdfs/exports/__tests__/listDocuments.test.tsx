@@ -181,7 +181,7 @@ const harvestRowOf = (container: HTMLElement, article: string) =>
 const countsUnder = (title: string) =>
   Array.from(screen.getByText(title).nextElementSibling!.children, (count) => count.textContent);
 /** The first table's column labels. */
-const columnLabels = () => screen.getAllByText("Note")[0].parentElement!;
+const columnLabels = () => screen.getAllByText("Note")[0]!.parentElement!;
 
 /** The width the note column keeps: the page's width between its margins,
  *  less the widths of the other columns. */
@@ -215,8 +215,8 @@ describe("HarvestingListPDF", () => {
       "data-orientation",
       "landscape",
     );
-    expect(styleOf(screen.getAllByText("For shares")[0])).toMatchObject({ width: 128 });
-    expect(styleOf(screen.getAllByText("For resellers")[0])).toMatchObject({ width: 128 });
+    expect(styleOf(screen.getAllByText("For shares")[0]!)).toMatchObject({ width: 128 });
+    expect(styleOf(screen.getAllByText("For resellers")[0]!)).toMatchObject({ width: 128 });
     // With the bed shown too.
     expect(noteRoom(container, A4_LONG_SIDE)).toBeGreaterThan(160);
   });
@@ -228,7 +228,7 @@ describe("HarvestingListPDF", () => {
       "landscape",
     );
     expect(screen.queryByText("For resellers")).toBeNull();
-    expect(styleOf(screen.getAllByText("To harvest")[0])).toMatchObject({ width: 128 });
+    expect(styleOf(screen.getAllByText("To harvest")[0]!)).toMatchObject({ width: 128 });
     // With the bed shown too.
     expect(noteRoom(container, A4_LONG_SIDE)).toBeGreaterThan(280);
     const lambsLettuce = harvestRowOf(container, "Lamb's lettuce");
@@ -305,7 +305,7 @@ describe("HarvestingListPDF", () => {
     expect(blocks).toHaveLength(3);
     // The name stands out: large and bold behind a green bar.
     expect(styleOf(screen.getByText("Greenhouse 1"))).toMatchObject({ fontSize: 12, fontWeight: 700 });
-    expect(styleOf(blocks[0].firstElementChild)).toMatchObject({ borderLeftColor: sheet.accent });
+    expect(styleOf(blocks[0]!.firstElementChild)).toMatchObject({ borderLeftColor: sheet.accent });
     for (const block of blocks) {
       const labels = block.lastElementChild!;
       expect(labels.textContent).toBe(
@@ -442,7 +442,7 @@ describe("HarvestingListPDF", () => {
       "—",
       "",
     ]);
-    const crate = harvestRowOf(container, "Radishes").children[4].firstElementChild;
+    const crate = harvestRowOf(container, "Radishes").children[4]!.firstElementChild;
     expect(styleOf(crate)).toMatchObject({ color: sheet.secondary });
   });
 
@@ -556,7 +556,7 @@ describe("ArticleAmountTickListPDF", () => {
       alignItems: "flex-end",
     });
     expect(styleOf(within(carrots).getByText(",50"))).toMatchObject({ minWidth: 21 });
-    expect(styleOf(rows[1].lastElementChild!.firstElementChild)).toMatchObject({
+    expect(styleOf(rows[1]!.lastElementChild!.firstElementChild)).toMatchObject({
       borderColor: sheet.tick,
     });
   });
@@ -569,8 +569,8 @@ describe("ArticleAmountTickListPDF", () => {
     expect(styleOf(within(rows[2] as HTMLElement).getByText("—"))).toMatchObject({
       color: sheet.secondary,
     });
-    expect(styleOf(rows[0]).borderBottomColor).toBe(sheet.rowRule);
-    expect(styleOf(rows[2]).borderBottomColor).toBe(sheet.accent);
+    expect(styleOf(rows[0]!).borderBottomColor).toBe(sheet.rowRule);
+    expect(styleOf(rows[2]!).borderBottomColor).toBe(sheet.accent);
   });
 
   it("prints just the column labels for an empty list", () => {
@@ -590,7 +590,7 @@ describe("WashingListPDF / CleaningListPDF", () => {
   it("the washing list prints under the washing list's title", () => {
     const { container } = render(<WashingListPDF {...tickListProps} />);
     expect(screen.getByText("Washing list")).toBeInTheDocument();
-    expect(rowsOf(container)[0].textContent).toContain("12,50kg");
+    expect(rowsOf(container)[0]!.textContent).toContain("12,50kg");
   });
 
   it("the cleaning list prints under the cleaning list's title", () => {

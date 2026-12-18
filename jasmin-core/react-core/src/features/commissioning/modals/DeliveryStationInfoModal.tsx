@@ -38,8 +38,8 @@ function parseCoords(text: string): { lat: string; lon: string } | null {
     /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/,
   ];
   for (const pattern of patterns) {
-    const match = text.match(pattern);
-    if (match) return { lat: match[1], lon: match[2] };
+    const [, lat, lon] = text.match(pattern) ?? [];
+    if (lat !== undefined && lon !== undefined) return { lat, lon };
   }
   return null;
 }

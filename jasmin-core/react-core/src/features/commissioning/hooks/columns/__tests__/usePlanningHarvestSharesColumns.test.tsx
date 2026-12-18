@@ -183,7 +183,7 @@ describe("usePlanningHarvestSharesColumns column set", () => {
 
     expect(findColumn(columns, "washing").className).toBe("column-group-start");
     expect(findColumn(columns, "cleaning")).toBe(washingCleaningColumns[1]);
-    expect(washingCleaningColumns[0].className).toBeUndefined();
+    expect(washingCleaningColumns[0]!.className).toBeUndefined();
   });
 
   it("passes the final and delivery-day columns through unchanged", () => {

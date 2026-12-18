@@ -155,7 +155,7 @@ function writeSignedOutPick(language: string | null): void {
  * base language (``de-AT`` counts as ``de``), or null when it offers none. */
 function preferredBrowserLanguage(): UserLanguageEnum | null {
   for (const tag of [...(navigator.languages ?? []), navigator.language]) {
-    const base = tag?.split("-")[0].toLowerCase();
+    const base = tag?.split("-")[0]?.toLowerCase();
     if (isSupportedLanguageCode(base)) return base;
   }
   return null;

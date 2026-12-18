@@ -121,7 +121,7 @@ describe("StepUpProvider", () => {
 
     await expect(flow).resolves.toBe("sudo-token");
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(axiosPostMock.mock.calls[0][2].headers).toEqual({
+    expect(axiosPostMock.mock.calls[0]![2].headers).toEqual({
       Authorization: "Bearer fresh-token",
     });
   });
@@ -147,7 +147,7 @@ describe("StepUpProvider", () => {
 
     await expect(flow).resolves.toBe("sudo-token");
     expect(refresh).not.toHaveBeenCalled();
-    expect(axiosPostMock.mock.calls[0][2].headers).toEqual({
+    expect(axiosPostMock.mock.calls[0]![2].headers).toEqual({
       Authorization: `Bearer ${presented}`,
     });
   });

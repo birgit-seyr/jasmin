@@ -142,8 +142,8 @@ describe("StationPickupWeeksPDF", () => {
     expect(rowTexts("Anna")[1]).toBe("commissioning.S");
     expect(styleOf(screen.getByText("commissioning.S")).fontSize).toBe(9.75);
     const [weekBox, usualBox] = screen.getAllByText("Kleiner Gemüseanteil ohne Kartoffeln");
-    expect(Number(styleOf(usualBox).fontSize)).toBeLessThan(9.75);
-    expect(Number(styleOf(usualBox).fontSize)).toBeGreaterThanOrEqual(6);
-    expect(styleOf(weekBox).fontSize).toBe(6);
+    expect(Number(styleOf(usualBox!).fontSize)).toBeLessThan(9.75);
+    expect(Number(styleOf(usualBox!).fontSize)).toBeGreaterThanOrEqual(6);
+    expect(styleOf(weekBox!).fontSize).toBe(6);
   });
 });

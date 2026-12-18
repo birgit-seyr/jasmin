@@ -56,24 +56,25 @@ export function duplicateErrors<T extends TableRecord>({
   row: Record<string, unknown>;
 }): Record<string, string> {
   const fieldsToCheck = Array.isArray(uniqueCheck) ? uniqueCheck : [uniqueCheck];
+  const [fieldName, ...otherFields] = fieldsToCheck;
+  if (fieldName === undefined) return {};
   const others = otherRows({ rows, extraRows, key });
 
-  if (fieldsToCheck.length > 1) {
+  if (otherFields.length > 0) {
     const duplicateExists = others.some((record) =>
-      fieldsToCheck.every((fieldName) =>
-        sameCellValue(record[fieldName], row[fieldName]),
+      fieldsToCheck.every((field) =>
+        sameCellValue(record[field], row[field]),
       ),
     );
     return duplicateExists
       ? {
-          [fieldsToCheck[0]]:
+          [fieldName]:
             uniqueCheckMessage ||
             `This combination of ${fieldsToCheck.join(" + ")} already exists.`,
         }
       : {};
   }
 
-  const [fieldName] = fieldsToCheck;
   const value = row[fieldName];
   if (value === undefined || value === null || value === "") return {};
   return others.some((record) => sameCellValue(record[fieldName], value))

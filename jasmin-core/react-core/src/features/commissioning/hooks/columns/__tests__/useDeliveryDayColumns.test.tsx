@@ -79,7 +79,7 @@ describe("useDeliveryDayColumns day by day", () => {
   });
 
   it("gives each day a column per variation, then its planned total and available stock", () => {
-    const [tue] = build();
+    const tue = build()[0]!;
 
     expect(columnIds(tue.children ?? [])).toEqual([
       "day_day-tue_variation_var-s",
@@ -90,34 +90,34 @@ describe("useDeliveryDayColumns day by day", () => {
   });
 
   it("titles each variation column by the variation's size", () => {
-    const [tue] = build();
+    const tue = build()[0]!;
     const [smallColumn, largeColumn] = tue.children ?? [];
 
-    expect(smallColumn.title).toBe("commissioning.S");
-    expect(largeColumn.title).toBe("commissioning.L");
+    expect(smallColumn!.title).toBe("commissioning.S");
+    expect(largeColumn!.title).toBe("commissioning.L");
   });
 
   it("titles a variation column by its size's name where it has one, day by day, days together and per week", () => {
     const named = { ...large, size_name: "Family box" };
     const titles = (columns: Column[]) => columns.map((column) => column.title);
 
-    expect(titles(build({ shareTypeVariations: [small, named] })[0].children ?? [])).toEqual(
+    expect(titles(build({ shareTypeVariations: [small, named] })[0]!.children ?? [])).toEqual(
       expect.arrayContaining(["commissioning.S", "Family box"]),
     );
     expect(titles(build({ shareTypeVariations: [small, named], showDaysTogether: true }))).toEqual([
       "commissioning.S",
       "Family box",
     ]);
-    const [week] = build({ shareTypeVariations: [small, named], planningMode: "weeks" });
+    const week = build({ shareTypeVariations: [small, named], planningMode: "weeks" })[0]!;
     expect(titles(week.children ?? [])).toEqual(["commissioning.S", "Family box"]);
   });
 
   it("starts the day's first column a group and each further variation a new variation", () => {
-    const [smallColumn, largeColumn, planned] = build()[0].children ?? [];
+    const [smallColumn, largeColumn, planned] = build()[0]!.children ?? [];
 
-    expect(smallColumn.className).toBe("column-group-start");
-    expect(largeColumn.className).toBe("column-variation-start");
-    expect(planned.className).toBeUndefined();
+    expect(smallColumn!.className).toBe("column-group-start");
+    expect(largeColumn!.className).toBe("column-variation-start");
+    expect(planned!.className).toBeUndefined();
   });
 
   it("takes amounts per share at two decimals", () => {
@@ -130,7 +130,7 @@ describe("useDeliveryDayColumns day by day", () => {
   it("builds no day without delivery days, and empty days without variations", () => {
     expect(build({ shareDeliveryDays: [] })).toEqual([]);
     expect(
-      columnIds(build({ shareTypeVariations: [] })[0].children ?? []),
+      columnIds(build({ shareTypeVariations: [] })[0]!.children ?? []),
     ).toEqual(["day_day-tue_planned_amount", "day_day-tue_available_stock"]);
   });
 });
@@ -157,17 +157,17 @@ describe("useDeliveryDayColumns tours and stations", () => {
       cellKey("var-s", "_station_st-hof"),
       cellKey("var-s", "_station_st-markt"),
     ]);
-    expect(column.children?.[0].width).toBe("8em");
+    expect(column.children![0]!.width).toBe("8em");
   });
 
   it("plans a day without tours or stations as a whole day", () => {
     for (const planningMode of ["tours", "stations"]) {
-      const [fri] = build({
+      const fri = build({
         planningMode,
         shareDeliveryDays: [friday],
         shareTypeVariations: [small],
-      });
-      const [smallColumn] = fri.children ?? [];
+      })[0]!;
+      const smallColumn = (fri.children ?? [])[0]!;
       expect(smallColumn.children).toBeUndefined();
       expect(smallColumn.dataIndex).toBe("day_day-fri_variation_var-s");
       expect(smallColumn.title).toBe("commissioning.S");
@@ -183,9 +183,9 @@ describe("useDeliveryDayColumns tours and stations", () => {
       });
 
       const [smallColumn, largeColumn] = findColumn(columns, "day_day-fri").children ?? [];
-      expect(smallColumn.children).toBeUndefined();
-      expect(largeColumn.children).toBeUndefined();
-      expect(largeColumn.className).toBe("column-variation-start");
+      expect(smallColumn!.children).toBeUndefined();
+      expect(largeColumn!.children).toBeUndefined();
+      expect(largeColumn!.className).toBe("column-variation-start");
       expect(
         findColumn(columns, "day_day-tue_variation_var-l").children,
       ).toHaveLength(2);
@@ -193,18 +193,18 @@ describe("useDeliveryDayColumns tours and stations", () => {
   });
 
   it("starts the first tour of a further variation a new variation", () => {
-    const [, largeColumn] = build({ planningMode: "tours", shareDeliveryDays: [tuesday] })[0].children ?? [];
+    const largeColumn = (build({ planningMode: "tours", shareDeliveryDays: [tuesday] })[0]!.children ?? [])[1]!;
 
     expect(largeColumn.className).toBe("column-variation-start");
-    expect(largeColumn.children?.[0].className).toBe("column-variation-start");
-    expect(largeColumn.children?.[1].className).toBeUndefined();
+    expect(largeColumn.children![0]!.className).toBe("column-variation-start");
+    expect(largeColumn.children![1]!.className).toBeUndefined();
   });
 
   it("starts the first tour of the day a group", () => {
-    const [smallColumn] = build({ planningMode: "tours", shareDeliveryDays: [tuesday] })[0].children ?? [];
+    const smallColumn = (build({ planningMode: "tours", shareDeliveryDays: [tuesday] })[0]!.children ?? [])[0]!;
 
     expect(smallColumn.className).toBe("column-group-start");
-    expect(smallColumn.children?.[0].className).toBe("column-group-start");
+    expect(smallColumn.children![0]!.className).toBe("column-group-start");
   });
 });
 
@@ -222,40 +222,40 @@ describe("useDeliveryDayColumns days together", () => {
   it("starts each variation a group and every further one a new variation", () => {
     const [first, second] = build({ showDaysTogether: true });
 
-    expect(first.className).toBe("column-group-start");
-    expect(second.className).toBe("column-group-start column-variation-start");
+    expect(first!.className).toBe("column-group-start");
+    expect(second!.className).toBe("column-group-start column-variation-start");
   });
 
   it("gives each variation a column per day, titled by the day, without totals", () => {
-    const [first] = build({ showDaysTogether: true });
+    const first = build({ showDaysTogether: true })[0]!;
 
     expect(columnIds(first.children ?? [])).toEqual([
       "day_day-tue_variation_var-s",
       "day_day-fri_variation_var-s",
     ]);
     expect((first.children ?? []).map((c) => c.title)).toEqual(["Di", "Fr"]);
-    expect(first.children?.[0].className).toBe("column-group-start");
-    expect(first.children?.[0].inputType).toBe("positive_decimal2");
+    expect(first.children![0]!.className).toBe("column-group-start");
+    expect(first.children![0]!.inputType).toBe("positive_decimal2");
   });
 
   it("splits each day into its tours", () => {
-    const [first] = build({ showDaysTogether: true, planningMode: "tours" });
-    const [tue] = first.children ?? [];
+    const first = build({ showDaysTogether: true, planningMode: "tours" })[0]!;
+    const tue = (first.children ?? [])[0]!;
 
     expect(tue.title).toBe("Di");
     expect((tue.children ?? []).map((c) => c.title)).toEqual(["T1", "T3"]);
-    expect(tue.children?.[0].className).toBe("column-group-start");
+    expect(tue.children![0]!.className).toBe("column-group-start");
     // Friday runs no tour, so it is planned as a whole day.
-    expect(first.children?.[1].children).toBeUndefined();
-    expect(first.children?.[1].title).toBe("Fr");
-    expect(first.children?.[1].dataIndex).toBe("day_day-fri_variation_var-s");
+    expect(first.children![1]!.children).toBeUndefined();
+    expect(first.children![1]!.title).toBe("Fr");
+    expect(first.children![1]!.dataIndex).toBe("day_day-fri_variation_var-s");
   });
 
   it("splits each day into its stations", () => {
-    const [first] = build({ showDaysTogether: true, planningMode: "stations" });
+    const first = build({ showDaysTogether: true, planningMode: "stations" })[0]!;
 
     expect(
-      (first.children?.[0].children ?? []).map((c) => c.title),
+      (first.children![0]!.children ?? []).map((c) => c.title),
     ).toEqual(["Hof", "Markt"]);
   });
 });
@@ -302,7 +302,7 @@ describe("useDeliveryDayColumns widths under a size's name", () => {
     const together = widths("var-l", { planningMode: "basic", showDaysTogether: true });
 
     expect(together).toHaveLength(2);
-    expect(together[0] + together[1]).toBeGreaterThan(textWidth(LONG_NAME));
+    expect(together[0]! + together[1]!).toBeGreaterThan(textWidth(LONG_NAME));
     expect(together[0]).toBeLessThan(textWidth(LONG_NAME));
   });
 });
@@ -620,7 +620,7 @@ describe("useDeliveryDayColumns per week", () => {
     build({ planningMode: "weeks", ...overrides });
 
   it("plans one cell per size for the week, in the first day's whole-day cells", () => {
-    const [week] = weekly();
+    const week = weekly()[0]!;
 
     expect(week.title).toBe("commissioning.planning_week_column");
     expect(columnIds(week.children ?? [])).toEqual([
@@ -632,11 +632,11 @@ describe("useDeliveryDayColumns per week", () => {
   it("keeps each day's planned total and stock after the week", () => {
     const [, tue, fri] = weekly();
 
-    expect(columnIds(tue.children ?? [])).toEqual([
+    expect(columnIds(tue!.children ?? [])).toEqual([
       "day_day-tue_planned_amount",
       "day_day-tue_available_stock",
     ]);
-    expect(columnIds(fri.children ?? [])).toEqual([
+    expect(columnIds(fri!.children ?? [])).toEqual([
       "day_day-fri_planned_amount",
       "day_day-fri_available_stock",
     ]);

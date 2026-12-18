@@ -169,7 +169,7 @@ function echoedFields(purchase: Payload): Partial<Row> {
 
 /** Replaces the rows of ``week`` that ``change`` returns a new row for. */
 function changeRows(week: number, change: (row: Row) => Row | undefined) {
-  farm.purchases[week] = farm.purchases[week].map((row) => change(row) ?? row);
+  farm.purchases[week] = farm.purchases[week]!.map((row) => change(row) ?? row);
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -309,7 +309,7 @@ beforeEach(() => {
     sellers: [SUNNY_HILL, RIVERSIDE],
     purchases: { 39: [CARROTS_WEEK_39], 41: [CARROTS_BOUGHT, APPLES_BOUGHT, ONIONS_EXPECTED] },
   };
-  farm.purchases[41].push(PUMPKINS_EXPECTED, BEETROOT_EMPTY, LEEKS_IN_SHED);
+  farm.purchases[41]!.push(PUMPKINS_EXPECTED, BEETROOT_EMPTY, LEEKS_IN_SHED);
   api.summary.mockReset().mockImplementation(async (params: Payload) =>
     params.year === 2026 ? [...(farm.purchases[params.delivery_week as number] ?? [])] : [],
   );
@@ -340,10 +340,10 @@ beforeEach(() => {
   api.update.mockReset().mockImplementation(async (id: string, purchase: Payload) => {
     const week = purchase.delivery_week as number;
     changeRows(week, (row) => (row.id === id ? { ...row, ...echoedFields(purchase) } : undefined));
-    return farm.purchases[week].find((row) => row.id === id);
+    return farm.purchases[week]!.find((row) => row.id === id);
   });
   api.destroy.mockReset().mockImplementation(async (id: string) => {
-    farm.purchases[41] = farm.purchases[41].filter((row) => row.id !== id);
+    farm.purchases[41] = farm.purchases[41]!.filter((row) => row.id !== id);
   });
   // The expected amount becomes the bought one, matched by article, unit,
   // size and storage.
@@ -417,7 +417,7 @@ describe("DocumentationPurchase loading and listing", () => {
   });
 
   it("lists a purchase documented as zero, so it can be corrected or deleted", async () => {
-    farm.purchases[41].push(
+    farm.purchases[41]!.push(
       purchaseRow(KALE, COLD_STORE, { purchase_amount: 0 as unknown as string, ...soldBy(SUNNY_HILL) }),
     );
     renderPage();
@@ -738,7 +738,7 @@ describe("DocumentationPurchase deleting a purchase", () => {
   });
 
   it("deletes the row showing the expected purchase while its article has another row to take it", async () => {
-    farm.purchases[41].push(ONIONS_FROM_RIVERSIDE);
+    farm.purchases[41]!.push(ONIONS_FROM_RIVERSIDE);
     renderPage();
     await listed();
     expect(within(onionsRow(true)).getByRole("button", { name: "table.delete" })).toBeEnabled();
@@ -908,7 +908,7 @@ describe("DocumentationPurchase taking over expected purchases", () => {
   });
 
   it("keeps the take-over disabled while another seller's row of the article is bought", async () => {
-    farm.purchases[41].push(ONIONS_FROM_RIVERSIDE);
+    farm.purchases[41]!.push(ONIONS_FROM_RIVERSIDE);
     renderPage();
     await listed();
     await userEvent.click(within(onionsRow(false)).getByRole("checkbox"));
@@ -935,7 +935,7 @@ describe("DocumentationPurchase CSV export", () => {
   }
 
   async function pickPreset(dialog: HTMLElement, preset: string) {
-    await userEvent.click(within(dialog).getAllByRole("textbox")[0]);
+    await userEvent.click(within(dialog).getAllByRole("textbox")[0]!);
     await userEvent.click(within(openPopup(".ant-picker-dropdown")).getByText(preset));
   }
 

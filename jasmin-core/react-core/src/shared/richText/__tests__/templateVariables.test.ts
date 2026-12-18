@@ -4,11 +4,12 @@ import {
   chipsToPlainText,
   placeholdersToChips,
   plainTextToChips,
-} from "../VariableBlot";
+} from "../templateVariables";
 
 const LABELS = { "user.first_name": "Vorname Mitglied" };
 
-const QUILL_CHIP =
+// A chip as the earlier editor wrote it, its label wrapped in markup of its own.
+const WRAPPED_CHIP =
   '<span class="email-tpl-var" data-var="user.first_name" contenteditable="false">﻿<span contenteditable="false">Vorname Mitglied</span>﻿</span>';
 
 describe("chipsToPlaceholders", () => {
@@ -23,8 +24,8 @@ describe("chipsToPlaceholders", () => {
     );
   });
 
-  it("turns a chip with Quill's inner markup into its placeholder", () => {
-    expect(chipsToPlaceholders(`<p>${QUILL_CHIP} kommt</p>`)).toBe(
+  it("turns a chip with inner markup into its placeholder", () => {
+    expect(chipsToPlaceholders(`<p>${WRAPPED_CHIP} kommt</p>`)).toBe(
       "<p>{{ user.first_name }} kommt</p>",
     );
   });
@@ -48,8 +49,8 @@ describe("chipsToPlainText", () => {
     expect(chipsToPlainText(html)).toBe("Hallo {{ user.first_name }}!");
   });
 
-  it("turns a chip with Quill's inner markup into its placeholder", () => {
-    expect(chipsToPlainText(`<p>${QUILL_CHIP} kommt</p>`)).toBe(
+  it("turns a chip with inner markup into its placeholder", () => {
+    expect(chipsToPlainText(`<p>${WRAPPED_CHIP} kommt</p>`)).toBe(
       "{{ user.first_name }} kommt",
     );
   });
@@ -77,6 +78,10 @@ describe("chipsToPlainText", () => {
       chipsToPlainText("<p><em><strong>fett</strong> kursiv</em></p>"),
     ).toBe("fett kursiv");
     expect(chipsToPlainText('<p>a<b title="x>y">b</b></p>')).toBe("ab");
+  });
+
+  it("reads an emptied subject as no text", () => {
+    expect(chipsToPlainText("<p><br></p>")).toBe("");
   });
 
   it("returns an empty string for empty input", () => {

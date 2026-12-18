@@ -76,7 +76,7 @@ describe("the farm's words in the German texts", () => {
   it("are all forms the term list has", () => {
     const unknown = germanTexts.flatMap(([key, text]) =>
       [...text.matchAll(/\$t\(terms\.([a-z_]+)\)/g)]
-        .map((match) => match[1])
+        .map((match) => match[1]!)
         .filter((form) => !(form in DEFAULT_TERMS))
         .map((form) => `${key}: ${form}`),
     );

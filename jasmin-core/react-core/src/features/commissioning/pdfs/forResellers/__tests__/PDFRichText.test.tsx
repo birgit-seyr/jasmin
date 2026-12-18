@@ -1,6 +1,7 @@
 /**
  * PDFRichText: prints the HTML the reseller-document text editor saves
- * (paragraphs, line breaks, bold / italic / underline, links) into a PDF.
+ * (paragraphs, line breaks, bold / italic / underline, links, colours) into a
+ * PDF.
  */
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -127,11 +128,11 @@ describe("PDFRichText — headings", () => {
       "Title",
       "after",
     ]);
-    expect(styleOf(blocks[1].firstElementChild!)).toMatchObject({
+    expect(styleOf(blocks[1]!.firstElementChild!)).toMatchObject({
       fontSize,
       fontWeight: "bold",
     });
-    expect(styleOf(blocks[2].firstElementChild!)).toEqual({});
+    expect(styleOf(blocks[2]!.firstElementChild!)).toEqual({});
   });
 
   it("lays the heading style over the baseline style", () => {
@@ -156,8 +157,8 @@ describe("PDFRichText — lists", () => {
     return Array.from(container.firstElementChild!.children).map((item) => {
       const [marker, body] = Array.from(item.children);
       return {
-        marker: marker.textContent,
-        text: body.textContent,
+        marker: marker!.textContent,
+        text: body!.textContent,
         indent: styleOf(item).paddingLeft,
       };
     });
@@ -186,6 +187,34 @@ describe("PDFRichText — lists", () => {
       { marker: "1. ", text: "by Monday", indent: 12 },
       { marker: "2. ", text: "by noon", indent: 12 },
       { marker: "2. ", text: "Collect", indent: 0 },
+    ]);
+  });
+
+  it("prints items whose text sits in a paragraph, as the editor saves them", () => {
+    expect(
+      listItems(
+        "<ol><li><p>Order</p><ul><li><p>by Monday</p></li><li><p>by noon</p></li></ul></li>" +
+          "<li><p>Collect</p></li></ol>",
+      ),
+    ).toEqual([
+      { marker: "1. ", text: "Order", indent: 0 },
+      { marker: "• ", text: "by Monday", indent: 12 },
+      { marker: "• ", text: "by noon", indent: 12 },
+      { marker: "2. ", text: "Collect", indent: 0 },
+    ]);
+    expect(paragraphs("<ul><li><p>a</p></li></ul><p>after</p>")).toEqual([
+      "• a",
+      "after",
+    ]);
+  });
+
+  it("prints an item's second paragraph indented with it, without a marker", () => {
+    expect(
+      listItems("<ul><li><p>Carrots</p><p>washed</p></li><li><p>Leeks</p></li></ul>"),
+    ).toEqual([
+      { marker: "• ", text: "Carrots", indent: 0 },
+      { marker: " ", text: "washed", indent: 0 },
+      { marker: "• ", text: "Leeks", indent: 0 },
     ]);
   });
 
@@ -284,6 +313,38 @@ describe("PDFRichText — inline marks", () => {
     expect(styledRuns('<p><span class="x">Big</span></p>')).toEqual([]);
   });
 
+  it("paints the text and background colour of a span", () => {
+    expect(
+      styledRuns(
+        '<p><span style="color: #e60000; background-color: rgb(255, 255, 0)">warm</span>' +
+          ' <span style="background-color: yellow"><strong>marked</strong></span></p>',
+      ),
+    ).toEqual([
+      {
+        text: "warm",
+        style: { color: "#e60000", backgroundColor: "rgb(255, 255, 0)" },
+      },
+      { text: "marked", style: { backgroundColor: "yellow", fontWeight: "bold" } },
+    ]);
+  });
+
+  it("keeps the outer colour inside a span that sets only the background", () => {
+    expect(
+      styledRuns(
+        '<p><span style="color: blue">a<span style="background-color: #ff0">b</span></span></p>',
+      ),
+    ).toEqual([
+      { text: "a", style: { color: "blue" } },
+      { text: "b", style: { color: "blue", backgroundColor: "#ff0" } },
+    ]);
+  });
+
+  it("ignores a style value that is no colour", () => {
+    expect(
+      styledRuns('<p><span style="color: url(x); font-size: 40px">a</span></p>'),
+    ).toEqual([]);
+  });
+
   it("ignores a closing tag that was never opened", () => {
     expect(paragraphs("<p>a</em>b</strong>c</p>")).toEqual(["abc"]);
     expect(styledRuns("<p>a</em>b</p>")).toEqual([]);
@@ -324,14 +385,14 @@ describe("PDFRichText — text content", () => {
       '<p>Hi<script type="text/javascript">alert(1)</script><style>p{}</style></p>',
     );
     expect(printed).not.toMatch(/<|>/);
-    expect(printed.startsWith("Hi")).toBe(true);
+    expect(printed!.startsWith("Hi")).toBe(true);
   });
 
   it("gives a long unbroken address places to wrap without changing what it says", () => {
     const url = "https://www.example-farm.test/orders/reseller_documents";
     const [printed] = paragraphs(`<p>Order at ${url} today</p>`);
     expect(printed).toContain(ZWSP);
-    expect(printed.replaceAll(ZWSP, "")).toBe(`Order at ${url} today`);
+    expect(printed!.replaceAll(ZWSP, "")).toBe(`Order at ${url} today`);
     expect(printed).toContain(`https:/${ZWSP}/${ZWSP}www.${ZWSP}`);
     expect(printed).toContain(`reseller_${ZWSP}documents`);
   });
@@ -339,8 +400,8 @@ describe("PDFRichText — text content", () => {
   it("softens a long address inside a link run too", () => {
     const email = "orders.and.invoices@very-long-farm-name.test";
     const [run] = styledRuns(`<p><a href="mailto:${email}">${email}</a></p>`);
-    expect(run.text).toContain(`@${ZWSP}`);
-    expect(run.text!.replaceAll(ZWSP, "")).toBe(email);
+    expect(run!.text).toContain(`@${ZWSP}`);
+    expect(run!.text!.replaceAll(ZWSP, "")).toBe(email);
   });
 
   it("leaves short words alone", () => {

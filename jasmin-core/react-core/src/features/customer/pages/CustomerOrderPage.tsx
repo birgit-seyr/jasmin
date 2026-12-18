@@ -107,8 +107,9 @@ export default function CustomerOrderPage() {
     return list.map((odd) => odd.day_number as number).sort();
   }, [orderDeliveryDays]);
 
-  if (orderDayNumbers.length > 0 && !orderDayNumbers.includes(selectedDay)) {
-    setSelectedDay(orderDayNumbers[0]);
+  const firstOrderDay = orderDayNumbers[0];
+  if (firstOrderDay !== undefined && !orderDayNumbers.includes(selectedDay)) {
+    setSelectedDay(firstOrderDay);
   }
 
   const offersParams = useMemo<CommissioningOffersListParams>(

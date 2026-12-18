@@ -289,7 +289,7 @@ const tourHeadings = () =>
 /** The grid's rows, one per position. */
 function positionRows(): HTMLElement[] {
   const [, body] = within(grid()).getAllByRole("rowgroup");
-  return within(body).queryAllByRole("row");
+  return within(body!).queryAllByRole("row");
 }
 
 /** The control in a cell that picks its station up, or puts the picked-up one
@@ -299,7 +299,7 @@ function cellButton(tour: number, position: number): HTMLElement {
   if (!row) throw new Error(`The grid has no position ${position}`);
   const target = within(row).getAllByRole("cell")[tour];
   if (!target) throw new Error(`The grid has no tour ${tour}`);
-  return within(target).getAllByRole("button")[0];
+  return within(target).getAllByRole("button")[0]!;
 }
 
 const removeButton = (of: Station) =>
@@ -312,8 +312,8 @@ function shownTours(): string[][] {
   return tourHeadings().map((_, tourIndex) =>
     positionRows().flatMap((row) => {
       const [position, ...tours] = within(row).getAllByRole("cell");
-      const shown = within(tours[tourIndex]).getAllByRole("button")[0].textContent;
-      return shown ? [`${position.textContent} ${shown}`] : [];
+      const shown = within(tours[tourIndex]!).getAllByRole("button")[0]!.textContent;
+      return shown ? [`${position!.textContent} ${shown}`] : [];
     }),
   );
 }
@@ -761,7 +761,7 @@ describe("DeliveryTours refreshing", () => {
     renderPage();
     await opened();
     const positions = positionRows().length;
-    farm.stations[TUESDAY.id] = [...farm.stations[TUESDAY.id], MILL];
+    farm.stations[TUESDAY.id] = [...farm.stations[TUESDAY.id]!, MILL];
 
     // The office comes back to the tab, and the page fetches its data again.
     await act(async () => {

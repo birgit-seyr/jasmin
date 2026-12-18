@@ -139,8 +139,8 @@ describe("ConfigurationCommissioning packing", () => {
     expect(keysOf("packing")).toEqual([BULK_PERCENTAGE, PACKING_STATIONS]);
     const [bulkPercentage, packingStations] =
       shown.settings.find((category) => category.category === "packing")?.settings ?? [];
-    expect(bulkPercentage.extra).toBeTruthy();
-    expect(packingStations.extra).toBeUndefined();
+    expect(bulkPercentage!.extra).toBeTruthy();
+    expect(packingStations!.extra).toBeUndefined();
     expect(screen.getByRole("button", { name: STATION_PERCENTAGES })).toBeInTheDocument();
   });
 

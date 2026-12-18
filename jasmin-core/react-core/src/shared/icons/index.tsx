@@ -178,6 +178,21 @@ export {
   Layers as ComponentsIcon,
 } from "lucide-react";
 
+// ---- Text formatting --------------------------------------------------------
+// The rich-text editor's toolbar.
+export {
+  Bold as BoldIcon,
+  Italic as ItalicIcon,
+  Underline as UnderlineIcon,
+  Strikethrough as StrikeIcon,
+  ListOrdered as NumberedListIcon,
+  List as BulletListIcon,
+  Baseline as TextColorIcon,
+  Highlighter as BackgroundColorIcon,
+  Link as LinkIcon,
+  RemoveFormatting as ClearFormattingIcon,
+} from "lucide-react";
+
 // ---- View toggles -----------------------------------------------------------
 export {
   List as ListViewIcon,

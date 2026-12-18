@@ -98,7 +98,7 @@ describe("ArticleAmountTickListPDFGenerator", () => {
       data: items,
       titleKey: "commissioning.washing_list",
     });
-    expect(downloadBlobMock.mock.calls[0][1]).toBe("washing-list-kw12.pdf");
+    expect(downloadBlobMock.mock.calls[0]![1]).toBe("washing-list-kw12.pdf");
     expect(notifyMock.error).not.toHaveBeenCalled();
   });
 
@@ -143,7 +143,7 @@ describe("WashingListPDFGenerator / CleaningListPDFGenerator", () => {
     expect(rendered.element!.props).toMatchObject({
       titleKey: "commissioning.washing_list",
     });
-    expect(downloadBlobMock.mock.calls[0][1]).toBe("washing.pdf");
+    expect(downloadBlobMock.mock.calls[0]![1]).toBe("washing.pdf");
   });
 
   it("the cleaning button prints under the cleaning list's title", async () => {
@@ -159,7 +159,7 @@ describe("WashingListPDFGenerator / CleaningListPDFGenerator", () => {
     expect(rendered.element!.props).toMatchObject({
       titleKey: "commissioning.cleaning_list",
     });
-    expect(downloadBlobMock.mock.calls[0][1]).toBe("cleaning.pdf");
+    expect(downloadBlobMock.mock.calls[0]![1]).toBe("cleaning.pdf");
   });
 });
 
@@ -200,7 +200,7 @@ describe("HarvestingListPDFGenerator", () => {
     await clickDownload();
     expect(rendered.element!.type).toBe(HarvestingListPDF);
     expect(rendered.element!.props).toEqual(sheet);
-    expect(downloadBlobMock.mock.calls[0][1]).toBe("harvest-kw12.pdf");
+    expect(downloadBlobMock.mock.calls[0]![1]).toBe("harvest-kw12.pdf");
   });
 
   it("keeps the button disabled while there is nothing to harvest", () => {
@@ -243,7 +243,7 @@ describe("PurchaseListPDFGenerator", () => {
     await clickDownload();
     expect(rendered.element!.type).toBe(PurchaseListPDF);
     expect(rendered.element!.props).toEqual(list);
-    expect(downloadBlobMock.mock.calls[0][1]).toBe("purchase-kw49.pdf");
+    expect(downloadBlobMock.mock.calls[0]![1]).toBe("purchase-kw49.pdf");
   });
 
   it("keeps the button disabled while there is nothing to order", () => {

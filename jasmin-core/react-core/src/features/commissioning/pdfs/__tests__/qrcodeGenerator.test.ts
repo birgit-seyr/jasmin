@@ -28,7 +28,7 @@ describe("generatePaymentQRCode", () => {
     await expect(generatePaymentQRCode(invoice, bank, t)).resolves.toBe(
       "data:image/png;base64,qr",
     );
-    expect(toDataURL.mock.calls[0][0]).toBe(
+    expect(toDataURL.mock.calls[0]![0]).toBe(
       [
         "BCD",
         "002",

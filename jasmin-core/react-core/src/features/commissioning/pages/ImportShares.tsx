@@ -228,7 +228,8 @@ export default function ImportShares() {
   }, [activeBatch, t]);
 
   const diffSection = (title: string, rows: DiffRow[] | undefined) => {
-    if (!rows || rows.length === 0) return null;
+    const firstRow = rows?.[0];
+    if (!rows || !firstRow) return null;
     const cols = [
       {
         title: t("import_shares.columns.variation"),
@@ -246,15 +247,10 @@ export default function ImportShares() {
             ? `${deliveryDayLabel(t, row.delivery_day_number)} - ${row.station_name}`
             : row.delivery_station_day_id,
       },
-      ...(rows[0].quantity !== undefined
-        ? [
-            {
-              title: t("import_shares.columns.qty"),
-              dataIndex: "quantity",
-            },
-          ]
+      ...(firstRow.quantity !== undefined
+        ? [{ title: t("import_shares.columns.qty"), dataIndex: "quantity" }]
         : []),
-      ...(rows[0].old_quantity !== undefined
+      ...(firstRow.old_quantity !== undefined
         ? [
             {
               title: t("import_shares.columns.old"),

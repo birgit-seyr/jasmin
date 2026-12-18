@@ -63,8 +63,8 @@ function withoutResellerColumns(
     if (column.dataIndex.endsWith("_order_content")) return [];
     if (!column.children) return [column];
     const children = withoutResellerColumns(column.children);
-    if (children.length !== 1) return [{ ...column, children }];
-    const [shareAmount] = children;
+    const [shareAmount, ...otherChildren] = children;
+    if (!shareAmount || otherChildren.length > 0) return [{ ...column, children }];
     return [
       {
         ...shareAmount,

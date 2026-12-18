@@ -100,7 +100,7 @@ function editedInputs() {
   const row = screen.getByRole("button", { name: "table.save" }).closest("tr");
   if (!row) throw new Error("No row is being edited");
   const [number, name] = within(row).getAllByRole("textbox");
-  return { number, name };
+  return { number: number!, name: name! };
 }
 
 beforeEach(() => {
@@ -136,7 +136,7 @@ describe("ListMarketProductGroups", () => {
     await user.click(screen.getByRole("button", { name: "table.save" }));
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
-    const [payload] = api.create.mock.calls[0];
+    const [payload] = api.create.mock.calls[0]!;
     expect(payload).toMatchObject({ is_active: true, name: "Root vegetables" });
     expect(Number(payload.number)).toBe(5);
   });

@@ -196,7 +196,7 @@ function refuseIfInvalid(errors: Record<string, string[]>) {
   const fields = Object.keys(errors);
   if (fields.length === 0) return;
   throw httpError(400, {
-    code: "validation_error", message: errors[fields[0]][0], details: errors,
+    code: "validation_error", message: errors[fields[0]!]![0], details: errors,
     ...(fields.length === 1 ? { field: fields[0] } : {}),
   });
 }
@@ -376,8 +376,8 @@ async function csvRecords(blob: Blob): Promise<{ header: string[]; records: Reco
     .split("\n")
     .map((line) => line.split(";"));
   return {
-    header,
-    records: lines.map((cells) => Object.fromEntries(header.map((title, index) => [title, cells[index]]))),
+    header: header!,
+    records: lines.map((cells) => Object.fromEntries(header!.map((title, index) => [title, cells[index]!]))),
   };
 }
 
@@ -389,7 +389,7 @@ describe("ListCrates loading and layout", () => {
 
     expect(await screen.findByText("Euro crate")).toBeInTheDocument();
     expect(api.listCrates).toHaveBeenCalledTimes(1);
-    expect(api.listCrates.mock.calls[0][0]).toBeUndefined();
+    expect(api.listCrates.mock.calls[0]![0]).toBeUndefined();
   });
 
   it("shows a spinner over the table while the crates load", async () => {
@@ -497,13 +497,13 @@ describe("ListCrates new crate", () => {
     await saveRow(user);
 
     await createdOnce();
-    expect(api.createCrate.mock.calls[0][0]).toEqual(
+    expect(api.createCrate.mock.calls[0]![0]).toEqual(
       expect.objectContaining({
         is_active: true, number: "3", name: "Pallet box", short_name: "PB", note: "For potatoes",
       }),
     );
     // A crate has no validity of its own; its prices do.
-    expect(api.createCrate.mock.calls[0][0]).not.toHaveProperty("valid_from");
+    expect(api.createCrate.mock.calls[0]![0]).not.toHaveProperty("valid_from");
     expect(stored("crate-new-1")).toEqual(
       crate({ id: "crate-new-1", number: 3, name: "Pallet box", short_name: "PB", note: "For potatoes" }),
     );
@@ -591,7 +591,7 @@ describe("ListCrates new crate", () => {
     await saveRow(user);
 
     await waitFor(() => expect(api.createCrate).toHaveBeenCalledTimes(2));
-    expect(api.createCrate.mock.calls[1][0]).toEqual(
+    expect(api.createCrate.mock.calls[1]![0]).toEqual(
       expect.objectContaining({ name: "Half crate, deep", short_name: "H2" }),
     );
     expect(await screen.findByText("Half crate, deep")).toBeInTheDocument();
@@ -608,7 +608,7 @@ describe("ListCrates new crate", () => {
     await saveRow(user);
 
     await createdOnce();
-    expect(api.createCrate.mock.calls[0][0]).toEqual(
+    expect(api.createCrate.mock.calls[0]![0]).toEqual(
       expect.objectContaining({ name: "Wooden crate", short_name: "W2" }),
     );
   });
@@ -637,8 +637,8 @@ describe("ListCrates editing and deleting", () => {
     await saveRow(user);
 
     await updatedOnce();
-    expect(api.updateCrate.mock.calls[0][0]).toBe("crate-half");
-    expect(api.updateCrate.mock.calls[0][1]).toEqual(
+    expect(api.updateCrate.mock.calls[0]![0]).toBe("crate-half");
+    expect(api.updateCrate.mock.calls[0]![1]).toEqual(
       expect.objectContaining({ is_active: true, name: "Half crate", short_name: "E2-H", note: "Holds 12 kg" }),
     );
     expect(stored("crate-half")).toEqual({ ...HALF, short_name: "E2-H", note: "Holds 12 kg" });
@@ -655,8 +655,8 @@ describe("ListCrates editing and deleting", () => {
     await saveRow(user);
 
     await updatedOnce();
-    expect(api.updateCrate.mock.calls[0][1]).toEqual(expect.objectContaining({ number: null }));
-    expect(api.updateCrate.mock.calls[0][1]).not.toHaveProperty("valid_from");
+    expect(api.updateCrate.mock.calls[0]![1]).toEqual(expect.objectContaining({ number: null }));
+    expect(api.updateCrate.mock.calls[0]![1]).not.toHaveProperty("valid_from");
     expect(stored("crate-half")).toEqual({ ...HALF, number: null });
     await waitFor(() => expect(cellOf(rowOf("Half crate"), NUMBER)).toHaveTextContent(""));
   });
@@ -809,8 +809,8 @@ describe("ListCrates exports", () => {
     await user.click(downloadIn(picker));
 
     await waitFor(() => expect(downloads.files).toHaveLength(1));
-    expect(downloads.files[0].filename).toBe(`${TITLE}.csv`);
-    const { header, records } = await csvRecords(downloads.files[0].blob);
+    expect(downloads.files[0]!.filename).toBe(`${TITLE}.csv`);
+    const { header, records } = await csvRecords(downloads.files[0]!.blob);
     expect(header).toEqual(expect.arrayContaining([ACTIVE, NUMBER, NAME, SHORT_NAME, NOTE]));
     expect(records.map((record) => [record[NAME], record[NUMBER], record[SHORT_NAME], record[NOTE]])).toEqual([
       ["Euro crate", "1", "E1", "Stackable 60 x 40 cm"],
@@ -831,7 +831,7 @@ describe("ListCrates exports", () => {
     await user.click(downloadIn(picker));
 
     await waitFor(() => expect(downloads.files).toHaveLength(1));
-    const { header, records } = await csvRecords(downloads.files[0].blob);
+    const { header, records } = await csvRecords(downloads.files[0]!.blob);
     expect(header).toEqual(expect.arrayContaining([NAME, SHORT_NAME]));
     expect(header).not.toContain(NOTE);
     expect(header).not.toContain(NUMBER);

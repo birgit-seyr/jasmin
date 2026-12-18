@@ -748,7 +748,7 @@ describe("DeliveryStationInfoModal picture", () => {
       expect.any(FormData),
       { headers: { "Content-Type": "multipart/form-data" } },
     );
-    const sent = api.patchPicture.mock.calls[0][1] as FormData;
+    const sent = api.patchPicture.mock.calls[0]![1] as FormData;
     expect(sent.get("picture")).toBe(porch);
     expect(notify.success).toHaveBeenCalledWith("delivery_stations.picture_saved");
     expect(api.stations).toHaveBeenCalledTimes(2);
@@ -891,7 +891,7 @@ describe("DeliveryStationInfoModal closing", () => {
 
     await waitFor(() => expect(shownPicture()).toBe(`${MEDIA}/porch.jpg`));
     expect(api.patchPicture).toHaveBeenCalledTimes(1);
-    expect(api.patchPicture.mock.calls[0][0]).toBe(
+    expect(api.patchPicture.mock.calls[0]![0]).toBe(
       "/api/commissioning/delivery_stations/station-bakery/",
     );
   });

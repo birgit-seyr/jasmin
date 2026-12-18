@@ -286,9 +286,12 @@ export function usePlanningHarvestSharesColumns(
       },
     ];
 
+    const [firstWashingColumn, ...otherWashingColumns] = washingCleaningColumns;
     const endColumns: EditableColumnConfig<TableRecord>[] = [
-      { ...washingCleaningColumns[0], className: "column-group-start" },
-      ...washingCleaningColumns.slice(1),
+      ...(firstWashingColumn
+        ? [{ ...firstWashingColumn, className: "column-group-start" }]
+        : []),
+      ...otherWashingColumns,
       ...(number_packing_stations > 1
         ? ([
             {

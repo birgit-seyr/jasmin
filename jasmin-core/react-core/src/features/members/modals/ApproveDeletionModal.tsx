@@ -100,6 +100,8 @@ function DeletionPreviewDetails({
   subjectLabel: string;
 }) {
   const { t } = useTranslation();
+  const translatedOr = (key: string | undefined, fallback: string) =>
+    key ? t(key) : fallback;
   return (
     <>
       {preview.retention_block_codes.length > 0 && (
@@ -123,9 +125,7 @@ function DeletionPreviewDetails({
         {preview.models.map((entry) => (
           <li key={entry.model}>
             <Text strong>
-              {MODEL_LABEL_KEYS[entry.model]
-                ? t(MODEL_LABEL_KEYS[entry.model])
-                : entry.model}
+              {translatedOr(MODEL_LABEL_KEYS[entry.model], entry.model)}
             </Text>{" "}
             <Text type="secondary">
               ({t("gdpr.preview.rows", { rows: entry.row_count })}):{" "}
@@ -138,9 +138,7 @@ function DeletionPreviewDetails({
       <ul>
         {preview.side_channels.map((channel) => (
           <li key={channel.target}>
-            {SIDE_CHANNEL_KEYS[channel.target]
-              ? t(SIDE_CHANNEL_KEYS[channel.target])
-              : channel.description}
+            {translatedOr(SIDE_CHANNEL_KEYS[channel.target], channel.description)}
           </li>
         ))}
       </ul>

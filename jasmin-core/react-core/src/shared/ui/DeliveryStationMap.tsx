@@ -61,9 +61,10 @@ function FitBounds({ points }: { points: [number, number][] }) {
   const map = useMap();
   const key = useMemo(() => JSON.stringify(points), [points]);
   useEffect(() => {
-    if (points.length === 0) return;
-    if (points.length === 1) {
-      map.setView(points[0], SINGLE_MARKER_ZOOM);
+    const [firstPoint, ...otherPoints] = points;
+    if (!firstPoint) return;
+    if (otherPoints.length === 0) {
+      map.setView(firstPoint, SINGLE_MARKER_ZOOM);
       return;
     }
     map.fitBounds(points as LatLngBoundsExpression, { padding: [30, 30] });

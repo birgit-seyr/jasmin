@@ -303,7 +303,7 @@ function readFile(blob: Blob): Promise<string> {
 async function download(user: User) {
   await user.click(downloadButton());
   expect(downloads.files).toHaveLength(1);
-  const [file] = downloads.files;
+  const file = downloads.files[0]!;
   const content = await readFile(file.blob);
   return { name: file.name, type: file.blob.type, content };
 }
@@ -345,7 +345,7 @@ function parseCsv(content: string, delimiter: string): string[][] {
 /** The CSV's lines as records keyed by their header. */
 function recordsOf(content: string, delimiter: string): Record<string, string>[] {
   const [headers, ...rows] = parseCsv(content, delimiter);
-  return rows.map((row) => Object.fromEntries(headers.map((header, index) => [header, row[index]])));
+  return rows.map((row) => Object.fromEntries(headers!.map((header, index) => [header, row[index]!])));
 }
 
 // Headers, as the mocked `t` writes them.
@@ -481,7 +481,7 @@ describe("ExportCsvAllArticles file", () => {
 
     const { content } = await download(user);
 
-    const [headers] = parseCsv(content, ";");
+    const headers = parseCsv(content, ";")[0]!;
     expect(headers).toEqual([
       ...ARTICLE_COLUMNS,
       TAX_RATE,
@@ -497,7 +497,7 @@ describe("ExportCsvAllArticles file", () => {
 
     const { content } = await download(user);
 
-    const [headers] = parseCsv(content, ";");
+    const headers = parseCsv(content, ";")[0]!;
     expect(headers.slice(0, ARTICLE_COLUMNS.length - 1)).toEqual(
       ARTICLE_COLUMNS.filter((column) => column !== PURCHASED),
     );
@@ -525,7 +525,7 @@ describe("ExportCsvAllArticles file", () => {
 
     const { content } = await download(user);
 
-    const carrots = recordsOf(content, ";")[0];
+    const carrots = recordsOf(content, ";")[0]!;
     expect([carrots[EXTRA], carrots[PURCHASED], carrots[ACTIVE], carrots[FOR_RESELLERS]]).toEqual([
       "no", "no", "yes", "yes",
     ]);
@@ -539,7 +539,7 @@ describe("ExportCsvAllArticles file", () => {
 
     const lines = content.replace(/^\uFEFF/, "").split("\n");
     expect(lines).toHaveLength(7);
-    expect(lines[0].split(",").slice(0, 3)).toEqual([ROW_TYPE, NAME, UNIT]);
+    expect(lines[0]!.split(",").slice(0, 3)).toEqual([ROW_TYPE, NAME, UNIT]);
     expect(lines[2]).toContain('"Lemons, organic"');
     const records = recordsOf(content, ",");
     expect(records.map((record) => record[NAME])).toEqual([
@@ -582,14 +582,14 @@ describe("ExportCsvAllArticles file", () => {
 
     const { content } = await download(user);
 
-    const [headers] = parseCsv(content, ",");
+    const headers = parseCsv(content, ",")[0]!;
     const resellerColumns = [
       resellerPrice("kg", 1, 1), resellerPrice("kg", 2, 5), resellerPrice("kg", 3, 10),
       resellerPrice("pieces", 1, 1), resellerPrice("pieces", 2, 5), resellerPrice("pieces", 3, 10),
       resellerPrice("bunch", 1, 1), resellerPrice("bunch", 2, 5), resellerPrice("bunch", 3, 10),
     ];
     expect(headers.slice(FIRST_RESELLER_PRICE)).toEqual([...resellerColumns, cratePriceHeader()]);
-    const carrots = recordsOf(content, ",")[0];
+    const carrots = recordsOf(content, ",")[0]!;
     expect(resellerColumns.slice(0, 3).map((column) => carrots[column])).toEqual(["2.20", "2.00", "1.80"]);
   });
 
@@ -599,7 +599,7 @@ describe("ExportCsvAllArticles file", () => {
 
     const { content } = await download(user);
 
-    const [headers] = parseCsv(content, ";");
+    const headers = parseCsv(content, ";")[0]!;
     expect(headers).toContain(boxPrice("kg", "CHF"));
     expect(headers).toContain(resellerPrice("bunch", 1, 1, "CHF"));
     expect(headers[headers.length - 1]).toBe(cratePriceHeader("CHF"));
@@ -623,7 +623,7 @@ describe("ExportCsvAllArticles dates", () => {
     const file = await download(user);
     expect(file.name).toBe("all_articles_with_prices_2026-11-02.csv");
     const records = recordsOf(file.content, ",");
-    expect(records[0][resellerPrice("kg", 1, 1)]).toBe("2.40");
+    expect(records[0]![resellerPrice("kg", 1, 1)]).toBe("2.40");
     expect(records.slice(4).map((record) => [record[NAME], record[cratePriceHeader()]])).toEqual([
       ["Euro crate E2", "1.50"],
       ["Harvest bin", "3.00"],

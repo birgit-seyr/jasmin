@@ -148,7 +148,7 @@ describe("StationBulkPercentagesModal", () => {
     await setSurcharge("Market hall", "12");
 
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    const [id, payload] = api.update.mock.calls[0];
+    const [id, payload] = api.update.mock.calls[0]!;
     expect(id).toBe("st-hall");
     expect(Object.keys(payload)).toEqual([FIELD]);
     expect(Number(payload[FIELD])).toBe(12);

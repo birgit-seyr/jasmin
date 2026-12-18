@@ -565,11 +565,11 @@ describe.each(PAGES)("$name loading and rows", (page) => {
     expect(cellsByHeader(rowOf("Pumpkins"))).toMatchObject({
       [page.theoreticalHeader]: theoretical, [STILL_IN_STOCK]: inStock,
       [page.toProcessHeader]: toProcess, [page.additionalHeader]: additional,
-      [page.amountHeader]: kg(total),
+      [page.amountHeader]: kg(total!),
     });
     // A total under one unit is not rounded away, nor 2.5 up to 3.
-    expect(cellsByHeader(rowOf("Kale"))[page.amountHeader]).toBe(kg(kaleTotal));
-    expect(cellsByHeader(rowOf("Apples"))[page.amountHeader]).toBe(kg(applesTotal));
+    expect(cellsByHeader(rowOf("Kale"))[page.amountHeader]).toBe(kg(kaleTotal!));
+    expect(cellsByHeader(rowOf("Apples"))[page.amountHeader]).toBe(kg(applesTotal!));
   });
 
   it("says there is nothing to do when the day needs nothing, and keeps the download off", async () => {
@@ -752,7 +752,7 @@ describe.each(PAGES)("$name additional amounts", (page) => {
     await save();
 
     await waitFor(() =>
-      expect(cellsByHeader(bodyRows()[0])).toMatchObject({
+      expect(cellsByHeader(bodyRows()[0]!)).toMatchObject({
         [ARTICLE]: "Kohlrabi", [page.additionalHeader]: "6,0",
         [page.amountHeader]: "6,0 commissioning.units.pcs",
       }),
@@ -966,7 +966,7 @@ describe.each(PAGES)("$name worksheet download", (page) => {
       expect(printed.files).toEqual([`farm:${page.title}_2026_farm:commissioning.KW41_FARMCOMMONWEEKDAYTUESDAY.pdf`]),
     );
     expect(printed.documents).toHaveLength(1);
-    const [{ template, props }] = printed.documents;
+    const { template, props } = printed.documents[0]!;
     expect(template).toBe("ArticleAmountTickListPDF");
     expect(props).toMatchObject({
       year: 2026, week: 41, dayName: "FARM:COMMON.WEEKDAY_TUESDAY", titleKey: page.title,
