@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AdminRejectionModal } from "@shared/modals/AdminRejectionModal";
+import AdminRejectionModal from "@shared/modals/AdminRejectionModal";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
 import { useVariationLabel } from "@hooks/index";
 

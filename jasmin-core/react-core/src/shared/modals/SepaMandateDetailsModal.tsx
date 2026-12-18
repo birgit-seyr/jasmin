@@ -1,5 +1,4 @@
 import { Button, Descriptions, Modal, Typography } from "antd";
-import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import type { SepaMandateStatus } from "@shared/api/generated/models";
 import { useDateFormat } from "@hooks/configuration/useDateFormat";
@@ -28,14 +27,14 @@ interface SepaMandateDetailsModalProps {
  * admin-confirmation modal, and deliberately shows NO bank identifiers (the
  * ``mandate_status`` payload carries none).
  */
-const SepaMandateDetailsModal: FC<SepaMandateDetailsModalProps> = ({
+export default function SepaMandateDetailsModal({
   isOpen,
   onClose,
   status,
   memberName,
   validUntil,
   onEdit,
-}) => {
+}: SepaMandateDetailsModalProps) {
   const { t } = useTranslation();
   const { formatDate } = useDateFormat();
 
@@ -99,6 +98,4 @@ const SepaMandateDetailsModal: FC<SepaMandateDetailsModalProps> = ({
       )}
     </Modal>
   );
-};
-
-export default SepaMandateDetailsModal;
+}

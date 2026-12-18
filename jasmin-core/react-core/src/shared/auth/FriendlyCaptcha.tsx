@@ -50,7 +50,7 @@ interface FriendlyCaptchaProps {
   onSolution: (solution: string) => void;
 }
 
-export const FriendlyCaptcha = forwardRef<
+const FriendlyCaptcha = forwardRef<
   FriendlyCaptchaHandle,
   FriendlyCaptchaProps
 >(function FriendlyCaptcha({ onSolution }, ref) {
@@ -109,3 +109,5 @@ export const FriendlyCaptcha = forwardRef<
 
   return <div ref={containerRef} className="frc-captcha-mount" />;
 });
+
+export default FriendlyCaptcha;

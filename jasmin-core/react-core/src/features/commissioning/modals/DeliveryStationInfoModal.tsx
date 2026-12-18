@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Col, Form, Input, Row, Switch, Typography } from "antd";
-import type { FC } from "react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -59,12 +58,12 @@ interface DeliveryStationInfoModalProps {
  * persist to the linked ContactEntity via the normal station partial update.
  * Mirrors ResellerInvoiceSettingsModal.
  */
-const DeliveryStationInfoModal: FC<DeliveryStationInfoModalProps> = ({
+export default function DeliveryStationInfoModal({
   open,
   deliveryStation,
   onClose,
   onSaved,
-}) => {
+}: DeliveryStationInfoModalProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [form] = Form.useForm();
@@ -284,6 +283,4 @@ const DeliveryStationInfoModal: FC<DeliveryStationInfoModalProps> = ({
       </Row>
     </EditFormModal>
   );
-};
-
-export default DeliveryStationInfoModal;
+}

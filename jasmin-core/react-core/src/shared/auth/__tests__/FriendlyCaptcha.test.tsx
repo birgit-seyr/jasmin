@@ -55,7 +55,7 @@ vi.mock("@hooks/index", async () => {
   };
 });
 
-import { FriendlyCaptcha } from "../FriendlyCaptcha";
+import FriendlyCaptcha from "../FriendlyCaptcha";
 
 beforeEach(() => {
   tenantState.sitekey = "FCtestsitekey";

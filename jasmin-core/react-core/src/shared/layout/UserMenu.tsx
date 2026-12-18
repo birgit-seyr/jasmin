@@ -208,15 +208,20 @@ export default function UserMenu() {
         <Button
           type="text"
           className="user-menu-button"
-          aria-label={t("profile.menu_aria")}
+          // Where the user's name shows, the button is named by it, so it can
+          // be addressed by what is on screen; the initials only repeat it.
+          aria-label={isMobile ? t("profile.menu_aria") : undefined}
         >
           <Space>
-            <Avatar size="small" className="user-menu-avatar">
+            <Avatar size="small" className="user-menu-avatar" aria-hidden>
               {initials}
             </Avatar>
             {!isMobile && (
               <>
-                <span>{displayName}</span>
+                <span>
+                  {displayName}{" "}
+                  <span className="sr-only">{t("profile.menu_aria")}</span>
+                </span>
                 <DropdownIcon className="user-menu-button__caret" />
               </>
             )}

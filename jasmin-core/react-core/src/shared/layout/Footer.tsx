@@ -1,13 +1,11 @@
 import { Layout } from "antd";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useCapability } from "@hooks/configuration/useCapability";
 import { AboutModal } from "@shared/modals";
 const { Footer } = Layout;
 
 export default function JasminFooter() {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const { t } = useTranslation();
   // Inside a host's page jasmin doesn't present itself.
   const offersAbout = useCapability("about");
 
@@ -18,7 +16,7 @@ export default function JasminFooter() {
       <span
         role="button"
         tabIndex={0}
-        aria-label={t("about.open")}
+        aria-haspopup="dialog"
         onClick={() => setIsModalOpen(true)}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsModalOpen(true); } }}
         className="app-footer-credit"

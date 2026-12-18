@@ -34,13 +34,15 @@ describe("JasminFooter", () => {
   it("opens the about dialog from its credit line", () => {
     renderFooter({ about: true });
 
-    expect(screen.getByRole("button", { name: "about.open" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "2026 created by Chance" }),
+    ).toHaveAttribute("aria-haspopup", "dialog");
   });
 
   it("is left out where the host doesn't offer it", () => {
     const { container } = renderFooter({ about: false });
 
-    expect(screen.queryByRole("button", { name: "about.open" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(container).toBeEmptyDOMElement();
   });
 });

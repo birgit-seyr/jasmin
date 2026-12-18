@@ -6,8 +6,7 @@ import {
   useAuthRegisterSendCodeCreate,
   useAuthRegisterVerifyCodeCreate,
 } from "@shared/api/generated/auth/auth";
-import {
-  FriendlyCaptcha,
+import FriendlyCaptcha, {
   type FriendlyCaptchaHandle,
 } from "@shared/auth/FriendlyCaptcha";
 import { isSupportedLanguageCode } from "@shared/i18n/languages";

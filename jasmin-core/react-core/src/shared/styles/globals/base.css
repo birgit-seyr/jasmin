@@ -274,11 +274,11 @@ body {
 
 a {
   font-weight: 500;
-  color: #398b54;
+  color: var(--color-primary);
   text-decoration: inherit;
 }
 a:hover {
-  color: #398b54;
+  color: var(--color-primary-hover);
 }
 
 button {

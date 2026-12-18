@@ -70,6 +70,9 @@ vi.mock("../UserProfileModal", () => ({ default: () => null }));
 import { ThemeSystemIcon } from "@shared/icons";
 import UserMenu from "../UserMenu";
 
+// The button is named by the user's name it shows, then the menu's purpose.
+const ACCOUNT_MENU = "Ada profile.menu_aria";
+
 beforeEach(() => {
   saves.length = 0;
   for (const name of Object.keys(capabilities)) delete capabilities[name];
@@ -83,7 +86,7 @@ async function openMenu() {
       <UserMenu />
     </MemoryRouter>,
   );
-  await userEvent.click(screen.getByRole("button", { name: "profile.menu_aria" }));
+  await userEvent.click(screen.getByRole("button", { name: ACCOUNT_MENU }));
   await screen.findByText("profile.menu_language");
 }
 
@@ -100,7 +103,7 @@ async function pick(submenu: string, item: string) {
       <UserMenu />
     </MemoryRouter>,
   );
-  await userEvent.click(screen.getByRole("button", { name: "profile.menu_aria" }));
+  await userEvent.click(screen.getByRole("button", { name: ACCOUNT_MENU }));
   fireEvent.mouseEnter(await screen.findByText(submenu));
   await userEvent.click(await screen.findByText(item));
 }
@@ -137,7 +140,7 @@ describe("UserMenu account entries", () => {
         <UserMenu />
       </MemoryRouter>,
     );
-    await userEvent.click(screen.getByRole("button", { name: "profile.menu_aria" }));
+    await userEvent.click(screen.getByRole("button", { name: ACCOUNT_MENU }));
 
     expect(await screen.findByText("common.logout")).toBeInTheDocument();
     expect(screen.queryByText("profile.menu_language")).not.toBeInTheDocument();
@@ -190,7 +193,7 @@ describe("UserMenu inside a host that owns the logins and the data protection", 
   it("shows the language and the theme as two buttons instead of the menu", () => {
     renderInHost();
 
-    expect(screen.queryByRole("button", { name: "profile.menu_aria" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ACCOUNT_MENU })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "profile.menu_language" })).toBeInTheDocument();
     // The theme button shows the theme picked: the device's.
     const themeButton = screen.getByRole("button", { name: "profile.menu_theme" });
@@ -222,13 +225,13 @@ describe("UserMenu inside a host that owns the logins and the data protection", 
     renderInHost();
 
     expect(screen.getByRole("button", { name: "profile.menu_theme" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "profile.menu_aria" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ACCOUNT_MENU })).not.toBeInTheDocument();
   });
 
   it("drops the staff's link to their member page with the menu", () => {
     renderInHost();
 
     expect(screen.queryByText("profile.my_member_page")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "profile.menu_aria" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ACCOUNT_MENU })).not.toBeInTheDocument();
   });
 });

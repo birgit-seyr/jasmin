@@ -1,5 +1,5 @@
 import { Alert, Input, Modal, Space, Typography } from "antd";
-import type { FC, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { RejectIcon } from "@shared/icons";
@@ -38,7 +38,7 @@ export interface AdminRejectionModalProps {
  * future changes (char limit, accessibility, validation) are made in a
  * single place.
  */
-export const AdminRejectionModal: FC<AdminRejectionModalProps> = ({
+export default function AdminRejectionModal({
   isOpen,
   onClose,
   reason,
@@ -51,7 +51,7 @@ export const AdminRejectionModal: FC<AdminRejectionModalProps> = ({
   warningBody,
   reasonPlaceholder,
   reasonLabel,
-}) => {
+}: AdminRejectionModalProps) {
   const { t } = useTranslation();
 
   return (
@@ -101,4 +101,4 @@ export const AdminRejectionModal: FC<AdminRejectionModalProps> = ({
       </Space>
     </Modal>
   );
-};
+}

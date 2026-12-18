@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Form, Typography } from "antd";
-import type { FC } from "react";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -42,12 +41,12 @@ interface DeliveryStationFeeModalProps {
  * values are coerced to String before the partial update. Mirrors
  * ResellerInvoiceSettingsModal.
  */
-const DeliveryStationFeeModal: FC<DeliveryStationFeeModalProps> = ({
+export default function DeliveryStationFeeModal({
   open,
   deliveryStation,
   onClose,
   onSaved,
-}) => {
+}: DeliveryStationFeeModalProps) {
   const { t } = useTranslation();
   const { currencySymbol } = useCurrency();
   const queryClient = useQueryClient();
@@ -150,6 +149,4 @@ const DeliveryStationFeeModal: FC<DeliveryStationFeeModalProps> = ({
       ))}
     </EditFormModal>
   );
-};
-
-export default DeliveryStationFeeModal;
+}

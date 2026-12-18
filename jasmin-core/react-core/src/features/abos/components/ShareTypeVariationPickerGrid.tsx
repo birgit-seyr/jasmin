@@ -97,10 +97,11 @@ export default function ShareTypeVariationPickerGrid({
                       // AntD Card is a plain div — give it button semantics so
                       // keyboard/SR users can select a variation. aria-pressed
                       // exposes the selection that's otherwise border-colour only.
+                      // Named by what it shows, so it can be addressed by
+                      // any of it.
                       role="button"
                       tabIndex={0}
                       aria-pressed={selected}
-                      aria-label={variation.label}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
@@ -117,11 +118,16 @@ export default function ShareTypeVariationPickerGrid({
                         borderWidth: selected ? 2 : undefined,
                       }}
                     >
+                      {/* The share type stands in the heading above the
+                          cards; a screen reader reads it with the card. */}
+                      <span className="sr-only">{group.typeName}</span>
                       <Flex gap={12} align="flex-start">
+                        {/* The picture only shows the variation the share
+                            type and the size beside it name. */}
                         {variation.picture ? (
                           <img
                             src={variation.picture}
-                            alt={variation.label}
+                            alt=""
                             className="new-subscription-card-image"
                           />
                         ) : (

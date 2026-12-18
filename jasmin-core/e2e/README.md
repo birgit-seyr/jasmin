@@ -142,9 +142,9 @@ Step-up asks for the password only (the personas have no TOTP device);
 - **Every page a flow reaches gets an axe check**:
   `expectNoAccessibilityViolations(page, "name")` from `support/axe.ts`, once
   the page has settled. It fails on any critical or serious violation except
-  those listed in that file, each narrowed to its rule and element, and the
-  colour pairs its low-contrast list names. The lists only shrink: fix a listed
-  violation, then delete its entry in the same change.
+  those listed in that file, each narrowed to its rule and element. The list
+  only shrinks: fix a listed violation, then delete its entry in the same
+  change.
 
 ## CI
 

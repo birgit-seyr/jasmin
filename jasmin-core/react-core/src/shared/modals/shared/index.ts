@@ -1,6 +1,6 @@
 export { default as EditFormModal } from "./EditFormModal";
-export { ModalCancelSaveFooter } from "./ModalCancelSaveFooter";
-export { ModalStatusBanner } from "./ModalStatusBanner";
+export { default as ModalCancelSaveFooter } from "./ModalCancelSaveFooter";
+export { default as ModalStatusBanner } from "./ModalStatusBanner";
 export { useEnterToSubmit } from "./useEnterToSubmit";
 export { useModalMutation } from "./useModalMutation";
 export {

@@ -41,8 +41,19 @@ class VariableBlot extends Embed {
 
 Quill.register(VariableBlot, true);
 
-const TPL_VAR_RE =
-  /<span[^>]*class="[^"]*email-tpl-var[^"]*"[^>]*data-var="([^"]+)"[^>]*>[^<]*<\/span>/g;
+/**
+ * ``html`` parsed, with every chip replaced by its ``{{ name }}`` placeholder.
+ * Quill wraps a chip's label in markup of its own, so the chip is found as an
+ * element, whatever it holds. DOMParser's document has no browsing context:
+ * nothing in the HTML loads or runs.
+ */
+function parseWithPlaceholders(html: string): Document {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("span.email-tpl-var[data-var]").forEach((chip) => {
+    chip.replaceWith(`{{ ${chip.getAttribute("data-var")} }}`);
+  });
+  return doc;
+}
 
 /**
  * Convert chips in editor HTML back to raw ``{{ name }}`` placeholders.
@@ -50,7 +61,7 @@ const TPL_VAR_RE =
  */
 export function chipsToPlaceholders(html: string): string {
   if (!html) return html;
-  return html.replace(TPL_VAR_RE, (_match, name) => `{{ ${name} }}`);
+  return parseWithPlaceholders(html).body.innerHTML;
 }
 
 /**
@@ -95,18 +106,10 @@ export function plainTextToChips(
  */
 export function chipsToPlainText(html: string): string {
   if (!html) return "";
-  // First convert chips → placeholders so they survive tag stripping.
-  const withPlaceholders = chipsToPlaceholders(html);
-  // Strip all remaining HTML tags Quill may have added (<p>, <br>, …).
-  const stripped = withPlaceholders
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<\/p>\s*<p[^>]*>/gi, " ")
-    .replace(/<[^>]+>/g, "");
-  // Decode the small set of entities we produced.
-  return stripped
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .trim();
+  // The browser's parser decodes every entity exactly once, so a typed
+  // "&lt;" stays "&lt;", and no markup survives in textContent.
+  const doc = parseWithPlaceholders(html);
+  doc.querySelectorAll("br").forEach((lineBreak) => lineBreak.replaceWith(" "));
+  doc.querySelectorAll("p + p").forEach((paragraph) => paragraph.prepend(" "));
+  return (doc.body.textContent ?? "").replace(/ /g, " ").trim();
 }

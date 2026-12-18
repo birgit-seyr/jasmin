@@ -51,7 +51,7 @@ const captchaReset = vi.hoisted(() => vi.fn());
 vi.mock("@shared/auth/FriendlyCaptcha", async () => {
   const { forwardRef, useImperativeHandle } = await import("react");
   return {
-    FriendlyCaptcha: forwardRef<{ reset: () => void }, object>(
+    default: forwardRef<{ reset: () => void }, object>(
       function FriendlyCaptcha(_props, ref) {
         useImperativeHandle(ref, () => ({ reset: captchaReset }));
         return null;

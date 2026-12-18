@@ -1,4 +1,5 @@
 import { Progress, Typography } from "antd";
+import { useTranslation } from "react-i18next";
 import { clientPasswordScore } from "../utils/password";
 
 const { Text } = Typography;
@@ -20,6 +21,7 @@ export function PasswordStrengthMeter({
   password,
   hint,
 }: PasswordStrengthMeterProps) {
+  const { t } = useTranslation();
   const score = clientPasswordScore(password);
   const strokeColor =
     score >= 3
@@ -32,6 +34,7 @@ export function PasswordStrengthMeter({
     <>
       <Progress
         className="password-strength-meter"
+        aria-label={t("auth.password_strength")}
         percent={(score / 4) * 100}
         showInfo={false}
         strokeColor={strokeColor}

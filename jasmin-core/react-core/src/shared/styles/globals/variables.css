@@ -8,12 +8,14 @@
   --color-primary-solid: rgb(34, 108, 71);
   --color-text-on-primary: #ffffff;
 
-  --color-primary-light: rgba(206, 221, 207);
+  /* Light enough for the primary green as text on it, the selected sidebar
+     entry, to clear 4.5:1. */
+  --color-primary-light: rgb(207, 222, 208);
 
   /* Additional theme colors */
   --color-success: #52c41a;
   --color-warning: #faad14;
-  --color-error: #ff4d4f;
+  --color-error: #d9363e;
   --color-info: #632c9e;
 
   /* Custom colors */
@@ -49,6 +51,10 @@
      (#999 gives ~2.85:1 and #8c8c8c ~3.4:1, both too light). */
   --color-text-tertiary: #767676;
   --color-text-muted: #717171;
+  /* AntD's secondary text: Typography type="secondary", form extras, card and
+     list descriptions. Translucent like AntD's own 0.45, which gives 3.4:1 on
+     white; 0.55 clears 4.5:1 on the white and grey surfaces. */
+  --color-text-description: rgba(0, 0, 0, 0.55);
   --color-text-disabled: rgba(0, 0, 0, 0.25);
   /* Text on a fill that keeps its colour in both themes — the brand gradient,
      a fixed-colour button or chip. Not themed, unlike --color-bg-base, which
@@ -63,9 +69,10 @@
   --color-page-bg: #f0f2f5;
   --color-success-bg: #f6ffed;
   /* Success border + readable success text, paired with --color-success-bg for
-     confirmed/finalized surfaces (finalized-notice, success explainer). */
+     confirmed/finalized surfaces (finalized-notice, success explainer) and
+     the success tag. The text clears 4.5:1 on the success background. */
   --color-success-border: #b7eb8f;
-  --color-success-text: #389e0d;
+  --color-success-text: #2d850b;
   /* The same set for something that failed or is still open. */
   --color-error-bg: #fff1f0;
   --color-error-border: #ffccc7;
@@ -159,6 +166,10 @@
   --color-primary-solid: rgb(34, 108, 71);
   --color-text-on-primary: #ffffff;
   --color-primary-light: rgba(76, 175, 120, 0.15);
+  /* AntD's dark algorithm darkens the info colour towards the background, so
+     the light theme's purple would leave a processing tag's text at 1.8:1 on
+     its tint. This lighter purple of the same hue reaches 4.5:1. */
+  --color-info: #b188dd;
   --color-accent: #1f1f1f;
   --color-border-tabs: #555;
 
@@ -175,6 +186,8 @@
      (#737373 gives ~3.9:1); muted #888 passes at ~5.2:1. */
   --color-text-tertiary: #808080;
   --color-text-muted: #888;
+  /* 0.5 clears 4.5:1 up to the dialogs' #1f1f1f and the #262626 surfaces. */
+  --color-text-description: rgba(255, 255, 255, 0.5);
   --color-text-disabled: rgba(255, 255, 255, 0.25);
   --color-shadow: rgba(0, 0, 0, 0.3);
   --color-shadow-strong: rgba(0, 0, 0, 0.45);
@@ -186,6 +199,7 @@
   --color-success-bg: #162312;
   --color-success-border: #274916;
   --color-success-text: #95de64;
+  --color-error: #ff4d4f;
   --color-error-bg: #2a1215;
   --color-error-border: #5c2223;
   --color-error-text: #ff7875;

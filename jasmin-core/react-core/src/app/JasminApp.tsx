@@ -54,7 +54,7 @@ function OwnAccountPage({ page }: { page: ReactNode }) {
 }
 
 export default function JasminApp() {
-  const themeTokens = useTheme();
+  const { token: themeTokens, components: componentTokens } = useTheme();
   const { language, theme: userTheme } = useLocale();
   const { user, isAuthenticated, bootstrapping } = useAuth();
   const { t, i18n } = useTranslation();
@@ -85,6 +85,7 @@ export default function JasminApp() {
       fontFamily:
         "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif",
     },
+    components: componentTokens,
   };
 
   useEffect(() => {

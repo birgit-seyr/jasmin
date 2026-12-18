@@ -1,5 +1,5 @@
 import { Alert, Typography } from "antd";
-import type { FC, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useTimeFormat } from "@hooks/index";
@@ -56,13 +56,13 @@ interface ModalStatusBannerProps {
  * present. Date formatting flows through ``useTimeFormat`` so the
  * tenant-configured date format wins consistently across modals.
  */
-export const ModalStatusBanner: FC<ModalStatusBannerProps> = ({
+export default function ModalStatusBanner({
   kind,
   at,
   reason,
   title,
   atLabel,
-}) => {
+}: ModalStatusBannerProps) {
   const { t } = useTranslation();
   const { formatDateTime } = useTimeFormat();
 
@@ -121,4 +121,4 @@ export const ModalStatusBanner: FC<ModalStatusBannerProps> = ({
       }
     />
   );
-};
+}

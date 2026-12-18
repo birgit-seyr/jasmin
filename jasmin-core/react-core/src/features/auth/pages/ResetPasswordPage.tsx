@@ -5,8 +5,7 @@ import { useTranslation } from "react-i18next";
 import { authPasswordResetConfirmCreate } from "@shared/api/generated/auth/auth";
 import { PasswordIcon } from "@shared/icons";
 import { getErrorMessage } from "@shared/utils/apiError";
-import {
-  FriendlyCaptcha,
+import FriendlyCaptcha, {
   type FriendlyCaptchaHandle,
 } from "@shared/auth/FriendlyCaptcha";
 import { PasswordStrengthMeter } from "../components/PasswordStrengthMeter";

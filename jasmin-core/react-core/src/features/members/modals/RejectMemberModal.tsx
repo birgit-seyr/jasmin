@@ -2,7 +2,7 @@ import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useOnboardingMode } from "@hooks/index";
-import { AdminRejectionModal } from "@shared/modals/AdminRejectionModal";
+import AdminRejectionModal from "@shared/modals/AdminRejectionModal";
 import type { MemberRecord } from "@features/members/pages/types";
 
 interface RejectMemberModalProps {

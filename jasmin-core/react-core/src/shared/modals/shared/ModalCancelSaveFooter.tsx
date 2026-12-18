@@ -56,7 +56,7 @@ interface ModalCancelSaveFooterProps {
  *     }
  *   >
  */
-export const ModalCancelSaveFooter = ({
+export default function ModalCancelSaveFooter({
   onCancel,
   onPrimary,
   loading = false,
@@ -65,7 +65,7 @@ export const ModalCancelSaveFooter = ({
   primaryIcon,
   primaryDanger = false,
   cancelLabel,
-}: ModalCancelSaveFooterProps) => {
+}: ModalCancelSaveFooterProps) {
   const { t } = useTranslation();
   return (
     <>
@@ -85,4 +85,4 @@ export const ModalCancelSaveFooter = ({
       </Button>
     </>
   );
-};
+}

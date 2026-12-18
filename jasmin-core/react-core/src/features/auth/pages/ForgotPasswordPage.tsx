@@ -4,8 +4,7 @@ import { Card, Form, Input, Button, Alert, Typography, Space } from "antd";
 import { useTranslation } from "react-i18next";
 import { authPasswordResetRequestCreate } from "@shared/api/generated/auth/auth";
 import { EmailIcon } from "@shared/icons";
-import {
-  FriendlyCaptcha,
+import FriendlyCaptcha, {
   type FriendlyCaptchaHandle,
 } from "@shared/auth/FriendlyCaptcha";
 import { LanguageSwitcher } from "@shared/ui";

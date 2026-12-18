@@ -59,7 +59,7 @@ vi.mock("@shared/api/generated/auth/auth", () => ({
 // The captcha widget renders nothing without a sitekey, and this tenant sets
 // none.
 vi.mock("@shared/auth/FriendlyCaptcha", () => ({
-  FriendlyCaptcha: forwardRef(function FriendlyCaptcha() {
+  default: forwardRef(function FriendlyCaptcha() {
     return null;
   }),
 }));

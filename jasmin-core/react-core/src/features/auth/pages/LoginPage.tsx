@@ -1,6 +1,5 @@
 import { useSubscriptionTerm, useTenant } from "@hooks/index";
-import {
-  FriendlyCaptcha,
+import FriendlyCaptcha, {
   type FriendlyCaptchaHandle,
 } from "@shared/auth/FriendlyCaptcha";
 import { useAuth } from "@shared/contexts/AuthContext";
@@ -441,7 +440,7 @@ const LoginPage = () => {
               <Text
                 role="button"
                 tabIndex={0}
-                aria-label={t("about.open")}
+                aria-haspopup="dialog"
                 onClick={() => setAboutOpen(true)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
