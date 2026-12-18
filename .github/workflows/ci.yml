@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -143,6 +145,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         id: setup-python
@@ -175,8 +179,10 @@ jobs:
         # the 3.14 that setup-python installed — so it errors "3.12.3 is not
         # supported by the project (^3.14)". Point Poetry at the exact
         # interpreter via setup-python's ``python-path`` output before install.
+        env:
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         run: |
-          poetry env use "${{ steps.setup-python.outputs.python-path }}"
+          poetry env use "$PYTHON_PATH"
           poetry install --no-interaction --no-ansi
 
       - name: Format check (ruff format)
@@ -286,7 +292,8 @@ jobs:
         # required request field against the newest v* tag's schema. A
         # deliberate break goes into scripts/api_breaking_changes.ignore with
         # its reason. The checkout holds one commit and no tags, so only the
-        # tag's commit is fetched.
+        # tag's commit is fetched; the repository is public, so the fetch
+        # needs no credentials.
         working-directory: .
         run: |
           tag=$(git ls-remote --tags --refs --sort=-v:refname origin 'v*' | awk 'NR == 1 { sub("refs/tags/", "", $2); print $2 }')
@@ -325,6 +332,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Verify super-admin IP allowlist guardrail
         # Fail-closed deny-all terminal directive + dedicated super-admin
@@ -343,11 +352,13 @@ jobs:
             -v "$PWD/scripts/check_gateway_config.sh:/check.sh:ro" \
             nginx:1.31-alpine sh /check.sh
 
-      - name: Lint the shell scripts and Dockerfiles
+      - name: Lint the shell scripts, Dockerfiles and workflows
         # shellcheck (warnings and errors) over every *.sh and hadolint over
         # the Dockerfiles: the deploy, rollback, backup and restore scripts
         # carry the riskiest operations, and a `set -e` exit hidden in an
-        # assignment or an unquoted variable shows only when they run.
+        # assignment or an unquoted variable shows only when they run. zizmor
+        # over .github: an expression expanded into a shell, a credential left
+        # in the checkout, a Dependabot updater without a cooldown.
         run: ./scripts/lint_shell_and_dockerfiles.sh
 
   docker-smoke:
@@ -369,6 +380,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build + start backend (postgres, redis, migrations, runserver)
         # ``up backend`` also starts its depends_on (postgres, redis). The dev
@@ -436,6 +449,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Generate throwaway keys
         run: |
@@ -554,6 +569,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run gitleaks
         run: |

@@ -122,12 +122,12 @@ export default function ShareDays() {
       }, {});
 
       const response = await commissioningSharesBulkUpdateUpdate(
-        dataToSend as unknown as Share,
         {
           year: selectedYear,
           delivery_week: selectedWeek,
           day_number: deliveryDay,
         },
+        dataToSend as unknown as Share,
       );
 
       // The response should be an array from get_days

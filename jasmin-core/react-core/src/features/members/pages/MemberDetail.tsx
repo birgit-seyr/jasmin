@@ -473,7 +473,7 @@ const MemberDetail = () => {
             // Refresh the member detail so the card's coop_shares_total reflects
             // any shares just subscribed/edited in the modal.
             queryClient.invalidateQueries({
-              queryKey: getCommissioningMembersRetrieveQueryKey(id),
+              queryKey: getCommissioningMembersRetrieveQueryKey(id!),
             });
           }}
         />
@@ -485,7 +485,7 @@ const MemberDetail = () => {
         onClose={() => setCancelMembershipVisible(false)}
         onCancelled={() =>
           queryClient.invalidateQueries({
-            queryKey: getCommissioningMembersRetrieveQueryKey(id),
+            queryKey: getCommissioningMembersRetrieveQueryKey(id!),
           })
         }
       />

@@ -28,13 +28,19 @@ def _without_option(name: str, valid_from: datetime.date = _START) -> ShareType:
     return share_type
 
 
-def _free_option() -> str:
-    """An option no share type of the test schema uses."""
-    used = set(ShareType.objects.values_list("share_option", flat=True))
-    free = [option for option in ShareOptions.values if option not in used]
-    if not free:
-        pytest.skip("every share option is taken in the test schema")
-    return free[0]
+def _free_option(share_type: ShareType) -> str:
+    """An option ``share_type`` doesn't hold and no other share type uses.
+
+    The schema is shared, and transactional tests leave share types behind,
+    so the option is taken from whichever others hold it; the test's
+    transaction gives it back."""
+    option = next(
+        option for option in ShareOptions.values if option != share_type.share_option
+    )
+    ShareType.objects.filter(share_option=option).exclude(pk=share_type.pk).update(
+        share_option=None
+    )
+    return option
 
 
 @pytest.mark.django_db
@@ -66,7 +72,7 @@ class TestShareTypesWithoutOption:
 class TestPickingTheOption:
     def test_a_share_type_without_one_gets_a_free_option(self, tenant):
         share_type = _without_option("Fleischanteil")
-        option = _free_option()
+        option = _free_option(share_type)
         share_type.share_option = option
         share_type.save()
         share_type.refresh_from_db()
@@ -81,11 +87,11 @@ class TestPickingTheOption:
 
     def test_a_planned_share_type_keeps_its_option(self, tenant):
         share_type = _without_option("Gemüseanteil")
-        share_type.share_option = _free_option()
+        share_type.share_option = _free_option(share_type)
         share_type.save()
         variation = ShareTypeVariationFactory(share_type=share_type, size="M")
         ShareContentFactory(share=ShareFactory(share_type_variation=variation))
-        share_type.share_option = _free_option()
+        share_type.share_option = _free_option(share_type)
         with pytest.raises(ShareTypeShareOptionLocked):
             share_type.save()
 
@@ -93,7 +99,7 @@ class TestPickingTheOption:
         share_type = _without_option("Fleischanteil")
         variation = ShareTypeVariationFactory(share_type=share_type, size="M")
         ShareContentFactory(share=ShareFactory(share_type_variation=variation))
-        option = _free_option()
+        option = _free_option(share_type)
         share_type.share_option = option
         share_type.save()
         share_type.refresh_from_db()
@@ -101,17 +107,17 @@ class TestPickingTheOption:
 
     def test_default_contents_lock_it_too(self, tenant):
         share_type = _without_option("Gemüseanteil")
-        share_type.share_option = _free_option()
+        share_type.share_option = _free_option(share_type)
         share_type.save()
         variation = ShareTypeVariationFactory(share_type=share_type, size="M")
         DefaultShareContentFactory(share_type_variation=variation)
-        share_type.share_option = _free_option()
+        share_type.share_option = _free_option(share_type)
         with pytest.raises(ShareTypeShareOptionLocked):
             share_type.save()
 
     def test_a_planned_share_type_stays_editable_otherwise(self, tenant):
         share_type = _without_option("Gemüseanteil")
-        share_type.share_option = _free_option()
+        share_type.share_option = _free_option(share_type)
         share_type.save()
         variation = ShareTypeVariationFactory(share_type=share_type, size="M")
         ShareContentFactory(share=ShareFactory(share_type_variation=variation))
@@ -125,7 +131,7 @@ class TestPickingTheOption:
 class TestShareTypesApi:
     def test_the_office_picks_the_option(self, tenant, api_client):
         share_type = _without_option("Fleischanteil")
-        option = _free_option()
+        option = _free_option(share_type)
 
         response = api_client.patch(
             f"/api/commissioning/share_types/{share_type.id}/",

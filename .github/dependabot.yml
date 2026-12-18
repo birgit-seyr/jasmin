@@ -1,3 +1,6 @@
+# Every updater waits until a release is three days old (`cooldown`), the window
+# in which a hijacked version is usually found and pulled. Security updates
+# don't wait.
 version: 2
 updates:
   # Backend Python deps
@@ -5,6 +8,8 @@ updates:
     directory: "/jasmin-core/django-core"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
     labels: ["dependencies", "backend"]
     groups:
@@ -38,6 +43,8 @@ updates:
     directory: "/jasmin-core/react-core"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
     labels: ["dependencies", "frontend"]
     groups:
@@ -80,13 +87,6 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "react-leaflet"
         update-types: ["version-update:semver-major"]
-      # Orval 8 regenerates the WHOLE typed API client (src/shared/api/
-      # generated). That output is a build artifact we regenerate with
-      # `make generate-api` and review as a diff — never hand-merged — and CI
-      # gates that it matches schema.yml. A bot PR carrying a regenerated
-      # client from a new major is the wrong shape for that workflow.
-      - dependency-name: "orval"
-        update-types: ["version-update:semver-major"]
       # A major of i18next and one of react-i18next are ONE migration, not two
       # bumps: each react-i18next major peers on the newest i18next one
       # (react-i18next 18 on i18next >= 27.0.1). Translation loading is
@@ -125,6 +125,8 @@ updates:
     directory: "/jasmin-core/e2e"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 2
     labels: ["dependencies", "ci"]
     groups:
@@ -143,6 +145,8 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 3
     labels: ["dependencies", "ci"]
 
   # Base images of the images we build: python:*-slim (backend), node:*-alpine
@@ -157,6 +161,8 @@ updates:
       - "/backups"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
     labels: ["dependencies", "docker"]
     ignore:
       # The backup image's pg_dump must match the server's major version, so
@@ -180,6 +186,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
     labels: ["dependencies", "docker"]
     ignore:
       # A new Postgres major can't open the old data directory: it takes a dump

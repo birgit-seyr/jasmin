@@ -7,8 +7,63 @@ whichever conftest it sits under, goes here.
 
 from __future__ import annotations
 
+import os
+
 import pytest
 from django.db import connection
+from hypothesis import HealthCheck, settings
+
+pytest_plugins = ["pytester"]
+
+# The property tests' profile under `make mutation-backend`. mutmut calls each
+# test several times in one process, which Hypothesis takes for one test run
+# from differing executors; and fixed examples let a rerun kill the same mutants.
+settings.register_profile(
+    "mutation",
+    derandomize=True,
+    suppress_health_check=[HealthCheck.differing_executors],
+)
+
+
+def _skip_reason(report: pytest.TestReport | pytest.CollectReport) -> str:
+    longrepr = report.longrepr
+    if isinstance(longrepr, tuple):
+        return longrepr[2].removeprefix("Skipped: ")
+    return str(longrepr)
+
+
+def _skips_failing_ci(config: pytest.Config) -> list[tuple[str, str]]:
+    """The ``(test id, reason)`` of every skipped test, in a CI run.
+
+    The guard tests skip themselves when a file or binary they check is missing
+    (react-core, restore.sh, Ghostscript, WeasyPrint's libraries). In CI all of
+    them are present, so a skip there means a path moved or an install broke,
+    and the run fails.
+    """
+    if not os.environ.get("CI"):
+        return []
+    reporter = config.pluginmanager.get_plugin("terminalreporter")
+    if reporter is None:
+        return []
+    return [
+        (report.nodeid, _skip_reason(report))
+        for report in reporter.stats.get("skipped", [])
+    ]
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    if session.exitstatus == pytest.ExitCode.OK and _skips_failing_ci(session.config):
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def pytest_terminal_summary(terminalreporter, config: pytest.Config) -> None:
+    unexpected = _skips_failing_ci(config)
+    if not unexpected:
+        return
+    terminalreporter.section("skipped in CI", sep="=", red=True, bold=True)
+    for nodeid, reason in unexpected:
+        terminalreporter.line(f"{nodeid}: {reason}")
+    terminalreporter.line("A CI run skips no test (apps/conftest.py).")
 
 
 @pytest.fixture(autouse=True)

@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { commissioningDataImportCreate } from "@shared/api/generated/commissioning/commissioning";
-import { CsvImportButton } from "../CsvImportModal";
+import CsvImportButton from "../CsvImportButton";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -112,7 +112,7 @@ describe("CsvImportButton", () => {
 
   describe("upload", () => {
     const post = vi.mocked(commissioningDataImportCreate);
-    const sentBody = () => post.mock.calls[0][0];
+    const sentBody = () => post.mock.calls[0][0]!;
 
     async function importFile() {
       post.mockResolvedValue({

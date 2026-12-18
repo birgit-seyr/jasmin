@@ -13,12 +13,15 @@ REACT_DIR = jasmin-core/react-core
 # So resolve the project's venv interpreter DIRECTLY (it works regardless of
 # pyenv/poetry shell state), and only fall back to `poetry run python` if no
 # venv is found. Override anytime: `make migrate PYTHON=/path/to/python`.
+# A venv counts only once the project is installed in it (its `django-admin`
+# exists): Poetry leaves empty venvs behind, e.g. after a Python upgrade, and
+# the glob would otherwise pick one of those by name order.
 ifndef PYTHON
 PYTHON := $(shell \
 	for p in "$$VIRTUAL_ENV/bin/python" \
 	         $$HOME/Library/Caches/pypoetry/virtualenvs/jasmin-django-core-*/bin/python \
 	         $$HOME/.cache/pypoetry/virtualenvs/jasmin-django-core-*/bin/python; do \
-	  [ -x "$$p" ] && { echo "$$p"; exit 0; }; \
+	  [ -x "$$p" ] && [ -x "$${p%/python}/django-admin" ] && { echo "$$p"; exit 0; }; \
 	done; echo "poetry run python")
 endif
 
@@ -290,6 +293,22 @@ knip:
 test-frontend:
 	$(COMPOSE_DEV) exec -e NODE_ENV=test frontend npm run test:run
 
+# Mutation testing of the money, ISO-week and tier-price helpers
+# (stryker.config.js), run by hand each quarter; not part of `check` or CI.
+# The report lands in react-core/reports/mutation/.
+.PHONY: mutation-frontend
+mutation-frontend:
+	$(COMPOSE_DEV) exec -e NODE_ENV=test frontend npm run test:mutation
+
+# The same for the backend's money, line-pricing, ISO-week and tier-price
+# helpers ([tool.mutmut] in pyproject.toml). On the host like test-local, as
+# the tier-price tests read react-core's case table. The copy it tests lands
+# in jasmin-core/django-core-mutants/; `mutmut browse` in django-core shows the
+# survivors.
+.PHONY: mutation-backend
+mutation-backend:
+	cd $(DJANGO_DIR) && $(PYTHON) -m mutmut run
+
 # Likewise a production build: `vite build` keeps an inherited NODE_ENV, so the
 # container's "development" would bundle development React and skew `size`.
 .PHONY: build
@@ -385,7 +404,8 @@ audit-frontend:
 secrets:
 	./scripts/secret_scan.sh
 
-# CI's shellcheck over the *.sh files and hadolint over the Dockerfiles.
+# CI's shellcheck over the *.sh files, hadolint over the Dockerfiles and zizmor
+# over the workflows and dependabot.yml.
 .PHONY: lint-shell
 lint-shell:
 	./scripts/lint_shell_and_dockerfiles.sh

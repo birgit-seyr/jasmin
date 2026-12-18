@@ -7,7 +7,9 @@ import {
   formatWeekKey,
   hasWeekBegun,
   isDayInPast,
+  isoWeekRangeLabel,
   isWeekInPast,
+  isYearInPast,
   mondayOfIsoWeek,
   nextIsoWeek,
   previousIsoWeek,
@@ -114,6 +116,44 @@ describe("isWeekInPast", () => {
     expect(isWeekInPast(2026, 52)).toBe(false);
     expect(isWeekInPast(2026, 51)).toBe(true);
   });
+
+  it("does not count a missing week as past", () => {
+    at("2027-01-01");
+
+    expect(isWeekInPast(2026, null)).toBe(false);
+    expect(isWeekInPast(null, 51)).toBe(false);
+  });
+});
+
+describe("isYearInPast", () => {
+  it("counts only the years before this one as past", () => {
+    at("2026-11-12");
+
+    expect(isYearInPast(2025)).toBe(true);
+    expect(isYearInPast(2026)).toBe(false);
+    expect(isYearInPast(2027)).toBe(false);
+    expect(isYearInPast(null)).toBe(false);
+  });
+});
+
+describe("isoWeekRangeLabel", () => {
+  it.each([
+    ["a single week", "2026-06-29", "2026-07-05", "KW 27"],
+    ["weeks of one ISO year", "2026-06-29", "2026-07-26", "KW 27–30"],
+    ["the ISO week across New Year", "2026-12-28", "2027-01-03", "KW 53"],
+    // The dash between two years sits between thin spaces.
+    ["weeks across New Year", "2026-12-14", "2027-01-10", "KW 51/2026 – KW 1/2027"],
+    ["the same week of two years", "2025-12-29", "2027-01-10", "KW 1/2026 – KW 1/2027"],
+  ])("names %s", (_label, validFrom, validUntil, expected) => {
+    expect(isoWeekRangeLabel(validFrom, validUntil, "KW")).toBe(expected);
+  });
+
+  it("is empty when a bound is missing or no date", () => {
+    expect(isoWeekRangeLabel("2026-06-29", undefined, "KW")).toBe("");
+    expect(isoWeekRangeLabel(null, "2026-07-05", "KW")).toBe("");
+    expect(isoWeekRangeLabel("2026-06-29", "not a date", "KW")).toBe("");
+    expect(isoWeekRangeLabel("not a date", "2026-07-05", "KW")).toBe("");
+  });
 });
 
 describe("isDayInPast", () => {
@@ -184,6 +224,19 @@ describe("termWeekKeys", () => {
       "2026-1",
       "2026-2",
     ]);
+  });
+
+  it.each([
+    ["without an end", null],
+    ["with an end that is no date", dayjs("")],
+  ])("keys 104 weeks ahead of an open term %s", (_label, until) => {
+    // Wednesday of week 15 of 2026; 104 weeks on is the Wednesday of week 14
+    // of 2028, as 2026 has 53 ISO weeks.
+    const keys = termWeekKeys(dayjs("2026-04-08"), until);
+
+    expect(keys).toHaveLength(105);
+    expect(keys[0]).toBe("2026-15");
+    expect(keys.at(-1)).toBe("2028-14");
   });
 });
 

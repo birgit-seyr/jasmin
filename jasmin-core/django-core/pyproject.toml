@@ -93,6 +93,9 @@ factur-x = ">=6.6,<8.0"
 pypdf = ">=6.21.4"
 # IBAN well-formedness check (``apps/shared/iban_validator.py``).
 python-stdnum = "^2.2"
+# Sanitises office- and tenant-written HTML before it goes into an email
+# (``apps/shared/html_sanitizer.py``).
+nh3 = "^0.3.8"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.0.3"
@@ -125,6 +128,7 @@ djangorestframework-stubs = "^3.18.1"
 pytest-randomly = "^5.0.0"
 hypothesis = "^6.177.1"
 vulture = "^2.16"
+mutmut = "^3.10.0"
 
 [tool.django]
 settings_module = "config.settings"
@@ -211,6 +215,44 @@ exclude_lines = [
 show_missing = true
 skip_covered = false
 precision = 1
+
+# Mutation testing of the small cores whose tests must be airtight: the money
+# rounding, the line pricing, the ISO-week arithmetic and the tier-price picker.
+# Run by hand (`make mutation-backend`), not in CI: a surviving mutant is either
+# a missing test or a change no input can observe.
+[tool.mutmut]
+source_paths = ["apps/"]
+only_mutate = [
+    "apps/shared/money.py",
+    "apps/commissioning/models/mixin.py",
+    "apps/commissioning/utils/iso_week_utils.py",
+    "apps/commissioning/services/tier_price.py",
+]
+# pytest-django puts the nearest directory holding a manage.py on sys.path; the
+# copy needs its own, or the tests import the unmutated apps one level up.
+also_copy = ["config/", "core/", "manage.py"]
+# Beside django-core, so the tier-price tests find react-core's case table the
+# way they do from django-core itself.
+mutants_dir = "../django-core-mutants"
+# Only the cores' own tests count: a view test that happens to call them would
+# kill mutants without saying anything about the cores. None of them touches the
+# database, which a forked test run on macOS crashes on.
+pytest_add_cli_args_test_selection = [
+    "apps/shared/tests/test_money.py",
+    "apps/shared/tests/test_money_properties.py",
+    "apps/commissioning/tests/tests_model_methods_and_mixins/test_line_pricing_properties.py",
+    "apps/commissioning/tests/tests_utils/test_iso_week_utils.py",
+    "apps/commissioning/tests/tests_utils/test_iso_week_properties.py",
+    "apps/commissioning/tests/tests_services/test_tier_price.py::test_the_case_table_is_there",
+    "apps/commissioning/tests/tests_services/test_tier_price.py::test_pick_tier_price_matches_the_browser",
+    "apps/commissioning/tests/tests_services/test_tier_price.py::test_pick_tier_price_from_amount_matches_the_browser",
+    "apps/commissioning/tests/tests_services/test_tier_price.py::TestPickTierPriceOnTheServer",
+]
+# Only the lines those tests run are mutated: the rest of mixin.py (the model
+# mixins) and the helpers that read a model instance are left to the database
+# tests.
+mutate_only_covered_lines = true
+pytest_add_cli_args = ["--hypothesis-profile=mutation"]
 
 # Ruff lints and formats the backend.
 # Run: `poetry run ruff check apps config core scripts`

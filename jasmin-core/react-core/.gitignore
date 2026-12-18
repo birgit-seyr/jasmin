@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Stryker's sandbox and its HTML report (npm run test:mutation)
+/.stryker-tmp
+/reports
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

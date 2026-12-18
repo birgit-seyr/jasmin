@@ -22,6 +22,13 @@
       "expected": "1.80"
     },
     {
+      "case": "a second price below 1 still applies",
+      "pu_count": 5,
+      "prices": { "price_1": "1.00", "price_2": "0.90", "price_3": "0.80" },
+      "tiers": [1, 5, 10],
+      "expected": "0.90"
+    },
+    {
       "case": "a fractional count past the second threshold",
       "pu_count": 5.5,
       "prices": { "price_1": "2.00", "price_2": "1.80", "price_3": "1.60" },
@@ -222,6 +229,14 @@
       "case": "a zero PU size counts as 1",
       "amount": "5",
       "amount_per_pu": "0.000",
+      "prices": { "price_1": "2.00", "price_2": "1.80", "price_3": "1.60" },
+      "tiers": [1, 5, 10],
+      "expected": "1.80"
+    },
+    {
+      "case": "a negative PU size counts the amount as PU",
+      "amount": "5",
+      "amount_per_pu": "-2.000",
       "prices": { "price_1": "2.00", "price_2": "1.80", "price_3": "1.60" },
       "tiers": [1, 5, 10],
       "expected": "1.80"

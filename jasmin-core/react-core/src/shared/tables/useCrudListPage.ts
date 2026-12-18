@@ -40,7 +40,9 @@ export interface CrudResource<
   useList: (...args: any[]) => ListQueryResult;
   create: (payload: TPayload) => Promise<unknown>;
   update: (id: string, payload: TPayload) => Promise<unknown>;
-  delete: (id: string, extra?: Record<string, unknown>) => Promise<unknown>;
+  // Only the id: a generated destroy's second argument is its AbortSignal, or
+  // the query params where the endpoint takes some — bind those in a closure.
+  delete: (id: string) => Promise<unknown>;
   getListQueryKey: (...args: any[]) => readonly unknown[];
 }
 
@@ -145,7 +147,7 @@ export function useCrudListPage<
       wrapApiFunctions<TPayload>({
         create: (payload) => resource.create(payload),
         update: (id, payload) => resource.update(id, payload),
-        delete: (id, extra) => resource.delete(id, extra),
+        delete: (id) => resource.delete(id),
       }),
     [resource],
   );

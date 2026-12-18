@@ -74,7 +74,16 @@ the matching section of Part 1.
   by the user with `make release` (a `vYYYY.MM.DD` tag on main); never run it.
   It refuses while the newest nightly E2E run on main isn't green
   (`--skip-e2e-check` or `SKIP_E2E_CHECK=1` overrides, with a warning).
-- **The word "Tapir" never appears in a commit message or in `CHANGELOG.md`.**
+- **A change that gives the host application something to do gets its
+  `HOST-CHANGES.md` entry** under `## Unreleased`, in the same step: a new
+  dependency of the modules it imports, a setting, a changed or newly refused
+  field of a viewset or service the sync writes through
+  (`apps/shared/tests/test_starts_inside_a_host.py` imports them). Written as
+  steps for the
+  host's developers. `make release` turns that section into the tag's only
+  when it lists something.
+- **The word "Tapir" never appears in a commit message, `CHANGELOG.md` or
+  `HOST-CHANGES.md`.**
   Describe the case without the name: "when jasmin runs inside a host
   application", "the synced share types". Code, comments and tests may name it.
 - **Never guess paths.** Always check which ones this repository actually uses —
@@ -582,6 +591,12 @@ finding registers can only shrink; a size pin may grow a little, as below.
   `jasmin-core/django-core/vulture_whitelist.py` with its reason, and
   `knip.jsonc` ignores only what knip cannot see. Neither reports an ignore
   entry that stopped matching, so delete one with the code it covered.
+- **No install scripts.** react-core and e2e install with `ignore-scripts=true`
+  (their `.npmrc`), so no dependency runs code at install time. A new
+  dependency that really needs its install script gets an explicit `npm
+  rebuild <pkg> --ignore-scripts=false` step, with its reason in the `.npmrc`.
+  `npm run` skips pre- and post-scripts under this setting, so package.json
+  defines none.
 
 ### Commissioning isolation
 
@@ -854,6 +869,25 @@ named `SomethingTests` silently never runs.
 deadline=None, database=None)`: bounded, no timing deadline, no example
 database on disk.
 
+**A CI run fails on a skipped test.** The guard tests skip themselves when a
+file or binary they check is missing (react-core, `backups/restore.sh`,
+Ghostscript, WeasyPrint's libraries). In CI all of them are present, so
+`apps/conftest.py` fails the session when `CI` is set and any test skipped, and
+lists those tests under "skipped in CI". Locally (`CI` unset) a skip stays a
+skip. A test that would skip in CI for a reason of its own makes its own data
+instead.
+
+**Mutation testing, by hand each quarter.** `make mutation-backend` runs
+mutmut (`[tool.mutmut]` in `pyproject.toml`) over `apps/shared/money.py`, the
+line-pricing helpers in `apps/commissioning/models/mixin.py`,
+`iso_week_utils.py` and the tier-price picker, with only their own
+database-free tests, and mutates only the lines those tests run. It is not part
+of `make check` or CI. A survivor is either a missing test — add one; a
+tier-price case goes into the shared `tierPriceCases.json` — or a change no
+input can observe. The copy lands in `jasmin-core/django-core-mutants/`;
+`poetry run mutmut browse` in django-core shows the survivors. Property tests
+run there under the `mutation` Hypothesis profile (`apps/conftest.py`).
+
 **Test both the present AND absent case of an optional/nullable FK** (or any
 presence-guarded branch). A guard like `x.seller.name if x.seller else ""`
 short-circuits: a fixture that leaves the FK NULL takes the `else` branch and
@@ -992,6 +1026,13 @@ vi.mock("react-i18next", () => ({
 - **Property tests** (`*.property.test.ts`) use fast-check with a bounded
   `numRuns`. `fc.assert` returns a promise and must be awaited, or a failing
   property passes.
+- **Mutation testing** (Stryker, `stryker.config.js`) runs by hand each
+  quarter over `src/shared/utils/lineNetto.ts`, `weekRange.ts` and
+  `tierPrice.ts`, against their own unit and property tests only: `make
+  mutation-frontend` (or `npm run test:mutation` in react-core). It is not part
+  of `make check` or CI. A surviving mutant gets a focused test unless no input
+  can observe it. The HTML report lands in `react-core/reports/mutation/`
+  (gitignored).
 
 ---
 
@@ -1067,8 +1108,9 @@ Located in `jasmin-core/django-core/apps/`:
 
 `apps/shared/` also holds standalone always-shared utility modules (importable
 from `commissioning`): `auth_cookies.py`, `csp_report.py`, `csv_safety.py`,
-`deferred_email.py`, `iban_validator.py`, `image_upload.py`, `invitations.py`,
-`iso_week_filters.py`, `languages.py`, `model_fields.py`, `money.py`,
+`deferred_email.py`, `html_sanitizer.py`, `iban_validator.py`,
+`image_upload.py`, `invitations.py`, `iso_week_filters.py`, `languages.py`,
+`model_fields.py`, `money.py`,
 `openapi_params.py`, `outbound_hosts.py`, `packing_mode_hooks.py`,
 `pii_logging.py`, `pii_masking.py`, `query_params.py`, `request_utils.py`,
 `retention.py`, `sepa_mandate_hooks.py`, `smtp_host_validator.py`,
@@ -1247,6 +1289,7 @@ POSTGRES_PORT=5433 poetry run pytest --maxfail=1 -q        # stop after first fa
 POSTGRES_PORT=5433 poetry run pytest --randomly-seed=1234  # replay one random order
 POSTGRES_PORT=5433 poetry run pytest -p no:randomly        # file order
 POSTGRES_PORT=5433 poetry run pytest --cov=apps --cov-report=html
+make mutation-backend                       # mutmut over the money, ISO-week and tier-price cores (host, ~2 min)
 ```
 
 **`POSTGRES_PORT=5433` is not optional on the host.** The setting defaults to
@@ -1270,6 +1313,7 @@ Pytest configuration lives in `pyproject.toml`:
 cd jasmin-core/react-core
 npm run test:run                 # Run tests
 npm run type-check               # TypeScript check (no emit)
+npm run test:mutation            # Stryker on the money / ISO-week / tier-price helpers (by hand, quarterly; make mutation-frontend)
 ```
 
 **E2E tests (Playwright):**
@@ -1318,7 +1362,8 @@ lint-pins, knip, audit, test-local, test-frontend, size.
 would break a bundle a live tab still runs (a removed endpoint or response
 field, a narrowed enum, a newly required request field); a deliberate break
 goes into `scripts/api_breaking_changes.ignore` with its reason. `lint-shell`
-runs shellcheck over the shell scripts and hadolint over the Dockerfiles.
+runs shellcheck over the shell scripts, hadolint over the Dockerfiles and
+zizmor (offline, `.github/zizmor.yml`) over the workflows and `dependabot.yml`.
 The backend suite runs on the host (`test-local`), as in CI's checkout: some
 tests read repo files outside `django-core` that the backend container doesn't
 mount. `deps-check` comes first because the containers' venv and `node_modules`
@@ -1395,8 +1440,8 @@ npm run lint:fix                 # Auto-fix issues
   `.trivyignore` skips one of those with an expiry date. It then boots them on
   production settings with the app logged in as its own database role, and
   takes a backup through a restore (`docker-smoke` boots the dev image)
-- Gateway: the nginx config check, shellcheck over the shell scripts and
-  hadolint over the Dockerfiles
+- Gateway: the nginx config check, shellcheck over the shell scripts, hadolint
+  over the Dockerfiles and zizmor over the workflows
 - Two "you forgot to regenerate" gates fail PRs most often: `makemigrations
   --check --dry-run`, and the schema-freshness diff (`spectacular` then
   `git diff --exit-code` on `schema.yml`)

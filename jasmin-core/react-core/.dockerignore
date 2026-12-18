@@ -11,6 +11,8 @@ dist
 npm-debug.log*
 yarn-debug.log*
 coverage
+reports
+.stryker-tmp
 .cache
 Dockerfile*
 .dockerignore

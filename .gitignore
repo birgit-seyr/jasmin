@@ -59,6 +59,8 @@ htmlcov/
 .coverage
 .coverage.*
 coverage.xml
+# mutmut's mutated copy of django-core (make mutation-backend)
+jasmin-core/django-core-mutants/
 .DS_Store
 .env.local
 .env.development.local

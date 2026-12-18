@@ -1,0 +1,6 @@
+# zizmor (scripts/lint_shell_and_dockerfiles.sh) reads this file.
+rules:
+  dependabot-cooldown:
+    config:
+      # The cooldown dependabot.yml sets; zizmor's own floor is seven days.
+      days: 3

@@ -89,8 +89,15 @@ class TestLineNetto:
     @_PROPERTY
     @given(st.one_of(st.none(), _AMOUNTS), _RABATTS)
     def test_a_missing_amount_or_price_costs_nothing(self, value, rabatt):
-        assert _calc_line_netto(amount=None, price_per_unit=value, rabatt=rabatt) == 0
-        assert _calc_line_netto(amount=value, price_per_unit=None, rabatt=rabatt) == 0
+        """Written "0.00" on the wire, never "-0.00" beside a negative amount."""
+        assert (
+            str(_calc_line_netto(amount=None, price_per_unit=value, rabatt=rabatt))
+            == "0.00"
+        )
+        assert (
+            str(_calc_line_netto(amount=value, price_per_unit=None, rabatt=rabatt))
+            == "0.00"
+        )
 
 
 class TestLineBrutto:
@@ -125,6 +132,13 @@ class TestTaxBreakdown:
                 Fraction(group["netto"]) * Fraction(group["rate"]) / 100
             )
             assert group["brutto"] == group["netto"] + group["tax"]
+
+    def test_half_a_cent_of_tax_rounds_up(self):
+        """7 % of 1.50 is 0.105: the tax is 0.11, where rounding half to even
+        would give 0.10."""
+        (group,) = tax_breakdown([_Line(Decimal("1"), Decimal("1.50"), None, 7)])
+        assert group["tax"] == Decimal("0.11")
+        assert group["brutto"] == Decimal("1.61")
 
     @_PROPERTY
     @given(st.lists(_LINES, max_size=30))

@@ -142,12 +142,8 @@ export default function ListResellers() {
     (id: unknown, patch: Record<string, unknown>) => {
       queryClient.setQueryData(
         getCommissioningResellersListQueryKey(RESELLER_LIST_PARAMS),
-        (old: unknown) =>
-          Array.isArray(old)
-            ? old.map((row) =>
-                (row as TableRecord).id === id ? { ...row, ...patch } : row,
-              )
-            : old,
+        (old) =>
+          old?.map((row) => (row.id === id ? { ...row, ...patch } : row)),
       );
     },
     [queryClient],

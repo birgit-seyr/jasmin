@@ -169,6 +169,12 @@ class TestWeekSequences:
         assert weeks == set(iso_week_range(*iso_year_week(monday), num_weeks + 1))
 
     @_PROPERTY
+    @given(_DATES)
+    def test_a_range_without_one_end_covers_no_week(self, day):
+        assert weeks_in_range(None, day) == set()
+        assert weeks_in_range(day, None) == set()
+
+    @_PROPERTY
     @given(_YEAR_WEEKS, _DAY_INDEXES, _DAY_INDEXES)
     @example((2026, 1), 5, 1)
     @example((2027, 1), 5, 1)

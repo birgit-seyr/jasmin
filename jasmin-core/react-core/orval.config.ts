@@ -16,6 +16,9 @@ export default defineConfig({
       target: 'src/shared/api/generated',
       schemas: 'src/shared/api/generated/models',
       client: 'react-query',
+      // The mutator (axiosService) takes an axios request config; orval's
+      // default client builds fetch-style calls it couldn't handle.
+      httpClient: 'axios',
       mock: false,
       clean: true,
       prettier: false,

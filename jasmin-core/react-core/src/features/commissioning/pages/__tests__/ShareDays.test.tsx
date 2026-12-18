@@ -86,7 +86,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
   return {
     useCommissioningSharesGetDaysList,
     getCommissioningSharesGetDaysListQueryKey: queryKey,
-    commissioningSharesBulkUpdateUpdate: (body: unknown, params: unknown) =>
+    commissioningSharesBulkUpdateUpdate: (params: unknown, body: unknown) =>
       api.saveDays(body, params),
   };
 });

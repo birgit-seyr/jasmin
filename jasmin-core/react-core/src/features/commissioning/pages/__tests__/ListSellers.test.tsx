@@ -127,7 +127,7 @@ vi.mock("@features/commissioning/modals/OrganicCertificatesModal", () => ({
 
 // The real import button and dialog, without the rest of the shared modals.
 vi.mock("@shared/modals", async () => ({
-  CsvImportButton: (await import("@shared/modals/CsvImportModal")).CsvImportButton,
+  CsvImportButton: (await import("@shared/modals/CsvImportButton")).default,
 }));
 
 // Its upload stands for a CSV the import endpoint took in full.

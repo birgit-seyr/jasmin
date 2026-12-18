@@ -3,4 +3,4 @@ export { default as AboutModal } from './AboutModal';
 export { default as LoggingModal } from './LoggingModal';
 export { default as InviteUserModal } from './InviteUserModal';
 export { default as SepaMandateDetailsModal } from './SepaMandateDetailsModal';
-export { CsvImportButton } from './CsvImportModal';
+export { default as CsvImportButton } from './CsvImportButton';

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Cut a release: turn CHANGELOG.md's "Unreleased" section into a dated version,
-# commit that, tag the commit and push both to origin.
+# and HOST-CHANGES.md's too when it lists something, commit that, tag the
+# commit and push both to origin.
 #
 # The tag is vYYYY.MM.DD (UTC date), with .2, .3, ... for a second or third
 # release on the same day. A fork pulls from one tag to the next and reads the
-# CHANGELOG sections in between. Deploying stays scripts/update.sh, which takes
-# the pushed commit once its CI run is green.
+# CHANGELOG sections in between; a host application reads HOST-CHANGES.md the
+# same way. Deploying stays scripts/update.sh, which takes the pushed commit
+# once its CI run is green.
 #
 # Refuses unless on main, with a clean tree, level with origin/main, with CI
 # green for that commit, with the newest run of the nightly E2E suite
@@ -46,6 +48,26 @@ done
 cd "$(git rev-parse --show-toplevel)"
 
 changelog=CHANGELOG.md
+host_changes=HOST-CHANGES.md
+
+# The lines between "## Unreleased" and the next "## " heading of a file.
+unreleased_of() {
+  awk '/^## Unreleased/ {inside=1; next} /^## / {inside=0} inside' "$1"
+}
+
+# A fresh, empty "Unreleased" above the section that becomes the release.
+roll_into_release() {
+  local file=$1 tmp
+  tmp=$(mktemp)
+  awk -v tag="$tag" '
+    /^## Unreleased/ && !done { print; print ""; print "## " tag; done=1; next }
+    { print }
+  ' "$file" >"$tmp"
+  # cat, not mv: mktemp's file is mode 600, and the file keeps its own mode.
+  cat "$tmp" >"$file"
+  rm "$tmp"
+  git add "$file"
+}
 
 branch=$(git rev-parse --abbrev-ref HEAD)
 if [ "$branch" != main ]; then
@@ -100,8 +122,7 @@ else
   fi
 fi
 
-# The lines between "## Unreleased" and the next "## " heading.
-unreleased=$(awk '/^## Unreleased/ {inside=1; next} /^## / {inside=0} inside' "$changelog")
+unreleased=$(unreleased_of "$changelog")
 if [ -z "$(printf '%s' "$unreleased" | tr -d '[:space:]')" ]; then
   echo "release: nothing under '## Unreleased' in $changelog" >&2
   exit 1
@@ -116,17 +137,13 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   tag="$tag.$n"
 fi
 
-# A fresh, empty "Unreleased" above the section that becomes the release.
-tmp=$(mktemp)
-awk -v tag="$tag" '
-  /^## Unreleased/ && !done { print; print ""; print "## " tag; done=1; next }
-  { print }
-' "$changelog" >"$tmp"
-# cat, not mv: mktemp's file is mode 600, and the changelog keeps its own mode.
-cat "$tmp" >"$changelog"
-rm "$tmp"
+roll_into_release "$changelog"
+# A release that gives the host application nothing to do adds no section, so
+# every tag heading there means work.
+if [ -n "$(unreleased_of "$host_changes" | tr -d '[:space:]')" ]; then
+  roll_into_release "$host_changes"
+fi
 
-git add "$changelog"
 git commit --quiet -m "release $tag"
 git tag -a "$tag" -m "$tag"
 git push --quiet origin main "$tag"
