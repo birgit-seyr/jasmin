@@ -240,7 +240,7 @@ def coerce_param(raw: str, name: str, spec: ParamSpec):
         # consumers do real date work (``.isocalendar()`` week iteration,
         # ``.isoformat()`` for export filenames, ORM date filters).
         try:
-            return datetime.strptime(token, "%Y-%m-%d").date()
+            return datetime.strptime(token, "%Y-%m-%d").date()  # noqa: DTZ007 - only the date is kept
         except (TypeError, ValueError) as exc:
             raise InvalidQueryParam(
                 f"Parameter '{name}' must be a date (YYYY-MM-DD)",

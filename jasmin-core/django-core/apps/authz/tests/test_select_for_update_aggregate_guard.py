@@ -79,7 +79,7 @@ def _mask_comments_and_strings(source: str) -> str:
 
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
-    except (tokenize.TokenizeError, IndentationError, SyntaxError):
+    except tokenize.TokenizeError, IndentationError, SyntaxError:
         return source
 
     def _blank_chars_on_line(row: int, start_col: int, end_col: int) -> None:

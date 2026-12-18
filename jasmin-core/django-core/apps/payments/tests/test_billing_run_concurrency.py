@@ -125,7 +125,7 @@ def _create_run_in_thread(schema_name, period_start, period_end, collection_date
                     collection_date=collection_date,
                 )
                 return (run.pk, run.charge_count)
-            except (NoEligibleCharges, NoValidSepaMandates):
+            except NoEligibleCharges, NoValidSepaMandates:
                 return (None, 0)
     finally:
         for conn in connections.all():

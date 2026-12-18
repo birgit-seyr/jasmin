@@ -222,7 +222,7 @@ def prune_old_background_jobs() -> None:
 # not mask a live consumer — the database is the concern of the backend's
 # readiness probe, /health/ready/. This is infra, not a business job, so it is
 # intentionally NOT in run_periodic_tasks_now.
-_HEARTBEAT_FILE = os.environ.get("HUEY_HEARTBEAT_FILE", "/tmp/huey_heartbeat")
+_HEARTBEAT_FILE = os.environ.get("HUEY_HEARTBEAT_FILE", "/tmp/huey_heartbeat")  # noqa: S108 - a timestamp the container's healthcheck reads, no secret
 
 # Short: the push runs on a worker thread every minute, and Kuma sits on the
 # same Docker network.
@@ -246,7 +246,8 @@ def _push_to_monitor() -> None:
         return
     url = urllib.parse.urlunsplit(parts._replace(query="status=up&msg=OK", fragment=""))
     try:
-        with urllib.request.urlopen(url, timeout=_MONITOR_PUSH_TIMEOUT_SECONDS):
+        # The scheme is checked above.
+        with urllib.request.urlopen(url, timeout=_MONITOR_PUSH_TIMEOUT_SECONDS):  # noqa: S310
             pass
     except (OSError, ValueError, http.client.HTTPException) as error:
         log.warning(

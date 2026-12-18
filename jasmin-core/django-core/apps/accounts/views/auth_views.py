@@ -579,7 +579,7 @@ def step_up_view(request: Request) -> Response:
             totp_code=totp_code,
             current_access_payload=payload,
         )
-    except (InvalidCredentials, TwoFactorInvalidCode):
+    except InvalidCredentials, TwoFactorInvalidCode:
         # Step-up checks the password and the code itself, outside
         # ``authenticate()``, so axes counts a wrong one only through this
         # report — toward the same (email, IP) lockout a failed login feeds.

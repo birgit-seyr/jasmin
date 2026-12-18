@@ -217,7 +217,7 @@ def _create_article(
     # Potatoes and other goods by the heavy crate go into a share less finely.
     is_heavy = article.unit == UnitOptions.KG and per_pu >= 8
     # Seeded, so that every farm gets the same values.
-    pick = random.Random(f"{article.name} {article.unit}").choice
+    pick = random.Random(f"{article.name} {article.unit}").choice  # noqa: S311
     share_article = ShareArticle.objects.create(
         article_number=str(article_number),
         name=article.name,

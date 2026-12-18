@@ -54,7 +54,7 @@ class _AmountNotSent(enum.Enum):
     """Type of ``AMOUNT_NOT_SENT`` (a single-member enum so the sentinel is
     distinguishable from ``None`` for the type checker)."""
 
-    TOKEN = "amount_not_sent"
+    TOKEN = "amount_not_sent"  # noqa: S105 - a sentinel, no secret
 
 
 # ``update_order_content(amount=AMOUNT_NOT_SENT)``: the request body carried no
@@ -275,8 +275,7 @@ class OrderContentService:
             )
             result.append(item)
 
-        for offer in unused_offers:
-            result.append(serialize_unused_offer(offer))
+        result.extend(serialize_unused_offer(offer) for offer in unused_offers)
 
         order_block = None
         if order is not None:

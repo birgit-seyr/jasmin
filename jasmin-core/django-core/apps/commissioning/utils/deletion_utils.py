@@ -116,7 +116,7 @@ def bulk_deletable_pks(
             )
         # Anything exotic (custom managers, abstract bases, etc.) — bail out
         # and let the caller use the per-instance path.
-        except (AttributeError, TypeError, ValueError, FieldError):
+        except AttributeError, TypeError, ValueError, FieldError:
             return set(), True
 
     return set(pks) - non_deletable, False

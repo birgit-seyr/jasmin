@@ -1,4 +1,3 @@
-# ruff: noqa: F401
 from .accounts import JasminUserFactory
 from .basics import (
     ContactEntityFactory,

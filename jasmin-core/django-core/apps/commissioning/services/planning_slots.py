@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import astuple, dataclass
-from typing import Any, ClassVar, TypeVar
+from typing import Any, ClassVar
 
 from django.db.models import Model, Q, QuerySet
 
@@ -19,12 +19,10 @@ from ..models import ShareContent, ShareTypeVariation
 from ..models.choices import UnitOptions, VegetableSizeOptions
 from ..utils.composite_id_utils import parse_slot_id
 
-_ModelT = TypeVar("_ModelT", bound=Model)
 
-
-def in_share_option(
-    queryset: QuerySet[_ModelT], share_option: str | None, *, variation: str
-) -> QuerySet[_ModelT]:
+def in_share_option[ModelT: Model](
+    queryset: QuerySet[ModelT], share_option: str | None, *, variation: str
+) -> QuerySet[ModelT]:
     """``queryset`` narrowed to ``share_option``, reached through the share
     type variation at ``variation``; all of it for no option."""
     if share_option is None:

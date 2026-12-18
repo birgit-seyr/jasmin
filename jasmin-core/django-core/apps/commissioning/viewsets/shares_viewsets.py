@@ -1536,9 +1536,8 @@ class ShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             yield "\ufeff"  # BOM first so Excel opens UTF-8 correctly.
 
             # Header: KW | Variation1 | Variation2 | ...
-            header = ["KW"]
-            for variation in sorted_variations:
-                header.append(variations[variation]["label"])
+            labels = [variations[variation]["label"] for variation in sorted_variations]
+            header = ["KW", *labels]
             yield writer.writerow(escape_csv_row(header))
 
             # Target weight row

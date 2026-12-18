@@ -22,14 +22,13 @@ recompute and returns the drifted rows. Used by the
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import TypeAlias
 
 from django.db import transaction
 
 from ..models import CurrentStockBalance
 from .snapshot_service import SnapshotService
 
-EntityKey: TypeAlias = tuple[str, str | None, str | None, str | None]
+type EntityKey = tuple[str, str | None, str | None, str | None]
 
 
 def _lock_sort_key(key: EntityKey) -> tuple[str, str, str, str]:

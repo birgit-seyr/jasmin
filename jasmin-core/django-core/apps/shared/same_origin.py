@@ -35,7 +35,7 @@ from __future__ import annotations
 import functools
 import logging
 from collections.abc import Callable
-from typing import Concatenate, ParamSpec, TypeVar
+from typing import Concatenate
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -51,10 +51,6 @@ _PASSING_FETCH_SITES = frozenset({"same-origin", "none"})
 # Outside a browser both headers are whatever the caller sends, so the log line
 # carries a truncated, repr-escaped copy of each.
 _MAX_LOGGED_HEADER_CHARS = 200
-
-_P = ParamSpec("_P")
-_R = TypeVar("_R")
-_RequestT = TypeVar("_RequestT", bound=HttpRequest)
 
 
 def _hostname(url: str) -> str | None:
@@ -116,9 +112,9 @@ def refuse_cross_origin(request: HttpRequest) -> None:
     )
 
 
-def require_same_origin(
-    view: Callable[Concatenate[_RequestT, _P], _R],
-) -> Callable[Concatenate[_RequestT, _P], _R]:
+def require_same_origin[RequestT: HttpRequest, **P, R](
+    view: Callable[Concatenate[RequestT, P], R],
+) -> Callable[Concatenate[RequestT, P], R]:
     """Run :func:`refuse_cross_origin` before ``view``.
 
     Goes directly above the ``def``, beneath ``@api_view`` and the class
@@ -127,7 +123,7 @@ def require_same_origin(
     """
 
     @functools.wraps(view)
-    def guarded(request: _RequestT, /, *args: _P.args, **kwargs: _P.kwargs) -> _R:
+    def guarded(request: RequestT, /, *args: P.args, **kwargs: P.kwargs) -> R:
         refuse_cross_origin(request)
         return view(request, *args, **kwargs)
 

@@ -158,7 +158,7 @@ def _einvoice_xml_error(
     try:
         parser.feed(raw)
         root: Element = parser.close()
-    except (ParseError, ValueError, LookupError):
+    except ParseError, ValueError, LookupError:
         # ValueError covers defusedxml's refusals and an encoding expat can't
         # read, LookupError an encoding Python doesn't know.
         return "uploaded e-invoice XML is not well-formed, or carries a DTD"
@@ -207,7 +207,7 @@ def _einvoice_mismatch(
     sum_brutto: Decimal | None
     try:
         sum_brutto = document.sum_brutto
-    except (AttributeError, TypeError):
+    except AttributeError, TypeError:
         sum_brutto = None
     if sum_brutto is not None and grand_total:
         try:
@@ -215,7 +215,7 @@ def _einvoice_mismatch(
                 "0.01"
             ):
                 return "uploaded e-invoice total does not match this document"
-        except (InvalidOperation, ValueError, TypeError):
+        except InvalidOperation, ValueError, TypeError:
             pass
 
     return None

@@ -663,7 +663,6 @@
     "no_plots_available": "Für keine Freilandfläche sind Beete hinterlegt. Bitte zuerst Beete je Fläche eintragen.",
     "batch_does_not_fit": "Dieser Satz braucht mehr zusammenhängende Zellen, als eine passende Fläche bietet. Entweder mehr Beete dieses Typs anlegen oder den Beettyp des Satzes leeren.",
     "bed_type_mismatch": "Dieser Satz ist für einen anderen Beettyp gerechnet. Die Beetanzahl gilt für Beete dieses Typs, deshalb muss die Kultur vollständig in einem Block dieses Typs liegen.",
-    "solution_not_found": "Dieser Plan existiert nicht (mehr).",
     "plan_infeasible": "Mit diesen Vorgaben ist kein Plan möglich. Meist übersteigt der Flächenbedarf die vorhandenen Beete, oder die Fruchtfolge lässt einer Familie keinen Platz.",
     "plan_solve_timed_out": "Der Solver hat im Zeitbudget keinen Plan gefunden. Zeitbudget in den Solver-Einstellungen erhöhen oder die Reihenabstandsregel abschalten.",
     "placement_out_of_bounds": "Diese Platzierung läuft über das Ende der Fläche hinaus.",

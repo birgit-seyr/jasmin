@@ -53,7 +53,7 @@ def _decrypt_or_none(configured_keys, token):
     """
     try:
         return _build_crypter(configured_keys).decrypt(token)
-    except (ValueError, InvalidToken):
+    except ValueError, InvalidToken:
         return None
 
 

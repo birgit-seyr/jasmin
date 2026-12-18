@@ -11,11 +11,11 @@ apps/commissioning/models/shares.py: 1023
 apps/commissioning/serializers/members_serializer.py: 1140
 apps/commissioning/serializers/resellers_serializer.py: 1201
 apps/commissioning/serializers/shares_serializer.py: 1086
-apps/commissioning/services/offer_service.py: 1097
+apps/commissioning/services/offer_service.py: 1051
 apps/commissioning/views/reseller_views.py: 1262
 apps/commissioning/viewsets/members_viewsets.py: 1502
 apps/commissioning/viewsets/resellers_viewsets.py: 1510
-apps/commissioning/viewsets/shares_viewsets.py: 2264
+apps/commissioning/viewsets/shares_viewsets.py: 2263
 apps/payments/services.py: 1244
 apps/shared/super_admin/viewsets.py: 1160
 config/settings.py: 1278

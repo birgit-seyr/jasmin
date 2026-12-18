@@ -300,7 +300,7 @@ class DocumentationExportService:
                     )
                     if start <= instance_date <= end:
                         result.append((instance, instance_date))
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
         return result
 

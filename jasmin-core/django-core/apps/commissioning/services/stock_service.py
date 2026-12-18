@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime, time
 from decimal import Decimal
-from typing import TypeAlias
 
 from django.db.models import Q
 from django.utils import timezone
@@ -15,7 +14,7 @@ from ..utils.iso_week_utils import week_day_to_date
 
 # A stock query's scope: per entity field, one value or several (the
 # collections ``_build_base_filter`` expands into an ``__in``).
-EntityFilter: TypeAlias = Mapping[str, str | list[str] | set[str] | tuple[str, ...]]
+type EntityFilter = Mapping[str, str | list[str] | set[str] | tuple[str, ...]]
 
 
 def _build_base_filter(

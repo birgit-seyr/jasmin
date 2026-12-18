@@ -13,20 +13,12 @@ decoding to physical positions (as long as a plot's bed count is stable).
 """
 
 
-def physical_cell(linear_index: int, cells_per_bed: int) -> tuple[int, int]:
-    """Map a linear (serpentine) cell index to ``(bed, offset_within_bed)``.
+def linear_index(bed: int, offset: int, cells_per_bed: int) -> int:
+    """Map ``(bed, offset_within_bed)`` to the linear (serpentine) cell index.
 
     Even beds run front-to-back, odd beds back-to-front, so a contiguous run of
     linear cells traces the tractor's path.
     """
-    bed, offset = divmod(linear_index, cells_per_bed)
-    if bed % 2 == 1:
-        offset = cells_per_bed - 1 - offset
-    return bed, offset
-
-
-def linear_index(bed: int, offset: int, cells_per_bed: int) -> int:
-    """Inverse of :func:`physical_cell`."""
     if bed % 2 == 1:
         offset = cells_per_bed - 1 - offset
     return bed * cells_per_bed + offset

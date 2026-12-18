@@ -239,7 +239,7 @@ class _Subscriber:
             try:
                 with transaction.atomic():
                     self._subscribe(member, variation, station_day)
-            except (ShareTypeVariationOverCapacity, DeliveryStationOverCapacity):
+            except ShareTypeVariationOverCapacity, DeliveryStationOverCapacity:
                 continue
             return True
         return False

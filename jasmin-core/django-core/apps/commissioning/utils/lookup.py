@@ -12,16 +12,14 @@ must NOT wrap this in ``try``/``except``.
 
 from __future__ import annotations
 
-from typing import Any, TypeVar
+from typing import Any
 
 from django.db.models import Model, QuerySet
 
 from core.errors import BadRequestError, JasminError, NotFoundError
 
-M = TypeVar("M", bound=Model)
 
-
-def get_or_404(
+def get_or_404[M: Model](
     model: type[M],
     obj_id: Any,
     label: str,

@@ -535,7 +535,7 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
             raw = new_settings_data.get(field, getattr(current_settings, field, None))
             try:
                 return int(raw)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 return None
 
         min_shares = _bound("min_number_coop_shares")

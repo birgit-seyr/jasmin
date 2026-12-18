@@ -59,11 +59,10 @@ def mask_account_holder(value: str | None) -> str:
     """
     if not value:
         return ""
-    masked_tokens = []
-    for token in value.split():
-        masked_tokens.append(
-            token if len(token) <= 1 else token[0] + _BULLET * (len(token) - 1)
-        )
+    masked_tokens = [
+        token if len(token) <= 1 else token[0] + _BULLET * (len(token) - 1)
+        for token in value.split()
+    ]
     return " ".join(masked_tokens)
 
 

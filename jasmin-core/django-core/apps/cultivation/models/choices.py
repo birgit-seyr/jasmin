@@ -17,8 +17,3 @@ class FertilizerRequirementsOptions(models.TextChoices):
     WEAK = "WEAK"
     MIDDLE = "MIDDLE"
     STRONG = "STRONG"
-
-
-class SeedType(models.TextChoices):
-    G = "G", "G"  ### counted in single grains
-    g = "g", "g"  ### counted in grams

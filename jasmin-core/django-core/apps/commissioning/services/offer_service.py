@@ -294,7 +294,7 @@ class OfferService:
                     }
                 )
 
-            for _key, item_data in group_items.items():
+            for item_data in group_items.values():
                 share_article = item_data["share_article"]
                 forecast_size = item_data["size"]
 
@@ -605,62 +605,18 @@ class OfferService:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _collect_forecast_amounts_for_group(
-        year: int, delivery_week: int, offer_group: OfferGroup
-    ) -> dict[tuple, dict]:
-        """
-        Collect forecast amounts for a specific offer group.
-        Includes forecasts that are:
-        1. Marked for_all_resellers=True, OR
-        2. Linked to this specific offer_group via ForecastOfferGroup
-        """
-        # Get forecast IDs linked to this offer group
-        group_forecast_ids = set(
-            ForecastOfferGroup.objects.filter(offer_group=offer_group).values_list(
-                "forecast_id", flat=True
-            )
-        )
-
-        # Get all forecasts that are either for_all_resellers or linked to this group
-        forecasts = (
-            Forecast.objects.filter(
-                year=year,
-                delivery_week=delivery_week,
-            )
-            .filter(Q(for_all_resellers=True) | Q(id__in=group_forecast_ids))
-            .select_related("share_article")
-        )
-
-        group_items: dict[tuple, dict] = {}
-
-        for forecast in forecasts:
-            key = (forecast.share_article_id, forecast.unit, forecast.size)
-            if key not in group_items:
-                group_items[key] = {
-                    "share_article": forecast.share_article,
-                    "unit": forecast.unit,
-                    "size": forecast.size,
-                    "forecast_amount": Decimal("0"),
-                }
-            group_items[key]["forecast_amount"] += Decimal(forecast.amount or 0)
-
-        return group_items
-
-    @staticmethod
     def _collect_forecast_amounts_by_group(
         year: int,
         delivery_week: int,
         offer_groups: list[OfferGroup],
     ) -> dict[str, dict[tuple, dict]]:
-        """Batched form of ``_collect_forecast_amounts_for_group`` for the whole
-        offer-group set: two queries total instead of two per group (the
-        ``for_all_resellers`` forecasts were otherwise re-scanned once per
-        group, and the ForecastOfferGroup link query ran per group).
+        """The week's forecast amounts per offer group, for the whole
+        offer-group set in two queries.
 
-        Returns ``{offer_group_id_str: {(share_article_id, unit, size): {...}}}``
-        and reproduces the single-group helper exactly — a forecast is included
-        in a group iff it is ``for_all_resellers`` OR linked to that group, and
-        counted once even when both hold (the original ``Q | Q`` filter dedups).
+        Returns ``{offer_group_id_str: {(share_article_id, unit, size): {...}}}``.
+        A forecast is included in a group iff it is ``for_all_resellers`` OR
+        linked to that group through ForecastOfferGroup, and counted once even
+        when both hold.
         """
         forecasts = list(
             Forecast.objects.filter(year=year, delivery_week=delivery_week)
@@ -896,23 +852,21 @@ class OfferService:
             id__in=requested_ids, offer_group=offer_group
         ).select_related("contact")
 
-        results: list[dict] = []
-
         # Any requested id missing from the queryset above (stale selection,
         # wrong offer group, deleted reseller) is silently dropped by the
         # filter. Record each as a failed result so the progress bar reaches
         # 100% (processed reconciles with total) and the office sees why an
         # id was skipped instead of facing a job that looks stuck.
         found_ids = {str(reseller.id) for reseller in resellers}
-        for missing_id in requested_ids:
-            if missing_id not in found_ids:
-                results.append(
-                    {
-                        "reseller_id": missing_id,
-                        "reseller_name": "Unknown",
-                        **SendFailure.NOT_IN_OFFER_GROUP.row_fields(),
-                    }
-                )
+        results: list[dict] = [
+            {
+                "reseller_id": missing_id,
+                "reseller_name": "Unknown",
+                **SendFailure.NOT_IN_OFFER_GROUP.row_fields(),
+            }
+            for missing_id in requested_ids
+            if missing_id not in found_ids
+        ]
         # Surface the skipped ids immediately so the bar reflects them even
         # when there is no valid reseller left to iterate below.
         if results:

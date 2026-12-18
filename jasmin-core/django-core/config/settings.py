@@ -46,7 +46,7 @@ RUNNING_IN_DOCKER = os.environ.get("RUNNING_IN_DOCKER", "False").lower() == "tru
 
 # Refuse to boot in production with insecure defaults.
 if not DEBUG:
-    if SECRET_KEY == "dev-secret-key-change-in-production":
+    if SECRET_KEY == "dev-secret-key-change-in-production":  # noqa: S105 - the dev default being refused
         raise ValueError("DJANGO_SECRET_KEY must be set in production.")
     # Checked per key, not on the raw string: the value may be a
     # comma-separated rotation list, and the dev key must not survive in it

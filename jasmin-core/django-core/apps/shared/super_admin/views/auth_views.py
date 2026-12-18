@@ -75,7 +75,7 @@ class SuperAdminRefreshToken(RefreshToken):
     minimal SuperAdminBlacklistedToken model and check against that.
     """
 
-    def check_blacklist(self) -> None:  # noqa: D401  (override)
+    def check_blacklist(self) -> None:
         with schema_context("public"):
             jti = self.payload.get("jti")
             if jti and SuperAdminBlacklistedToken.objects.filter(jti=jti).exists():

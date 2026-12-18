@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from datetime import date, timedelta
-from typing import Any, TypeVar
+from typing import Any
 
 from django.db.models import Q
 from django.utils import timezone
@@ -26,10 +26,6 @@ from ..models import (
     ShareDelivery,
 )
 from .recompute import recompute_shares
-
-_StationDayRow = TypeVar(
-    "_StationDayRow", ShareDelivery, CapacityReservation, ExternalShareDemand
-)
 
 
 def _station_day_of_week(
@@ -53,13 +49,13 @@ def _station_day_of_week(
     return resolve
 
 
-def _repoint(
-    model: type[_StationDayRow],
-    rows: Iterable[_StationDayRow],
+def _repoint[StationDayRow: (ShareDelivery, CapacityReservation, ExternalShareDemand)](
+    model: type[StationDayRow],
+    rows: Iterable[StationDayRow],
     monday_of: Callable[[Any], date],
     first_monday: date,
     resolve: Callable[[date], DeliveryStationDay | None],
-) -> list[_StationDayRow]:
+) -> list[StationDayRow]:
     """Move the ``rows`` of the weeks from ``first_monday`` on onto the row
     ``resolve`` gives their week; returns the moved ones."""
     moved = []

@@ -156,7 +156,7 @@ def _read_default(spec: EmailTemplateSpec, language: str) -> tuple[str, str]:
             except TemplateDoesNotExist:
                 logger.info("email_templates: missing %s, trying fallback", path)
                 continue
-            except (TemplateSyntaxError, ValueError, TypeError, OSError):
+            except TemplateSyntaxError, ValueError, TypeError, OSError:
                 # A real syntax/render error — log loudly so we don't
                 # silently fall back to the wrong language.
                 logger.exception(

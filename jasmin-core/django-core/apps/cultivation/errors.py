@@ -6,7 +6,7 @@ hand-built ``Response`` objects. Callers pass the human message:
 ``raise NoBatchesToPlace("No finalized batches for 2027.")``.
 """
 
-from core.errors import BadRequestError, ConflictError, NotFoundError
+from core.errors import BadRequestError, ConflictError
 
 
 class PlotNameRequired(BadRequestError):
@@ -44,10 +44,6 @@ class BedTypeMismatch(BadRequestError):
     """
 
     code = "cultivation.bed_type_mismatch"
-
-
-class SolutionNotFound(NotFoundError):
-    code = "cultivation.solution_not_found"
 
 
 class PlanInfeasible(BadRequestError):

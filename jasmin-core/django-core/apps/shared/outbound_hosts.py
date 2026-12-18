@@ -64,7 +64,7 @@ def resolves_to_internal_address(host: str | None) -> bool:
 
     try:
         resolved = _resolve_ips(candidate)
-    except (socket.gaierror, UnicodeError, ValueError):
+    except socket.gaierror, UnicodeError, ValueError:
         return False
     return any(_is_internal_ip(ip) for ip in resolved)
 

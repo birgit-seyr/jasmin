@@ -3,14 +3,22 @@
 from __future__ import annotations
 
 import datetime as _dt
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from django.utils import timezone
 from isoweek import Week
 
+if TYPE_CHECKING:
+    from ..models import Order, ShareDelivery
+
 
 def week_day_to_date(year: int, week: int, day_index: int) -> _dt.date:
-    """Convert (ISO year, ISO week, day index 0=Mon…6=Sun) to a calendar date."""
+    """Convert (ISO year, ISO week, day index 0=Mon…6=Sun) to a calendar date.
+
+    An out-of-range week or day index is not refused: ``isoweek`` carries it
+    into the neighbouring week or year (week 53 of a 52-week year is week 1
+    of the next). Query parameters refuse such a week before it gets here.
+    """
     return Week(year, week).day(day_index)
 
 
@@ -27,24 +35,24 @@ def delivery_date_from_fields(
     of the duck-typed variant, keeping one implementation of the day-priority
     rule. Day priority: explicit ``changed_day_number`` override, else the
     SharesDeliveryDay ``day_number``. The index is a 0=Mon…6=Sun
-    DayNumberOptions value (``week_day_to_date`` raises on out-of-range).
+    DayNumberOptions value; a missing year, week or day gives ``None``.
     """
     day_idx = changed_day_number
     if day_idx is None:
         day_idx = delivery_day_number
     try:
         return week_day_to_date(year, delivery_week, day_idx)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
 
 
-def share_delivery_date(share_delivery) -> _dt.date | None:
+def share_delivery_date(share_delivery: ShareDelivery) -> _dt.date | None:
     """Resolve the calendar date a ShareDelivery actually happens on.
 
     Reads the linked Share's ISO ``(year, week)`` plus a day index — an
     explicit ``changed_day_number`` if set, else the delivery_day's
-    ``day_number``. Returns ``None`` for a malformed Share row. Duck-typed on
-    ``share_delivery`` so this stays a pure date helper with no model import.
+    ``day_number``. Returns ``None`` for a malformed Share row. The model is
+    imported for the type checker only, so this stays a pure date helper.
     Single source for the optin, cancellation and billing-regen flows.
     """
     share = share_delivery.share
@@ -77,7 +85,7 @@ def previous_day_stock_coordinates(reference_date: _dt.date) -> StockCoordinates
     return StockCoordinates(year=iso[0], week=iso[1], day_index=iso[2] - 1)
 
 
-def date_from_order(order) -> _dt.date:
+def date_from_order(order: Order | None) -> _dt.date:
     """Return the calendar date for an order's ``(year, delivery_week, day_number)``.
 
     Falls back to today when ``order`` is ``None`` or its ``day_number`` is
@@ -91,10 +99,10 @@ def date_from_order(order) -> _dt.date:
 
 
 def coerce_document_date(
-    raw,
+    raw: _dt.date | str | None,
     *,
     fallback_date: _dt.date | None = None,
-    fallback_order=None,
+    fallback_order: Order | None = None,
 ) -> _dt.date | None:
     """Resolve a user-supplied document date.
 
@@ -131,10 +139,10 @@ def coerce_document_date(
                 fallback_order.delivery_week,
                 fallback_order.day_number,
             )
-        except (ValueError, TypeError):
-            # week_day_to_date raises ValueError on out-of-range week/day_number
-            # and TypeError on None / wrong-type inputs; everything else (e.g.
-            # an unexpected attribute miss) should bubble up.
+        except ValueError, TypeError:
+            # isoweek raises TypeError on None / wrong-type inputs and
+            # ValueError on a year outside its range; everything else (e.g. an
+            # unexpected attribute miss) should bubble up.
             pass
     return None
 

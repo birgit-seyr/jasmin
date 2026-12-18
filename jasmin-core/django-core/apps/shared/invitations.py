@@ -67,7 +67,7 @@ def _tenant_default_language(default: str = DEFAULT_LANGUAGE_CODE) -> str:
         from apps.shared.tenants.models import Tenant
 
         tenant = Tenant.objects.get(schema_name=schema)
-    except (Tenant.DoesNotExist, OperationalError, ProgrammingError):
+    except Tenant.DoesNotExist, OperationalError, ProgrammingError:
         # No tenant row, or DB unreachable / unmigrated. Best-effort
         # lookup → fall back to the caller's default.
         return default
@@ -339,7 +339,7 @@ def get_invitation(token: str):
         invitation = UserInvitation.objects.select_related("user", "member").get(
             token=token
         )
-    except (UserInvitation.DoesNotExist, ValueError):
+    except UserInvitation.DoesNotExist, ValueError:
         return None
     if invitation.status != InvitationStatus.SENT or invitation.is_expired:
         return None

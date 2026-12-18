@@ -989,7 +989,7 @@ def _validated_offer_price(raw: Any) -> Any:
         return raw
     try:
         amount = Decimal(str(raw).strip())
-    except (InvalidOperation, ValueError, TypeError):
+    except InvalidOperation, ValueError, TypeError:
         raise SubscriptionPriceInvalid(raw) from None
     if not offer_price_fits_column(amount):
         raise SubscriptionPriceInvalid(raw)

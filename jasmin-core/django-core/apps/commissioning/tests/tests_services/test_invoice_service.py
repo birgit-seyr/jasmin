@@ -268,7 +268,7 @@ def _write_out_of_band(row, column: str, value) -> None:
         cursor.execute("SET session_replication_role = replica;")
         try:
             cursor.execute(
-                f"UPDATE {table} SET {column} = %s WHERE id = %s",  # noqa: S608
+                f"UPDATE {table} SET {column} = %s WHERE id = %s",
                 [value, str(row.id)],
             )
         finally:

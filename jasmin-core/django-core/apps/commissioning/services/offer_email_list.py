@@ -100,7 +100,7 @@ def offer_list_context(
         "offer_list_html": _list_html(lines, labels, language),
         "offer_list_text": _list_text(lines, labels),
         # Rich text the office wrote in the settings, as it wrote it.
-        "order_instructions_html": mark_safe(instructions),
+        "order_instructions_html": mark_safe(instructions),  # noqa: S308
         "order_instructions_text": instructions_text,
     }
 
@@ -206,7 +206,7 @@ def _list_html(lines: list[_Line], labels: list[str], language: str) -> str:
         + "</tr>"
         for line in lines
     )
-    return mark_safe(
+    return mark_safe(  # noqa: S308 - every label and cell is escaped above
         '<table style="border-collapse: collapse; width: 100%; margin-bottom: 16px;">'
         f'<thead><tr style="background: #f5f5f5; text-align: left;">{header}</tr>'
         f"</thead><tbody>{rows}</tbody></table>"

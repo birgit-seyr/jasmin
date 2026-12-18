@@ -83,8 +83,8 @@ def _to_pdfa3(pdf_bytes: bytes) -> bytes:
         def_ps.write_text(_PDFA_DEF_PS_TEMPLATE.format(icc=_SRGB_ICC))
 
         try:
-            subprocess.run(
-                [
+            subprocess.run(  # noqa: S603 - a fixed argv of our own paths, no shell
+                [  # noqa: S607 - the runtime image's Ghostscript, on PATH
                     "gs",
                     # SAFER is on by default (GS 10.x). The ICC is read from
                     # inside the prologue via ``(path) file``, which SAFER blocks

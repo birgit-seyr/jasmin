@@ -587,7 +587,7 @@ def _subscription_start(headers: list[str], line: _CsvLine) -> datetime.date:
         return datetime.date.fromisoformat(
             line.cells[headers.index("valid_from")].strip()
         )
-    except (ValueError, IndexError, AttributeError):
+    except ValueError, IndexError, AttributeError:
         return datetime.date.max
 
 

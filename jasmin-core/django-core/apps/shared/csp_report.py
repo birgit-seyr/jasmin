@@ -71,7 +71,7 @@ def csp_report_view(request: HttpRequest) -> HttpResponse:
     raw = request.read(_MAX_REPORT_BYTES)
     try:
         payload = json.loads(raw.decode("utf-8", errors="replace"))
-    except (ValueError, UnicodeDecodeError):
+    except ValueError, UnicodeDecodeError:
         logger.warning(
             "csp.violation.malformed ip=%s host=%s ua=%r",
             request.META.get("REMOTE_ADDR", "?"),

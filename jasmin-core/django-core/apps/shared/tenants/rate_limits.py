@@ -108,7 +108,7 @@ def resolve_action_rate_limit(tenant: Any, action: str) -> tuple[int, int]:
         raw = override.get(key, default[key])
         try:
             value = int(raw)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return default[key]
         # A non-positive override would disable the cap entirely; treat it as
         # "unset" and fall back to the protective default.

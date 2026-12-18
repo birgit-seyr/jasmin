@@ -22,7 +22,7 @@ from decimal import ROUND_HALF_UP, Decimal
 CENT = Decimal("0.01")
 
 
-def to_decimal(value) -> Decimal:
+def to_decimal(value: Decimal | float | str | None) -> Decimal:
     """Coerce ``value`` to ``Decimal`` without binary-floating-point drift.
 
     ``None`` counts as zero; ``Decimal``s pass through unchanged; everything
@@ -36,7 +36,7 @@ def to_decimal(value) -> Decimal:
     return Decimal(str(value))
 
 
-def round_money(value) -> Decimal:
+def round_money(value: Decimal | float | str | None) -> Decimal:
     """Coerce ``value`` (see :func:`to_decimal`) and round to whole cents
     with ``ROUND_HALF_UP``."""
     return to_decimal(value).quantize(CENT, rounding=ROUND_HALF_UP)

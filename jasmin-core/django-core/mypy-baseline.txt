@@ -2,7 +2,7 @@
 # Managed by scripts/mypy_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/mypy_baseline.py freeze
-# 242 finding(s).
+# 241 finding(s).
 
 apps/accounts/services/auth_service.py: Argument 1 to "update_last_login" has incompatible type "None"; expected "type[JasminUser]"  [arg-type]
 apps/commissioning/management/commands/seed_test_users.py: Argument 1 to "_seed_one" of "Command" has incompatible type "object"; expected "dict[str, Any]"  [arg-type]
@@ -168,7 +168,6 @@ apps/commissioning/viewsets/basics_viewsets.py: Argument 1 to "active_on_date_q"
 apps/commissioning/viewsets/basics_viewsets.py: Function "apps.commissioning.viewsets.basics_viewsets.ShareArticleViewSet.list" is not valid as a type  [valid-type]
 apps/commissioning/viewsets/basics_viewsets.py: Function "apps.commissioning.viewsets.basics_viewsets.ShareArticleViewSet.list" is not valid as a type  [valid-type]
 apps/commissioning/viewsets/basics_viewsets.py: Need type annotation for "invalid" (hint: "invalid: set[<type>] = ...")  [var-annotated]
-apps/commissioning/viewsets/basics_viewsets.py: Need type annotation for "value"  [var-annotated]
 apps/commissioning/viewsets/choices_models_viewsets.py: Incompatible type for lookup 'day_number': (got "Any | None", expected "str | int")  [misc]
 apps/commissioning/viewsets/crates_viewsets.py: Argument 2 to "_get_tax_rate" has incompatible type "date | None"; expected "date"  [arg-type]
 apps/commissioning/viewsets/crates_viewsets.py: Argument 2 to "_get_tax_rate" has incompatible type "date | None"; expected "date"  [arg-type]

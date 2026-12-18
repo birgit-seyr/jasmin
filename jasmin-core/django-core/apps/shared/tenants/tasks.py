@@ -145,7 +145,8 @@ def _parse_backup(name: str) -> tuple[datetime.datetime, str] | None:
     if match is None:
         return None
     try:
-        timestamp = datetime.datetime.strptime(
+        # Naive, as is the ``now`` the retention compares it with.
+        timestamp = datetime.datetime.strptime(  # noqa: DTZ007
             match.group("timestamp"), "%Y%m%d_%H%M%S"
         )
     except ValueError:

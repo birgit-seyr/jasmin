@@ -478,10 +478,9 @@ class ShareArticleViewSet(
 
         # strict=False on purpose: callers may send fewer share_option values
         # than there are fields (extras stay None from the reset above).
-        for field, value in zip(
-            _SHARE_OPTION_FIELDS, share_option_values, strict=False
-        ):
-            validated_data[field] = value
+        validated_data.update(
+            zip(_SHARE_OPTION_FIELDS, share_option_values, strict=False)
+        )
 
 
 class ShareArticleNetPriceViewSet(

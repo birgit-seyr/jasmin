@@ -328,7 +328,7 @@ def _pre_acquire_entity_locks(composite_ids: list[str]) -> None:
     for composite_id in composite_ids:
         try:
             parsed = parse_composite_id(composite_id, code="stock.invalid_composite_id")
-        except (ValueError, CompositeIdInvalid):
+        except ValueError, CompositeIdInvalid:
             continue
         entity_keys.append(
             (

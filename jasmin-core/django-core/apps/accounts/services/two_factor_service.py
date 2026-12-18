@@ -393,7 +393,7 @@ def regenerate_recovery_codes(*, user: JasminUser, code: str) -> list[str]:
 
 
 class _ChallengeToken(Token):
-    token_type = "two_factor_challenge"
+    token_type = "two_factor_challenge"  # noqa: S105 - a claim value, no secret
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         # Read per token, not at import, so a changed setting applies.
@@ -444,7 +444,7 @@ def consume_challenge_token(*, challenge: str, tenant_schema: str) -> JasminUser
 
 
 class _EnrolmentToken(Token):
-    token_type = "two_factor_enrolment"
+    token_type = "two_factor_enrolment"  # noqa: S105 - a claim value, no secret
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         # Read per token, not at import, so a changed setting applies.

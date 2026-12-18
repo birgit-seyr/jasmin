@@ -126,7 +126,7 @@ def _raw_update(row: models.Model, **columns) -> None:
     set_clause = ", ".join(f"{column} = %s" for column in columns)
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
-            f"UPDATE {row._meta.db_table} SET {set_clause} WHERE id = %s",  # noqa: S608
+            f"UPDATE {row._meta.db_table} SET {set_clause} WHERE id = %s",
             [*columns.values(), row.pk],
         )
 

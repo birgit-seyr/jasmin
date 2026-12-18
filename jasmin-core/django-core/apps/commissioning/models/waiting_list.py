@@ -82,11 +82,6 @@ class WaitingListMixin(models.Model):
                 }
             )
 
-    def add_to_waiting_list(self) -> None:
-        self.on_waiting_list = True
-        self.waiting_list_status = self.WaitingListStatus.PENDING
-        self.save()
-
     def notify_spot_available(self, expiry_days: int = 7) -> None:
         self.waiting_list_status = self.WaitingListStatus.SPOT_AVAILABLE
         self.notification_sent_at = timezone.now()

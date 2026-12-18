@@ -123,6 +123,8 @@ mypy = "^2.3.1"
 django-stubs = "^6.1.0"
 djangorestframework-stubs = "^3.18.1"
 pytest-randomly = "^5.0.0"
+hypothesis = "^6.177.1"
+vulture = "^2.16"
 
 [tool.django]
 settings_module = "config.settings"
@@ -216,7 +218,7 @@ precision = 1
 [tool.ruff]
 # The width the formatter and the import sorter wrap at.
 line-length = 88
-target-version = "py311"
+target-version = "py314"
 # Migrations are generated, and makemigrations writes them in its own style:
 # neither linted nor formatted.
 extend-exclude = ["migrations", "venv", "staticfiles", "media"]
@@ -227,8 +229,14 @@ extend-exclude = ["migrations", "venv", "staticfiles", "media"]
 # BLE  = flake8-blind-except — the core/exception_handler.py contract relies
 #        on this: every bare `except Exception:` in a view/service hides a
 #        bug or leaks a 500.
-# UP   = pyupgrade (Py 3.11+ syntax)
+# UP   = pyupgrade (the syntax of target-version)
 # I    = isort (import order)
+# RUF100 = no `# noqa` that suppresses nothing
+# DTZ  = no naive datetime: today is `timezone.localdate()`, now `timezone.now()`
+# T20  = no `print`; a management command writes to self.stdout
+# PERF = loop inefficiencies (a comprehension or extend over an append loop)
+# S    = flake8-bandit: subprocess, mark_safe, SQL built from strings, secrets.
+#        A justified site carries `# noqa: S<nnn>` with its reason.
 # From Django's coding style:
 # W291, W293 = no trailing whitespace, no whitespace on a blank line
 # G004       = no f-string in a logging call (logging formats lazily)
@@ -248,6 +256,7 @@ extend-exclude = ["migrations", "venv", "staticfiles", "media"]
 select = [
     "E", "F", "B", "BLE", "UP", "I",
     "W291", "W293", "G004", "RUF005", "DJ012",
+    "RUF100", "DTZ", "T20", "PERF", "S",
     "N", "C901", "PLR0913", "PLR0915",
 ]
 ignore = [
@@ -268,11 +277,13 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# Tests may legitimately catch broad exceptions and use `assert`.
+# Tests may legitimately catch broad exceptions and use `assert`. They freeze
+# the clock with naive datetimes, print freely, build SQL and fixed passwords,
+# and don't need the loop-performance rules.
 # F811 — pytest fixture shadowing (def tenant_settings(tenant): redeclares
 # the imported fixture name) is a standard pattern and not a bug.
-"**/tests/**" = ["BLE001", "B011"]
-"**/conftest.py" = ["BLE001", "B011", "F811"]
+"**/tests/**" = ["BLE001", "B011", "S", "DTZ", "PERF", "T20"]
+"**/conftest.py" = ["BLE001", "B011", "F811", "S", "DTZ", "PERF", "T20"]
 # Management commands are operator tools, not user-facing API. The
 # "try every task / row, don't stop the batch on one failure" pattern
 # legitimately needs a broad ``except Exception`` — same exemption
@@ -295,12 +306,20 @@ ignore = [
 # convention. F403/F405 are noise here, the alternative is a manifest of
 # every override which is more maintenance for less safety.
 "config/settings*.py" = ["F403", "F405"]
-# Legacy BLE001 allowlists removed by the silent-defaults audit pass.
-# All sites in apps/commissioning/services, apps/notifications, and
-# apps/shared were either narrowed to specific exception families or
-# left as `try / except Exception: logger.exception(); raise` (which
-# BLE001 exempts via its re-raise rule). No remaining `# noqa: BLE001`
-# lines in production code.
+# The gate scripts are command-line tools: they print their report and run
+# ruff and mypy as subprocesses.
+"scripts/**" = ["T20", "S603"]
+
+# vulture finds dead code: `poetry run vulture` from this directory.
+# At 80% it reports what it is sure of — unused imports, parameters and
+# variables, unreachable code. Below that it also lists every class, method and
+# attribute it sees no caller for, which in Django is mostly what the framework
+# calls by name (fields, Meta, actions, hooks, tasks); worth a read now and
+# then (`--min-confidence 60`), too noisy to gate on.
+[tool.vulture]
+paths = ["apps", "config", "core", "vulture_whitelist.py"]
+exclude = ["*/migrations/*", "*/tests/*", "*/conftest.py"]
+min_confidence = 80
 
 # ---------------------------------------------------------------------------
 # mypy — static type checking (BASELINE, deliberately lenient)
@@ -327,6 +346,17 @@ check_untyped_defs = false
 warn_unused_ignores = true
 warn_redundant_casts = true
 show_error_codes = true
+
+# Strict where a None or an int/float/Decimal mix is a wrong cent or a wrong
+# week: every function is annotated, and every body checked.
+[[tool.mypy.overrides]]
+module = [
+    "apps.shared.money",
+    "apps.payments.sepa_export",
+    "apps.commissioning.utils.iso_week_utils",
+]
+check_untyped_defs = true
+disallow_untyped_defs = true
 
 [tool.django-stubs]
 django_settings_module = "config.settings"

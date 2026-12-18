@@ -292,7 +292,7 @@ class CombinedOrderOverviewView(APIViewRolePermissionsMixin, APIView):
 
         try:
             return week_day_to_date(year, delivery_week, day_number)
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             # Out-of-range week/day_number inputs — caller treats None as "no date".
             return None
 

@@ -126,7 +126,7 @@ def _build_renewal_failures_html(failed: list[dict], language: str):
         f"{escape(_renewal_reason_text(item.get('reason', 'invalid'), language))}</li>"
         for item in failed
     ]
-    return mark_safe("".join(rows))
+    return mark_safe("".join(rows))  # noqa: S308 - every cell is escaped above
 
 
 def _build_renewal_failures_text(failed: list[dict], language: str):
@@ -139,7 +139,8 @@ def _build_renewal_failures_text(failed: list[dict], language: str):
         f"{_renewal_reason_text(item.get('reason', 'invalid'), language)}"
         for item in failed
     ]
-    return mark_safe("\n".join(lines))
+    # The plain-text body: autoescaping would put HTML entities into it.
+    return mark_safe("\n".join(lines))  # noqa: S308
 
 
 def _office_review_url(tenant, path: str) -> str:

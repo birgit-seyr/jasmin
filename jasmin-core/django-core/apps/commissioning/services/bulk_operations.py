@@ -17,15 +17,11 @@ helper unifies the control flow, not the exception policy.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from typing import TypeVar
 
 from django.db import transaction
 
-ItemT = TypeVar("ItemT")
-ResultT = TypeVar("ResultT")
 
-
-def bulk_with_savepoints(
+def bulk_with_savepoints[ItemT, ResultT](
     items: Iterable[ItemT],
     handler: Callable[[ItemT], ResultT],
     *,

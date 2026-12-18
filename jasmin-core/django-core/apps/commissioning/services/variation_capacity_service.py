@@ -127,7 +127,7 @@ class VariationCapacityService:
             try:
                 monday = week_day_to_date(year, week, 0)
                 sunday = week_day_to_date(year, week, 6)
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 continue
             bounds.append((year, week, monday, sunday))
         if not bounds:

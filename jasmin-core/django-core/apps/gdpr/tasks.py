@@ -41,7 +41,6 @@ import datetime
 import logging
 from collections import Counter
 from collections.abc import Callable
-from typing import TypeVar
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
@@ -70,8 +69,6 @@ from apps.shared.tenants.sweep import for_each_tenant
 
 log = logging.getLogger("gdpr")
 ops_log = logging.getLogger("tasks")
-
-_SubjectT = TypeVar("_SubjectT", Member, Reseller)
 
 
 def _retention_cutoff(today: datetime.date | None = None) -> datetime.date:
@@ -321,10 +318,10 @@ def _purge_files_kept_by_erasure(cutoff: datetime.date) -> int:
     ) + _purge_files_of("reseller", resellers, GDPRService._purge_reseller_documents)
 
 
-def _purge_files_of(
+def _purge_files_of[SubjectT: (Member, Reseller)](
     subject_kind: str,
-    subjects: QuerySet[_SubjectT],
-    purge: Callable[[_SubjectT], None],
+    subjects: QuerySet[SubjectT],
+    purge: Callable[[SubjectT], None],
 ) -> int:
     """Run ``purge`` on each of ``subjects``, logging each outcome; returns
     how many succeeded."""
@@ -527,8 +524,9 @@ def _send_mass_delete_ops_alert(
             f"  tenant={tenant_schema} actor={actor_id} count={total} "
             f"({models_breakdown})"
         )
+        # Text for the operator to run by hand, never executed here.
         lines.append(
-            "    SELECT timestamp, content_type_id, object_pk, object_repr "
+            "    SELECT timestamp, content_type_id, object_pk, object_repr "  # noqa: S608
             f"FROM {_sql_identifier(tenant_schema)}.auditlog_logentry "
             f"WHERE actor_id = {_sql_literal(str(actor_id))} "
             f"AND action = {LogEntry.Action.DELETE} "

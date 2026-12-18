@@ -119,7 +119,7 @@ def media_token_is_valid(path: str, token: str) -> bool:
         # ``unsign_object`` auto-detects the compression prefix — do NOT pass
         # ``compress`` (that kwarg is forwarded to ``unsign`` and errors).
         data = signing.Signer(salt=_SALT).unsign_object(token)
-    except (signing.BadSignature, ValueError):
+    except signing.BadSignature, ValueError:
         # Not a valid new-scheme token (bad/forged signature, or an old
         # TimestampSigner token whose base64 payload won't decode under the
         # plain Signer → ValueError/binascii.Error) → try the legacy scheme.
@@ -142,7 +142,7 @@ def _legacy_token_is_valid(path: str, token: str) -> bool:
     ``MEDIA_URL_SIGNATURE_MAX_AGE`` (no such token can still be valid)."""
     try:
         return signing.loads(token, salt=_SALT, max_age=_signature_max_age()) == path
-    except (signing.BadSignature, ValueError):
+    except signing.BadSignature, ValueError:
         # Fail-closed: a new-scheme token fed here (or any garbage) can raise
         # more than BadSignature (e.g. ValueError extracting a non-existent
         # timestamp) — all mean "not a valid legacy token".

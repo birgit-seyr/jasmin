@@ -49,7 +49,7 @@ E2E_SMTP_HOST = "mailhog"
 E2E_SMTP_PORT = 1025
 E2E_CSV_FORMAT = "de"
 E2E_SUPER_ADMIN_EMAIL = "e2e-superadmin@example.com"
-E2E_PASSWORD = "Test-Test-2026"
+E2E_PASSWORD = "Test-Test-2026"  # noqa: S105 - the documented dev persona password
 
 
 @dataclass(frozen=True)

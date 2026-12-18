@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 from django_tenants.utils import schema_context
 
 from apps.cultivation.models import (
@@ -214,9 +215,7 @@ class Command(BaseCommand):
                 )
                 return
 
-            from datetime import date
-
-            year = options["year"] or date.today().year + 1
+            year = options["year"] or timezone.localdate().year + 1
             counts = self._seed(year)
             self.stdout.write(
                 self.style.SUCCESS(

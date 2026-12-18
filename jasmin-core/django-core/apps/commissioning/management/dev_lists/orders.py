@@ -90,18 +90,17 @@ def _order_lines(customer_count: int) -> list[OrderLine]:
     """Every reseller-only article ordered by two customers; of the harvest
     share's articles every third, the bought-in ones, and those with a second
     size, which a customer orders in that size."""
-    lines = []
     reseller_only = [produce for produce in PRODUCE if not produce.in_shares]
-    for index, produce in enumerate(reseller_only):
-        for turn in range(2):
-            lines.append(
-                OrderLine(
-                    (index + turn) % customer_count,
-                    produce,
-                    VegetableSizeOptions.M,
-                    _amount(produce, index + turn),
-                )
-            )
+    lines = [
+        OrderLine(
+            (index + turn) % customer_count,
+            produce,
+            VegetableSizeOptions.M,
+            _amount(produce, index + turn),
+        )
+        for index, produce in enumerate(reseller_only)
+        for turn in range(2)
+    ]
     in_harvest_shares = [
         produce
         for produce in PRODUCE

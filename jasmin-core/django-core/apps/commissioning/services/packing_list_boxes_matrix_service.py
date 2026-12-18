@@ -361,17 +361,17 @@ class PackingListBoxesMatrixService:
                 for key in day_station_keys:
                     tour_number = station_meta[key][0]
                     tour_counters[tour_number].update(scope_counts[key])
-                for tour_number in sorted(tour_counters):
-                    rows.append(
-                        {
-                            "id": f"{day_id}_tour_{tour_number}",
-                            "day_number": day_number,
-                            "tour": tour_number,
-                            "delivery_station_id": None,
-                            "delivery_station_name": None,
-                            **counts_to_keys(tour_counters[tour_number]),
-                        }
-                    )
+                rows.extend(
+                    {
+                        "id": f"{day_id}_tour_{tour_number}",
+                        "day_number": day_number,
+                        "tour": tour_number,
+                        "delivery_station_id": None,
+                        "delivery_station_name": None,
+                        **counts_to_keys(tour_counters[tour_number]),
+                    }
+                    for tour_number in sorted(tour_counters)
+                )
             else:  # "day"
                 day_counter: Counter = Counter()
                 for key in day_station_keys:

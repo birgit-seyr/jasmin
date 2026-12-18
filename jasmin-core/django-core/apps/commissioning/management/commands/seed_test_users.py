@@ -94,7 +94,7 @@ SPECS = [
     },
 ]
 
-PASSWORD = "Test-Test-2026"
+PASSWORD = "Test-Test-2026"  # noqa: S105 - the documented dev persona password
 
 
 class Command(BaseCommand):

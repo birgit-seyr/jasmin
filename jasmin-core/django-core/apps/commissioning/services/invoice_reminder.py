@@ -39,18 +39,18 @@ def _build_invoices_table(invoices: list[dict[str, Any]], language: str) -> Safe
     mark_safe so Django emits it raw; ``invoices_table`` is in the renderer's
     RAW_KEYS so the Mustache override path emits it raw too."""
     unit = "Tage" if language == "de" else "days"
-    rows = []
-    for inv in invoices:
-        rows.append(
-            "<tr>"
-            f"{_REMINDER_TD}<strong>{_html_escape(str(inv['number']))}</strong></td>"
-            f"{_REMINDER_TD}{_html_escape(str(inv['total']))}</td>"
-            f"{_REMINDER_TD}{_html_escape(str(inv['issue_date']))}</td>"
-            f"{_REMINDER_TD}{_html_escape(str(inv['due_date']))}</td>"
-            f"{_REMINDER_TD}{_html_escape(str(inv['days_overdue']))} {unit}</td>"
-            "</tr>"
-        )
-    return mark_safe("".join(rows))
+    rows = [
+        "<tr>"
+        f"{_REMINDER_TD}<strong>{_html_escape(str(inv['number']))}</strong></td>"
+        f"{_REMINDER_TD}{_html_escape(str(inv['total']))}</td>"
+        f"{_REMINDER_TD}{_html_escape(str(inv['issue_date']))}</td>"
+        f"{_REMINDER_TD}{_html_escape(str(inv['due_date']))}</td>"
+        f"{_REMINDER_TD}{_html_escape(str(inv['days_overdue']))} {unit}</td>"
+        "</tr>"
+        for inv in invoices
+    ]
+    # Every cell is escaped above.
+    return mark_safe("".join(rows))  # noqa: S308
 
 
 def _build_invoices_text(invoices: list[dict[str, Any]], language: str) -> str:

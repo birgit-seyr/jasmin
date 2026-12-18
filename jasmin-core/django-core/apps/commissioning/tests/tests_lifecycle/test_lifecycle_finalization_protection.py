@@ -133,14 +133,14 @@ def _raw_update(table: str, pk: str, **columns) -> None:
     params = [*columns.values(), pk]
     with connection.cursor() as cursor:
         cursor.execute(
-            f"UPDATE {table} SET {set_clause} WHERE id = %s",  # noqa: S608
+            f"UPDATE {table} SET {set_clause} WHERE id = %s",
             params,
         )
 
 
 def _raw_delete(table: str, pk: str) -> None:
     with connection.cursor() as cursor:
-        cursor.execute(f"DELETE FROM {table} WHERE id = %s", [pk])  # noqa: S608
+        cursor.execute(f"DELETE FROM {table} WHERE id = %s", [pk])
 
 
 # ===========================================================================

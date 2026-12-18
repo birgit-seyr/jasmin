@@ -583,10 +583,11 @@ class DeliveryToursUpdateSerializer(serializers.Serializer):
             raise serializers.ValidationError("Duplicate tour numbers are not allowed")
 
         # Check for duplicate stations across all tours
-        all_station_ids = []
-        for tour in tours:
-            for position in tour["positions"]:
-                all_station_ids.append(position["delivery_station_id"])
+        all_station_ids = [
+            position["delivery_station_id"]
+            for tour in tours
+            for position in tour["positions"]
+        ]
 
         if len(all_station_ids) != len(set(all_station_ids)):
             raise serializers.ValidationError(

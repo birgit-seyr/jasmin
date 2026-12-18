@@ -235,7 +235,7 @@ class TenantManagementViewSet(ViewSet):
                             user_model = get_user_model()
 
                             user_count = user_model.objects.count()
-                    except (OperationalError, ProgrammingError):
+                    except OperationalError, ProgrammingError:
                         # Schema doesn't exist yet or accounts table missing
                         # — leave ``user_count`` at 0 and continue.
                         pass

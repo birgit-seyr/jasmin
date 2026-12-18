@@ -638,46 +638,46 @@ def _create_theoretical_movements(
             flags = [False] * len(created_objects.get(spec.created_key, []))
         long_term_flags_by_key[spec.created_key] = flags
 
-    for theoretical_harvest in created_objects.get("harvests", []):
-        if theoretical_harvest.amount and theoretical_harvest.amount > 0:
-            movements_to_create.append(
-                MovementShareArticle(
-                    date=make_noon_datetime(
-                        theoretical_harvest.year,
-                        theoretical_harvest.delivery_week,
-                        theoretical_harvest.day_number,
-                    ),
-                    movement_type="HARVEST",
-                    theoretical_harvest=theoretical_harvest,
-                    share_article=theoretical_harvest.share_article,
-                    unit=theoretical_harvest.unit,
-                    size=theoretical_harvest.size,
-                    amount=Decimal(str(theoretical_harvest.amount)),
-                    storage=theoretical_harvest.storage,
-                    is_theoretical=True,
-                )
-            )
+    movements_to_create.extend(
+        MovementShareArticle(
+            date=make_noon_datetime(
+                theoretical_harvest.year,
+                theoretical_harvest.delivery_week,
+                theoretical_harvest.day_number,
+            ),
+            movement_type="HARVEST",
+            theoretical_harvest=theoretical_harvest,
+            share_article=theoretical_harvest.share_article,
+            unit=theoretical_harvest.unit,
+            size=theoretical_harvest.size,
+            amount=Decimal(str(theoretical_harvest.amount)),
+            storage=theoretical_harvest.storage,
+            is_theoretical=True,
+        )
+        for theoretical_harvest in created_objects.get("harvests", [])
+        if theoretical_harvest.amount and theoretical_harvest.amount > 0
+    )
 
-    for theoretical_purchase in created_objects.get("purchases", []):
-        if theoretical_purchase.amount and theoretical_purchase.amount > 0:
-            movements_to_create.append(
-                MovementShareArticle(
-                    date=make_noon_datetime(
-                        theoretical_purchase.year,
-                        theoretical_purchase.delivery_week,
-                        # Always PURCHASE_DAY (``_build_theoretical_purchase``).
-                        theoretical_purchase.day_number,
-                    ),
-                    movement_type="PURCHASE",
-                    theoretical_purchase=theoretical_purchase,
-                    share_article=theoretical_purchase.share_article,
-                    unit=theoretical_purchase.unit,
-                    size=theoretical_purchase.size,
-                    amount=Decimal(str(theoretical_purchase.amount)),
-                    storage=theoretical_purchase.storage,
-                    is_theoretical=True,
-                )
-            )
+    movements_to_create.extend(
+        MovementShareArticle(
+            date=make_noon_datetime(
+                theoretical_purchase.year,
+                theoretical_purchase.delivery_week,
+                # Always PURCHASE_DAY (``_build_theoretical_purchase``).
+                theoretical_purchase.day_number,
+            ),
+            movement_type="PURCHASE",
+            theoretical_purchase=theoretical_purchase,
+            share_article=theoretical_purchase.share_article,
+            unit=theoretical_purchase.unit,
+            size=theoretical_purchase.size,
+            amount=Decimal(str(theoretical_purchase.amount)),
+            storage=theoretical_purchase.storage,
+            is_theoretical=True,
+        )
+        for theoretical_purchase in created_objects.get("purchases", [])
+        if theoretical_purchase.amount and theoretical_purchase.amount > 0
+    )
 
     # ── WASH / CLEAN movements (conditional on comes_from_long_term_storage) ──
     # A long-term line transfers stock: a negative movement leaving long-term

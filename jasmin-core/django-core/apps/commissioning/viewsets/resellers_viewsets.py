@@ -142,7 +142,7 @@ def _embed_facturx_or_fallback(uploaded_file, uploaded_xml, *, invoice_pk):
         xml_bytes = uploaded_xml.read()
         hybrid_pdf = to_facturx_pdfa3(pdf_bytes, xml_bytes)
         return ContentFile(hybrid_pdf, name=uploaded_file.name)
-    except Exception as exc:  # noqa: BLE001 - intentionally airtight
+    except Exception as exc:
         # Deliberately broad: the upload path is load-bearing, so it must
         # survive any post-process failure — disk-full temp, a non-executable
         # gs (PermissionError, not FileNotFoundError), a bug in the converter.

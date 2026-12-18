@@ -242,7 +242,7 @@ class WaitingListOfferService:
         if price_per_delivery is not None and price_per_delivery != "":
             try:
                 offered_price = to_decimal(price_per_delivery)
-            except (InvalidOperation, ValueError, TypeError):
+            except InvalidOperation, ValueError, TypeError:
                 raise SubscriptionPriceInvalid(price_per_delivery) from None
             # The column check screens out NaN, so the sign comparison only
             # ever sees a finite amount — comparing a NaN raises.

@@ -3,7 +3,6 @@ from __future__ import annotations
 import datetime
 import logging
 from datetime import timedelta
-from typing import TypeVar
 
 from django.db import transaction
 from django.utils import timezone
@@ -40,11 +39,8 @@ def _is_future_and_within_validity(
     return True
 
 
-_StationDayRow = TypeVar("_StationDayRow", CapacityReservation, ExternalShareDemand)
-
-
-def _move_onto_copies(
-    model: type[_StationDayRow],
+def _move_onto_copies[StationDayRow: (CapacityReservation, ExternalShareDemand)](
+    model: type[StationDayRow],
     week_field: str,
     from_week: tuple[int, int],
     copy_by_old_id: dict[str, DeliveryStationDay],
