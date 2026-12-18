@@ -36193,7 +36193,7 @@ components:
           type: string
           format: date
           nullable: true
-          description: Order date via the shared ISO-week resolver (year/week/day_number).
+          description: The order's date; null for a stored week its year doesn't have.
           readOnly: true
         order_prefix:
           type: string

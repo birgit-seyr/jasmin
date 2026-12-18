@@ -35,7 +35,7 @@ export interface DeliveryNoteReseller {
   readonly delivery_note_date: string | null;
   readonly order_number: string;
   /**
-     * Order date via the shared ISO-week resolver (year/week/day_number).
+     * The order's date; null for a stored week its year doesn't have.
      * @nullable
      */
   readonly order_date: string | null;

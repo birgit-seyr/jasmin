@@ -860,7 +860,7 @@ class DeliveryNoteResellerSerializer(
         ]
 
     def get_order_date(self, obj) -> date | None:
-        """The order's date; ``None`` for a stored week its year doesn't have."""
+        """The order's date; null for a stored week its year doesn't have."""
         try:
             return date_from_order(obj.order)
         except ValueError:
