@@ -6,7 +6,9 @@
  *   1. a 401 on a normal endpoint refreshes ONCE and retries the original;
  *   2. concurrent 401s share a single ``/auth/refresh/`` (single-flight);
  *   3. /auth/login|register|logout/ are excluded from the refresh chain;
- *   4. a failed refresh clears the access token.
+ *   4. a failed refresh clears the access token;
+ *   5. a failed refresh leaves an emailed link's page in place and sends a
+ *      protected page to the login.
  *
  * Boundary mocked: the network (MSW) + ``./stepUp`` (step-up isn't exercised
  * here, and stubbing it keeps this test off the i18n/modal import graph). The
@@ -26,7 +28,7 @@ vi.mock("../stepUp", () => ({
   ),
 }));
 
-import axiosInstance from "../api";
+import axiosInstance, { performRefresh } from "../api";
 import { clearAccessToken, getAccessToken, setAccessToken } from "../tokenStore";
 
 beforeEach(() => {
@@ -34,6 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   clearAccessToken();
+  window.history.replaceState({}, "", "/");
 });
 
 describe("api.ts silent-refresh interceptor", () => {
@@ -128,5 +131,36 @@ describe("api.ts silent-refresh interceptor", () => {
 
     await expect(axiosInstance.get("/api/protected/")).rejects.toBeDefined();
     expect(getAccessToken()).toBeFalsy(); // logged out: token cleared
+  });
+
+  it.each([
+    "/gdpr/confirm-deletion/token-1",
+    "/waiting-list-offer/token-1",
+    "/set-password/token-1",
+  ])(
+    "keeps a signed-out visitor on the emailed page %s when the refresh fails",
+    async (path) => {
+      server.use(
+        http.post("/api/auth/refresh/", () =>
+          HttpResponse.json({ detail: "no session" }, { status: 401 }),
+        ),
+      );
+      window.history.replaceState({}, "", path);
+
+      await expect(performRefresh()).rejects.toBeDefined();
+      expect(window.location.pathname).toBe(path);
+    },
+  );
+
+  it("sends a signed-out visitor of a protected page to the login", async () => {
+    server.use(
+      http.post("/api/auth/refresh/", () =>
+        HttpResponse.json({ detail: "no session" }, { status: 401 }),
+      ),
+    );
+    window.history.replaceState({}, "", "/members");
+
+    await expect(performRefresh()).rejects.toBeDefined();
+    expect(window.location.pathname).toBe("/login");
   });
 });

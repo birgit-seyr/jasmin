@@ -52,7 +52,7 @@ export const functionLengthPins = {
   "src/features/commissioning/pages/LoggingStorage.tsx": 451,
   "src/features/commissioning/pages/Orders.tsx": 449,
   "src/features/commissioning/pages/PlanningShareContentBase.tsx": 812,
-  "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 486,
+  "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 490,
   "src/features/commissioning/pages/PurchaseList.tsx": 472,
   "src/features/members/modals/CoopSharesModal.tsx": 439,
   "src/features/members/pages/Members.tsx": 749,
@@ -66,4 +66,5 @@ export const functionLengthPins = {
 export const fileLengthPins = {
   "src/features/abos/modals/NewSubscriptionModal.tsx": 1271,
   "src/features/commissioning/pages/PlanningShareContentBase.tsx": 1187,
+  "src/features/commissioning/pages/__tests__/DocumentationWaste.test.tsx": 1012,
 };

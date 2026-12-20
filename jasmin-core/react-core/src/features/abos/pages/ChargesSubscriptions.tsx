@@ -19,6 +19,7 @@ import type { StatusTagState } from "@shared/ui";
 import OpenMemberButton from "@features/members/components/OpenMemberButton";
 import { useCurrency, useDateFormat, useVariationLabel } from "@hooks/index";
 import { notify } from "@shared/utils";
+import { getErrorMessage } from "@shared/utils/apiError";
 
 const CHARGE_TAG_STATE: Record<string, StatusTagState> = {
   PLANNED: "neutral",
@@ -203,8 +204,8 @@ export default function ChargesSubscriptions() {
         queryKey: getPaymentsChargeSchedulesListQueryKey(params),
       });
       void refetch();
-    } catch {
-      notify.error(t("abos.charges_regenerate_error"));
+    } catch (error) {
+      notify.error(getErrorMessage(error, t("abos.charges_regenerate_error")));
     } finally {
       setRegenerating(false);
     }

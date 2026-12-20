@@ -24,6 +24,7 @@ import { useAutoSave, useCapability, useTenant } from "@hooks/index";
 import { SUPPORTED_LANGUAGES } from "@shared/i18n/languages";
 import { SHARE_TERMS, STATION_TERMS } from "@shared/i18n/terms";
 import { notify } from "@shared/utils";
+import { getErrorMessage } from "@shared/utils/apiError";
 import { AppIconSettings } from "@features/configuration/components/AppIconSettings";
 import HrSystemSettingsCard from "@features/configuration/components/HrSystemSettingsCard";
 import OrganicLogoField from "@features/configuration/components/OrganicLogoField";
@@ -469,7 +470,7 @@ export default function ConfigurationApp() {
       // overlay keys flow back into ``getSetting(...)`` correctly.
       await refreshTenant();
     } catch (error) {
-      notify.error(t("common.error_saving_data"));
+      notify.error(getErrorMessage(error, t("common.error_saving_data")));
       // Re-throw so useAutoSave keeps the change dirty instead of flipping the
       // indicator to "saved" over a change that didn't persist.
       throw error;

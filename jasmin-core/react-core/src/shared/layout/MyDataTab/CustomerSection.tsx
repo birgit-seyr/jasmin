@@ -19,6 +19,7 @@ import type {
   PatchedMyCustomerDataUpdateRequest,
 } from "@shared/api/generated/models";
 import { notify } from "@shared/utils";
+import { getErrorMessage } from "@shared/utils/apiError";
 import StoredOrEditField from "./StoredOrEditField";
 import { LoadingState } from "@shared/ui";
 
@@ -67,8 +68,8 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
         setEditingIban(false);
         onSaved();
       },
-      onError: () => {
-        notify.error(t("profile.save_error"));
+      onError: (error) => {
+        notify.error(getErrorMessage(error, t("profile.save_error")));
       },
     },
   });

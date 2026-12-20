@@ -25,6 +25,7 @@ import type {
 import { useDateFormat } from "@hooks/index";
 import { LoadingState, StatusTag } from "@shared/ui";
 import { notify } from "@shared/utils";
+import { getErrorMessage } from "@shared/utils/apiError";
 import StoredOrEditField from "./StoredOrEditField";
 
 const { Title, Paragraph } = Typography;
@@ -76,8 +77,8 @@ export default function MemberSection({ onSaved }: { onSaved: () => void }) {
         setEditingAccountOwner(false);
         onSaved();
       },
-      onError: () => {
-        notify.error(t("profile.save_error"));
+      onError: (error) => {
+        notify.error(getErrorMessage(error, t("profile.save_error")));
       },
     },
   });
@@ -194,8 +195,13 @@ export default function MemberSection({ onSaved }: { onSaved: () => void }) {
         <Form.Item
           name="birth_date"
           label={t("profile.birth_date")}
+          extra={data.admin_confirmed ? t("profile.birth_date_locked") : null}
         >
-          <DatePicker className="w-full" format={dateFormat} />
+          <DatePicker
+            className="w-full"
+            format={dateFormat}
+            disabled={data.admin_confirmed}
+          />
         </Form.Item>
 
         <StoredOrEditField

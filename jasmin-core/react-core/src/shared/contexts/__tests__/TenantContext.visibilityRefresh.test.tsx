@@ -131,3 +131,67 @@ describe("TenantProvider refresh when the tab becomes visible", () => {
     expect(screen.getByTestId("onboarding-mode")).toHaveTextContent("false");
   });
 });
+
+describe("TenantProvider after a start without a connection", () => {
+  function NameProbe() {
+    const context = useContext(TenantContext);
+    return (
+      <span data-testid="tenant-name">{context?.tenant?.name ?? "none"}</span>
+    );
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    api.currentRetrieve
+      .mockReset()
+      .mockRejectedValueOnce(new Error("Network Error"))
+      .mockResolvedValue({ id: "tenant-1", name: "Solawi" });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows no made-up tenant and loads it once the browser is back online", async () => {
+    clearAccessToken();
+    render(
+      <TenantProvider>
+        <NameProbe />
+      </TenantProvider>,
+    );
+    await waitFor(() => expect(api.currentRetrieve).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("tenant-name")).toHaveTextContent("none");
+
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId("tenant-name")).toHaveTextContent("Solawi"),
+    );
+  });
+
+  it("loads the tenant and its settings on the fetch after login", async () => {
+    clearAccessToken();
+    let refreshTenantFull: (() => Promise<void>) | undefined;
+    function LoginProbe() {
+      const context = useContext(TenantContext);
+      refreshTenantFull = context?.refreshTenantFull;
+      return <Probe />;
+    }
+    render(
+      <TenantProvider>
+        <LoginProbe />
+      </TenantProvider>,
+    );
+    await waitFor(() => expect(api.currentRetrieve).toHaveBeenCalledTimes(1));
+
+    setAccessToken("access-token");
+    await act(async () => {
+      await refreshTenantFull?.();
+    });
+
+    expect(screen.getByTestId("onboarding-mode")).toHaveTextContent("false");
+    expect(api.tenantsRetrieve).toHaveBeenCalledTimes(1);
+  });
+});

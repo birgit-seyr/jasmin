@@ -209,7 +209,7 @@ export default function ConsentBlock({
         document.title ? (
           <span lang={documentLanguage}>{document.title}</span>
         ) : (
-          t(`consent.kind.${kind}`, kind)
+          t(`consent.kind.${kind}`)
         )
       }
     >

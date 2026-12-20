@@ -461,6 +461,20 @@ describe("DocumentationWaste choosing the storage, week and day", () => {
     expect(api.list).toHaveBeenCalledTimes(loads);
   });
 
+  it("shows a saved change when the office comes back to its storage", async () => {
+    renderPage();
+    await screen.findByText("Carrots");
+    await userEvent.click(within(rowOf("Carrots")).getByText(amountText(4)));
+    await userEvent.clear(screen.getByRole("textbox", { name: AMOUNT }));
+    await userEvent.type(screen.getByRole("textbox", { name: AMOUNT }), "6");
+    await save();
+    await editingDone();
+    await chooseIn(STORAGE, "Root cellar");
+    await screen.findByText("Potatoes");
+    await chooseIn(STORAGE, "Cold store");
+    await waitFor(() => expect(cellOf("Carrots", AMOUNT)).toHaveTextContent(amountText(6)));
+  });
+
   it("lists another day's waste when the day changes", async () => {
     renderPage();
     await screen.findByText("Carrots");

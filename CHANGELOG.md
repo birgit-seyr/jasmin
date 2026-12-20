@@ -24,6 +24,33 @@ refactors, tests and tooling stay in the commit log.
   to do: `deploy.sh` builds the name into the backend image. Images built
   before this release report none. The backend and huey containers now restart
   on every deploy, also when the backend didn't change.
+- The library that encrypts IBANs, account holders, 2FA secrets and the stored
+  SMTP and HR passwords is updated, and it no longer passes over a value it
+  can't decrypt: such a value now fails the page that reads it. Before
+  deploying, make sure every stored value decrypts with the keys in
+  `FIELD_ENCRYPTION_KEY`, especially after a key rotation or a restore; plain
+  text from before encryption is re-encrypted by
+  `python manage.py rotate_field_encryption` on the old release. The backend
+  now refuses to start when `FIELD_ENCRYPTION_KEY` holds a value that isn't a
+  Fernet key. After deploying, open a page with an IBAN and sign in once with
+  2FA.
+- `./scripts/update.sh` now also waits for the newest E2E run of the commit to
+  pass, not only CI; one that is still running, failed or missing stops it.
+  `--skip-ci-check` skips both.
+- A daily task mails the operator once the running release is more than 14
+  days old, at most once a week, as a reminder to deploy and pick up the
+  security fixes of newer images.
+- The containers run with `no-new-privileges`, and backend and huey without
+  any Linux capabilities. The app can no longer write its own source code, and
+  curl is gone from the backend image; a healthcheck or script of your own that
+  calls curl inside the backend container needs another way.
+- The two-factor tables the previous release emptied are dropped. A rollback to
+  a release from before that one finds no 2FA devices, as it already did.
+- The HSTS header no longer asks to be preloaded into browsers (`preload`); a
+  year of HSTS including subdomains stays.
+- Media links signed the old way, from before the July change, no longer open.
+  They had expired a day after they were made anyway, unless
+  `MEDIA_URL_SIGNATURE_MAX_AGE` was raised.
 
 ### Behaviour changes
 
@@ -76,6 +103,37 @@ refactors, tests and tooling stay in the commit log.
 - In the profile dialog, an edit of the name that was cancelled no longer
   comes back when "Edit" is pressed again; each edit starts from the saved
   name.
+- The link in the account-deletion confirmation email works when its reader
+  isn't signed in, instead of leading to the login page.
+- The settings pages, "My data" and the charges page show the reason the
+  server gives when a save is refused, instead of a general error.
+- An app started without a connection shows an error and loads the farm as
+  soon as the connection is back, instead of running on a placeholder farm.
+- A settings change made just before leaving the page is still saved.
+- The dates of a deletion request on "My data" follow the farm's date format.
+- "My data" shows IBANs and account holders masked. The JSON export asks for
+  the password again and holds the complete data.
+- An offer's amount per PU can no longer be changed once it has orders.
+- An extra washing or cleaning amount moves the stock from long-term to
+  short-term storage instead of adding to it.
+- The orders page, the market prices, the harvest, purchase and waste
+  documentation and the long-term share planning show what was saved or
+  switched to right away, without a reload.
+- A user gets an email when two-factor sign-in is turned off on their account,
+  by themselves or by the office. The template is editable like the others.
+- A cancelled subscription keeps its place in its size's capacity until the
+  cancellation takes effect, so a new subscription can no longer overbook the
+  size meanwhile. Members under notice still see their opt-in deliveries and
+  delivery pauses up to that date.
+- On "My data", the birth date can no longer be edited once the office has
+  confirmed the membership, as the server already required.
+- A rejected subscription can no longer be edited or deleted, through the API
+  either; it stays for the statistics.
+- A super-admin sign-in ends when a refresh token that was replaced more than
+  a minute earlier is sent again, as it does on the farms' hosts: a stolen
+  copy of an old token then ends that sign-in, and only that one.
+- Changes to share types and sizes (capacity, validity, packing and the rest)
+  are kept in the audit log with who made them.
 
 ## v2026.12.17
 

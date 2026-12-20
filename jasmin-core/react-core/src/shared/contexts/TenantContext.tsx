@@ -190,25 +190,7 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
       } catch (err) {
         if (cancelled) return;
         console.error("Failed to load tenant:", err);
-        const error = err as Error & { code?: string };
-
-        // Handle ad blocker or network issues
-        if (
-          error.code === "ERR_BLOCKED_BY_CLIENT" ||
-          error.message === "Network Error"
-        ) {
-          console.warn("API blocked by ad blocker, using fallback tenant data");
-          const tenantSlug = getTenantFromDomain();
-
-          // Fallback tenant data
-          setCurrentTenant({
-            slug: tenantSlug,
-            name: tenantSlug === "public" ? "Super Admin" : "Test Tenant",
-            schema_name: tenantSlug === "test" ? "test_tenant" : tenantSlug,
-          });
-        } else {
-          setError((err as Error).message);
-        }
+        setError((err as Error).message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -221,9 +203,23 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [getTenantFromDomain]);
 
-  // Re-fetch the current tenant. Same logic as initTenant minus the
-  // platform-domain bail-out and the loading flag (we don't want callers
-  // to see a spinner just because they saved a setting).
+  const fullFetchedForIdRef = useRef<string | null>(null);
+
+  // The anonymous branding payload, as initTenant loads it but without the
+  // loading flag (callers shouldn't see a spinner because they saved a
+  // setting). It also carries the tenant ``id`` that every auth-gated fetch
+  // needs.
+  const loadSlimTenant = useCallback(async () => {
+    const data = await tenantsCurrentRetrieve();
+    const tenantData = {
+      ...(data as unknown as TenantData),
+      slug: getTenantFromDomain(),
+    };
+    setCurrentTenant(tenantData);
+    setError(null);
+    return tenantData;
+  }, [getTenantFromDomain]);
+
   // Post-login enrichment: fetch the full (auth-gated) tenant row
   // from ``GET /api/tenants/tenants/<id>/`` and MERGE it into the
   // existing branding-only state. AuthContext ``await``s this after
@@ -238,15 +234,18 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
   // divergence (e.g. a field that only the branding endpoint computes).
   const refreshTenantFull = useCallback(async () => {
     if (isPlatformDomain()) return;
-    const tenantId = currentTenant?.id;
+    let tenantId = currentTenant?.id;
     if (!tenantId) {
-      // Initial bootstrap fetch hasn't completed yet (or failed). The
-      // branding endpoint always returns ``id``, so the absence here
-      // means we have nothing to enrich.
-      console.warn(
-        "refreshTenantFull: no tenant id available; skipping post-login fetch",
-      );
-      return;
+      // The start-up fetch failed (no connection then): load the tenant
+      // first, so a sign-in after the connection is back gets its settings.
+      try {
+        tenantId = (await loadSlimTenant()).id;
+      } catch (err) {
+        console.error("Failed to load tenant:", err);
+        return;
+      }
+      if (!tenantId) return;
+      fullFetchedForIdRef.current = tenantId;
     }
     try {
       const fullData = await tenantsTenantsRetrieve(tenantId);
@@ -270,20 +269,18 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
       // values until the next refresh succeeds.
       console.error("Failed to refresh full tenant:", err);
     }
-  }, [currentTenant?.id]);
+  }, [currentTenant?.id, loadSlimTenant]);
 
   // Boot-time race: ``initTenant`` (anonymous slim fetch) and
   // ``AuthContext``'s silent refresh run concurrently, so the access token
-  // can arrive before ``currentTenant?.id`` is known — and a
-  // ``refreshTenantFull`` without a tenant id bails, leaving the
-  // ``settings`` overlay (footer text, entry lines, etc.) empty.
+  // can arrive before ``currentTenant?.id`` is known, and nothing else
+  // would load the ``settings`` overlay (footer text, entry lines, etc.).
   //
   // This effect deterministically runs the full fetch once per
   // tenant id, regardless of which boot path won the race. The ref
   // guard prevents the effect from re-firing on the state update
   // that ``refreshTenantFull`` itself causes (merge into
   // ``currentTenant``).
-  const fullFetchedForIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!currentTenant?.id) return;
     if (fullFetchedForIdRef.current === currentTenant.id) return;
@@ -359,16 +356,20 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     try {
-      const tenantSlug = getTenantFromDomain();
-      const data = await tenantsCurrentRetrieve();
-      setCurrentTenant({
-        ...(data as unknown as TenantData),
-        slug: tenantSlug,
-      });
+      await loadSlimTenant();
     } catch (err) {
       console.error("Failed to refresh tenant:", err);
     }
-  }, [currentTenant?.id, refreshTenantFull, getTenantFromDomain]);
+  }, [currentTenant?.id, refreshTenantFull, loadSlimTenant]);
+
+  // A start without a connection leaves no tenant: load it as soon as the
+  // browser is back online.
+  useEffect(() => {
+    if (isPlatformDomain() || currentTenant || !error) return;
+    const retry = () => void refreshTenant();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [currentTenant, error, refreshTenant]);
 
   // Get tenant setting. One directional cast to the overloaded getter:
   // the dynamic dotted-key walk is inherently untyped, the overload

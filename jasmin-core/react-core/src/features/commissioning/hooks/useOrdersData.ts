@@ -71,6 +71,7 @@ import { useDefaultTaxRates } from "@hooks/configuration/useDefaultTaxRates";
 import { useTenant } from "@hooks/configuration/useTenant";
 import { useNumberFormat } from "@hooks/useNumberFormat";
 import { useOfferTiers } from "./useOfferTiers";
+import { useOrderTableRows } from "./useOrderTableRows";
 
 /**
  * A row in the OrderContent table.
@@ -487,7 +488,7 @@ export function useOrdersData() {
   }, [rawDaysData]);
 
   // Sync order data from query to local DRAFT state. Unlike a plain
-  // "mirror" anti-pattern, this state is genuinely editable — handleDataChange
+  // "mirror" anti-pattern, this state is genuinely editable — ``handleDataChange``
   // mutates `data` locally before the user saves, and the saved mutation
   // refetches the query which re-seeds the draft. Don't convert to useMemo
   // without splitting "loaded vs draft" first.
@@ -614,22 +615,6 @@ export function useOrdersData() {
       }));
     },
     [],
-  );
-
-  const handleDataChange = useCallback(
-    (newData: Record<string, unknown>[]) => {
-      // Cast through unknown: the runtime shape is OrderContentRow, but
-      // the EditableTable's onChange callback is typed generically.
-      const dataWithTotals = newData.map((item) =>
-        withLineTotals(item as unknown as OrderContentRow, defaultTaxRateArticles),
-      );
-      setData(dataWithTotals);
-
-      if (newData[0]?.order_number) {
-        syncOrderStateFromRow(newData[0]);
-      }
-    },
-    [withLineTotals, defaultTaxRateArticles, syncOrderStateFromRow],
   );
 
   const handleCratesDataChange = useCallback(
@@ -785,6 +770,21 @@ export function useOrdersData() {
       filteredDataOffersCount: 0,
     };
   }, [data, showOnlyOrderedOffers, withLineTotals, defaultTaxRateArticles]);
+
+  // Cast through unknown: the runtime shape is OrderContentRow, but the
+  // EditableTable's onChange callback is typed generically.
+  const toOrderRow = useCallback(
+    (row: Record<string, unknown>) =>
+      withLineTotals(row as unknown as OrderContentRow, defaultTaxRateArticles),
+    [withLineTotals, defaultTaxRateArticles],
+  );
+  const handleDataChange = useOrderTableRows({
+    setData,
+    shownOffers: filteredDataOffers,
+    shownArticles: filteredDataArticles,
+    toDataRow: toOrderRow,
+    onOrderRow: syncOrderStateFromRow,
+  });
 
   // --- Total sum (gross) ---
 

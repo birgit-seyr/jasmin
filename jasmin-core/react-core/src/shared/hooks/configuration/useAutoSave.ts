@@ -32,6 +32,9 @@ import {
  *  Whichever delay the latest ``markChanged`` call sets wins — clicking
  *  a dropdown after typing immediately collapses the open window;
  *  typing after a dropdown click bumps it back to the debounced window.
+ *
+ *  A change still waiting for its window is saved when the page unmounts,
+ *  so leaving it right after typing doesn't drop the edit.
  */
 const IMMEDIATE_TYPES: ReadonlySet<string> = new Set([
   "select",
@@ -99,12 +102,18 @@ export function useAutoSave(opts: UseAutoSaveOptions): UseAutoSaveReturn {
   // Keep a ref to the latest ``save`` so the autosave effect doesn't
   // re-arm every render when the caller passes an inline arrow.
   const saveRef = useRef(save);
+  const enabledRef = useRef(enabled);
   useLayoutEffect(() => {
     saveRef.current = save;
+    enabledRef.current = enabled;
   });
   // The changes made so far, readable inside an async save: a change made
   // while a save is in flight isn't in that save's payload.
   const changeCountRef = useRef(0);
+  // The changes the latest save started with. Fewer than ``changeCountRef``
+  // means a change no save has sent yet; a save that failed counts as sent,
+  // so it isn't retried until the next change.
+  const sentChangeCountRef = useRef(0);
 
   const flush = useCallback(async () => {
     if (timerRef.current) {
@@ -112,6 +121,7 @@ export function useAutoSave(opts: UseAutoSaveOptions): UseAutoSaveReturn {
       timerRef.current = null;
     }
     const changesSaved = changeCountRef.current;
+    sentChangeCountRef.current = changesSaved;
     setSaving(true);
     try {
       await saveRef.current();
@@ -160,6 +170,18 @@ export function useAutoSave(opts: UseAutoSaveOptions): UseAutoSaveReturn {
     };
     // ``changeTick`` is included so every keystroke re-arms (resets) the timer.
   }, [enabled, hasChanges, saving, saveError, delay, changeTick, flush]);
+
+  useEffect(
+    () => () => {
+      if (
+        enabledRef.current &&
+        changeCountRef.current > sentChangeCountRef.current
+      ) {
+        void flush();
+      }
+    },
+    [flush],
+  );
 
   return { hasChanges, saving, saveError, markChanged, flush };
 }

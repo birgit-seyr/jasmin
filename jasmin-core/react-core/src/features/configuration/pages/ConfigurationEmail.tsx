@@ -128,8 +128,8 @@ export default function ConfigurationEmail() {
           queryKey: getTenantsEmailConfigListQueryKey(),
         });
       },
-      onError: () => {
-        notify.error(t("email_config.save_error"));
+      onError: (error) => {
+        notify.error(getErrorMessage(error, t("email_config.save_error")));
       },
     },
   });

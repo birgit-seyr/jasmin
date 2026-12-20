@@ -42,6 +42,7 @@ import {
 } from "@hooks/index";
 import {
   useAmountUnitSizeColumns,
+  useReloadOnStorageChange,
   useShareArticleColumn,
   useShareArticles,
 } from "@features/commissioning/hooks";
@@ -130,8 +131,11 @@ export default function DocumentationWaste() {
       queryKey: getCommissioningWasteListQueryKey(listParams),
     });
   }, [queryClient, listParams]);
-  const { onSaveSuccess, onDeleteSuccess } =
-    useInvalidateAfterTableMutation(invalidateData);
+  const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);
+  const { onSaveSuccess, selectStorage } = useReloadOnStorageChange(
+    invalidateData,
+    setSelectedStorage,
+  );
 
   const customSave = useCallback(
     (transformedData: Record<string, unknown>) => ({
@@ -195,7 +199,7 @@ export default function DocumentationWaste() {
         />
         <StorageSelector
           selectedStorage={selectedStorage}
-          setSelectedStorage={setSelectedStorage}
+          setSelectedStorage={selectStorage}
         />
       </MobileStack>
 

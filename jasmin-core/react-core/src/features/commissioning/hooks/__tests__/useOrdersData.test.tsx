@@ -481,6 +481,81 @@ describe("useOrdersData crate list", () => {
   });
 });
 
+describe("useOrdersData offer and article tables", () => {
+  // Bread without an offer: a line of the articles table.
+  const BREAD = {
+    ...CARROTS,
+    id: "oc-2",
+    offer: null,
+    offer_name: null,
+    share_article: "art-bread",
+    share_article_name: "Bread",
+  };
+  const ids = (rows: { id: unknown }[]) => rows.map((row) => row.id);
+
+  async function renderBothTables() {
+    api.orderContents.mockImplementation(async () => ({
+      items: [CARROTS, BREAD],
+      order: ORDER,
+      orders_delivery_day_defaults: NO_DAY_DEFAULTS,
+    }));
+    const view = await renderLoadedOrder();
+    expect(ids(view.result.current.filteredDataOffers)).toEqual(["oc-1"]);
+    expect(ids(view.result.current.filteredDataArticles)).toEqual(["oc-2"]);
+    return view;
+  }
+
+  it("keeps the article lines when an offer line is saved", async () => {
+    const { result } = await renderBothTables();
+
+    act(() =>
+      result.current.handleDataChange.offers([{ ...CARROTS, amount: "12.000" }]),
+    );
+
+    expect(ids(result.current.filteredDataArticles)).toEqual(["oc-2"]);
+    expect(result.current.filteredDataOffers[0]).toMatchObject({ amount: "12.000" });
+  });
+
+  it("drops only the deleted line, from its own table", async () => {
+    const { result } = await renderBothTables();
+
+    act(() => result.current.handleDataChange.articles([]));
+
+    expect(result.current.filteredDataArticles).toEqual([]);
+    expect(ids(result.current.filteredDataOffers)).toEqual(["oc-1"]);
+  });
+
+  it("keeps the unordered offers hidden from the offers table", async () => {
+    api.orderContents.mockImplementation(async () => ({
+      items: [CARROTS, CARROTS_OFFER_UNORDERED, BREAD],
+      order: ORDER,
+      orders_delivery_day_defaults: NO_DAY_DEFAULTS,
+    }));
+    const { result } = await renderLoadedOrder();
+    act(() => result.current.setShowOnlyOrderedOffers(true));
+    expect(ids(result.current.filteredDataOffers)).toEqual(["oc-1"]);
+
+    act(() =>
+      result.current.handleDataChange.offers([{ ...CARROTS, amount: "12.000" }]),
+    );
+    act(() => result.current.setShowOnlyOrderedOffers(false));
+
+    // Sorted by offer name: Beets before Carrots.
+    expect(ids(result.current.filteredDataOffers)).toEqual([
+      "offer-beets",
+      "oc-1",
+    ]);
+  });
+});
+
+// An offer nobody has ordered from yet, shown as a placeholder line.
+const CARROTS_OFFER_UNORDERED = {
+  ...CARROTS_OFFER,
+  id: "offer-beets",
+  offer: "offer-beets",
+  offer_name: "Beets",
+};
+
 describe("useOrdersData order note", () => {
   it("tells the office when the note it typed could not be saved", async () => {
     // A failed request without a message of its own.

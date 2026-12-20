@@ -120,12 +120,24 @@ export default function MarketPrices() {
   }, [queryClient, listParams]);
   const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);
   // A new price is fetched into the week's list, so it shows under its own
-  // product groups only and "select all pages" reaches it.
+  // product groups only and "select all pages" reaches it. An edited one is
+  // written into the cached list, which the table is built from again when
+  // the picked groups change.
   const handleSaveSuccess = useCallback(
-    (_saved: TableRecord, action: "create" | "update") => {
-      if (action === "create") invalidateData();
+    (saved: TableRecord, action: "create" | "update") => {
+      if (action === "create") {
+        invalidateData();
+        return;
+      }
+      queryClient.setQueryData<MarketPrice[]>(
+        getCommissioningMarketPricesListQueryKey(listParams),
+        (cached) =>
+          cached?.map((price) =>
+            price.id === saved.id ? { ...price, ...(saved as Partial<MarketPrice>) } : price,
+          ),
+      );
     },
-    [invalidateData],
+    [invalidateData, queryClient, listParams],
   );
 
   const { marketArticles } = useMarketArticles();

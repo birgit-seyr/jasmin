@@ -21,6 +21,7 @@ import {
   type DocumentationModel,
   type DocumentationSummaryRecord,
 } from "./useDocumentationSummaryPage";
+import { useReloadOnStorageChange } from "./useReloadOnStorageChange";
 import { useStorages } from "./useStorages";
 
 interface UseStorageDocumentationPageOptions {
@@ -50,8 +51,13 @@ export function useStorageDocumentationPage({
     queryEnabled: !!selectedStorage,
   });
 
-  const { rawData, selectedYear, selectedWeek, selectedDay } =
+  const { rawData, selectedYear, selectedWeek, selectedDay, invalidateData } =
     summary;
+
+  const { onSaveSuccess, selectStorage } = useReloadOnStorageChange(
+    invalidateData,
+    setSelectedStorage,
+  );
 
   const data = useMemo<DocumentationSummaryRecord[]>(() => {
     // Directional cast at the orval boundary: raw rows lack the table-only
@@ -88,8 +94,9 @@ export function useStorageDocumentationPage({
 
   return {
     ...summary,
+    onSaveSuccess,
     selectedStorage,
-    setSelectedStorage,
+    setSelectedStorage: selectStorage,
     storages,
     data,
     tableKey: `${summary.tableKey}-${selectedStorage}`,

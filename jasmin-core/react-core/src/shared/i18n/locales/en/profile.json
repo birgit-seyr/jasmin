@@ -22,6 +22,7 @@
   "account_owner": "Account holder",
   "address": "Address",
   "birth_date": "Date of birth",
+  "birth_date_locked": "The date of birth stays as it is since the office confirmed the membership. If it's wrong, please contact the office.",
   "change_value": "Change value",
   "city": "City",
   "company_name": "Company name",

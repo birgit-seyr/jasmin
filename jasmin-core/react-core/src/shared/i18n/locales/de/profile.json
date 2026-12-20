@@ -22,6 +22,7 @@
   "account_owner": "Kontoinhaber:in",
   "address": "Adresse",
   "birth_date": "Geburtsdatum",
+  "birth_date_locked": "Seit das Büro die Mitgliedschaft bestätigt hat, bleibt das Geburtsdatum unverändert. Bei einem Fehler bitte ans Büro wenden.",
   "change_value": "Wert ändern",
   "city": "Ort",
   "company_name": "Firmenname",

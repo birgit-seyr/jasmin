@@ -1,21 +1,24 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Divider, Space, Typography } from "antd";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DataProtectionIcon,
   DeleteIcon,
   DownloadIcon,
 } from "@shared/icons";
-import { downloadBlob } from "@shared/utils";
+import { downloadBlob, notify } from "@shared/utils";
+import { getErrorMessage } from "@shared/utils/apiError";
 import {
   getCommissioningMyCustomerDataRetrieveQueryKey,
   getCommissioningMyMemberDataRetrieveQueryKey,
 } from "@shared/api/generated/commissioning/commissioning";
 import {
-  useGdprMyDataRetrieve,
+  gdprMyDataExportRetrieve,
   useGdprMyDeletionStatusRetrieve,
 } from "@shared/api/generated/gdpr/gdpr";
 import { useRoles } from "@shared/auth/useRoles";
+import { useTimeFormat } from "@hooks/index";
 import ConsentsSection from "./ConsentsSection";
 import CustomerSection from "./CustomerSection";
 import MemberSection from "./MemberSection";
@@ -36,8 +39,11 @@ const { Title, Paragraph } = Typography;
  * Sources of data (intentionally kept separate from the SAR bundle):
  *  * ``commissioning/my_member_data/`` and
  *    ``commissioning/my_customer_data/`` — the editable surface.
- *  * ``gdpr/my_data/`` — the comprehensive SAR bundle, used here only
- *    for the consents read-out and as the payload for "Export as JSON".
+ *  * ``gdpr/my-data/`` — the bundle with the bank details masked, which the
+ *    consents section reads its consents from.
+ *  * ``gdpr/my-data/export/`` — the comprehensive SAR bundle with the bank
+ *    details in full, fetched only for "Export as JSON". It asks for the
+ *    password again (step-up).
  */
 export type MyDataTabProps = {
   onRequestDeletion: () => void;
@@ -110,23 +116,31 @@ function AdvancedRightsFooter({
   onRequestDeletion: () => void;
 }) {
   const { t } = useTranslation();
+  const { formatDateTimeWithFallback } = useTimeFormat();
   // Staff (office / admin / any internal role) must NOT self-request account
   // deletion: an accidental click would lock them out of their own tenant
   // mid-shift. They ask the administration directly instead.
   const { isStaff } = useRoles();
-  const { data: myData } = useGdprMyDataRetrieve();
+  const [exporting, setExporting] = useState(false);
   // Latest deletion-request status for THIS user. Surfaces above the
   // Request-Deletion button so a previously rejected request — and
   // the office's reason — is the first thing the user sees, instead
   // of silently re-submitting and waiting for a second rejection.
   const { data: deletionStatus } = useGdprMyDeletionStatusRetrieve();
 
-  const handleExport = () => {
-    if (!myData) return;
-    const blob = new Blob([JSON.stringify(myData, null, 2)], {
-      type: "application/json",
-    });
-    downloadBlob(blob, "my-personal-data.json");
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const bundle = await gdprMyDataExportRetrieve();
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+        type: "application/json",
+      });
+      downloadBlob(blob, "my-personal-data.json");
+    } catch (error) {
+      notify.error(getErrorMessage(error));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const status = deletionStatus as
@@ -140,8 +154,7 @@ function AdvancedRightsFooter({
 
   const renderStatusBanner = () => {
     if (!status || !status.state) return null;
-    const fmt = (iso: string | null) =>
-      iso ? new Date(iso).toLocaleString("de-DE") : "";
+    const fmt = (iso: string | null) => formatDateTimeWithFallback(iso, "");
     switch (status.state) {
       case "pending_email":
         return (
@@ -196,7 +209,12 @@ function AdvancedRightsFooter({
     <Space direction="vertical" size="middle" className="w-full">
       {renderStatusBanner()}
       <Space wrap>
-        <Button size="small" icon={<DownloadIcon />} onClick={handleExport}>
+        <Button
+          size="small"
+          icon={<DownloadIcon />}
+          loading={exporting}
+          onClick={handleExport}
+        >
           {t("gdpr.export_json")}
         </Button>
         <Button

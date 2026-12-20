@@ -101,6 +101,58 @@ describe("useAutoSave debounce", () => {
     expect(save).toHaveBeenCalledTimes(2);
   });
 
+  it("saves a change still in its debounce window when the page unmounts", () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { result, unmount } = renderHook(() =>
+      useAutoSave({ enabled: true, save, debounceMs: 500 }),
+    );
+
+    act(() => result.current.markChanged("text"));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    unmount();
+    expect(save).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves nothing more on unmount once the change was saved", async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { result, unmount } = renderHook(() =>
+      useAutoSave({ enabled: true, save, debounceMs: 500 }),
+    );
+
+    act(() => result.current.markChanged("text"));
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    unmount();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't retry a failed save on unmount", async () => {
+    const save = vi.fn().mockRejectedValue(new Error("refused"));
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const { result, unmount } = renderHook(() =>
+      useAutoSave({ enabled: true, save, debounceMs: 500 }),
+    );
+
+    act(() => result.current.markChanged("text"));
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.saveError).toBe(true);
+    unmount();
+    expect(save).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
+  });
+
   it("does not arm while disabled", () => {
     const save = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
@@ -111,6 +163,17 @@ describe("useAutoSave debounce", () => {
     act(() => {
       vi.advanceTimersByTime(1000);
     });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing on unmount while disabled", () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { result, unmount } = renderHook(() =>
+      useAutoSave({ enabled: false, save, debounceMs: 500 }),
+    );
+
+    act(() => result.current.markChanged("number"));
+    unmount();
     expect(save).not.toHaveBeenCalled();
   });
 });

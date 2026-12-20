@@ -222,6 +222,7 @@ const PUBLIC_PATH_PREFIXES = [
   "/set-password/",
   "/reset-password/",
   "/waiting-list-offer/",
+  "/gdpr/confirm-deletion/",
 ];
 
 function isPublicPath(pathname: string): boolean {

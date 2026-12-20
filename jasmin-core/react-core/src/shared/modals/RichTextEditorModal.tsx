@@ -99,49 +99,29 @@ export default function RichTextEditorModal({
 
     if (maxLines && lines > maxLines) {
       warnings.push(
-        t("validation.too_many_lines", {
-          maxLines,
-          lines,
-          defaultValue: `Text exceeds ${maxLines} line(s). Current: ${lines}`,
-        }),
+        t("validation.too_many_lines", { maxLines, lines }),
       );
       valid = false;
     } else if (warningLines && lines >= warningLines) {
       warnings.push(
-        t("validation.approaching_line_limit", {
-          lines,
-          maxLines,
-          defaultValue: `Approaching line limit (${lines}/${maxLines})`,
-        }),
+        t("validation.approaching_line_limit", { lines, maxLines }),
       );
     }
 
     if (maxCharacters && chars > maxCharacters) {
       warnings.push(
-        t("validation.too_many_characters", {
-          maxCharacters,
-          chars,
-          defaultValue: `Text exceeds ${maxCharacters} characters. Current: ${chars}`,
-        }),
+        t("validation.too_many_characters", { maxCharacters, chars }),
       );
       valid = false;
     } else if (warningCharacters && chars >= warningCharacters) {
       warnings.push(
-        t("validation.approaching_char_limit", {
-          chars,
-          maxCharacters,
-          defaultValue: `Approaching character limit (${chars}/${maxCharacters})`,
-        }),
+        t("validation.approaching_char_limit", { chars, maxCharacters }),
       );
     }
 
     if (maxCharsPerLine && maxLineLength > maxCharsPerLine) {
       warnings.push(
-        t("validation.line_too_long", {
-          maxCharsPerLine,
-          maxLineLength,
-          defaultValue: `One line exceeds ${maxCharsPerLine} characters. Longest line: ${maxLineLength}`,
-        }),
+        t("validation.line_too_long", { maxCharsPerLine, maxLineLength }),
       );
       valid = false;
     } else if (warningCharsPerLine && maxLineLength >= warningCharsPerLine) {
@@ -149,7 +129,6 @@ export default function RichTextEditorModal({
         t("validation.line_approaching_limit", {
           maxLineLength,
           maxCharsPerLine,
-          defaultValue: `One line approaching ${maxCharsPerLine} character limit (${maxLineLength}/${maxCharsPerLine})`,
         }),
       );
     }

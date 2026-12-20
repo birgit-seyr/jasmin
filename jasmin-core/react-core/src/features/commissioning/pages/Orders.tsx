@@ -293,7 +293,7 @@ export default function Orders() {
                 focusIndex="share_article_name"
                 initialData={filteredDataOffers as unknown as TableRecord[]}
                 loading={loading}
-                onDataChange={handleDataChange as (data: TableRecord[]) => void}
+                onDataChange={handleDataChange.offers as (data: TableRecord[]) => void}
                 onSaveSuccess={handleSaveSuccess}
                 customSave={customSaveOffers}
                 customEdit={customEdit}
@@ -332,7 +332,7 @@ export default function Orders() {
               focusIndex="share_article_name"
               initialData={filteredDataArticles as unknown as TableRecord[]}
               loading={loading}
-              onDataChange={handleDataChange as (data: TableRecord[]) => void}
+              onDataChange={handleDataChange.articles as (data: TableRecord[]) => void}
               onSaveSuccess={handleSaveSuccess}
               customSave={customSave}
               customEdit={customEdit}

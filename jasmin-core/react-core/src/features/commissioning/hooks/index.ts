@@ -6,6 +6,7 @@ export { useDeliveryStations } from './useDeliveryStations';
 export { useDeliveryStationOfDay } from './useDeliveryStationOfDay';
 export { useDocumentationSummaryPage } from './useDocumentationSummaryPage';
 export { useStorageDocumentationPage } from './useStorageDocumentationPage';
+export { useReloadOnStorageChange } from './useReloadOnStorageChange';
 export { useHarvestingListData } from './useHarvestingListData';
 export { useTargetWeightShareTypeVariationAverages } from './useTargetWeightShareTypeVariationAverages';
 export { useLabelFarm } from './useLabelFarm';

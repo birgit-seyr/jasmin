@@ -14,6 +14,7 @@ import {
   PageHeader,
 } from "@shared/ui";
 import { notify } from "@shared/utils";
+import { getErrorMessage } from "@shared/utils/apiError";
 import { checkBic, checkIban } from "@shared/utils/iban";
 import {
   resolveMediaUrl,
@@ -357,7 +358,7 @@ export default function ConfigurationGeneral() {
       // correctly.
       await refreshTenant();
     } catch (error) {
-      notify.error(t("common.error_saving_data"));
+      notify.error(getErrorMessage(error, t("common.error_saving_data")));
       // Re-throw so useAutoSave keeps the change dirty instead of flipping the
       // indicator to "saved" over a change that didn't persist.
       throw error;

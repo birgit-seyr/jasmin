@@ -132,7 +132,7 @@ vi.mock("@features/commissioning/hooks/useOrdersData", () => ({
 
     // Callbacks
     fetchData: vi.fn(),
-    handleDataChange: vi.fn(),
+    handleDataChange: { offers: vi.fn(), articles: vi.fn() },
     handleCratesDataChange: vi.fn(),
     handleSaveSuccess: vi.fn(),
     handleFinalizeInvoicesSuccess: vi.fn(),

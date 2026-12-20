@@ -373,6 +373,12 @@ export default function PlanningShareContentLongTermBase({
   const { onSaveSuccess, onDeleteSuccess } =
     useInvalidateAfterTableMutation(invalidateData);
 
+  // A save leaves the list as it was, so switching the mode reads it again.
+  const switchMode = (nextMode: PlanningMode) => {
+    setMode(nextMode);
+    invalidateData();
+  };
+
   // The article column reads its own list, filtered by share option, so every
   // share-article list is refreshed for a new article to be offered there.
   const invalidateShareArticles = useCallback(() => {
@@ -822,14 +828,14 @@ export default function PlanningShareContentLongTermBase({
             <Button
               type={mode === "per_share" ? "primary" : "default"}
               aria-pressed={mode === "per_share"}
-              onClick={() => setMode("per_share")}
+              onClick={() => switchMode("per_share")}
             >
               {t("commissioning.planning_long_term.mode_per_share")}
             </Button>
             <Button
               type={mode === "total" ? "primary" : "default"}
               aria-pressed={mode === "total"}
-              onClick={() => setMode("total")}
+              onClick={() => switchMode("total")}
             >
               {t("commissioning.planning_long_term.mode_total")}
             </Button>
