@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_otp.models import Device, ThrottlingMixin, TimestampMixin
 from django_otp.oath import TOTP
-from encrypted_model_fields.fields import EncryptedCharField
+from encrypted_model_fields.fields import DecryptionError, EncryptedCharField
 from nanoid import generate
 
 from apps.authz.roles import VALID_ROLES, Role
@@ -473,17 +473,16 @@ class TwoFactorDevice(JasminModel, TimestampMixin, ThrottlingMixin, Device):
             self.throttle_increment(commit=False)
         else:
             self.throttle_reset(commit=False)
-        # Never ``key``: one that no configured key decrypts holds the
-        # ciphertext, and saving it would encrypt that a second time.
         self.save(update_fields=_VERIFY_STATE_FIELDS)
         return method
 
     def _verify_totp(self, token: int) -> bool:
+        # The callers load the device without ``key``, so a secret that no
+        # configured key decrypts fails here, as a refused code, and the
+        # throttle step is still saved.
         try:
             key = self.bin_key
-        except ValueError:
-            # No configured key decrypts the secret: the field then hands back
-            # the ciphertext, which isn't hex.
+        except DecryptionError:
             auth_logger.error("2fa.secret_undecryptable device=%s", self.pk)
             return False
         totp = TOTP(key, self.step, self.t0, self.digits, self.drift)
@@ -497,7 +496,12 @@ class TwoFactorDevice(JasminModel, TimestampMixin, ThrottlingMixin, Device):
 
     def _consume_recovery_code(self, token: str) -> bool:
         candidate = token.lower().encode()
-        for recovery_code in self.recovery_codes.all():
+        try:
+            recovery_codes = list(self.recovery_codes.all())
+        except DecryptionError:
+            auth_logger.error("2fa.recovery_code_undecryptable device=%s", self.pk)
+            return False
+        for recovery_code in recovery_codes:
             if hmac.compare_digest(recovery_code.code.encode(), candidate):
                 recovery_code.delete()
                 return True

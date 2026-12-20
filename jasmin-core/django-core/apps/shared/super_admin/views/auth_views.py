@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import UTC, datetime
+import uuid
+from datetime import UTC, datetime, timedelta
 
 from django.conf import settings
+from django.core.cache import cache
+from django.utils import timezone
 from django_tenants.utils import schema_context
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
@@ -17,7 +20,8 @@ from rest_framework.decorators import (
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.exceptions import TokenBackendError, TokenError
+from rest_framework_simplejwt.state import token_backend
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.shared.auth_cookies import (
@@ -53,6 +57,13 @@ from .authentication import SuperAdminJWTAuthentication
 
 logger = logging.getLogger("super_admin")
 
+# Names one sign-in across every refresh token rotated from it.
+SIGN_IN_ID_CLAIM = "sid"
+# How long after a rotation the old refresh token may still come back without
+# ending its sign-in, as in the tenant realm: two tabs refreshing at once, or a
+# response lost on the way.
+REFRESH_REPLAY_GRACE = timedelta(seconds=60)
+
 # Claims preserved across an access-token rotation. Mirrors the
 # ``_CARRY_CLAIMS`` in ``apps/accounts/services/step_up_service.py``
 # — the super-admin step-up endpoint keeps the public-schema set
@@ -84,6 +95,44 @@ class SuperAdminRefreshToken(RefreshToken):
                 raise TokenError("Token is blacklisted")
 
 
+def _ended_sign_in_key(sign_in_id: str) -> str:
+    return f"super_admin:ended-sign-in:{sign_in_id}"
+
+
+def _end_sign_in_if_replayed(raw_token: str) -> None:
+    """End the token's sign-in when a refresh token blacklisted more than
+    ``REFRESH_REPLAY_GRACE`` ago is sent again.
+
+    Only one party can hold the current token of a sign-in, so the old one
+    coming back means a copy may be in other hands. Ending the sign-in ends
+    that copy either way, and the owner signs in again. Within the grace it is
+    taken for a tab that raced its own refresh, or lost the answer to one.
+    """
+    try:
+        claims = token_backend.decode(encoded_token(raw_token), verify=True)
+    except TokenBackendError:
+        return
+    sign_in_id = claims.get(SIGN_IN_ID_CLAIM)
+    if claims.get("token_type") != "refresh" or sign_in_id is None:
+        return
+    with schema_context("public"):
+        blacklisted_at = (
+            SuperAdminBlacklistedToken.objects.filter(jti=claims.get("jti"))
+            .values_list("blacklisted_at", flat=True)
+            .first()
+        )
+    if blacklisted_at is None or timezone.now() - blacklisted_at < REFRESH_REPLAY_GRACE:
+        return
+    cache.set(
+        _ended_sign_in_key(sign_in_id),
+        True,
+        timeout=int(settings.SESSION_MAX_AGE.total_seconds()),
+    )
+    logger.warning(
+        "superadmin.session.ended user=%s reason=replayed", claims.get("email", "-")
+    )
+
+
 def _blacklist_super_admin_token(payload: dict, *, reason: str) -> None:
     """Insert the token's JTI into the public-schema blacklist."""
     jti = payload.get("jti")
@@ -94,7 +143,11 @@ def _blacklist_super_admin_token(payload: dict, *, reason: str) -> None:
     with schema_context("public"):
         SuperAdminBlacklistedToken.objects.get_or_create(
             jti=jti,
-            defaults={"expires_at": expires_at, "reason": reason},
+            defaults={
+                "expires_at": expires_at,
+                "reason": reason,
+                "blacklisted_at": timezone.now(),
+            },
         )
 
 
@@ -115,6 +168,11 @@ def _why_session_ends(token: SuperAdminRefreshToken) -> str | None:
         revoked_at.timestamp()
     ):
         return "session_revoked"
+    sign_in_id = token.get(SIGN_IN_ID_CLAIM)
+    if sign_in_id is None:
+        token[SIGN_IN_ID_CLAIM] = uuid.uuid4().hex
+    elif cache.get(_ended_sign_in_key(sign_in_id)):
+        return "sign_in_ended"
     # The session ends ``SESSION_MAX_AGE`` after its sign-in, as in the tenant
     # realm; a token minted before the claim existed counts from now.
     auth_time = token.get("auth_time")
@@ -139,6 +197,7 @@ def _build_super_admin_session_response(user: SuperAdmin) -> Response:
     for key, value in claims.items():
         refresh[key] = value
     refresh["auth_time"] = int(time.time())
+    refresh[SIGN_IN_ID_CLAIM] = uuid.uuid4().hex
 
     access = AccessToken()
     for key, value in claims.items():
@@ -388,6 +447,7 @@ def super_admin_token_refresh_view(request: Request) -> Response:
             "superadmin.refresh.failed ip=%s reason=invalid_or_expired",
             client_ip(request),
         )
+        _end_sign_in_if_replayed(refresh_token)
         raise RefreshTokenInvalid("Invalid or expired refresh token") from None
 
     if not token.get("is_super_admin", False):

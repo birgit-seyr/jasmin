@@ -78,7 +78,7 @@ def _bucket_seconds() -> int:
     stable across the frontend's aggressive API refetches (``staleTime: 0`` +
     refetch-on-focus), so a repeat-viewed image / PDF is served from cache
     instead of re-downloaded on every mount. A per-call ``TimestampSigner``
-    token (the legacy scheme) rotates on every sign and defeats that entirely."""
+    token would rotate on every sign and defeat that entirely."""
     return getattr(settings, "MEDIA_URL_SIGNATURE_BUCKET", 60 * 60)
 
 
@@ -107,24 +107,15 @@ def sign_media_path(path: str, *, bucket: int | None = None) -> str:
 
 
 def media_token_is_valid(path: str, token: str) -> bool:
-    """True iff ``token`` is a valid, unexpired capability for ``path``.
-
-    Accepts the current bucketed scheme, and — for backward compatibility during
-    a deploy — falls back to the legacy per-sign ``TimestampSigner`` scheme so
-    ``?st=`` URLs already in flight in live browsers don't 403. The legacy branch
-    self-obsoletes: an old token older than ``MEDIA_URL_SIGNATURE_MAX_AGE`` (24 h)
-    can't validate anyway, so it is safe to delete once any deploy carrying this
-    code has been live longer than that window."""
+    """True iff ``token`` is a valid, unexpired capability for ``path``."""
     try:
         # ``unsign_object`` auto-detects the compression prefix — do NOT pass
         # ``compress`` (that kwarg is forwarded to ``unsign`` and errors).
         data = signing.Signer(salt=_SALT).unsign_object(token)
     except signing.BadSignature, ValueError:
-        # Not a valid new-scheme token (bad/forged signature, or an old
-        # TimestampSigner token whose base64 payload won't decode under the
-        # plain Signer → ValueError/binascii.Error) → try the legacy scheme.
-        # Fail-closed: legacy also rejects garbage/forged tokens.
-        return _legacy_token_is_valid(path, token)
+        # A bad or forged signature, or a payload that won't decode (such as a
+        # ``TimestampSigner`` token, whose timestamp breaks the base64).
+        return False
     return (
         isinstance(data, dict)
         and data.get("p") == path
@@ -133,20 +124,6 @@ def media_token_is_valid(path: str, token: str) -> bool:
         # upper bound is the max-age window expressed in buckets.
         and -1 <= _current_bucket() - data["b"] <= _max_buckets()
     )
-
-
-def _legacy_token_is_valid(path: str, token: str) -> bool:
-    """Legacy per-sign ``TimestampSigner`` token check (pre-bucketing).
-
-    TRANSITIONAL — safe to remove once every deploy has been live longer than
-    ``MEDIA_URL_SIGNATURE_MAX_AGE`` (no such token can still be valid)."""
-    try:
-        return signing.loads(token, salt=_SALT, max_age=_signature_max_age()) == path
-    except signing.BadSignature, ValueError:
-        # Fail-closed: a new-scheme token fed here (or any garbage) can raise
-        # more than BadSignature (e.g. ValueError extracting a non-existent
-        # timestamp) — all mean "not a valid legacy token".
-        return False
 
 
 class SignedTenantFileSystemStorage(TenantFileSystemStorage):

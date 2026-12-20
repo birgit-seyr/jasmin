@@ -226,15 +226,23 @@ def confirm_enrollment(*, user: JasminUser, code: str) -> EnrolmentResult:
         device.pk,
         len(codes),
     )
-    _send_enrolment_email(user)
+    _send_notice(
+        user,
+        slug="accounts.two_factor_enrolled",
+        event="2fa.enrolled_email",
+        time_variable="enrolled_at",
+    )
     return EnrolmentResult(recovery_codes=codes)
 
 
-def _send_enrolment_email(user: JasminUser) -> None:
-    """Tell the account's owner that a device was enrolled, so an enrolment
-    made with a stolen password doesn't go unnoticed. The worker sends it: the
-    device is confirmed by now, and a slow or failing SMTP server mustn't keep
-    the recovery codes from the response."""
+def _send_notice(
+    user: JasminUser, *, slug: str, event: str, time_variable: str
+) -> None:
+    """Tell the account's owner that its 2FA was set up or removed, so a change
+    made with a stolen password or session doesn't go unnoticed. The worker
+    sends it: the change is saved by now, and a slow or failing SMTP server
+    mustn't hold up the response. The time goes into ``time_variable``, the
+    name the slug's templates use, a farm's own edited copy included."""
     from apps.accounts.tasks import send_sign_in_email
     from apps.shared.display_formats import DisplayFormats
     from apps.shared.tenant_urls import tenant_name
@@ -242,13 +250,13 @@ def _send_enrolment_email(user: JasminUser) -> None:
 
     send_sign_in_email(
         schema_name=connection.schema_name,
-        log_event="2fa.enrolled_email",
-        slug="accounts.two_factor_enrolled",
+        log_event=event,
+        slug=slug,
         to_emails=[user.email],
         context={
             "tenant_name": tenant_name(),
             "user": {"first_name": user.first_name},
-            "enrolled_at": DisplayFormats.current().format_datetime(timezone.now()),
+            time_variable: DisplayFormats.current().format_datetime(timezone.now()),
         },
         related_object_type="user",
         related_object_id=str(user.id),
@@ -333,6 +341,16 @@ def disable(*, user: JasminUser, code: str) -> None:
     verify_code(user=user, code=code)
     _delete_devices(user)
     logger.info("2fa.disabled user=%s", user.pk)
+    _send_removal_notice(user)
+
+
+def _send_removal_notice(user: JasminUser) -> None:
+    _send_notice(
+        user,
+        slug="accounts.two_factor_removed",
+        event="2fa.removed_email",
+        time_variable="removed_at",
+    )
 
 
 def reset_by_admin(*, user: JasminUser, actor: JasminUser) -> None:
@@ -347,6 +365,7 @@ def reset_by_admin(*, user: JasminUser, actor: JasminUser) -> None:
         raise TwoFactorNotEnrolled("Two-factor auth is not active for this user.")
     _delete_devices(user)
     logger.warning("2fa.reset_by_admin user=%s actor=%s", user.pk, actor.pk)
+    _send_removal_notice(user)
 
 
 def remove_all_devices(*, user: JasminUser) -> None:

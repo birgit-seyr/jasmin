@@ -22,6 +22,7 @@ What we cover:
 from __future__ import annotations
 
 import time
+import uuid
 from datetime import UTC, datetime, timedelta
 from io import StringIO
 
@@ -479,6 +480,71 @@ class TestRefresh:
             assert SuperAdminBlacklistedToken.objects.filter(jti=old_jti).exists()
         new_cookie = _refresh_cookie_value(response)
         assert new_cookie is not None and new_cookie != str(refresh)
+
+    @pytest.mark.parametrize(
+        ("replayed_after", "sign_in_goes_on"),
+        [(timedelta(seconds=30), True), (timedelta(minutes=2), False)],
+    )
+    def test_an_old_token_sent_again_late_ends_its_sign_in(
+        self, factory, super_admin, settings, replayed_after, sign_in_goes_on
+    ):
+        settings.SIMPLE_JWT = {
+            **settings.SIMPLE_JWT,
+            "ROTATE_REFRESH_TOKENS": True,
+            "BLACKLIST_AFTER_ROTATION": True,
+        }
+
+        def refresh_with(token):
+            request = factory.post("/auth/refresh/")
+            request.COOKIES[SUPER_ADMIN_REFRESH_COOKIE] = str(token)
+            return super_admin_token_refresh_view(request)
+
+        rotated_at = datetime(2026, 6, 22, 12, 0, tzinfo=UTC)
+        with time_machine.travel(rotated_at, tick=False):
+            old = self._build_refresh(super_admin)
+            old["sid"] = uuid.uuid4().hex
+            current = _refresh_cookie_value(refresh_with(old))
+        with time_machine.travel(rotated_at + replayed_after, tick=False):
+            assert refresh_with(old).status_code == 401
+            assert (refresh_with(current).status_code == 200) is sign_in_goes_on
+
+    def test_a_late_replay_ends_only_its_own_sign_in(
+        self, factory, super_admin, settings
+    ):
+        settings.SIMPLE_JWT = {
+            **settings.SIMPLE_JWT,
+            "ROTATE_REFRESH_TOKENS": True,
+            "BLACKLIST_AFTER_ROTATION": True,
+        }
+
+        def refresh_with(token):
+            request = factory.post("/auth/refresh/")
+            request.COOKIES[SUPER_ADMIN_REFRESH_COOKIE] = str(token)
+            return super_admin_token_refresh_view(request)
+
+        rotated_at = datetime(2026, 6, 22, 12, 0, tzinfo=UTC)
+        with time_machine.travel(rotated_at, tick=False):
+            replayed = self._build_refresh(super_admin)
+            replayed["sid"] = uuid.uuid4().hex
+            refresh_with(replayed)
+            other = self._build_refresh(super_admin)
+            other["sid"] = uuid.uuid4().hex
+        with time_machine.travel(rotated_at + timedelta(minutes=2), tick=False):
+            refresh_with(replayed)
+            assert refresh_with(other).status_code == 200
+
+    def test_a_token_without_a_sign_in_id_gets_one_on_its_first_refresh(
+        self, factory, super_admin
+    ):
+        request = factory.post("/auth/refresh/")
+        request.COOKIES[SUPER_ADMIN_REFRESH_COOKIE] = str(
+            self._build_refresh(super_admin)
+        )
+        rotated = SuperAdminRefreshToken(
+            _refresh_cookie_value(super_admin_token_refresh_view(request))
+        )
+
+        assert rotated["sid"]
 
     def test_inactive_account_refresh_rejected(self, factory, super_admin):
         """A super-admin deactivated AFTER login must not be able to renew

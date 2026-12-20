@@ -27,7 +27,7 @@ weasyprint = "^70.0"
 django-tenants = ">=3.10,<5.0"
 drf-spectacular = ">=0.29,<0.31"
 redis = "^7.1.0"
-django-encrypted-model-fields = "^0.6.5"
+django-encrypted-model-fields = "^0.8.0"
 django-axes = ">=8.3.1,<10.0.0"
 django-zxcvbn-password-validator = "^1.6.0"
 django-auditlog = "^3.4.1"
@@ -178,7 +178,7 @@ filterwarnings = [
 # ``.github/workflows/coverage.yml`` collects it nightly, report-only: no
 # ``--cov-fail-under``, so a number never fails a run.
 [tool.coverage.run]
-source = ["apps"]
+source = ["apps", "core"]
 # Line coverage only. Branch coverage is noisier (false negatives on
 # correct defensive code) and not worth the extra signal at this scale.
 branch = false

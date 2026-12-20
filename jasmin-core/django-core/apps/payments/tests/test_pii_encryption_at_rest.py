@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime
 
 import pytest
+from django.core.exceptions import FieldError
 from django.db import connection
 
 from apps.commissioning.models import ContactEntity, Member
@@ -147,19 +148,20 @@ class TestBillingProfileBankFieldsEncryption:
 
 
 class TestEncryptedFieldsRejectQueryByValue:
-    """Document — by way of a test — that encrypted columns cannot be
-    filtered by plaintext value. Fernet's random IV means
-    ``Model.objects.filter(iban=SAMPLE_IBAN)`` matches zero rows even
-    when a row with that IBAN exists. Any code that needs IBAN lookup
-    must query by member/profile FK instead.
+    """An encrypted column can't be filtered by its plaintext: Fernet's random
+    IV makes every ciphertext different, so the field refuses any lookup but
+    ``isnull``. Code that needs an IBAN looks it up through the member or
+    profile instead.
     """
 
-    def test_filter_by_encrypted_iban_returns_nothing(self, tenant):
-        MemberFactory(iban=SAMPLE_IBAN)
-        assert Member.objects.filter(iban=SAMPLE_IBAN).count() == 0
+    def test_filter_by_encrypted_iban_is_refused(self, tenant):
+        with pytest.raises(FieldError):
+            Member.objects.filter(iban=SAMPLE_IBAN).count()
 
-    def test_filter_by_encrypted_contactentity_iban_returns_nothing(self, tenant):
-        ContactEntityFactory(
-            iban=SAMPLE_IBAN, address="Main St 1", zip_code="10115", city="Berlin"
-        )
-        assert ContactEntity.objects.filter(iban=SAMPLE_IBAN).count() == 0
+    def test_filter_by_encrypted_contactentity_iban_is_refused(self, tenant):
+        with pytest.raises(FieldError):
+            ContactEntity.objects.filter(iban=SAMPLE_IBAN).count()
+
+    def test_isnull_still_works(self, tenant):
+        MemberFactory(iban=SAMPLE_IBAN)
+        assert Member.objects.filter(iban__isnull=False).exists()

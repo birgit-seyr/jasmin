@@ -1,0 +1,7 @@
+Hi {{ user.first_name|default:"there" }},
+
+Two-factor sign-in was turned off for your account at {{ tenant_name }} on {{ removed_at }}. Signing in now asks for your password only.
+
+If you didn't turn it off yourself or ask the office to, set a new password right away through "Forgot your password?", set up two-factor sign-in again in your profile and contact the office.
+
+— The {{ tenant_name }} team

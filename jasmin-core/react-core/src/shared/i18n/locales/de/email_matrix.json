@@ -12,7 +12,8 @@
         "application_rejected": "Antrag abgelehnt",
         "welcome_user": "Willkommen",
         "email_verification_code": "Bestätigungscode",
-        "two_factor_enrolled": "2FA eingerichtet"
+        "two_factor_enrolled": "2FA eingerichtet",
+        "two_factor_removed": "2FA ausgeschaltet"
     },
     "commissioning": {
         "trial_converted": "Probe → Mitglied",

@@ -12,7 +12,8 @@
         "application_rejected": "Application rejected",
         "welcome_user": "Welcome",
         "email_verification_code": "Verification code",
-        "two_factor_enrolled": "2FA set up"
+        "two_factor_enrolled": "2FA set up",
+        "two_factor_removed": "2FA turned off"
     },
     "commissioning": {
         "trial_converted": "Trial → member",

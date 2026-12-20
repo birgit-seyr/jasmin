@@ -60,7 +60,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture(autouse=True)
 def queued_emails():
-    """The enrolment notice is handed to the Huey worker; capture it there."""
+    """The 2FA notices are handed to the Huey worker; capture them there."""
     with patch("apps.accounts.tasks.send_sign_in_email") as queued:
         yield queued
 
@@ -224,7 +224,70 @@ class TestEnrolmentNotice:
         two_factor_service.disable(user=user, code=_current_totp(device))
         _enrol(user)
 
-        assert queued_emails.call_count == 2
+        slugs = [call.kwargs["slug"] for call in queued_emails.call_args_list]
+        assert slugs.count("accounts.two_factor_enrolled") == 2
+
+
+class TestRemovalNotice:
+    """Whoever turns 2FA off, the account's owner hears of it by email."""
+
+    def test_disabling_queues_one_notice_to_the_owner(self, tenant, queued_emails):
+        user = JasminUserFactory(
+            email="removed@example.com", first_name="Maria", user_language="en"
+        )
+        device = _enrol(user)
+        queued_emails.reset_mock()
+
+        two_factor_service.disable(user=user, code=_current_totp(device))
+
+        assert queued_emails.call_count == 1
+        sent = queued_emails.call_args.kwargs
+        assert sent["slug"] == "accounts.two_factor_removed"
+        assert sent["log_event"] == "2fa.removed_email"
+        assert sent["to_emails"] == ["removed@example.com"]
+        assert sent["language"] == "en"
+        assert sent["related_object_id"] == str(user.id)
+        assert sent["context"]["user"] == {"first_name": "Maria"}
+        assert sent["context"]["removed_at"]
+
+    def test_an_admin_reset_queues_one_notice_to_the_owner(self, tenant, queued_emails):
+        user = JasminUserFactory(email="reset@example.com")
+        _enrol(user)
+        queued_emails.reset_mock()
+
+        two_factor_service.reset_by_admin(user=user, actor=JasminUserFactory())
+
+        assert queued_emails.call_count == 1
+        assert queued_emails.call_args.kwargs["slug"] == "accounts.two_factor_removed"
+        assert queued_emails.call_args.kwargs["to_emails"] == ["reset@example.com"]
+
+    def test_a_refused_disable_sends_nothing(self, tenant, queued_emails):
+        user = JasminUserFactory()
+        _enrol(user)
+        queued_emails.reset_mock()
+
+        with pytest.raises(TwoFactorInvalidCode):
+            two_factor_service.disable(user=user, code="000000")
+
+        assert not queued_emails.called
+
+    def test_erasure_and_the_seeders_send_nothing(self, tenant, queued_emails):
+        user = JasminUserFactory()
+        _enrol(user)
+        queued_emails.reset_mock()
+
+        two_factor_service.remove_all_devices(user=user)
+
+        assert not queued_emails.called
+
+    @pytest.mark.parametrize("language", ["de", "en"])
+    def test_the_body_names_the_time_of_the_removal(self, tenant, language):
+        context = get_spec("accounts.two_factor_removed").sample
+        body = render_to_string(
+            f"accounts/emails/two_factor_removed.{language}.txt", context
+        )
+        assert "20.12.2026, 09:15" in body
+        assert "Beispiel-Solawi" in body
 
 
 # --------------------------------------------------------------------------- #
@@ -416,6 +479,29 @@ class TestSecretsAtRest:
         # A Fernet token starts with its version byte, base64-encoded.
         assert all(value.startswith("gAAAAA") for value in stored)
         assert not {device.key, *codes} & set(stored)
+
+    def test_a_recovery_code_no_key_decrypts_is_refused_and_logged(
+        self, tenant, monkeypatch, caplog
+    ):
+        user = JasminUserFactory()
+        device = _enrol(user)
+        recovery_code = RecoveryCode.objects.filter(device=device).first()
+        foreign = Fernet(Fernet.generate_key()).encrypt(b"abcdefgh").decode()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE accounts_recoverycode SET code = %s WHERE id = %s",
+                [foreign, recovery_code.pk],
+            )
+        monkeypatch.setattr(logging.getLogger("authentication"), "propagate", True)
+
+        with (
+            caplog.at_level("ERROR", logger="authentication"),
+            pytest.raises(TwoFactorInvalidCode),
+        ):
+            two_factor_service.verify_code(user=user, code="abcdefgh")
+        assert "2fa.recovery_code_undecryptable" in caplog.text
+        device.refresh_from_db(fields=["throttling_failure_count"])
+        assert device.throttling_failure_count == 1
 
     def test_status_and_an_admin_reset_never_decrypt_the_secret(
         self, tenant, monkeypatch

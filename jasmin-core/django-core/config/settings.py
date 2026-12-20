@@ -6,6 +6,8 @@ from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 
+from cryptography.fernet import Fernet
+
 from config.spectacular import SPECTACULAR_SETTINGS  # noqa: F401
 
 # Force the process timezone so log timestamps (which use time.localtime via
@@ -62,6 +64,11 @@ if not DEBUG:
         raise ValueError(
             "FIELD_ENCRYPTION_KEY must be set in production (and must not be the dev default)."
         )
+    try:  # the fields build their crypter on first use: check the keys at start
+        for _key in _configured_keys:
+            Fernet(_key)
+    except ValueError as _error:
+        raise ValueError("FIELD_ENCRYPTION_KEY holds no valid Fernet key.") from _error
     if os.environ.get("INVOICE_HASH_KEY", "").strip() in ("", "dev-invoice-hash-key"):
         raise ValueError(
             "INVOICE_HASH_KEY must be set in production (and must not be the dev default)."
@@ -138,7 +145,8 @@ LOCALE_PATHS = [
 
 
 SECURE_SSL_REDIRECT = False  # the gateway nginx redirects HTTP to HTTPS
-SILENCED_SYSTEM_CHECKS = ["security.W008"]  # check --deploy's warning about it
+# check --deploy's warnings about it and about HSTS without ``preload`` (below)
+SILENCED_SYSTEM_CHECKS = ["security.W008", "security.W021"]
 
 # Trust nginx's X-Forwarded-Proto header
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -176,7 +184,9 @@ if not DEBUG:
     # Start with a low number (e.g. 3600) when first enabling, then raise.
     SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000"))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
+    # No ``preload``, as in nginx: anyone may submit a domain whose header carries
+    # it, and the browsers' list then binds every subdomain to HTTPS for good.
+    SECURE_HSTS_PRELOAD = False
 
 
 # Logging
@@ -367,8 +377,8 @@ SMTP_ALLOW_PRIVATE_HOSTS = (
 
 # Field-level encryption key (Fernet, for EncryptedCharField columns).
 # The fallback is a DEV-ONLY key: it must be a *valid* Fernet key (an
-# obvious "CHANGE_ME" placeholder would crash at import) and it must
-# stay stable — existing dev databases hold ciphertext encrypted with
+# obvious "CHANGE_ME" placeholder would fail the first encrypted read) and it
+# must stay stable — existing dev databases hold ciphertext encrypted with
 # it. Production refuses to boot on this value (guard at the top of
 # this file), so the fallback can never silently reach prod.
 # Comma-separated for key rotation: the FIRST key encrypts new writes, ALL
@@ -379,9 +389,9 @@ SMTP_ALLOW_PRIVATE_HOSTS = (
 # ciphertext undecryptable. How it loses it depends on the CPython patch
 # level: decoders up to 3.14.3 stop at the "=" padding ending the first key
 # and SILENTLY drop the rest, while 3.14.6+ rejects the joined value with
-# binascii.Error ("Incorrect padding") and Fernet re-raises it as a
-# ValueError at startup. Fernet keys are url-safe base64 and never contain
-# a comma, so splitting is safe for the single-key case.
+# binascii.Error ("Incorrect padding"), which the guard at the top refuses.
+# Fernet keys are url-safe base64 and never contain a comma, so splitting is
+# safe for the single-key case.
 FIELD_ENCRYPTION_KEY = [
     _key.strip()
     for _key in os.environ.get(
@@ -552,8 +562,7 @@ TENANT_APPS = [
     "axes",
     "auditlog",
     # Two-factor auth: ``django_otp`` supplies the base classes and TOTP of the
-    # tenant-scoped ``accounts.TwoFactorDevice``; the plugins' tables stay,
-    # emptied by accounts 0008, for an older release after a rollback.
+    # tenant-scoped ``accounts.TwoFactorDevice``; its plugins aren't installed.
     # Super-admin users (public schema) are NOT covered by TOTP — instead the
     # super-admin host is locked down by an IP allowlist enforced AT THE NGINX
     # GATEWAY (a dedicated server block in nginx/nginx.conf.template that
@@ -566,8 +575,6 @@ TENANT_APPS = [
     # prefix when ``SUPER_ADMIN_ALLOWED_IPS`` is set (see that setting
     # below), so the control does not depend on nginx host routing alone.
     "django_otp",
-    "django_otp.plugins.otp_totp",
-    "django_otp.plugins.otp_static",
     "apps.authz",
     "apps.accounts",
     "apps.commissioning",

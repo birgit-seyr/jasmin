@@ -245,4 +245,36 @@ ACCOUNTS_SPECS: dict[str, EmailTemplateSpec] = {
             "enrolled_at": "13.12.2026, 14:05",
         },
     ),
+    "accounts.two_factor_removed": EmailTemplateSpec(
+        slug="accounts.two_factor_removed",
+        label="Zwei-Faktor-Anmeldung ausgeschaltet",
+        description=(
+            "Wird gesendet, sobald die Zwei-Faktor-Anmeldung eines Kontos "
+            "ausgeschaltet wurde, selbst im Profil oder vom Büro zurückgesetzt. "
+            "Wer das nicht veranlasst hat, merkt so, dass das Konto nur noch "
+            "durch das Passwort geschützt ist."
+        ),
+        default_template="accounts/emails/two_factor_removed",
+        default_subject=(
+            "Zwei-Faktor-Anmeldung für dein Konto bei {{ tenant_name }} ausgeschaltet"
+        ),
+        default_subject_en=(
+            "Two-factor sign-in turned off for your account at {{ tenant_name }}"
+        ),
+        category="users",
+        variables=[
+            TENANT_NAME,
+            USER_FIRST,
+            EmailVariable(
+                name="removed_at",
+                label="Zeitpunkt",
+                description="Wann die Zwei-Faktor-Anmeldung ausgeschaltet wurde.",
+            ),
+        ],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "user": {"first_name": "Maria"},
+            "removed_at": "20.12.2026, 09:15",
+        },
+    ),
 }

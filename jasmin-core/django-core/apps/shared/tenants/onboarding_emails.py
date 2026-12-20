@@ -55,6 +55,7 @@ LOGIN_AND_SECURITY_SLUGS = frozenset(
         "accounts.password_reset",
         "accounts.email_verification_code",
         "accounts.two_factor_enrolled",
+        "accounts.two_factor_removed",
         "accounts.invitation",
         "accounts.welcome_user",
     }

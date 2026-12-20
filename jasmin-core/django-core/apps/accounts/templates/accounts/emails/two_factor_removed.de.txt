@@ -1,0 +1,7 @@
+Hallo {{ user.first_name|default:"zusammen" }},
+
+für dein Konto bei {{ tenant_name }} wurde am {{ removed_at }} die Zwei-Faktor-Anmeldung ausgeschaltet. Die Anmeldung fragt jetzt nur noch nach dem Passwort.
+
+Hast du sie nicht selbst ausgeschaltet und auch das Büro nicht darum gebeten, setze sofort ein neues Passwort über „Passwort vergessen?“, richte die Zwei-Faktor-Anmeldung im Profil wieder ein und melde dich beim Büro.
+
+— Das Team von {{ tenant_name }}

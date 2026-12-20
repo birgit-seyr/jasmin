@@ -5,6 +5,7 @@ from typing import Any
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
 from django.db import models
+from django.db.models.functions import Now
 from django.utils import timezone
 
 
@@ -60,6 +61,11 @@ class SuperAdminBlacklistedToken(models.Model):
     jti = models.CharField(max_length=255, unique=True, db_index=True)
     expires_at = models.DateTimeField(db_index=True)
     reason = models.CharField(max_length=64, blank=True, default="logout")
+    # Tells a tab that raced its own refresh from a copy of the token sent
+    # again later (see ``REFRESH_REPLAY_GRACE`` in the auth views). Written by
+    # the app, whose clock the check compares with; the database default only
+    # fills the rows of a release that doesn't know the column.
+    blacklisted_at = models.DateTimeField(db_default=Now(), editable=False)
 
     class Meta:
         db_table = "super_admin_blacklisted_token"

@@ -13,3 +13,12 @@ notice is in `CHANGELOG.md`.
 - Add `nh3 >= 0.3.8` to the dependencies of the package. jasmin cleans the
   HTML of its e-mails to resellers with it, and the e-mail modules don't
   import without it.
+- Raise `django-encrypted-model-fields` to `>= 0.8.0`. From this version a
+  stored value no configured key decrypts raises an error when its row loads,
+  where the old version returned the ciphertext. Inside a host the encrypted
+  values are the IBANs of the resellers' contacts, the SMTP password of the
+  e-mail settings and, where set, the HR system's API token. Before deploying,
+  make sure each of them decrypts with `FIELD_ENCRYPTION_KEY`; one still stored
+  as plain text is saved once more first, which stores it encrypted. Filtering
+  by an encrypted field's value now raises `FieldError`; only `isnull` still
+  works.

@@ -22,6 +22,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from cryptography.fernet import Fernet
 from django.core.cache import cache
 from django.test import override_settings
 from django_tenants.utils import schema_context
@@ -102,7 +103,8 @@ PRODUCTION_ENV = {
     "DEBUG": "False",
     "RUNNING_IN_DOCKER": "True",
     "DJANGO_SECRET_KEY": "test-only-secret-key",
-    "FIELD_ENCRYPTION_KEY": "test-only-field-key",
+    # A fresh Fernet key that encrypts nothing: the guard checks the format.
+    "FIELD_ENCRYPTION_KEY": Fernet.generate_key().decode(),
     "INVOICE_HASH_KEY": "test-only-invoice-hash-key",
     "EMAIL_ADMIN": "ops@farm.example",
     "EMAIL_HOST": "smtp.farm.example",
@@ -148,6 +150,14 @@ def _cors_answer(method: str, origin: str):
 
 
 class TestProductionSettings:
+    @pytest.mark.parametrize(
+        "keys",
+        ["not-a-fernet-key", f"{PRODUCTION_ENV['FIELD_ENCRYPTION_KEY']},too-short"],
+    )
+    def test_a_malformed_field_key_refuses_to_start(self, monkeypatch, keys):
+        with pytest.raises(ValueError, match="no valid Fernet key"):
+            _production_settings(monkeypatch, FIELD_ENCRYPTION_KEY=keys)
+
     def test_no_origin_pattern_and_no_origin_by_default(self, monkeypatch):
         production = _production_settings(monkeypatch)
 
