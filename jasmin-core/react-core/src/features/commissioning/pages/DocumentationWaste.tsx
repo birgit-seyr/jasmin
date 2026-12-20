@@ -1,8 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
-import type { FormInstance } from "antd";
-import dayjs from "dayjs";
-import { useCallback, useMemo, useState } from "react";
-import { isWeekInPast } from "@shared/utils";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   commissioningWasteCreate,
@@ -11,10 +7,7 @@ import {
   getCommissioningWasteListQueryKey,
   useCommissioningWasteList,
 } from "@shared/api/generated/commissioning/commissioning";
-import type {
-  CommissioningWasteListParams,
-  Waste,
-} from "@shared/api/generated/models";
+import type { Waste } from "@shared/api/generated/models";
 import { DaySelector, WeekSelector } from "@shared/selectors";
 import { StorageSelector } from "@features/commissioning/selectors";
 import {
@@ -35,39 +28,62 @@ import {
 } from "@shared/ui";
 import { AddShareArticleEntry } from "@features/commissioning/components";
 import { useRoles } from "@shared/auth";
-import {
-  useInvalidateAfterTableMutation,
-  useNoteColumn,
-  useYearWeekState,
-} from "@hooks/index";
+import { useNoteColumn } from "@hooks/index";
 import {
   useAmountUnitSizeColumns,
-  useReloadOnStorageChange,
   useShareArticleColumn,
   useShareArticles,
+  useStorageDocumentationPage,
 } from "@features/commissioning/hooks";
+import type { DocumentationListQuery } from "@features/commissioning/hooks/useDocumentationListPage";
+import {
+  isSavedRow,
+  unitAndSizeLockedOnceSaved,
+} from "@features/commissioning/hooks/useStorageDocumentationPage";
+
+type WasteRow = Waste & TableRecord;
 
 const shareArticleFilters = {
   is_active: true,
 };
 
+const wasteListQuery: DocumentationListQuery = {
+  useList: useCommissioningWasteList,
+  getQueryKey: getCommissioningWasteListQueryKey,
+};
+
+const columnOverrides = {
+  ...unitAndSizeLockedOnceSaved,
+  // A waste is stored with two decimals, so it is typed and shown with them.
+  amount: { inputType: "positive_decimal2" },
+};
+
 export default function DocumentationWaste() {
   const { isStaff } = useRoles();
+  const { t } = useTranslation();
+
+  // Shared year/week/day/is_past + waste list query + storage selector/filter +
+  // storage-stamped customSave + customEdit + remount key. The query is gated
+  // until a storage is picked.
   const {
     selectedYear,
     setSelectedYear,
     selectedWeek,
     setSelectedWeek,
-  } = useYearWeekState();
-  const [selectedDay, setSelectedDay] = useState<number | null>(
-    () => dayjs().isoWeekday() - 1,
-  );
-  const [selectedStorage, setSelectedStorage] = useState<string | null>(null);
-  const isPast = useMemo(
-    () => isWeekInPast(selectedYear, selectedWeek),
-    [selectedYear, selectedWeek],
-  );
-  const queryClient = useQueryClient();
+    selectedDay,
+    setSelectedDay,
+    isPast,
+    isFetching,
+    onSaveSuccess,
+    onDeleteSuccess,
+    selectedStorage,
+    setSelectedStorage,
+    data,
+    tableKey,
+    customSave,
+    customEdit,
+  } = useStorageDocumentationPage<WasteRow>({ listQuery: wasteListQuery });
+
   const permissions = useMemo(
     () => ({
       ...gatedByPermission(isStaff && !isPast),
@@ -85,84 +101,15 @@ export default function DocumentationWaste() {
   });
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
-    overrides: {
-      unit: {
-        disabled: (record: Record<string, unknown>) => record.key !== -1,
-      },
-      size: {
-        disabled: (record: Record<string, unknown>) => record.key !== -1,
-      },
-      // A waste is stored with two decimals, so it is typed and shown with them.
-      amount: { inputType: "positive_decimal2" },
-    },
+    overrides: columnOverrides,
   });
-
-  const { t } = useTranslation();
 
   const { refetch: refetchShareArticles } =
     useShareArticles(shareArticleFilters);
 
-  const listParams = useMemo<CommissioningWasteListParams>(
-    () => ({
-      year: selectedYear,
-      delivery_week: selectedWeek,
-      day_number: selectedDay!,
-      is_past: isPast,
-    }),
-    [selectedYear, selectedWeek, selectedDay, isPast],
-  );
-
-  // React Query — failures route through the global queryCache.onError
-  // toast. Writes call `invalidateData()` to trigger a refetch.
-  const { data: rawData, isFetching } = useCommissioningWasteList(listParams, {
-    query: { enabled: !!selectedStorage },
-  });
-  const data = useMemo(() => {
-    const items = (rawData ?? []) as unknown as Array<Record<string, unknown>>;
-    return items
-      .filter((item) => item[`storage_${selectedStorage}`])
-      .map((item) => ({
-        ...item,
-        key: item.id ?? "",
-      })) as unknown as TableRecord[];
-  }, [rawData, selectedStorage]);
-  const invalidateData = useCallback(() => {
-    void queryClient.invalidateQueries({
-      queryKey: getCommissioningWasteListQueryKey(listParams),
-    });
-  }, [queryClient, listParams]);
-  const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);
-  const { onSaveSuccess, selectStorage } = useReloadOnStorageChange(
-    invalidateData,
-    setSelectedStorage,
-  );
-
-  const customSave = useCallback(
-    (transformedData: Record<string, unknown>) => ({
-      ...transformedData,
-      storage: selectedStorage,
-      year: selectedYear,
-      delivery_week: selectedWeek,
-      day_number: selectedDay,
-    }),
-    [selectedYear, selectedWeek, selectedDay, selectedStorage],
-  );
-
-  const customEdit = useCallback((record: TableRecord, form: FormInstance) => {
-    if (record.key === -1) {
-      const defaultValues = { size: "M" };
-      form.setFieldsValue(defaultValues);
-      return { ...record, ...defaultValues } as TableRecord;
-    }
-    return record;
-  }, []);
-
   const columns = useMemo<EditableColumnConfig<TableRecord>[]>(
     () => [
-      {
-        ...shareArticleColumn,
-        disabled: (record: TableRecord) => record.key !== -1,
-      },
+      { ...shareArticleColumn, disabled: isSavedRow },
       ...amountUnitSizeColumns,
       noteColumn,
     ],
@@ -171,7 +118,7 @@ export default function DocumentationWaste() {
 
   const apiFunctions = useMemo<ApiFunctions>(
     () =>
-      wrapApiFunctions<Waste & TableRecord>({
+      wrapApiFunctions<WasteRow>({
         create: (payload) => commissioningWasteCreate(payload),
         update: (id, payload) => commissioningWastePartialUpdate(id, payload),
         delete: (id) => commissioningWasteDestroy(id),
@@ -199,7 +146,7 @@ export default function DocumentationWaste() {
         />
         <StorageSelector
           selectedStorage={selectedStorage}
-          setSelectedStorage={selectStorage}
+          setSelectedStorage={setSelectedStorage}
         />
       </MobileStack>
 
@@ -208,7 +155,7 @@ export default function DocumentationWaste() {
       )}
 
       <EditableTable
-        key={`${selectedYear}-${selectedWeek}-${selectedDay}-${selectedStorage}`}
+        key={tableKey}
         columns={columns}
         apiFunctions={apiFunctions}
         focusIndex="share_article_name"

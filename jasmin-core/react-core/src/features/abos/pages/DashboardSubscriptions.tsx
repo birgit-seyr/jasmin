@@ -1,5 +1,4 @@
 import { Card, DatePicker, Spin, Typography } from "antd";
-import dayjs from "dayjs";
 import { ExplainerText, PageHeader } from "@shared/ui";
 import StatsAreaChart from "@shared/ui/StatsAreaChart";
 import { ReadOnlyReportTable } from "@shared/tables";
@@ -18,6 +17,7 @@ import { useVariationReferencePrices } from "@features/abos/hooks/useVariationRe
 import { buildMonthlyIncomeSeries } from "@features/abos/utils/incomeSeries";
 import {
   buildSolidarityPriceRows,
+  paidPricesByVariation,
   type PriceRow,
 } from "@features/abos/utils/solidarityPriceRows";
 import {
@@ -99,38 +99,17 @@ export default function DashboardSubscriptions() {
       ),
     [incomeData, range, t],
   );
-  // Solidarity: prices actually paid per variation for subs STARTED in range.
-  const paidPricesByVariation = useMemo(() => {
-    const rows = subscriptions ?? [];
-    const from = range ? range[0].startOf("day") : null;
-    const to = range ? range[1].endOf("day") : null;
-    const inRange = (validFrom: string) => {
-      if (!from || !to) return true;
-      const d = dayjs(validFrom);
-      return !d.isBefore(from) && !d.isAfter(to);
-    };
-    const map = new Map<string, number[]>();
-    for (const s of rows) {
-      if (s.on_waiting_list || !s.valid_from || !inRange(s.valid_from))
-        continue;
-      const price = parseFloat(s.price_per_delivery || "0");
-      if (price > 0) {
-        const arr = map.get(s.share_type_variation) ?? [];
-        arr.push(price);
-        map.set(s.share_type_variation, arr);
-      }
-    }
-    return map;
-  }, [subscriptions, range]);
+  const apiRange = useMemo<[string, string] | null>(
+    () => (range ? [formatDateForAPI(range[0])!, formatDateForAPI(range[1])!] : null),
+    [range, formatDateForAPI],
+  );
 
   const priceRows = useMemo<PriceRow[]>(
     () =>
       allowsSolidarity
         ? buildSolidarityPriceRows(variations ?? [], {
-            range: range
-              ? [formatDateForAPI(range[0])!, formatDateForAPI(range[1])!]
-              : null,
-            paidPricesByVariation,
+            range: apiRange,
+            paidPricesByVariation: paidPricesByVariation(subscriptions ?? [], apiRange),
             referencePriceOn: (variation, date) =>
               referencePricesOn(
                 {
@@ -149,10 +128,9 @@ export default function DashboardSubscriptions() {
     [
       allowsSolidarity,
       variations,
-      range,
-      formatDateForAPI,
+      subscriptions,
+      apiRange,
       referencePricesOn,
-      paidPricesByVariation,
       getShareTypeVariationSizeLabel,
     ],
   );

@@ -492,12 +492,13 @@ describe("ListShareArticles filters", () => {
     expect(columnTitles()).toEqual(expect.arrayContaining([VEG_SHARE, HONEY_SHARE]));
   });
 
-  it("finds articles by their shown details", async () => {
+  it("finds articles by their shown details, and exports only those", async () => {
     const { user } = await renderLoaded();
 
     await user.type(screen.getByRole("searchbox", { name: "table.search_placeholder" }), "GREENS");
 
     expect(shownNames()).toEqual(["Carrots"]);
+    expect(stubs.exportCsv?.data.map((row) => row.name)).toEqual(["Carrots"]);
   });
 });
 

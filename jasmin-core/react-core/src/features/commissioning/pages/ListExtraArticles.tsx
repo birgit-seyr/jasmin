@@ -15,10 +15,10 @@ import type {
 import { useRoles } from "@shared/auth";
 import { DownloadIcon } from "@shared/icons";
 import {
-  ExportCsv,
   ExportCsvPricesShareArticle,
   ShareArticleExtraPriceModal,
 } from "@features/commissioning/modals";
+import ListCsvExport from "@features/commissioning/components/ListCsvExport";
 import {
   EditableTable,
   type CrudResource,
@@ -61,11 +61,11 @@ const extraArticlesResource: CrudResource<ShareArticleRow> = {
 
 export default function ListExtraArticles() {
   const { t } = useTranslation();
-  const { isOffice } = useRoles();
+  const { canEdit } = useRoles();
   const { getSetting } = useTenant();
   const permissions = useMemo(
-    () => permissionsWithDeletable(isOffice),
-    [isOffice],
+    () => permissionsWithDeletable(canEdit),
+    [canEdit],
   );
   const uploadAllowed =
     (getSetting("allow_upload_for_data_lists", false) as boolean) === true;
@@ -75,7 +75,6 @@ export default function ListExtraArticles() {
     string | null
   >(null);
   const [selectedShareArticleName, setSelectedShareArticleName] = useState("");
-  const [csvModalVisible, setCsvModalVisible] = useState(false);
   const [priceExportVisible, setPriceExportVisible] = useState(false);
 
   const list = useCrudListPage<ShareArticleRow>({
@@ -136,13 +135,13 @@ export default function ListExtraArticles() {
             >
               {t("commissioning.export_prices")}
             </Button>
-            <Button
-              className="download-button"
-              icon={<DownloadIcon />}
-              onClick={() => setCsvModalVisible(true)}
-            >
-              {t("commissioning.csv_export_extra_articles")}
-            </Button>
+            <ListCsvExport
+              label={t("commissioning.csv_export_extra_articles")}
+              filename={t("commissioning.extra_articles")}
+              columns={columns}
+              rows={list.filteredData}
+              searchText={list.searchText}
+            />
           </>
         }
       />
@@ -165,6 +164,8 @@ export default function ListExtraArticles() {
         permissions={list.permissions}
         pagination={true}
         showSearchBar={true}
+        searchText={list.searchText}
+        onSearchTextChange={list.setSearchText}
         keyboardAddShortcut={true}
       />
       <ExplainerText title={t("common.info")}>
@@ -179,16 +180,6 @@ export default function ListExtraArticles() {
         entityLabel={t("commissioning.extra_articles")}
         fixedValues={EXTRA_IMPORT_VALUES}
         onUploadSuccess={list.invalidate}
-      />
-
-      <ExportCsv
-        open={csvModalVisible}
-        onClose={() => setCsvModalVisible(false)}
-        columns={
-          columns as unknown as Parameters<typeof ExportCsv>[0]["columns"]
-        }
-        data={list.filteredData}
-        filename={t("commissioning.extra_articles")}
       />
 
       <ExportCsvPricesShareArticle

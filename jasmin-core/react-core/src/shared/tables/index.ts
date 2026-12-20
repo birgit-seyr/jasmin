@@ -5,6 +5,7 @@ export { wrapApiFunctions } from './BasicEditableTable/wrapApiFunctions';
 export { RowSaveRefused } from './BasicEditableTable/RowSaveRefused';
 export { sameCellValue } from './BasicEditableTable/duplicateErrors';
 export { periodsOverlap } from './BasicEditableTable/periodErrors';
+export { rowsMatchingSearch } from './BasicEditableTable/rowsMatchingSearch';
 export {
   READ_ONLY_PERMISSION,
   gatedByPermissionOnlyEdit,

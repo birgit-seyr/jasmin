@@ -6,7 +6,8 @@ import { useCommissioningInvoicesRetrieve } from "@shared/api/generated/commissi
 import { useDateFormat } from "@hooks/index";
 import { useTenant } from "@hooks/configuration/useTenant";
 import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
-import { getErrorMessage } from "@shared/utils/apiError";
+import { notify } from "@shared/utils";
+import { getErrorMessage, readBlobErrorBody } from "@shared/utils/apiError";
 import { generatePaymentQRCode } from "../qrcodeGenerator";
 import {
   downloadZugferd,
@@ -47,6 +48,7 @@ export default function InvoicePDFGenerator({
   viewMode = false,
 }: InvoicePDFGeneratorProps) {
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
+  const [zugferdDownloading, setZugferdDownloading] = useState(false);
 
   const { t } = useTranslation();
   const tenantT = useTenantLanguageT();
@@ -151,8 +153,20 @@ export default function InvoicePDFGenerator({
   );
 
   const handleZUGFeRDDownload = async () => {
-    if (!storedFileUrl || !storedXmlUrl) return;
-    await downloadZugferd(storedFileUrl, storedXmlUrl, fileName);
+    if (!invoiceId || !storedFileUrl || !storedXmlUrl) return;
+    setZugferdDownloading(true);
+    try {
+      await downloadZugferd(invoiceId, fileName);
+    } catch (downloadError) {
+      notify.error(
+        getErrorMessage(
+          await readBlobErrorBody(downloadError),
+          t("common.error_loading_data"),
+        ),
+      );
+    } finally {
+      setZugferdDownloading(false);
+    }
   };
 
   const handlePDFDownload = () => {
@@ -184,6 +198,7 @@ export default function InvoicePDFGenerator({
         type="primary"
         size={buttonSize}
         onClick={handleZUGFeRDDownload}
+        loading={zugferdDownloading}
         disabled={!storedFileUrl || !storedXmlUrl}
       >
         {t("commissioning.download_zugferd")}

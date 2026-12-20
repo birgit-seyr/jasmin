@@ -801,7 +801,7 @@ describe("ListCrates exports", () => {
     expect(dialog("Crate price export")).not.toBeInTheDocument();
   });
 
-  it("exports every crate, inactive ones included, under the list's name", async () => {
+  it("exports the crates the list shows under the list's name", async () => {
     const { user } = await renderLoaded();
 
     await user.click(exportButton());
@@ -816,9 +816,23 @@ describe("ListCrates exports", () => {
       ["Euro crate", "1", "E1", "Stackable 60 x 40 cm"],
       ["Half crate", "2", "E2", ""],
       ["Banana box", "", "BB", "From the wholesaler"],
-      ["Wooden crate", "7", "WC", ""],
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("exports the inactive crates once the list shows them, and only the crates a search finds", async () => {
+    const { user } = await renderLoaded();
+    await toggleHideInactive(user);
+    await user.type(screen.getByRole("searchbox", { name: "table.search_placeholder" }), "CRATE");
+    await waitFor(() => expect(screen.queryByText("Banana box")).not.toBeInTheDocument());
+
+    await user.click(exportButton());
+    const picker = await screen.findByRole("dialog", { name: "common.export_csv" });
+    await user.click(downloadIn(picker));
+
+    await waitFor(() => expect(downloads.files).toHaveLength(1));
+    const { records } = await csvRecords(downloads.files[0]!.blob);
+    expect(records.map((record) => record[NAME])).toEqual(["Euro crate", "Half crate", "Wooden crate"]);
   });
 
   it("leaves out the columns the office unticks", async () => {
@@ -835,7 +849,7 @@ describe("ListCrates exports", () => {
     expect(header).toEqual(expect.arrayContaining([NAME, SHORT_NAME]));
     expect(header).not.toContain(NOTE);
     expect(header).not.toContain(NUMBER);
-    expect(records.map((record) => record[NAME])).toEqual(["Euro crate", "Half crate", "Banana box", "Wooden crate"]);
+    expect(records.map((record) => record[NAME])).toEqual(["Euro crate", "Half crate", "Banana box"]);
   });
 
   it("closes the column picker without a download on cancel", async () => {

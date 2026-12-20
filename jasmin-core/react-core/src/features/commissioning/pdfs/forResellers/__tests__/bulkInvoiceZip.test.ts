@@ -8,7 +8,7 @@ const {
   downloadBlobMock,
   zipFilesToBlobMock,
   retrieveMock,
-  buildZugferdBlobMock,
+  fetchZugferdBlobMock,
 } = vi.hoisted(() => ({
   notifyMock: {
     info: vi.fn(),
@@ -19,7 +19,7 @@ const {
   downloadBlobMock: vi.fn(),
   zipFilesToBlobMock: vi.fn(),
   retrieveMock: vi.fn(),
-  buildZugferdBlobMock: vi.fn(),
+  fetchZugferdBlobMock: vi.fn(),
 }));
 
 vi.mock("@shared/utils", () => ({
@@ -33,7 +33,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 }));
 
 vi.mock("../pdfDownload", () => ({
-  buildZugferdBlob: buildZugferdBlobMock,
+  fetchZugferdBlob: fetchZugferdBlobMock,
   // ``<label>-<prefix>-<number>.pdf`` — enough to assert the entry name.
   invoicePdfFilename: (
     labelT: TFunction,
@@ -63,7 +63,7 @@ function makeInvoice(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   zipFilesToBlobMock.mockResolvedValue(new Blob(["zip"]));
-  buildZugferdBlobMock.mockResolvedValue(new Blob(["epdf"]));
+  fetchZugferdBlobMock.mockResolvedValue(new Blob(["epdf"]));
 });
 
 describe("downloadSelectedInvoiceEpdfsZip", () => {
@@ -83,7 +83,7 @@ describe("downloadSelectedInvoiceEpdfsZip", () => {
 
     await downloadSelectedInvoiceEpdfsZip(["inv-1", "inv-2"], t, tenantT, "invoices.zip");
 
-    expect(buildZugferdBlobMock).toHaveBeenCalledTimes(2);
+    expect(fetchZugferdBlobMock.mock.calls).toEqual([["inv-1"], ["inv-2"]]);
     expect(zipFilesToBlobMock).toHaveBeenCalledTimes(1);
     const entries = zipFilesToBlobMock.mock.calls[0]![0] as { name: string }[];
     expect(entries.map((e) => e.name)).toEqual([
@@ -103,7 +103,7 @@ describe("downloadSelectedInvoiceEpdfsZip", () => {
 
     await downloadSelectedInvoiceEpdfsZip(["inv-1", "inv-2"], t, tenantT, "invoices.zip");
 
-    expect(buildZugferdBlobMock).toHaveBeenCalledTimes(1);
+    expect(fetchZugferdBlobMock).toHaveBeenCalledTimes(1);
     expect(downloadBlobMock).toHaveBeenCalledTimes(1);
     expect(notifyMock.warning).toHaveBeenCalledWith("download.bulk_zip_some_skipped");
   });

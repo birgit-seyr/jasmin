@@ -1,13 +1,13 @@
 /**
  * Shared download flows for the stored reseller invoice documents, used by both
- * ``InvoicePDFButtons`` (lazy, toast errors) and ``InvoicePDFGenerator``
- * (eager, disabled-button errors). Each component keeps its own loading/error
- * UI; only the fetch-embed-download mechanics + filename live here.
+ * ``InvoicePDFButtons`` (lazy) and ``InvoicePDFGenerator`` (eager). Each
+ * component keeps its own loading/error UI; only the download mechanics +
+ * filename live here.
  */
 
 import type { TFunction } from "i18next";
+import { commissioningInvoicesEInvoicePdfRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import { downloadBlob } from "@shared/utils";
-import { embedZUGFeRDXML } from "../zugferd";
 import { isCreditNote } from "./pdfBase";
 
 // Relocated to the shared utils layer (it only opens a stored URL, no
@@ -42,35 +42,20 @@ export function deliveryNotePdfFilename(
 }
 
 /**
- * Fetch the stored invoice PDF + XML and embed the XML to produce a ZUGFeRD
- * e-invoice PDF Blob (the "e-PDF"). Callers null-check the URLs and surface
- * failures themselves; this throws on fetch/embed errors. Split out from
+ * The invoice's factur-x (ZUGFeRD) e-invoice PDF — the "e-PDF" — as the server
+ * keeps it: one PDF/A-3 that carries its XML. Throws on a failed request; a
+ * caller reads the server's reason with ``readBlobErrorBody``. Split out from
  * ``downloadZugferd`` so the bulk-ZIP flow can collect the blob without
  * triggering a per-file browser download.
  */
-export async function buildZugferdBlob(
-  storedFileUrl: string,
-  storedXmlUrl: string,
-): Promise<Blob> {
-  const [pdfResponse, xmlResponse] = await Promise.all([
-    fetch(storedFileUrl),
-    fetch(storedXmlUrl),
-  ]);
-  const pdfBlob = await pdfResponse.blob();
-  const xmlString = await xmlResponse.text();
-  return embedZUGFeRDXML(pdfBlob, xmlString);
+export function fetchZugferdBlob(invoiceId: string): Promise<Blob> {
+  return commissioningInvoicesEInvoicePdfRetrieve(invoiceId);
 }
 
-/**
- * Fetch the stored invoice PDF + XML, embed the XML to produce a ZUGFeRD
- * e-invoice PDF, and trigger its download. Callers null-check the URLs and
- * surface failures themselves; this throws on fetch/embed errors.
- */
+/** Download the invoice's e-PDF (see ``fetchZugferdBlob``). */
 export async function downloadZugferd(
-  storedFileUrl: string,
-  storedXmlUrl: string,
+  invoiceId: string,
   filename: string,
 ): Promise<void> {
-  const zugferdBlob = await buildZugferdBlob(storedFileUrl, storedXmlUrl);
-  downloadBlob(zugferdBlob, filename);
+  downloadBlob(await fetchZugferdBlob(invoiceId), filename);
 }

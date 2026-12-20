@@ -130,6 +130,7 @@
   "csv_export_delivery_stations": "$t(terms.stations) (CSV)",
   "csv_export_resellers": "Wiederverkäufer (CSV)",
   "csv_export_extra_articles": "Sonstige Artikel (CSV)",
+  "csv_export_market_articles": "PLUs (CSV)",
   "planning_longterm_harvest_shares": "Langzeitplanung",
   "long_term_planning_of": "Langzeit: {{label}}",
   "planning_longterm_shares_fruits_only": "Langzeitplanung Obst",

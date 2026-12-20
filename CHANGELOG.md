@@ -44,6 +44,9 @@ refactors, tests and tooling stay in the commit log.
   any Linux capabilities. The app can no longer write its own source code, and
   curl is gone from the backend image; a healthcheck or script of your own that
   calls curl inside the backend container needs another way.
+- On a deploy or restart, huey lets the tasks it is running finish, for up to
+  110 seconds, instead of breaking them off; an interrupted task was lost. The
+  huey restart can take that long.
 - The two-factor tables the previous release emptied are dropped. A rollback to
   a release from before that one finds no 2FA devices, as it already did.
 - The HSTS header no longer asks to be preloaded into browsers (`preload`); a
@@ -51,9 +54,79 @@ refactors, tests and tooling stay in the commit log.
 - Media links signed the old way, from before the July change, no longer open.
   They had expired a day after they were made anyway, unless
   `MEDIA_URL_SIGNATURE_MAX_AGE` was raised.
+- The super-admin IP allowlist moves to
+  `nginx/super_admin_allowlist/super_admin_allowed_ips.conf`, and the gateway
+  mounts its directory, so `docker compose exec gateway nginx -s reload` picks
+  up any edit of it without a restart. Your server edits the old file, which
+  this update deletes, so `./scripts/update.sh` can't bring it: save your list
+  with `cp nginx/super_admin_allowed_ips.conf ~/allowlist.live`, run
+  `git checkout -- nginx/super_admin_allowed_ips.conf`, fast-forward to a
+  commit CI passed, copy the saved list to the new path, run
+  `./scripts/validate_gateway_config.sh`, then `./scripts/deploy.sh`. Without
+  the file at the new path the gateway doesn't start, and with it every
+  tenant's site goes down. `ops/pending/README.md` has the steps in full.
+- `./scripts/deploy.sh` and `./scripts/rollback.sh` refuse to run while
+  `backups/restore.sh` is restoring, since they would recreate the container
+  the restore runs in. `restore.sh` now checks the disk before it unpacks the
+  dump and asks for the live database's size plus twice the unpacked dump; a
+  disk that passed before may now need `-e ALLOW_LOW_DISK=1` or more room.
+- **The database moves from Postgres 15 to 18**, which can't open 15's data
+  directory, so this deploy has a step of its own and a few minutes of
+  downtime. `./scripts/update.sh` fast-forwards as usual, then `deploy.sh`
+  stops before it builds anything: "The data is still in
+  jasmin-platform_postgres_data and not yet copied". Nothing has changed at
+  that point. Between the fast-forward and step 1, run no other `docker
+  compose up` or `run` — not even the `--force-recreate gateway` that
+  `validate_gateway_config.sh` suggests: it would start Postgres 18 on its new,
+  empty volume under the live site. `rollback.sh` refuses too until step 1 has
+  run, for the same reason. If it happens anyway, `deploy.sh` still refuses and
+  `upgrade_postgres.sh` says how to get back to 15. Then, from the
+  repo root:
+  1. `./scripts/upgrade_postgres.sh` takes an encrypted snapshot, stops
+     whichever of backend, huey, GlitchTip and the backup service run, copies
+     every database, role and password into Postgres 18 on a new volume
+     (`jasmin-platform_postgres_data_18`), compares every table's row count
+     between the two, marks the new volume as holding the copy and switches
+     the postgres service over. The site is down from here. A failure before
+     the switch removes the new volume and starts again the services it
+     stopped, on Postgres 15; one that doesn't start is named.
+  2. `./scripts/deploy.sh` builds and starts the new release.
+  3. Sign in, open a page with data. The old volume
+     (`jasmin-platform_postgres_data`) stays as the way back: check out the
+     commit before this one and run `docker compose up -d postgres`; whatever
+     was written since is lost there. Once the new server is confirmed, remove
+     it with `docker volume rm jasmin-platform_postgres_data`, since it holds
+     personal data that later erasures no longer reach.
+  A rollback to a release from before this one runs a backup image whose
+  `pg_dump` can't read Postgres 18, so the nightly backups fail while it runs.
+  The dev stack upgrades the same way:
+  `COMPOSE_FILE=docker-compose.dev.yml ./scripts/upgrade_postgres.sh`, then
+  `make dev-up`.
 
 ### Behaviour changes
 
+- The e-PDF download of a reseller invoice now hands out the e-invoice the
+  server stored when the invoice was finalized: one PDF/A-3 that carries its
+  XML once. Until now the browser attached the XML a second time, which
+  e-invoice validators refuse; an e-PDF downloaded or sent before this release
+  should be downloaded again and sent anew where a customer needs it. When the
+  download fails, the message says why.
+- Cooperative shares and member loans can only be read by office and admin
+  logins; gardener, staff and management logins, which never had those pages,
+  can no longer read them through the API either.
+- Gardener and staff logins can edit the extra articles, as they already could
+  the share articles. Storages are edited by the office only; the API now
+  refuses a gardener's or staff login's change too, as the page already did.
+- "CSV" on the data lists exports exactly the rows the list shows: inactive
+  rows only while "hide inactive" is off, and narrowed by a search. Crates,
+  delivery stations and resellers exported every row, inactive ones included,
+  and share and extra articles ignored the search. Crates, offer groups, plots,
+  PLUs, market product groups and scale VAT codes get a search field, and the
+  PLU list gets a CSV export.
+- The price figures of the subscription dashboard count only confirmed
+  subscriptions that aren't trials.
+- Errors on the crates of a delivery note or invoice (finalized document,
+  unknown crate) show in German too, not only in English.
 - In the share deliveries of a year with an ISO week 53, such as 2026, the
   delivery station picker of a week-53 delivery shows each station day's
   capacity and greys out the full ones, as in every other week.
@@ -132,8 +205,13 @@ refactors, tests and tooling stay in the commit log.
 - A super-admin sign-in ends when a refresh token that was replaced more than
   a minute earlier is sent again, as it does on the farms' hosts: a stolen
   copy of an old token then ends that sign-in, and only that one.
-- Changes to share types and sizes (capacity, validity, packing and the rest)
-  are kept in the audit log with who made them.
+- A stock count saved at the same moment as a harvest, purchase or waste of
+  the same item now takes it into account, instead of leaving the count off
+  by that amount. A change to an order's crates made while its delivery note
+  is being created waits for it, so the two can no longer differ.
+- Changes to share types, sizes and their prices (capacity, validity, packing,
+  prices per delivery and the rest) are kept in the audit log with who made
+  them.
 
 ## v2026.12.17
 

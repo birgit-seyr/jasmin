@@ -82,6 +82,7 @@ export default function ListScaleTaxCodes() {
       focusIndex="tax_rate"
       uniqueCheck={["tax_rate"]}
       uniqueCheckMessage={t("validation.unique.tax_rate")}
+      showSearchBar
       className="w-max custom-jasmin-table"
     />
   );

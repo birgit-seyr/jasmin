@@ -37,6 +37,7 @@ import {
   useVarietyColumn,
 } from "@features/commissioning/hooks";
 import { MarketProductGroupSelector } from "@features/commissioning/selectors";
+import ListCsvExport from "@features/commissioning/components/ListCsvExport";
 
 type MarketArticleRow = MarketArticle & TableRecord;
 
@@ -124,6 +125,21 @@ export default function ListMarketArticles() {
       onSaveSuccess?.(saved, action);
     },
     [queryClient, invalidate, onSaveSuccess],
+  );
+
+  // A PLU carries its scale VAT code's id only; the table shows the code's
+  // label, so the export gets it the same way.
+  const withScaleTaxCodeLabels = useCallback(
+    (plus: MarketArticleRow[]): MarketArticleRow[] => {
+      const labels = new Map(
+        scaleTaxCodes.map((code) => [code.value, code.label]),
+      );
+      return plus.map((plu) => ({
+        ...plu,
+        scale_tax_code_label: labels.get(plu.scale_tax_code ?? "") ?? "",
+      }));
+    },
+    [scaleTaxCodes],
   );
 
   const columns = useMemo<EditableColumnConfig<MarketArticleRow>[]>(
@@ -224,7 +240,19 @@ export default function ListMarketArticles() {
 
   return (
     <div>
-      <PageHeader title={t("commissioning.list_market_articles")} />
+      <PageHeader
+        title={t("commissioning.list_market_articles")}
+        actions={
+          <ListCsvExport
+            label={t("commissioning.csv_export_market_articles")}
+            filename={t("commissioning.list_market_articles")}
+            columns={columns}
+            rows={rows}
+            searchText={list.searchText}
+            completeRows={withScaleTaxCodeLabels}
+          />
+        }
+      />
       <Flex align="center" gap={16}>
         <MarketProductGroupSelector
           selectedProductGroup={productGroup}
@@ -252,6 +280,9 @@ export default function ListMarketArticles() {
         uniqueCheckRows={list.data}
         focusIndex="plu_number"
         pagination={true}
+        showSearchBar={true}
+        searchText={list.searchText}
+        onSearchTextChange={list.setSearchText}
         className="w-max custom-jasmin-table"
         keyboardAddShortcut={true}
       />

@@ -116,6 +116,7 @@ export default function ListOfferGroups() {
       focusIndex="number"
       uniqueCheck={["number"]}
       uniqueCheckMessage={t("validation.unique.number")}
+      showSearchBar
       className="w-max custom-jasmin-table"
     />
   );

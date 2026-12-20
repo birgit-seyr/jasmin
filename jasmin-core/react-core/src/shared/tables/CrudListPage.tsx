@@ -39,7 +39,8 @@ export interface CrudListPageProps<
   showSearchBar?: boolean;
   pagination?: boolean;
   /** Extra actions shown next to the title. Static node or a render-prop
-   *  receiving the list state (for a CSV export needing `data`/`columns`). */
+   *  receiving the list state (for a CSV export of the rows the list shows:
+   *  `filteredData` after `searchText`). */
   headerActions?: CrudSlot<TRow>;
   /** Content under the title, on the left above the table — for the page's
    *  main action. Static node or a render-prop receiving the list state. */
@@ -119,6 +120,8 @@ export function CrudListPage<TRow extends TableRecord>({
         uniqueCheckRows={list.data}
         focusIndex={focusIndex}
         showSearchBar={showSearchBar}
+        searchText={list.searchText}
+        onSearchTextChange={list.setSearchText}
         pagination={pagination}
         className={className}
         keyboardAddShortcut={true}

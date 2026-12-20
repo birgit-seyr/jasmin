@@ -74,10 +74,14 @@ export interface UseCrudListPageOptions<
  *  render-prop slots of {@link import("./CrudListPage").CrudListPage}. */
 export interface CrudListPageApi<TRow extends TableRecord> {
   permissions: TablePermissions<TRow>;
-  /** Unfiltered rows (for CSV export of everything). */
+  /** Unfiltered rows (for a unique check across inactive rows too). */
   data: TRow[];
   /** Rows after the active filter — feed this to `initialData`. */
   filteredData: TRow[];
+  /** The table's search, kept here so an export can apply it — hand both to
+   *  `EditableTable`'s `searchText` / `onSearchTextChange`. */
+  searchText: string;
+  setSearchText: (searchText: string) => void;
   isLoading: boolean;
   isFetching: boolean;
   apiFunctions: ApiFunctions;
@@ -116,6 +120,7 @@ export function useCrudListPage<
 }: UseCrudListPageOptions<TRow, TPayload>): CrudListPageApi<TRow> {
   const queryClient = useQueryClient();
   const [hideInactive, setHideInactive] = useState(true);
+  const [searchText, setSearchText] = useState("");
 
   const query = resource.useList(listParams);
   const isLoading = query.isLoading;
@@ -159,10 +164,10 @@ export function useCrudListPage<
 
   return {
     permissions,
-    /** Unfiltered rows (for CSV export of everything). */
     data,
-    /** Rows after the hide-inactive filter — feed this to `initialData`. */
     filteredData,
+    searchText,
+    setSearchText,
     isLoading,
     isFetching,
     apiFunctions,

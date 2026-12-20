@@ -629,30 +629,3 @@ export function generateZUGFeRDXML(
 </rsm:CrossIndustryInvoice>`;
 }
 
-// ─── PDF embedding ──────────────────────────────────────────────────────────
-
-/**
- * Embeds ZUGFeRD XML into a PDF as a file attachment (PDF/A-3 style).
- * Returns a new Blob with the XML embedded.
- */
-export async function embedZUGFeRDXML(
-  pdfBlob: Blob,
-  xmlString: string,
-): Promise<Blob> {
-  const { PDFDocument, AFRelationship } = await import("pdf-lib");
-
-  const pdfBytes = await pdfBlob.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(pdfBytes);
-
-  const xmlBytes = new TextEncoder().encode(xmlString);
-
-  await pdfDoc.attach(xmlBytes, "factur-x.xml", {
-    mimeType: "text/xml",
-    description: "Factur-X/ZUGFeRD e-invoice XML",
-    afRelationship: AFRelationship.Alternative,
-  });
-
-  const modifiedBytes = await pdfDoc.save();
-  return new Blob([modifiedBytes.buffer as ArrayBuffer], { type: "application/pdf" });
-}
-

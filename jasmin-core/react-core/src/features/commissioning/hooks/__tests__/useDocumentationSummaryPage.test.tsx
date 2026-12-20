@@ -2,13 +2,15 @@
  * The documentation pages' shared scaffold: one summary query off the
  * year/week/[day] selectors, the save body every page builds on, and the
  * table's remount key. The storage-scoped variant adds the page-level storage:
- * it gates the query, filters the rows and is stamped on every save.
+ * it gates the query, filters the rows and is stamped on every save; it also
+ * opens a new row as medium-sized, and may query a list of the page's own.
  *
  * The clock is frozen on Wednesday 2026-10-14 (ISO week 42): the selected day
  * starts on today's weekday, and "past" is measured from today.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
+import type { FormInstance } from "antd";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -45,7 +47,11 @@ import {
   useDocumentationSummaryPage,
   type DocumentationSummaryRecord,
 } from "../useDocumentationSummaryPage";
-import { useStorageDocumentationPage } from "../useStorageDocumentationPage";
+import {
+  isSavedRow,
+  unitAndSizeLockedOnceSaved,
+  useStorageDocumentationPage,
+} from "../useStorageDocumentationPage";
 
 let queryClient: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -202,5 +208,81 @@ describe("useStorageDocumentationPage", () => {
     const saved = result.current.customSave({ amount: "4" });
     expect(saved.delivery_week).toBe(42);
     expect(saved).not.toHaveProperty("day_number");
+  });
+
+  it("queries a list of the page's own instead of the summary, without a model, and shows all its storage's rows", () => {
+    const wasteList = vi.fn(() => ({
+      data: [
+        { id: "w1", storage_cellar: true, amount: 0 },
+        { id: "w2", storage_barn: true, amount: 2 },
+      ],
+      isFetching: false,
+    }));
+    const listQuery = { useList: wasteList, getQueryKey: (params: unknown) => ["waste", params] };
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useStorageDocumentationPage({ listQuery }), { wrapper });
+    act(() => result.current.setSelectedStorage("cellar"));
+
+    expect(state.summaryRetrieve).not.toHaveBeenCalled();
+    expect(wasteList).toHaveBeenLastCalledWith(
+      { year: 2026, delivery_week: 42, is_past: false, day_number: 2 },
+      { query: { enabled: true } },
+    );
+    expect(result.current.data.map((row) => row.id)).toEqual(["w1"]);
+    act(() => result.current.invalidateData());
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["waste", result.current.listParams] });
+  });
+
+  describe("editing a row", () => {
+    const form = () => ({ setFieldsValue: vi.fn() }) as unknown as FormInstance & {
+      setFieldsValue: ReturnType<typeof vi.fn>;
+    };
+
+    it("opens a new row as medium-sized", () => {
+      const { result } = renderHook(
+        () => useStorageDocumentationPage({ model: "harvest", amountField: "harvest_amount" }),
+        { wrapper },
+      );
+      const newRowForm = form();
+
+      expect(result.current.customEdit({ key: -1 }, newRowForm)).toEqual({ key: -1, size: "M" });
+      expect(newRowForm.setFieldsValue).toHaveBeenCalledWith({ size: "M" });
+    });
+
+    it("edits a saved row's documented amount as its amount", () => {
+      const { result } = renderHook(
+        () => useStorageDocumentationPage({ model: "harvest", amountField: "harvest_amount" }),
+        { wrapper },
+      );
+      const savedForm = form();
+
+      expect(result.current.customEdit({ key: "a", harvest_amount: 7 }, savedForm)).toEqual({
+        key: "a", harvest_amount: 7, amount: 7,
+      });
+      expect(savedForm.setFieldsValue).toHaveBeenCalledWith({ amount: 7 });
+      const withoutAmountForm = form();
+      const withoutAmount = { key: "b", harvest_amount: null };
+      expect(result.current.customEdit(withoutAmount, withoutAmountForm)).toBe(withoutAmount);
+      expect(withoutAmountForm.setFieldsValue).not.toHaveBeenCalled();
+    });
+
+    it("leaves a saved row as it is where the amount is its own field", () => {
+      const { result } = renderHook(
+        () => useStorageDocumentationPage({ listQuery: { useList: state.summaryRetrieve, getQueryKey: () => [] } }),
+        { wrapper },
+      );
+      const savedForm = form();
+      const saved = { key: "w1", amount: "2.50" };
+
+      expect(result.current.customEdit(saved, savedForm)).toBe(saved);
+      expect(savedForm.setFieldsValue).not.toHaveBeenCalled();
+    });
+  });
+
+  it("locks the article, unit and size of a saved row only", () => {
+    expect(isSavedRow({ key: -1 })).toBe(false);
+    expect(isSavedRow({ key: "a" })).toBe(true);
+    expect(unitAndSizeLockedOnceSaved.unit.disabled).toBe(isSavedRow);
+    expect(unitAndSizeLockedOnceSaved.size.disabled).toBe(isSavedRow);
   });
 });

@@ -16,8 +16,7 @@ export interface ZipEntry {
  * fflate's async ``zip`` so a large bundle doesn't freeze the UI.
  *
  * fflate's runtime is dynamic-imported so it only loads when a bundle is
- * actually built (mirrors how ``embedZUGFeRDXML`` lazy-loads ``pdf-lib``) —
- * this keeps it out of the app-wide entry chunk despite the barrel
+ * actually built — this keeps it out of the app-wide entry chunk despite the barrel
  * re-export. The ``Zippable`` type import is erased at compile time.
  *
  * Duplicate ``name``s are disambiguated with a ``(n)`` suffix so no entry is

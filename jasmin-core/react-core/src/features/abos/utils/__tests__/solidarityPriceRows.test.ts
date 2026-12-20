@@ -1,7 +1,55 @@
 import { describe, expect, it } from "vitest";
 
 import type { ShareTypeVariation } from "@shared/api/generated/models";
-import { buildSolidarityPriceRows } from "../solidarityPriceRows";
+import { buildSolidarityPriceRows, paidPricesByVariation } from "../solidarityPriceRows";
+
+const subscription = (overrides: Record<string, unknown>) =>
+  ({
+    admin_confirmed: true,
+    is_trial: false,
+    on_waiting_list: false,
+    valid_from: "2026-03-02",
+    price_per_delivery: "20.00",
+    share_type_variation: "v-1",
+    ...overrides,
+  }) as Parameters<typeof paidPricesByVariation>[0][number];
+
+describe("paidPricesByVariation", () => {
+  it("counts only confirmed subscriptions that are no trial and not waiting", () => {
+    const prices = paidPricesByVariation(
+      [
+        subscription({ price_per_delivery: "24.00" }),
+        subscription({ admin_confirmed: false, price_per_delivery: "30.00" }),
+        subscription({ is_trial: true, price_per_delivery: "10.00" }),
+        subscription({ on_waiting_list: true, price_per_delivery: "40.00" }),
+        subscription({ share_type_variation: "v-2", price_per_delivery: "18.00" }),
+      ],
+      null,
+    );
+
+    expect(prices).toEqual(
+      new Map([
+        ["v-1", [24]],
+        ["v-2", [18]],
+      ]),
+    );
+  });
+
+  it("counts the subscriptions started in the range, both ends included", () => {
+    const prices = paidPricesByVariation(
+      [
+        subscription({ valid_from: "2025-12-29", price_per_delivery: "1.00" }),
+        subscription({ valid_from: "2026-01-01", price_per_delivery: "2.00" }),
+        subscription({ valid_from: "2026-12-31", price_per_delivery: "3.00" }),
+        subscription({ valid_from: "2027-01-04", price_per_delivery: "4.00" }),
+        subscription({ valid_from: null, price_per_delivery: "5.00" }),
+      ],
+      ["2026-01-01", "2026-12-31"],
+    );
+
+    expect(prices).toEqual(new Map([["v-1", [2, 3]]]));
+  });
+});
 
 const variation = (
   id: string,

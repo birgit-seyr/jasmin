@@ -83,6 +83,20 @@ vi.mock(
   },
 );
 
+// The column picker is the CSV export's own; the stub keeps the rows it got.
+const exportCsv = vi.hoisted(() => ({
+  rows: null as Record<string, unknown>[] | null,
+  filename: null as string | null,
+}));
+vi.mock("@features/commissioning/modals", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@features/commissioning/modals")>()),
+  ExportCsv: (props: { open: boolean; data: Record<string, unknown>[]; filename?: string }) => {
+    exportCsv.rows = props.data;
+    exportCsv.filename = props.filename ?? null;
+    return props.open ? <div role="dialog" aria-label="PLU export" /> : null;
+  },
+}));
+
 import ListMarketArticles from "../ListMarketArticles";
 
 const plu = (fields: Partial<MarketArticle> & { id: string; plu_number: number; name: string }): MarketArticle => ({
@@ -348,6 +362,48 @@ describe("ListMarketArticles", () => {
 
     await screen.findByText("Pear 0");
     expect(screen.getAllByText(/^Pear \d+$/)).toHaveLength(10);
+  });
+
+  it("finds PLUs by their label or number", async () => {
+    const { user } = renderList();
+    await screen.findByText("Topaz apple");
+    const search = screen.getByRole("searchbox", { name: "table.search_placeholder" });
+
+    await user.type(search, "HONEY");
+
+    await waitFor(() => expect(screen.queryByText("Topaz apple")).not.toBeInTheDocument());
+    expect(screen.getByText("Lime blossom honey 500g")).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "102");
+
+    expect(await screen.findByText("Topaz apple")).toBeInTheDocument();
+    expect(screen.queryByText("Elstar apple")).not.toBeInTheDocument();
+  });
+
+  it("exports the PLUs the list shows, with their scale code's label, under the list's name", async () => {
+    api.list.mockResolvedValue([ELSTAR, TOPAZ, HONEY, plu({
+      id: "plu-old", plu_number: 99, name: "Old apple", is_active: false,
+    })]);
+    const { user } = renderList();
+    await screen.findByText("Topaz apple");
+    const exported = () => exportCsv.rows?.map((row) => row.id);
+
+    await user.click(screen.getByRole("button", { name: /commissioning\.csv_export_market_articles/ }));
+
+    expect(screen.getByRole("dialog", { name: "PLU export" })).toBeInTheDocument();
+    expect(exportCsv.filename).toBe("commissioning.list_market_articles");
+    expect(exported()).toEqual(["plu-101", "plu-102", "plu-3501"]);
+    expect(exportCsv.rows?.[0]?.scale_tax_code_label).toBe("7,00 % (1)");
+
+    await user.type(screen.getByRole("searchbox", { name: "table.search_placeholder" }), "apple");
+    expect(exported()).toEqual(["plu-101", "plu-102"]);
+
+    await user.click(
+      screen.getByRole("combobox", { name: "commissioning.filter_by_market_product_group" }),
+    );
+    await pickOpenOption(user, "4 Apples");
+    await waitFor(() => expect(exported()).toEqual(["plu-101"]));
   });
 
   it("saves a relabelled PLU under its id", async () => {

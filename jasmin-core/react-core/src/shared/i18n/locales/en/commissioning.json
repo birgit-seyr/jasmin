@@ -119,6 +119,7 @@
   "csv_export_delivery_stations": "Delivery stations (CSV)",
   "csv_export_resellers": "Resellers (CSV)",
   "csv_export_extra_articles": "Other articles (CSV)",
+  "csv_export_market_articles": "PLUs (CSV)",
   "planning_longterm_harvest_shares": "Long-term planning",
   "long_term_planning_of": "Long-term: {{label}}",
   "planning_longterm_shares_fruits_only": "Long-term planning fruits",

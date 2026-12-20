@@ -1,4 +1,3 @@
-import type { FormInstance } from "antd";
 import { Button } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -50,6 +49,10 @@ import {
   useStorageDocumentationPage,
 } from "@features/commissioning/hooks";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
+import {
+  isSavedRow,
+  unitAndSizeLockedOnceSaved,
+} from "@features/commissioning/hooks/useStorageDocumentationPage";
 
 const shareArticleFilters = {
   is_active: true,
@@ -118,9 +121,9 @@ export default function DocumentationPurchase() {
   );
 
   // Shared week/is_past + summary query + storage selector/filter +
-  // storage-stamped customSave + remount key. Purchase-specific bits (columns,
-  // seller/organic, mutation endpoints, bulk action) stay below. Week-scoped
-  // (no day_number).
+  // storage-stamped customSave + customEdit + remount key. Purchase-specific
+  // bits (columns, seller/organic, mutation endpoints, bulk action) stay
+  // below. Week-scoped (no day_number).
   const {
     selectedYear,
     setSelectedYear,
@@ -137,10 +140,12 @@ export default function DocumentationPurchase() {
     data,
     tableKey,
     customSave,
+    customEdit,
   } = useStorageDocumentationPage({
     model: "purchase",
     withDay: false,
     rowHasData,
+    amountField: "purchase_amount",
   });
   const [csvExportVisible, setCsvExportVisible] = useState(false);
 
@@ -177,18 +182,7 @@ export default function DocumentationPurchase() {
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     showAmount: false,
-    overrides: {
-      unit: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
-      },
-      size: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
-      },
-    },
+    overrides: unitAndSizeLockedOnceSaved,
   });
 
   const { t } = useTranslation();
@@ -200,32 +194,6 @@ export default function DocumentationPurchase() {
   const sellerColumn = useSellerColumn({
     overrides: { align: "left", sortable: true, required: true },
   });
-
-  const customEdit = useCallback(
-    (record: TableRecord, form: FormInstance) => {
-      if (record.key === -1) {
-        const defaultValues: Record<string, unknown> = { size: "M" };
-        form.setFieldsValue(defaultValues);
-        return { ...record, ...defaultValues } as TableRecord;
-      }
-
-      const formValues: Record<string, unknown> = {};
-      const recordUpdates: Record<string, unknown> = {};
-      const r = record as Record<string, unknown>;
-
-      if (r.purchase_amount !== null && r.purchase_amount !== undefined) {
-        formValues.amount = r.purchase_amount;
-        recordUpdates.amount = r.purchase_amount;
-      }
-
-      if (Object.keys(formValues).length > 0) {
-        form.setFieldsValue(formValues);
-      }
-
-      return { ...record, ...recordUpdates } as TableRecord;
-    },
-    [],
-  );
 
   const {
     selectedRowKeys,
@@ -246,10 +214,7 @@ export default function DocumentationPurchase() {
 
   const columns = useMemo<EditableColumnConfig<TableRecord>[]>(
     () => [
-      {
-        ...shareArticleColumn,
-        disabled: (record: TableRecord) => record.key != -1,
-      },
+      { ...shareArticleColumn, disabled: isSavedRow },
       ...amountUnitSizeColumns,
       expectedColumn,
       { ...actualColumn, required: true },

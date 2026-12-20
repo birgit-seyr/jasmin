@@ -622,6 +622,14 @@ describe("ListExtraArticles exports and import", () => {
     expect(stubs.exportCsv?.data.map((row) => row.id)).toEqual(["extra-course", "extra-bag", "extra-tractor"]);
   });
 
+  it("exports only the extras the search finds", async () => {
+    const { user } = await renderLoaded();
+
+    await user.type(screen.getByRole("searchbox", { name: "table.search_placeholder" }), "SATURDAY");
+
+    expect(stubs.exportCsv?.data.map((row) => row.id)).toEqual(["extra-course"]);
+  });
+
   it("offers no CSV import unless the tenant allows uploads", async () => {
     await renderLoaded();
 
@@ -655,7 +663,7 @@ describe("ListExtraArticles exports and import", () => {
 });
 
 describe("ListExtraArticles roles", () => {
-  it.each(["office", "admin"])("lets the %s add, edit and delete extras", async (role) => {
+  it.each(["office", "admin", "gardener", "staff"])("lets the %s add, edit and delete extras", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -665,7 +673,7 @@ describe("ListExtraArticles roles", () => {
     expect(rowButton("Gardening course", "table.edit")).toBeEnabled();
   });
 
-  it.each(["gardener", "staff", "management"])("shows the extras read-only to the %s", async (role) => {
+  it.each(["management"])("shows the extras read-only to the %s", async (role) => {
     auth.roles = [role];
     const { user } = await renderLoaded();
 

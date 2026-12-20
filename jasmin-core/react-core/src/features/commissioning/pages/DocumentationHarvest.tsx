@@ -1,4 +1,3 @@
-import type { FormInstance } from "antd";
 import { Button } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -48,6 +47,10 @@ import {
   useStorageDocumentationPage,
 } from "@features/commissioning/hooks";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
+import {
+  isSavedRow,
+  unitAndSizeLockedOnceSaved,
+} from "@features/commissioning/hooks/useStorageDocumentationPage";
 
 const shareArticleFilters = {
   is_active: true,
@@ -85,18 +88,7 @@ export default function DocumentationHarvest() {
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     showAmount: false,
-    overrides: {
-      unit: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
-      },
-      size: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
-      },
-    },
+    overrides: unitAndSizeLockedOnceSaved,
   });
 
   const { expectedColumn, actualColumn } = useExpectedActualColumns({
@@ -128,9 +120,9 @@ export default function DocumentationHarvest() {
   );
 
   // Shared year/week/day/is_past + summary query + storage selector/filter +
-  // storage-stamped customSave + remount key. Harvest-specific bits (columns,
-  // mutation endpoints, bulk actions) stay below. The query is gated until a
-  // storage is picked.
+  // storage-stamped customSave + customEdit + remount key. Harvest-specific
+  // bits (columns, mutation endpoints, bulk actions) stay below. The query is
+  // gated until a storage is picked.
   const {
     selectedYear,
     setSelectedYear,
@@ -149,9 +141,11 @@ export default function DocumentationHarvest() {
     data,
     tableKey,
     customSave,
+    customEdit,
   } = useStorageDocumentationPage({
     model: "harvest",
     rowHasData,
+    amountField: "harvest_amount",
   });
 
   const isLongTermStorage = useMemo(() => {
@@ -166,31 +160,6 @@ export default function DocumentationHarvest() {
     return storage?.is_short_term_harvest_storage ?? false;
   }, [storages, selectedStorage]);
 
-  const customEdit = useCallback((record: TableRecord, form: FormInstance) => {
-    if (record.key === -1) {
-      const defaultValues: Record<string, unknown> = {
-        size: "M",
-      };
-
-      form.setFieldsValue(defaultValues);
-      return { ...record, ...defaultValues } as TableRecord;
-    }
-
-    const formValues: Record<string, unknown> = {};
-    const recordUpdates: Record<string, unknown> = {};
-
-    if (record.harvest_amount !== null && record.harvest_amount !== undefined) {
-      formValues.amount = record.harvest_amount;
-      recordUpdates.amount = record.harvest_amount;
-    }
-
-    if (Object.keys(formValues).length > 0) {
-      form.setFieldsValue(formValues);
-    }
-
-    return { ...record, ...recordUpdates } as TableRecord;
-  }, []);
-
   const apiFunctions = useMemo<ApiFunctions>(
     () =>
       wrapApiFunctions<Harvest & TableRecord>({
@@ -204,10 +173,7 @@ export default function DocumentationHarvest() {
   const columns = useMemo<EditableColumnConfig<TableRecord>[]>(
     () => [
       finalColumn,
-      {
-        ...shareArticleColumn,
-        disabled: (record: TableRecord) => record.key != -1,
-      },
+      { ...shareArticleColumn, disabled: isSavedRow },
       ...amountUnitSizeColumns,
       ...(!isLongTermStorage ? [expectedColumn] : []),
       { ...actualColumn, required: true },

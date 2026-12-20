@@ -219,6 +219,10 @@ export interface EditableTableProps<T extends TableRecord = TableRecord> {
   summaryPosition?: "top" | "bottom";
   pagination?: boolean;
   showSearchBar?: boolean;
+  /** The search, where the page keeps it (to export what the table shows);
+   *  set both or neither. Without them the table keeps its own. */
+  searchText?: string;
+  onSearchTextChange?: (searchText: string) => void;
   forceInlineMode?: boolean;
   uniqueCheck?: string | string[] | null;
   uniqueCheckMessage?: string | null;

@@ -189,7 +189,7 @@ export default function Invoices() {
   );
 
   const handleDownloadBulkZip = useCallback(async () => {
-    // Lazy-load the bulk-ZIP flow (and its pdf-lib / fflate dependencies) only
+    // Lazy-load the bulk-ZIP flow (and its fflate dependency) only
     // on click, keeping them out of the page's eager bundle.
     const { downloadSelectedInvoiceEpdfsZip } =
       await import("@features/commissioning/pdfs/forResellers/bulkInvoiceZip");

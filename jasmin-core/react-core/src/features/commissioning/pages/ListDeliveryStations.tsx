@@ -1,4 +1,3 @@
-import { Button } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,9 +12,9 @@ import {
   DeliveryStationDetailModal,
   DeliveryStationFeeModal,
   DeliveryStationInfoModal,
-  ExportCsv,
 } from "@features/commissioning/modals";
-import { DownloadIcon, EditIcon, FeeIcon, LocationIcon } from "@shared/icons";
+import ListCsvExport from "@features/commissioning/components/ListCsvExport";
+import { EditIcon, FeeIcon, LocationIcon } from "@shared/icons";
 import {
   EditableTable,
   type CrudResource,
@@ -64,7 +63,6 @@ export default function ListDeliveryStations() {
   const uploadAllowed =
     (getSetting("allow_upload_for_data_lists", false) as boolean) === true;
 
-  const [csvModalVisible, setCsvModalVisible] = useState(false);
   const [
     isDeliveryStationDetailModalOpen,
     setIsDeliveryStationDetailModalOpen,
@@ -153,13 +151,13 @@ export default function ListDeliveryStations() {
       <PageHeader
         title={t("delivery_stations.list_delivery_stations")}
         actions={
-          <Button
-            className="download-button"
-            icon={<DownloadIcon />}
-            onClick={() => setCsvModalVisible(true)}
-          >
-            {t("commissioning.csv_export_delivery_stations")}
-          </Button>
+          <ListCsvExport
+            label={t("commissioning.csv_export_delivery_stations")}
+            filename={t("delivery_stations.list_delivery_stations")}
+            columns={columns}
+            rows={list.filteredData}
+            searchText={list.searchText}
+          />
         }
       />
 
@@ -182,6 +180,8 @@ export default function ListDeliveryStations() {
         uniqueCheckMessage={t("validation.unique.number")}
         pagination={true}
         showSearchBar={true}
+        searchText={list.searchText}
+        onSearchTextChange={list.setSearchText}
         keyboardAddShortcut={true}
       />
 
@@ -210,16 +210,6 @@ export default function ListDeliveryStations() {
         onClose={() => setFeeModalStation(null)}
         onSaved={() => setFeeModalStation(null)}
       />
-      <ExportCsv
-        open={csvModalVisible}
-        onClose={() => setCsvModalVisible(false)}
-        columns={
-          columns as unknown as Parameters<typeof ExportCsv>[0]["columns"]
-        }
-        data={list.data}
-        filename={t("delivery_stations.list_delivery_stations")}
-      />
-
       <ExplainerText title={t("common.info")}>
         {t("explainers.list_delivery_stations")}
       </ExplainerText>

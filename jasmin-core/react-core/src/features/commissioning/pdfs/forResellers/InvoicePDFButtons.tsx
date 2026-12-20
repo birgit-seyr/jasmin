@@ -5,6 +5,7 @@ import { commissioningInvoicesRetrieve } from "@shared/api/generated/commissioni
 import { DownloadIcon } from "@shared/icons";
 import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
 import { notify } from "@shared/utils";
+import { getErrorMessage, readBlobErrorBody } from "@shared/utils/apiError";
 import { downloadZugferd, invoicePdfFilename, openStoredPdf } from "./pdfDownload";
 
 /**
@@ -18,7 +19,7 @@ import { downloadZugferd, invoicePdfFilename, openStoredPdf } from "./pdfDownloa
  *
  * Renders two buttons:
  *   - "PDF"     → opens the already-stored file URL in a new tab
- *   - "e-PDF"   → fetches PDF + XML blobs and combines them into ZUGFeRD
+ *   - "e-PDF"   → downloads the ZUGFeRD e-invoice PDF the server keeps
  */
 interface InvoicePDFButtonsProps {
   invoiceId: string | null;
@@ -57,25 +58,19 @@ export default function InvoicePDFButtons({
     setBusy("zugferd");
     try {
       const invoice = await commissioningInvoicesRetrieve(invoiceId);
-      const storedFileUrl = invoice.file ?? null;
-      const storedXmlUrl =
-        ((invoice as unknown as Record<string, unknown>).xml_file as
-          | string
-          | undefined) ?? null;
-      if (!storedFileUrl || !storedXmlUrl) {
-        notify.error(
-          t("commissioning.zugferd_not_available"),
-        );
+      if (!invoice.file || !invoice.xml_file) {
+        notify.error(t("commissioning.zugferd_not_available"));
         return;
       }
 
       await downloadZugferd(
-        storedFileUrl,
-        storedXmlUrl,
+        invoiceId,
         invoicePdfFilename(tenantT, invoice.prefix, invoice.number, invoice.document_type),
       );
-    } catch {
-      notify.error(t("common.error_loading_data"));
+    } catch (error) {
+      notify.error(
+        getErrorMessage(await readBlobErrorBody(error), t("common.error_loading_data")),
+      );
     } finally {
       setBusy("none");
     }

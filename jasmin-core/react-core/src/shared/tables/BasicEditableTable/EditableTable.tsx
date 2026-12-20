@@ -46,6 +46,7 @@ import {
   canEditRow,
   hasRowActions,
 } from "./rowPermissions";
+import { rowsMatchingSearch } from "./rowsMatchingSearch";
 import type {
   EditableColumnConfig,
   EditableTableProps,
@@ -214,6 +215,8 @@ const EditableTable = <T extends TableRecord = TableRecord>({
   summaryPosition = "bottom",
   pagination = false,
   showSearchBar = false,
+  searchText: pageSearchText,
+  onSearchTextChange,
   forceInlineMode = false,
   uniqueCheck = null,
   uniqueCheckMessage = null,
@@ -319,24 +322,19 @@ const EditableTable = <T extends TableRecord = TableRecord>({
   // the modal's submit.
   const tableLoading = loading || loadingProp;
 
-  const [searchText, setSearchText] = useState("");
+  const [ownSearchText, setOwnSearchText] = useState("");
+  const searchText = pageSearchText ?? ownSearchText;
+  const setSearchText = onSearchTextChange ?? setOwnSearchText;
 
-  const handleSearch = useCallback((event: ChangeEvent<HTMLInputElement>) => {
-    setSearchText(event.target.value);
-  }, []);
+  const handleSearch = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => setSearchText(event.target.value),
+    [setSearchText],
+  );
 
-  const filteredData = useMemo(() => {
-    if (!showSearchBar || !searchText.trim()) return data;
-    const lower = searchText.toLowerCase();
-    return data.filter((record) => {
-      if (record.key === -1 || record.key === "summary-row") return true;
-      return columns.some((col) => {
-        const val = (record as Record<string, unknown>)[col.dataIndex];
-        if (val == null) return false;
-        return String(val).toLowerCase().includes(lower);
-      });
-    });
-  }, [data, searchText, showSearchBar, columns]);
+  const filteredData = useMemo(
+    () => (showSearchBar ? rowsMatchingSearch(data, columns, searchText) : data),
+    [data, searchText, showSearchBar, columns],
+  );
 
   const tableSummary = useCallback(() => {
     if (!summaryRows.length) {

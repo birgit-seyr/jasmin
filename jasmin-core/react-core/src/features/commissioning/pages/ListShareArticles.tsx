@@ -15,11 +15,11 @@ import type {
 import { useRoles } from "@shared/auth";
 import { DownloadIcon } from "@shared/icons";
 import {
-  ExportCsv,
   ExportCsvAllArticles,
   ExportCsvPricesShareArticle,
   ShareArticlePriceModal,
 } from "@features/commissioning/modals";
+import ListCsvExport from "@features/commissioning/components/ListCsvExport";
 import {
   EditableTable,
   type CrudResource,
@@ -61,7 +61,6 @@ export default function ListShareArticles() {
   >(null);
   const [selectedShareArticleName, setSelectedShareArticleName] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
-  const [csvModalVisible, setCsvModalVisible] = useState(false);
   const [priceExportVisible, setPriceExportVisible] = useState(false);
   const [allArticlesExportVisible, setAllArticlesExportVisible] =
     useState(false);
@@ -166,13 +165,13 @@ export default function ListShareArticles() {
               >
                 {t("commissioning.export_prices")}
               </Button>
-              <Button
-                className="download-button"
-                icon={<DownloadIcon />}
-                onClick={() => setCsvModalVisible(true)}
-              >
-                {t("commissioning.share_article_list_csv_export")}
-              </Button>
+              <ListCsvExport
+                label={t("commissioning.share_article_list_csv_export")}
+                filename={t("commissioning.share_articles")}
+                columns={columns}
+                rows={filteredData}
+                searchText={list.searchText}
+              />
               <Button
                 className="download-button"
                 icon={<DownloadIcon />}
@@ -220,6 +219,8 @@ export default function ListShareArticles() {
         permissions={list.permissions}
         pagination={true}
         showSearchBar={true}
+        searchText={list.searchText}
+        onSearchTextChange={list.setSearchText}
         keyboardAddShortcut={true}
       />
       <ExplainerText title={t("common.info")}>
@@ -237,16 +238,6 @@ export default function ListShareArticles() {
         modelName="share_article"
         onUploadSuccess={list.invalidate}
       />
-      <ExportCsv
-        open={csvModalVisible}
-        onClose={() => setCsvModalVisible(false)}
-        columns={
-          columns as unknown as Parameters<typeof ExportCsv>[0]["columns"]
-        }
-        data={filteredData}
-        filename={t("commissioning.share_articles")}
-      />
-
       <ExportCsvPricesShareArticle
         open={priceExportVisible}
         onClose={() => setPriceExportVisible(false)}

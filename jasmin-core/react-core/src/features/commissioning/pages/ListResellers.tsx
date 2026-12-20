@@ -19,10 +19,9 @@ import type {
 } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
 import { ROLES } from "@shared/auth/roles";
-import { DownloadIcon } from "@shared/icons";
 import { ResellerDataProtection } from "@features/members/components/GdprSubjectActions";
 import { InviteUserModal, UserInfoModal } from "@shared/modals";
-import { ExportCsv } from "@features/commissioning/modals";
+import ListCsvExport from "@features/commissioning/components/ListCsvExport";
 import { ResellerInvoiceSettingsModal } from "@features/commissioning/modals/ResellerInvoiceSettingsModal";
 import {
   EditableTable,
@@ -77,19 +76,19 @@ const linkedUserIdOf = (record: Record<string, unknown>): string | undefined =>
 
 /** The rows as the API sends them carry only the offer group's id; the table
  *  resolves its name, so the CSV export gets it the same way. */
-function useRowsWithOfferGroupName(
-  rows: TableRecord[],
-  offerGroups: OfferGroupOption[],
-): TableRecord[] {
-  return useMemo(() => {
-    const offerGroupNames = new Map(
-      offerGroups.map((group) => [group.value, group.label]),
-    );
-    return rows.map((row) => ({
-      ...row,
-      offer_group_name: offerGroupNames.get(row.offer_group as string) ?? "",
-    }));
-  }, [rows, offerGroups]);
+function useWithOfferGroupNames(offerGroups: OfferGroupOption[]) {
+  return useCallback(
+    (rows: ResellerRow[]): ResellerRow[] => {
+      const offerGroupNames = new Map(
+        offerGroups.map((group) => [group.value, group.label]),
+      );
+      return rows.map((row) => ({
+        ...row,
+        offer_group_name: offerGroupNames.get(row.offer_group as string) ?? "",
+      }));
+    },
+    [offerGroups],
+  );
 }
 
 export default function ListResellers() {
@@ -104,7 +103,6 @@ export default function ListResellers() {
     [isOffice],
   );
 
-  const [csvModalVisible, setCsvModalVisible] = useState(false);
   const [invoiceDrawerReseller, setInvoiceDrawerReseller] =
     useState<Reseller | null>(null);
   const [inviteForReseller, setInviteForReseller] =
@@ -301,20 +299,21 @@ export default function ListResellers() {
   );
   const columns = useResellerListColumns(pageColumns);
 
-  const exportRows = useRowsWithOfferGroupName(list.data, offerGroups);
+  const withOfferGroupNames = useWithOfferGroupNames(offerGroups);
 
   return (
     <div>
       <PageHeader
         title={t("resellers.list_resellers")}
         actions={
-          <Button
-            className="download-button"
-            icon={<DownloadIcon />}
-            onClick={() => setCsvModalVisible(true)}
-          >
-            {t("commissioning.csv_export_resellers")}
-          </Button>
+          <ListCsvExport
+            label={t("commissioning.csv_export_resellers")}
+            filename={t("resellers.list_resellers")}
+            columns={columns}
+            rows={list.filteredData}
+            searchText={list.searchText}
+            completeRows={withOfferGroupNames}
+          />
         }
       />
 
@@ -335,6 +334,8 @@ export default function ListResellers() {
         permissions={list.permissions}
         pagination={true}
         showSearchBar={true}
+        searchText={list.searchText}
+        onSearchTextChange={list.setSearchText}
         keyboardAddShortcut={true}
       />
 
@@ -379,15 +380,6 @@ export default function ListResellers() {
           />
         </>
       )}
-      <ExportCsv
-        open={csvModalVisible}
-        onClose={() => setCsvModalVisible(false)}
-        columns={
-          columns as unknown as Parameters<typeof ExportCsv>[0]["columns"]
-        }
-        data={exportRows}
-        filename={t("resellers.list_resellers")}
-      />
       <ExplainerText title={t("common.info")}>
         {t(
           offersUserAccounts

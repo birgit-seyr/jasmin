@@ -56,7 +56,7 @@ export const functionLengthPins = {
   "src/features/commissioning/pages/PurchaseList.tsx": 472,
   "src/features/members/modals/CoopSharesModal.tsx": 439,
   "src/features/members/pages/Members.tsx": 749,
-  "src/shared/tables/BasicEditableTable/EditableTable.tsx": 696,
+  "src/shared/tables/BasicEditableTable/EditableTable.tsx": 693,
   "src/shared/tables/BasicEditableTable/FormInput.tsx": 413,
   "src/shared/tables/BasicEditableTable/useEditableTable.ts": 474,
 };

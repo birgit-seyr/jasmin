@@ -785,7 +785,7 @@ describe("ListDeliveryStations station dialogs", () => {
 // ── CSV ─────────────────────────────────────────────────────────────────────
 
 describe("ListDeliveryStations CSV", () => {
-  it("exports every station, inactive ones included, with the list's columns under its name", async () => {
+  it("exports the stations the list shows, with the list's columns under its name", async () => {
     const { user } = await renderLoaded();
     expect(dialog("Station export")).not.toBeInTheDocument();
 
@@ -794,7 +794,7 @@ describe("ListDeliveryStations CSV", () => {
     expect(dialog("Station export")).toBeInTheDocument();
     expect(stubs.exportCsv?.filename).toBe(PAGE_TITLE);
     expect(stubs.exportCsv?.data.map((row) => row.id)).toEqual([
-      "st-farm-shop", "st-school", "st-church-hall", "st-old-mill",
+      "st-farm-shop", "st-school", "st-church-hall",
     ]);
     expect(stubs.exportCsv?.columns.map((column) => column.dataIndex)).toEqual(
       expect.arrayContaining([
@@ -806,6 +806,18 @@ describe("ListDeliveryStations CSV", () => {
     await user.click(screen.getByRole("button", { name: "Close export" }));
 
     expect(dialog("Station export")).not.toBeInTheDocument();
+  });
+
+  it("exports the inactive stations once the list shows them, and only the stations a search finds", async () => {
+    const { user } = await renderLoaded();
+    await toggleHideInactive(user);
+    const exported = () => stubs.exportCsv?.data.map((row) => row.id);
+
+    expect(exported()).toEqual(["st-farm-shop", "st-school", "st-church-hall", "st-old-mill"]);
+
+    await user.type(screen.getByRole("searchbox", { name: "table.search_placeholder" }), "STEYR");
+
+    expect(exported()).toEqual(["st-church-hall"]);
   });
 
   it("offers no CSV upload unless the tenant allows uploads", async () => {

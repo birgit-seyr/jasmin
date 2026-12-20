@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import { commissioningInvoicesRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import type { ZipEntry } from "@shared/utils";
 import { downloadRecordsZip } from "./bulkZip";
-import { buildZugferdBlob, invoicePdfFilename } from "./pdfDownload";
+import { fetchZugferdBlob, invoicePdfFilename } from "./pdfDownload";
 
 /**
  * Build a single ZIP of the finalized ZUGFeRD e-PDFs for the given invoices
@@ -11,9 +11,9 @@ import { buildZugferdBlob, invoicePdfFilename } from "./pdfDownload";
  * ``invoiceIds`` are invoices the caller already knows are finalized (the
  * Invoices page filters the selected rows by ``has_finalized_invoice``). Each
  * is fetched and only included when it actually carries BOTH a stored PDF
- * (``file``) and its ZUGFeRD XML (``xml_file``) — i.e. a real e-PDF, built the
- * same way the per-row "e-PDF" button builds it (fetch + embed via pdf-lib).
- * Invoices missing either half, or whose e-PDF can't be built, are skipped.
+ * (``file``) and its ZUGFeRD XML (``xml_file``); its e-PDF is the one the
+ * per-row "e-PDF" button downloads. Invoices missing either half, or whose
+ * e-PDF can't be fetched, are skipped.
  * When nothing qualifies a subtle notice is shown instead of downloading an
  * empty archive.
  */
@@ -30,7 +30,7 @@ export async function downloadSelectedInvoiceEpdfsZip(
     buildEntry: async (invoice): Promise<ZipEntry | null> => {
       // Only real e-PDFs qualify: a stored PDF (``file``) AND its ZUGFeRD XML.
       if (!invoice.file || !invoice.xml_file) return null;
-      const blob = await buildZugferdBlob(invoice.file, invoice.xml_file);
+      const blob = await fetchZugferdBlob(invoice.id);
       return {
         name: invoicePdfFilename(
           tenantT,

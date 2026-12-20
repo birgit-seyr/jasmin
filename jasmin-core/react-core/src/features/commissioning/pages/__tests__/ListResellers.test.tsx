@@ -554,6 +554,7 @@ describe("ListResellers filters", () => {
 
     expect(screen.getByText("Hofladen Gruber")).toBeInTheDocument();
     expect(bodyRows()).toHaveLength(1);
+    expect(stubs.exportCsv?.data.map((row) => row.id)).toEqual(["res-hofladen"]);
 
     await user.clear(search);
     await user.type(search, "wholesale");
@@ -914,7 +915,7 @@ describe("ListResellers row actions", () => {
 // ── CSV ─────────────────────────────────────────────────────────────────────
 
 describe("ListResellers CSV", () => {
-  it("exports every reseller, inactive ones included, under the list's name", async () => {
+  it("exports the resellers the list shows, with their offer group's name, under the list's name", async () => {
     const { user } = await renderLoaded();
     expect(screen.queryByTestId("export-csv-modal")).not.toBeInTheDocument();
 
@@ -923,7 +924,7 @@ describe("ListResellers CSV", () => {
     expect(screen.getByTestId("export-csv-modal")).toBeInTheDocument();
     expect(stubs.exportCsv?.filename).toBe("resellers.list_resellers");
     expect(stubs.exportCsv?.data.map((row) => `${row.id}: ${row.offer_group_name}`)).toEqual([
-      "res-hofladen: Standard", "res-biomarkt: Wholesale", "res-cafe: Standard", "res-kantine: Standard",
+      "res-hofladen: Standard", "res-biomarkt: Wholesale", "res-cafe: Standard",
     ]);
     expect(stubs.exportCsv?.columns.map((column) => column.dataIndex)).toEqual(
       expect.arrayContaining([

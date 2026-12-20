@@ -66,6 +66,7 @@ export default function ListPlots() {
       permissions={permissions}
       columns={columns}
       focusIndex="name"
+      showSearchBar
       className="w-max custom-jasmin-table"
     />
   );

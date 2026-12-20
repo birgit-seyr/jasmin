@@ -14,8 +14,8 @@ import { downloadBlob, notify, zipFilesToBlob, type ZipEntry } from "@shared/uti
  * per-record ``buildEntry`` (retrieve/eligibility/filename), the i18n keys and
  * the zip filename. A single failed lookup or a failed ``buildEntry`` is
  * counted as a skip, never sinking the whole batch. Lives in its own
- * dependency-light module (only ``@shared/utils``) so the flow's heavier
- * pdf-lib / fflate deps stay confined to the per-flow wrappers.
+ * dependency-light module (only ``@shared/utils``) so the flows' heavier
+ * dependencies stay confined to the per-flow wrappers.
  */
 export async function downloadRecordsZip<T>({
   ids,

@@ -13,9 +13,9 @@ import { useRoles } from "@shared/auth";
 import { DownloadIcon } from "@shared/icons";
 import {
   CratePriceModal,
-  ExportCsv,
   ExportCsvPricesCrate,
 } from "@features/commissioning/modals";
+import ListCsvExport from "@features/commissioning/components/ListCsvExport";
 import {
   EditableTable,
   type CrudResource,
@@ -63,7 +63,6 @@ export default function ListCrates() {
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedCrateId, setSelectedCrateId] = useState<string | null>(null);
   const [selectedCrateName, setSelectedCrateName] = useState("");
-  const [csvModalVisible, setCsvModalVisible] = useState(false);
   const [priceExportVisible, setPriceExportVisible] = useState(false);
 
   // Everything below the columns/modals is the shared CRUD boilerplate.
@@ -144,13 +143,13 @@ export default function ListCrates() {
                 {t("commissioning.export_prices")}
               </Button>
             )}
-            <Button
-              className="download-button"
-              icon={<DownloadIcon />}
-              onClick={() => setCsvModalVisible(true)}
-            >
-              {t("commissioning.csv_export_crates")}
-            </Button>
+            <ListCsvExport
+              label={t("commissioning.csv_export_crates")}
+              filename={t("commissioning.list_crates")}
+              columns={columns}
+              rows={list.filteredData}
+              searchText={list.searchText}
+            />
           </>
         }
       />
@@ -170,19 +169,14 @@ export default function ListCrates() {
         onDeleteSuccess={list.onDeleteSuccess}
         customEdit={list.customEdit}
         permissions={list.permissions}
+        showSearchBar={true}
+        searchText={list.searchText}
+        onSearchTextChange={list.setSearchText}
         keyboardAddShortcut={true}
       />
       <ExplainerText title={t("common.info")}>
         {t("explainers.list_crates")}
       </ExplainerText>
-
-      <ExportCsv
-        open={csvModalVisible}
-        onClose={() => setCsvModalVisible(false)}
-        columns={columns}
-        data={list.data}
-        filename={t("commissioning.list_crates")}
-      />
 
       <ExportCsvPricesCrate
         open={priceExportVisible}
