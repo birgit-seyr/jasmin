@@ -2685,7 +2685,13 @@ class TestShareDeliveryExceptionGaps:
 
     URL = reverse("share_delivery-exception-gaps")
 
-    def _confirmed_subscription(self, member, variation):
+    @pytest.fixture(autouse=True)
+    def _frozen_clock(self):
+        # Inside the 2026 term: the gaps leave out a term that has ended.
+        with time_machine.travel(datetime.datetime(2026, 7, 20, 12, 0), tick=False):
+            yield
+
+    def _confirmed_subscription(self, member, variation, **extra):
         from isoweek import Week
 
         return SubscriptionFactory(
@@ -2695,7 +2701,33 @@ class TestShareDeliveryExceptionGaps:
             valid_from=datetime.date(2026, 1, 5),  # Monday
             valid_until=Week(2026, 52).sunday(),
             admin_confirmed=True,
+            **extra,
         )
+
+    def test_a_member_exit_ends_the_gaps_at_the_exit_date(self, api_client, tenant):
+        from django.utils import timezone
+        from isoweek import Week
+
+        member = MemberFactory()
+        variation = ShareTypeVariationFactory()
+        # A member exit stamps only the cancellation; valid_until runs on.
+        self._confirmed_subscription(
+            member,
+            variation,
+            cancelled_at=timezone.now(),
+            cancelled_effective_at=datetime.date(2026, 9, 30),
+        )
+        for week in (38, 45):
+            DeliveryExceptionPeriod.objects.create(
+                share_type_variation=variation,
+                valid_from=Week(2026, week).monday(),
+                valid_until=Week(2026, week).sunday(),
+            )
+
+        resp = api_client.get(self.URL, {"member": str(member.id), "year": 2026})
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert [gap["delivery_week"] for gap in resp.data] == [38]
 
     @pytest.mark.parametrize("size_name", ["", "Familienkiste"])
     def test_returns_paused_weeks_as_gaps(self, api_client, tenant, size_name):

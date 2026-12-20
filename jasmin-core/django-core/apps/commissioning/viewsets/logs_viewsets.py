@@ -3,7 +3,6 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from django.db import transaction
 from django.db.models import F, QuerySet
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -12,9 +11,8 @@ from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.authz.permissions import IsOffice, IsStaff, RolePermissionsMixin
+from apps.authz.permissions import IsStaff, RolePermissionsMixin
 from apps.shared.iso_week_filters import iso_week_window
-from apps.shared.request_utils import auth_user
 from core.pagination import OptionalLimitOffsetPagination
 
 from ..schemas import catalogue_param
@@ -30,12 +28,16 @@ from .base_viewsets import serializer_model
 _DEFAULT_WEEKS_BACK = 2
 
 
-class _TheoreticalBaseViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
+class _TheoreticalBaseViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSet):
+    """Base viewset for theoretical amount models filtered by year and share article.
+
+    Read-only: the planning services write these rows together with their stock
+    movements, and a plain save here would leave the movement behind.
+    """
+
     pagination_class = OptionalLimitOffsetPagination
-
-    """Base viewset for theoretical amount models filtered by year and share article."""
-
     read_permission: type[BasePermission] = IsStaff
+    # No write route exists; declared so every request meets a role gate.
     write_permission: type[BasePermission] = IsStaff
 
     def get_queryset(self) -> QuerySet:
@@ -49,7 +51,7 @@ class _TheoreticalBaseViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             queryset = queryset.filter(year=year)
 
         # The recency window trims the LIST payload only — a detail route must
-        # still reach a row outside it, or editing/deleting an older entry 404s.
+        # still reach a row outside it.
         if self.action == "list":
             today = timezone.localdate()
             current_year, current_week = today.isocalendar()[:2]
@@ -91,49 +93,6 @@ class _TheoreticalBaseViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         return super().list(request, *args, **kwargs)
 
-    def perform_create(self, serializer: Any) -> None:
-        # Authorship is read-only on the serializer — stamp it here.
-        serializer.save(created_by=auth_user(self.request))
-
-    @transaction.atomic
-    def perform_destroy(self, instance: Any) -> None:
-        # Deleting a theoretical object cascade-deletes its is_theoretical stock
-        # movement (theoretical_* FK on_delete=CASCADE), but plain DRF destroy
-        # never recomputes — so the entity's actual-correction amount (stored as
-        # counted - Σtheoretical) and its snapshots would be left stale. Capture
-        # the movement BEFORE the delete (its dimension keys survive on the
-        # in-memory object), then re-cascade + re-derive corrections (mirrors
-        # ForecastViewSet.perform_destroy).
-        from ..models import (
-            MovementShareArticle,
-            TheoreticalCleanAmount,
-            TheoreticalHarvest,
-            TheoreticalPurchase,
-            TheoreticalWashAmount,
-        )
-        from ..services.snapshot_service import SnapshotService
-        from ..services.theoretical_objects import recalculate_actual_corrections
-
-        # Each theoretical model maps to exactly one source FK on the movement;
-        # filter only that one (Django rejects an FK equality filter against a
-        # different model type).
-        fk_by_model = {
-            TheoreticalHarvest: "theoretical_harvest",
-            TheoreticalPurchase: "theoretical_purchase",
-            TheoreticalWashAmount: "theoretical_wash_amount",
-            TheoreticalCleanAmount: "theoretical_clean_amount",
-        }
-        fk_name = fk_by_model[serializer_model(self.serializer_class)]
-        affected_movements = list(
-            MovementShareArticle.objects.filter(**{fk_name: instance})
-        )
-
-        super().perform_destroy(instance)
-
-        if affected_movements:
-            SnapshotService.cascade_for_movements(affected_movements)
-            recalculate_actual_corrections(affected_movements)
-
 
 class TheoreticalHarvestViewSet(_TheoreticalBaseViewSet):
     serializer_class = TheoreticalHarvestSerializer
@@ -141,8 +100,6 @@ class TheoreticalHarvestViewSet(_TheoreticalBaseViewSet):
 
 class TheoreticalCleanAmountViewSet(_TheoreticalBaseViewSet):
     serializer_class = TheoreticalCleanAmountSerializer
-    # The crew reads cleaning amounts; only office and admin plan them.
-    write_permission = IsOffice
 
 
 class TheoreticalPurchaseViewSet(_TheoreticalBaseViewSet):
@@ -151,5 +108,3 @@ class TheoreticalPurchaseViewSet(_TheoreticalBaseViewSet):
 
 class TheoreticalWashAmountViewSet(_TheoreticalBaseViewSet):
     serializer_class = TheoreticalWashAmountSerializer
-    # The crew reads washing amounts; only office and admin plan them.
-    write_permission = IsOffice

@@ -154,14 +154,13 @@ def member_exception_gaps(member_id: str, years: set[int]) -> list[dict]:
     ``resolve_station_days_by_week``, which already drops the paused weeks.
     """
     from .subscription_service import SubscriptionService, _delivery_cycle_of
+    from .subscription_term import effective_term_end
 
     today = timezone.localdate()
     subscriptions = (
-        Subscription.objects.filter(
-            member_id=member_id,
-            admin_confirmed=True,
-            cancelled_at__isnull=True,
-        )
+        Subscription.objects.filter(member_id=member_id, admin_confirmed=True)
+        # A cancelled subscription runs until its cancellation takes effect.
+        .filter(Q(cancelled_at__isnull=True) | Q(cancelled_effective_at__gte=today))
         .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today))
         .select_related(
             "share_type_variation__share_type",
@@ -173,7 +172,8 @@ def member_exception_gaps(member_id: str, years: set[int]) -> list[dict]:
     for subscription in subscriptions:
         variation = subscription.share_type_variation
         default_station_day = subscription.default_delivery_station_day
-        if not default_station_day or not subscription.valid_until:
+        term_end = effective_term_end(subscription)
+        if not default_station_day or not term_end:
             continue
         periods = list(
             DeliveryExceptionPeriod.objects.filter(
@@ -186,7 +186,7 @@ def member_exception_gaps(member_id: str, years: set[int]) -> list[dict]:
         day_number = default_station_day.delivery_day.day_number
         candidate_weeks = SubscriptionService._get_delivery_weeks(
             subscription.valid_from,
-            subscription.valid_until,
+            term_end,
             day_number,
             _delivery_cycle_of(subscription),
         )

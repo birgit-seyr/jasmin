@@ -66,26 +66,54 @@ logger = logging.getLogger("gdpr")
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def gdpr_my_data_view(request: Request) -> Response:
-    """Return the full Art-15 Subject Access Request bundle for the
+    """Return the Art-15 Subject Access Request bundle for the
     requesting user — every row tied to their identity (account,
     member, reseller, subscriptions, coop shares, invoices,
-    email log, login history, …). See
+    email log, …), with IBANs and account holders masked. See
     :class:`apps.gdpr.serializers.SubjectAccessBundleSerializer`
     for the schema; the section list lives on
-    :meth:`apps.gdpr.services.GDPRService.get_subject_access_bundle`."""
-    user = auth_user(request)
-    bundle = GDPRService.get_subject_access_bundle(user)
-    serializer = SubjectAccessBundleSerializer(bundle)
-    logger.info(
-        "gdpr.sar_exported user=%s tenant=%s ip=%s",
-        user.email,
-        connection.schema_name,
-        client_ip(request),
-    )
-    return Response(serializer.data)
+    :meth:`apps.gdpr.services.GDPRService.get_subject_access_bundle`.
+    :func:`gdpr_my_data_export_view` returns the bank details in full."""
+    return _my_data_response(request, full=False)
 
 
 set_throttle_scope(gdpr_my_data_view, "gdpr_sar_export")
+
+
+@extend_schema(
+    tags=["gdpr"],
+    summary="Subject Access Request bundle for the current user, in full (Art. 15)",
+    responses={
+        200: SubjectAccessBundleSerializer,
+        401: ErrorResponseSerializer,
+        403: ErrorResponseSerializer,
+    },
+)
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, RequiresStepUp])
+def gdpr_my_data_export_view(request: Request) -> Response:
+    """The bundle of :func:`gdpr_my_data_view` with the IBANs and account
+    holders in full, for the user's own download. Step-up, as everywhere
+    else a full IBAN leaves the server."""
+    return _my_data_response(request, full=True)
+
+
+set_throttle_scope(gdpr_my_data_export_view, "gdpr_sar_export")
+
+
+def _my_data_response(request: Request, *, full: bool) -> Response:
+    user = auth_user(request)
+    bundle = GDPRService.get_subject_access_bundle(user)
+    if not full:
+        bundle = GDPRService.mask_bank_details(bundle)
+    logger.info(
+        "gdpr.sar_exported user=%s tenant=%s ip=%s full=%s",
+        user.email,
+        connection.schema_name,
+        client_ip(request),
+        full,
+    )
+    return Response(SubjectAccessBundleSerializer(bundle).data)
 
 
 # ---------------------------------------------------------------------------

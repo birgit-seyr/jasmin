@@ -10,6 +10,7 @@ import datetime
 
 import pytest
 import time_machine
+from django.utils import timezone
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
@@ -314,3 +315,100 @@ class TestVariationCapacity:
         queued = _confirmed(variation, dsd, quantity=1, on_waiting_list=True)
         reason = SubscriptionService._infer_waiting_list_reason(queued)
         assert reason == Subscription.WaitingListReason.MANUAL
+
+
+# A cancellation stamped at the frozen instant, taking effect on Sunday
+# 2026-09-27; the member keeps getting boxes until then.
+_EFFECTIVE = datetime.date(2026, 9, 27)
+
+
+def _under_notice(variation, dsd, *, effective=_EFFECTIVE, **extra):
+    """A confirmed subscription cancelled now, as ``cancel_subscription`` leaves
+    it (``valid_until`` cut to the effective date) unless ``extra`` says
+    otherwise."""
+    extra.setdefault("valid_until", effective)
+    return _confirmed(
+        variation,
+        dsd,
+        cancelled_at=timezone.now(),
+        cancelled_effective_at=effective,
+        **extra,
+    )
+
+
+def _new(variation, dsd, valid_from):
+    """A subscription to confirm, holding no slot of its own yet."""
+    return _confirmed(variation, dsd, valid_from=valid_from, admin_confirmed=False)
+
+
+@pytest.mark.django_db
+class TestUnderNotice:
+    """A cancelled subscription holds its slot until its cancellation takes
+    effect."""
+
+    def test_it_counts_until_the_cancellation_takes_effect(self, tenant, dsd):
+        variation = ShareTypeVariationFactory(capacity=1)
+        _under_notice(variation, dsd)
+        before = _new(variation, dsd, datetime.date(2026, 8, 3))
+        after = _new(variation, dsd, datetime.date(2026, 9, 28))
+
+        with pytest.raises(ShareTypeVariationOverCapacity):
+            VariationCapacityService.assert_capacity_available(before)
+        VariationCapacityService.assert_capacity_available(after)  # no raise
+
+    def test_a_member_exit_ends_it_at_the_exit_date(self, tenant, dsd):
+        # A member exit stamps only the cancellation; valid_until runs on.
+        variation = ShareTypeVariationFactory(capacity=1)
+        _under_notice(
+            variation,
+            dsd,
+            effective=datetime.date(2026, 9, 30),  # a Wednesday
+            valid_until=_SPAN["valid_until"],
+        )
+        during = _new(variation, dsd, datetime.date(2026, 9, 28))
+        after = _new(variation, dsd, datetime.date(2026, 10, 5))
+
+        with pytest.raises(ShareTypeVariationOverCapacity):
+            VariationCapacityService.assert_capacity_available(during)
+        VariationCapacityService.assert_capacity_available(after)  # no raise
+
+    def test_a_cancellation_already_in_effect_counts_nothing(self, tenant, dsd):
+        variation = ShareTypeVariationFactory(capacity=1)
+        _under_notice(variation, dsd, effective=datetime.date(2026, 7, 12))
+        new = _new(variation, dsd, datetime.date(2026, 7, 20))
+
+        VariationCapacityService.assert_capacity_available(new)  # no raise
+
+    def test_a_cancelled_offer_holds_nothing(self, tenant, dsd):
+        variation = ShareTypeVariationFactory(capacity=1)
+        _under_notice(
+            variation,
+            dsd,
+            admin_confirmed=False,
+            on_waiting_list=False,
+            waiting_list_status=Subscription.WaitingListStatus.CONFIRMED,
+        )
+        new = _new(variation, dsd, datetime.date(2026, 8, 3))
+
+        VariationCapacityService.assert_capacity_available(new)  # no raise
+
+    def test_the_weekly_counts_end_with_the_cancellation(self, tenant, dsd):
+        variation = ShareTypeVariationFactory(capacity=5)
+        _under_notice(variation, dsd)
+
+        counts = VariationCapacityService.capacity_counts_by_week(
+            variation_ids=[variation.pk], year_weeks=[(2026, 39), (2026, 40)]
+        )
+
+        assert counts == {(variation.pk, 2026, 39): 1}
+
+    def test_it_is_a_floor_for_lowering_the_capacity(self, tenant, dsd):
+        variation = ShareTypeVariationFactory(capacity=5)
+        _under_notice(variation, dsd, quantity=2)
+
+        assert (
+            VariationCapacityService.peak_occupied_from_week(
+                variation_id=variation.pk, from_date=datetime.date(2026, 8, 3)
+            )
+            == 2
+        )

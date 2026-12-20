@@ -115,6 +115,13 @@ class SubscriptionConfirmedImmutable(ConflictError):
     code = "subscription.confirmed_immutable"
 
 
+class SubscriptionRejectedKept(ConflictError):
+    """Edit/delete attempted on a rejected subscription. Its row is kept for
+    the statistics, and an edit would hold capacity the rejection freed."""
+
+    code = "subscription.rejected_kept"
+
+
 class MemberConfirmedImmutable(ConflictError):
     """Delete attempted on an admin-confirmed member. A confirmed member holds
     membership + equity history that must survive — cancel it (the ``cancel``

@@ -32,7 +32,6 @@ from apps.commissioning.tests.factories import (
     DeliveryNoteContentFactory,
     DeliveryNoteResellerFactory,
     DeliveryStationDayFactory,
-    ForecastFactory,
     HarvestFactory,
     InvoiceResellerFactory,
     JasminUserFactory,
@@ -399,31 +398,6 @@ class TestDocumentationLocks:
         assert harvest.created_by_id == user.pk
         assert harvest.is_finalized is False
 
-    def test_theoretical_harvest_patch_cannot_rewrite_authorship(
-        self, api_client, tenant
-    ):
-        theoretical_harvest = TheoreticalHarvestFactory()
-        original_created_at = theoretical_harvest.created_at
-
-        resp = api_client.patch(
-            reverse(
-                "theoretical_harvests-detail",
-                kwargs={"pk": theoretical_harvest.pk},
-            ),
-            {
-                "created_by": JasminUserFactory().pk,
-                "created_at": FORGED_TIMESTAMP,
-                "note": "edited",
-            },
-            format="json",
-        )
-
-        assert resp.status_code == status.HTTP_200_OK, resp.data
-        theoretical_harvest.refresh_from_db()
-        assert theoretical_harvest.note == "edited"
-        assert theoretical_harvest.created_by_id is None
-        assert theoretical_harvest.created_at == original_created_at
-
 
 # ---------------------------------------------------------------------------
 # Subscriptions
@@ -635,111 +609,37 @@ THEORETICAL_ENDPOINTS = [
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(("basename", "factory"), THEORETICAL_ENDPOINTS)
-class TestTheoreticalProvenanceLocks:
-    """A theoretical row records the share/order content it was derived from,
-    and the services that build these rows own the movements and snapshots
-    derived alongside them. Repointing the source line through a plain PATCH
-    would leave all of that on the old parent, so the FKs are read-only —
-    dropped silently, with the rest of the payload still landing.
-    """
+class TestTheoreticalRowsAreReadOnly:
+    """The planning services write a theoretical row together with its stock
+    movement and the content line it came from; the API only reads them."""
 
-    def test_patch_cannot_repoint_the_source_line(
-        self, api_client, tenant, basename, factory
+    @pytest.mark.parametrize("method", ["patch", "put", "delete"])
+    def test_a_row_cannot_be_changed_or_deleted(
+        self, api_client, tenant, basename, factory, method
     ):
         row = factory()
-        original_share_content_id = row.share_content_id
-        assert original_share_content_id is not None
-        # Reuse the same Share: a second ShareContentFactory would open another
-        # SharesDeliveryDay on the same weekday, which the DB refuses.
-        other_content = ShareContentFactory(
-            share=row.share_content.share, share_article=ShareArticleFactory()
-        )
+        original_amount = row.amount
 
-        resp = api_client.patch(
+        resp = getattr(api_client, method)(
             reverse(f"{basename}-detail", args=[row.id]),
-            {"share_content": other_content.id, "amount": "12.00"},
+            {"amount": "12.00"},
             format="json",
         )
 
-        assert resp.status_code == status.HTTP_200_OK
+        assert resp.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
         row.refresh_from_db()
-        assert row.share_content_id == original_share_content_id
-        assert row.amount == Decimal("12.00")
+        assert row.amount == original_amount
 
-    def test_patch_cannot_attach_a_source_line_to_a_row_without_one(
-        self, api_client, tenant, basename, factory
-    ):
-        """The absent case: a row derived from neither content line stays
-        unattached."""
-        row = factory(share_content=None)
-        assert row.share_content_id is None
-        content = ShareContentFactory()
+    def test_a_row_cannot_be_created(self, api_client, tenant, basename, factory):
+        model = factory._meta.model
+        count_before = model.objects.count()
 
-        resp = api_client.patch(
-            reverse(f"{basename}-detail", args=[row.id]),
-            {"share_content": content.id, "amount": "8.00"},
-            format="json",
+        resp = api_client.post(
+            reverse(f"{basename}-list"), {"amount": "12.00"}, format="json"
         )
 
-        assert resp.status_code == status.HTTP_200_OK
-        row.refresh_from_db()
-        assert row.share_content_id is None
-        assert row.amount == Decimal("8.00")
-
-    def test_patch_cannot_attach_an_order_content(
-        self, api_client, tenant, basename, factory
-    ):
-        row = factory()
-        order_content = OrderContentFactory()
-
-        resp = api_client.patch(
-            reverse(f"{basename}-detail", args=[row.id]),
-            {"order_content": order_content.id},
-            format="json",
-        )
-
-        assert resp.status_code == status.HTTP_200_OK
-        row.refresh_from_db()
-        assert row.order_content_id is None
-
-
-@pytest.mark.django_db
-class TestTheoreticalHarvestForecastLock:
-    """A theoretical harvest also records the forecast it was planned from —
-    same provenance rule as the content lines."""
-
-    def test_patch_cannot_repoint_the_forecast(self, api_client, tenant):
-        row = TheoreticalHarvestFactory()
-        original_forecast_id = row.forecast_id
-        assert original_forecast_id is not None
-        other_forecast = ForecastFactory()
-
-        resp = api_client.patch(
-            reverse("theoretical_harvests-detail", args=[row.id]),
-            {"forecast": other_forecast.id, "amount": "9.00"},
-            format="json",
-        )
-
-        assert resp.status_code == status.HTTP_200_OK
-        row.refresh_from_db()
-        assert row.forecast_id == original_forecast_id
-        assert row.amount == Decimal("9.00")
-
-    def test_patch_cannot_attach_a_forecast_to_a_row_without_one(
-        self, api_client, tenant
-    ):
-        row = TheoreticalHarvestFactory(forecast=None)
-        forecast = ForecastFactory()
-
-        resp = api_client.patch(
-            reverse("theoretical_harvests-detail", args=[row.id]),
-            {"forecast": forecast.id},
-            format="json",
-        )
-
-        assert resp.status_code == status.HTTP_200_OK
-        row.refresh_from_db()
-        assert row.forecast_id is None
+        assert resp.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
+        assert model.objects.count() == count_before
 
 
 # ---------------------------------------------------------------------------

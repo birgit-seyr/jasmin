@@ -84,9 +84,13 @@ def effective_term_end(subscription: Subscription) -> datetime.date | None:
     ``valid_until`` alone overstates the term. An end before ``valid_from``
     leaves no day at all.
     """
-    ends = [
-        end
-        for end in (subscription.valid_until, subscription.cancelled_effective_at)
-        if end is not None
-    ]
+    return term_end(subscription.valid_until, subscription.cancelled_effective_at)
+
+
+def term_end(
+    valid_until: datetime.date | None, cancelled_effective_at: datetime.date | None
+) -> datetime.date | None:
+    """:func:`effective_term_end` from the two columns, for a query that reads
+    values rather than whole rows."""
+    ends = [end for end in (valid_until, cancelled_effective_at) if end is not None]
     return min(ends) if ends else None

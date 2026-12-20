@@ -190,6 +190,45 @@ class TestOfferEditKeepsTheStock:
 
 
 @pytest.mark.django_db
+class TestOfferAmountPerPu:
+    """An order line books and gives back its stock with the offer's current
+    amount per PU, so the factor stays as it is once a line exists."""
+
+    def test_a_change_after_an_order_is_refused(self, api_client, tenant):
+        offer = OfferFactory(amount=Decimal("100"), amount_per_pu=Decimal("5"))
+        row = _load(api_client, offer)
+        _order(api_client, offer, "20.000")
+
+        resp = _save(api_client, row, amount_per_pu="10.000", note="Washed")
+
+        assert resp.status_code == status.HTTP_409_CONFLICT, resp.data
+        assert resp.data["code"] == "offer.amount_per_pu_ordered"
+        offer.refresh_from_db()
+        assert offer.amount_per_pu == Decimal("5")
+        assert offer.note is None
+
+    def test_a_change_without_orders_is_saved(self, api_client, tenant):
+        offer = OfferFactory(amount_per_pu=Decimal("5"))
+
+        resp = _save(api_client, _load(api_client, offer), amount_per_pu="10.000")
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        offer.refresh_from_db()
+        assert offer.amount_per_pu == Decimal("10")
+
+    def test_other_edits_of_an_ordered_offer_still_go_through(self, api_client, tenant):
+        offer = OfferFactory(amount=Decimal("100"), amount_per_pu=Decimal("5"))
+        row = _load(api_client, offer)
+        _order(api_client, offer, "20.000")
+
+        resp = _save(api_client, row, note="Washed")
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        offer.refresh_from_db()
+        assert offer.note == "Washed"
+
+
+@pytest.mark.django_db
 class TestOfferEditWithoutExpectedAmount:
     """A client that doesn't send the amount it read, such as a tab still
     running an older page, can't tell its own change from stock that moved."""

@@ -20,7 +20,6 @@ from django.urls import reverse
 from apps.commissioning.models import (
     MovementShareArticle,
     ShareContent,
-    TheoreticalHarvest,
 )
 from apps.commissioning.models.choices import MovementTypeOptions
 from apps.commissioning.services.planning_slots import PlanningSlot
@@ -265,30 +264,6 @@ class TestDeletePathsRecompute:
             ShareContentViewSet().perform_destroy(sc)
 
         assert not ShareContent.objects.filter(id=sc.id).exists()
-        cascade.assert_called()
-        recalc.assert_called()
-        assert _captured_includes_theoretical_harvest(recalc)
-
-    def test_theoretical_harvest_perform_destroy_recalcs(self, tenant):
-        # The theoretical viewset's perform_destroy must
-        # re-cascade + re-derive — else the cascaded is_theoretical movement
-        # strands a stale actual correction (amount = counted - Σtheoretical).
-        # The list queryset windows to recent weeks, so call the override directly.
-        from apps.commissioning.viewsets.logs_viewsets import (
-            TheoreticalHarvestViewSet,
-        )
-
-        _article, _forecast, _sc = _build_harvest_share_content()
-        movement = MovementShareArticle.objects.filter(
-            movement_type=MovementTypeOptions.HARVEST, is_theoretical=True
-        ).first()
-        assert movement is not None
-        th = movement.theoretical_harvest
-
-        with patch(_RECALC) as recalc, patch(_CASCADE) as cascade:
-            TheoreticalHarvestViewSet().perform_destroy(th)
-
-        assert not TheoreticalHarvest.objects.filter(id=th.id).exists()
         cascade.assert_called()
         recalc.assert_called()
         assert _captured_includes_theoretical_harvest(recalc)

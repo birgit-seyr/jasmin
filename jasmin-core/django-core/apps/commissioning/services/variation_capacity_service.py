@@ -40,6 +40,7 @@ from .delivery_exceptions import (
     pause_periods_for_variation,
     paused_weeks_by_variation,
 )
+from .subscription_term import term_end
 
 logger = logging.getLogger(__name__)
 
@@ -87,14 +88,25 @@ def _occupying_q() -> Q:
     return active | offered | accepted_pending
 
 
-def _occupying_qs(variation_ids: Iterable[str]):
+def _occupying_qs(variation_ids: Iterable[str], *, runs_on_or_after: _dt.date):
     """Subs of these variations that consume a production slot (see
-    :func:`_occupying_q`): non-cancelled and active / offered /
-    accepted-pending."""
+    :func:`_occupying_q`). Their slot ends at ``term_end``.
+
+    A cancelled subscription keeps delivering until its cancellation takes
+    effect, so an active one still counts while that date is on or after
+    ``runs_on_or_after``; an offered or accepted one holds nothing once
+    cancelled.
+    """
+    running = Q(cancelled_at__isnull=True) & _occupying_q()
+    under_notice = Q(
+        cancelled_at__isnull=False,
+        cancelled_effective_at__gte=runs_on_or_after,
+        admin_confirmed=True,
+        on_waiting_list=False,
+    )
     return Subscription.objects.filter(
-        share_type_variation_id__in=list(variation_ids),
-        cancelled_at__isnull=True,
-    ).filter(_occupying_q())
+        share_type_variation_id__in=list(variation_ids)
+    ).filter(running | under_notice)
 
 
 class VariationCapacityService:
@@ -141,15 +153,26 @@ class VariationCapacityService:
         paused = paused_weeks_by_variation(ids, [(b[0], b[1]) for b in bounds])
 
         subscription_terms = (
-            _occupying_qs(ids)
+            _occupying_qs(ids, runs_on_or_after=window_start)
             .filter(valid_from__lte=window_end)
             .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=window_start))
             .values_list(
-                "share_type_variation_id", "valid_from", "valid_until", "quantity"
+                "share_type_variation_id",
+                "valid_from",
+                "valid_until",
+                "cancelled_effective_at",
+                "quantity",
             )
         )
         out: dict[tuple[str, int, int], int] = defaultdict(int)
-        for variation_id, valid_from, valid_until, qty in subscription_terms:
+        for (
+            variation_id,
+            valid_from,
+            valid_until,
+            cancelled_effective_at,
+            qty,
+        ) in subscription_terms:
+            valid_until = term_end(valid_until, cancelled_effective_at)
             qty = qty or 1
             paused_weeks = paused.get(variation_id, frozenset())
             for year, week, monday, sunday in bounds:
@@ -165,7 +188,7 @@ class VariationCapacityService:
 
     @classmethod
     def _overlapping_qs(cls, variation_id, valid_from, valid_until, exclude_pk):
-        qs = _occupying_qs([variation_id])
+        qs = _occupying_qs([variation_id], runs_on_or_after=valid_from)
         if exclude_pk is not None:
             qs = qs.exclude(pk=exclude_pk)
         if valid_until is not None:
@@ -187,11 +210,14 @@ class VariationCapacityService:
         nothing, so a start week that falls in a pause moves on to the first
         week after it: every term covering a later week covers that one too.
         """
-        others = list(
-            cls._overlapping_qs(
+        others = [
+            (ofrom, term_end(ountil, cancelled_effective_at), oqty)
+            for ofrom, ountil, cancelled_effective_at, oqty in cls._overlapping_qs(
                 variation_id, valid_from, valid_until, exclude_pk
-            ).values_list("valid_from", "valid_until", "quantity")
-        )
+            ).values_list(
+                "valid_from", "valid_until", "cancelled_effective_at", "quantity"
+            )
+        ]
         if not others:
             return 0
 

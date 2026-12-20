@@ -27,6 +27,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.commissioning.errors import (
@@ -193,8 +194,13 @@ class OptinService:
             )
             .filter(
                 subscription__member=member,
-                subscription__cancelled_at__isnull=True,
                 share__share_type_variation__requires_optin=True,
+            )
+            # A cancelled subscription keeps delivering until its cancellation
+            # takes effect; the deliveries after that date are deleted.
+            .filter(
+                Q(subscription__cancelled_at__isnull=True)
+                | Q(subscription__cancelled_effective_at__gte=timezone.localdate())
             )
         )
 

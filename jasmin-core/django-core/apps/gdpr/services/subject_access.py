@@ -22,6 +22,7 @@ from apps.commissioning.models import (
 )
 from apps.notifications.models import EmailLog
 from apps.payments.models import BillingProfile, ChargeSchedule
+from apps.shared.pii_masking import mask_account_holder, mask_iban
 
 from ..models import DeletionRequest
 from .subject_emails import RecipientCategory, SubjectEmailKeys, subject_email_keys
@@ -240,6 +241,26 @@ class SubjectAccessMixin:
                 GDPRService._sar_user_invitations(user) if user is not None else []
             ),
         }
+
+    @staticmethod
+    def mask_bank_details(bundle: dict) -> dict:
+        """``bundle`` with its IBANs and account holders masked as every other
+        read of a bare session shows them: the IBAN's country code and last
+        four digits, the first letter of each name. Only the export behind
+        step-up carries them in full."""
+        for section, holder_key in (
+            ("member", "account_owner"),
+            ("billing_profile", "account_holder"),
+        ):
+            row = bundle.get(section)
+            if row:
+                row["iban"] = mask_iban(row["iban"]) or None
+                row[holder_key] = mask_account_holder(row[holder_key]) or None
+        reseller = bundle.get("reseller")
+        if reseller:
+            contact = reseller["contact"]
+            contact["iban"] = mask_iban(contact["iban"]) or None
+        return bundle
 
     # ---- SAR per-section helpers --------------------------------
 

@@ -4,6 +4,7 @@ import logging
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from django.db import transaction
 from django.db.models import (
     Case,
     Count,
@@ -57,6 +58,7 @@ from ..errors import (
     SubscriptionAlreadyRejected,
     SubscriptionConfirmedImmutable,
     SubscriptionPriceInvalid,
+    SubscriptionRejectedKept,
 )
 from ..models import (
     CoopShare,
@@ -475,8 +477,6 @@ class MemberViewSet(
         serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
 
-        from django.db import transaction
-
         from apps.shared.tenants.models import RateLimitedAction
         from apps.shared.tenants.rate_limits import enforce_action_quota
 
@@ -559,8 +559,6 @@ class MemberViewSet(
         confirmed_at = confirmation_datetime(
             confirmation.validated_data.get("confirmed_at"), onboarding=onboarding
         )
-
-        from django.db import transaction
 
         with transaction.atomic():
             # Re-fetch under a row lock: two concurrent confirms would both
@@ -1090,8 +1088,6 @@ class SubscriptionViewSet(
         },
     )
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        from django.db import transaction
-
         serializer = SubscriptionCreateRequestSerializer(
             data=request.data, context=self.get_serializer_context()
         )
@@ -1152,7 +1148,7 @@ class SubscriptionViewSet(
         ),
         responses={
             200: SubscriptionSerializer,
-            # ``SubscriptionConfirmedImmutable``.
+            # ``SubscriptionConfirmedImmutable`` / ``SubscriptionRejectedKept``.
             409: ErrorResponseSerializer,
         },
     )
@@ -1166,7 +1162,7 @@ class SubscriptionViewSet(
         ),
         responses={
             200: SubscriptionSerializer,
-            # ``SubscriptionConfirmedImmutable``.
+            # ``SubscriptionConfirmedImmutable`` / ``SubscriptionRejectedKept``.
             409: ErrorResponseSerializer,
         },
     )
@@ -1176,32 +1172,45 @@ class SubscriptionViewSet(
     @extend_schema(
         responses={
             204: None,
-            # ``SubscriptionConfirmedImmutable``.
+            # ``SubscriptionConfirmedImmutable`` / ``SubscriptionRejectedKept``.
             409: ErrorResponseSerializer,
         },
     )
     def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        instance: Subscription = self.get_object()
-        if instance.admin_confirmed:
-            raise SubscriptionConfirmedImmutable(
+        with transaction.atomic():
+            self._lock_draft(
                 "Confirmed subscriptions cannot be deleted. Use the "
                 "`cancel` action instead."
             )
-        return super().destroy(request, *args, **kwargs)
+            return super().destroy(request, *args, **kwargs)
+
+    def _lock_draft(self, confirmed_message: str) -> Subscription:
+        """The subscription under a row lock, refused unless it is still a
+        draft: a confirm or reject that took the lock first has decided it."""
+        subscription = Subscription.objects.select_for_update().get(
+            pk=self.get_object().pk
+        )
+        if subscription.admin_confirmed:
+            raise SubscriptionConfirmedImmutable(confirmed_message)
+        if subscription.admin_rejected_at is not None:
+            raise SubscriptionRejectedKept(
+                "Rejected subscriptions are kept and cannot be edited or deleted."
+            )
+        return subscription
 
     def _save_subscription(self, request: Request, *, partial: bool) -> Response:
-        instance: Subscription = self.get_object()
-        if instance.admin_confirmed:
-            raise SubscriptionConfirmedImmutable(
+        with transaction.atomic():
+            instance = self._lock_draft(
                 "Confirmed subscriptions cannot be edited. Use the "
                 "`cancel` action to end them early."
             )
-
-        serializer = self.get_serializer(instance, data=request.data, partial=partial)
-        serializer.is_valid(raise_exception=True)
-        SubscriptionService().update_draft_subscription(
-            instance, serializer.validated_data
-        )
+            serializer = self.get_serializer(
+                instance, data=request.data, partial=partial
+            )
+            serializer.is_valid(raise_exception=True)
+            SubscriptionService().update_draft_subscription(
+                instance, serializer.validated_data
+            )
 
         updated_subscription = self.refetch_for_response(instance)
         return Response(
@@ -1236,8 +1245,6 @@ class SubscriptionViewSet(
         from ..errors import MemberAlreadyCancelled
 
         subscription: Subscription = self.get_object()
-
-        from django.db import transaction
 
         # All-or-nothing: ``confirm`` flips ``admin_confirmed`` then materialises
         # shares/deliveries, which can raise ``DeliveryStationOverCapacity``

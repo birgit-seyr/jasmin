@@ -652,7 +652,7 @@ class TestCustomerOrderPagePricing:
         line = _line_of(tiered_offer)
         assert line.amount == Decimal("12.000")
         assert line.price_per_unit == Decimal("1.80")
-        assert resp.data["price_per_unit"] == Decimal("1.80")
+        assert resp.data["price_per_unit"] == "1.80"
 
     def test_create_without_a_price_stores_the_tier_price(
         self, customer_caller_client, customer_caller, tiered_offer

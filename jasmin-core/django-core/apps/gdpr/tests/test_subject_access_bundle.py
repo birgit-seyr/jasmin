@@ -637,3 +637,91 @@ class TestSubjectAccessBundleView:
 
         response = APIClient().get("/api/gdpr/my-data/")
         assert response.status_code in (401, 403)
+
+
+@pytest.mark.django_db
+class TestMyDataBankDetails:
+    """``my-data/`` masks the bank details; ``my-data/export/`` carries them in
+    full behind step-up."""
+
+    IBAN = "DE89370400440532013000"
+
+    def _member_with_bank_details(self):
+        from apps.payments.constants import PaymentMethodOptions
+        from apps.payments.models import BillingProfile
+
+        user = JasminUserFactory(roles=["member"])
+        member = MemberFactory(user=user, iban=self.IBAN, account_owner="Alice Liddell")
+        BillingProfile.objects.create(
+            member=member,
+            payment_method=PaymentMethodOptions.SEPA_DIRECT_DEBIT,
+            account_holder="Alice Liddell",
+            iban=self.IBAN,
+            sepa_mandate_reference="MND-2026-0002",
+            sepa_mandate_signed_at=datetime.date(2026, 1, 5),
+        )
+        return user
+
+    def test_my_data_masks_iban_and_account_holder(self, tenant):
+        from rest_framework.test import APIClient
+
+        client = APIClient()
+        client.force_authenticate(user=self._member_with_bank_details())
+        body = client.get("/api/gdpr/my-data/").json()
+
+        for section, holder_key in (
+            ("member", "account_owner"),
+            ("billing_profile", "account_holder"),
+        ):
+            assert body[section]["iban"] == "DE •••• 3000"
+            assert body[section][holder_key] == "A•••• L••••••"
+
+    def test_export_returns_bank_details_in_full(self, tenant):
+        from rest_framework.test import APIClient
+
+        from apps.commissioning.tests.conftest import make_step_up_token
+
+        user = self._member_with_bank_details()
+        client = APIClient()
+        client.force_authenticate(user=user, token=make_step_up_token(user))
+        response = client.get("/api/gdpr/my-data/export/")
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["member"]["iban"] == self.IBAN
+        assert body["member"]["account_owner"] == "Alice Liddell"
+        assert body["billing_profile"]["iban"] == self.IBAN
+        assert body["billing_profile"]["account_holder"] == "Alice Liddell"
+
+    def test_export_requires_step_up(self, tenant):
+        from rest_framework.test import APIClient
+
+        client = APIClient()
+        client.force_authenticate(user=self._member_with_bank_details())
+        response = client.get("/api/gdpr/my-data/export/")
+
+        assert response.status_code == 403
+        assert response.json()["code"] == "auth.step_up_required"
+
+    def test_reseller_contact_iban_is_masked(self, tenant):
+        from rest_framework.test import APIClient
+
+        user = JasminUserFactory(roles=["customer"])
+        ResellerFactory(linked_user=user, contact=ContactEntityFactory(iban=self.IBAN))
+        client = APIClient()
+        client.force_authenticate(user=user)
+        body = client.get("/api/gdpr/my-data/").json()
+
+        assert body["reseller"]["contact"]["iban"] == "DE •••• 3000"
+
+    def test_no_bank_details_stay_null(self, tenant):
+        from rest_framework.test import APIClient
+
+        user = JasminUserFactory(roles=["member"])
+        MemberFactory(user=user, iban="", account_owner="")
+        client = APIClient()
+        client.force_authenticate(user=user)
+        body = client.get("/api/gdpr/my-data/").json()
+
+        assert body["member"]["iban"] is None
+        assert body["member"]["account_owner"] is None

@@ -36,6 +36,7 @@
     "member_not_admitted": "Confirm the member first: a member who has already left isn't admitted through a subscription.",
     "ends_after_member_exit": "The subscription ends after the member's exit date. Please set its end to the exit date or earlier.",
     "confirmed_immutable": "A confirmed subscription can no longer be edited or deleted — end it via cancellation instead.",
+    "rejected_kept": "A rejected subscription is kept for the statistics and can no longer be edited or deleted.",
     "variation_locked": "A confirmed subscription's size can no longer be changed — create a new subscription instead.",
     "renewal_variation_unavailable": "Auto-renewal found no matching size covering the whole new term. Add or extend a matching size.",
     "renewal_price_unavailable": "Auto-renewal could not resolve a price for the renewal term. Configure a price for the new term and renew again.",
@@ -350,6 +351,7 @@
   },
   "offer": {
     "amount_changed": "The available amount of this offer has changed in the meantime — please reload the page and enter the amount again.",
+    "amount_per_pu_ordered": "This offer has already been ordered from, so its amount per PU can't change any more.",
     "already_ordered": "This offer has already been ordered from, so it can't be deleted.",
     "already_sent": "This offer has already been sent to resellers by email, so it can't be deleted.",
     "price_missing": "An offer without a price can't be finalized. Please enter a price first; with several price tiers, at least in the first one."

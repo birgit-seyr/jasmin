@@ -1352,13 +1352,14 @@ export function useGdprDeletionLogRetrieve<TData = Awaited<ReturnType<typeof gdp
 
 
 /**
- * Return the full Art-15 Subject Access Request bundle for the
+ * Return the Art-15 Subject Access Request bundle for the
  * requesting user — every row tied to their identity (account,
  * member, reseller, subscriptions, coop shares, invoices,
- * email log, login history, …). See
+ * email log, …), with IBANs and account holders masked. See
  * :class:`apps.gdpr.serializers.SubjectAccessBundleSerializer`
  * for the schema; the section list lives on
  * :meth:`apps.gdpr.services.GDPRService.get_subject_access_bundle`.
+ * :func:`gdpr_my_data_export_view` returns the bank details in full.
  * @summary Subject Access Request bundle for the current user (Art. 15)
  */
 export const gdprMyDataRetrieve = (
@@ -1407,13 +1408,14 @@ export type GdprMyDataRetrieveQueryError = ErrorResponse
 
 
 /**
- * Return the full Art-15 Subject Access Request bundle for the
+ * Return the Art-15 Subject Access Request bundle for the
  * requesting user — every row tied to their identity (account,
  * member, reseller, subscriptions, coop shares, invoices,
- * email log, login history, …). See
+ * email log, …), with IBANs and account holders masked. See
  * :class:`apps.gdpr.serializers.SubjectAccessBundleSerializer`
  * for the schema; the section list lives on
  * :meth:`apps.gdpr.services.GDPRService.get_subject_access_bundle`.
+ * :func:`gdpr_my_data_export_view` returns the bank details in full.
  * @summary Subject Access Request bundle for the current user (Art. 15)
  */
 export function useGdprMyDataRetrieve<TData = Awaited<ReturnType<typeof gdprMyDataRetrieve>>, TError = ErrorResponse>(
@@ -1427,13 +1429,14 @@ export function useGdprMyDataRetrieve<TData = Awaited<ReturnType<typeof gdprMyDa
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataRetrieve>>, TError> }
 /**
- * Return the full Art-15 Subject Access Request bundle for the
+ * Return the Art-15 Subject Access Request bundle for the
  * requesting user — every row tied to their identity (account,
  * member, reseller, subscriptions, coop shares, invoices,
- * email log, login history, …). See
+ * email log, …), with IBANs and account holders masked. See
  * :class:`apps.gdpr.serializers.SubjectAccessBundleSerializer`
  * for the schema; the section list lives on
  * :meth:`apps.gdpr.services.GDPRService.get_subject_access_bundle`.
+ * :func:`gdpr_my_data_export_view` returns the bank details in full.
  * @summary Subject Access Request bundle for the current user (Art. 15)
  */
 export function useGdprMyDataRetrieve<TData = Awaited<ReturnType<typeof gdprMyDataRetrieve>>, TError = ErrorResponse>(
@@ -1447,13 +1450,14 @@ export function useGdprMyDataRetrieve<TData = Awaited<ReturnType<typeof gdprMyDa
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataRetrieve>>, TError> }
 /**
- * Return the full Art-15 Subject Access Request bundle for the
+ * Return the Art-15 Subject Access Request bundle for the
  * requesting user — every row tied to their identity (account,
  * member, reseller, subscriptions, coop shares, invoices,
- * email log, login history, …). See
+ * email log, …), with IBANs and account holders masked. See
  * :class:`apps.gdpr.serializers.SubjectAccessBundleSerializer`
  * for the schema; the section list lives on
  * :meth:`apps.gdpr.services.GDPRService.get_subject_access_bundle`.
+ * :func:`gdpr_my_data_export_view` returns the bank details in full.
  * @summary Subject Access Request bundle for the current user (Art. 15)
  */
 export function useGdprMyDataRetrieve<TData = Awaited<ReturnType<typeof gdprMyDataRetrieve>>, TError = ErrorResponse>(
@@ -1461,13 +1465,14 @@ export function useGdprMyDataRetrieve<TData = Awaited<ReturnType<typeof gdprMyDa
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataRetrieve>>, TError> }
 /**
- * Return the full Art-15 Subject Access Request bundle for the
+ * Return the Art-15 Subject Access Request bundle for the
  * requesting user — every row tied to their identity (account,
  * member, reseller, subscriptions, coop shares, invoices,
- * email log, login history, …). See
+ * email log, …), with IBANs and account holders masked. See
  * :class:`apps.gdpr.serializers.SubjectAccessBundleSerializer`
  * for the schema; the section list lives on
  * :meth:`apps.gdpr.services.GDPRService.get_subject_access_bundle`.
+ * :func:`gdpr_my_data_export_view` returns the bank details in full.
  * @summary Subject Access Request bundle for the current user (Art. 15)
  */
 export function useGdprMyDataRetrieve<TData = Awaited<ReturnType<typeof gdprMyDataRetrieve>>, TError = ErrorResponse>(
@@ -1478,6 +1483,122 @@ export function useGdprMyDataRetrieve<TData = Awaited<ReturnType<typeof gdprMyDa
   const queryOptions = getGdprMyDataRetrieveQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * The bundle of :func:`gdpr_my_data_view` with the IBANs and account
+ * holders in full, for the user's own download. Step-up, as everywhere
+ * else a full IBAN leaves the server.
+ * @summary Subject Access Request bundle for the current user, in full (Art. 15)
+ */
+export const gdprMyDataExportRetrieve = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return axiosService<SubjectAccessBundle>(
+      {url: `/api/gdpr/my-data/export/`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGdprMyDataExportRetrieveQueryKey = () => {
+    const queryKey = [
+    `/api/gdpr/my-data/export/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, ErrorResponse>;
+    }
+
+
+export const getGdprMyDataExportRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError = ErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGdprMyDataExportRetrieveQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>> = ({ signal }) => gdprMyDataExportRetrieve(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError> }
+}
+
+export type GdprMyDataExportRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>>
+export type GdprMyDataExportRetrieveQueryError = ErrorResponse
+
+
+/**
+ * The bundle of :func:`gdpr_my_data_view` with the IBANs and account
+ * holders in full, for the user's own download. Step-up, as everywhere
+ * else a full IBAN leaves the server.
+ * @summary Subject Access Request bundle for the current user, in full (Art. 15)
+ */
+export function useGdprMyDataExportRetrieve<TData = Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError = ErrorResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError> }
+/**
+ * The bundle of :func:`gdpr_my_data_view` with the IBANs and account
+ * holders in full, for the user's own download. Step-up, as everywhere
+ * else a full IBAN leaves the server.
+ * @summary Subject Access Request bundle for the current user, in full (Art. 15)
+ */
+export function useGdprMyDataExportRetrieve<TData = Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError = ErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError> }
+/**
+ * The bundle of :func:`gdpr_my_data_view` with the IBANs and account
+ * holders in full, for the user's own download. Step-up, as everywhere
+ * else a full IBAN leaves the server.
+ * @summary Subject Access Request bundle for the current user, in full (Art. 15)
+ */
+export function useGdprMyDataExportRetrieve<TData = Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError = ErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError> }
+/**
+ * The bundle of :func:`gdpr_my_data_view` with the IBANs and account
+ * holders in full, for the user's own download. Step-up, as everywhere
+ * else a full IBAN leaves the server.
+ * @summary Subject Access Request bundle for the current user, in full (Art. 15)
+ */
+export function useGdprMyDataExportRetrieve<TData = Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError = ErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError> } {
+
+  const queryOptions = getGdprMyDataExportRetrieveQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprMyDataExportRetrieve>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

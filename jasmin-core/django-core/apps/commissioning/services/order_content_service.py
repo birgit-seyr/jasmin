@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from django.db import transaction
+from isoweek import Week
 
 from ..constants import (
     crates_should_be_on_documents,
@@ -36,7 +37,11 @@ from ..models import (
 )
 from ..models.choices import VegetableSizeOptions
 from ..utils.iso_week_utils import date_from_order
-from ..utils.tax_rate_utils import resolve_article_tax_rate, resolve_crate_tax_rate
+from ..utils.tax_rate_utils import (
+    article_pricing_on_date,
+    resolve_article_tax_rate,
+    resolve_crate_tax_rate,
+)
 from .delivery_note_invoices import current_invoices_by_delivery_note
 from .order_content_locks import lock_order_content
 from .order_content_rows import (
@@ -275,7 +280,24 @@ class OrderContentService:
             )
             result.append(item)
 
-        result.extend(serialize_unused_offer(offer) for offer in unused_offers)
+        offers_without_order = list(unused_offers)
+        # Every offer here is of the requested week, so one read gives the rate
+        # of each article on its Monday, the week its prices were set for.
+        pricing_by_article = (
+            article_pricing_on_date(
+                (offer.share_article_id for offer in offers_without_order),
+                Week(
+                    offers_without_order[0].year, offers_without_order[0].delivery_week
+                ).monday(),
+            )
+            if offers_without_order
+            else {}
+        )
+        for offer in offers_without_order:
+            pricing = pricing_by_article.get(offer.share_article_id)
+            result.append(
+                serialize_unused_offer(offer, pricing.tax_rate if pricing else None)
+            )
 
         order_block = None
         if order is not None:

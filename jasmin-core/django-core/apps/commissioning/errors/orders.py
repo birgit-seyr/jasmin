@@ -68,6 +68,15 @@ class OfferAmountChanged(ConflictError):
     code = "offer.amount_changed"
 
 
+class OfferAmountPerPuOrdered(ConflictError):
+    """A save would change an offer's amount per PU while order lines point at
+    it. An order line books its stock with the offer's current factor, so the
+    change would give a later edit or delete of a line back a different number
+    of PU than the line took."""
+
+    code = "offer.amount_per_pu_ordered"
+
+
 class OfferAlreadyOrdered(ConflictError):
     """The office asked to delete an offer that order lines point at: deleting
     it would take them along."""

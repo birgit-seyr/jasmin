@@ -279,6 +279,21 @@ class TestListPendingForMember:
             result = OptinService.list_pending_for_member(member)
         assert result == []
 
+    def test_a_cancellation_still_ahead_keeps_the_delivery(self, tenant):
+        member = MemberFactory()
+        variation = _on_off_variation()
+        sd = _make_share_delivery(variation=variation, member=member)
+        sd.subscription.cancelled_at = timezone.now()
+        sd.subscription.cancelled_effective_at = datetime.date(2026, 4, 26)
+        sd.subscription.valid_until = datetime.date(2026, 4, 26)
+        sd.subscription.save()
+
+        with time_machine.travel(
+            datetime.datetime(2026, 4, 4, 10, 0, tzinfo=datetime.UTC)
+        ):
+            result = OptinService.list_pending_for_member(member)
+        assert result == [sd]
+
 
 @pytest.mark.django_db
 class TestShippableQuerySet:

@@ -26,11 +26,15 @@ place.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date as _date
 from decimal import Decimal
-from typing import overload
+from typing import TYPE_CHECKING, overload
 
 from ..constants import get_default_tax_rate_crates
+
+if TYPE_CHECKING:
+    from ..models import ShareArticleNetPrice
 
 
 def resolve_article_tax_rate(
@@ -58,6 +62,24 @@ def resolve_article_tax_rate(
             return pricing.tax_rate
 
     return default
+
+
+def article_pricing_on_date(
+    share_article_ids: Iterable[str], date: _date
+) -> dict[str, ShareArticleNetPrice]:
+    """The ``ShareArticleNetPrice`` each share article has on ``date``, read in
+    one query: the batch form of ``ShareArticle.get_pricing_on_date``, which
+    queries per article. An article without pricing that day is missing from
+    the result; the newest window wins, as there."""
+    from ..models import ShareArticleNetPrice
+    from ..models.managers import active_on_date_q
+
+    by_article: dict[str, ShareArticleNetPrice] = {}
+    for row in ShareArticleNetPrice.objects.filter(
+        active_on_date_q(date), share_article_id__in=set(share_article_ids)
+    ).order_by("-valid_from"):
+        by_article.setdefault(row.share_article_id, row)
+    return by_article
 
 
 @overload

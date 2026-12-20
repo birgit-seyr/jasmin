@@ -46,4 +46,5 @@ export interface MyMemberDataRead {
   /** @nullable */
   readonly entry_date: string | null;
   readonly coop_shares: readonly MyDataCoopShare[];
+  readonly admin_confirmed: boolean;
 }

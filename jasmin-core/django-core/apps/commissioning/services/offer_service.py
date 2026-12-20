@@ -25,6 +25,7 @@ from ..models import (
     ShareContent,
 )
 from ..models.choices import UnitOptions
+from ..utils.tax_rate_utils import article_pricing_on_date
 from .bulk_email_job import create_send_record_idempotent, emit_progress
 from .offer_email_list import offer_email_obstacle, offer_list_context
 from .offer_pdf import offer_pdf_attachments, offer_pdfs_by_reseller
@@ -267,7 +268,7 @@ class OfferService:
         # Batch-resolve active pricing for every share article we might offer, so
         # ``_persist_offer`` doesn't run one ``get_pricing_on_date`` query per
         # created offer (uncached reverse relation → O(offers) queries).
-        pricing_by_article = OfferService._bulk_active_pricing(
+        pricing_by_article = article_pricing_on_date(
             {
                 item_data["share_article"].id
                 for group_items in forecasts_by_group.values()
@@ -520,27 +521,6 @@ class OfferService:
             )
 
         return offer_unit, amount_pu, None
-
-    @staticmethod
-    def _bulk_active_pricing(share_article_ids, on_date) -> dict:
-        """Resolve the active ``ShareArticleNetPrice`` for many share articles in
-        ONE query, keyed by ``share_article_id`` — the batch equivalent of
-        ``ShareArticle.get_pricing_on_date`` (which caches nothing, so calling it
-        per offer is O(offers) queries). Same newest-effective-wins tie-break
-        (order by ``-valid_from``, first row per article)."""
-        from ..models import ShareArticleNetPrice
-        from ..models.managers import active_on_date_q
-
-        by_article: dict = {}
-        for row in (
-            ShareArticleNetPrice.objects.filter(
-                share_article_id__in=list(share_article_ids)
-            )
-            .filter(active_on_date_q(on_date))
-            .order_by("-valid_from")
-        ):
-            by_article.setdefault(row.share_article_id, row)
-        return by_article
 
     @staticmethod
     def _persist_offer(

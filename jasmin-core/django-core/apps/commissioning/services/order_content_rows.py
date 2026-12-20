@@ -6,10 +6,15 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from isoweek import Week
+from apps.shared.money import round_money
 
 from ..models import Offer, OrderContent
-from ..utils.tax_rate_utils import resolve_article_tax_rate
+
+
+def _money(value: Decimal | None) -> str | None:
+    """A price as the schema declares it: a 2-decimal string, so it reaches the
+    client without a float's rounding."""
+    return None if value is None else str(round_money(value))
 
 
 def offer_name(offer: Offer | None) -> str | None:
@@ -102,10 +107,10 @@ def serialize_order_content(order_content: OrderContent) -> dict[str, Any]:
         "sort": order_content.sort,
         "note": order_content.note,
         "unit": order_content.unit,
-        "price_per_unit": order_content.price_per_unit,
-        "price_1": offer.price_1 if offer else None,
-        "price_2": offer.price_2 if offer else None,
-        "price_3": offer.price_3 if offer else None,
+        "price_per_unit": _money(order_content.price_per_unit),
+        "price_1": _money(offer.price_1) if offer else None,
+        "price_2": _money(offer.price_2) if offer else None,
+        "price_3": _money(offer.price_3) if offer else None,
         "rabatt": order_content.rabatt,
         "tax_rate": order_content.tax_rate,
         "washing": order_content.washing,
@@ -114,8 +119,10 @@ def serialize_order_content(order_content: OrderContent) -> dict[str, Any]:
     }
 
 
-def serialize_unused_offer(offer: Offer) -> dict[str, Any]:
-    """Serialize an Offer that has no matching OrderContent yet.
+def serialize_unused_offer(offer: Offer, tax_rate: Decimal | None) -> dict[str, Any]:
+    """Serialize an Offer that has no matching OrderContent yet. ``tax_rate``
+    is its article's rate in the offer's own week, the one its prices were set
+    for.
 
     The list endpoint mixes these placeholder rows with real OrderContent
     rows so the table can render every available offer in one shot. To
@@ -152,14 +159,11 @@ def serialize_unused_offer(offer: Offer) -> dict[str, Any]:
         "note": None,
         "unit": offer.unit,
         "price_per_unit": None,
-        "price_1": offer.price_1,
-        "price_2": offer.price_2,
-        "price_3": offer.price_3,
+        "price_1": _money(offer.price_1),
+        "price_2": _money(offer.price_2),
+        "price_3": _money(offer.price_3),
         "rabatt": None,
-        # The rate of the offer's own week, the one its prices were set for.
-        "tax_rate": resolve_article_tax_rate(
-            offer, Week(offer.year, offer.delivery_week).monday()
-        ),
+        "tax_rate": tax_rate,
         "washing": offer.washing,
         "cleaning": offer.cleaning,
         "comes_from_long_term_storage": offer.comes_from_long_term_storage,

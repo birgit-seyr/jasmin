@@ -138,6 +138,8 @@ class MyMemberDataReadSerializer(MaskedIBANFieldMixin, serializers.ModelSerializ
             "is_active",
             "entry_date",
             "coop_shares",
+            # Once the office has confirmed the member, the birth date is fixed.
+            "admin_confirmed",
         ]
         read_only_fields = fields
 

@@ -5,6 +5,11 @@ from . import views
 urlpatterns = [
     path("my-data/", views.gdpr_my_data_view, name="gdpr-my-data"),
     path(
+        "my-data/export/",
+        views.gdpr_my_data_export_view,
+        name="gdpr-my-data-export",
+    ),
+    path(
         "my-deletion-status/",
         views.gdpr_my_deletion_status_view,
         name="gdpr-my-deletion-status",

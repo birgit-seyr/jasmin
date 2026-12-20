@@ -358,10 +358,6 @@ import type {
   PatchedSharesDeliveryDayRequest,
   PatchedStorageRequest,
   PatchedSubscriptionRequest,
-  PatchedTheoreticalCleanAmountRequest,
-  PatchedTheoreticalHarvestRequest,
-  PatchedTheoreticalPurchaseRequest,
-  PatchedTheoreticalWashAmountRequest,
   PatchedWasteRequest,
   PaymentCycle,
   PaymentCycleRequest,
@@ -424,13 +420,9 @@ import type {
   SubscriptionRequest,
   TargetWeightAverages,
   TheoreticalCleanAmount,
-  TheoreticalCleanAmountRequest,
   TheoreticalHarvest,
-  TheoreticalHarvestRequest,
   TheoreticalPurchase,
-  TheoreticalPurchaseRequest,
   TheoreticalWashAmount,
-  TheoreticalWashAmountRequest,
   ToggleOptinRequest,
   UnconfirmedCountResponse,
   UpdateToursResponse,
@@ -33756,6 +33748,12 @@ export function useCommissioningTargetWeightShareTypeVariationAveragesRetrieve<T
 
 
 
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export const commissioningTheoreticalCleanAmountsList = (
     params?: CommissioningTheoreticalCleanAmountsListParams,
  signal?: AbortSignal
@@ -33802,6 +33800,12 @@ export type CommissioningTheoreticalCleanAmountsListQueryResult = NonNullable<Aw
 export type CommissioningTheoreticalCleanAmountsListQueryError = ErrorResponse
 
 
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalCleanAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError = ErrorResponse>(
  params: undefined |  CommissioningTheoreticalCleanAmountsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -33812,6 +33816,12 @@ export function useCommissioningTheoreticalCleanAmountsList<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalCleanAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalCleanAmountsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -33822,10 +33832,22 @@ export function useCommissioningTheoreticalCleanAmountsList<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalCleanAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalCleanAmountsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalCleanAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalCleanAmountsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsList>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -33843,68 +33865,13 @@ export function useCommissioningTheoreticalCleanAmountsList<TData = Awaited<Retu
 
 
 
-export const commissioningTheoreticalCleanAmountsCreate = (
-    theoreticalCleanAmountRequest: TheoreticalCleanAmountRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalCleanAmount>(
-      {url: `/api/commissioning/theoretical_clean_amounts/`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: theoreticalCleanAmountRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalCleanAmountsCreateMutationKey = () => ['commissioningTheoreticalCleanAmountsCreate'] as const;
-
-export const getCommissioningTheoreticalCleanAmountsCreateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsCreate>>, TError,CommissioningTheoreticalCleanAmountsCreateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsCreate>>, TError,CommissioningTheoreticalCleanAmountsCreateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalCleanAmountsCreateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsCreate>>, CommissioningTheoreticalCleanAmountsCreateMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  commissioningTheoreticalCleanAmountsCreate(data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalCleanAmountsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsCreate>>>
-    export type CommissioningTheoreticalCleanAmountsCreateMutationBody = TheoreticalCleanAmountRequest
-    export type CommissioningTheoreticalCleanAmountsCreateMutationError = ErrorResponse
-    export type CommissioningTheoreticalCleanAmountsCreateMutationVariables = {data: TheoreticalCleanAmountRequest}
-
-    export const useCommissioningTheoreticalCleanAmountsCreate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsCreate>>, TError,CommissioningTheoreticalCleanAmountsCreateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsCreate>>,
-        TError,
-        CommissioningTheoreticalCleanAmountsCreateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalCleanAmountsCreateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalCleanAmountsRetrieve = (
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
+export const commissioningTheoreticalCleanAmountsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -33949,6 +33916,12 @@ export type CommissioningTheoreticalCleanAmountsRetrieveQueryResult = NonNullabl
 export type CommissioningTheoreticalCleanAmountsRetrieveQueryError = ErrorResponse
 
 
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -33959,6 +33932,12 @@ export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -33969,10 +33948,22 @@ export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -33990,190 +33981,13 @@ export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<
 
 
 
-export const commissioningTheoreticalCleanAmountsUpdate = (
-    id: string,
-    theoreticalCleanAmountRequest: TheoreticalCleanAmountRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalCleanAmount>(
-      {url: `/api/commissioning/theoretical_clean_amounts/${id}/`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: theoreticalCleanAmountRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalCleanAmountsUpdateMutationKey = () => ['commissioningTheoreticalCleanAmountsUpdate'] as const;
-
-export const getCommissioningTheoreticalCleanAmountsUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsUpdate>>, TError,CommissioningTheoreticalCleanAmountsUpdateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsUpdate>>, TError,CommissioningTheoreticalCleanAmountsUpdateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalCleanAmountsUpdateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsUpdate>>, CommissioningTheoreticalCleanAmountsUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  commissioningTheoreticalCleanAmountsUpdate(id,data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalCleanAmountsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsUpdate>>>
-    export type CommissioningTheoreticalCleanAmountsUpdateMutationBody = TheoreticalCleanAmountRequest
-    export type CommissioningTheoreticalCleanAmountsUpdateMutationError = ErrorResponse
-    export type CommissioningTheoreticalCleanAmountsUpdateMutationVariables = {id: string;data: TheoreticalCleanAmountRequest}
-
-    export const useCommissioningTheoreticalCleanAmountsUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsUpdate>>, TError,CommissioningTheoreticalCleanAmountsUpdateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsUpdate>>,
-        TError,
-        CommissioningTheoreticalCleanAmountsUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalCleanAmountsUpdateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalCleanAmountsPartialUpdate = (
-    id: string,
-    patchedTheoreticalCleanAmountRequest?: PatchedTheoreticalCleanAmountRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalCleanAmount>(
-      {url: `/api/commissioning/theoretical_clean_amounts/${id}/`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: patchedTheoreticalCleanAmountRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalCleanAmountsPartialUpdateMutationKey = () => ['commissioningTheoreticalCleanAmountsPartialUpdate'] as const;
-
-export const getCommissioningTheoreticalCleanAmountsPartialUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsPartialUpdate>>, TError,CommissioningTheoreticalCleanAmountsPartialUpdateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsPartialUpdate>>, TError,CommissioningTheoreticalCleanAmountsPartialUpdateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalCleanAmountsPartialUpdateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsPartialUpdate>>, CommissioningTheoreticalCleanAmountsPartialUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  commissioningTheoreticalCleanAmountsPartialUpdate(id,data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalCleanAmountsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsPartialUpdate>>>
-    export type CommissioningTheoreticalCleanAmountsPartialUpdateMutationBody = PatchedTheoreticalCleanAmountRequest | undefined
-    export type CommissioningTheoreticalCleanAmountsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningTheoreticalCleanAmountsPartialUpdateMutationVariables = {id: string;data?: PatchedTheoreticalCleanAmountRequest}
-
-    export const useCommissioningTheoreticalCleanAmountsPartialUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsPartialUpdate>>, TError,CommissioningTheoreticalCleanAmountsPartialUpdateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsPartialUpdate>>,
-        TError,
-        CommissioningTheoreticalCleanAmountsPartialUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalCleanAmountsPartialUpdateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalCleanAmountsDestroy = (
-    id: string,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<void>(
-      {url: `/api/commissioning/theoretical_clean_amounts/${id}/`, method: 'DELETE', signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalCleanAmountsDestroyMutationKey = () => ['commissioningTheoreticalCleanAmountsDestroy'] as const;
-
-export const getCommissioningTheoreticalCleanAmountsDestroyMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsDestroy>>, TError,CommissioningTheoreticalCleanAmountsDestroyMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsDestroy>>, TError,CommissioningTheoreticalCleanAmountsDestroyMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalCleanAmountsDestroyMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsDestroy>>, CommissioningTheoreticalCleanAmountsDestroyMutationVariables> = (props) => {
-          const {id} = props ?? {};
-
-          return  commissioningTheoreticalCleanAmountsDestroy(id,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalCleanAmountsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsDestroy>>>
-
-    export type CommissioningTheoreticalCleanAmountsDestroyMutationError = ErrorResponse
-    export type CommissioningTheoreticalCleanAmountsDestroyMutationVariables = {id: string}
-
-    export const useCommissioningTheoreticalCleanAmountsDestroy = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsDestroy>>, TError,CommissioningTheoreticalCleanAmountsDestroyMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsDestroy>>,
-        TError,
-        CommissioningTheoreticalCleanAmountsDestroyMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalCleanAmountsDestroyMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalHarvestsList = (
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
+export const commissioningTheoreticalHarvestsList = (
     params?: CommissioningTheoreticalHarvestsListParams,
  signal?: AbortSignal
 ) => {
@@ -34219,6 +34033,12 @@ export type CommissioningTheoreticalHarvestsListQueryResult = NonNullable<Awaite
 export type CommissioningTheoreticalHarvestsListQueryError = ErrorResponse
 
 
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalHarvestsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError = ErrorResponse>(
  params: undefined |  CommissioningTheoreticalHarvestsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -34229,6 +34049,12 @@ export function useCommissioningTheoreticalHarvestsList<TData = Awaited<ReturnTy
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalHarvestsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalHarvestsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -34239,10 +34065,22 @@ export function useCommissioningTheoreticalHarvestsList<TData = Awaited<ReturnTy
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalHarvestsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalHarvestsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalHarvestsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalHarvestsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsList>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -34260,68 +34098,13 @@ export function useCommissioningTheoreticalHarvestsList<TData = Awaited<ReturnTy
 
 
 
-export const commissioningTheoreticalHarvestsCreate = (
-    theoreticalHarvestRequest: TheoreticalHarvestRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalHarvest>(
-      {url: `/api/commissioning/theoretical_harvests/`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: theoreticalHarvestRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalHarvestsCreateMutationKey = () => ['commissioningTheoreticalHarvestsCreate'] as const;
-
-export const getCommissioningTheoreticalHarvestsCreateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsCreate>>, TError,CommissioningTheoreticalHarvestsCreateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsCreate>>, TError,CommissioningTheoreticalHarvestsCreateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalHarvestsCreateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsCreate>>, CommissioningTheoreticalHarvestsCreateMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  commissioningTheoreticalHarvestsCreate(data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalHarvestsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsCreate>>>
-    export type CommissioningTheoreticalHarvestsCreateMutationBody = TheoreticalHarvestRequest
-    export type CommissioningTheoreticalHarvestsCreateMutationError = ErrorResponse
-    export type CommissioningTheoreticalHarvestsCreateMutationVariables = {data: TheoreticalHarvestRequest}
-
-    export const useCommissioningTheoreticalHarvestsCreate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsCreate>>, TError,CommissioningTheoreticalHarvestsCreateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalHarvestsCreate>>,
-        TError,
-        CommissioningTheoreticalHarvestsCreateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalHarvestsCreateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalHarvestsRetrieve = (
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
+export const commissioningTheoreticalHarvestsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -34366,6 +34149,12 @@ export type CommissioningTheoreticalHarvestsRetrieveQueryResult = NonNullable<Aw
 export type CommissioningTheoreticalHarvestsRetrieveQueryError = ErrorResponse
 
 
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -34376,6 +34165,12 @@ export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -34386,10 +34181,22 @@ export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -34407,190 +34214,13 @@ export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<Retu
 
 
 
-export const commissioningTheoreticalHarvestsUpdate = (
-    id: string,
-    theoreticalHarvestRequest: TheoreticalHarvestRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalHarvest>(
-      {url: `/api/commissioning/theoretical_harvests/${id}/`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: theoreticalHarvestRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalHarvestsUpdateMutationKey = () => ['commissioningTheoreticalHarvestsUpdate'] as const;
-
-export const getCommissioningTheoreticalHarvestsUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsUpdate>>, TError,CommissioningTheoreticalHarvestsUpdateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsUpdate>>, TError,CommissioningTheoreticalHarvestsUpdateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalHarvestsUpdateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsUpdate>>, CommissioningTheoreticalHarvestsUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  commissioningTheoreticalHarvestsUpdate(id,data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalHarvestsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsUpdate>>>
-    export type CommissioningTheoreticalHarvestsUpdateMutationBody = TheoreticalHarvestRequest
-    export type CommissioningTheoreticalHarvestsUpdateMutationError = ErrorResponse
-    export type CommissioningTheoreticalHarvestsUpdateMutationVariables = {id: string;data: TheoreticalHarvestRequest}
-
-    export const useCommissioningTheoreticalHarvestsUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsUpdate>>, TError,CommissioningTheoreticalHarvestsUpdateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalHarvestsUpdate>>,
-        TError,
-        CommissioningTheoreticalHarvestsUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalHarvestsUpdateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalHarvestsPartialUpdate = (
-    id: string,
-    patchedTheoreticalHarvestRequest?: PatchedTheoreticalHarvestRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalHarvest>(
-      {url: `/api/commissioning/theoretical_harvests/${id}/`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: patchedTheoreticalHarvestRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalHarvestsPartialUpdateMutationKey = () => ['commissioningTheoreticalHarvestsPartialUpdate'] as const;
-
-export const getCommissioningTheoreticalHarvestsPartialUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsPartialUpdate>>, TError,CommissioningTheoreticalHarvestsPartialUpdateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsPartialUpdate>>, TError,CommissioningTheoreticalHarvestsPartialUpdateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalHarvestsPartialUpdateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsPartialUpdate>>, CommissioningTheoreticalHarvestsPartialUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  commissioningTheoreticalHarvestsPartialUpdate(id,data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalHarvestsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsPartialUpdate>>>
-    export type CommissioningTheoreticalHarvestsPartialUpdateMutationBody = PatchedTheoreticalHarvestRequest | undefined
-    export type CommissioningTheoreticalHarvestsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningTheoreticalHarvestsPartialUpdateMutationVariables = {id: string;data?: PatchedTheoreticalHarvestRequest}
-
-    export const useCommissioningTheoreticalHarvestsPartialUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsPartialUpdate>>, TError,CommissioningTheoreticalHarvestsPartialUpdateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalHarvestsPartialUpdate>>,
-        TError,
-        CommissioningTheoreticalHarvestsPartialUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalHarvestsPartialUpdateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalHarvestsDestroy = (
-    id: string,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<void>(
-      {url: `/api/commissioning/theoretical_harvests/${id}/`, method: 'DELETE', signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalHarvestsDestroyMutationKey = () => ['commissioningTheoreticalHarvestsDestroy'] as const;
-
-export const getCommissioningTheoreticalHarvestsDestroyMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsDestroy>>, TError,CommissioningTheoreticalHarvestsDestroyMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsDestroy>>, TError,CommissioningTheoreticalHarvestsDestroyMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalHarvestsDestroyMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsDestroy>>, CommissioningTheoreticalHarvestsDestroyMutationVariables> = (props) => {
-          const {id} = props ?? {};
-
-          return  commissioningTheoreticalHarvestsDestroy(id,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalHarvestsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsDestroy>>>
-
-    export type CommissioningTheoreticalHarvestsDestroyMutationError = ErrorResponse
-    export type CommissioningTheoreticalHarvestsDestroyMutationVariables = {id: string}
-
-    export const useCommissioningTheoreticalHarvestsDestroy = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsDestroy>>, TError,CommissioningTheoreticalHarvestsDestroyMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalHarvestsDestroy>>,
-        TError,
-        CommissioningTheoreticalHarvestsDestroyMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalHarvestsDestroyMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalPurchaseAmountsList = (
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
+export const commissioningTheoreticalPurchaseAmountsList = (
     params?: CommissioningTheoreticalPurchaseAmountsListParams,
  signal?: AbortSignal
 ) => {
@@ -34636,6 +34266,12 @@ export type CommissioningTheoreticalPurchaseAmountsListQueryResult = NonNullable
 export type CommissioningTheoreticalPurchaseAmountsListQueryError = ErrorResponse
 
 
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalPurchaseAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError = ErrorResponse>(
  params: undefined |  CommissioningTheoreticalPurchaseAmountsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -34646,6 +34282,12 @@ export function useCommissioningTheoreticalPurchaseAmountsList<TData = Awaited<R
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalPurchaseAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalPurchaseAmountsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -34656,10 +34298,22 @@ export function useCommissioningTheoreticalPurchaseAmountsList<TData = Awaited<R
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalPurchaseAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalPurchaseAmountsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalPurchaseAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalPurchaseAmountsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsList>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -34677,68 +34331,13 @@ export function useCommissioningTheoreticalPurchaseAmountsList<TData = Awaited<R
 
 
 
-export const commissioningTheoreticalPurchaseAmountsCreate = (
-    theoreticalPurchaseRequest: TheoreticalPurchaseRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalPurchase>(
-      {url: `/api/commissioning/theoretical_purchase_amounts/`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: theoreticalPurchaseRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalPurchaseAmountsCreateMutationKey = () => ['commissioningTheoreticalPurchaseAmountsCreate'] as const;
-
-export const getCommissioningTheoreticalPurchaseAmountsCreateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsCreate>>, TError,CommissioningTheoreticalPurchaseAmountsCreateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsCreate>>, TError,CommissioningTheoreticalPurchaseAmountsCreateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalPurchaseAmountsCreateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsCreate>>, CommissioningTheoreticalPurchaseAmountsCreateMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  commissioningTheoreticalPurchaseAmountsCreate(data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalPurchaseAmountsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsCreate>>>
-    export type CommissioningTheoreticalPurchaseAmountsCreateMutationBody = TheoreticalPurchaseRequest
-    export type CommissioningTheoreticalPurchaseAmountsCreateMutationError = ErrorResponse
-    export type CommissioningTheoreticalPurchaseAmountsCreateMutationVariables = {data: TheoreticalPurchaseRequest}
-
-    export const useCommissioningTheoreticalPurchaseAmountsCreate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsCreate>>, TError,CommissioningTheoreticalPurchaseAmountsCreateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsCreate>>,
-        TError,
-        CommissioningTheoreticalPurchaseAmountsCreateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalPurchaseAmountsCreateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalPurchaseAmountsRetrieve = (
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
+export const commissioningTheoreticalPurchaseAmountsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -34783,6 +34382,12 @@ export type CommissioningTheoreticalPurchaseAmountsRetrieveQueryResult = NonNull
 export type CommissioningTheoreticalPurchaseAmountsRetrieveQueryError = ErrorResponse
 
 
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -34793,6 +34398,12 @@ export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Await
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -34803,10 +34414,22 @@ export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Await
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -34824,190 +34447,13 @@ export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Await
 
 
 
-export const commissioningTheoreticalPurchaseAmountsUpdate = (
-    id: string,
-    theoreticalPurchaseRequest: TheoreticalPurchaseRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalPurchase>(
-      {url: `/api/commissioning/theoretical_purchase_amounts/${id}/`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: theoreticalPurchaseRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalPurchaseAmountsUpdateMutationKey = () => ['commissioningTheoreticalPurchaseAmountsUpdate'] as const;
-
-export const getCommissioningTheoreticalPurchaseAmountsUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsUpdate>>, TError,CommissioningTheoreticalPurchaseAmountsUpdateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsUpdate>>, TError,CommissioningTheoreticalPurchaseAmountsUpdateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalPurchaseAmountsUpdateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsUpdate>>, CommissioningTheoreticalPurchaseAmountsUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  commissioningTheoreticalPurchaseAmountsUpdate(id,data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalPurchaseAmountsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsUpdate>>>
-    export type CommissioningTheoreticalPurchaseAmountsUpdateMutationBody = TheoreticalPurchaseRequest
-    export type CommissioningTheoreticalPurchaseAmountsUpdateMutationError = ErrorResponse
-    export type CommissioningTheoreticalPurchaseAmountsUpdateMutationVariables = {id: string;data: TheoreticalPurchaseRequest}
-
-    export const useCommissioningTheoreticalPurchaseAmountsUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsUpdate>>, TError,CommissioningTheoreticalPurchaseAmountsUpdateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsUpdate>>,
-        TError,
-        CommissioningTheoreticalPurchaseAmountsUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalPurchaseAmountsUpdateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalPurchaseAmountsPartialUpdate = (
-    id: string,
-    patchedTheoreticalPurchaseRequest?: PatchedTheoreticalPurchaseRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalPurchase>(
-      {url: `/api/commissioning/theoretical_purchase_amounts/${id}/`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: patchedTheoreticalPurchaseRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalPurchaseAmountsPartialUpdateMutationKey = () => ['commissioningTheoreticalPurchaseAmountsPartialUpdate'] as const;
-
-export const getCommissioningTheoreticalPurchaseAmountsPartialUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsPartialUpdate>>, TError,CommissioningTheoreticalPurchaseAmountsPartialUpdateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsPartialUpdate>>, TError,CommissioningTheoreticalPurchaseAmountsPartialUpdateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalPurchaseAmountsPartialUpdateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsPartialUpdate>>, CommissioningTheoreticalPurchaseAmountsPartialUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  commissioningTheoreticalPurchaseAmountsPartialUpdate(id,data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalPurchaseAmountsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsPartialUpdate>>>
-    export type CommissioningTheoreticalPurchaseAmountsPartialUpdateMutationBody = PatchedTheoreticalPurchaseRequest | undefined
-    export type CommissioningTheoreticalPurchaseAmountsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningTheoreticalPurchaseAmountsPartialUpdateMutationVariables = {id: string;data?: PatchedTheoreticalPurchaseRequest}
-
-    export const useCommissioningTheoreticalPurchaseAmountsPartialUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsPartialUpdate>>, TError,CommissioningTheoreticalPurchaseAmountsPartialUpdateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsPartialUpdate>>,
-        TError,
-        CommissioningTheoreticalPurchaseAmountsPartialUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalPurchaseAmountsPartialUpdateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalPurchaseAmountsDestroy = (
-    id: string,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<void>(
-      {url: `/api/commissioning/theoretical_purchase_amounts/${id}/`, method: 'DELETE', signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalPurchaseAmountsDestroyMutationKey = () => ['commissioningTheoreticalPurchaseAmountsDestroy'] as const;
-
-export const getCommissioningTheoreticalPurchaseAmountsDestroyMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsDestroy>>, TError,CommissioningTheoreticalPurchaseAmountsDestroyMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsDestroy>>, TError,CommissioningTheoreticalPurchaseAmountsDestroyMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalPurchaseAmountsDestroyMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsDestroy>>, CommissioningTheoreticalPurchaseAmountsDestroyMutationVariables> = (props) => {
-          const {id} = props ?? {};
-
-          return  commissioningTheoreticalPurchaseAmountsDestroy(id,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalPurchaseAmountsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsDestroy>>>
-
-    export type CommissioningTheoreticalPurchaseAmountsDestroyMutationError = ErrorResponse
-    export type CommissioningTheoreticalPurchaseAmountsDestroyMutationVariables = {id: string}
-
-    export const useCommissioningTheoreticalPurchaseAmountsDestroy = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsDestroy>>, TError,CommissioningTheoreticalPurchaseAmountsDestroyMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsDestroy>>,
-        TError,
-        CommissioningTheoreticalPurchaseAmountsDestroyMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalPurchaseAmountsDestroyMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalWashAmountsList = (
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
+export const commissioningTheoreticalWashAmountsList = (
     params?: CommissioningTheoreticalWashAmountsListParams,
  signal?: AbortSignal
 ) => {
@@ -35053,6 +34499,12 @@ export type CommissioningTheoreticalWashAmountsListQueryResult = NonNullable<Awa
 export type CommissioningTheoreticalWashAmountsListQueryError = ErrorResponse
 
 
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalWashAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError = ErrorResponse>(
  params: undefined |  CommissioningTheoreticalWashAmountsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -35063,6 +34515,12 @@ export function useCommissioningTheoreticalWashAmountsList<TData = Awaited<Retur
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalWashAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalWashAmountsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -35073,10 +34531,22 @@ export function useCommissioningTheoreticalWashAmountsList<TData = Awaited<Retur
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalWashAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalWashAmountsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalWashAmountsList<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError = ErrorResponse>(
  params?: CommissioningTheoreticalWashAmountsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsList>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -35094,68 +34564,13 @@ export function useCommissioningTheoreticalWashAmountsList<TData = Awaited<Retur
 
 
 
-export const commissioningTheoreticalWashAmountsCreate = (
-    theoreticalWashAmountRequest: TheoreticalWashAmountRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalWashAmount>(
-      {url: `/api/commissioning/theoretical_wash_amounts/`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: theoreticalWashAmountRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalWashAmountsCreateMutationKey = () => ['commissioningTheoreticalWashAmountsCreate'] as const;
-
-export const getCommissioningTheoreticalWashAmountsCreateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsCreate>>, TError,CommissioningTheoreticalWashAmountsCreateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsCreate>>, TError,CommissioningTheoreticalWashAmountsCreateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalWashAmountsCreateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsCreate>>, CommissioningTheoreticalWashAmountsCreateMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  commissioningTheoreticalWashAmountsCreate(data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalWashAmountsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsCreate>>>
-    export type CommissioningTheoreticalWashAmountsCreateMutationBody = TheoreticalWashAmountRequest
-    export type CommissioningTheoreticalWashAmountsCreateMutationError = ErrorResponse
-    export type CommissioningTheoreticalWashAmountsCreateMutationVariables = {data: TheoreticalWashAmountRequest}
-
-    export const useCommissioningTheoreticalWashAmountsCreate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsCreate>>, TError,CommissioningTheoreticalWashAmountsCreateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsCreate>>,
-        TError,
-        CommissioningTheoreticalWashAmountsCreateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalWashAmountsCreateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalWashAmountsRetrieve = (
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
+export const commissioningTheoreticalWashAmountsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -35200,6 +34615,12 @@ export type CommissioningTheoreticalWashAmountsRetrieveQueryResult = NonNullable
 export type CommissioningTheoreticalWashAmountsRetrieveQueryError = ErrorResponse
 
 
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -35210,6 +34631,12 @@ export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<R
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -35220,10 +34647,22 @@ export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<R
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError> }
+/**
+ * Base viewset for theoretical amount models filtered by year and share article.
+ *
+ * Read-only: the planning services write these rows together with their stock
+ * movements, and a plain save here would leave the movement behind.
+ */
 export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -35241,190 +34680,7 @@ export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<R
 
 
 
-export const commissioningTheoreticalWashAmountsUpdate = (
-    id: string,
-    theoreticalWashAmountRequest: TheoreticalWashAmountRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalWashAmount>(
-      {url: `/api/commissioning/theoretical_wash_amounts/${id}/`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: theoreticalWashAmountRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalWashAmountsUpdateMutationKey = () => ['commissioningTheoreticalWashAmountsUpdate'] as const;
-
-export const getCommissioningTheoreticalWashAmountsUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsUpdate>>, TError,CommissioningTheoreticalWashAmountsUpdateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsUpdate>>, TError,CommissioningTheoreticalWashAmountsUpdateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalWashAmountsUpdateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsUpdate>>, CommissioningTheoreticalWashAmountsUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  commissioningTheoreticalWashAmountsUpdate(id,data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalWashAmountsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsUpdate>>>
-    export type CommissioningTheoreticalWashAmountsUpdateMutationBody = TheoreticalWashAmountRequest
-    export type CommissioningTheoreticalWashAmountsUpdateMutationError = ErrorResponse
-    export type CommissioningTheoreticalWashAmountsUpdateMutationVariables = {id: string;data: TheoreticalWashAmountRequest}
-
-    export const useCommissioningTheoreticalWashAmountsUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsUpdate>>, TError,CommissioningTheoreticalWashAmountsUpdateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsUpdate>>,
-        TError,
-        CommissioningTheoreticalWashAmountsUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalWashAmountsUpdateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalWashAmountsPartialUpdate = (
-    id: string,
-    patchedTheoreticalWashAmountRequest?: PatchedTheoreticalWashAmountRequest,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<TheoreticalWashAmount>(
-      {url: `/api/commissioning/theoretical_wash_amounts/${id}/`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: patchedTheoreticalWashAmountRequest, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalWashAmountsPartialUpdateMutationKey = () => ['commissioningTheoreticalWashAmountsPartialUpdate'] as const;
-
-export const getCommissioningTheoreticalWashAmountsPartialUpdateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsPartialUpdate>>, TError,CommissioningTheoreticalWashAmountsPartialUpdateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsPartialUpdate>>, TError,CommissioningTheoreticalWashAmountsPartialUpdateMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalWashAmountsPartialUpdateMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsPartialUpdate>>, CommissioningTheoreticalWashAmountsPartialUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  commissioningTheoreticalWashAmountsPartialUpdate(id,data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalWashAmountsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsPartialUpdate>>>
-    export type CommissioningTheoreticalWashAmountsPartialUpdateMutationBody = PatchedTheoreticalWashAmountRequest | undefined
-    export type CommissioningTheoreticalWashAmountsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningTheoreticalWashAmountsPartialUpdateMutationVariables = {id: string;data?: PatchedTheoreticalWashAmountRequest}
-
-    export const useCommissioningTheoreticalWashAmountsPartialUpdate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsPartialUpdate>>, TError,CommissioningTheoreticalWashAmountsPartialUpdateMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsPartialUpdate>>,
-        TError,
-        CommissioningTheoreticalWashAmountsPartialUpdateMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalWashAmountsPartialUpdateMutationOptions(options), queryClient);
-    }
-    export const commissioningTheoreticalWashAmountsDestroy = (
-    id: string,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<void>(
-      {url: `/api/commissioning/theoretical_wash_amounts/${id}/`, method: 'DELETE', signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningTheoreticalWashAmountsDestroyMutationKey = () => ['commissioningTheoreticalWashAmountsDestroy'] as const;
-
-export const getCommissioningTheoreticalWashAmountsDestroyMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsDestroy>>, TError,CommissioningTheoreticalWashAmountsDestroyMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsDestroy>>, TError,CommissioningTheoreticalWashAmountsDestroyMutationVariables, TContext> => {
-
-const mutationKey = getCommissioningTheoreticalWashAmountsDestroyMutationKey();
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsDestroy>>, CommissioningTheoreticalWashAmountsDestroyMutationVariables> = (props) => {
-          const {id} = props ?? {};
-
-          return  commissioningTheoreticalWashAmountsDestroy(id,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CommissioningTheoreticalWashAmountsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsDestroy>>>
-
-    export type CommissioningTheoreticalWashAmountsDestroyMutationError = ErrorResponse
-    export type CommissioningTheoreticalWashAmountsDestroyMutationVariables = {id: string}
-
-    export const useCommissioningTheoreticalWashAmountsDestroy = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsDestroy>>, TError,CommissioningTheoreticalWashAmountsDestroyMutationVariables, TContext>, }
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsDestroy>>,
-        TError,
-        CommissioningTheoreticalWashAmountsDestroyMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCommissioningTheoreticalWashAmountsDestroyMutationOptions(options), queryClient);
-    }
-    /**
+/**
  * How many rows still wait for the office's confirmation (the menu badge).
  */
 export const commissioningUnconfirmedCoopSharesUnconfirmedCountRetrieve = (

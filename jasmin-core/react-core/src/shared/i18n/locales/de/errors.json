@@ -36,6 +36,7 @@
     "member_not_admitted": "Bitte zuerst das Mitglied bestätigen: Ein bereits ausgetretenes Mitglied wird nicht über ein Abo aufgenommen.",
     "ends_after_member_exit": "Das Abo endet nach dem Austrittsdatum des Mitglieds. Bitte das Abo-Ende auf spätestens das Austrittsdatum setzen.",
     "confirmed_immutable": "Ein bestätigtes Abo kann nicht mehr geändert oder gelöscht werden — stattdessen über die Kündigung beenden.",
+    "rejected_kept": "Ein abgelehntes Abo bleibt für die Statistik erhalten und kann nicht mehr geändert oder gelöscht werden.",
     "variation_locked": "Die $t(terms.share_variation) eines bestätigten Abos kann nicht mehr geändert werden — bitte ein neues Abo anlegen.",
     "renewal_variation_unavailable": "Für die automatische Verlängerung gibt es keine $t(terms.share_variation) im bisherigen Umfang, die den gesamten neuen Zeitraum abdeckt. Bitte eine passende $t(terms.share_variation) anlegen oder verlängern.",
     "renewal_price_unavailable": "Für den Verlängerungszeitraum konnte kein Preis ermittelt werden. Bitte für den neuen Zeitraum einen Preis hinterlegen und erneut verlängern.",
@@ -350,6 +351,7 @@
   },
   "offer": {
     "amount_changed": "Die verfügbare Menge dieses Angebots hat sich inzwischen geändert — bitte die Seite neu laden und die Menge erneut eintragen.",
+    "amount_per_pu_ordered": "Aus diesem Angebot wurde schon bestellt, deshalb kann sich die Menge pro VE nicht mehr ändern.",
     "already_ordered": "Aus diesem Angebot wurde schon bestellt, deshalb kann es nicht mehr gelöscht werden.",
     "already_sent": "Dieses Angebot wurde schon per E-Mail an Wiederverkäufer verschickt, deshalb kann es nicht mehr gelöscht werden.",
     "price_missing": "Ein Angebot ohne Preis kann nicht finalisiert werden. Bitte zuerst einen Preis eintragen, bei mehreren Preisstaffeln mindestens in der ersten."

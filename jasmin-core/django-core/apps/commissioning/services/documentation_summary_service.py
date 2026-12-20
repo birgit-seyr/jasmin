@@ -810,41 +810,50 @@ class DocumentationSummaryService:
         fk_field: str,
         movement_type: str,
     ) -> None:
-        """Sync the movement for an additional theoretical entry."""
+        """Sync the movements of an additional theoretical entry. A harvest or
+        purchase adds to ``storage``; a wash or clean moves from long-term into
+        ``storage`` as a planned one does, covered or not, and without both
+        storages moves nothing."""
         from .snapshot_service import SnapshotService
         from .theoretical_objects import recalculate_actual_corrections
-
-        _movement_datetime = GenericDocumentationService._movement_datetime
 
         old_movements = list(
             MovementShareArticle.objects.filter(**{fk_field: additional_entry})
         )
         MovementShareArticle.objects.filter(**{fk_field: additional_entry}).delete()
 
-        new_movement = None
-        # NOTE: ``amount`` may be a Decimal (DocumentationMixin.amount is a
-        # DecimalField); ``int(Decimal("0.5"))`` is 0, which would silently
-        # drop fractional adjustments. Compare against Decimal("0") instead.
-        if amount and Decimal(str(amount)) > 0:
-            new_movement = MovementShareArticle.objects.create(
-                date=_movement_datetime(
-                    common_fields["year"],
-                    common_fields["delivery_week"],
-                    GenericDocumentationService.movement_day_number(
-                        common_fields["day_number"], movement_type
-                    ),
+        new_movements: list[MovementShareArticle] = []
+        # Compared as a Decimal: ``int()`` would drop a fractional amount.
+        quantity = Decimal(str(amount or 0))
+        if quantity > 0:
+            legs: list[tuple[Any, Decimal]] = [(storage, quantity)]
+            if movement_type in (MovementTypeOptions.WASH, MovementTypeOptions.CLEAN):
+                long_term = Storage.long_term_harvest()
+                both = long_term is not None and storage is not None
+                legs = [(long_term, -quantity), (storage, quantity)] if both else []
+            date = GenericDocumentationService._movement_datetime(
+                common_fields["year"],
+                common_fields["delivery_week"],
+                GenericDocumentationService.movement_day_number(
+                    common_fields["day_number"], movement_type
                 ),
-                movement_type=movement_type,
-                **{fk_field: additional_entry},
-                share_article=share_article,
-                unit=common_fields["unit"],
-                size=common_fields["size"],
-                amount=Decimal(str(amount)),
-                storage=storage,
-                is_theoretical=True,
             )
+            new_movements = [
+                MovementShareArticle.objects.create(
+                    date=date,
+                    movement_type=movement_type,
+                    **{fk_field: additional_entry},
+                    share_article=share_article,
+                    unit=common_fields["unit"],
+                    size=common_fields["size"],
+                    amount=leg_amount,
+                    storage=leg_storage,
+                    is_theoretical=True,
+                )
+                for leg_storage, leg_amount in legs
+            ]
 
-        affected = old_movements + ([new_movement] if new_movement else [])
+        affected = old_movements + new_movements
         if affected:
             # Re-net first, then one cascade: the theoretical_sum locks the
             # re-net takes come before the current_balance locks of a cascade.

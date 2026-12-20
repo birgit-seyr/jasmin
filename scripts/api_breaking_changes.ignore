@@ -6,3 +6,23 @@
 # description, e.g.
 #   <METHOD> <path> removed the required property `<name>` from the response with the `200` status
 # Delete the lines once the release they compare against carries the change.
+
+# The planned harvest, purchase, wash and clean rows are read-only: their
+# writes saved a row without its stock movement. No frontend ever wrote
+# through them; the pages only list the rows.
+POST /api/commissioning/theoretical_clean_amounts/ API removed without deprecation
+DELETE /api/commissioning/theoretical_clean_amounts/{id}/ API removed without deprecation
+PATCH /api/commissioning/theoretical_clean_amounts/{id}/ API removed without deprecation
+PUT /api/commissioning/theoretical_clean_amounts/{id}/ API removed without deprecation
+POST /api/commissioning/theoretical_harvests/ API removed without deprecation
+DELETE /api/commissioning/theoretical_harvests/{id}/ API removed without deprecation
+PATCH /api/commissioning/theoretical_harvests/{id}/ API removed without deprecation
+PUT /api/commissioning/theoretical_harvests/{id}/ API removed without deprecation
+POST /api/commissioning/theoretical_purchase_amounts/ API removed without deprecation
+DELETE /api/commissioning/theoretical_purchase_amounts/{id}/ API removed without deprecation
+PATCH /api/commissioning/theoretical_purchase_amounts/{id}/ API removed without deprecation
+PUT /api/commissioning/theoretical_purchase_amounts/{id}/ API removed without deprecation
+POST /api/commissioning/theoretical_wash_amounts/ API removed without deprecation
+DELETE /api/commissioning/theoretical_wash_amounts/{id}/ API removed without deprecation
+PATCH /api/commissioning/theoretical_wash_amounts/{id}/ API removed without deprecation
+PUT /api/commissioning/theoretical_wash_amounts/{id}/ API removed without deprecation

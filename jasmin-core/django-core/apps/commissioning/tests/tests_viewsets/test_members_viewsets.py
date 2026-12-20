@@ -813,6 +813,42 @@ class TestConfirmedImmutableDeletion:
         resp = api_client.delete(reverse("coop_shares-detail", kwargs={"pk": share.pk}))
         assert resp.status_code == status.HTTP_204_NO_CONTENT
 
+    @pytest.mark.parametrize("method", ["patch", "put"])
+    def test_a_rejected_subscription_cannot_be_edited(self, api_client, tenant, method):
+        from django.utils import timezone
+
+        from apps.commissioning.models import CapacityReservation
+
+        subscription = SubscriptionFactory(
+            admin_confirmed=False, admin_rejected_at=timezone.now()
+        )
+        resp = getattr(api_client, method)(
+            reverse("abos-detail", kwargs={"pk": subscription.pk}),
+            {"price_per_delivery": "1.00"},
+            format="json",
+        )
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "subscription.rejected_kept"
+        assert not CapacityReservation.objects.filter(
+            subscription=subscription
+        ).exists()
+
+    def test_a_rejected_subscription_cannot_be_deleted(self, api_client, tenant):
+        from django.utils import timezone
+
+        subscription = SubscriptionFactory(
+            admin_confirmed=False, admin_rejected_at=timezone.now()
+        )
+        resp = api_client.delete(reverse("abos-detail", kwargs={"pk": subscription.pk}))
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "subscription.rejected_kept"
+        assert Subscription.objects.filter(pk=subscription.pk).exists()
+
+    def test_a_draft_subscription_can_still_be_deleted(self, api_client, tenant):
+        subscription = SubscriptionFactory(admin_confirmed=False)
+        resp = api_client.delete(reverse("abos-detail", kwargs={"pk": subscription.pk}))
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
+
 
 # ---------------------------------------------------------------------------
 # List filters stop at the list route

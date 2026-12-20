@@ -34,6 +34,8 @@ class CommissioningConfig(AppConfig):
             PaymentCycle,
             Reseller,
             ShareDelivery,
+            ShareType,
+            ShareTypeVariation,
             Subscription,
         )
 
@@ -99,6 +101,10 @@ class CommissioningConfig(AppConfig):
         auditlog.register(Subscription)
         auditlog.register(ShareDelivery)  # joker_taken changes etc.
         auditlog.register(PaymentCycle)
+        # A size's capacity, packing and validity decide what members get and
+        # what the farm packs, so who changed them is worth keeping.
+        auditlog.register(ShareType)
+        auditlog.register(ShareTypeVariation)
 
         # Commercial documents — the highest-priority audit targets.
         # ``document_hash`` is excluded because it's a deterministic

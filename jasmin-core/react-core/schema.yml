@@ -22954,6 +22954,11 @@ paths:
   /api/commissioning/theoretical_clean_amounts/:
     get:
       operationId: commissioning_theoretical_clean_amounts_list
+      description: |-
+        Base viewset for theoretical amount models filtered by year and share article.
+
+        Read-only: the planning services write these rows together with their stock
+        movements, and a plain save here would leave the movement behind.
       parameters:
       - name: limit
         required: false
@@ -23006,52 +23011,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
-    post:
-      operationId: commissioning_theoretical_clean_amounts_create
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TheoreticalCleanAmountRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TheoreticalCleanAmountRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TheoreticalCleanAmountRequest'
-        required: true
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalCleanAmount'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
   /api/commissioning/theoretical_clean_amounts/{id}/:
     get:
       operationId: commissioning_theoretical_clean_amounts_retrieve
+      description: |-
+        Base viewset for theoretical amount models filtered by year and share article.
+
+        Read-only: the planning services write these rows together with their stock
+        movements, and a plain save here would leave the movement behind.
       parameters:
       - in: path
         name: id
@@ -23071,151 +23038,6 @@ paths:
                 $ref: '#/components/schemas/TheoreticalCleanAmount'
           description: ''
         '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    put:
-      operationId: commissioning_theoretical_clean_amounts_update
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical clean amount identifiziert.
-        required: true
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TheoreticalCleanAmountRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TheoreticalCleanAmountRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TheoreticalCleanAmountRequest'
-        required: true
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalCleanAmount'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    patch:
-      operationId: commissioning_theoretical_clean_amounts_partial_update
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical clean amount identifiziert.
-        required: true
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalCleanAmountRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalCleanAmountRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalCleanAmountRequest'
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalCleanAmount'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    delete:
-      operationId: commissioning_theoretical_clean_amounts_destroy
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical clean amount identifiziert.
-        required: true
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '204':
-          description: No response body
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
           content:
             application/json:
               schema:
@@ -23230,6 +23052,11 @@ paths:
   /api/commissioning/theoretical_harvests/:
     get:
       operationId: commissioning_theoretical_harvests_list
+      description: |-
+        Base viewset for theoretical amount models filtered by year and share article.
+
+        Read-only: the planning services write these rows together with their stock
+        movements, and a plain save here would leave the movement behind.
       parameters:
       - name: limit
         required: false
@@ -23282,52 +23109,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
-    post:
-      operationId: commissioning_theoretical_harvests_create
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TheoreticalHarvestRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TheoreticalHarvestRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TheoreticalHarvestRequest'
-        required: true
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalHarvest'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
   /api/commissioning/theoretical_harvests/{id}/:
     get:
       operationId: commissioning_theoretical_harvests_retrieve
+      description: |-
+        Base viewset for theoretical amount models filtered by year and share article.
+
+        Read-only: the planning services write these rows together with their stock
+        movements, and a plain save here would leave the movement behind.
       parameters:
       - in: path
         name: id
@@ -23347,151 +23136,6 @@ paths:
                 $ref: '#/components/schemas/TheoreticalHarvest'
           description: ''
         '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    put:
-      operationId: commissioning_theoretical_harvests_update
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical harvest identifiziert.
-        required: true
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TheoreticalHarvestRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TheoreticalHarvestRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TheoreticalHarvestRequest'
-        required: true
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalHarvest'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    patch:
-      operationId: commissioning_theoretical_harvests_partial_update
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical harvest identifiziert.
-        required: true
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalHarvestRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalHarvestRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalHarvestRequest'
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalHarvest'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    delete:
-      operationId: commissioning_theoretical_harvests_destroy
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical harvest identifiziert.
-        required: true
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '204':
-          description: No response body
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
           content:
             application/json:
               schema:
@@ -23506,6 +23150,11 @@ paths:
   /api/commissioning/theoretical_purchase_amounts/:
     get:
       operationId: commissioning_theoretical_purchase_amounts_list
+      description: |-
+        Base viewset for theoretical amount models filtered by year and share article.
+
+        Read-only: the planning services write these rows together with their stock
+        movements, and a plain save here would leave the movement behind.
       parameters:
       - name: limit
         required: false
@@ -23558,52 +23207,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
-    post:
-      operationId: commissioning_theoretical_purchase_amounts_create
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TheoreticalPurchaseRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TheoreticalPurchaseRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TheoreticalPurchaseRequest'
-        required: true
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalPurchase'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
   /api/commissioning/theoretical_purchase_amounts/{id}/:
     get:
       operationId: commissioning_theoretical_purchase_amounts_retrieve
+      description: |-
+        Base viewset for theoretical amount models filtered by year and share article.
+
+        Read-only: the planning services write these rows together with their stock
+        movements, and a plain save here would leave the movement behind.
       parameters:
       - in: path
         name: id
@@ -23623,151 +23234,6 @@ paths:
                 $ref: '#/components/schemas/TheoreticalPurchase'
           description: ''
         '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    put:
-      operationId: commissioning_theoretical_purchase_amounts_update
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical purchase identifiziert.
-        required: true
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TheoreticalPurchaseRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TheoreticalPurchaseRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TheoreticalPurchaseRequest'
-        required: true
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalPurchase'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    patch:
-      operationId: commissioning_theoretical_purchase_amounts_partial_update
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical purchase identifiziert.
-        required: true
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalPurchaseRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalPurchaseRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalPurchaseRequest'
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalPurchase'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    delete:
-      operationId: commissioning_theoretical_purchase_amounts_destroy
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical purchase identifiziert.
-        required: true
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '204':
-          description: No response body
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
           content:
             application/json:
               schema:
@@ -23782,6 +23248,11 @@ paths:
   /api/commissioning/theoretical_wash_amounts/:
     get:
       operationId: commissioning_theoretical_wash_amounts_list
+      description: |-
+        Base viewset for theoretical amount models filtered by year and share article.
+
+        Read-only: the planning services write these rows together with their stock
+        movements, and a plain save here would leave the movement behind.
       parameters:
       - name: limit
         required: false
@@ -23834,52 +23305,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
-    post:
-      operationId: commissioning_theoretical_wash_amounts_create
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TheoreticalWashAmountRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TheoreticalWashAmountRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TheoreticalWashAmountRequest'
-        required: true
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalWashAmount'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
   /api/commissioning/theoretical_wash_amounts/{id}/:
     get:
       operationId: commissioning_theoretical_wash_amounts_retrieve
+      description: |-
+        Base viewset for theoretical amount models filtered by year and share article.
+
+        Read-only: the planning services write these rows together with their stock
+        movements, and a plain save here would leave the movement behind.
       parameters:
       - in: path
         name: id
@@ -23899,151 +23332,6 @@ paths:
                 $ref: '#/components/schemas/TheoreticalWashAmount'
           description: ''
         '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    put:
-      operationId: commissioning_theoretical_wash_amounts_update
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical wash amount identifiziert.
-        required: true
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TheoreticalWashAmountRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TheoreticalWashAmountRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TheoreticalWashAmountRequest'
-        required: true
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalWashAmount'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    patch:
-      operationId: commissioning_theoretical_wash_amounts_partial_update
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical wash amount identifiziert.
-        required: true
-      tags:
-      - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalWashAmountRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalWashAmountRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedTheoreticalWashAmountRequest'
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TheoreticalWashAmount'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-    delete:
-      operationId: commissioning_theoretical_wash_amounts_destroy
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der theoretical wash amount identifiziert.
-        required: true
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '204':
-          description: No response body
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
           content:
             application/json:
               schema:
@@ -28114,13 +27402,14 @@ paths:
     get:
       operationId: gdpr_my_data_retrieve
       description: |-
-        Return the full Art-15 Subject Access Request bundle for the
+        Return the Art-15 Subject Access Request bundle for the
         requesting user — every row tied to their identity (account,
         member, reseller, subscriptions, coop shares, invoices,
-        email log, login history, …). See
+        email log, …), with IBANs and account holders masked. See
         :class:`apps.gdpr.serializers.SubjectAccessBundleSerializer`
         for the schema; the section list lives on
         :meth:`apps.gdpr.services.GDPRService.get_subject_access_bundle`.
+        :func:`gdpr_my_data_export_view` returns the bank details in full.
       summary: Subject Access Request bundle for the current user (Art. 15)
       tags:
       - gdpr
@@ -28134,6 +27423,37 @@ paths:
                 $ref: '#/components/schemas/SubjectAccessBundle'
           description: ''
         '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/gdpr/my-data/export/:
+    get:
+      operationId: gdpr_my_data_export_retrieve
+      description: |-
+        The bundle of :func:`gdpr_my_data_view` with the IBANs and account
+        holders in full, for the user's own download. Step-up, as everywhere
+        else a full IBAN leaves the server.
+      summary: Subject Access Request bundle for the current user, in full (Art. 15)
+      tags:
+      - gdpr
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectAccessBundle'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -41121,9 +40441,13 @@ components:
           items:
             $ref: '#/components/schemas/MyDataCoopShare'
           readOnly: true
+        admin_confirmed:
+          type: boolean
+          readOnly: true
       required:
       - account_owner_stored
       - address
+      - admin_confirmed
       - birth_date
       - city
       - company_name
@@ -46095,159 +45419,6 @@ components:
           maxLength: 140
         privacy_policy_html:
           type: string
-    PatchedTheoreticalCleanAmountRequest:
-      type: object
-      description: Mixin to automatically add related name fields.
-      properties:
-        year:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        delivery_week:
-          type: integer
-          maximum: 53
-          minimum: 1
-        day_number:
-          allOf:
-          - $ref: '#/components/schemas/DayNumberEnum'
-          nullable: true
-          minimum: 0
-          maximum: 32767
-        amount:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
-          nullable: true
-        unit:
-          $ref: '#/components/schemas/UnitEnum'
-        size:
-          $ref: '#/components/schemas/VegetableSizeEnum'
-        note:
-          type: string
-          nullable: true
-        share_article:
-          type: string
-          minLength: 1
-        storage:
-          type: string
-          minLength: 1
-    PatchedTheoreticalHarvestRequest:
-      type: object
-      description: Mixin to automatically add related name fields.
-      properties:
-        year:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        delivery_week:
-          type: integer
-          maximum: 53
-          minimum: 1
-        day_number:
-          allOf:
-          - $ref: '#/components/schemas/DayNumberEnum'
-          nullable: true
-          minimum: 0
-          maximum: 32767
-        amount:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
-          nullable: true
-        unit:
-          $ref: '#/components/schemas/UnitEnum'
-        size:
-          $ref: '#/components/schemas/VegetableSizeEnum'
-        note:
-          type: string
-          nullable: true
-        share_article:
-          type: string
-          minLength: 1
-        storage:
-          type: string
-          minLength: 1
-    PatchedTheoreticalPurchaseRequest:
-      type: object
-      description: Mixin to automatically add related name fields.
-      properties:
-        year:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        delivery_week:
-          type: integer
-          maximum: 53
-          minimum: 1
-        day_number:
-          allOf:
-          - $ref: '#/components/schemas/DayNumberEnum'
-          nullable: true
-          minimum: 0
-          maximum: 32767
-        amount:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
-          nullable: true
-        unit:
-          $ref: '#/components/schemas/UnitEnum'
-        size:
-          $ref: '#/components/schemas/VegetableSizeEnum'
-        note:
-          type: string
-          nullable: true
-        price_per_unit:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
-          nullable: true
-        share_article:
-          type: string
-          minLength: 1
-        storage:
-          type: string
-          minLength: 1
-        seller:
-          type: string
-          minLength: 1
-          nullable: true
-    PatchedTheoreticalWashAmountRequest:
-      type: object
-      description: Mixin to automatically add related name fields.
-      properties:
-        year:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        delivery_week:
-          type: integer
-          maximum: 53
-          minimum: 1
-        day_number:
-          allOf:
-          - $ref: '#/components/schemas/DayNumberEnum'
-          nullable: true
-          minimum: 0
-          maximum: 32767
-        amount:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
-          nullable: true
-        unit:
-          $ref: '#/components/schemas/UnitEnum'
-        size:
-          $ref: '#/components/schemas/VegetableSizeEnum'
-        note:
-          type: string
-          nullable: true
-        share_article:
-          type: string
-          minLength: 1
-        storage:
-          type: string
-          minLength: 1
     PatchedUpdateSolverSettingsRequest:
       type: object
       properties:
@@ -54401,48 +53572,6 @@ components:
       - storage
       - unit
       - year
-    TheoreticalCleanAmountRequest:
-      type: object
-      description: Mixin to automatically add related name fields.
-      properties:
-        year:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        delivery_week:
-          type: integer
-          maximum: 53
-          minimum: 1
-        day_number:
-          allOf:
-          - $ref: '#/components/schemas/DayNumberEnum'
-          nullable: true
-          minimum: 0
-          maximum: 32767
-        amount:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
-          nullable: true
-        unit:
-          $ref: '#/components/schemas/UnitEnum'
-        size:
-          $ref: '#/components/schemas/VegetableSizeEnum'
-        note:
-          type: string
-          nullable: true
-        share_article:
-          type: string
-          minLength: 1
-        storage:
-          type: string
-          minLength: 1
-      required:
-      - delivery_week
-      - share_article
-      - storage
-      - unit
-      - year
     TheoreticalHarvest:
       type: object
       description: Mixin to automatically add related name fields.
@@ -54517,48 +53646,6 @@ components:
       - share_article
       - share_article_name
       - share_content
-      - storage
-      - unit
-      - year
-    TheoreticalHarvestRequest:
-      type: object
-      description: Mixin to automatically add related name fields.
-      properties:
-        year:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        delivery_week:
-          type: integer
-          maximum: 53
-          minimum: 1
-        day_number:
-          allOf:
-          - $ref: '#/components/schemas/DayNumberEnum'
-          nullable: true
-          minimum: 0
-          maximum: 32767
-        amount:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
-          nullable: true
-        unit:
-          $ref: '#/components/schemas/UnitEnum'
-        size:
-          $ref: '#/components/schemas/VegetableSizeEnum'
-        note:
-          type: string
-          nullable: true
-        share_article:
-          type: string
-          minLength: 1
-        storage:
-          type: string
-          minLength: 1
-      required:
-      - delivery_week
-      - share_article
       - storage
       - unit
       - year
@@ -54638,57 +53725,6 @@ components:
       - storage
       - unit
       - year
-    TheoreticalPurchaseRequest:
-      type: object
-      description: Mixin to automatically add related name fields.
-      properties:
-        year:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        delivery_week:
-          type: integer
-          maximum: 53
-          minimum: 1
-        day_number:
-          allOf:
-          - $ref: '#/components/schemas/DayNumberEnum'
-          nullable: true
-          minimum: 0
-          maximum: 32767
-        amount:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
-          nullable: true
-        unit:
-          $ref: '#/components/schemas/UnitEnum'
-        size:
-          $ref: '#/components/schemas/VegetableSizeEnum'
-        note:
-          type: string
-          nullable: true
-        price_per_unit:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
-          nullable: true
-        share_article:
-          type: string
-          minLength: 1
-        storage:
-          type: string
-          minLength: 1
-        seller:
-          type: string
-          minLength: 1
-          nullable: true
-      required:
-      - delivery_week
-      - share_article
-      - storage
-      - unit
-      - year
     TheoreticalWashAmount:
       type: object
       description: Mixin to automatically add related name fields.
@@ -54754,48 +53790,6 @@ components:
       - share_article
       - share_article_name
       - share_content
-      - storage
-      - unit
-      - year
-    TheoreticalWashAmountRequest:
-      type: object
-      description: Mixin to automatically add related name fields.
-      properties:
-        year:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        delivery_week:
-          type: integer
-          maximum: 53
-          minimum: 1
-        day_number:
-          allOf:
-          - $ref: '#/components/schemas/DayNumberEnum'
-          nullable: true
-          minimum: 0
-          maximum: 32767
-        amount:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
-          nullable: true
-        unit:
-          $ref: '#/components/schemas/UnitEnum'
-        size:
-          $ref: '#/components/schemas/VegetableSizeEnum'
-        note:
-          type: string
-          nullable: true
-        share_article:
-          type: string
-          minLength: 1
-        storage:
-          type: string
-          minLength: 1
-      required:
-      - delivery_week
-      - share_article
       - storage
       - unit
       - year

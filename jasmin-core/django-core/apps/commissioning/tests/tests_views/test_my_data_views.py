@@ -121,6 +121,16 @@ class TestMyMemberDataGet:
         # Each share with the value it was subscribed at.
         assert amounts == [(Decimal("1.00"), 100), (Decimal("2.00"), 120)]
 
+    @pytest.mark.parametrize("confirmed", [True, False])
+    def test_says_whether_the_office_has_confirmed_the_member(
+        self, member_user, tenant, confirmed
+    ):
+        MemberFactory(user=member_user, admin_confirmed=confirmed)
+
+        resp = _client_for(member_user).get(URL_MY_MEMBER)
+
+        assert resp.data["admin_confirmed"] is confirmed
+
 
 @pytest.mark.django_db
 class TestMyMemberDataPatch:

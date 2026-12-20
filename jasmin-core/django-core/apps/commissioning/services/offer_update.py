@@ -15,8 +15,8 @@ from typing import Any
 
 from django.db import models, transaction
 
-from ..errors import OfferAmountChanged
-from ..models import Offer
+from ..errors import OfferAmountChanged, OfferAmountPerPuOrdered
+from ..models import Offer, OrderContent
 
 
 def _differs(offer: Offer, name: str, value: Any) -> bool:
@@ -48,6 +48,11 @@ def update_offer(
     equals ``expected_amount``. Without ``expected_amount`` a change can't be
     told from stock that moved since, so only the stored amount goes through.
     Either refusal raises ``OfferAmountChanged`` and saves nothing.
+
+    ``amount_per_pu`` changes only while no order line points at the offer: a
+    line's stock is booked and given back with the offer's current factor, and
+    the lock keeps a line from being created meanwhile. Otherwise
+    ``OfferAmountPerPuOrdered``, and nothing is saved.
     """
     stored = Offer.objects.select_for_update().get(pk=offer.pk)
     changes = {
@@ -55,6 +60,15 @@ def update_offer(
         for name, value in values.items()
         if name != "amount" and _differs(stored, name, value)
     }
+    if (
+        "amount_per_pu" in changes
+        and OrderContent.objects.filter(offer_id=stored.pk).exists()
+    ):
+        raise OfferAmountPerPuOrdered(
+            "This offer has already been ordered from, so its amount per PU "
+            "can't change any more.",
+            details={"offer_id": str(stored.pk)},
+        )
     if "amount" in values:
         amount = values["amount"]
         read_amount = stored.amount if expected_amount is None else expected_amount
