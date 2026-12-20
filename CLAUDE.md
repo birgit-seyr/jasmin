@@ -1316,7 +1316,7 @@ POSTGRES_PORT=5433 poetry run pytest apps/payments/tests/test_models.py::TestBil
 POSTGRES_PORT=5433 poetry run pytest --maxfail=1 -q        # stop after first failure
 POSTGRES_PORT=5433 poetry run pytest --randomly-seed=1234  # replay one random order
 POSTGRES_PORT=5433 poetry run pytest -p no:randomly        # file order
-POSTGRES_PORT=5433 poetry run pytest --cov=apps --cov-report=html
+POSTGRES_PORT=5433 poetry run pytest --cov --cov-report=html
 make mutation-backend                       # mutmut over the money, ISO-week and tier-price cores (host, ~2 min; quarterly in mutation.yml)
 ```
 
@@ -1498,11 +1498,12 @@ a copy of it (`scripts/migration_trial.sh`, which stops the deploy before
 anything changes when one fails), brings the core stack up, waits for backend
 health, migrates.
 `scripts/update.sh` is the "I pushed — now what?" wrapper around it, and it
-deploys only a commit CI passed: before it fast-forwards it asks the GitHub API
-(no token — the repository is public) for the newest CI run of that commit's
-push to `main`, and anything but `success` — still running, red, cancelled, no
-run, no answer — stops it. `--skip-ci-check` (or `SKIP_CI_CHECK=1`) is the
-emergency override for a GitHub outage.
+deploys only a commit CI and E2E passed: before it fast-forwards it asks the
+GitHub API (no token — the repository is public) for the newest CI run and the
+newest E2E run of that commit's push to `main`, and anything but `success` for
+either — still running, red, cancelled, no run, no answer — stops it.
+`--skip-ci-check` (or `SKIP_CI_CHECK=1`) skips both, the emergency override for
+a GitHub outage.
 `scripts/rollback.sh` switches back to a kept release whose migrations are a
 prefix of those the database has applied. Both end by probing
 `https://<domain>/health/ready/`, which answers 200 only while the backend

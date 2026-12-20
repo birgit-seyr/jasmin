@@ -136,9 +136,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ghostscript libpango-1.0-0 libpangoft2-1.0-0
 
       - name: Tests with coverage
-        # [tool.coverage] in pyproject.toml sets what counts. The terminal
-        # report lists the files below 100 % with their missed lines.
-        run: poetry run pytest -q --cov=apps --cov-report=term-missing:skip-covered --cov-report=html
+        # [tool.coverage] in pyproject.toml sets what counts; a bare --cov
+        # takes its source list. The terminal report lists the files below
+        # 100 % with their missed lines.
+        run: poetry run pytest -q --cov --cov-report=term-missing:skip-covered --cov-report=html
 
       - name: Summarise
         if: ${{ !cancelled() && hashFiles('jasmin-core/django-core/.coverage') != '' }}

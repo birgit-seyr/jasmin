@@ -1,8 +1,8 @@
-"""``scripts/update.sh`` deploys only a commit CI passed.
+"""``scripts/update.sh`` deploys only a commit CI and E2E passed.
 
 Before it fast-forwards, update.sh asks GitHub's REST API about the commit it
-is about to deploy, and the newest CI run a push of that commit started
-decides. Only "success" goes on; a run still queued or running, a failed or
+is about to deploy, CI first and then E2E, and for each the newest run a push
+of that commit started decides. Only "success" goes on; a run still queued or running, a failed or
 cancelled run, no run at all, or no usable answer — GitHub unreachable, an
 error status, a body that isn't a list of runs — stops it before the checkout
 moves. ``--skip-ci-check`` or ``SKIP_CI_CHECK=1`` deploys anyway, with a
@@ -36,6 +36,10 @@ GITHUB_URL = "https://github.com/birgit-seyr/jasmin.git"
 RUNS_URL = (
     "https://api.github.com/repos/birgit-seyr/jasmin/actions/workflows/ci.yml/runs"
 )
+E2E_RUNS_URL = (
+    "https://api.github.com/repos/birgit-seyr/jasmin/actions/workflows/e2e.yml/runs"
+)
+QUERY = f"?head_sha={SHA}&event=push&per_page=100"
 
 # Leaves the user's own git configuration out and names a committer.
 GIT_ENV = {
@@ -65,9 +69,10 @@ echo "CI gate passed"
 """
 
 # Answers like `curl -sS -w '\\n%{http_code}'`: the body, a newline and the
-# HTTP status from $CURL_STUB, or, given an exit status, what curl prints when
-# nothing answers. Every call appends its URL, the last argument, to urls, and
-# runs on_call first when there is one.
+# HTTP status from $CURL_STUB (the e2e_ pair for the E2E workflow, when there
+# is one), or, given an exit status, what curl prints when nothing answers.
+# Every call appends its URL, the last argument, to urls, and runs on_call
+# first when there is one.
 _CURL = """#!/bin/sh
 for arg; do url="$arg"; done
 printf '%s\\n' "$url" >> "$CURL_STUB/urls"
@@ -79,8 +84,12 @@ if [ -f "$CURL_STUB/exit" ]; then
     printf '\\n000'
     exit "$(cat "$CURL_STUB/exit")"
 fi
-cat "$CURL_STUB/body"
-printf '\\n%s' "$(cat "$CURL_STUB/code")"
+answer=""
+case "$url" in
+    */e2e.yml/*) [ -f "$CURL_STUB/e2e_body" ] && answer="e2e_" ;;
+esac
+cat "$CURL_STUB/${answer}body"
+printf '\\n%s' "$(cat "$CURL_STUB/${answer}code")"
 """
 
 # Sits where deploy.sh is in the checkout and says which commit it ran at.
@@ -128,8 +137,13 @@ class CurlStub:
         return self.dir / "bin"
 
     def answer(self, body: str, code: int = 200) -> None:
+        """The answer for every workflow, unless ``answer_e2e`` gives E2E its own."""
         (self.dir / "body").write_text(body, encoding="utf-8")
         (self.dir / "code").write_text(str(code))
+
+    def answer_e2e(self, body: str, code: int = 200) -> None:
+        (self.dir / "e2e_body").write_text(body, encoding="utf-8")
+        (self.dir / "e2e_code").write_text(str(code))
 
     def fail(self, exit_status: int) -> None:
         (self.dir / "exit").write_text(str(exit_status))
@@ -354,13 +368,60 @@ class TestNoVerdict:
         assert_refused(run_gate(), "isn't a list of CI runs", "--skip-ci-check")
 
 
+class TestE2E:
+    def test_a_green_e2e_run_lets_the_deploy_go_on(self, run_gate, curl):
+        curl.answer(pretty(listing(ci_run())))
+
+        result = run_gate()
+
+        assert_passed(result)
+        assert f"E2E passed for {SHA[:7]}" in result.stdout
+
+    @pytest.mark.parametrize(
+        ("run", "why"),
+        [
+            pytest.param(
+                {"conclusion": "failure"}, "E2E run ended in 'failure'", id="failed"
+            ),
+            pytest.param(
+                {"status": "in_progress", "conclusion": None},
+                "E2E run is still in_progress",
+                id="running",
+            ),
+            pytest.param(
+                {"conclusion": "cancelled"}, "E2E run was cancelled", id="cancelled"
+            ),
+        ],
+    )
+    def test_a_green_ci_run_is_not_enough(self, run_gate, curl, run, why):
+        curl.answer(pretty(listing(ci_run())))
+        curl.answer_e2e(pretty(listing(ci_run(run_id=51, **run))))
+
+        result = run_gate()
+
+        assert_refused(result, why, "actions/runs/51")
+        assert f"CI passed for {SHA[:7]}" in result.stdout
+
+    def test_no_e2e_run_stops_it(self, run_gate, curl):
+        curl.answer(pretty(listing(ci_run())))
+        curl.answer_e2e(pretty(listing()))
+
+        assert_refused(run_gate(), "no E2E run", "--skip-ci-check")
+
+    def test_a_red_ci_run_stops_it_before_asking_about_e2e(self, run_gate, curl):
+        curl.answer(pretty(listing(ci_run(conclusion="failure"))))
+
+        assert_refused(run_gate(), "CI run ended in 'failure'")
+        assert curl.urls == [f"{RUNS_URL}{QUERY}"]
+
+
 class TestRequest:
     def test_it_asks_about_the_push_runs_of_exactly_this_commit(self, run_gate, curl):
         curl.answer(pretty(listing(ci_run())))
 
         run_gate()
 
-        assert curl.urls == [f"{RUNS_URL}?head_sha={SHA}&event=push&per_page=100"]
+        assert curl.urls == [f"{RUNS_URL}{QUERY}", f"{E2E_RUNS_URL}{QUERY}"]
 
     @pytest.mark.parametrize(
         "origin_url",
@@ -381,7 +442,7 @@ class TestRequest:
         result = run_gate(origin_url=origin_url)
 
         assert_passed(result)
-        assert [url.split("?")[0] for url in curl.urls] == [RUNS_URL]
+        assert [url.split("?")[0] for url in curl.urls] == [RUNS_URL, E2E_RUNS_URL]
         assert "s3cr3t" not in result.stdout + result.stderr
 
     @pytest.mark.parametrize(
@@ -491,9 +552,8 @@ class TestUpdateScript:
         result = run_update(server, curl)
 
         assert result.returncode == 0, result.stdout + result.stderr
-        assert curl.urls == [
-            f"{RUNS_URL}?head_sha={server.pushed}&event=push&per_page=100"
-        ]
+        query = f"?head_sha={server.pushed}&event=push&per_page=100"
+        assert curl.urls == [f"{RUNS_URL}{query}", f"{E2E_RUNS_URL}{query}"]
         assert git(server.root, "rev-parse", "HEAD") == server.pushed
         assert f"deploy.sh ran at {server.pushed}" in result.stdout
 

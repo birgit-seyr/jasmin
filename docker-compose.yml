@@ -112,6 +112,13 @@ x-logging: &default-logging
   options:
     tag: "{{.Name}}"
 
+# No process in a container gains privileges through a setuid binary (su,
+# sudo, or one an attacker planted); no service needs one, as the images drop
+# to their users with gosu, su-exec or setpriv, which don't rely on the setuid
+# bit. Referenced (``security_opt: *no-new-privileges``) by every service below.
+x-security-opt: &no-new-privileges
+  - no-new-privileges:true
+
 # -----------------------------------------------------------------------------
 # Per-service resource caps (mem_limit / pids_limit, plus cpus on the
 # non-critical observability stack). Without these every container can consume
@@ -149,6 +156,7 @@ services:
       - pg_stat_statements.track_utility=off
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
     mem_limit: 2g
     mem_reservation: 512m
     pids_limit: 256
@@ -178,6 +186,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
     mem_limit: 512m
     pids_limit: 128
     # Auth even though redis is internal-network-only: one breached
@@ -230,6 +239,9 @@ services:
     image: jasmin/backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
+    # The app runs as its own unprivileged user and needs no capability.
+    cap_drop: [ALL]
     mem_limit: 1500m
     pids_limit: 512
     environment: *backend-env
@@ -273,6 +285,8 @@ services:
     image: jasmin/backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
+    cap_drop: [ALL]
     # Redis-Huey does NOT re-enqueue a SIGKILLed in-flight task, so give a long
     # task time to finish on shutdown rather than losing it after the default
     # 10s grace.
@@ -343,6 +357,7 @@ services:
     image: jasmin/backup:${IMAGE_TAG:-latest}
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
     mem_limit: 512m
     pids_limit: 128
     environment:
@@ -412,6 +427,7 @@ services:
     image: jasmin/frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
     mem_limit: 128m
     pids_limit: 64
     networks: [jasmin-net]
@@ -424,6 +440,7 @@ services:
     image: nginx:1.31-alpine
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
     mem_limit: 192m
     pids_limit: 128
     ports:
@@ -514,6 +531,7 @@ services:
     image: louislam/uptime-kuma:1
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
     # Non-critical observability — capped (incl. CPU) so it can never starve
     # postgres/backend.
     mem_limit: 256m
@@ -575,6 +593,7 @@ services:
     image: glitchtip/glitchtip:7.0.1
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
     # Non-critical observability — capped (incl. CPU) so an event spike can
     # never starve the prod postgres/redis it shares.
     mem_limit: 768m
@@ -610,6 +629,7 @@ services:
     image: glitchtip/glitchtip:7.0.1
     restart: "no"
     logging: *default-logging
+    security_opt: *no-new-privileges
     mem_limit: 768m
     pids_limit: 256
     cpus: 1.0
@@ -631,6 +651,7 @@ services:
     image: certbot/dns-linode:v5.12.0
     restart: unless-stopped
     logging: *default-logging
+    security_opt: *no-new-privileges
     mem_limit: 128m
     pids_limit: 64
     volumes:

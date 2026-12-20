@@ -28,7 +28,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libpq5 \
         postgresql-client \
         gettext \
-        curl \
         libpango-1.0-0 \
         libpangoft2-1.0-0 \
         libharfbuzz0b \
@@ -136,17 +135,24 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
 COPY --from=builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:${PATH}"
 
-COPY --chown=django:django . .
+# The source stays root's, so code running as django can't rewrite the app it
+# runs; django owns only what the app writes: static files, media and logs.
+COPY . .
 RUN chmod +x /app/docker_entrypoint.sh \
     && mkdir -p /app/staticfiles /app/media /app/logs \
     && chown -R django:django /app/staticfiles /app/media /app/logs
+
+# django's home, /app, is root's too: per-user caches (fontconfig's, which
+# WeasyPrint fills) go to /tmp instead.
+ENV XDG_CACHE_HOME=/tmp/.cache
 
 USER django
 
 EXPOSE 8000
 
+# Python, as the image carries no curl; compose's healthcheck says the same.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD curl -fsS http://localhost:8000/health/ || exit 1
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=5)"]
 
 # The release deploy.sh builds (<UTC time>-<git hash>), which every error report
 # carries. Baked into the image, so the image a rollback switches back to

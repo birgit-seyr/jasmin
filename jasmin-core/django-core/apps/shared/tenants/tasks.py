@@ -1,6 +1,6 @@
 """Huey periodic tasks for the tenants app: ``weekly_tenant_health_report``,
-``prune_old_backups``, ``alert_on_stale_backups``, ``alert_on_low_disk_space``
-and ``prune_old_action_rate_log``.
+``prune_old_backups``, ``alert_on_stale_backups``, ``alert_on_low_disk_space``,
+``alert_on_stale_release`` and ``prune_old_action_rate_log``.
 
 Bootstrap reminder: nothing in this file runs until a Huey worker process
 starts.
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import os
 import re
 import shutil
 from collections.abc import Iterable
@@ -25,6 +26,7 @@ from django_tenants.utils import schema_context
 from huey import crontab
 from huey.contrib.djhuey import db_periodic_task
 
+from apps.shared.ops_alerts import alert_operator
 from apps.shared.tenants.sweep import for_each_tenant
 
 log = logging.getLogger("tasks")
@@ -702,6 +704,63 @@ def alert_on_low_disk_space() -> dict[str, int]:
         "critical": sum(1 for reading in low if reading.level == "critical"),
         "alerts": int(sent),
     }
+
+
+# Past this age the running images are likely missing security fixes their
+# base images have published since: every deploy rebuilds them with --pull and
+# the distributions' package upgrades, and pulls the registry images afresh.
+STALE_RELEASE_AFTER = datetime.timedelta(days=14)
+
+
+def release_built_at(release: str) -> datetime.datetime | None:
+    """When ``release`` was built, read from the ``<YYYYMMDD-HHMMSS UTC>-<hash>``
+    name ``scripts/deploy.sh`` gives it; ``None`` for any other name (unset in
+    dev, or a build from elsewhere)."""
+    match = re.fullmatch(r"(\d{8}-\d{6})-\S+", release.strip())
+    if match is None:
+        return None
+    try:
+        return datetime.datetime.strptime(match.group(1), "%Y%m%d-%H%M%S").replace(
+            tzinfo=datetime.UTC
+        )
+    except ValueError:
+        return None
+
+
+@db_periodic_task(crontab(hour="6", minute="30"), retries=1, retry_delay=600)
+def alert_on_stale_release() -> dict[str, int]:
+    """Mail the admins, at most once a week, while the running release is
+    older than ``STALE_RELEASE_AFTER``. CI scans fresh builds only, so nothing
+    else notices the images falling behind on fixes between deploys.
+
+    Returns ``{"age_days": N, "alerts": N}`` (``age_days`` -1 without a
+    deploy.sh release name) for the dev/QA runner.
+    """
+    release = os.environ.get("JASMIN_RELEASE", "")
+    built = release_built_at(release)
+    if built is None:
+        return {"age_days": -1, "alerts": 0}
+    age = timezone.now() - built
+    if age <= STALE_RELEASE_AFTER:
+        return {"age_days": age.days, "alerts": 0}
+    log.warning("release.stale release=%s age_days=%s", release, age.days)
+    alert_operator(
+        f"release {age.days} days old, deploy to pick up security fixes",
+        f"The running release {release} was built {age.days} days ago.\n\n"
+        "Every deploy rebuilds the images on the newest base images with the "
+        "distributions' package upgrades, and pulls nginx, Postgres, Redis, "
+        "certbot, Uptime Kuma and GlitchTip afresh. Between deploys the running "
+        "containers keep the fixes they were built with, and CI's image scan "
+        "only sees new builds.\n\n"
+        "Deploy the current main on the host:\n"
+        "  ./scripts/update.sh\n"
+        "(or ./scripts/deploy.sh when there is nothing new to pull).\n\n"
+        "This mail repeats once a week while the release stays older than "
+        f"{STALE_RELEASE_AFTER.days} days.",
+        throttle_key="stale-release",
+        throttle_seconds=int(datetime.timedelta(days=7).total_seconds()),
+    )
+    return {"age_days": age.days, "alerts": 1}
 
 
 @db_periodic_task(crontab(hour="4", minute="30"), retries=2, retry_delay=600)

@@ -23,9 +23,13 @@ permissions:
   contents: read
 
 jobs:
+  # Every job's timeout is about twice its usual run: a hung step then fails
+  # within the hour, instead of holding update.sh's CI check for GitHub's
+  # default six hours.
   frontend:
     name: Frontend (type-check, lint, test, build)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: jasmin-core/react-core
@@ -101,6 +105,7 @@ jobs:
   backend:
     name: Backend (pytest, ruff, mypy)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: jasmin-core/django-core
@@ -324,6 +329,7 @@ jobs:
   gateway:
     name: Gateway (super-admin allowlist + nginx config)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # The super-admin platform host is protected first by an nginx IP
     # allowlist (super-admins skip 2FA on the strength of it — see
     # config/settings.py). Django repeats the check only when
@@ -366,6 +372,7 @@ jobs:
   docker-smoke:
     name: Docker smoke (backend image builds + boots + serves)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # The ``backend`` job installs deps directly on the runner via Poetry — it
     # never exercises the Docker IMAGE, the entrypoint, or a from-scratch boot.
     # This job builds the real dev backend image and boots the stack (postgres +
@@ -565,6 +572,7 @@ jobs:
   secret-scan:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Backstop for the gitleaks pre-commit hook (.pre-commit-config.yaml): that
     # hook only protects developers who ran `pre-commit install` and can be
     # bypassed with `--no-verify`, so the secret scan is enforced here for
