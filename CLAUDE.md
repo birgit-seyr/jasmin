@@ -1542,7 +1542,9 @@ them.
 
 **Stack components** (`docker-compose.yml`):
 
-- `postgres`: PostgreSQL 15, persistent volume
+- `postgres`: PostgreSQL 18, persistent volume. A new major can't open the
+  old data directory: `scripts/upgrade_postgres.sh` copies the data onto the
+  new major's volume, and `deploy.sh` refuses to deploy one before it has
 - `redis`: Redis 7 for cache and Huey broker
 - `backend`: Django + Gunicorn
 - `huey`: Background task worker (async jobs, notifications)

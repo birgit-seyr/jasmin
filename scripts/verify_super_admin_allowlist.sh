@@ -32,7 +32,7 @@ set -eu
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 template="$repo_root/nginx/nginx.conf.template"
-allowlist="$repo_root/nginx/super_admin_allowed_ips.conf"
+allowlist="$repo_root/nginx/super_admin_allowlist/super_admin_allowed_ips.conf"
 
 fail() {
     echo "FAIL: $1" >&2
@@ -52,12 +52,12 @@ allow_directives=$(grep -vE '^[[:space:]]*(#|$)' "$allowlist" || true)
 last_directive=$(printf '%s\n' "$allow_directives" | tail -n 1)
 printf '%s\n' "$last_directive" \
     | grep -qE '^[[:space:]]*deny[[:space:]]+all;[[:space:]]*$' \
-    || fail "nginx/super_admin_allowed_ips.conf must end in 'deny all;' (last directive: '${last_directive}')"
+    || fail "nginx/super_admin_allowlist/super_admin_allowed_ips.conf must end in 'deny all;' (last directive: '${last_directive}')"
 
 # --- 1b) no blanket allow (first-match-wins would open the host) -----------
 if printf '%s\n' "$allow_directives" \
     | grep -qE '^[[:space:]]*allow[[:space:]]+(all|0\.0\.0\.0/0|::/0);'; then
-    fail "nginx/super_admin_allowed_ips.conf has a blanket 'allow' (all / 0.0.0.0/0 / ::/0) — that opens the super-admin host to everyone"
+    fail "nginx/super_admin_allowlist/super_admin_allowed_ips.conf has a blanket 'allow' (all / 0.0.0.0/0 / ::/0) — that opens the super-admin host to everyone"
 fi
 
 # --- render the template the way docker-compose's gateway command does ------
@@ -85,7 +85,7 @@ printf '%s\n' "$rendered" | awk -v host="$super_admin_host" '
         }
         if (in_server) {
             if (line ~ /server_name/) cur_name = cur_name " " line
-            if (line ~ /include[[:space:]]+\/etc\/nginx\/super_admin_allowed_ips\.conf;/) cur_include = 1
+            if (line ~ /include[[:space:]]+\/etc\/nginx\/super_admin_allowlist\/super_admin_allowed_ips\.conf;/) cur_include = 1
         }
         o = gsub(/\{/, "{"); c = gsub(/\}/, "}"); depth += o - c
         if (in_server && depth <= server_base) {

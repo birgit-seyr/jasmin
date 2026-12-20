@@ -419,13 +419,10 @@ http {
     # this block handles ALL traffic to ${SUPER_ADMIN_SUBDOMAIN}.${FRONTEND_DOMAIN}
     # while tenant subdomains continue to be served by the wildcard block.
     #
-    # Edit nginx/super_admin_allowed_ips.conf to add/remove allowed IPs,
-    # then: docker compose exec gateway nginx -s reload
-    # CAVEAT: that file is bind-mounted as a SINGLE FILE, so an inode-
-    # replacing edit (vim / sed -i / cp) leaves this container serving the
-    # stale allowlist even after `nginx -s reload`. Run
-    # `docker compose restart gateway` after such an edit (the durable fix
-    # is a directory bind-mount).
+    # Edit nginx/super_admin_allowlist/super_admin_allowed_ips.conf to
+    # add/remove allowed IPs, then: docker compose exec gateway nginx -s reload
+    # The gateway mounts that file's directory, not the file, so the reload
+    # sees an edit however the editor writes it.
     server {
         listen      443 ssl;
         listen      [::]:443 ssl;
@@ -433,7 +430,13 @@ http {
         server_name ${SUPER_ADMIN_SUBDOMAIN}.${FRONTEND_DOMAIN};
 
         # IP allowlist - checked before any routing. Returns 403 for non-allowed.
-        include /etc/nginx/super_admin_allowed_ips.conf;
+        # The include names one file, not a glob: a glob that matches nothing
+        # loads silently, while a missing file stops nginx from starting.
+        include /etc/nginx/super_admin_allowlist/super_admin_allowed_ips.conf;
+        # The allowlist ends in its own `deny all;`; this one keeps the host
+        # closed if an edit ever drops that line (first match wins, so the
+        # allowlist's `allow` lines above still apply).
+        deny all;
 
         ssl_certificate     /etc/letsencrypt/live/${FRONTEND_DOMAIN}/fullchain.pem;
         ssl_certificate_key /etc/letsencrypt/live/${FRONTEND_DOMAIN}/privkey.pem;

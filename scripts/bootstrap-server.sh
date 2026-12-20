@@ -11,8 +11,8 @@
 #      container logs (1 year, 4 GB), and optional Ubuntu Pro
 #      Livepatch (live kernel CVE patches, no reboot) when --pro-token is given
 #   5. fail2ban (ban brute-force SSH)
-#   6. ufw (allow SSH/80/443, deny the rest) — belt-and-braces behind the
-#      Linode Cloud Firewall
+#   6. ufw (allow SSH/80/443, deny the rest) — host ports only; it does not
+#      filter ports Docker publishes, so the Linode Cloud Firewall is the perimeter
 #   7. SSH hardening (key-only, no root login) — SKIPPED if the new user has no
 #      authorized_keys yet, so it can never lock you out
 #
@@ -136,6 +136,12 @@ else
 fi
 
 # ── 6. ufw firewall (allow SSH/80/443, deny rest) ────────────────────────────
+# ufw guards only what listens on the host itself, such as sshd. Docker writes
+# its own iptables rules for a container's published ports, and they are
+# matched before ufw's, so a port in a compose `ports:` list is reachable from
+# the internet whatever ufw says. The Linode Cloud Firewall in front of the box
+# is what drops everything but 80/443 (and limits SSH to a known source); a
+# container port meant only for this machine binds to 127.0.0.1.
 log "configuring ufw"
 apt-get install -y -qq ufw
 ufw allow OpenSSH        >/dev/null

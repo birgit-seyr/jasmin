@@ -566,7 +566,7 @@ TENANT_APPS = [
     # Super-admin users (public schema) are NOT covered by TOTP — instead the
     # super-admin host is locked down by an IP allowlist enforced AT THE NGINX
     # GATEWAY (a dedicated server block in nginx/nginx.conf.template that
-    # includes nginx/super_admin_allowed_ips.conf, terminating in ``deny all;``).
+    # includes nginx/super_admin_allowlist/, terminating in ``deny all;``).
     # The ``gateway`` CI job (scripts/verify_super_admin_allowlist.sh)
     # asserts the block + allowlist stay wired so this exemption can't
     # silently become single-factor-password-only. As app-layer
@@ -782,7 +782,7 @@ AXES_CLIENT_IP_CALLABLE = "apps.shared.request_utils.client_ip"
 #   SUPER_ADMIN_ALLOWED_IPS="203.0.113.42,198.51.100.0/29,2001:db8::/64"
 # UNSET / empty -> middleware is a no-op (dev, and deployments relying solely on
 # the nginx allowlist, keep working). Keep this in sync with
-# nginx/super_admin_allowed_ips.conf when set.
+# nginx/super_admin_allowlist/super_admin_allowed_ips.conf when set.
 SUPER_ADMIN_ALLOWED_IPS = [
     entry.strip()
     for entry in os.environ.get("SUPER_ADMIN_ALLOWED_IPS", "").split(",")
@@ -939,7 +939,7 @@ TWO_FACTOR_ENROLMENT_LIFETIME = timedelta(minutes=15)
 # which leaves the whole enrolment-mandate login branch unreachable.
 # Super-admin (public schema) is not eligible for this gate — its host is
 # instead IP-restricted at the nginx gateway (see the django_otp note in
-# TENANT_APPS and nginx/super_admin_allowed_ips.conf). That allowlist is
+# TENANT_APPS and nginx/super_admin_allowlist/). That allowlist is
 # the ONLY thing standing in for 2FA on super-admin, so it is not optional
 # infra — the ``gateway`` CI job verifies it.
 TWO_FACTOR_REQUIRED_ROLES: list[str] = [
@@ -1229,6 +1229,10 @@ HUEY = {
         "periodic": True,
         "check_worker_health": True,
         "health_check_interval": 1,
+        # Docker stops with SIGTERM; let running tasks finish (an interrupted
+        # one is lost) within the huey service's stop_grace_period of 120s.
+        "graceful_signal": "TERM",
+        "shutdown_timeout": 110,
     },
 }
 

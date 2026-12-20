@@ -245,7 +245,7 @@ docker run -d --rm \
     -e POSTGRES_DB="$SANDBOX_DB" \
     -e POSTGRES_USER="$SANDBOX_USER" \
     -e POSTGRES_PASSWORD="$SANDBOX_PASSWORD" \
-    postgres:15-alpine > /dev/null
+    postgres:18-alpine > /dev/null
 
 # Wait for accept-connections. ``pg_isready`` returns 0 once it's ready.
 # Over TCP: on its first start the image runs a temporary server on the

@@ -26,7 +26,8 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
   -out /etc/letsencrypt/live/$FRONTEND_DOMAIN/fullchain.pem \
   -subj "/CN=$FRONTEND_DOMAIN" >/dev/null 2>&1
 # The files the gateway mounts next to the template.
-cp /work/super_admin_allowed_ips.conf /etc/nginx/super_admin_allowed_ips.conf
+mkdir -p /etc/nginx/super_admin_allowlist
+cp /work/super_admin_allowlist/super_admin_allowed_ips.conf /etc/nginx/super_admin_allowlist/super_admin_allowed_ips.conf
 cp /work/security_headers.conf /etc/nginx/security_headers.conf
 cp /work/security_headers_admin.conf /etc/nginx/security_headers_admin.conf
 cp /work/nginx.conf.template /etc/nginx/templates/nginx.conf.template

@@ -142,6 +142,12 @@ ADMIN_HOST="$(envval SUPER_ADMIN_SUBDOMAIN)"; ADMIN_HOST="${ADMIN_HOST:-admin}"
 
 log "domain=$DOMAIN project=$PROJECT"
 
+# 1d. A new Postgres major can't open the old data directory. Started on its
+# own new volume, it would serve an empty database the backend then migrates
+# into, so the deploy stops until scripts/upgrade_postgres.sh has copied the
+# data over.
+./scripts/upgrade_postgres.sh --check || die "not deploying."
+
 # Container logs go to the systemd journal (docker-compose.yml); without the
 # retention drop-in from bootstrap-server.sh journald keeps its own defaults.
 [ -f /etc/systemd/journald.conf.d/90-jasmin.conf ] || \
@@ -178,7 +184,7 @@ export VITE_BUILD_ID
 RELEASE="$(date -u +%Y%m%d-%H%M%S)-${VITE_BUILD_ID}"
 export JASMIN_RELEASE="$RELEASE"
 # --pull and the pull below fetch the newest build of each tag (python:3.14-slim,
-# postgres:15-alpine, …), so OS and library fixes ship with every deploy instead
+# postgres:18-alpine, …), so OS and library fixes ship with every deploy instead
 # of waiting for someone to pull by hand. A registry hiccup — a Docker Hub rate
 # limit, an outage — must not block a hotfix, so both fall back to the images
 # already on the host and say so.
@@ -223,6 +229,13 @@ log "release ${RELEASE} tagged (the last ${KEEP_RELEASES} are kept)"
 PG_CID="$(docker compose ps -q postgres 2>/dev/null || true)"
 if [ -n "$PG_CID" ] && \
    [ "$(docker inspect -f '{{.State.Running}}' "$PG_CID" 2>/dev/null)" = "true" ]; then
+    # backups/restore.sh holds this lock while it runs, inside the backup
+    # container this deploy would recreate, with backend and huey stopped on
+    # purpose. Busybox's flock can't tell a held lock from one it couldn't
+    # check, so both stop the deploy.
+    docker compose run --rm --no-deps -T --entrypoint flock backup \
+        -n /backups/.restore.lock true >/dev/null 2>&1 \
+        || die "a database restore is running (or its lock /backups/.restore.lock couldn't be checked) — not deploying. Let backups/restore.sh finish first."
     log "snapshotting the database before migrations run"
     docker compose run --rm --no-deps -T backup predeploy \
         || die "pre-deploy snapshot FAILED — not deploying. The backup output above says why."
@@ -385,8 +398,8 @@ fi
 echo ""
 echo "✅ Deploy run complete."
 echo "   Next (see the runbook, Phase 2.5+):"
-echo "   1. Add your IP to nginx/super_admin_allowed_ips.conf, then:"
-echo "        docker compose restart gateway"
+echo "   1. Add your IP to nginx/super_admin_allowlist/super_admin_allowed_ips.conf, then:"
+echo "        docker compose exec gateway nginx -s reload"
 echo "   2. Log in at https://${ADMIN_HOST}.${DOMAIN} and create your tenants."
 echo "      While BUNNY_ORIGIN_SECRET is set, add each new tenant host to the Bunny"
 echo "      pull zone first: the gateway gives a host that bypasses Bunny no answer."

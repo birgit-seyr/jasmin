@@ -134,7 +134,10 @@ x-security-opt: &no-new-privileges
 # -----------------------------------------------------------------------------
 services:
   postgres:
-    image: postgres:15-alpine
+    # A major upgrade can't reuse the old data directory: scripts/upgrade_postgres.sh
+    # copies it onto a new volume, and deploy.sh refuses to start a new major
+    # before it has.
+    image: postgres:18-alpine
     # A session idle inside an open transaction is ended after 10 minutes: an
     # operator's psql left in one would otherwise hold its row locks, and every
     # billing run, export or delete waiting on them, until someone ends it.
@@ -172,7 +175,9 @@ services:
       APP_DB_USER: ${APP_DB_USER:-}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Postgres 18's image keeps its data in a directory per major below
+      # /var/lib/postgresql (18/docker), so the volume goes there.
+      - postgres_data_18:/var/lib/postgresql
       - ./postgres/app_db_role.sh:/docker-entrypoint-initdb.d/app_db_role.sh:ro
       - ./postgres/pg_stat_statements.sh:/docker-entrypoint-initdb.d/pg_stat_statements.sh:ro
     healthcheck:
@@ -287,9 +292,10 @@ services:
     logging: *default-logging
     security_opt: *no-new-privileges
     cap_drop: [ALL]
-    # Redis-Huey does NOT re-enqueue a SIGKILLed in-flight task, so give a long
-    # task time to finish on shutdown rather than losing it after the default
-    # 10s grace.
+    # Redis-Huey does NOT re-enqueue a killed in-flight task. On SIGTERM the
+    # consumer lets running tasks finish for up to 110s (``graceful_signal``
+    # and ``shutdown_timeout`` in HUEY["consumer"], settings.py); keep this
+    # grace above that, or Docker's SIGKILL cuts the wait short.
     stop_grace_period: 120s
     mem_limit: 1g
     pids_limit: 512
@@ -443,6 +449,10 @@ services:
     security_opt: *no-new-privileges
     mem_limit: 192m
     pids_limit: 128
+    # The only ports published to the internet. Docker's rules for published
+    # ports bypass the host's ufw, so the Linode Cloud Firewall decides what
+    # gets through; any other service that needs a host port binds it to
+    # 127.0.0.1, as uptime-kuma and glitchtip-web do.
     ports:
       - "80:80"
       - "443:443"
@@ -462,7 +472,10 @@ services:
       - ./nginx/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
       - ./nginx/render_config.sh:/etc/nginx/render_config.sh:ro
       - ./nginx/bunny_edges:/etc/nginx/bunny_edges:ro
-      - ./nginx/super_admin_allowed_ips.conf:/etc/nginx/super_admin_allowed_ips.conf:ro
+      # The directory, not the file: a file bind-mount pins the inode, so an
+      # edit that replaces the file (vim, sed -i, cp) would stay invisible to
+      # `nginx -s reload` until the container restarts.
+      - ./nginx/super_admin_allowlist:/etc/nginx/super_admin_allowlist:ro
       - ./nginx/security_headers.conf:/etc/nginx/security_headers.conf:ro
       - ./nginx/security_headers_admin.conf:/etc/nginx/security_headers_admin.conf:ro
       - static_volume:/app/staticfiles:ro
@@ -673,7 +686,7 @@ services:
       done"
 
 volumes:
-  postgres_data:
+  postgres_data_18:
   redis_data:
   static_volume:
   media_volume:

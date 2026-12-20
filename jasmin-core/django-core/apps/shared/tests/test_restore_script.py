@@ -285,12 +285,12 @@ class Restore:
     def hold_the_lock(self) -> None:
         (self.stub / "locked").touch()
 
-    def leave_no_room(self) -> None:
+    def leave_no_room(self, free_kb: int = 100) -> None:
         df = self.dir / "bin" / "df"
         df.write_text(
             "#!/bin/sh\n"
             "echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'\n"
-            "echo '/dev/sda1 100000 99900 100 100% /'\n"
+            f"echo '/dev/sda1 100000 99900 {free_kb} 100% /'\n"
         )
         df.chmod(0o755)
 
@@ -562,6 +562,20 @@ class TestTheLiveDatabaseStaysAsItWas:
         assert "100 KiB free" in result.stderr
         assert not any("CREATE DATABASE" in call.sql for call in restore.calls())
         assert restore.databases() == {"postgres", "glitchtip", LIVE}
+
+    def test_the_unpacked_dump_counts_twice_before_it_is_unpacked(self, restore):
+        # 2 MiB of SQL that compresses to a few KiB: the live database's
+        # 1024 KiB and the dump twice need 5120 KiB, more than the 4000 free.
+        restore.dump.write_bytes(
+            gzip.compress(b"-- padding\n" * (2 * 1024 * 1024 // 11) + DUMP_END)
+        )
+        restore.leave_no_room(free_kb=4000)
+
+        result = restore.run(CONFIRM_SWAP="1")
+
+        assert result.returncode == 1
+        assert "the dump 2048 KiB unpacked" in result.stderr
+        assert not any("CREATE DATABASE" in call.sql for call in restore.calls())
 
     def test_allow_low_disk_restores_on_a_full_disk(self, restore):
         restore.leave_no_room()

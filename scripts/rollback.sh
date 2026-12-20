@@ -96,6 +96,20 @@ for image in $IMAGES; do
         die "${image%:*}:${RELEASE} isn't on this host. ./scripts/rollback.sh lists the releases kept."
 done
 
+# backups/restore.sh holds this lock while it runs, inside the backup container
+# the switch recreates, with backend and huey stopped on purpose. A rollback
+# that undoes a deploy comes before the restore (step 0 in its header).
+# Busybox's flock can't tell a held lock from one it couldn't check, so both
+# stop the rollback.
+docker compose run --rm --no-deps -T --entrypoint flock backup \
+    -n /backups/.restore.lock true >/dev/null 2>&1 \
+    || die "a database restore is running (or its lock /backups/.restore.lock couldn't be checked). Let backups/restore.sh finish first."
+
+# Bringing the services up starts their postgres from this checkout's compose
+# file. While its new Postgres major still waits for the data to be copied,
+# that would be an empty database the old release migrates into and serves.
+./scripts/upgrade_postgres.sh --check || die "not rolling back."
+
 # ── migrations ───────────────────────────────────────────────────────────────
 # The release's own code compares its migrations with what every schema has
 # applied. It reads only, and runs in a one-off container of the backend

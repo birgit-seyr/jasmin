@@ -116,7 +116,7 @@ jobs:
     # character code (``Z`` before ``a``), the Debian image's linguistically.
     services:
       postgres:
-        image: postgres:15-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: jasmin
           POSTGRES_USER: jasmin

@@ -10,8 +10,9 @@
 #
 # It:
 #   1. refuses to run if the working tree has unexpected local changes
-#      (nginx/super_admin_allowed_ips.conf is the one EXPECTED server-local
-#      edit — operator IPs live only on the server, never in git)
+#      (nginx/super_admin_allowlist/super_admin_allowed_ips.conf is the one
+#      EXPECTED server-local edit — operator IPs live only on the server,
+#      never in git)
 #   2. fetches + shows what's incoming
 #   3. asks GitHub whether CI (.github/workflows/ci.yml) and the browser tests
 #      (.github/workflows/e2e.yml) passed for the exact commit it is about to
@@ -67,7 +68,7 @@ cd "$REPO_ROOT"
 # server. Untracked files (.env, deploy.log, backups/*, certbots/linode.ini)
 # are fine: git pull never touches them.
 dirt="$(git status --porcelain --untracked-files=no \
-        | grep -vE '^.M nginx/super_admin_allowed_ips\.conf$' || true)"
+        | grep -vE '^.M nginx/super_admin_allowlist/super_admin_allowed_ips\.conf$' || true)"
 if [ -n "$dirt" ]; then
     echo "❌ Unexpected local changes on the server — resolve before updating:" >&2
     echo "$dirt" >&2

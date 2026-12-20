@@ -21,11 +21,13 @@ set -eu
 # was. No other database on the server is touched, GlitchTip's included.
 # The server needs room for a second full copy of the database, and the
 # container's own filesystem ($TMPDIR, default /tmp) room for the decrypted
-# dump while the script runs. Before it creates the copy, the script refuses
-# a disk with less room free than the live database and the dump together
-# (-e ALLOW_LOW_DISK=1 overrides it), and a dump that drops, creates or
-# connects to whole databases (pg_dump --create, pg_dumpall), which backup.sh
-# never writes. One restore runs at a time: a second refuses to start.
+# dump while the script runs. Before it unpacks the dump, the script refuses
+# a disk with less room free than the live database and twice the unpacked
+# dump together (-e ALLOW_LOW_DISK=1 overrides it); before it creates the
+# copy, a dump that drops, creates or connects to whole databases (pg_dump
+# --create, pg_dumpall), which backup.sh never writes. One restore runs at a
+# time: a second refuses to start, and so do deploy.sh and rollback.sh, which
+# would recreate the container it runs in.
 #
 # The whole procedure, from the repo root on the host:
 #
@@ -236,12 +238,14 @@ DROP DATABASE IF EXISTS :"name" WITH (FORCE);
 SQL
 }
 
-# Fails, with the numbers, when the disk lacks room for the copy of the
-# staged dump $1. The copy grows to about the live database's size; counting
-# the dump's on top leaves room for the indexes and the WAL the load writes.
-# BACKUP_DIR's filesystem stands in for the database volume's, which it
-# usually shares; a size it cannot measure only warns. A disk that fills
-# during the load can stop the live Postgres on it too.
+# Fails, with the numbers, when the disk lacks room for the dump of $1 KiB
+# uncompressed: once for staging it, and for the copy, which grows to about
+# the live database's size, with the dump's size again on top for the indexes
+# and the WAL the load writes. Checked before the dump is unpacked, so a dump
+# too big for the disk never fills it. BACKUP_DIR's filesystem stands in for
+# the database volume's and the container's own, which it usually shares; a
+# size it cannot measure only warns. A disk that fills can stop the live
+# Postgres on it too.
 restore_space_ok() {
     live_kb=0
     if database_exists "$DB_NAME"; then
@@ -250,7 +254,7 @@ SELECT pg_database_size(:'name') / 1024;
 SQL
 ) || live_kb=""
     fi
-    dump_kb=$(du -k "$1" 2>/dev/null | cut -f1)
+    dump_kb="$1"
     free_kb=$(df -Pk "$BACKUP_DIR" 2>/dev/null | awk 'NR == 2 { print $4 }')
     # A malformed operand in the arithmetic below would end the script.
     for kb in "$live_kb" "$dump_kb" "$free_kb"; do
@@ -261,7 +265,7 @@ SQL
                 ;;
         esac
     done
-    needed_kb=$((live_kb + dump_kb))
+    needed_kb=$((live_kb + 2 * dump_kb))
     if [ "$free_kb" -lt "$needed_kb" ]; then
         if [ "${ALLOW_LOW_DISK:-0}" = "1" ]; then
             echo "[$(date)] WARN: ${free_kb} KiB free on the disk of ${BACKUP_DIR}, ${needed_kb} KiB wanted;" >&2
@@ -269,9 +273,9 @@ SQL
             return 0
         fi
         echo "[$(date)] ERROR: ${free_kb} KiB free on the disk of ${BACKUP_DIR}; ${RESTORE_DB} needs about" >&2
-        echo "  ${needed_kb} KiB (${DB_NAME} ${live_kb} KiB, the dump ${dump_kb} KiB). Nothing restored;" >&2
-        echo "  ${DB_NAME} is unchanged. When the database lives on another disk, or the" >&2
-        echo "  dump counted here already takes room on it, -e ALLOW_LOW_DISK=1 goes ahead." >&2
+        echo "  ${needed_kb} KiB (${DB_NAME} ${live_kb} KiB, the dump ${dump_kb} KiB unpacked, counted twice)." >&2
+        echo "  Nothing restored; ${DB_NAME} is unchanged. When the database or the container's" >&2
+        echo "  temp directory lives on another disk, -e ALLOW_LOW_DISK=1 goes ahead." >&2
         return 1
     fi
 }
@@ -501,6 +505,17 @@ printf '%s\n' "$BACKUP_ENCRYPTION_KEY" \
     | gpg --batch --yes --quiet --decrypt --passphrase-fd 0 \
         --output "$TMP_GZ" "$BACKUP_FILE"
 
+# A copy an earlier run left is never reused, and dropping it first frees its
+# room for the check below.
+if database_exists "$RESTORE_DB"; then
+    echo "[$(date)] Dropping ${RESTORE_DB}, left over from an earlier restore..."
+    drop_restore_database
+fi
+
+# The unpacked size, counted from a stream rather than written to disk: gzip's
+# own record of it (gzip -l) wraps past 4 GiB.
+restore_space_ok "$(( $(gunzip -c "$TMP_GZ" | wc -c) / 1024 ))"
+
 gunzip -c "$TMP_GZ" > "$TMP_SQL"
 rm -f "$TMP_GZ"
 
@@ -523,13 +538,6 @@ if grep -Eq '^(DROP DATABASE|CREATE DATABASE|\\connect)' "$TMP_SQL"; then
     echo "  ${DB_NAME} is unchanged." >&2
     exit 1
 fi
-
-if database_exists "$RESTORE_DB"; then
-    echo "[$(date)] Dropping ${RESTORE_DB}, left over from an earlier restore..."
-    drop_restore_database
-fi
-
-restore_space_ok "$TMP_SQL"
 
 echo "[$(date)] Restoring into the new database ${RESTORE_DB}..."
 create_restore_database

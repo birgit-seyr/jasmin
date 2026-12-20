@@ -42,7 +42,9 @@ x-backend-env: &backend-env
 
 services:
   postgres:
-    image: postgres:15-alpine
+    # A new major: COMPOSE_FILE=docker-compose.dev.yml ./scripts/upgrade_postgres.sh
+    # copies the old volume's data over.
+    image: postgres:18-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-jasmin}
       POSTGRES_USER: ${POSTGRES_USER:-jasmin}
@@ -52,7 +54,7 @@ services:
       # dev DB must not be reachable from other hosts.
       - "127.0.0.1:5433:5432"
     volumes:
-      - postgres_data_dev:/var/lib/postgresql/data
+      - postgres_data_dev_18:/var/lib/postgresql
     healthcheck:
       test:
         [
@@ -279,7 +281,7 @@ services:
     networks: [jasmin-dev]
 
 volumes:
-  postgres_data_dev:
+  postgres_data_dev_18:
   redis_data_dev:
   static_volume_dev:
   media_volume_dev:

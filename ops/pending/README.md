@@ -1,9 +1,12 @@
 # Pending ops changes: allowlist directory mount and read-only backup role
 
-`allowlist-dir-and-backup-role.patch` holds two finished ops changes that are
-not in the tree yet, because each needs a step on the production server. As
-long as the patch is not applied, a `git pull` on the server changes nothing
-about either of them.
+`allowlist-dir-and-backup-role.patch` holds two finished ops changes, each with
+a step on the production server. The first, the allowlist directory mount, is
+in the tree now; its server steps below are still needed with the first deploy
+that brings it. The second, the read-only backup role, is still parked here:
+when rebasing the patch, keep only its section 2 hunks (`backups/`,
+`docker-compose.yml`'s backup service, `scripts/deploy.sh`'s role check,
+`scripts/restore_drill.sh`, `ci.yml`, `CLAUDE.md`).
 
 ## What the patch changes, and why
 

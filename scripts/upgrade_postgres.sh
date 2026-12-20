@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+# =============================================================================
+# upgrade_postgres.sh — move the database to the Postgres major version the
+# compose file names, from the one the postgres container runs.
+#
+# A new major can't open the old one's data directory. This script starts the
+# new version as a one-off container of the postgres service, on the service's
+# new data volume, and pipes pg_dumpall from the running server straight into
+# it: every database, role, password and setting, never written to disk on the
+# way. It compares the two servers' row counts table by table, then switches
+# the postgres service over. The old data volume stays untouched, as the way
+# back.
+#
+# Usage, from the repo root, with the commit that names the new version
+# checked out (deploy.sh stops and points here while an upgrade is pending):
+#     ./scripts/upgrade_postgres.sh            then ./scripts/deploy.sh
+#     ./scripts/upgrade_postgres.sh --check    exit 0 unless an upgrade is pending
+# Pending means: an older Postgres data volume of the project exists, and the
+# volume the compose file names doesn't hold the copy yet (the script marks it
+# once the row counts matched). Until then, nothing may start the postgres
+# service from this compose file — it would serve an empty database.
+# For the dev stack:
+#     COMPOSE_FILE=docker-compose.dev.yml ./scripts/upgrade_postgres.sh
+#     then make dev-up
+#
+# The services that write to the database (backend, huey, glitchtip-web,
+# backup), as far as they run, are stopped from the copy until deploy.sh
+# starts the new release;
+# with the database of a few tenants that is a minute or two. A failure before
+# the switch removes the new volume and starts them again on the old server.
+#
+# The way back, until the new server is confirmed: check out the commit
+# before the upgrade, then docker compose up -d postgres starts the old
+# version on the old volume again; whatever was written since is lost there.
+# Once confirmed, remove the old volume (the script prints its name): it holds
+# personal data that later erasures no longer reach.
+#
+# The copy loads as the superuser, so a CHECK constraint or a generated column
+# that calls one of the app's own functions would run that function with the
+# superuser's rights; the script refuses such a database. Indexes, foreign keys
+# and triggers come after the data and run as the table's owner.
+# =============================================================================
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
+
+die() { echo "❌ $*" >&2; exit 1; }
+log() { echo "[upgrade-postgres] $*"; }
+
+ONE_OFF="jasmin-postgres-upgrade"
+WRITERS_ALL="backend huey glitchtip-web backup"
+# Written into the new data volume once the row counts matched: the volume
+# holds the copied data. Postgres ignores files beside its data directory.
+MARKER=".jasmin-data-copied"
+
+# The major of the postgres image the compose file names (postgres:18-alpine → 18).
+target_major() {
+    local image tag
+    image="$(docker compose config --images | grep -E '^postgres:' | head -n 1 || true)"
+    tag="${image#postgres:}"
+    echo "${tag%%[!0-9]*}"
+}
+
+TARGET="$(target_major)"
+[ -n "$TARGET" ] || die "can't read the postgres version from the compose file."
+TARGET_IMAGE="$(docker compose config --images | grep -E '^postgres:' | head -n 1)"
+PROJECT="$(docker compose config | sed -n 's/^name: //p' | head -n 1)"
+[ -n "$PROJECT" ] || die "can't read the compose project name."
+TARGET_KEY="$(docker compose config --volumes | grep -E '^postgres_data' | head -n 1 || true)"
+[ -n "$TARGET_KEY" ] || die "the compose file names no postgres_data volume."
+TARGET_VOLUME="${PROJECT}_${TARGET_KEY}"
+
+# Whether the target volume holds data this script copied. Inspected first:
+# a docker run on a volume that doesn't exist would create it, without the
+# labels compose wants on its own volumes.
+target_has_copy() {
+    docker volume inspect "$TARGET_VOLUME" > /dev/null 2>&1 || return 1
+    docker run --rm --network none -v "${TARGET_VOLUME}:/v:ro" --entrypoint test \
+        "$TARGET_IMAGE" -f "/v/${MARKER}"
+}
+
+# The project's other Postgres data volumes, e.g. the one of the major before.
+OTHER_VOLUMES="$(docker volume ls -q \
+    | grep -E "^${PROJECT}_postgres_data(_[A-Za-z0-9_]+)?\$" \
+    | grep -vxF "$TARGET_VOLUME" || true)"
+
+# An upgrade is pending while an older data volume exists and the target one
+# doesn't hold the copy: a postgres container started from this compose file in
+# between runs on an empty database. Decided from the volumes, not from what
+# the postgres container runs, since anything that recreates it changes that.
+if [ -z "$OTHER_VOLUMES" ] || target_has_copy; then
+    PENDING=0
+else
+    PENDING=1
+fi
+
+if [ "${1:-}" = "--check" ]; then
+    [ "$PENDING" = "1" ] || exit 0
+    echo "The data is still in $(echo "$OTHER_VOLUMES" | tr '\n' ' ')and not yet copied into ${TARGET_VOLUME} for Postgres ${TARGET}. Run ./scripts/upgrade_postgres.sh first, which copies it over, then deploy again." >&2
+    exit 1
+fi
+
+[ "$PENDING" = "1" ] || { log "the data is already in ${TARGET_VOLUME} for Postgres ${TARGET}; nothing to do."; exit 0; }
+
+# The postgres service's own container, not a one-off of it.
+OLD_CID="$(docker ps -a -q \
+    --filter "label=com.docker.compose.project=${PROJECT}" \
+    --filter "label=com.docker.compose.service=postgres" \
+    --filter "label=com.docker.compose.oneoff=False" | head -n 1)"
+CURRENT=""
+if [ -n "$OLD_CID" ]; then
+    CURRENT="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$OLD_CID" \
+        | sed -n 's/^PG_MAJOR=//p')"
+fi
+if [ -z "$CURRENT" ] || [ "$CURRENT" -ge "$TARGET" ]; then
+    die "the postgres service has no container of the old version to copy from$([ -z "$CURRENT" ] || echo ": it already runs Postgres ${CURRENT}, on a database without the copied data"). It was recreated or removed from this compose file before the upgrade. The data is untouched in $(echo "$OTHER_VOLUMES" | tr '\n' ' ')— to copy it:
+  1. docker compose stop, then docker compose rm -f postgres
+  2. docker volume rm ${TARGET_VOLUME}, once you're sure it holds nothing you need
+  3. check out the commit before the upgrade, docker compose up -d postgres
+  4. check out this commit again and run this script."
+fi
+
+log "upgrading from Postgres ${CURRENT} to ${TARGET}"
+docker start "$OLD_CID" > /dev/null
+OLD_VOLUME="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' "$OLD_CID")"
+[ -n "$OLD_VOLUME" ] || die "the postgres container has no volume at /var/lib/postgresql/data."
+
+# Only the writers that run now are stopped, and only those started again.
+RUNNING="$(docker compose ps --status running --services)"
+WRITERS=""
+for service in $WRITERS_ALL; do
+    if grep -qx "$service" <<< "$RUNNING"; then
+        WRITERS="$WRITERS $service"
+    fi
+done
+SERVICES="$(docker compose config --services)"
+VOLUMES_BEFORE="$(docker volume ls -q)"
+
+# Superuser sessions name nothing outside pg_catalog unqualified, so nothing
+# the app's role created can stand in for a catalog object.
+old_psql() {
+    docker exec -i -e PGOPTIONS="-c search_path=pg_catalog" "$OLD_CID" \
+        sh -c 'psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1"' sh "$1"
+}
+new_psql() {
+    docker exec -i -e PGOPTIONS="-c search_path=pg_catalog" "$ONE_OFF" \
+        sh -c 'psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1"' sh "$1"
+}
+
+DATABASES_SQL="SELECT datname FROM pg_database WHERE datallowconn AND datname <> 'template1' ORDER BY 1;"
+# Counted by the server itself, so the two lists compare line by line. A
+# count(*) runs no function of the table's owner.
+ROW_COUNTS_SQL="
+SELECT format('%s.%s %s', n.nspname, c.relname,
+    (xpath('/row/c/text()', query_to_xml(
+        format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname),
+        false, true, '')))[1]::text)
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind = 'r'
+  AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+  AND n.nspname NOT LIKE 'pg\_%'
+ORDER BY 1;"
+UNSAFE_FUNCTIONS_SQL="
+SELECT DISTINCT format('%s uses %s', d.classid::regclass, d.refobjid::regprocedure)
+FROM pg_depend d
+JOIN pg_proc p ON p.oid = d.refobjid
+WHERE d.refclassid = 'pg_proc'::regclass
+  AND p.pronamespace <> 'pg_catalog'::regnamespace
+  AND (
+      (d.classid = 'pg_constraint'::regclass
+       AND EXISTS (SELECT 1 FROM pg_constraint c WHERE c.oid = d.objid AND c.contype = 'c'))
+      OR (d.classid = 'pg_attrdef'::regclass
+          AND EXISTS (SELECT 1 FROM pg_attrdef a
+                      JOIN pg_attribute att ON att.attrelid = a.adrelid AND att.attnum = a.adnum
+                      WHERE a.oid = d.objid AND att.attgenerated <> ''))
+  );"
+
+DATABASES="$(old_psql postgres <<< "$DATABASES_SQL")"
+for database in $DATABASES; do
+    unsafe="$(old_psql "$database" <<< "$UNSAFE_FUNCTIONS_SQL")"
+    [ -z "$unsafe" ] || die "in ${database}, a CHECK constraint or a generated column calls a function outside pg_catalog, which the superuser's load would run with its rights:
+${unsafe}
+Nothing changed."
+done
+
+if grep -qx backup <<< "$SERVICES"; then
+    log "taking an encrypted snapshot first"
+    docker compose run --rm --no-deps -T backup predeploy \
+        || die "the snapshot failed — nothing changed. The backup output above says why."
+fi
+
+SWITCHED=0
+NEW_VOLUME=""
+cleanup() {
+    local status=$?
+    docker rm -f "$ONE_OFF" > /dev/null 2>&1 || true
+    if [ "$SWITCHED" = "0" ] && [ "$status" != "0" ]; then
+        if [ -n "$NEW_VOLUME" ] && ! grep -qx "$NEW_VOLUME" <<< "$VOLUMES_BEFORE"; then
+            docker volume rm "$NEW_VOLUME" > /dev/null 2>&1 || true
+        fi
+        local service failed=""
+        for service in $WRITERS; do
+            docker compose start "$service" > /dev/null || failed="$failed $service"
+        done
+        if [ -z "$failed" ]; then
+            echo "❌ The upgrade stopped before the switch. Postgres ${CURRENT} on ${OLD_VOLUME} serves as before, and the services that ran are started again:${WRITERS:- none}." >&2
+        else
+            echo "❌ The upgrade stopped before the switch. Postgres ${CURRENT} on ${OLD_VOLUME} serves as before, but these services didn't start again:${failed} — docker compose start${failed}, the error is above." >&2
+        fi
+    elif [ "$status" != "0" ]; then
+        echo "❌ The upgrade failed after the switch. The old data is untouched in ${OLD_VOLUME}: check out the commit before the upgrade and run docker compose up -d postgres to go back." >&2
+    fi
+}
+trap cleanup EXIT
+
+if [ -n "$WRITERS" ]; then
+    log "stopping the services that write to the database:${WRITERS}"
+    # shellcheck disable=SC2086 # a list of service names
+    docker compose stop $WRITERS
+fi
+
+docker rm -f "$ONE_OFF" > /dev/null 2>&1 || true
+log "starting Postgres ${TARGET} on its own volume"
+# POSTGRES_DB=postgres and no APP_DB_USER: the new server starts with only the
+# superuser, and the copy brings every database and role.
+docker compose run -d --no-deps --name "$ONE_OFF" \
+    -e POSTGRES_DB=postgres -e APP_DB_USER= postgres > /dev/null
+NEW_VOLUME="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql"}}{{.Name}}{{end}}{{end}}' "$ONE_OFF")"
+[ -n "$NEW_VOLUME" ] || die "the new container has no volume at /var/lib/postgresql; the compose file must mount the data volume there for Postgres ${TARGET}."
+if grep -qx "$NEW_VOLUME" <<< "$VOLUMES_BEFORE"; then
+    NEW_VOLUME=""
+    die "the volume for Postgres ${TARGET} exists already, probably from an attempt that stopped. Once you are sure it holds nothing you need: docker volume rm <it>, then run this again."
+fi
+
+for _ in $(seq 1 60); do
+    docker exec "$ONE_OFF" sh -c 'pg_isready -q -h 127.0.0.1 -U "$POSTGRES_USER"' && break
+    sleep 1
+done
+docker exec "$ONE_OFF" sh -c 'pg_isready -q -h 127.0.0.1 -U "$POSTGRES_USER"' \
+    || die "Postgres ${TARGET} didn't start; docker logs ${ONE_OFF} says why."
+
+log "copying every database from Postgres ${CURRENT}"
+# The superuser exists already in the new server; every other role, database
+# and object comes from the dump. Its output goes nowhere: the dump's own
+# queries print results, its errors still reach stderr.
+# shellcheck disable=SC2016 # expanded inside the container
+docker exec -e PGOPTIONS="-c search_path=pg_catalog" "$ONE_OFF" sh -c '
+    set -eu -o pipefail
+    PGPASSWORD="$POSTGRES_PASSWORD" pg_dumpall -h postgres -U "$POSTGRES_USER" \
+        | sed "/^CREATE ROLE \"\{0,1\}$POSTGRES_USER\"\{0,1\};\$/d" \
+        | psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres > /dev/null'
+# shellcheck disable=SC2016 # expanded inside the container
+docker exec "$ONE_OFF" sh -c 'vacuumdb -q -U "$POSTGRES_USER" --all --analyze-in-stages'
+
+log "comparing the two servers"
+[ "$(new_psql postgres <<< "$DATABASES_SQL")" = "$DATABASES" ] \
+    || die "the new server doesn't hold the same databases as the old one."
+for database in $DATABASES; do
+    if ! diff <(old_psql "$database" <<< "$ROW_COUNTS_SQL") \
+              <(new_psql "$database" <<< "$ROW_COUNTS_SQL") > /dev/null; then
+        die "the row counts of ${database} differ between the two servers."
+    fi
+    log "  ${database}: $(old_psql "$database" <<< "$ROW_COUNTS_SQL" | wc -l | tr -d ' ') tables, every row count the same"
+done
+
+docker exec "$ONE_OFF" touch "/var/lib/postgresql/${MARKER}"
+
+log "switching the postgres service to Postgres ${TARGET}"
+docker stop "$ONE_OFF" > /dev/null
+docker rm "$ONE_OFF" > /dev/null
+SWITCHED=1
+docker compose up -d --no-deps --wait postgres
+# shellcheck disable=SC2016 # expanded inside the container
+docker compose exec -T postgres sh -c '
+    [ -z "${APP_DB_USER:-}" ] || [ ! -f /docker-entrypoint-initdb.d/app_db_role.sh ] \
+        || /docker-entrypoint-initdb.d/app_db_role.sh --check'
+
+echo ""
+echo "✅ Postgres ${TARGET} runs on ${NEW_VOLUME}. The services that write to it are still stopped:"
+echo "   start them with ./scripts/deploy.sh (in dev: make dev-up)."
+echo "   The old data stays in ${OLD_VOLUME} as the way back. Once the new server is confirmed,"
+echo "   remove it: docker volume rm ${OLD_VOLUME}"
