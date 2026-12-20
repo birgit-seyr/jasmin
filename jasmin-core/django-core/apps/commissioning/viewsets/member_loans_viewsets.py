@@ -8,7 +8,7 @@ from rest_framework import viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.authz.permissions import IsOffice, IsStaff, RolePermissionsMixin
+from apps.authz.permissions import IsOffice, RolePermissionsMixin
 
 from ..models.members import MemberLoan
 from ..schemas import catalogue_param
@@ -38,7 +38,7 @@ class MemberLoanViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     drf-spectacular doesn't reject calls that omit either.
     """
 
-    read_permission = IsStaff
+    read_permission = IsOffice
     write_permission = IsOffice
     serializer_class = MemberLoanSerializer
 

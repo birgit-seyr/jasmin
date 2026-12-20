@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-import contextlib
 import logging
 from typing import Any
 
 from django.contrib.postgres.aggregates import StringAgg
 from django.db.models import Count, F, Prefetch, QuerySet
 from django.db.models.expressions import Exists, OuterRef
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -40,6 +41,8 @@ from ..errors import (
     AccountingEmailMissing,
     DocumentNotFinalized,
     DocumentPdfMissing,
+    InvoiceEInvoiceFailed,
+    InvoiceEInvoiceMissing,
     OfferGroupCannotDeleteDefault,
     OfferGroupInUse,
     ResellerEmailMissing,
@@ -100,6 +103,11 @@ from ..services.customer_order_policy import (
     restrict_customer_new_line,
 )
 from ..services.einvoice_upload import validate_finalized_pdf_upload
+from ..services.facturx_pdfa3 import (
+    FacturxConversionError,
+    build_e_invoice_pdf,
+    embed_facturx_or_fallback,
+)
 from ..services.order_content_service import AMOUNT_NOT_SENT
 from ..services.tier_price import set_customer_line_price
 from ..utils import get_contact_annotations
@@ -121,49 +129,6 @@ _BOOL_RESELLER_PARAMS = [
         ("is_donation_recipient", "Filter by donation recipient flag"),
     ]
 ]
-
-
-def _embed_facturx_or_fallback(uploaded_file, uploaded_xml, *, invoice_pk):
-    """Turn the uploaded invoice PDF + its XML into a conformant factur-x
-    PDF/A-3 to store in place of the raw PDF.
-
-    On ANY failure — a conversion error, an I/O error reading the upload, a
-    missing dependency, an unexpected bug — log and return the original
-    ``uploaded_file`` unchanged. The invoice upload must never break because the
-    conformance post-process failed. Both file pointers are rewound to 0 either
-    way (success too), since ``uploaded_xml`` is still stored separately by the
-    caller.
-    """
-    from django.core.files.base import ContentFile
-
-    try:
-        from apps.commissioning.services.facturx_pdfa3 import to_facturx_pdfa3
-
-        pdf_bytes = uploaded_file.read()
-        xml_bytes = uploaded_xml.read()
-        hybrid_pdf = to_facturx_pdfa3(pdf_bytes, xml_bytes)
-        return ContentFile(hybrid_pdf, name=uploaded_file.name)
-    except Exception as exc:
-        # Deliberately broad: the upload path is load-bearing, so it must
-        # survive any post-process failure — disk-full temp, a non-executable
-        # gs (PermissionError, not FileNotFoundError), a bug in the converter.
-        # Fall back to storing the raw upload; log with the traceback so an
-        # unexpected failure is still diagnosable.
-        logger.warning(
-            "factur-x PDF/A-3 conversion failed for invoice %s: %s — "
-            "storing the un-converted upload",
-            invoice_pk,
-            exc,
-            exc_info=True,
-        )
-        return uploaded_file
-    finally:
-        # Rewind both for the caller (on success it still stores xml_file
-        # separately; on fallback it stores the raw file + xml). Suppress seek
-        # errors so this finally can never raise over the return value.
-        for handle in (uploaded_file, uploaded_xml):
-            with contextlib.suppress(Exception):
-                handle.seek(0)
 
 
 # Reseller fields a non-privileged (customer-portal) caller may self-edit on
@@ -1034,7 +999,7 @@ class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         # the un-converted upload, so an invoice upload can never be dropped by
         # the post-process.
         if uploaded_xml is not None:
-            uploaded_file = _embed_facturx_or_fallback(
+            uploaded_file = embed_facturx_or_fallback(
                 uploaded_file, uploaded_xml, invoice_pk=invoice.pk
             )
 
@@ -1109,6 +1074,40 @@ class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         if locked.xml_file:
             result["xml_file"] = locked.xml_file.url
         return Response(result, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF",
+        responses={
+            (200, "application/pdf"): OpenApiTypes.BINARY,
+            # ``InvoiceEInvoiceMissing``.
+            409: ErrorResponseSerializer,
+            # ``InvoiceEInvoiceFailed``.
+            500: ErrorResponseSerializer,
+        },
+    )
+    @action(detail=True, methods=["get"], url_path="e_invoice_pdf")
+    def e_invoice_pdf(self, request: Request, pk: str | None = None) -> HttpResponse:
+        invoice = self.get_object()
+        if not invoice.file or not invoice.xml_file:
+            raise InvoiceEInvoiceMissing(
+                "The invoice has no stored PDF and XML yet — upload them first."
+            )
+        try:
+            with invoice.file.open("rb") as pdf, invoice.xml_file.open("rb") as xml:
+                pdf_bytes, xml_bytes = pdf.read(), xml.read()
+        except FileNotFoundError as exc:
+            logger.error("stored invoice file missing for invoice %s", invoice.pk)
+            raise InvoiceEInvoiceMissing("A stored invoice file is missing.") from exc
+        try:
+            content = build_e_invoice_pdf(pdf_bytes, xml_bytes)
+        except FacturxConversionError as exc:
+            logger.warning("e-invoice build failed for invoice %s: %s", invoice.pk, exc)
+            raise InvoiceEInvoiceFailed(
+                "The e-invoice PDF could not be built from the stored files."
+            ) from exc
+        response = HttpResponse(content, content_type="application/pdf")
+        response["Content-Disposition"] = 'attachment; filename="e-invoice.pdf"'
+        return response
 
     @staticmethod
     def _require_sendable(invoice: InvoiceReseller) -> None:

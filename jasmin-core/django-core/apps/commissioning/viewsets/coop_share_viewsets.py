@@ -9,7 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.authz.permissions import IsOffice, IsStaff, RolePermissionsMixin
+from apps.authz.permissions import IsOffice, RolePermissionsMixin
 from apps.shared.request_utils import auth_user
 from core.serializers import ErrorResponseSerializer
 
@@ -37,7 +37,7 @@ from ..utils.query_params import validate_query_params
     destroy=extend_schema(responses={204: None}),
 )
 class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
-    read_permission = IsStaff
+    read_permission = IsOffice
     write_permission = IsOffice
     serializer_class = CoopShareSerializer
 

@@ -113,11 +113,12 @@ class StorageViewSet(
     CanBeDeletedDestroyMixin, RolePermissionsMixin, viewsets.ModelViewSet
 ):
     """
-    ViewSet for managing storage locations.
+    ViewSet for managing storage locations. The office keeps the list; the
+    crew reads it for documentation and stock.
     """
 
     read_permission = IsStaff
-    write_permission = IsStaff
+    write_permission = IsOffice
     serializer_class = StorageSerializer
     not_deletable_error = StorageInUse
 

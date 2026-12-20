@@ -16,7 +16,7 @@ from typing import Any
 
 from django.db.models import Model, QuerySet
 
-from core.errors import BadRequestError, JasminError, NotFoundError
+from core.errors import BadRequestError, JasminError
 
 
 def get_or_404[M: Model](
@@ -24,47 +24,26 @@ def get_or_404[M: Model](
     obj_id: Any,
     label: str,
     *,
-    error_cls: type[JasminError] = NotFoundError,
-    code: str | None = None,
+    error_cls: type[JasminError],
     queryset: QuerySet[M] | None = None,
 ) -> M:
     """Return ``model.objects.get(id=obj_id)`` or raise a canonical domain error.
 
-    Raises ``BadRequestError`` (code ``<label>.id_required``, ``field=<label>``)
-    when ``obj_id`` is falsy, and ``error_cls`` when the row does not exist.
-
-    ``error_cls`` defaults to the generic ``NotFoundError`` (code
-    ``<label>.not_found``); pass a dedicated ``errors.py`` subclass — e.g.
-    ``OrderNotFound`` — to emit its stable per-resource ``code`` instead. Pass
-    ``code`` to override the emitted code explicitly, or ``queryset`` to fetch
-    through a pre-built queryset (e.g. one carrying ``select_related``) while
-    still keying on ``id``.
-
-    ``<label>`` is snake-cased for the codes (``"Delivery note"`` →
-    ``delivery_note``).
+    Raises ``BadRequestError`` (code ``required_field.missing``,
+    ``field=<label>`` snake-cased) when ``obj_id`` is falsy, and ``error_cls`` —
+    a dedicated ``errors.py`` subclass such as ``OrderNotFound``, whose fixed
+    ``code`` the locale files translate — when the row does not exist. Pass
+    ``queryset`` to fetch through a pre-built queryset (e.g. one carrying
+    ``select_related``) while still keying on ``id``.
     """
-    slug = label.lower().replace(" ", "_")
     if not obj_id:
         raise BadRequestError(
             f"{label} id is required",
-            code=f"{slug}.id_required",
-            field=slug,
+            code="required_field.missing",
+            field=label.lower().replace(" ", "_"),
         )
     source = queryset if queryset is not None else model.objects
     try:
         return source.get(id=obj_id)
     except model.DoesNotExist as exc:
-        if error_cls is NotFoundError:
-            raise NotFoundError(
-                f"{label} not found",
-                code=code or f"{slug}.not_found",
-                details={"id": str(obj_id)},
-            ) from exc
-        # A dedicated subclass carries its own stable ``code`` (used when
-        # ``code`` is None); keep the ``id`` detail for parity with the
-        # generic branch.
-        raise error_cls(
-            f"{label} not found",
-            code=code,
-            details={"id": str(obj_id)},
-        ) from exc
+        raise error_cls(f"{label} not found", details={"id": str(obj_id)}) from exc

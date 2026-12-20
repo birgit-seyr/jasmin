@@ -10978,6 +10978,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
+  /api/commissioning/invoices/{id}/e_invoice_pdf/:
+    get:
+      operationId: commissioning_invoices_e_invoice_pdf_retrieve
+      summary: Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        description: Ein eindeutiger Wert, der invoice reseller identifiziert.
+        required: true
+      tags:
+      - commissioning
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
   /api/commissioning/invoices/{id}/send_to_accounting/:
     post:
       operationId: commissioning_invoices_send_to_accounting_create
@@ -22552,7 +22599,9 @@ paths:
           description: Error response.
     post:
       operationId: commissioning_storages_create
-      description: ViewSet for managing storage locations.
+      description: |-
+        ViewSet for managing storage locations. The office keeps the list; the
+        crew reads it for documentation and stock.
       tags:
       - commissioning
       requestBody:
@@ -22603,7 +22652,9 @@ paths:
   /api/commissioning/storages/{id}/:
     get:
       operationId: commissioning_storages_retrieve
-      description: ViewSet for managing storage locations.
+      description: |-
+        ViewSet for managing storage locations. The office keeps the list; the
+        crew reads it for documentation and stock.
       parameters:
       - in: path
         name: id
@@ -22636,7 +22687,9 @@ paths:
           description: Error response.
     put:
       operationId: commissioning_storages_update
-      description: ViewSet for managing storage locations.
+      description: |-
+        ViewSet for managing storage locations. The office keeps the list; the
+        crew reads it for documentation and stock.
       parameters:
       - in: path
         name: id
@@ -22699,7 +22752,9 @@ paths:
           description: Error response.
     patch:
       operationId: commissioning_storages_partial_update
-      description: ViewSet for managing storage locations.
+      description: |-
+        ViewSet for managing storage locations. The office keeps the list; the
+        crew reads it for documentation and stock.
       parameters:
       - in: path
         name: id
@@ -22761,7 +22816,9 @@ paths:
           description: Error response.
     delete:
       operationId: commissioning_storages_destroy
-      description: ViewSet for managing storage locations.
+      description: |-
+        ViewSet for managing storage locations. The office keeps the list; the
+        crew reads it for documentation and stock.
       parameters:
       - in: path
         name: id

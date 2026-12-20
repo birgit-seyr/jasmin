@@ -277,6 +277,8 @@
   },
   "invoice": {
     "not_found": "Rechnung nicht gefunden.",
+    "e_invoice_missing": "Für diese Rechnung sind PDF und E-Rechnung nicht gespeichert, daher gibt es keine E-Rechnung zum Herunterladen.",
+    "e_invoice_failed": "Die E-Rechnung (PDF) konnte nicht erstellt werden. Bitte später erneut versuchen; das normale PDF lässt sich weiterhin herunterladen.",
     "cannot_cancel_self": "Eine Rechnung kann sich nicht selbst stornieren.",
     "circular_cancellation": "Stornierungskreislauf erkannt — bitte die Verknüpfung prüfen.",
     "storno_missing_target": "Eine Stornorechnung muss eine zu stornierende Rechnung referenzieren.",

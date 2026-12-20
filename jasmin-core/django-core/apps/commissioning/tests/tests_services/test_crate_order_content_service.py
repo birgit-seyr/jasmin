@@ -6,12 +6,15 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.commissioning.errors import (
     CrateLineOfferBound,
     CrateLineOfferBoundFields,
     CratesDisabledOnDocuments,
+    FinalizedError,
 )
 from apps.commissioning.models import CrateOrderContent, Order
 from apps.commissioning.services.crate_order_content_service import (
@@ -575,3 +578,105 @@ class TestDeleteCrateOrderContentLine:
             line_id="crate1_row1",
         )
         assert deleted is False
+
+    def test_a_finalized_order_keeps_its_crates(self, tenant):
+        reseller = ResellerFactory()
+        order = OrderFactory(
+            reseller=reseller, year=2026, delivery_week=15, day_number=2
+        )
+        crate = CrateFactory()
+        row = _direct_row(order, crate)
+        Order.objects.filter(pk=order.pk).update(is_finalized=True)
+
+        with pytest.raises(FinalizedError):
+            CrateOrderContentService.delete_crate_order_content_line(
+                line_id=f"{crate.pk}_{row.pk}", order_id=order.pk
+            )
+
+        assert CrateOrderContent.objects.filter(pk=row.pk).exists()
+
+    def test_another_resellers_finalized_order_stays_unseen(self, tenant):
+        """The scope empties the rows first, so the answer is the plain
+        "nothing deleted" and not that the order is finalized."""
+        order = OrderFactory(year=2026, delivery_week=15, day_number=2)
+        crate = CrateFactory()
+        row = _direct_row(order, crate)
+        Order.objects.filter(pk=order.pk).update(is_finalized=True)
+
+        deleted = CrateOrderContentService.delete_crate_order_content_line(
+            line_id=f"{crate.pk}_{row.pk}",
+            order_id=order.pk,
+            scope=lambda qs: qs.none(),
+        )
+
+        assert deleted is False
+
+
+def _direct_row(order, crate, amount=3):
+    return CrateOrderContent.objects.create(
+        order=order,
+        crate_type=crate,
+        amount=amount,
+        price_per_unit=Decimal("2.50"),
+        tax_rate=Decimal("19.00"),
+    )
+
+
+@pytest.mark.django_db
+class TestCrateLineWritesLockTheOrderFirst:
+    """Creating the delivery note locks the order row before it copies the
+    crates, so a crate line write takes the same lock before it reads the
+    order's state: it lands wholly before the copy or is refused after."""
+
+    @staticmethod
+    def _locks_taken(call):
+        captured = CaptureQueriesContext(connection)
+        with captured:
+            call()
+        return [
+            query["sql"]
+            for query in captured.captured_queries
+            if "FOR UPDATE" in query["sql"] and '"commissioning_order"' in query["sql"]
+        ]
+
+    def test_an_update_locks_the_order_row(self, tenant):
+        reseller = ResellerFactory()
+        order = OrderFactory(
+            reseller=reseller, year=2026, delivery_week=15, day_number=2
+        )
+        crate = CrateFactory()
+        row = _direct_row(order, crate)
+
+        locks = self._locks_taken(
+            lambda: _update(reseller, f"{crate.pk}_{row.pk}", amount=5)
+        )
+
+        assert locks
+
+    def test_an_update_waits_out_the_finalizing_and_is_refused(self, tenant):
+        reseller = ResellerFactory()
+        order = OrderFactory(
+            reseller=reseller, year=2026, delivery_week=15, day_number=2
+        )
+        crate = CrateFactory()
+        row = _direct_row(order, crate)
+        Order.objects.filter(pk=order.pk).update(is_finalized=True)
+
+        with pytest.raises(FinalizedError):
+            _update(reseller, f"{crate.pk}_{row.pk}", amount=5)
+
+        row.refresh_from_db()
+        assert row.amount == 3
+
+    def test_a_delete_locks_the_order_row(self, tenant):
+        order = OrderFactory(year=2026, delivery_week=15, day_number=2)
+        crate = CrateFactory()
+        row = _direct_row(order, crate)
+
+        locks = self._locks_taken(
+            lambda: CrateOrderContentService.delete_crate_order_content_line(
+                line_id=f"{crate.pk}_{row.pk}", order_id=order.pk
+            )
+        )
+
+        assert locks

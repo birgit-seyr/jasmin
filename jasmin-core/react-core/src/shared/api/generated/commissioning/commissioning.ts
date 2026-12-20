@@ -15061,6 +15061,100 @@ const {mutation: mutationOptions} = options ?
       return useMutation(getCommissioningInvoicesCreateStornoCreateMutationOptions(options), queryClient);
     }
     /**
+ * @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF
+ */
+export const commissioningInvoicesEInvoicePdfRetrieve = (
+    id: string,
+ signal?: AbortSignal
+) => {
+
+
+      return axiosService<Blob>(
+      {url: `/api/commissioning/invoices/${id}/e_invoice_pdf/`, method: 'GET',
+        responseType: 'blob', signal
+    },
+      );
+    }
+
+
+
+
+export const getCommissioningInvoicesEInvoicePdfRetrieveQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/commissioning/invoices/${id}/e_invoice_pdf/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, ErrorResponse>;
+    }
+
+
+export const getCommissioningInvoicesEInvoicePdfRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError = ErrorResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCommissioningInvoicesEInvoicePdfRetrieveQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>> = ({ signal }) => commissioningInvoicesEInvoicePdfRetrieve(id, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError> }
+}
+
+export type CommissioningInvoicesEInvoicePdfRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>>
+export type CommissioningInvoicesEInvoicePdfRetrieveQueryError = ErrorResponse
+
+
+/** @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF */
+export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError = ErrorResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError> }
+/** @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF */
+export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError = ErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError> }
+/** @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF */
+export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError = ErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError> }
+/** @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF */
+export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError = ErrorResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError> } {
+
+  const queryOptions = getCommissioningInvoicesEInvoicePdfRetrieveQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * Send the invoice PDF (and its XML) to the tenant's
  * ``accounting_email``, the first time or again.
  *
@@ -33157,7 +33251,8 @@ export function useCommissioningStoragesList<TData = Awaited<ReturnType<typeof c
 
 
 /**
- * ViewSet for managing storage locations.
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
  */
 export const commissioningStoragesCreate = (
     storageRequest: StorageRequest,
@@ -33210,7 +33305,10 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningStoragesCreateMutationError = ErrorResponse
     export type CommissioningStoragesCreateMutationVariables = {data: StorageRequest}
 
-    /** ViewSet for managing storage locations. */
+    /**
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
+ */
 export const useCommissioningStoragesCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningStoragesCreate>>, TError,CommissioningStoragesCreateMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
@@ -33222,7 +33320,8 @@ export const useCommissioningStoragesCreate = <TError = ErrorResponse,
       return useMutation(getCommissioningStoragesCreateMutationOptions(options), queryClient);
     }
     /**
- * ViewSet for managing storage locations.
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
  */
 export const commissioningStoragesRetrieve = (
     id: string,
@@ -33269,7 +33368,10 @@ export type CommissioningStoragesRetrieveQueryResult = NonNullable<Awaited<Retur
 export type CommissioningStoragesRetrieveQueryError = ErrorResponse
 
 
-/** ViewSet for managing storage locations. */
+/**
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
+ */
 export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -33280,7 +33382,10 @@ export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError> }
-/** ViewSet for managing storage locations. */
+/**
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
+ */
 export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -33291,12 +33396,18 @@ export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError> }
-/** ViewSet for managing storage locations. */
+/**
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
+ */
 export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError> }
-/** ViewSet for managing storage locations. */
+/**
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
+ */
 export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -33315,7 +33426,8 @@ export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<type
 
 
 /**
- * ViewSet for managing storage locations.
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
  */
 export const commissioningStoragesUpdate = (
     id: string,
@@ -33369,7 +33481,10 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningStoragesUpdateMutationError = ErrorResponse
     export type CommissioningStoragesUpdateMutationVariables = {id: string;data: StorageRequest}
 
-    /** ViewSet for managing storage locations. */
+    /**
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
+ */
 export const useCommissioningStoragesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningStoragesUpdate>>, TError,CommissioningStoragesUpdateMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
@@ -33381,7 +33496,8 @@ export const useCommissioningStoragesUpdate = <TError = ErrorResponse,
       return useMutation(getCommissioningStoragesUpdateMutationOptions(options), queryClient);
     }
     /**
- * ViewSet for managing storage locations.
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
  */
 export const commissioningStoragesPartialUpdate = (
     id: string,
@@ -33435,7 +33551,10 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningStoragesPartialUpdateMutationError = ErrorResponse
     export type CommissioningStoragesPartialUpdateMutationVariables = {id: string;data?: PatchedStorageRequest}
 
-    /** ViewSet for managing storage locations. */
+    /**
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
+ */
 export const useCommissioningStoragesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningStoragesPartialUpdate>>, TError,CommissioningStoragesPartialUpdateMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
@@ -33447,7 +33566,8 @@ export const useCommissioningStoragesPartialUpdate = <TError = ErrorResponse,
       return useMutation(getCommissioningStoragesPartialUpdateMutationOptions(options), queryClient);
     }
     /**
- * ViewSet for managing storage locations.
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
  */
 export const commissioningStoragesDestroy = (
     id: string,
@@ -33498,7 +33618,10 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningStoragesDestroyMutationError = ErrorResponse
     export type CommissioningStoragesDestroyMutationVariables = {id: string}
 
-    /** ViewSet for managing storage locations. */
+    /**
+ * ViewSet for managing storage locations. The office keeps the list; the
+ * crew reads it for documentation and stock.
+ */
 export const useCommissioningStoragesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningStoragesDestroy>>, TError,CommissioningStoragesDestroyMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<

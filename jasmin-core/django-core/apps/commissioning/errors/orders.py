@@ -6,6 +6,7 @@ from core.errors import (
     BadRequestError,
     ConflictError,
     ForbiddenError,
+    InternalError,
     NotFoundError,
 )
 
@@ -229,6 +230,23 @@ class OrderableItemReferenceInvalid(BadRequestError):
 
 class InvoiceNotFound(NotFoundError):
     code = "invoice.not_found"
+
+
+class DeliveryNoteNotFound(NotFoundError):
+    code = "delivery_note.not_found"
+
+
+class InvoiceEInvoiceMissing(ConflictError):
+    """The invoice has no stored PDF or no stored XML yet, so there is no
+    e-invoice to download."""
+
+    code = "invoice.e_invoice_missing"
+
+
+class InvoiceEInvoiceFailed(InternalError):
+    """The stored PDF carries no e-invoice XML and building one from it failed."""
+
+    code = "invoice.e_invoice_failed"
 
 
 class OfferGroupNotFound(NotFoundError):

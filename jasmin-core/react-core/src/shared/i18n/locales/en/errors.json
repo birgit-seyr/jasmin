@@ -277,6 +277,8 @@
   },
   "invoice": {
     "not_found": "Invoice not found.",
+    "e_invoice_missing": "The PDF and the e-invoice of this invoice aren't stored, so there's no e-invoice to download.",
+    "e_invoice_failed": "The e-invoice PDF could not be built. Please try again later; the plain PDF can still be downloaded.",
     "cannot_cancel_self": "An invoice cannot cancel itself.",
     "circular_cancellation": "Cancellation reference loop detected — please check the link.",
     "storno_missing_target": "A cancellation invoice must reference the invoice being canceled.",

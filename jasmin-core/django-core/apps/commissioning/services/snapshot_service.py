@@ -136,6 +136,15 @@ class SnapshotService:
 
         Returns the number of INVENTORY movements that were updated.
         """
+        # Local import: CurrentBalanceService imports SnapshotService.
+        from .current_balance_service import CurrentBalanceService
+
+        # The entity's stock lock before the later counts are read, so a count
+        # saved meanwhile is either seen here or computed after this commits.
+        CurrentBalanceService.acquire_locks_for_entities(
+            [(share_article_id, unit, size, storage_id)]
+        )
+
         # 1. Wipe all snapshots after the changed date — they are stale.
         SnapshotService.delete_snapshots_for_entity(
             share_article_id,
@@ -204,10 +213,6 @@ class SnapshotService:
         # Refresh the maintained current-balance projection. Done in every
         # path (even with no future inventories) because the movement change
         # that triggered the cascade has already shifted the running balance.
-        # Local import to avoid a circular import (CurrentBalanceService
-        # imports SnapshotService).
-        from .current_balance_service import CurrentBalanceService
-
         CurrentBalanceService.recompute_for_entity(
             share_article_id, unit, size, storage_id
         )

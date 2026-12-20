@@ -25,6 +25,7 @@ because the conformance post-process failed.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import subprocess
 import tempfile
@@ -34,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 _ASSETS = Path(__file__).parent / "facturx_assets"
 _SRGB_ICC = _ASSETS / "srgb.icc"
+# The name the factur-x standard gives the embedded XML.
+_FACTURX_FILENAME = "factur-x.xml"
 
 # Ghostscript prologue: registers the shipped sRGB profile as the document's
 # OutputIntent. Written to a temp file per run with the absolute ICC path baked
@@ -170,3 +173,74 @@ def to_facturx_pdfa3(
         raise
     except Exception as exc:
         raise FacturxConversionError(f"factur-x conversion failed: {exc}") from exc
+
+
+def embed_facturx_or_fallback(uploaded_file, uploaded_xml, *, invoice_pk):
+    """Turn the uploaded invoice PDF + its XML into a conformant factur-x
+    PDF/A-3 to store in place of the raw PDF.
+
+    On ANY failure — a conversion error, an I/O error reading the upload, a
+    missing dependency, an unexpected bug — log and return the original
+    ``uploaded_file`` unchanged. The invoice upload must never break because the
+    conformance post-process failed. Both file pointers are rewound to 0 either
+    way (success too), since ``uploaded_xml`` is still stored separately by the
+    caller.
+    """
+    from django.core.files.base import ContentFile
+
+    try:
+        pdf_bytes = uploaded_file.read()
+        xml_bytes = uploaded_xml.read()
+        hybrid_pdf = to_facturx_pdfa3(pdf_bytes, xml_bytes)
+        return ContentFile(hybrid_pdf, name=uploaded_file.name)
+    except Exception as exc:
+        # Deliberately broad: the upload path is load-bearing, so it must
+        # survive any post-process failure — disk-full temp, a non-executable
+        # gs (PermissionError, not FileNotFoundError), a bug in the converter.
+        # Fall back to storing the raw upload; log with the traceback so an
+        # unexpected failure is still diagnosable.
+        logger.warning(
+            "factur-x PDF/A-3 conversion failed for invoice %s: %s — "
+            "storing the un-converted upload",
+            invoice_pk,
+            exc,
+            exc_info=True,
+        )
+        return uploaded_file
+    finally:
+        # Rewind both for the caller (on success it still stores xml_file
+        # separately; on fallback it stores the raw file + xml). Suppress seek
+        # errors so this finally can never raise over the return value.
+        for handle in (uploaded_file, uploaded_xml):
+            with contextlib.suppress(Exception):
+                handle.seek(0)
+
+
+def carries_facturx_xml(pdf_bytes: bytes) -> bool:
+    """Whether ``pdf_bytes`` already embeds a ``factur-x.xml``, as the hybrid
+    the invoice upload stores does. An unreadable PDF counts as not carrying it.
+    """
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    try:
+        return _FACTURX_FILENAME in PdfReader(BytesIO(pdf_bytes)).attachments
+    except Exception:  # noqa: BLE001 - a malformed PDF can raise anything here; it then gets built
+        return False
+
+
+def build_e_invoice_pdf(pdf_bytes: bytes, xml_bytes: bytes) -> bytes:
+    """The conformant factur-x PDF/A-3 of a stored invoice.
+
+    The upload normally stores the hybrid already, which is returned as it is:
+    the stored file is what was sent and archived, and serving it costs no
+    Ghostscript run. Only a stored PDF without the XML (its conversion failed
+    at upload) is built here, from the stored PDF and XML.
+
+    Raises:
+        FacturxConversionError: the stored PDF has no XML and the build failed.
+    """
+    if carries_facturx_xml(pdf_bytes):
+        return pdf_bytes
+    return to_facturx_pdfa3(pdf_bytes, xml_bytes)

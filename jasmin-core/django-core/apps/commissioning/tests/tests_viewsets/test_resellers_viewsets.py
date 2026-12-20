@@ -1665,6 +1665,94 @@ class TestInvoiceEinvoiceXmlUpload:
             assert stored.read() == xml
 
 
+@pytest.mark.django_db
+class TestInvoiceEInvoicePdf:
+    """The e-PDF download serves the stored hybrid as it is, and builds one only
+    from a stored PDF without the XML. The builder itself is covered in
+    ``tests_services/test_facturx_pdfa3.py``."""
+
+    STORED_PDF = b"%PDF-1.4 stored"
+
+    @classmethod
+    def _invoice_with_files(cls):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        invoice = InvoiceResellerFactory(is_finalized=True)
+        invoice.file = SimpleUploadedFile("invoice.pdf", cls.STORED_PDF)
+        invoice.xml_file = SimpleUploadedFile("invoice.xml", b"<x/>")
+        invoice.save(update_fields=["file", "xml_file"])
+        return invoice
+
+    @staticmethod
+    def _get(api_client, invoice):
+        return api_client.get(
+            reverse("invoices-e-invoice-pdf", kwargs={"pk": invoice.pk})
+        )
+
+    def test_an_invoice_without_stored_files_is_refused(self, api_client, tenant):
+        resp = self._get(api_client, InvoiceResellerFactory(is_finalized=True))
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "invoice.e_invoice_missing"
+
+    def test_a_stored_hybrid_is_served_as_it_is(self, api_client, tenant, monkeypatch):
+        def _must_not_convert(*_a, **_k):
+            raise AssertionError("a stored hybrid must not be converted again")
+
+        monkeypatch.setattr(
+            "apps.commissioning.services.facturx_pdfa3.carries_facturx_xml",
+            lambda _pdf: True,
+        )
+        monkeypatch.setattr(
+            "apps.commissioning.services.facturx_pdfa3.to_facturx_pdfa3",
+            _must_not_convert,
+        )
+
+        resp = self._get(api_client, self._invoice_with_files())
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp["Content-Type"] == "application/pdf"
+        assert resp.content == self.STORED_PDF
+
+    def test_a_failed_build_is_reported(self, api_client, tenant, monkeypatch):
+        from apps.commissioning.services.facturx_pdfa3 import FacturxConversionError
+
+        def _boom(*_a, **_k):
+            raise FacturxConversionError("gs blew up")
+
+        monkeypatch.setattr(
+            "apps.commissioning.services.facturx_pdfa3.to_facturx_pdfa3", _boom
+        )
+
+        resp = self._get(api_client, self._invoice_with_files())
+
+        assert resp.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+        assert resp.data["code"] == "invoice.e_invoice_failed"
+
+    def test_a_file_missing_from_storage_is_reported_as_missing(
+        self, api_client, tenant
+    ):
+        invoice = self._invoice_with_files()
+        invoice.file.storage.delete(invoice.file.name)
+
+        resp = self._get(api_client, invoice)
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "invoice.e_invoice_missing"
+
+    def test_the_invoices_customer_may_not_download_it(self, tenant):
+        customer = JasminUserFactory(roles=["customer"])
+        invoice = self._invoice_with_files()
+        invoice.reseller.linked_user = customer
+        invoice.reseller.save(update_fields=["linked_user"])
+        client = APIClient()
+        client.force_authenticate(user=customer)
+
+        resp = self._get(client, invoice)
+
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+
+
 # ---------------------------------------------------------------------------
 # ResellerViewSet — an IBAN rewrite needs step-up
 # ---------------------------------------------------------------------------

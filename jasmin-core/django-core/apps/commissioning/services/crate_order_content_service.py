@@ -416,6 +416,9 @@ class CrateOrderContentService:
             raise CrateOrderContent.DoesNotExist(
                 "No CrateOrderContent found for the given crate type and period."
             )
+        # Locked as creating its delivery note locks it, so the write lands
+        # wholly before the crates are copied there or is refused after.
+        order = Order.objects.select_for_update().get(pk=order.pk)
         if order.is_finalized:
             raise FinalizedError("Cannot modify the crates of a finalized order.")
         lock_key = CrateOrderContentService._lock_crate_type(
@@ -488,6 +491,9 @@ class CrateOrderContentService:
         lock_order_pk = order_id or (slot_order.pk if slot_order else None)
         if lock_order_pk is None:
             return False
+        # The order row first, as in an update: its delivery note can't copy
+        # the crates while this delete is under way.
+        order = Order.objects.select_for_update().filter(pk=lock_order_pk).first()
         CrateOrderContentService._lock_crate_type(lock_order_pk, parsed.crate_type_id)
         line = crate_line_rows(
             CrateOrderContent.objects.filter(
@@ -500,6 +506,9 @@ class CrateOrderContentService:
         )
         if order_id and scope is not None:
             qs = scope(qs)
+        # Checked on the scoped rows, so another reseller's order stays unseen.
+        if order is not None and order.is_finalized and qs.exists():
+            raise FinalizedError("Cannot modify the crates of a finalized order.")
         deleted_count, _ = qs.delete()
         if not deleted_count and line and all(row.order_content_id for row in line):
             CrateOrderContentService._refuse_offer_bound(line, 0)

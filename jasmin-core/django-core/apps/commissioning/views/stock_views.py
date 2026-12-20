@@ -35,6 +35,7 @@ from ..serializers import (
     StorageLoggingEntrySerializer,
 )
 from ..services import SnapshotService, StockService
+from ..services.current_balance_service import CurrentBalanceService
 from ..services.inventory_counts import inventory_datetime, is_inventory_race
 from ..utils import (
     build_composite_id,
@@ -64,6 +65,40 @@ def _validated_inventory_metadata(request: Request) -> dict:
     serializer = InventoryMetadataSerializer(data=body(request))
     serializer.is_valid(raise_exception=True)
     return serializer.validated_data
+
+
+def _locked_day_inventory(
+    share_article, parsed: dict, storage, day_start, day_end
+) -> MovementShareArticle | None:
+    """The item's INVENTORY row of the day, locked, under the item's stock lock.
+
+    The stock lock comes before the balance is read: a harvest or purchase
+    saved meanwhile then either lands first and is counted, or waits and
+    recomputes this count's correction in its own cascade."""
+    CurrentBalanceService.acquire_locks_for_entities(
+        [
+            (
+                str(share_article.id),
+                parsed["unit"],
+                parsed["size"],
+                str(storage.id) if storage else None,
+            )
+        ]
+    )
+    return (
+        MovementShareArticle.objects.select_for_update()
+        .filter(
+            movement_type=MovementTypeOptions.INVENTORY,
+            share_article=share_article,
+            unit=parsed["unit"],
+            size=parsed["size"],
+            storage=storage,
+            date__gte=day_start,
+            date__lte=day_end,
+        )
+        .order_by("-date")
+        .first()
+    )
 
 
 class CurrentStockComparisonView(APIViewRolePermissionsMixin, APIView):
@@ -219,19 +254,8 @@ class CurrentStockComparisonView(APIViewRolePermissionsMixin, APIView):
         inventory_date_start = inventory_date.replace(hour=0, minute=0, second=0)
         inventory_date_end = inventory_date.replace(hour=23, minute=59, second=59)
 
-        existing = (
-            MovementShareArticle.objects.select_for_update()
-            .filter(
-                movement_type=MovementTypeOptions.INVENTORY,
-                share_article=share_article,
-                unit=parsed["unit"],
-                size=parsed["size"],
-                storage=storage,
-                date__gte=inventory_date_start,
-                date__lte=inventory_date_end,
-            )
-            .order_by("-date")
-            .first()
+        existing = _locked_day_inventory(
+            share_article, parsed, storage, inventory_date_start, inventory_date_end
         )
 
         # NOTE: snapshot invalidation happens INSIDE the mutation branches below
@@ -292,19 +316,12 @@ class CurrentStockComparisonView(APIViewRolePermissionsMixin, APIView):
                 # discard the office's count.
                 if not is_inventory_race(exc):
                     raise
-                existing = (
-                    MovementShareArticle.objects.select_for_update()
-                    .filter(
-                        movement_type=MovementTypeOptions.INVENTORY,
-                        share_article=share_article,
-                        unit=parsed["unit"],
-                        size=parsed["size"],
-                        storage=storage,
-                        date__gte=inventory_date_start,
-                        date__lte=inventory_date_end,
-                    )
-                    .order_by("-date")
-                    .first()
+                existing = _locked_day_inventory(
+                    share_article,
+                    parsed,
+                    storage,
+                    inventory_date_start,
+                    inventory_date_end,
                 )
                 if existing is None:
                     raise

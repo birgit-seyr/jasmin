@@ -76,6 +76,12 @@ CREW_MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/plots/", "post", "staff", "deny"),
     ("/api/commissioning/plots/", "post", "gardener", "deny"),
     ("/api/commissioning/plots/", "post", "office", "4xx"),
+    # ------- Storages (Staff read, Office write) -------
+    ("/api/commissioning/storages/", "get", "staff", "ok"),
+    ("/api/commissioning/storages/", "get", "gardener", "ok"),
+    ("/api/commissioning/storages/", "post", "staff", "deny"),
+    ("/api/commissioning/storages/", "post", "gardener", "deny"),
+    ("/api/commissioning/storages/", "post", "office", "4xx"),
     # ------- Orders delivery days (StaffOrMemberOrCustomer read, Office write) -------
     ("/api/commissioning/orders_delivery_days/", "get", "staff", "ok"),
     ("/api/commissioning/orders_delivery_days/", "get", "gardener", "ok"),
@@ -127,15 +133,17 @@ CREW_MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/delivery_tours/update_tours/", "post", "gardener", "deny"),
     ("/api/commissioning/delivery_tours/update_tours/", "post", "office", "4xx"),
     # ======= commissioning: members =======
-    # ------- Cooperative shares (Staff read, Office write) -------
-    ("/api/commissioning/coop_shares/", "get", "staff", "ok"),
-    ("/api/commissioning/coop_shares/", "get", "gardener", "ok"),
+    # ------- Cooperative shares (Office only) -------
+    ("/api/commissioning/coop_shares/", "get", "staff", "deny"),
+    ("/api/commissioning/coop_shares/", "get", "gardener", "deny"),
+    ("/api/commissioning/coop_shares/", "get", "office", "ok"),
     ("/api/commissioning/coop_shares/", "post", "staff", "deny"),
     ("/api/commissioning/coop_shares/", "post", "gardener", "deny"),
     ("/api/commissioning/coop_shares/", "post", "office", "4xx"),
-    # ------- Member loans (Staff read, Office write) -------
-    ("/api/commissioning/member_loans/", "get", "staff", "ok"),
-    ("/api/commissioning/member_loans/", "get", "gardener", "ok"),
+    # ------- Member loans (Office only) -------
+    ("/api/commissioning/member_loans/", "get", "staff", "deny"),
+    ("/api/commissioning/member_loans/", "get", "gardener", "deny"),
+    ("/api/commissioning/member_loans/", "get", "office", "ok"),
     ("/api/commissioning/member_loans/", "post", "staff", "deny"),
     ("/api/commissioning/member_loans/", "post", "gardener", "deny"),
     ("/api/commissioning/member_loans/", "post", "office", "4xx"),

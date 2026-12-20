@@ -2,7 +2,7 @@
 # Managed by scripts/ruff_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/ruff_baseline.py freeze
-# 171 finding(s).
+# 170 finding(s).
 
 apps/accounts/backends.py: N806 Variable `UserModel` in function should be lowercase
 apps/accounts/models.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
@@ -131,7 +131,6 @@ apps/commissioning/tests/tests_viewsets/test_member_detail_scoping.py: N801 Clas
 apps/commissioning/tests/tests_viewsets/test_member_detail_scoping.py: N801 Class name `TestMember_CannotAccessResellerEndpoints` should use CapWords convention
 apps/commissioning/tests/tests_viewsets/test_member_detail_scoping.py: N801 Class name `TestShareDelivery_MemberRoleScoping` should use CapWords convention
 apps/commissioning/utils/composite_id_utils.py: PLR0913 Too many parameters in function definition (7 > 5)
-apps/commissioning/utils/lookup.py: PLR0913 Too many parameters in function definition (6 > 5)
 apps/commissioning/utils/packing_divergence.py: PLR0913 Too many parameters in function definition (7 > 5)
 apps/commissioning/utils/packing_queries.py: PLR0913 Too many parameters in function definition (7 > 5)
 apps/commissioning/utils/share_type_variation_amounts.py: PLR0913 Too many parameters in function definition (6 > 5)

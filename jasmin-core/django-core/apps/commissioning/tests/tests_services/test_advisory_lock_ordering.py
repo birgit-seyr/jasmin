@@ -19,12 +19,16 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.commissioning.services.current_balance_service import CurrentBalanceService
 from apps.commissioning.services.snapshot_service import SnapshotService
 from apps.commissioning.services.theoretical_objects import (
     recalculate_actual_corrections,
 )
+from apps.commissioning.tests.factories import ShareArticleFactory, StorageFactory
+from apps.commissioning.views.stock_views import _locked_day_inventory
 
 
 def test_acquire_locks_for_entities_sorted_and_deduped():
@@ -121,3 +125,54 @@ def test_recalculate_actual_corrections_locks_theoretical_sum_sorted(tenant):
         "theoretical_sum:art1:KG:M:s1:HARVEST",
         "theoretical_sum:art2:KG:M:s1:HARVEST",
     ]
+
+
+def _queries_before_each_lock():
+    """Patches the advisory lock to note, per key, how many queries ran
+    before it; returns the patcher, the notes and the query capture."""
+    captured = CaptureQueriesContext(connection)
+    notes: list[tuple[str, int]] = []
+    patcher = patch(
+        "core.db_locks.acquire_advisory_xact_lock",
+        side_effect=lambda key: notes.append((key, len(captured.captured_queries))),
+    )
+    return patcher, notes, captured
+
+
+@pytest.mark.django_db
+def test_a_cascade_takes_the_stock_lock_before_reading_the_later_counts(tenant):
+    """A count saved meanwhile is then either seen by the cascade or computed
+    after it commits, never against a balance the cascade is about to change."""
+    patcher, notes, captured = _queries_before_each_lock()
+
+    with captured, patcher:
+        SnapshotService.cascade_future_inventories(
+            share_article_id="art1",
+            unit="KG",
+            size="M",
+            storage_id="s1",
+            after_date=datetime.datetime(2026, 4, 6, 12, tzinfo=datetime.UTC),
+        )
+
+    assert notes[0] == ("current_balance:art1:KG:M:s1", 0)
+
+
+@pytest.mark.django_db
+def test_a_stock_count_takes_the_stock_lock_before_reading_the_days_count(tenant):
+    """A harvest or purchase saved meanwhile then lands first and is counted,
+    or waits and recomputes this count's correction in its own cascade."""
+    share_article = ShareArticleFactory()
+    storage = StorageFactory()
+    day_start = datetime.datetime(2026, 4, 6, tzinfo=datetime.UTC)
+    patcher, notes, captured = _queries_before_each_lock()
+
+    with captured, patcher:
+        _locked_day_inventory(
+            share_article,
+            {"unit": "KG", "size": "M"},
+            storage,
+            day_start,
+            day_start + datetime.timedelta(hours=23, minutes=59),
+        )
+
+    assert notes == [(f"current_balance:{share_article.id}:KG:M:{storage.id}", 0)]

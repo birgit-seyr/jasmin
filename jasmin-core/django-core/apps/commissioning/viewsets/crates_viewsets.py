@@ -27,9 +27,11 @@ from ..errors import (
     CrateContentInvoiceMissingRequired,
     CrateDeliveryNoteContentMissingRequired,
     CrateNetPriceInUse,
+    CrateNotFound,
     CratesDisabledOnDocuments,
-    FinalizedError,
+    DeliveryNoteNotFound,
     InvalidAmount,
+    InvoiceNotFound,
 )
 from ..models import (
     Crate,
@@ -129,17 +131,6 @@ def _crate_update_fields(
     else:
         new_row_defaults["tax_rate"] = resolve_tax_rate()
     return update_fields, new_row_defaults
-
-
-def _reject_finalized(
-    obj: DeliveryNoteReseller | InvoiceReseller, kind: str, action: str
-) -> None:
-    """Raise ``FinalizedError`` if ``obj`` is finalized; otherwise do nothing."""
-    if obj.is_finalized:
-        raise FinalizedError(
-            f"Cannot {action} {kind}",
-            code=f"{kind.replace(' ', '_')}.finalized",
-        )
 
 
 def _reject_if_crates_disabled() -> None:
@@ -329,6 +320,7 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
             DeliveryNoteReseller,
             params["delivery_note_id"],
             "Delivery note",
+            error_cls=DeliveryNoteNotFound,
         )
 
         rows = CrateDeliveryNoteContent.objects.filter(
@@ -373,10 +365,15 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
             DeliveryNoteReseller,
             delivery_note_id,
             "Delivery note",
+            error_cls=DeliveryNoteNotFound,
         )
-        _reject_finalized(delivery_note, "delivery note", "add crates to finalized")
+        delivery_note.assert_not_finalized(
+            label="Delivery note", code="delivery_note.already_finalized"
+        )
 
-        crate_type = get_or_404(Crate, crate_type_id, "Crate type")
+        crate_type = get_or_404(
+            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
+        )
         data = _validated_crate_write(
             CrateDeliveryNoteContentWriteRequestSerializer, request
         )
@@ -438,11 +435,18 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
             )
 
         delivery_note = get_or_404(
-            DeliveryNoteReseller, delivery_note_id, "Delivery note"
+            DeliveryNoteReseller,
+            delivery_note_id,
+            "Delivery note",
+            error_cls=DeliveryNoteNotFound,
         )
-        _reject_finalized(delivery_note, "delivery note", "modify crates in finalized")
+        delivery_note.assert_not_finalized(
+            label="Delivery note", code="delivery_note.already_finalized"
+        )
 
-        crate_type = get_or_404(Crate, crate_type_id, "Crate type")
+        crate_type = get_or_404(
+            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
+        )
         line_id = _crate_line_of_type(pk, crate_type)
         data = _validated_crate_write(
             CrateDeliveryNoteContentWriteRequestSerializer, request
@@ -503,13 +507,18 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
             )
 
         delivery_note = get_or_404(
-            DeliveryNoteReseller, delivery_note_id, "Delivery note"
+            DeliveryNoteReseller,
+            delivery_note_id,
+            "Delivery note",
+            error_cls=DeliveryNoteNotFound,
         )
-        _reject_finalized(
-            delivery_note, "delivery note", "delete crates from finalized"
+        delivery_note.assert_not_finalized(
+            label="Delivery note", code="delivery_note.already_finalized"
         )
 
-        crate_type = get_or_404(Crate, crate_type_id, "Crate type")
+        crate_type = get_or_404(
+            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
+        )
 
         _delete_crate_line(
             _DocumentCrateRows(
@@ -593,6 +602,7 @@ class CrateContentInvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelVie
             InvoiceReseller,
             params["invoice_id"],
             "Invoice",
+            error_cls=InvoiceNotFound,
         )
 
         rows = CrateContentInvoiceReseller.objects.filter(
@@ -626,10 +636,14 @@ class CrateContentInvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelVie
                 "invoice_id, crate_type and amount are required"
             )
 
-        invoice = get_or_404(InvoiceReseller, invoice_id, "Invoice")
-        _reject_finalized(invoice, "invoice", "add crates to finalized")
+        invoice = get_or_404(
+            InvoiceReseller, invoice_id, "Invoice", error_cls=InvoiceNotFound
+        )
+        invoice.assert_not_finalized(label="Invoice", code="invoice.already_finalized")
 
-        crate_type = get_or_404(Crate, crate_type_id, "Crate type")
+        crate_type = get_or_404(
+            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
+        )
         data = _validated_crate_write(
             CrateInvoiceContentWriteRequestSerializer, request
         )
@@ -683,10 +697,14 @@ class CrateContentInvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelVie
                 "invoice_id, crate_type and amount are required"
             )
 
-        invoice = get_or_404(InvoiceReseller, invoice_id, "Invoice")
-        _reject_finalized(invoice, "invoice", "modify crates in finalized")
+        invoice = get_or_404(
+            InvoiceReseller, invoice_id, "Invoice", error_cls=InvoiceNotFound
+        )
+        invoice.assert_not_finalized(label="Invoice", code="invoice.already_finalized")
 
-        crate_type = get_or_404(Crate, crate_type_id, "Crate type")
+        crate_type = get_or_404(
+            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
+        )
         line_id = _crate_line_of_type(pk, crate_type)
         data = _validated_crate_write(
             CrateInvoiceContentWriteRequestSerializer, request
@@ -738,10 +756,14 @@ class CrateContentInvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelVie
                 "invoice_id and crate_type query parameters are required"
             )
 
-        invoice = get_or_404(InvoiceReseller, invoice_id, "Invoice")
-        _reject_finalized(invoice, "invoice", "delete crates from finalized")
+        invoice = get_or_404(
+            InvoiceReseller, invoice_id, "Invoice", error_cls=InvoiceNotFound
+        )
+        invoice.assert_not_finalized(label="Invoice", code="invoice.already_finalized")
 
-        crate_type = get_or_404(Crate, crate_type_id, "Crate type")
+        crate_type = get_or_404(
+            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
+        )
 
         _delete_crate_line(
             _DocumentCrateRows(

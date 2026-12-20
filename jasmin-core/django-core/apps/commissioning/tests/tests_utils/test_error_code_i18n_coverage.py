@@ -273,6 +273,34 @@ def test_every_bulk_send_failure_has_i18n_entry(lang: str) -> None:
     assert set(texts["reasons"]) == set(SendFailure.values)
 
 
+def test_no_error_code_is_built_at_runtime() -> None:
+    """A wire code put together from pieces (an f-string, ``+``, ``%`` or
+    ``.format``) is invisible to the coverage test above, so its translation
+    can be missing without anything failing. A code is a literal, a class
+    attribute, or a variable a code-forwarding helper hands on."""
+    callees = _jasmin_error_callees()
+    built: list[str] = []
+    for path in _app_modules():
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not isinstance(node, ast.Call) or _call_name(node) not in callees:
+                continue
+            for kw in node.keywords:
+                value = kw.value
+                if kw.arg == "code" and (
+                    isinstance(value, (ast.JoinedStr, ast.BinOp))
+                    or (
+                        isinstance(value, ast.Call)
+                        and isinstance(value.func, ast.Attribute)
+                        and value.func.attr == "format"
+                    )
+                ):
+                    built.append(f"{_relative(path)}:{node.lineno}")
+    assert not built, (
+        "error code(s) built at runtime — write each code out as a literal, "
+        "or give it an error class:\n" + "\n".join(f"  - {b}" for b in built)
+    )
+
+
 def test_discovery_finds_every_known_errors_module() -> None:
     """Scope guard for the guard: the scan must still reach every errors.py.
 

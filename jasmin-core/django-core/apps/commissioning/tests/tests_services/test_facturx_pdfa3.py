@@ -13,6 +13,9 @@ import pytest
 
 from apps.commissioning.services.facturx_pdfa3 import (
     FacturxConversionError,
+    build_e_invoice_pdf,
+    carries_facturx_xml,
+    embed_facturx_or_fallback,
     to_facturx_pdfa3,
 )
 
@@ -109,6 +112,61 @@ class TestToFacturxPdfa3:
             to_facturx_pdfa3(b"this is not a pdf", _MINIMAL_FACTURX_XML)
 
 
+@_needs_gs
+class TestBuildEInvoicePdf:
+    """The e-PDF download hands out one conformant hybrid: the stored one as it
+    is, or one built from a stored PDF that lacks the XML."""
+
+    def test_a_stored_hybrid_is_returned_unchanged(self, monkeypatch):
+        from io import BytesIO
+
+        from pypdf import PdfReader
+
+        hybrid = to_facturx_pdfa3(_sample_invoice_pdf(), _MINIMAL_FACTURX_XML)
+
+        def _must_not_convert(*_a, **_k):
+            raise AssertionError("a stored hybrid must not be converted again")
+
+        monkeypatch.setattr(
+            "apps.commissioning.services.facturx_pdfa3.to_facturx_pdfa3",
+            _must_not_convert,
+        )
+        result = build_e_invoice_pdf(hybrid, _MINIMAL_FACTURX_XML)
+
+        assert result == hybrid
+        attachments = PdfReader(BytesIO(result)).attachments
+        assert list(attachments) == ["factur-x.xml"]
+        assert len(attachments["factur-x.xml"]) == 1
+
+    def test_a_plain_stored_pdf_is_built_into_a_hybrid(self):
+        import facturx
+
+        plain = _sample_invoice_pdf()
+        assert not carries_facturx_xml(plain)
+
+        result = build_e_invoice_pdf(plain, _MINIMAL_FACTURX_XML)
+
+        filename, extracted = facturx.get_facturx_xml_from_pdf(result, check_xsd=False)
+        assert filename == "factur-x.xml"
+        assert extracted == _MINIMAL_FACTURX_XML
+
+
+class TestBuildEInvoicePdfFailure:
+    def test_a_failed_build_raises_the_typed_error(self, monkeypatch):
+        def _boom(*_a, **_k):
+            raise FacturxConversionError("gs blew up")
+
+        monkeypatch.setattr(
+            "apps.commissioning.services.facturx_pdfa3.to_facturx_pdfa3", _boom
+        )
+
+        with pytest.raises(FacturxConversionError):
+            build_e_invoice_pdf(b"%PDF-1.4 plain", _MINIMAL_FACTURX_XML)
+
+    def test_an_unreadable_pdf_carries_no_xml(self):
+        assert carries_facturx_xml(b"this is not a pdf") is False
+
+
 class TestServiceContractErrorWrapping:
     """The service must honour its docstring: EVERY failure surfaces as
     FacturxConversionError, never a raw OSError — otherwise the caller's
@@ -135,7 +193,6 @@ class TestUploadFallback:
 
     @staticmethod
     def _patch_converter(monkeypatch, exc):
-        # The helper imports to_facturx_pdfa3 lazily from source, so patch there.
         def _boom(*_a, **_k):
             raise exc
 
@@ -146,15 +203,11 @@ class TestUploadFallback:
     def _run(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
-        from apps.commissioning.viewsets import resellers_viewsets
-
         pdf = SimpleUploadedFile(
             "inv.pdf", b"%PDF-1.4 fake", content_type="application/pdf"
         )
         xml = SimpleUploadedFile("inv.xml", b"<x/>", content_type="application/xml")
-        result = resellers_viewsets._embed_facturx_or_fallback(
-            pdf, xml, invoice_pk="INV1"
-        )
+        result = embed_facturx_or_fallback(pdf, xml, invoice_pk="INV1")
         return result, pdf, xml
 
     def test_falls_back_on_typed_conversion_error(self, monkeypatch):
@@ -179,8 +232,6 @@ class TestUploadFallback:
         # escape the helper — it falls back to the (same) raw upload.
         from django.core.files.uploadedfile import SimpleUploadedFile
 
-        from apps.commissioning.viewsets import resellers_viewsets
-
         class _ExplodingFile:
             name = "inv.pdf"
 
@@ -197,9 +248,7 @@ class TestUploadFallback:
         xml = SimpleUploadedFile("inv.xml", b"<x/>", content_type="application/xml")
 
         # Must not raise, and returns the raw (exploding) upload for storage.
-        result = resellers_viewsets._embed_facturx_or_fallback(
-            pdf, xml, invoice_pk="INV1"
-        )
+        result = embed_facturx_or_fallback(pdf, xml, invoice_pk="INV1")
         assert result is pdf
         assert pdf.seeks >= 1  # rewound in the finally despite the read error
         assert xml.read() == b"<x/>"  # xml handle rewound too
