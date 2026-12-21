@@ -6,6 +6,7 @@ import ToolTipIcon from "@shared/ui/ToolTipIcon";
 import { isFieldDisabled } from "@shared/utils";
 import { outsideWindow, type ValidityWindow } from "@shared/utils/validityRange";
 import { useDateFormat } from "../configuration/useDateFormat";
+import { isNewRow } from "@shared/tables/newRow";
 
 /** Where a saved row's start may move — see ``validFromEarlierMove``. */
 export interface EarlierStartWindow {
@@ -139,7 +140,7 @@ export const useTimeBoundColumns = (options: TimeBoundColumnOptions) => {
     if (!validFromEarlierMove && !validFromLockedOnSave) return isFieldDisabled;
     return (record: TableRecord) =>
       !validFromEarlierMove?.(record) &&
-      (validFromLockedOnSave ? record.key !== -1 : isFieldDisabled(record));
+      (validFromLockedOnSave ? !isNewRow(record) : isFieldDisabled(record));
   }, [validFromEarlierMove, validFromLockedOnSave]);
 
   // valid_until: Sundays only; strictly AFTER the (live) valid_from — a range

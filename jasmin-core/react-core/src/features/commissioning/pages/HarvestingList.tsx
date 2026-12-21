@@ -29,7 +29,7 @@ import {
 // for the click-to-load architecture.
 import HarvestingListPDFGenerator from "@features/commissioning/pdfs/exports/HarvestingListPDFGenerator";
 import { DaySelector, WeekSelector } from "@shared/selectors";
-import { EditableTable, wrapApiFunctions } from "@shared/tables";
+import { EditableTable, wrapApiFunctions, isNewRow } from "@shared/tables";
 import type {
   ApiFunctions,
   TableRecord,
@@ -158,7 +158,7 @@ export default function HarvestingList() {
   );
 
   const customEdit = useCallback((record: TableRecord, form: FormInstance) => {
-    if (record.key === -1) {
+    if (isNewRow(record)) {
       const defaultValues = {
         size: "M",
       };

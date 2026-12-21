@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import {
   useDateFormat,
   useDeliveryStationDays,
-  useMemberDeliveryEditModal,
   useTenant,
 } from "@hooks/index";
 import { useEnterToSubmit } from "@shared/modals/shared";
@@ -13,6 +12,7 @@ import type {
   ShareDelivery,
   Subscription,
 } from "@shared/api/generated/models";
+import { useMemberDeliveryEditModal } from "../hooks/modals/useMemberDeliveryEditModal";
 import { useMemberDeliveryChangeRules } from "../hooks/useMemberDeliveryChangeRules";
 
 interface MemberDeliveryEditModalProps {

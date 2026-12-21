@@ -9,10 +9,16 @@ import { ToolTipIcon } from "@shared/ui";
 import { useContactColumns, useIsActiveColumn, useTenant } from "@hooks/index";
 import { isFieldDisabled } from "@shared/utils";
 import { useNumberColumn } from "./useNumberColumn";
+import { isNewRow } from "@shared/tables";
 
 export type DeliveryStationRow = DeliveryStation & TableRecord;
 
 const NO_ACTION_COLUMNS: EditableColumnConfig<DeliveryStationRow>[] = [];
+
+// The linked reseller shares the station's address, so its lock holds here too.
+const isStationFieldLocked = (record: TableRecord): boolean =>
+  isFieldDisabled(record) ||
+  (!isNewRow(record) && record.linked_reseller_can_be_deleted === false);
 
 /**
  * The columns of the delivery station list, also used by a station's edit
@@ -36,9 +42,17 @@ export function useDeliveryStationListColumns(
   const contactColumns = useContactColumns({
     translationPrefix: "delivery_stations",
     overrides: {
-      address: { inputType: "text", required: true, disabled: isFieldDisabled },
-      zipCode: { inputType: "text", required: true, disabled: isFieldDisabled },
-      city: { inputType: "text", required: true, disabled: isFieldDisabled },
+      address: {
+        inputType: "text",
+        required: true,
+        disabled: isStationFieldLocked,
+      },
+      zipCode: {
+        inputType: "text",
+        required: true,
+        disabled: isStationFieldLocked,
+      },
+      city: { inputType: "text", required: true, disabled: isStationFieldLocked },
     },
   });
 
@@ -77,7 +91,7 @@ export function useDeliveryStationListColumns(
         width: "9em",
         align: "left",
         sortable: true,
-        disabled: isFieldDisabled,
+        disabled: isStationFieldLocked,
       },
       ...actionColumns,
       contactColumns.companyName,

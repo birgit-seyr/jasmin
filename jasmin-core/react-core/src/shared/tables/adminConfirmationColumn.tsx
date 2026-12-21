@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { StatusButton } from "@shared/ui";
 import type { EditableColumnConfig, TableRecord } from "./BasicEditableTable/types";
+import { isNewRow } from "./newRow";
 
 export interface AdminStatusVariant {
   /** StatusButton variant: "adminConfirmed" | "adminPending" | "adminRejected". */
@@ -53,7 +54,7 @@ export function adminConfirmationColumn<T extends TableRecord>({
     readOnly: true,
     render: (_value: unknown, record: T) => {
       const status = getAdminStatus(record);
-      const isEditing = record.key === -1 || Boolean(record.isEditing);
+      const isEditing = isNewRow(record) || Boolean(record.isEditing);
       return (
         <StatusButton
           variant={status.variant}

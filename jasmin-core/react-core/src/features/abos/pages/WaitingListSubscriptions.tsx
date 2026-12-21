@@ -20,7 +20,7 @@ import {
 } from "@features/abos/utils/stationCapacity";
 import { termWeekKeys } from "@shared/utils/weekRange";
 import { offerErrorMessage } from "@features/abos/utils/offerErrorMessage";
-import { EditableTable, wrapApiFunctions } from "@shared/tables";
+import { EditableTable, wrapApiFunctions, isNewRow } from "@shared/tables";
 import type {
   ApiFunctions,
   EditableColumnConfig,
@@ -125,7 +125,7 @@ export default function WaitingListSubscriptions() {
     selectedRowKeys,
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
-  } = useTableRowSelection((record: TableRecord) => record.key === -1);
+  } = useTableRowSelection((record: TableRecord) => isNewRow(record));
 
   const validateCancelledDate = useCallback(
     (record: SubscriptionRecord) => {
@@ -187,7 +187,7 @@ export default function WaitingListSubscriptions() {
       record: TableRecord,
       form: { setFieldsValue: (v: Record<string, unknown>) => void },
     ) => {
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues = {
           is_trial: false,
           quantity: 1,
@@ -237,7 +237,7 @@ export default function WaitingListSubscriptions() {
     useInvalidateAfterTableMutation(invalidateData);
 
   const subscriptionHasStarted = useCallback((record: SubscriptionRecord) => {
-    if (record.key === -1) return false;
+    if (isNewRow(record)) return false;
     if (record.valid_from) {
       const validFromDate = dayjs(record.valid_from);
       const today = dayjs().startOf("day");
@@ -443,7 +443,7 @@ export default function WaitingListSubscriptions() {
         align: "left",
         width: "24em",
         render: (_value: unknown, record: SubscriptionRecord) => {
-          if (record.key === -1) return null;
+          if (isNewRow(record)) return null;
           if (offerDeclinedOrExpired(record)) {
             return (
               <StatusTag state="cancelled">

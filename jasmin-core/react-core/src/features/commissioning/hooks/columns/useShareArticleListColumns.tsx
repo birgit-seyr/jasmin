@@ -40,9 +40,9 @@ const hideUnusedInModal = (
   column.hidden ? { ...column, hideInModal: true } : column;
 
 /**
- * The weight per piece and the pieces per kg, each for the small, medium and
- * large size. A farm that shows no sizes keeps only the medium ones, named
- * without the size.
+ * The weight per piece, the pieces per kg, the weight per bunch and the pieces
+ * per bunch, each for the small, medium and large size. A farm that shows no
+ * sizes keeps only the medium ones, named without the size.
  */
 function sizeColumns(
   t: TFunction,
@@ -52,6 +52,8 @@ function sizeColumns(
   const measures = [
     { field: "kg_per_piece", inputType: "positive_decimal3", decimals: 3 },
     { field: "pieces_per_kg", inputType: "positive_integer", decimals: 0 },
+    { field: "kg_per_bunch", inputType: "positive_decimal3", decimals: 3 },
+    { field: "pieces_per_bunch", inputType: "positive_integer", decimals: 0 },
   ] as const;
   return measures.flatMap(({ field, inputType, decimals }) =>
     (["S", "M", "L"] as const).map((size) => {

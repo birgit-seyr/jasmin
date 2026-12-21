@@ -25,7 +25,7 @@ import { withUpstreamDiffs } from "./upstreamDiffColumns";
 import { useAmountUnitSizeColumns, useShareArticleColumn, useVarietyColumn } from '@features/commissioning/hooks';
 import { useDocumentCrateTable } from "@features/commissioning/hooks/useDocumentCrateTable";
 import { FinalizedNotice } from '@features/commissioning/components';
-import { EditableTable, gatedByPermission, wrapApiFunctions } from "@shared/tables";
+import { EditableTable, gatedByPermission, wrapApiFunctions, isNewRow } from "@shared/tables";
 import type {
   ApiFunctions,
   EditableColumnConfig,
@@ -171,7 +171,7 @@ export default function DeliveryNoteModal({
     () => [
       {
         ...shareArticleColumn,
-        disabled: (record) => record.key !== -1,
+        disabled: (record) => !isNewRow(record),
       },
       varietyColumn,
       ...withUpstreamDiffs(amountUnitSizeColumns, format),

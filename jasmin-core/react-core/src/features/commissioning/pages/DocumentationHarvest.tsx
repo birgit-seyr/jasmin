@@ -17,7 +17,7 @@ import { ExportCsvHarvest } from "@features/commissioning/modals";
 import { DownloadIcon } from "@shared/icons";
 import { DaySelector, WeekSelector } from "@shared/selectors";
 import { StorageSelector } from "@features/commissioning/selectors";
-import { EditableTable, wrapApiFunctions } from "@shared/tables";
+import { EditableTable, wrapApiFunctions, isNewRow } from "@shared/tables";
 import type {
   ApiFunctions,
   EditableColumnConfig,
@@ -106,7 +106,7 @@ export default function DocumentationHarvest() {
     selectedRowKeys,
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
-  } = useTableRowSelection((record: TableRecord) => record.key === -1);
+  } = useTableRowSelection((record: TableRecord) => isNewRow(record));
 
   // A storage-matched harvest row is worth showing only if it carries a plan
   // or a documented harvest. One documented as 0 counts: hidden, it would
@@ -200,7 +200,7 @@ export default function DocumentationHarvest() {
       canEdit: isStaff && !isPast,
       canDelete: isStaff && !isPast && !isMobile,
       canDeleteRecord: (record: TableRecord) => {
-        if (record.key === -1 || !record.id) {
+        if (isNewRow(record) || !record.id) {
           return true;
         }
         if (
@@ -297,12 +297,10 @@ export default function DocumentationHarvest() {
                   }),
                 })
               }
-              buttonText={
-                t("commissioning.set_as_expected_harvest_for", {
-                  storage:
-                    storages.find((s) => s.id === selectedStorage)?.name ?? "",
-                }) || t("commissioning.set_as_expected_harvest")
-              }
+              buttonText={t("commissioning.set_as_expected_harvest_for", {
+                storage:
+                  storages.find((s) => s.id === selectedStorage)?.name ?? "",
+              })}
               buttonProps={{ type: "primary" }}
               disabled={
                 !isShortTermStorage ||

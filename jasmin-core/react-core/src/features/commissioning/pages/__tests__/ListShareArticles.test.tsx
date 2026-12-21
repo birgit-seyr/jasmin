@@ -341,6 +341,7 @@ describe("ListShareArticles loading and layout", () => {
     // The price buttons' column has no title; the titles after it, all under "commissioning.":
     const titlesAfterPrices = `${DESCRIPTION} ${VEG_SHARE} ${HONEY_SHARE} for_resellers
       kg_per_piece_S kg_per_piece_M kg_per_piece_L pieces_per_kg_S pieces_per_kg_M pieces_per_kg_L
+      kg_per_bunch_S kg_per_bunch_M kg_per_bunch_L pieces_per_bunch_S pieces_per_bunch_M pieces_per_bunch_L
       packing_station percentage_added_to_commissioning_list_packing
       packing_step.kg packing_step.pieces packing_step.bunches default_kg_per_pu_harvest
       default_pieces_per_pu_harvest default_bunches_per_pu_harvest default_crate_harvest default_commissioning_unit
@@ -839,18 +840,12 @@ describe("ListShareArticles tenant settings", () => {
     await renderLoaded();
 
     const titles = columnTitles();
-    for (const sized of [
-      "commissioning.kg_per_piece_S",
-      "commissioning.kg_per_piece_M",
-      "commissioning.kg_per_piece_L",
-      "commissioning.pieces_per_kg_S",
-      "commissioning.pieces_per_kg_M",
-      "commissioning.pieces_per_kg_L",
-    ]) {
-      expect(titles, sized).not.toContain(sized);
+    for (const measure of ["kg_per_piece", "pieces_per_kg", "kg_per_bunch", "pieces_per_bunch"]) {
+      for (const size of ["S", "M", "L"]) {
+        expect(titles, `${measure}_${size}`).not.toContain(`commissioning.${measure}_${size}`);
+      }
+      expect(titles).toContain(`commissioning.${measure}`);
     }
-    expect(titles).toContain("commissioning.kg_per_piece");
-    expect(titles).toContain("commissioning.pieces_per_kg");
   });
 
   it("packs a new article at the first station unless another is picked", async () => {
@@ -885,12 +880,12 @@ describe("ListShareArticles tenant settings", () => {
 
   it.each([
     ["BULK", true], ["MIXED", true], ["BOXES", false],
-  ])("shows the bulk packing surcharge, after the pieces per kg, when the farm packs %s: %s", async (mode, shown) => {
+  ])("shows the bulk packing surcharge, after the weights, when the farm packs %s: %s", async (mode, shown) => {
     tenantState.settings = { packing_mode: mode };
     await renderLoaded();
 
     const titles = columnTitles();
-    expect(titles.indexOf(BULK_SURCHARGE)).toBe(shown ? titles.indexOf("commissioning.pieces_per_kg_L") + 1 : -1);
+    expect(titles.indexOf(BULK_SURCHARGE)).toBe(shown ? titles.indexOf("commissioning.pieces_per_bunch_L") + 1 : -1);
   });
 
   it("shows the bulk packing surcharge after the packing station where the sizes differ", async () => {

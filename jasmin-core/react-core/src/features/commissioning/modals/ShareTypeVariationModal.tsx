@@ -36,6 +36,7 @@ import {
   sameCellValue,
   withNewRowDefaults,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -60,23 +61,12 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import VirtualComponentModal from "./VirtualComponentModal";
 
-interface ShareTypeVariationRecord extends TableRecord {
-  size?: string;
-  size_name?: string;
-  variation_type?: string;
-  valid_from?: string | null;
-  valid_until?: string | null;
-  active_target_weight?: string | null;
-  description?: string;
-  used_crate?: string;
-  used_crate_name?: string;
-  can_be_deleted?: boolean;
-  picture?: string | null;
-  is_packed_bulk?: boolean;
-  /** ``is_packed_bulk`` as the table's choice; see ``packingColumn``. */
-  packing?: Packing;
-  [key: string]: unknown;
-}
+type ShareTypeVariationRecord = TableRecord &
+  Partial<Omit<ShareTypeVariation, "id">> & {
+    used_crate_name?: string;
+    /** ``is_packed_bulk`` as the table's choice; see ``packingColumn``. */
+    packing?: Packing;
+  };
 
 type Packing = "BOXED" | "LOOSE";
 
@@ -208,7 +198,7 @@ function useSubscriptionColumns({
         readOnly: true,
         render: (_: unknown, record: ShareTypeVariationRecord) => (
           <>
-            {record.key !== -1 && (
+            {!isNewRow(record) && (
               <Button
                 type="primary"
                 size="small"
@@ -261,7 +251,7 @@ function useSubscriptionColumns({
           readOnly: true,
           disabled: true,
           render: (_: unknown, record: ShareTypeVariationRecord) => {
-            if (record.key === -1 || !record.id) {
+            if (isNewRow(record) || !record.id) {
               return <span className="color-text-tertiary">-</span>;
             }
 
@@ -287,7 +277,7 @@ function useSubscriptionColumns({
           readOnly: true,
           disabled: true,
           render: (_: unknown, record: ShareTypeVariationRecord) => {
-            if (record.key === -1 || !record.id) {
+            if (isNewRow(record) || !record.id) {
               return <span className="color-text-tertiary">-</span>;
             }
             return (

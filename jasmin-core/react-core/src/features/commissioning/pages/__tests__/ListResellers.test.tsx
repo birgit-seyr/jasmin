@@ -410,7 +410,7 @@ describe("ListResellers loading and layout", () => {
 
     expect(pageTitle()).toBeInTheDocument();
     expect(columnTitles()).toEqual([
-      "table.actions", "Link", "", "commissioning.is_active", "members.user_status",
+      "table.actions", "common.link", "", "commissioning.is_active", "members.user_status",
       "resellers.is_also_delivery_station", "resellers.is_seller", "resellers.company_name",
       "resellers.first_name", "resellers.last_name", "resellers.address", "resellers.zip_code",
       "resellers.city", "resellers.email", "resellers.phone", "resellers.phone2",

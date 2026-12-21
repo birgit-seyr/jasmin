@@ -48,9 +48,9 @@ export function useSellerListColumns(
       companyName: { disabled: isFieldDisabled },
       firstName: { disabled: isFieldDisabled },
       lastName: { disabled: isFieldDisabled },
-      address: { inputType: "text", required: true },
-      zipCode: { inputType: "text", required: true },
-      city: { inputType: "text", required: true },
+      address: { inputType: "text", required: true, disabled: isFieldDisabled },
+      zipCode: { inputType: "text", required: true, disabled: isFieldDisabled },
+      city: { inputType: "text", required: true, disabled: isFieldDisabled },
     },
   });
 

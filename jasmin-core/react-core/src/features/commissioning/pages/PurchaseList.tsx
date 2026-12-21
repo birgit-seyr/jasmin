@@ -16,7 +16,7 @@ import type {
 } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
 import { ResellerSelector, WeekSelector } from "@shared/selectors";
-import { EditableTable, wrapApiFunctions } from "@shared/tables";
+import { EditableTable, wrapApiFunctions, isNewRow } from "@shared/tables";
 import type {
   ApiFunctions,
   EditableColumnConfig,
@@ -373,7 +373,7 @@ export default function PurchaseList() {
 
   const customEdit = useCallback((record: TableRecord, form: FormInstance) => {
     // If it's a new row (key === -1), set default values
-    if (record.key === -1) {
+    if (isNewRow(record)) {
       const defaultValues = {
         size: "M",
       };

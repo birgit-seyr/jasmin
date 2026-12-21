@@ -6,6 +6,7 @@ import { makeShareArticle } from "@/test/modelFixtures";
 import {
   articlePriceField,
   articleWeightField,
+  defaultAmountsForRow,
   forecastAmountInRowUnit,
   kgPerRowUnit,
   pricePerRowUnit,
@@ -176,5 +177,35 @@ describe("pricePerRowUnit", () => {
     expect(pricePerRowUnit({ key: "r", unit: "KG" }, undefined)).toBe(0);
     expect(pricePerRowUnit({ key: "r", unit: "L" }, pricedArticle)).toBe(0);
     expect(pricePerRowUnit({ key: "r", unit: "BUNCH" }, unpricedArticle)).toBe(0);
+  });
+});
+
+describe("defaultAmountsForRow", () => {
+  const entries = [
+    { share_type_variation: "v1", quantity: "0.500", unit: "KG" },
+    { share_type_variation: "v2", quantity: "1.000", unit: "KG" },
+  ];
+
+  it("prefills a size M row in the article's unit", () => {
+    expect(defaultAmountsForRow(entries, "KG", "M")).toEqual(entries);
+  });
+
+  it("prefills nothing for another size", () => {
+    expect(defaultAmountsForRow(entries, "KG", "L")).toEqual([]);
+    expect(defaultAmountsForRow(entries, "KG", undefined)).toEqual([]);
+  });
+
+  it("prefills nothing for another unit", () => {
+    expect(defaultAmountsForRow(entries, "PCS", "M")).toEqual([]);
+  });
+
+  it("prefills nothing from an amount without a unit", () => {
+    expect(
+      defaultAmountsForRow([{ share_type_variation: "v1", unit: null }], "KG", "M"),
+    ).toEqual([]);
+  });
+
+  it("prefills nothing for an article without default amounts", () => {
+    expect(defaultAmountsForRow(undefined, "KG", "M")).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
+import { isNewRow } from "@shared/tables";
 
 export const useShareArticlePriceColumn = (handleOpenModal: (record: TableRecord) => void) => {
   const { t } = useTranslation();
@@ -24,7 +25,7 @@ export const useShareArticlePriceColumn = (handleOpenModal: (record: TableRecord
           type="primary"
           size="small"
           onClick={() => handleOpenModal(record)}
-          disabled={record.key === -1 || !record.id}
+          disabled={isNewRow(record) || !record.id}
           title={t("commissioning.manage_prices")}
         >
           {t("commissioning.prices")}

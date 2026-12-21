@@ -45,6 +45,7 @@ import {
   EditableTable,
   gatedByPermission,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -407,7 +408,7 @@ export default function PlanningShareContentLongTermBase({
   );
 
   const customEdit = useCallback((record: TableRecord, form: FormInstance) => {
-    if (record.key === -1) {
+    if (isNewRow(record)) {
       const defaultValues = {
         size: "M",
         note: "",

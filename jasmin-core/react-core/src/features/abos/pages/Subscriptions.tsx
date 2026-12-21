@@ -16,7 +16,7 @@ import { PaymentCycleEnum } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
 import { LoggingModal, SepaMandateDetailsModal } from "@shared/modals";
 import type { SepaMandateStatus } from "@shared/api/generated/models";
-import { EditableTable, gatedByPermission } from "@shared/tables";
+import { EditableTable, gatedByPermission, isNewRow } from "@shared/tables";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import { DateRangeStatusLegend, ExplainerText, PageHeader } from "@shared/ui";
 import { Badge, Button } from "antd";
@@ -75,12 +75,12 @@ export default function Subscriptions() {
       // ``SubscriptionViewSet.destroy`` (409) +
       // ``SubscriptionSerializer.validate`` (LockedAfterAdminConfirmation).
       canEditRecord: (record: TableRecord) =>
-        record.key === -1 ||
+        isNewRow(record) ||
         // A REJECTED subscription's row is kept for statistics — not editable.
         (!(record as SubscriptionRecord).admin_confirmed &&
           !(record as SubscriptionRecord).admin_rejected_at),
       canDeleteRecord: (record: TableRecord) =>
-        record.key === -1 ||
+        isNewRow(record) ||
         (!(record as SubscriptionRecord).admin_confirmed &&
           // A REJECTED subscription's row is kept for statistics — not deletable.
           !(record as SubscriptionRecord).admin_rejected_at &&
@@ -95,7 +95,7 @@ export default function Subscriptions() {
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
     clearSelection,
-  } = useTableRowSelection((record: TableRecord) => record.key === -1);
+  } = useTableRowSelection((record: TableRecord) => isNewRow(record));
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [loggingModalOpen, setLoggingModalOpen] = useState(false);
   const [loggingRecord, setLoggingRecord] = useState<SubscriptionRecord | null>(null);
@@ -192,7 +192,7 @@ export default function Subscriptions() {
       form: { setFieldsValue: (values: Record<string, unknown>) => void },
     ) => {
       // If it's a new row (key === -1), set default values
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues: Record<string, unknown> = {
           is_trial: false,
           quantity: 1,

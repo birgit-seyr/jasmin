@@ -9,6 +9,7 @@ import type { EditableModalProps, EditableColumnConfig, TableRecord } from "./ty
 import { buildLiveRecord } from "./buildLiveRecord";
 import { getEditableFormItemProps } from "./formItemProps";
 import { nodeText } from "@shared/utils/nodeText";
+import { isNewRow } from "../newRow";
 
 interface ProcessedColumn<T extends TableRecord = TableRecord>
   extends EditableColumnConfig<T> {
@@ -327,7 +328,7 @@ const EditableModal = <T extends TableRecord = TableRecord>({
   return (
     <Modal
       title={
-        record?.key === -1
+        isNewRow(record)
           ? t("table.add_record")
           : t("table.edit_record")
       }

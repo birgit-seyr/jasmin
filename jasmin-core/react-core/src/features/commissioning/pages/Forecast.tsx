@@ -38,6 +38,7 @@ import {
   EditableTable,
   gatedByPermission,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -222,7 +223,7 @@ export default function Forecast() {
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
   } = useTableRowSelection(
-    (record: TableRecord) => record.key === -1 || isPast,
+    (record: TableRecord) => isNewRow(record) || isPast,
   );
 
   const listParams = useMemo<CommissioningForecastListParams>(
@@ -264,7 +265,7 @@ export default function Forecast() {
 
   const customEdit = useCallback(
     (record: TableRecord, form: FormInstance) => {
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues: Record<string, unknown> = {
           size: "M",
           // New rows default to "for all"; tick the per-variation boxes too

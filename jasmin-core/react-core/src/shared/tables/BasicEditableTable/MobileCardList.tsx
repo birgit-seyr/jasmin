@@ -20,6 +20,7 @@ import type {
   TableRecord,
 } from "./types";
 import LoadingState from "@shared/ui/LoadingState";
+import { isNewRow } from "../newRow";
 
 /** Shown when a column has no value for a record; the caller drops such fields. */
 export const EMPTY_DISPLAY = "–";
@@ -168,7 +169,7 @@ function MobileCardList<T extends TableRecord>({
   }
 
   const activeData = data.filter(
-    (r) => r.key !== -1 && r.key !== "summary-row",
+    (r) => !isNewRow(r) && r.key !== "summary-row",
   );
 
   return (

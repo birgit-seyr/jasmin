@@ -8,6 +8,7 @@ import { widthForNames } from "@shared/utils/nameColumnWidth";
 import { Button, Flex } from "antd";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { isNewRow } from "@shared/tables";
 
 interface SizeRow extends TableRecord {
   size?: string;
@@ -57,7 +58,7 @@ export function useSizeCompositionColumn<T extends SizeRow>(
       disabled: true,
       align: "left",
       render: (_: unknown, record: T) => {
-        if (record.key === -1 || !record.id || !canBeComposed(record)) {
+        if (isNewRow(record) || !record.id || !canBeComposed(record)) {
           return null;
         }
         const composed = isComposedSize(record);

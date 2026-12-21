@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { StatusButton } from "@shared/ui";
 import type { EditableColumnConfig, TableRecord } from "./BasicEditableTable/types";
+import { isNewRow } from "./newRow";
 
 interface UserStatusColumnOptions<T> {
   t: TFunction;
@@ -31,7 +32,7 @@ export function userStatusColumn<T extends TableRecord>({
     width: "4em",
     disabled: true,
     render: (_value: unknown, record: T) =>
-      record.key === -1 || !record.id ? null : (
+      isNewRow(record) || !record.id ? null : (
         <StatusButton
           variant={getUserStatus(record).variant}
           onClick={() => onOpen(record)}

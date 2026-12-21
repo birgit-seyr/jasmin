@@ -36,14 +36,10 @@ function stationDayLabel(
   t: TFunction,
 ): string {
   // Explicit null check: the wire sends day_number as a NUMBER and Monday is 0.
-  if (
-    record.delivery_day_number == null ||
-    record.delivery_day_number === "" ||
-    record.delivery_station_name === undefined
-  ) {
+  if (record.delivery_day_number == null || record.delivery_station_name == null) {
     return value as string;
   }
-  const dayKey = DELIVERY_DAY_SHORT_KEYS[Number(record.delivery_day_number)];
+  const dayKey = DELIVERY_DAY_SHORT_KEYS[record.delivery_day_number];
   const translatedDay = dayKey ? t(dayKey) : undefined;
   return translatedDay && record.delivery_station_name
     ? `${translatedDay} - ${record.delivery_station_name}`

@@ -35,6 +35,7 @@ import type { CrateOrderContentRow, OrderDays } from "../useOrdersData";
 import { useAmountUnitSizeColumns } from "./useAmountUnitSizeColumns";
 import { useLinePriceColumns } from "./useLinePriceColumns";
 import { useVarietyColumn } from "./useVarietyColumn";
+import { isNewRow } from "@shared/tables";
 
 type CrateColumn = EditableColumnConfig<CrateOrderContentRow>;
 
@@ -373,7 +374,7 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
           const isExistingOrderContent =
             !!fullRecord &&
             !fullRecord.is_placeholder &&
-            fullRecord.key !== -1 &&
+            !isNewRow(fullRecord) &&
             !!fullRecord.id;
           return isExistingOrderContent ? { __deleteOnSave: true } : null;
         }
@@ -447,7 +448,7 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
           const isExistingOrderContent =
             !!fullRecord &&
             !fullRecord.is_placeholder &&
-            fullRecord.key !== -1 &&
+            !isNewRow(fullRecord) &&
             !!fullRecord.id;
           return isExistingOrderContent ? { __deleteOnSave: true } : null;
         }

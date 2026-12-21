@@ -4,6 +4,7 @@ import { messageForErrorCode } from "@shared/utils/apiError";
 import { formatApiDate } from "@shared/utils/apiDate";
 import { otherRows, sameCellValue } from "./duplicateErrors";
 import type { EditableColumnConfig, TableRecord } from "./types";
+import { NEW_ROW_KEY } from "../newRow";
 
 type Row = Record<string, unknown>;
 
@@ -94,7 +95,7 @@ export function periodErrors<T extends TableRecord>({
   const group = columns.find((column) => column.overlapGroup)?.overlapGroup;
   const editedFrom = isoDay(row.valid_from);
   if (!group || editedFrom === null) return {};
-  const isNew = key === -1;
+  const isNew = key === NEW_ROW_KEY;
   const siblings = otherRows({ rows, extraRows, key }).filter((other) =>
     inGroup(group, other, row),
   );

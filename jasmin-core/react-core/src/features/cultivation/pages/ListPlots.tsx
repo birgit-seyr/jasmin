@@ -14,6 +14,7 @@ import {
   CrudListPage,
   type CrudResource,
   permissionsWithDeletable,
+  isNewRow,
 } from "@shared/tables";
 import type {
   EditableColumnConfig,
@@ -72,7 +73,7 @@ export default function ListPlots() {
         align: "center",
         width: "6em",
         render: (_: unknown, record: PlotRow) =>
-          record.key === -1 || !record.id ? null : (
+          isNewRow(record) || !record.id ? null : (
             <IconActionButton
               icon={<EditIcon />}
               label={t("cultivation.edit_beds")}

@@ -1,6 +1,7 @@
 import type { Key, MutableRefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { TableRecord } from "./types";
+import { isNewRow } from "../newRow";
 
 type UpdatedRows<T> = Map<Key, { replaced: T; row: T }>;
 
@@ -116,7 +117,7 @@ export function useInitialDataSync<T extends TableRecord>({
     // ``save(-1)`` throws "No record found with key: -1" and the user
     // sees a save-failed banner that disappears on refresh.
     const preserveDraft = (mapped: T[], prev: T[]): T[] => {
-      const draft = prev.find((row) => row.key === -1);
+      const draft = prev.find((row) => isNewRow(row));
       if (!draft) return mapped;
       return [draft, ...mapped];
     };
@@ -203,7 +204,7 @@ export function useInitialDataSync<T extends TableRecord>({
     // If neither class applies, fall through to the original
     // "skip the reset when already empty" optimisation.
     setDataWithTransform((prev) => {
-      const draft = prev.find((row) => row.key === -1);
+      const draft = prev.find((row) => isNewRow(row));
       const pinIds = recentlyAddedIdsRef.current;
       const pinned =
         pinIds.length > 0

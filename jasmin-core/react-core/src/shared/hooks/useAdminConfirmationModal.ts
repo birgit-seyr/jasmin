@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
+import { isNewRow } from "@shared/tables/newRow";
 
 export interface AdminStatus {
   variant: "adminConfirmed" | "adminPending" | "adminRejected";
@@ -113,8 +114,8 @@ export function useAdminConfirmationModal<
       // Pin the placeholder "add new row" (``key === -1``) to the very top
       // regardless of direction — AntD reverses the result for descend, so we
       // flip the sign ourselves.
-      if (a.key === -1) return sortOrder === "descend" ? 1 : -1;
-      if (b.key === -1) return sortOrder === "descend" ? -1 : 1;
+      if (isNewRow(a)) return sortOrder === "descend" ? 1 : -1;
+      if (isNewRow(b)) return sortOrder === "descend" ? -1 : 1;
       const statusA = getAdminStatus(a as T);
       const statusB = getAdminStatus(b as T);
       // ASCENDING-shaped (A − B): AntD inverts for descend, so a descend-sorted

@@ -46,6 +46,7 @@ import {
   EditableTable,
   gatedByPermission,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -153,7 +154,7 @@ export default function Offers() {
     rowSelection: rowSelectionConfig,
     clearSelection,
   } = useTableRowSelection(
-    (record: TableRecord) => record.key === -1 || isPast,
+    (record: TableRecord) => isNewRow(record) || isPast,
   );
 
   // No ``list`` here: the page owns the data (``useOffersData`` →
@@ -185,7 +186,7 @@ export default function Offers() {
       record: TableRecord,
       form: { setFieldsValue: (values: Record<string, unknown>) => void },
     ) => {
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues = { size: "M" };
         form.setFieldsValue(defaultValues);
         return { ...record, ...defaultValues };

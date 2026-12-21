@@ -1,13 +1,12 @@
 import { Alert, Button, Card, Modal, Space, Typography } from "antd";
 import ModalCloseFooter from "@shared/modals/ModalCloseFooter";
-import dayjs from "dayjs";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useGdprProcessingActivitiesRetrieve } from "@shared/api/generated/gdpr/gdpr";
 import { DataProtectionIcon, DownloadIcon, ViewIcon } from "@shared/icons";
 import { useTenant } from "@hooks/index";
-import { downloadBlob, notify } from "@shared/utils";
+import { downloadBlob, notify, todayApiDate } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 
 const { Paragraph, Text } = Typography;
@@ -179,7 +178,7 @@ function triggerDownload(data: unknown, schemaName: string | undefined): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: "application/json",
   });
-  const today = dayjs().format("YYYY-MM-DD");
+  const today = todayApiDate();
   const stem = schemaName ? `vvt-${schemaName}-${today}` : `vvt-${today}`;
   downloadBlob(blob, `${stem}.json`);
   notify.success(`${stem}.json`);

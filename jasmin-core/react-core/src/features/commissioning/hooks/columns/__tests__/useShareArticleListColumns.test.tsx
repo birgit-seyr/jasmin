@@ -91,6 +91,12 @@ describe("useShareArticleListColumns column set", () => {
       "pieces_per_kg_S",
       "pieces_per_kg_M",
       "pieces_per_kg_L",
+      "kg_per_bunch_S",
+      "kg_per_bunch_M",
+      "kg_per_bunch_L",
+      "pieces_per_bunch_S",
+      "pieces_per_bunch_M",
+      "pieces_per_bunch_L",
       "default_packing_station",
       "percentage_added_to_commissioning_list_packing",
       "packing_step_kg",
@@ -246,6 +252,10 @@ describe("useShareArticleListColumns column set", () => {
     "kg_per_piece_L",
     "pieces_per_kg_S",
     "pieces_per_kg_L",
+    "kg_per_bunch_S",
+    "kg_per_bunch_L",
+    "pieces_per_bunch_S",
+    "pieces_per_bunch_L",
   ];
 
   it("shows the weight and count per size, the small one starting each group, where the farm shows sizes", () => {
@@ -275,6 +285,8 @@ describe("useShareArticleListColumns column set", () => {
     for (const [key, title] of [
       ["kg_per_piece_M", "commissioning.kg_per_piece"],
       ["pieces_per_kg_M", "commissioning.pieces_per_kg"],
+      ["kg_per_bunch_M", "commissioning.kg_per_bunch"],
+      ["pieces_per_bunch_M", "commissioning.pieces_per_bunch"],
     ]) {
       const column = findColumn(columns, key!);
       expect(column.hidden, key).toBeFalsy();
@@ -380,7 +392,15 @@ describe("useShareArticleListColumns cells", () => {
     );
   });
 
-  it.each(["kg_per_piece_S", "kg_per_piece_M", "kg_per_piece_L", "default_kg_per_pu_reseller"])(
+  it.each([
+    "kg_per_piece_S",
+    "kg_per_piece_M",
+    "kg_per_piece_L",
+    "kg_per_bunch_S",
+    "kg_per_bunch_M",
+    "kg_per_bunch_L",
+    "default_kg_per_pu_reseller",
+  ])(
     "shows %s at three decimals in the farm's format",
     (key) => {
       const column = findColumn(buildColumns(), key);
@@ -435,6 +455,9 @@ describe("useShareArticleListColumns cells", () => {
     "pieces_per_kg_S",
     "pieces_per_kg_M",
     "pieces_per_kg_L",
+    "pieces_per_bunch_S",
+    "pieces_per_bunch_M",
+    "pieces_per_bunch_L",
     "default_pieces_per_pu_reseller",
     "default_bunches_per_pu_reseller",
   ])("shows %s as a whole number", (key) => {
@@ -643,6 +666,8 @@ describe("useShareArticleListColumns locked cells", () => {
     "article_number",
     "description",
     "kg_per_piece_S",
+    "kg_per_bunch_S",
+    "pieces_per_bunch_S",
     "default_commissioning_unit",
     "default_kg_per_pu_reseller",
     "default_crate_reseller_name",

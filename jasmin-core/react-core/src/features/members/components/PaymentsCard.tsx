@@ -17,10 +17,8 @@ import {
 const { Text } = Typography;
 
 interface PaymentsCardProps {
-  /** Scopes the charge-schedule query + the "Set up SEPA" action to a member.
-   *  Optional so legacy call sites still type-check; without it the card shows
-   *  no charges (it has no member to read the ledger for). */
-  memberId?: string;
+  /** The member whose charges, mandate and SEPA setup the card shows. */
+  memberId: string;
 }
 
 /**
@@ -41,15 +39,13 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
   const [sepaModalOpen, setSepaModalOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
 
-  const { data: chargesData } = usePaymentsChargeSchedulesList(
-    { member: memberId },
-    { query: { enabled: !!memberId } },
-  );
+  const { data: chargesData } = usePaymentsChargeSchedulesList({
+    member: memberId,
+  });
   // One billing profile per member; the server scopes it to this member.
-  const { data: profiles } = usePaymentsBillingProfilesList(
-    { member: memberId },
-    { query: { enabled: !!memberId } },
-  );
+  const { data: profiles } = usePaymentsBillingProfilesList({
+    member: memberId,
+  });
   // A profile on SEPA, or one that had a mandate before it switched to bank
   // transfer: the SEPA register's own rule for which profiles hold a mandate.
   const mandateProfile = profiles?.find(
@@ -68,14 +64,12 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
 
   return (
     <Card title={t("members.payments")} className="section-card">
-      {memberId && (
-        <SepaSetupModal
-          open={sepaModalOpen}
-          memberId={memberId}
-          officeMode={!selfService}
-          onClose={() => setSepaModalOpen(false)}
-        />
-      )}
+      <SepaSetupModal
+        open={sepaModalOpen}
+        memberId={memberId}
+        officeMode={!selfService}
+        onClose={() => setSepaModalOpen(false)}
+      />
 
       <div className="payments-summary">
         <div className="payments-summary__label">{t("members.next_payment")}</div>
@@ -113,11 +107,9 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
             {mandateProfile?.iban_masked || t("members.sepa_no_mandate")}
           </Text>
         </div>
-        {memberId && (
-          <Button size="small" onClick={() => setSepaModalOpen(true)}>
-            {t("sepa.setup_action")}
-          </Button>
-        )}
+        <Button size="small" onClick={() => setSepaModalOpen(true)}>
+          {t("sepa.setup_action")}
+        </Button>
       </div>
 
       {recentlyPaid.length > 0 && (

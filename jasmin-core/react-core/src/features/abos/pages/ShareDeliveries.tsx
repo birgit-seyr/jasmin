@@ -23,6 +23,7 @@ import {
   EditableTable,
   gatedByPermissionOnlyEdit,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -112,7 +113,7 @@ export default function ShareDeliveries() {
     rowSelection: rowSelectionConfig,
   } = useTableRowSelection((record: ShareDeliveryRecord) =>
     Boolean(
-      record.key === -1 ||
+      isNewRow(record) ||
       (record.delivery_date &&
         dayjs(record.delivery_date).isSameOrBefore(dayjs(), "day")),
     ),
@@ -152,7 +153,7 @@ export default function ShareDeliveries() {
       record: ShareDeliveryRecord,
       form: { setFieldsValue: (v: Record<string, unknown>) => void },
     ) => {
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues = {
           is_trial: false,
           quantity: 1,

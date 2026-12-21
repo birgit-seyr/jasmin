@@ -27,7 +27,7 @@ import type {
  *   onSelectedRowsChange: handleRowSelectionChange,
  *   rowSelection: rowSelectionConfig,
  *   clearSelection,
- * } = useTableRowSelection((record) => record.key === -1 || isPast);
+ * } = useTableRowSelection((record) => isNewRow(record) || isPast);
  * ```
  */
 export function useTableRowSelection<T extends TableRecord = TableRecord>(

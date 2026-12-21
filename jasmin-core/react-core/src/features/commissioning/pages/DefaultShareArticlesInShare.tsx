@@ -13,6 +13,7 @@ import type {
   DefaultShareArticleInShare,
   DefaultShareArticleInShareBulkEntryRequest,
   DefaultShareArticleInShareBulkUpsertRequest,
+  ShareArticle,
 } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
 import { EditableTable } from "@shared/tables";
@@ -53,14 +54,15 @@ function quantityOf(value: unknown): string | null {
 }
 
 /** Share-article rows as returned by the API with `is_data_list=true`. */
-interface ShareArticleListRow {
-  id: string;
-  name: string;
-  default_movement_unit: string;
-  share_option: string | null;
-  share_option2: string | null;
-  share_option3: string | null;
-}
+type ShareArticleListRow = Pick<
+  ShareArticle,
+  | "id"
+  | "name"
+  | "default_movement_unit"
+  | "share_option"
+  | "share_option2"
+  | "share_option3"
+>;
 
 export default function DefaultShareArticlesInShare() {
   const { t } = useTranslation();

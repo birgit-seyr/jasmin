@@ -150,7 +150,7 @@ function cratePrice(
 ): CrateNetPrice {
   return {
     id, crate: crate.id, name: crate.name, short_name: crate.name.slice(0, 3),
-    valid_from: validFrom, valid_until: validUntil, price, tax_rate: "20.00", can_be_deleted: true,
+    valid_from: validFrom, valid_until: validUntil, price, tax_rate: "20.00", can_be_deleted: true, can_be_edited: true,
   };
 }
 

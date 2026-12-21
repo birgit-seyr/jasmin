@@ -131,6 +131,41 @@ refactors, tests and tooling stay in the commit log.
 
 ### Behaviour changes
 
+- The share article list asks for the weight per bunch and the pieces per
+  bunch, per vegetable size like the weight per piece. The share planning
+  takes the weight per bunch for a new bunch row, the share weights in the
+  statistics count bunches with it, and the offer proposals convert between
+  kg, pieces and bunches with both. Until they are entered, a bunch counts as
+  0 kg there, as before.
+- A share article or crate can be deleted exactly while its name and unit can
+  still change: while nothing uses it. Its prices, and an article's default
+  amounts per share size, are deleted with it. Until now an article or crate
+  with only a price couldn't be deleted at all.
+- Offer proposals convert between kg and pieces with either the weight per
+  piece or the pieces per kg, whichever the article has.
+- Delivery stations, resellers and suppliers show a delete button only where
+  the delete goes through: one used only by share contents, or a supplier
+  named only on an article, now shows none instead of an error. While one
+  can't be deleted, the server also refuses a changed name or address, not
+  only the page; inside a host application the stations stay open to the
+  sync's renames. The supplier list now locks the address, ZIP code and city
+  of a supplier in use, as the reseller list does.
+- Crate prices follow the article prices: while the crate is in use, a price
+  that has begun can't be deleted (a future one still can), and a price that
+  has ended can't be changed.
+- The default amounts per share size hold one amount per article and size,
+  always in the article's own unit. The forecast and the share planning use
+  it only for a row in that unit and vegetable size M; a row in another unit
+  or size starts without one. The deploy gives an amount without a unit the
+  article's, and deletes amounts kept in another unit and any second amount
+  for the same article and size. Changing an article's unit clears its
+  default amounts, which were meant in the old unit.
+- A plot's name can't change any more once forecasts use it, in the list and
+  on the server, so the forecasts keep the plot they were made for.
+- An article number only has to be unique among the active articles: the
+  successor of a deactivated article can take over its number.
+- The "All years" option of the year selector and the link column on the
+  member, subscription and reseller lists follow the interface language.
 - A reseller's personal data, with its contact and its login, is anonymised
   ten years after the end of the calendar year of its last order, delivery
   note or invoice, by the nightly GDPR sweep that already does this for former

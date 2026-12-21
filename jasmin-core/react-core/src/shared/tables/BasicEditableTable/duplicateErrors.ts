@@ -1,5 +1,6 @@
 import type { Key } from "react";
 import type { TableRecord } from "./types";
+import { isNewRow } from "../newRow";
 
 /**
  * Whether two cell values are equal the way the table compares them. Form
@@ -32,7 +33,7 @@ export function otherRows<T extends TableRecord>({
     ...extraRows
       .filter((record) => !heldIds.has(record.id))
       .map((record) => ({ ...record, key: record.id }) as T),
-  ].filter((record) => record.key !== key && record.key !== -1);
+  ].filter((record) => record.key !== key && !isNewRow(record));
 }
 
 /**

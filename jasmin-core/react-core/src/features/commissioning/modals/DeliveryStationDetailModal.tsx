@@ -44,6 +44,7 @@ import {
   EditableTable,
   permissionsWithDeletable,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -59,20 +60,10 @@ import {
 import RichTextEditorModal from "@shared/modals/RichTextEditorModal";
 import { useRoles } from "@shared/auth";
 
-interface StationDayRecord extends TableRecord {
-  delivery_day?: string;
-  valid_from?: string;
-  valid_until?: string | null;
-  tour_assignment_missing?: boolean;
-  capacity?: number;
-  capacity_by_week?: Record<string, CapacityWeekEntry> | null;
-  pickup_time_begin?: string;
-  pickup_time_end?: string;
-  additional_pickup_days?: number;
-  special_instructions?: string;
-  can_be_deleted?: boolean;
-  [key: string]: unknown;
-}
+type StationDayRecord = TableRecord &
+  Partial<Omit<DeliveryStationDay, "id" | "capacity_by_week">> & {
+    capacity_by_week?: Record<string, CapacityWeekEntry> | null;
+  };
 
 interface DeliveryStationDetailModalProps {
   visible: boolean;
@@ -335,7 +326,7 @@ const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
           required: true,
           align: "center",
           width: "12em",
-          disabled: (record: StationDayRecord) => record.key !== -1,
+          disabled: (record: StationDayRecord) => !isNewRow(record),
           options: deliveryDayOptions,
           render: renderWeekday,
         },
@@ -373,7 +364,7 @@ const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
           width: "7em",
           align: "center",
           render: (_: unknown, record: StationDayRecord) => {
-            if (record.key === -1 || !record.id) return "-";
+            if (isNewRow(record) || !record.id) return "-";
             const peak = peakByStationDayId.get(String(record.id));
             if (!peak || peak.peakOccupied <= 0) return "0";
             return peak.peakWeekKey

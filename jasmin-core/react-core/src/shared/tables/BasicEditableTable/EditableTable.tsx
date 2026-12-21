@@ -58,6 +58,7 @@ import { useAddShortcut } from "./useAddShortcut";
 import { useEditableTable } from "./useEditableTable";
 import { useInitialDataSync, useUpdatedRows } from "./useInitialDataSync";
 import { useRowSelectionState } from "./useRowSelectionState";
+import { NEW_ROW_KEY, isNewRow } from "../newRow";
 
 // The default for `initialData`. The row-sync effect depends on it, so it has to
 // be the same array on every render: a fresh `[]` would re-run the effect, whose
@@ -617,15 +618,15 @@ const EditableTable = <T extends TableRecord = TableRecord>({
       if (permissions.canEdit === false) return;
       if (record.key === editingKey) return;
 
-      if (record.key !== -1) {
+      if (!isNewRow(record)) {
         setDataWithTransform((currentData) =>
-          currentData.filter((item) => item.key !== -1),
+          currentData.filter((item) => !isNewRow(item)),
         );
       }
       void save(editingKey as Key).then((saved) => {
         // A row whose save failed stays open with its error, or a refused
         // change would look saved; a new row that didn't save is dropped.
-        if (!saved && editingKey !== -1) return;
+        if (!saved && editingKey !== NEW_ROW_KEY) return;
         edit(record);
         setClickedDataIndex(dataIndex);
       });
@@ -844,7 +845,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
         getCheckboxProps:
           rowSelection.getCheckboxProps ||
           ((record: T) => ({
-            disabled: record.key === -1 || record.key === "summary-row",
+            disabled: isNewRow(record) || record.key === "summary-row",
           })),
         ...rowSelection,
       }

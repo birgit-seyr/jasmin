@@ -25,7 +25,7 @@ import type {
 } from "@shared/api/generated/models";
 import { GridViewIcon, ListViewIcon } from "@shared/icons";
 import { DaySelector, WeekSelector } from "@shared/selectors";
-import { EditableTable, wrapApiFunctions } from "@shared/tables";
+import { EditableTable, wrapApiFunctions, isNewRow } from "@shared/tables";
 import type {
   ApiFunctions,
   EditableColumnConfig,
@@ -282,7 +282,7 @@ export default function AdditionalTheoreticalSummaryList(
 
   const customEdit = useMemo(
     () => (record: TableRecord, form: FormInstance) => {
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues = { size: "M" };
         form.setFieldsValue(defaultValues);
         return { ...record, ...defaultValues } as TableRecord;

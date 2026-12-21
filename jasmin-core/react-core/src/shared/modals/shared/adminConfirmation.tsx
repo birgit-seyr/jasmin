@@ -6,7 +6,7 @@ export interface AdminConfirmableRecord {
   // Nullable to match the canonical SubscriptionRecord/MemberRecord (the read
   // serializers emit `null`); only consumed via a truthy check.
   cancelled_at?: string | null;
-  admin_confirmed_by_name?: string;
+  admin_confirmed_by_name?: string | null;
   admin_confirmed_at?: string | null;
   [key: string]: unknown;
 }

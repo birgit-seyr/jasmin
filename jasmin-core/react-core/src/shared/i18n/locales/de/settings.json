@@ -53,10 +53,6 @@
     "locked_by_weekly_upload": "Dieses Modul ist gesperrt, weil die wöchentlichen Anteilsmengen hochgeladen werden. Dann gibt es keine Mitglieder und Abos im Programm.",
     "description": "Welche Bereiche nutzt der Hof? Ein ausgeschaltetes Modul verschwindet aus der oberen Navigation; seine Daten bleiben erhalten."
   },
-  "ai": {
-    "title": "KI-Einstellungen",
-    "claude_enabled": "Claude KI aktivieren"
-  },
   "months": {
     "january": "Januar",
     "february": "Februar",
@@ -167,7 +163,7 @@
     "number_packing_stations": "Anzahl Packstationen",
     "number_packing_stations_description": "An wie vielen Stationen werden die Kisten gepackt, jede mit ihrem Teil des Gemüses? Bei mehr als einer bekommt jedes Gemüse in der Artikelliste seine Packstation, und die Planung der Anteile zeigt sie in einer eigenen Spalte: Eine neue Zeile dort, und was Ernteprognose und Langzeitplanung anlegen, übernimmt die Station des Gemüses. Bei 1 gibt es diese Spalten nicht. Lässt sich jederzeit ändern.",
     "show_size_column": "Gemüsegrößen Spalte anzeigen",
-    "show_size_column_description": "Wird Gemüse nach Größe sortiert, etwa Kohlrabi oder Salat in klein, mittel und groß mit verschiedenem Gewicht pro Stück? Dann eingeschaltet lassen: Die ganze App läuft mit drei Gemüsegrößen – klein, mittel, groß –, Listen, Aufzeichnungen, Planung und Packlisten bekommen eine Größenspalte, und die Artikelliste fragt kg/Stk. und Stk./kg für jede Größe ab. Wird nicht sortiert, ausschalten: Dann gilt eine Größe für alles, und kg/Stk. und Stk./kg stehen nur einmal da.",
+    "show_size_column_description": "Wird Gemüse nach Größe sortiert, etwa Kohlrabi oder Salat in klein, mittel und groß mit verschiedenem Gewicht pro Stück? Dann eingeschaltet lassen: Die ganze App läuft mit drei Gemüsegrößen – klein, mittel, groß –, Listen, Aufzeichnungen, Planung und Packlisten bekommen eine Größenspalte, und die Artikelliste fragt die Gewichte (kg/Stk., Stk./kg, kg/Bund, Stk./Bund) für jede Größe ab. Wird nicht sortiert, ausschalten: Dann gilt eine Größe für alles, und jedes Gewicht steht nur einmal da.",
     "show_washing": "Waschen anzeigen",
     "show_washing_description": "Wird Gemüse vor dem Packen gewaschen, und soll das jemand nach einer eigenen Liste erledigen? Dann eingeschaltet lassen: Es gibt Waschtage, eine Waschliste mit den Mengen pro Tag und Waschspalten in den Listen. Gewaschen wird aus dem Langzeitlager: Was gewaschen wird, liegt bis zum Waschtag dort, kommt dann ins Kurzzeitlager und steht nicht auf der Ernteliste oder der Bestellliste Zukauf. Was gleich bei der Ernte gewaschen wird, bekommt keinen Haken bei Waschen. Wird nicht oder nur nebenbei gewaschen, ausschalten. Es lässt sich jederzeit wieder einschalten.",
     "show_cleaning": "Putzen anzeigen",

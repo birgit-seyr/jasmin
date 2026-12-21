@@ -22,7 +22,6 @@ export { useInvalidateAfterTableMutation } from './useInvalidateAfterTableMutati
 export { useIsMobile } from './configuration/useIsMobile';
 export { useLogoShape } from './useLogoShape';
 export { useMembers } from './useMembers';
-export { useMemberDeliveryEditModal } from './modals/useMemberDeliveryEditModal';
 export { useUserInfoModal } from './modals/useUserInfoModal';
 export { useVegetableSizeOptions } from './useVegetableSizeOptions';
 export { useUnitOptions } from './useUnitOptions';

@@ -1,4 +1,5 @@
 import { useNumberFormat, useShareTypeVariationSizeOptions } from "@hooks/index";
+import type { ShareTypeVariation } from "@shared/api/generated/models";
 import { EditIcon } from "@shared/icons";
 import type { EditableColumnConfig, TableRecord } from "@shared/tables/BasicEditableTable/types";
 import { Button, Space } from "antd";
@@ -6,15 +7,20 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import ShareTypeVariationTargetWeightModal from "../../modals/ShareTypeVariationTargetWeightModal";
 import { isComposedSize } from "../../utils/shareSizeComposition";
+import { isNewRow } from "@shared/tables";
 
-interface SizeRecord extends TableRecord {
-  size?: string;
-  size_name?: string;
-  variation_type?: string;
-  active_target_weight?: string | null;
-  valid_from?: string | null;
-  valid_until?: string | null;
-}
+type SizeRecord = TableRecord &
+  Partial<
+    Pick<
+      ShareTypeVariation,
+      | "size"
+      | "size_name"
+      | "variation_type"
+      | "active_target_weight"
+      | "valid_from"
+      | "valid_until"
+    >
+  >;
 
 /**
  * The target weight column of the size table — the weight in effect on the
@@ -43,7 +49,7 @@ export function useTargetWeightColumn<T extends SizeRecord>(
       width: "9em",
       align: "center",
       render: (weight: unknown, record: T) => {
-        if (record.key === -1) return null;
+        if (isNewRow(record)) return null;
         if (isComposedSize(record)) return "—";
         return (
           <Space size="small">

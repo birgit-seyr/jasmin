@@ -20,6 +20,7 @@ import {
   type CrudResource,
   permissionsWithDeletable,
   useCrudListPage,
+  isNewRow,
 } from "@shared/tables";
 import type {
   EditableColumnConfig,
@@ -97,7 +98,7 @@ export default function ListDeliveryStations() {
         width: "8em",
         render: (_: unknown, record: TableRecord) => {
           // The unsaved new row (key === -1, no id) has no days to open yet.
-          if (record.key === -1 || !record.id) return null;
+          if (isNewRow(record) || !record.id) return null;
           return (
             <div className="flex-center w-full gap-4">
               <IconActionButton
@@ -124,7 +125,7 @@ export default function ListDeliveryStations() {
         render: (_: unknown, record: TableRecord) => {
           // Office-only, and only for persisted rows (the "add new" draft row
           // has key === -1 and no id yet).
-          if (!isOffice || record.key === -1 || !record.id) return null;
+          if (!isOffice || isNewRow(record) || !record.id) return null;
           return (
             <div className="flex-center w-full gap-4">
               <IconActionButton

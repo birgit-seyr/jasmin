@@ -18,6 +18,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
+import { isFieldDisabled } from "@shared/utils";
 import { useIsActiveColumn } from "@hooks/index";
 
 type PlotRow = Plot & TableRecord;
@@ -52,6 +53,8 @@ export default function ListPlots() {
         required: true,
         width: "16em",
         align: "left",
+        // A forecast shows its plot by name, so the name stays while one uses it.
+        disabled: isFieldDisabled,
       },
     ],
     [isActiveColumn, t],

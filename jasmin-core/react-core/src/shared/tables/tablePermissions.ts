@@ -1,4 +1,5 @@
 import type { TablePermissions } from "./BasicEditableTable/types";
+import { isNewRow } from "./newRow";
 
 export const READ_ONLY_PERMISSION: TablePermissions = {
   canAdd: false,
@@ -26,7 +27,7 @@ export const gatedByPermissionOnlyEdit = (condition: boolean): TablePermissions 
 // deletable unless it's the unsaved new-row sentinel (key === -1 / no id) or
 // the backend marked it protected (`can_be_deleted === false`).
 export const isUnprotectedRow = (record: Record<string, unknown>): boolean =>
-  record.key === -1 || !record.id || record.can_be_deleted !== false;
+  isNewRow(record) || !record.id || record.can_be_deleted !== false;
 
 // `gatedByPermission` plus the shared `canDeleteRecord` row guard — the exact
 // combination ~9 list pages built inline. Wrap in `useMemo` if `condition`

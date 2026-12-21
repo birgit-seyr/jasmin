@@ -189,7 +189,10 @@ const tables = vi.hoisted(() => ({
   crates: null as unknown,
   orderLines: null as unknown,
 }));
-vi.mock("@shared/tables", () => ({
+vi.mock("@shared/tables", async () => ({
+  ...(await vi.importActual<typeof import("@shared/tables/newRow")>(
+    "@shared/tables/newRow",
+  )),
   EditableTable: (props: { focusIndex?: string }) => {
     if (props.focusIndex === "crate_type_name") tables.crates = props;
     else tables.orderLines = props;

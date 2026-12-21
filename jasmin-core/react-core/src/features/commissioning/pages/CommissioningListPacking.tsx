@@ -27,7 +27,7 @@ import type {
   ShareTypeEnum,
 } from "@shared/api/generated/models";
 import { WeekSelector } from "@shared/selectors";
-import { EditableTable, READ_ONLY_PERMISSION } from "@shared/tables";
+import { EditableTable, READ_ONLY_PERMISSION, isNewRow } from "@shared/tables";
 import type {
   EditableColumnConfig,
   TableRecord,
@@ -259,8 +259,8 @@ export default function CommissioningListPacking() {
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     overrides: {
-      unit: { disabled: (record: TableRecord) => record.key !== -1 },
-      size: { disabled: (record: TableRecord) => record.key !== -1 },
+      unit: { disabled: (record: TableRecord) => !isNewRow(record) },
+      size: { disabled: (record: TableRecord) => !isNewRow(record) },
     },
     showAmount: false,
   });
@@ -286,7 +286,7 @@ export default function CommissioningListPacking() {
     return [
       {
         ...shareArticleColumn,
-        disabled: (record: TableRecord) => record.key !== -1,
+        disabled: (record: TableRecord) => !isNewRow(record),
       },
       ...amountUnitSizeColumns,
       totalAmountColumn,

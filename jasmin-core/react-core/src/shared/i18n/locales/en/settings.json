@@ -53,10 +53,6 @@
     "locked_by_weekly_upload": "This module is locked because the weekly share amounts are uploaded, so there are no members or subscriptions in the system.",
     "description": "Which areas does the farm use? A module switched off disappears from the top navigation; its data is kept."
   },
-  "ai": {
-    "title": "AI settings",
-    "claude_enabled": "Enable Claude AI"
-  },
   "months": {
     "january": "January",
     "february": "February",
@@ -167,7 +163,7 @@
     "number_packing_stations": "Number of packing stations",
     "number_packing_stations_description": "At how many stations are the shares packed, each with its own part of the vegetables? With more than one, each vegetable gets its packing station in the article list, and the share planning shows it in a column of its own: a new row there, and whatever the harvest forecast and the long-term plan create, take the vegetable's station. With 1 there are no such columns. It can be changed at any time.",
     "show_size_column": "Show vegetable sizes column",
-    "show_size_column_description": "Are vegetables sorted by size, say kohlrabi or lettuce into small, medium and large with a different weight per piece? Then leave it on: the whole app works with three vegetable sizes (small, medium and large), the lists, records, planning and packing lists get a size column, and the article list asks for kg/pcs and pcs/kg per size. If nothing is sorted by size, switch it off: one size then covers everything, and kg/pcs and pcs/kg appear once.",
+    "show_size_column_description": "Are vegetables sorted by size, say kohlrabi or lettuce into small, medium and large with a different weight per piece? Then leave it on: the whole app works with three vegetable sizes (small, medium and large), the lists, records, planning and packing lists get a size column, and the article list asks for the weights (kg/pc, pcs/kg, kg/bunch, pcs/bunch) per size. If nothing is sorted by size, switch it off: one size then covers everything, and each weight appears once.",
     "show_washing": "Show washing",
     "show_washing_description": "Are vegetables washed before packing, and should someone do it from a list of their own? Then leave it on: there are washing days, a washing list with each day's amounts and washing columns in the lists. Washing takes from the long-term storage: what is washed stays there until its washing day, then moves to the short-term storage, and is not on the harvest or purchase list. Produce washed right at harvest doesn't get the washing tick. If nothing is washed, or only on the side, switch it off. It can be switched on again at any time.",
     "show_cleaning": "Show cleaning",

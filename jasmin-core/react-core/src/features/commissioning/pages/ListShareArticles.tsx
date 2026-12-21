@@ -26,6 +26,7 @@ import {
   type CrudResource,
   permissionsWithDeletable,
   useCrudListPage,
+  isNewRow,
 } from "@shared/tables";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import { ExplainerText, HideInactiveSwitch, PageHeader } from "@shared/ui";
@@ -114,7 +115,7 @@ export default function ListShareArticles() {
       record: ShareArticleRow,
       form: { setFieldsValue: (values: Record<string, unknown>) => void },
     ) => {
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         // customSave turns every ticked per-option flag into share_option_list,
         // so a new article ticks only an option whose column the office sees.
         const preselectedShareOption = newShareArticleShareFlag(

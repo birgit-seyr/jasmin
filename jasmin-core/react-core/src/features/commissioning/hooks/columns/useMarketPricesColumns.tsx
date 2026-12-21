@@ -11,6 +11,7 @@ import { useUnitOptions } from "@hooks/useUnitOptions";
 import type { MarketArticleOption } from "../useMarketArticles";
 import { useNumberColumn } from "./useNumberColumn";
 import { useVarietyColumn } from "./useVarietyColumn";
+import { isNewRow } from "@shared/tables";
 
 /**
  * Columns of the weekly market price list. The PLU's own fields come with
@@ -52,7 +53,7 @@ export const useMarketPricesColumns = ({
         align: "left",
         options: marketArticles,
         foreignKey: { valueField: "market_article", displayField: "name" },
-        disabled: (record: TableRecord) => record.key !== -1,
+        disabled: (record: TableRecord) => !isNewRow(record),
         sortable: true,
       },
       varietyColumn,

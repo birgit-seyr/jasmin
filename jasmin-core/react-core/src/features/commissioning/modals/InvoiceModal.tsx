@@ -39,7 +39,7 @@ import {
   totalsFromBreakdown,
   type TaxBreakdownItem,
 } from "../pdfs/forResellers/pdfBase";
-import { EditableTable, gatedByPermission, wrapApiFunctions } from "@shared/tables";
+import { EditableTable, gatedByPermission, wrapApiFunctions, isNewRow } from "@shared/tables";
 import type {
   ApiFunctions,
   EditableColumnConfig,
@@ -232,7 +232,7 @@ export default function InvoiceModal({
     () => [
       {
         ...shareArticleColumn,
-        disabled: (record) => record.key !== -1,
+        disabled: (record) => !isNewRow(record),
       },
       varietyColumn,
       ...withUpstreamDiffs(amountUnitSizeColumns, format),

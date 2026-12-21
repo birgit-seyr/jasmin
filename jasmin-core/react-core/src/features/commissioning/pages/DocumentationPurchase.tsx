@@ -20,6 +20,7 @@ import {
   EditableTable,
   gatedByPermission,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -155,7 +156,7 @@ export default function DocumentationPurchase() {
       // A new row needs a storage to stamp on it.
       canAdd: isStaff && !isPast && selectedStorage !== null,
       canDeleteRecord: (record: TableRecord) =>
-        record.key === -1 ||
+        isNewRow(record) ||
         !record.id ||
         canDelete(record as DocumentationSummaryRecord, data),
     }),
@@ -199,7 +200,7 @@ export default function DocumentationPurchase() {
     selectedRowKeys,
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
-  } = useTableRowSelection((record: TableRecord) => record.key === -1);
+  } = useTableRowSelection((record: TableRecord) => isNewRow(record));
 
   const apiFunctions = useMemo<ApiFunctions>(
     () =>

@@ -62,6 +62,7 @@ import { ShareTypeEnum } from "@shared/api/generated/models";
 import {
   articlePriceField,
   articleWeightField,
+  defaultAmountsForRow,
   forecastAmountInRowUnit,
 } from "@features/commissioning/utils/planningRow";
 import { useRoles } from "@shared/auth";
@@ -70,6 +71,7 @@ import {
   EditableTable,
   gatedByPermission,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -168,7 +170,7 @@ export default function PlanningShareContentBase({
       // The placeholder "Add row" entry (``key === -1``) is always
       // deletable (cancel-out of an in-flight add).
       canDeleteRecord: (record: TableRecord) => {
-        if (record.key === -1) return true;
+        if (isNewRow(record)) return true;
         if (record.forecast) return false;
         const stock = Number(record.current_stock_begin_of_week);
         if (Number.isFinite(stock) && stock > 0) return false;
@@ -320,7 +322,11 @@ export default function PlanningShareContentBase({
       },
       replace: boolean,
     ) => {
-      const rowDefaults = defaultsByArticle.get(String(articleId)) ?? [];
+      const rowDefaults = defaultAmountsForRow(
+        defaultsByArticle.get(String(articleId)),
+        unit,
+        form.getFieldValue("size"),
+      );
 
       if (!replace) {
         // Same article: nothing to fill if it has no defaults, and never
@@ -339,15 +345,9 @@ export default function PlanningShareContentBase({
       const patch: Record<string, unknown> = {};
       shareTypeVariations.forEach((variation) => {
         const variationId = String(variation.id);
-        const candidates = rowDefaults.filter(
+        const match = rowDefaults.find(
           (entry) => String(entry.share_type_variation) === variationId,
         );
-        // Prefer the default matching the row's unit; fall back to a
-        // unit-agnostic default, then to whatever is configured.
-        const match =
-          candidates.find((entry) => (entry.unit ?? "") === unit) ??
-          candidates.find((entry) => !entry.unit) ??
-          candidates[0];
         const quantity = match ? parseFloat(String(match.quantity)) : NaN;
         const value =
           Number.isFinite(quantity) && quantity > 0 ? String(quantity) : null;
@@ -540,7 +540,7 @@ export default function PlanningShareContentBase({
         ? String(record.share_article)
         : null;
       editedStockOnlyRef.current = record.is_stock_only === true;
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues = {
           packing_station: 1,
           size: "M",
@@ -931,7 +931,7 @@ export default function PlanningShareContentBase({
     selectedRowKeys,
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
-  } = useTableRowSelection((record: TableRecord) => record.key === -1);
+  } = useTableRowSelection((record: TableRecord) => isNewRow(record));
   const canFinalize = !isPast && !demandIsImported;
 
   const handleSaveSuccess = useCallback(

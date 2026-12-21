@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import { useOnboardingMode } from "../configuration/useOnboardingMode";
 import type { EarlierStartWindow } from "./useTimeBoundColumns";
+import { isNewRow } from "@shared/tables/newRow";
 
 interface TimeBoundRow extends TableRecord {
   valid_from?: string;
@@ -51,7 +52,7 @@ export function useEarlierStartWindow<Row extends TimeBoundRow>({
 
   return useCallback(
     (record: TableRecord): EarlierStartWindow | null => {
-      if (!onboardingMode || record.key === -1) return null;
+      if (!onboardingMode || isNewRow(record)) return null;
       const saved = savedById.get(record.id);
       if (!saved?.valid_from) return null;
       const savedStart = dayjs(saved.valid_from);

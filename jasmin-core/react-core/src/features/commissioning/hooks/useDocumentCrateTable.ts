@@ -7,6 +7,7 @@ import type {
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
 import { useCratesColumns } from "./columns/useCratesColumns";
+import { isNewRow } from "@shared/tables";
 
 /**
  * Refuses a new crate line of a crate type that `rows` already list, with
@@ -21,7 +22,7 @@ export function refuseRepeatedCrateType(
   message: string,
 ): void {
   const crateType = data.crate_type;
-  if (record.key !== -1 || crateType == null || crateType === "") return;
+  if (!isNewRow(record) || crateType == null || crateType === "") return;
   if (rows.some((row) => sameCellValue(row.crate_type, crateType))) {
     throw new RowSaveRefused(message, { crate_type_name: message });
   }

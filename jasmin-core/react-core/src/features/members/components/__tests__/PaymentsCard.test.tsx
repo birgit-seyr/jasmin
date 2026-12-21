@@ -62,7 +62,7 @@ vi.mock("@features/members/modals/SepaSetupModal", () => ({ default: () => null 
 
 import PaymentsCard from "../PaymentsCard";
 
-function renderCard(props: { memberId?: string }) {
+function renderCard(props: { memberId: string }) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -85,17 +85,11 @@ beforeEach(() => {
 });
 
 describe("PaymentsCard", () => {
-  it("shows the empty state and disables the queries when there is no member", () => {
-    renderCard({});
+  it("shows the empty state for a member without charges", () => {
+    renderCard({ memberId: "m1" });
     expect(screen.getByText("members.no_payments")).toBeInTheDocument();
-    const [, options] = chargesHook.mock.calls[0]!;
-    expect((options as { query: { enabled: boolean } }).query.enabled).toBe(
-      false,
-    );
-    const [, profileOptions] = profilesHook.mock.calls[0]!;
-    expect(
-      (profileOptions as { query: { enabled: boolean } }).query.enabled,
-    ).toBe(false);
+    expect(chargesHook.mock.calls[0]![0]).toEqual({ member: "m1" });
+    expect(profilesHook.mock.calls[0]![0]).toEqual({ member: "m1" });
     expect(
       screen.queryByText("members.payment_plan_show"),
     ).not.toBeInTheDocument();

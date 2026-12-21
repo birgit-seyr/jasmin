@@ -29,6 +29,7 @@ import {
   permissionsWithDeletable,
   useCrudListPage,
   userStatusColumn,
+  isNewRow,
 } from "@shared/tables";
 import type {
   EditableColumnConfig,
@@ -68,7 +69,7 @@ const resellersResource: CrudResource<ResellerRow> = {
 /** A row added in the table but not yet saved: it has no orders and no
  *  reseller to invite a login for. */
 const isUnsavedNewRow = (record: TableRecord): boolean =>
-  record.key === -1 || !record.id;
+  isNewRow(record) || !record.id;
 
 /** The id of the login linked to a reseller row, if it has one. */
 const linkedUserIdOf = (record: Record<string, unknown>): string | undefined =>
@@ -210,7 +211,7 @@ export default function ListResellers() {
       record: ResellerRow,
       form: { setFieldsValue: (values: Record<string, unknown>) => void },
     ) => {
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues: Record<string, unknown> = {
           is_active_reseller: true,
           // Pre-fill the tenant's payment terms so the office only edits them
@@ -233,7 +234,7 @@ export default function ListResellers() {
   const leadingColumns = useMemo<EditableColumnConfig<ResellerRow>[]>(
     () => [
       {
-        title: <div className="checkbox-column-title">Link</div>,
+        title: <div className="checkbox-column-title">{t("common.link")}</div>,
         dataIndex: "link",
         key: "link",
         align: "center",

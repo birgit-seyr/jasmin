@@ -45,6 +45,7 @@ import {
   gatedByPermission,
   userStatusColumn,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -122,7 +123,7 @@ export default function Members() {
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
   } = useTableRowSelection(
-    (record: TableRecord) => record.key === -1 || Boolean(record.is_approved),
+    (record: TableRecord) => isNewRow(record) || Boolean(record.is_approved),
   );
   const [loggingModalOpen, setLoggingModalOpen] = useState(false);
   const [loggingRecord, setLoggingRecord] = useState<MemberRecord | null>(null);
@@ -242,7 +243,7 @@ export default function Members() {
       record: MemberRecord,
       form: { setFieldsValue: (v: Record<string, unknown>) => void },
     ) => {
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues = { country: defaultCountry };
         form.setFieldsValue(defaultValues);
         return { ...record, ...defaultValues };
@@ -255,7 +256,7 @@ export default function Members() {
   const columns: EditableColumnConfig<MemberRecord>[] = useMemo(
     () => [
       {
-        title: <div className="checkbox-column-title">Link</div>,
+        title: <div className="checkbox-column-title">{t("common.link")}</div>,
         dataIndex: "link",
         key: "link",
         align: "center",
@@ -435,8 +436,8 @@ export default function Members() {
                 b: MemberRecord,
                 sortOrder?: "ascend" | "descend",
               ) => {
-                if (a.key === -1) return sortOrder === "descend" ? 1 : -1;
-                if (b.key === -1) return sortOrder === "descend" ? -1 : 1;
+                if (isNewRow(a)) return sortOrder === "descend" ? 1 : -1;
+                if (isNewRow(b)) return sortOrder === "descend" ? -1 : 1;
                 // ``coop_shares_total`` is a decimal STRING on the wire.
                 return (
                   Number(a.coop_shares_total ?? 0) -
@@ -444,7 +445,7 @@ export default function Members() {
                 );
               },
               render: (_: unknown, record: MemberRecord) => {
-                if (record.key === -1) return null;
+                if (isNewRow(record)) return null;
                 const total = Number(record.coop_shares_total ?? 0);
                 const violatesMinEquity = !record.is_trial && total === 0;
                 // Red when a non-trial member has no shares — same
@@ -452,7 +453,7 @@ export default function Members() {
                 // enforces at confirm-time. Office spots it from the
                 // list without opening the modal.
                 const color = violatesMinEquity
-                  ? "var(--color-error, #c0392b)"
+                  ? "var(--color-error)"
                   : undefined;
                 return (
                   <span
@@ -555,7 +556,7 @@ export default function Members() {
         readOnly: true,
         disabled: true,
         render: (_: unknown, record: MemberRecord) => {
-          if (record.key === -1) return null;
+          if (isNewRow(record)) return null;
           return (
             <StatusButton
               variant="emails"
@@ -575,7 +576,7 @@ export default function Members() {
         readOnly: true,
         disabled: true,
         render: (_: unknown, record: MemberRecord) => {
-          if (record.key === -1) return null;
+          if (isNewRow(record)) return null;
           return (
             <StatusButton
               variant="logging"
@@ -602,7 +603,7 @@ export default function Members() {
           // account_owner). The grid shows only the masked companions, so the
           // full value is set here — works for members with no linked user
           // (who can't self-edit via MyDataTab). Placeholder rows excluded.
-          if (record.key === -1) return null;
+          if (isNewRow(record)) return null;
           return (
             <StatusButton
               variant="bankDetails"
@@ -625,7 +626,7 @@ export default function Members() {
           // Office-cancel a membership. Only confirmed, not-yet-cancelled
           // members; placeholder rows excluded. Force-cancel — cascades to
           // coop shares + ends subscriptions server-side.
-          if (record.key === -1) return null;
+          if (isNewRow(record)) return null;
           if (!record.admin_confirmed) return null;
           if (record.cancelled_at) return null;
           return (

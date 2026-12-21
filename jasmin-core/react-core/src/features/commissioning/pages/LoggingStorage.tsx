@@ -27,7 +27,7 @@ import type {
   TheoreticalWashAmount,
 } from "@shared/api/generated/models";
 import { YearSelector } from "@shared/selectors";
-import { ExplainerText, PageHeader } from "@shared/ui";
+import { ClickableTag, ExplainerText, PageHeader } from "@shared/ui";
 import { ReadOnlyReportTable } from "@shared/tables";
 import type { TablePaginationConfig } from "antd";
 import { DatePicker, Divider, Switch, Tag } from "antd";
@@ -514,26 +514,15 @@ export default function LoggingStorage() {
 
       <div className="mb-1em">
         {sourceOptions.map((option) => (
-          <Tag
+          <ClickableTag
             key={option.value}
             color={selectedSource === option.value ? option.color : "default"}
-            // AntD Tag is a plain span; make the source filter keyboard/SR
-            // operable. aria-pressed conveys the active selection (otherwise
-            // colour-only).
-            role="button"
-            tabIndex={0}
-            aria-pressed={selectedSource === option.value}
+            pressed={selectedSource === option.value}
             className="logging-storage-source-tag"
             onClick={() => setSelectedSource(option.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setSelectedSource(option.value);
-              }
-            }}
           >
             {getWorkflowSourceLabel(option.value)}
-          </Tag>
+          </ClickableTag>
         ))}
         <span className="logging-storage-hide-inactive">
           <Switch

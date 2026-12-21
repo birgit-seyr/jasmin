@@ -12,6 +12,7 @@ import {
   gatedByPermission,
   gatedByPermissionOnlyEdit,
   SUMMARY_ROW_STYLE,
+  isNewRow,
 } from "@shared/tables";
 import type {
   TableRecord,
@@ -185,7 +186,7 @@ export default function Orders() {
       record: TRow,
       form: { setFieldsValue: (values: Record<string, unknown>) => void },
     ): TRow => {
-      if (record.key === -1) {
+      if (isNewRow(record)) {
         const defaultValues = { size: "M", tax_rate: defaultTaxRateArticles };
         form.setFieldsValue(defaultValues);
         return { ...record, ...defaultValues };

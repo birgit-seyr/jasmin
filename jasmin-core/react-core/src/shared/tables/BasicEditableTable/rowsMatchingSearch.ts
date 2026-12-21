@@ -1,4 +1,5 @@
 import type { TableRecord } from "./types";
+import { isNewRow } from "../newRow";
 
 /**
  * The rows a table search for ``searchText`` keeps: those with a value under
@@ -13,7 +14,7 @@ export function rowsMatchingSearch<T extends TableRecord>(
   if (!searchText.trim()) return rows;
   const lower = searchText.toLowerCase();
   return rows.filter((record) => {
-    if (record.key === -1 || record.key === "summary-row") return true;
+    if (isNewRow(record) || record.key === "summary-row") return true;
     return columns.some((col) => {
       const val = (record as Record<string, unknown>)[col.dataIndex as string];
       if (val == null) return false;

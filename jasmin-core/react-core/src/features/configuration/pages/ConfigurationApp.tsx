@@ -388,20 +388,6 @@ export default function ConfigurationApp() {
             },
           ],
         },
-
-        // {
-        //   category: "ai",
-        //   title: t("settings.ai.title", "AI Settings"),
-        //   settings: [
-        //     {
-        //       key: "ai.claude_enabled",
-        //       label: t("settings.ai.claude_enabled", "Enable Claude AI"),
-        //       type: "checkbox",
-        //       disabled: true,
-        //       defaultValue: false,
-        //     },
-        //   ],
-        // },
       ] satisfies SettingsCategory[]).filter(
         (category) =>
           (offersOperatingModeChoice ||

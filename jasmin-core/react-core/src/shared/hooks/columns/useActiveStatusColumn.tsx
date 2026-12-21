@@ -9,6 +9,7 @@ import {
   createDateRangeStatusRenderer,
   createDateRangeStatusSorter,
 } from "@shared/utils";
+import { isNewRow } from "@shared/tables/newRow";
 
 interface ActiveStatusColumnOptions {
   validFromField?: string;
@@ -53,8 +54,8 @@ export const useActiveStatusColumn = (
       // "descend") — otherwise this default-sorted status column yanks a
       // freshly-added row down to the last page. This must run even when
       // ``pinnedIds`` is empty (a brand-new row has no id yet).
-      if (a.key === -1) return sortOrder === "descend" ? 1 : -1;
-      if (b.key === -1) return sortOrder === "descend" ? -1 : 1;
+      if (isNewRow(a)) return sortOrder === "descend" ? 1 : -1;
+      if (isNewRow(b)) return sortOrder === "descend" ? -1 : 1;
       // Then keep recently-saved rows pinned on top until the refetch catches up.
       const aPinned = a.id != null && pinnedIds?.has(String(a.id));
       const bPinned = b.id != null && pinnedIds?.has(String(b.id));

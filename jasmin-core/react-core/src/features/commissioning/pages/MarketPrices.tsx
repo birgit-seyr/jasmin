@@ -27,6 +27,7 @@ import {
   EditableTable,
   gatedByPermission,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -161,7 +162,7 @@ export default function MarketPrices() {
     rowSelection,
     clearSelection,
   } = useTableRowSelection(
-    (record: TableRecord) => record.key === -1 || isPast,
+    (record: TableRecord) => isNewRow(record) || isPast,
     { allRows: shownPrices },
   );
 
@@ -192,7 +193,7 @@ export default function MarketPrices() {
       record: TableRecord,
       form: { setFieldsValue: (values: Record<string, unknown>) => void },
     ) => {
-      if (record.key !== -1) return record;
+      if (!isNewRow(record)) return record;
       form.setFieldsValue({ is_active: true });
       return { ...record, is_active: true };
     },

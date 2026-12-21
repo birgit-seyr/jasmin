@@ -1,5 +1,6 @@
 import type { FormInstance } from "antd";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
+import { isNewRow } from "@shared/tables";
 
 /**
  * Shared `customEdit` seed for the reseller content tables (InvoiceModal +
@@ -16,7 +17,7 @@ export function makeContentCustomEdit<T extends TableRecord = TableRecord>(
   defaultTaxRateArticles: number,
 ) {
   return (record: T, form: FormInstance): T => {
-    if (record.key === -1) {
+    if (isNewRow(record)) {
       const defaultValues = {
         size: "M",
         unit: "KG",

@@ -47,14 +47,14 @@ const YearSelector = ({
 
     if (include_null_option) {
       options.push({
-        label: "All Years",
+        label: t("common.all_years"),
         value: null,
       });
     }
 
     options.push(...yearOptions);
     return options;
-  }, [yearOptions, include_null_option]);
+  }, [yearOptions, include_null_option, t]);
 
   const canGoPrev = selectedYear !== null && selectedYear > tenantCreationYear;
   const canGoNext = true;

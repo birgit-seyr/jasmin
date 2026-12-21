@@ -10,7 +10,7 @@ import { Tag } from "antd";
 import dayjs from "dayjs";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { adminConfirmationColumn } from "@shared/tables";
+import { adminConfirmationColumn, isNewRow } from "@shared/tables";
 import type {
   EditableColumnConfig,
   TableRecord,
@@ -106,7 +106,7 @@ function paymentCycleLock(
   cycleCount: number,
 ): (record: SubscriptionRecord) => boolean {
   return (record) =>
-    isConfirmed(record) || (record.key !== -1 && cycleCount <= 1);
+    isConfirmed(record) || (!isNewRow(record) && cycleCount <= 1);
 }
 
 /**
@@ -256,7 +256,7 @@ export function useSubscriptionListColumns({
   // ShareDeliveries get cleaned up + PLANNED charges get dropped). The
   // placeholder "add new row" (``key === -1``) is always editable.
   const subscriptionIsConfirmed = useCallback((record: SubscriptionRecord) => {
-    if (record.key === -1) return false;
+    if (isNewRow(record)) return false;
     return Boolean(record.admin_confirmed);
   }, []);
 
@@ -595,7 +595,7 @@ export function useSubscriptionListColumns({
     () => [
       activeStatusColumn,
       {
-        title: <div className="checkbox-column-title">Link</div>,
+        title: <div className="checkbox-column-title">{t("common.link")}</div>,
         dataIndex: "link",
         key: "link",
         align: "center",
@@ -604,7 +604,7 @@ export function useSubscriptionListColumns({
         readOnly: true,
 
         render: (_: unknown, record: SubscriptionRecord) => {
-          const isEditing = record.key === -1 || record.isEditing;
+          const isEditing = isNewRow(record) || record.isEditing;
 
           return (
             <LinkButton
@@ -648,8 +648,8 @@ export function useSubscriptionListColumns({
           b: SubscriptionRecord,
           sortOrder?: "ascend" | "descend",
         ) => {
-          if (a.key === -1) return sortOrder === "descend" ? 1 : -1;
-          if (b.key === -1) return sortOrder === "descend" ? -1 : 1;
+          if (isNewRow(a)) return sortOrder === "descend" ? 1 : -1;
+          if (isNewRow(b)) return sortOrder === "descend" ? -1 : 1;
           // MAX_SAFE_INTEGER (not Infinity): two unnumbered rows must compare
           // 0, and Infinity - Infinity is NaN.
           const numberA = a.subscription_number ?? Number.MAX_SAFE_INTEGER;
@@ -877,7 +877,7 @@ export function useSubscriptionListColumns({
           // Only confirmed, not-yet-cancelled rows can be cancelled.
           // Placeholder ``key === -1`` rows aren't real subscriptions
           // yet; cancelled rows already have ``cancelled_at`` stamped.
-          if (record.key === -1) return null;
+          if (isNewRow(record)) return null;
           if (!record.admin_confirmed) return null;
           if (record.cancelled_at) return null;
           // Hide when there's no valid Sunday left between today and
@@ -909,7 +909,7 @@ export function useSubscriptionListColumns({
         readOnly: true,
         disabled: true,
         render: (_: unknown, record: SubscriptionRecord) => {
-          if (record.key === -1) return null;
+          if (isNewRow(record)) return null;
           return (
             <StatusButton
               variant="logging"

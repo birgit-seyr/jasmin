@@ -648,15 +648,18 @@ describe("ListSellers editing and deleting", () => {
     expect(api.listResellers).toHaveBeenCalledTimes(1);
   });
 
-  it("locks the names of a seller the farm has bought from, and offers no delete", async () => {
+  it("locks the names and address of a seller the farm has bought from, and offers no delete", async () => {
     const { user } = await renderLoaded();
     expect(within(rowOf("Gemüsebau Gruber")).queryByRole("button", { name: "table.delete" })).toBeNull();
 
     await editRow(user, "Gemüsebau Gruber");
-    for (const field of [COMPANY, "resellers.first_name", "resellers.last_name"]) {
+    for (const field of [
+      COMPANY, "resellers.first_name", "resellers.last_name",
+      "resellers.address", "resellers.zip_code", "resellers.city",
+    ]) {
       expect(within(editingRow()).queryByLabelText(field)).not.toBeInTheDocument();
     }
-    await typeInto(user, "resellers.address", "Feldweg 6");
+    await typeInto(user, "resellers.email", "einkauf@gruber.at");
     await saveRow(user);
 
     await waitFor(() => expect(api.updateReseller).toHaveBeenCalledTimes(1));
@@ -664,10 +667,9 @@ describe("ListSellers editing and deleting", () => {
       "res-gruber",
       expect.objectContaining({
         company_name: "Gemüsebau Gruber", first_name: "Anna", last_name: "Gruber",
-        address: "Feldweg 6", is_seller: true,
+        email: "einkauf@gruber.at", is_seller: true,
       }),
     );
-    expect(await screen.findByText("Feldweg 6")).toBeInTheDocument();
   });
 
   it("refuses to save a seller without a city", async () => {

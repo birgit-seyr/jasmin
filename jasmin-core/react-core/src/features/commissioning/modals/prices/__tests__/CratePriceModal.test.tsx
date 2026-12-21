@@ -99,6 +99,7 @@ function crateNetPrice(
     price: "1.50",
     tax_rate: "19.00",
     can_be_deleted: true,
+    can_be_edited: true,
     ...overrides,
   };
 }

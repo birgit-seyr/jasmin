@@ -5,6 +5,7 @@ import { isFieldDisabled } from "@shared/utils";
 import { widthForNames } from "@shared/utils/nameColumnWidth";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { isNewRow } from "@shared/tables";
 
 interface SizeRow extends TableRecord {
   size?: string;
@@ -83,7 +84,7 @@ export function useShareSizeColumns<T extends SizeRow>(
         render: (value: unknown) =>
           value ? <strong>{getShareTypeVariationSizeLabel(value as string)}</strong> : "",
         onFieldChange: (size, record, form) => {
-          if (record.key !== -1) return undefined;
+          if (!isNewRow(record)) return undefined;
           const name: unknown = form.getFieldValue("size_name");
           if (name && !filledInNames.has(String(name))) return undefined;
           return { size_name: latestSizeName(rows, size) };

@@ -93,7 +93,10 @@ vi.mock("../columns/useSharedSubscriptionColumns", () => ({
     deliveryStationDayColumn: { key: "delivery_station_day" },
   }),
 }));
-vi.mock("@shared/tables", () => ({
+vi.mock("@shared/tables", async () => ({
+  ...(await vi.importActual<typeof import("@shared/tables/newRow")>(
+    "@shared/tables/newRow",
+  )),
   adminConfirmationColumn: () => ({ key: "admin_confirmed" }),
 }));
 vi.mock("@shared/ui", async () => {

@@ -132,3 +132,17 @@ export function pricePerRowUnit(
   if (!article || !priceField) return 0;
   return parseFloat(String(article[priceField])) || 0;
 }
+
+/**
+ * The article's default amounts that prefill a row of `unit` and `size`. They
+ * are kept in the article's own unit and meant for size M, the same rule the
+ * forecast applies on the server, so a row in another unit or size gets none.
+ */
+export function defaultAmountsForRow<Entry extends { unit?: string | null }>(
+  entries: Entry[] | undefined,
+  unit: unknown,
+  size: unknown,
+): Entry[] {
+  if (size !== VegetableSizeEnum.M) return [];
+  return (entries ?? []).filter((entry) => entry.unit === unit);
+}

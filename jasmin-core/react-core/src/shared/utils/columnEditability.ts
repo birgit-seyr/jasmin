@@ -1,5 +1,6 @@
 import type { Key } from "react";
 import { DATE_RANGE_STATUS_COLOR, getDateRangeStatus } from "./dateRangeStatus";
+import { isNewRow } from "@shared/tables/newRow";
 
 interface FieldDisabledRecord {
   key?: Key | null;
@@ -8,7 +9,7 @@ interface FieldDisabledRecord {
 
 export const isFieldDisabled = (record: FieldDisabledRecord): boolean => {
   // A new row (key -1) is always editable.
-  if (record.key === -1) {
+  if (isNewRow(record)) {
     return false;
   }
 
@@ -30,7 +31,7 @@ export const isFieldDisabled = (record: FieldDisabledRecord): boolean => {
 export const isLockedWhileInUse = (record: {
   key?: Key | null;
   in_use?: boolean | null;
-}): boolean => record.key !== -1 && record.in_use === true;
+}): boolean => !isNewRow(record) && record.in_use === true;
 
 /**
  * "Editable only on a new row" predicate. New rows carry the sentinel key
@@ -41,7 +42,7 @@ export const isLockedWhileInUse = (record: {
  */
 export const editableOnlyOnCreate = (
   record: Record<string, unknown>,
-): boolean => record.key !== -1;
+): boolean => !isNewRow(record);
 
 export const getStatusColor = (
   validFrom: unknown,

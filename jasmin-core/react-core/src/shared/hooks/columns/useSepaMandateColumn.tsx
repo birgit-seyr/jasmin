@@ -7,6 +7,7 @@ import type {
 import { isSepaMandateActiveForTerm } from "@shared/utils";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { isNewRow } from "@shared/tables/newRow";
 
 interface SepaMandateColumnOptions {
   /** Resolve the mandate status for a row's member (from ``useSepaMandateStatus``). */
@@ -67,8 +68,8 @@ export const useSepaMandateColumn = (
       ) => {
         // Keep the unsaved add-row placeholder on top, like the sibling status
         // columns (AntD reverses the comparator for "descend").
-        if (a.key === -1) return sortOrder === "descend" ? 1 : -1;
-        if (b.key === -1) return sortOrder === "descend" ? -1 : 1;
+        if (isNewRow(a)) return sortOrder === "descend" ? 1 : -1;
+        if (isNewRow(b)) return sortOrder === "descend" ? -1 : 1;
         const activeA = isSepaMandateActiveForTerm(
           getMandateForMember(a[memberField] as string | undefined),
           a[validUntilField] as string | null | undefined,
@@ -81,7 +82,7 @@ export const useSepaMandateColumn = (
       },
       render: (_: unknown, record: TableRecord) => {
         // No square for the placeholder add-row (not a real subscription yet).
-        if (record.key === -1) return null;
+        if (isNewRow(record)) return null;
         const status = getMandateForMember(
           record[memberField] as string | undefined,
         );

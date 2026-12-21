@@ -4,9 +4,6 @@ import { useTranslation } from "react-i18next";
 import {
   commissioningBulkCreateDocumentsFromOrdersCreate,
   commissioningBulkDeleteDocumentsCreate,
-  commissioningDeliveryNoteContentsCreate,
-  commissioningDeliveryNoteContentsPartialUpdate,
-  commissioningDeliveryNotesDestroy,
   commissioningDeliveryNotesSendToResellerCreate,
   useCommissioningOrdersOverviewList,
 } from "@shared/api/generated/commissioning/commissioning";
@@ -15,7 +12,6 @@ import { getServerErrorMessage } from "@shared/utils/apiError";
 import type {
   CombinedOrderOverview,
   CommissioningOrdersOverviewListParams,
-  DeliveryNoteResellerContent,
 } from "@shared/api/generated/models";
 import BulkSendDocumentsButton from "@features/commissioning/components/BulkSendDocumentsButton";
 import OpenResellerButton from "@features/commissioning/components/OpenResellerButton";
@@ -25,13 +21,8 @@ import { DeliveryNoteModal } from "@features/commissioning/modals";
 import { DeliveryNotePDFButtons } from "@features/commissioning/pdfs";
 import { SendIcon } from "@shared/icons";
 import { ResellerSelector, WeekSelector } from "@shared/selectors";
-import {
-  EditableTable,
-  READ_ONLY_PERMISSION,
-  wrapApiFunctions,
-} from "@shared/tables";
+import { EditableTable, READ_ONLY_PERMISSION } from "@shared/tables";
 import type {
-  ApiFunctions,
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
@@ -170,17 +161,6 @@ export default function DeliveryNotes() {
     setSelectedDeliveryNoteId(null);
     void refetchOrders();
   }, [refetchOrders]);
-
-  const apiFunctions = useMemo<ApiFunctions>(
-    () =>
-      wrapApiFunctions<DeliveryNoteResellerContent & TableRecord>({
-        create: (payload) => commissioningDeliveryNoteContentsCreate(payload),
-        update: (id, payload) =>
-          commissioningDeliveryNoteContentsPartialUpdate(id, payload),
-        delete: (id) => commissioningDeliveryNotesDestroy(id),
-      }),
-    [],
-  );
 
   const columns = useMemo<EditableColumnConfig<DeliveryNoteOverviewRow>[]>(
     () => [
@@ -404,8 +384,6 @@ export default function DeliveryNotes() {
       <EditableTable
         key={`${selectedYear}-${selectedWeek}-${selectedReseller}`}
         columns={columns}
-        apiFunctions={apiFunctions}
-        focusIndex="share_article_name"
         initialData={data}
         loading={isFetching}
         permissions={READ_ONLY_PERMISSION}

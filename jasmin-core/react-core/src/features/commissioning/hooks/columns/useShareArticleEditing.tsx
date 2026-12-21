@@ -17,6 +17,7 @@ import { usePackingStationCount } from "../usePackingStationCount";
 import { useSellers } from "../useSellers";
 import { useShareOptions } from "../useShareOptions";
 import { useShareArticleListColumns } from "./useShareArticleListColumns";
+import { isNewRow } from "@shared/tables";
 
 // Pure row predicates — a row is harvest-only or purchase-only based on
 // ``is_purchased``. Module-level so they're stable references.
@@ -102,7 +103,7 @@ export function useShareArticleEditing({
       // Only a new name or bought-in flag is synced: an article in use refuses
       // any change to either, and its stored name may lack the suffix in the
       // tenant's current language.
-      const isNew = record.key === -1 || !record.id;
+      const isNew = isNewRow(record) || !record.id;
       const nameOrFlagChanged =
         transformedData.name !== record.name ||
         !!transformedData.is_purchased !== !!record.is_purchased;

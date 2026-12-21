@@ -101,24 +101,15 @@ describe("useSharedSubscriptionColumns delivery-station-day render", () => {
     ).toBe(`${expectedKey} - Station A`);
   });
 
-  it("labels Monday when the wire sends day_number as the string \"0\"", () => {
-    expect(
-      renderStationDayCell(aboRecord({ delivery_day_number: "0" })),
-    ).toBe("delivery.mo - Station A");
-  });
-
   it("falls back to the annotated string for an out-of-range day_number", () => {
     expect(
       renderStationDayCell(aboRecord({ delivery_day_number: 9 })),
     ).toBe(ANNOTATED_STRING);
   });
 
-  it.each([
-    ["null", null],
-    ["an empty string", ""],
-  ])("falls back to the annotated string when day_number is %s", (_label, dayNumber) => {
+  it("falls back to the annotated string when day_number is null", () => {
     expect(
-      renderStationDayCell(aboRecord({ delivery_day_number: dayNumber })),
+      renderStationDayCell(aboRecord({ delivery_day_number: null })),
     ).toBe(ANNOTATED_STRING);
   });
 

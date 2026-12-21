@@ -25,6 +25,7 @@ import {
   gatedByPermissionOnlyEdit,
   permissionsWithDeletable,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -139,7 +140,7 @@ function ShareTypeTable({ shareOption, columns }: ShareTypeTableProps) {
       record: TableRecord,
       form: { setFieldsValue: (values: Record<string, unknown>) => void },
     ) => {
-      if (record.key !== -1) return record;
+      if (!isNewRow(record)) return record;
       const usesJokers =
         Boolean(getSetting("uses_jokers", true)) &&
         !getSetting("uploads_weekly_share_amount", false);
@@ -485,7 +486,7 @@ export default function ConfigurationShareTypeVariations() {
           align: "left",
           render: (value: unknown, record: TableRecord) => {
             // A share type has sizes only once it is saved.
-            if (record.key === -1) return null;
+            if (isNewRow(record)) return null;
             const activeSizes = (value ?? []) as ShareSize[];
             return (
               <Flex justify="space-between" align="center" gap="small">

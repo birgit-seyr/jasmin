@@ -18,6 +18,7 @@ export { default as ReadOnlyReportTable } from './ReadOnlyReportTable';
 export type { TotalsRow } from './totalsRowContext';
 export { useCrudListPage } from './useCrudListPage';
 export { withNewRowDefaults } from './newRowDefaults';
+export { NEW_ROW_KEY, isNewRow } from './newRow';
 export type { CrudResource } from './useCrudListPage';
 export { CrudListPage } from './CrudListPage';
 export { default as RecordEditModal } from './RecordEditModal';

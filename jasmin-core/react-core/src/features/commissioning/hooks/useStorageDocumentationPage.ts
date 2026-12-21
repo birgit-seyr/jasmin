@@ -33,11 +33,12 @@ import {
 } from "./useDocumentationSummaryPage";
 import { useReloadOnStorageChange } from "./useReloadOnStorageChange";
 import { useStorages } from "./useStorages";
+import { isNewRow } from "@shared/tables";
 
 /** A row the table holds from the server, as opposed to the new row being
  *  added. */
 export const isSavedRow = (record: Record<string, unknown>) =>
-  record.key !== -1;
+  !isNewRow(record);
 
 /** ``useAmountUnitSizeColumns`` overrides that leave the unit and size to pick
  *  on a new row only. */

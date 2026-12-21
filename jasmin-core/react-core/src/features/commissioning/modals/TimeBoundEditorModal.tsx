@@ -12,6 +12,7 @@ import {
   gatedByPermission,
   gatedByPermissionOnlyEdit,
   wrapApiFunctions,
+  isNewRow,
 } from "@shared/tables";
 import type {
   ApiFunctions,
@@ -116,7 +117,7 @@ export default function TimeBoundEditorModal<T, TCreate = T, TUpdate = TCreate>(
       canEditRecord: (record: TableRecord) =>
         (record as Record<string, unknown>).can_be_edited !== false,
       canDeleteRecord: (record: TableRecord) => {
-        if (record.key === -1 || !record.id) return true;
+        if (isNewRow(record) || !record.id) return true;
         return (record as Record<string, unknown>).can_be_deleted !== false;
       },
     }),
@@ -157,7 +158,7 @@ export default function TimeBoundEditorModal<T, TCreate = T, TUpdate = TCreate>(
 
   const customEdit = useCallback(
     (record: TableRecord) =>
-      record.key === -1 && newRowDefaults ? { ...record, ...newRowDefaults } : record,
+      isNewRow(record) && newRowDefaults ? { ...record, ...newRowDefaults } : record,
     [newRowDefaults],
   );
 

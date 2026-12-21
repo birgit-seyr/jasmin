@@ -21,6 +21,8 @@
   "filter": "Filter",
   "select": "Select",
   "all": "All",
+  "all_years": "All years",
+  "link": "Link",
   "none": "None",
   "yes": "Yes",
   "no": "No",

@@ -9,6 +9,7 @@ import { buildLiveRecord } from "./buildLiveRecord";
 import { nodeText } from "@shared/utils/nodeText";
 import { getEditableFormItemProps } from "./formItemProps";
 import { useNumberFormat } from "@hooks/useNumberFormat";
+import { isNewRow } from "../newRow";
 
 // Hook-free helper, shared by both the display and the editing cell. Walks the
 // (possibly nested) column tree to find the config for a given dataIndex.
@@ -47,7 +48,7 @@ const isUnsavedRowKey = (record: TableRecord | undefined): boolean =>
   // record id and "give nonsense".
   !!record &&
   record.key !== "summary-row" &&
-  (record.key === -1 || !record.id);
+  (isNewRow(record) || !record.id);
 
 // ─── Display cell (rows NOT being edited) ────────────────────────────────────
 // Renders the prebuilt `children` Ant Table computed from the saved record. It

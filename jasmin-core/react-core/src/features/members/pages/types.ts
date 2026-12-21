@@ -8,17 +8,11 @@ import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
  * (every field optional — the placeholder ``key === -1`` add-row is mostly
  * empty until the office types into it) plus the table-only ``key``.
  *
- * Two deliberate narrows on top of ``Partial<Member>``:
- *  - ``linked_user_info`` — the schema models it as an untyped JSON blob;
- *    narrowed to the shared ``LinkedUserInfo`` shape that the user-status
- *    column and ``UserInfoModal`` read.
- *  - ``admin_confirmed_by_name`` — narrowed from ``string | null`` so rows
- *    stay assignable to the shared ``AdminConfirmableRecord`` consumers
- *    (``getAdminConfirmationStatus`` / the audit items), which declare the
- *    name as optional ``string`` and only ever read it truthily.
+ * ``linked_user_info`` is narrowed on top of ``Partial<Member>``: the schema
+ * models it as an untyped JSON blob, and the user-status column and
+ * ``UserInfoModal`` read the shared ``LinkedUserInfo`` shape.
  */
 export type MemberRecord = TableRecord &
   Partial<Member> & {
     linked_user_info?: LinkedUserInfo | null;
-    admin_confirmed_by_name?: string;
   };

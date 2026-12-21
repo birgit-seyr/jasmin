@@ -22,7 +22,7 @@ import type {
 import { DaySelector, WeekSelector } from "@shared/selectors";
 import { StorageSelector } from "@features/commissioning/selectors";
 import { DocumentationCurrentStockMobileCard } from "@features/commissioning/components/mobileCards";
-import { EditableTable, wrapApiFunctions } from "@shared/tables";
+import { EditableTable, wrapApiFunctions, NEW_ROW_KEY, isNewRow } from "@shared/tables";
 import type {
   ApiFunctions,
   EditableColumnConfig,
@@ -125,7 +125,7 @@ export default function DocumentationCurrentStock() {
     selectedRowKeys,
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
-  } = useTableRowSelection((record: TableRecord) => record.key === -1);
+  } = useTableRowSelection((record: TableRecord) => isNewRow(record));
 
   const listParams = useMemo<CommissioningCurrentStockComparisonListParams>(
     () => ({
@@ -192,7 +192,7 @@ export default function DocumentationCurrentStock() {
   );
 
   const customEdit = useCallback((record: TableRecord, form: FormInstance) => {
-    if (record.key === -1) {
+    if (isNewRow(record)) {
       const defaultValues = {
         size: "M",
         for_shares: true,
@@ -229,7 +229,7 @@ export default function DocumentationCurrentStock() {
   const customUpdate = useCallback(
     async (key: Key, transformedRow: Record<string, unknown>) => {
       const compositeId =
-        key === -1 ? buildCompositeId(transformedRow) : String(key);
+        key === NEW_ROW_KEY ? buildCompositeId(transformedRow) : String(key);
       // ``composite_id`` is the PATH param, not a query param.
       const entry = await commissioningCurrentStockComparisonPartialUpdate(
         String(compositeId),

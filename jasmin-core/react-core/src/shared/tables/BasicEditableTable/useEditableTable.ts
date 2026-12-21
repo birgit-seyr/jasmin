@@ -19,6 +19,7 @@ import type {
   UseEditableTableOptions,
   UseEditableTableReturn,
 } from "./types";
+import { NEW_ROW_KEY, isNewRow } from "../newRow";
 
 // SelectOptions built by FK call sites often carry the full backend entity
 // alongside `label`/`value` (e.g. the raw id under `valueField`). One
@@ -108,10 +109,10 @@ const placeSavedRow = <T extends TableRecord>({
   leavesList: boolean;
 }): { rows: T[]; newId?: string; updated?: T } => {
   if (leavesList) return { rows: rows.filter((row) => row.key !== key) };
-  if (key === -1) {
+  if (key === NEW_ROW_KEY) {
     const created = fromApi([saved]).map((row) => ({ ...row, key: saved.id }) as T);
     return {
-      rows: [...created, ...rows.filter((row) => row.key !== -1)],
+      rows: [...created, ...rows.filter((row) => !isNewRow(row))],
       newId: typeof saved.id === "string" && saved.id ? saved.id : undefined,
     };
   }
@@ -395,7 +396,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
 
   const cancel = useCallback(() => {
     setEditingKey("");
-    setData((currentData) => currentData.filter((item) => item.key !== -1));
+    setData((currentData) => currentData.filter((item) => !isNewRow(item)));
     setFormErrors({});
     setSaveErrorMessage(null);
   }, []);
@@ -489,7 +490,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
             // stubs, not null-amount rows). Route through the same delete
             // path as the per-row delete control.
             if (result.__deleteOnSave === true) {
-              if (key !== -1 && apiFunctions?.delete) {
+              if (key !== NEW_ROW_KEY && apiFunctions?.delete) {
                 await apiFunctions.delete(String(key));
                 const remaining = data.filter((item) => item.key !== key);
                 setData(remaining);
@@ -540,7 +541,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
           savedRecord = await customUpdate(key, transformedRow);
         } else {
           const response =
-            key === -1
+            key === NEW_ROW_KEY
               ? await apiFunctions?.create?.(transformedRow)
               : await apiFunctions?.update?.(String(key), transformedRow);
           if (!response) throw new Error("No create or update function configured");
@@ -571,7 +572,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
         }
         if (placed.updated) onRowUpdated?.(placed.updated);
         onDataChange?.(placed.rows);
-        onSaveSuccess?.(savedRecord as T, key === -1 ? "create" : "update");
+        onSaveSuccess?.(savedRecord as T, key === NEW_ROW_KEY ? "create" : "update");
         return true;
       } catch (error) {
         console.error("Save operation failed:", error);
@@ -605,7 +606,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
   );
 
   const add = useCallback(async (): Promise<T | undefined> => {
-    const draftRowIndex = data.findIndex((item) => item.key === -1);
+    const draftRowIndex = data.findIndex((item) => isNewRow(item));
     if (draftRowIndex > -1) return data[draftRowIndex];
 
     // A row whose save failed stays open with its error.

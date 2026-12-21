@@ -42,7 +42,7 @@
   "vegetables_description": "Gemüsestammdaten mit Standardwerten für die Anbauplanung",
   "vegetable_name": "Name",
   "unit": "Einheit",
-  "average_kg_per_piece": "Ø kg/Stück",
+  "average_kg_per_piece": "Ø kg/Stk.",
   "fertilizer_requirement": "Nährstoffbedarf",
   "cultivation_break_family": "Anbaupausenfamilie",
   "default_planting_mode": "Anbauart",
