@@ -16,7 +16,7 @@ export function SessionNoticeAlert() {
       <Alert
         type="info"
         showIcon
-        message={t("auth.login_card.session_expired")}
+        title={t("auth.login_card.session_expired")}
       />
     );
   }
@@ -25,7 +25,7 @@ export function SessionNoticeAlert() {
       <Alert
         type="warning"
         showIcon
-        message={t("auth.login_card.server_unreachable")}
+        title={t("auth.login_card.server_unreachable")}
       />
     );
   }

@@ -19,15 +19,13 @@ import {
   commissioningSetOrderNotePartialUpdate,
   getCommissioningCrateContentsListQueryKey,
   getCommissioningDaysWithOrdersRetrieveQueryKey,
-  getCommissioningDeliveryNotesRetrieveQueryKey,
-  getCommissioningInvoicesRetrieveQueryKey,
   getCommissioningOrderContentsListQueryKey,
   useCommissioningCrateContentsList,
   useCommissioningDaysWithOrdersRetrieve,
   useCommissioningOrderContentsList,
 } from "@shared/api/generated/commissioning/commissioning";
 import type {
-  BulkOperationResponse,
+  CombinedOrderOverview,
   CommissioningCrateContentsDestroyParams,
   CommissioningCrateContentsListParams,
   CrateOrderContentCreateRequest,
@@ -36,14 +34,6 @@ import type {
   OrderContentListResponse,
   OrderContentRequest,
 } from "@shared/api/generated/models";
-// Direct import from the helper-only files keeps @react-pdf/renderer
-// out of useOrdersData's eager bundle. The historic *PDFGenerator.tsx
-// files re-export these helpers for compat, but importing through
-// them would drag the React component (and the static @react-pdf
-// import it carries for ``<PDFViewer>``) into the eager chunk too.
-import { generateAndUploadDeliveryNotePDF } from "@features/commissioning/pdfs/forResellers/generateDeliveryNotePDF";
-import { generateAndUploadInvoicePDF } from "@features/commissioning/pdfs/forResellers/generateInvoicePDF";
-import { uploadPdfsWarningOnFailure } from "@features/commissioning/pdfs/forResellers/uploadPdfsWarningOnFailure";
 import {
   computeTaxBreakdown,
   totalsFromBreakdown,
@@ -70,6 +60,8 @@ import { useCurrency } from "@hooks/configuration/useCurrency";
 import { useDefaultTaxRates } from "@hooks/configuration/useDefaultTaxRates";
 import { useTenant } from "@hooks/configuration/useTenant";
 import { useNumberFormat } from "@hooks/useNumberFormat";
+import { useDeliveryNoteDocuments } from "./useDeliveryNoteDocuments";
+import { useInvoiceDocuments } from "./useInvoiceDocuments";
 import { useOfferTiers } from "./useOfferTiers";
 import { useOrderTableRows } from "./useOrderTableRows";
 
@@ -147,6 +139,11 @@ const NO_ORDER_STATE: OrderState = {
   hasInvoice: false,
   hasFinalizedInvoice: false,
 };
+
+// The page shows one order and no overview rows, so finalizing a summary
+// invoice here stores the PDF of the delivery note its answer names, not of
+// the invoice's other delivery notes.
+const NO_OVERVIEW_ROWS: CombinedOrderOverview[] = [];
 
 /** The editable draft a fetched order list seeds. */
 function draftFromOrderData(rawOrderData: OrderContentListResponse) {
@@ -250,7 +247,7 @@ export function useOrdersData() {
     default_cleaning_day: null,
   });
 
-  const { getSetting, tenant, logoUrl, bioLogoUrl } = useTenant();
+  const { getSetting, tenant, logoUrl } = useTenant();
   const { formatCurrency } = useCurrency();
   const { format } = useNumberFormat();
   const { t } = useTranslation();
@@ -638,86 +635,12 @@ export function useOrdersData() {
 
   // --- Finalize success handlers ---
 
-  const handleFinalizeInvoicesSuccess = useCallback(
-    async (responseData: unknown) => {
-      // Param stays ``unknown`` (OrderInfoPanel's prop contract); one
-      // directional cast to the generated response type — BulkActionButton
-      // hands through the client's parsed body.
-      const body = responseData as BulkOperationResponse | undefined;
-      const successResults = (body?.results ?? []).filter((r) => r.success);
-
-      // Delivery note PDFs first, then the invoice PDFs.
-      const deliveryNoteIds = successResults.flatMap((r) => (r.delivery_note_id ? [r.delivery_note_id] : []));
-      const invoiceIds = successResults.flatMap((r) => (r.invoice_id ? [r.invoice_id] : []));
-      await uploadPdfsWarningOnFailure([
-        ...deliveryNoteIds.map((id) => () => generateAndUploadDeliveryNotePDF(id, tenant, getSetting, logoUrl, bioLogoUrl)),
-        ...invoiceIds.map((id) => () => generateAndUploadInvoicePDF(id, tenant, getSetting, logoUrl, bioLogoUrl)),
-      ], t);
-
-      // Invalidate all detail queries so PDF buttons pick up uploaded files
-      const invalidations: Promise<void>[] = [];
-      for (const r of successResults) {
-        if (r.delivery_note_id) {
-          invalidations.push(queryClient.invalidateQueries({
-            queryKey: getCommissioningDeliveryNotesRetrieveQueryKey(r.delivery_note_id),
-          }));
-        }
-        if (r.invoice_id) {
-          invalidations.push(queryClient.invalidateQueries({
-            queryKey: getCommissioningInvoicesRetrieveQueryKey(r.invoice_id),
-          }));
-        }
-      }
-      await Promise.all(invalidations);
-      invalidateData();
-    },
-    [t, tenant, getSetting, logoUrl, bioLogoUrl, invalidateData, queryClient],
-  );
-
-  const handleFinalizeDeliveryNotesSuccess = useCallback(
-    async (responseData: unknown) => {
-      // Same ``unknown``-param + single directional cast as
-      // ``handleFinalizeInvoicesSuccess`` above.
-      const body = responseData as BulkOperationResponse | undefined;
-      const deliveryNoteIds = (body?.results ?? [])
-        .filter((r) => r.success && r.delivery_note_id)
-        .map((r) => r.delivery_note_id);
-      await uploadPdfsWarningOnFailure(
-        deliveryNoteIds.map((id) => () => generateAndUploadDeliveryNotePDF(id, tenant, getSetting, logoUrl, bioLogoUrl)),
-        t,
-      );
-      // Invalidate detail queries so PDF buttons pick up uploaded files
-      await Promise.all(
-        deliveryNoteIds.map((id) => queryClient.invalidateQueries({
-          queryKey: getCommissioningDeliveryNotesRetrieveQueryKey(id),
-        })),
-      );
-      invalidateData();
-    },
-    [t, tenant, getSetting, logoUrl, bioLogoUrl, invalidateData, queryClient],
-  );
-
-  const handleCreateInvoiceSuccess = useCallback(
-    async (responseData: unknown) => {
-      // Same ``unknown``-param + single directional cast as
-      // ``handleFinalizeInvoicesSuccess`` above.
-      const body = responseData as BulkOperationResponse | undefined;
-      const deliveryNoteIds = (body?.results ?? [])
-        .filter((r) => r.success && r.delivery_note_id)
-        .map((r) => r.delivery_note_id);
-      await uploadPdfsWarningOnFailure(
-        deliveryNoteIds.map((id) => () => generateAndUploadDeliveryNotePDF(id, tenant, getSetting, logoUrl, bioLogoUrl)),
-        t,
-      );
-      await Promise.all(
-        deliveryNoteIds.map((id) => queryClient.invalidateQueries({
-          queryKey: getCommissioningDeliveryNotesRetrieveQueryKey(id),
-        })),
-      );
-      invalidateData();
-    },
-    [t, tenant, getSetting, logoUrl, bioLogoUrl, invalidateData, queryClient],
-  );
+  const {
+    handleInvoicesFinalized: handleFinalizeInvoicesSuccess,
+    handleInvoicesCreated: handleCreateInvoiceSuccess,
+  } = useInvoiceDocuments(NO_OVERVIEW_ROWS, invalidateData);
+  const { handleDeliveryNotesFinalized: handleFinalizeDeliveryNotesSuccess } =
+    useDeliveryNoteDocuments(invalidateData);
 
   // --- Filtering & sorting ---
 

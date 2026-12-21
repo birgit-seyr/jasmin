@@ -389,9 +389,9 @@ export default function SepaSetupModal({
       }
       width={640}
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         {existing && (
-          <Space direction="vertical" size={2} className="w-full">
+          <Space orientation="vertical" size={2} className="w-full">
             <Paragraph type="secondary">
               {t("sepa.existing_profile_notice")}
             </Paragraph>
@@ -410,9 +410,9 @@ export default function SepaSetupModal({
           <Alert
             type="warning"
             showIcon
-            message={t("sepa.mandate_in_use_title")}
+            title={t("sepa.mandate_in_use_title")}
             description={
-              <Space direction="vertical" size={4} className="w-full">
+              <Space orientation="vertical" size={4} className="w-full">
                 <Text>{t("sepa.mandate_in_use_notice")}</Text>
                 <Checkbox
                   checked={replacingMandate}
@@ -431,7 +431,7 @@ export default function SepaSetupModal({
           <Alert
             type="warning"
             showIcon
-            message={t(memberLock.titleKey)}
+            title={t(memberLock.titleKey)}
             description={t(memberLock.noticeKey)}
           />
         )}
@@ -519,7 +519,7 @@ export default function SepaSetupModal({
         </Form>
 
         {officeMode && (
-          <Space direction="vertical" size="small" className="w-full">
+          <Space orientation="vertical" size="small" className="w-full">
             <div>
               <Text>{t("sepa.signed_at")}</Text>
               <DatePicker
@@ -546,7 +546,7 @@ export default function SepaSetupModal({
           </Space>
         )}
 
-        {submitError && <Alert type="error" showIcon message={submitError} />}
+        {submitError && <Alert type="error" showIcon title={submitError} />}
       </Space>
     </Modal>
   );

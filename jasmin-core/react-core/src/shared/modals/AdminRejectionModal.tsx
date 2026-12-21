@@ -72,7 +72,7 @@ export default function AdminRejectionModal({
       width={560}
       destroyOnHidden
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         <Title level={5} className="m-0">
           {heading}
         </Title>
@@ -80,7 +80,7 @@ export default function AdminRejectionModal({
         <Alert
           type="warning"
           showIcon
-          message={warningTitle}
+          title={warningTitle}
           description={warningBody}
         />
 

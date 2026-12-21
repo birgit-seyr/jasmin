@@ -19,7 +19,15 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-const api = vi.hoisted(() => ({ save: vi.fn() }));
+const api = vi.hoisted(() => ({
+  save: vi.fn(),
+  saveOptions: null as null | { mutation: { onError: (err: unknown) => void } },
+}));
+const notifyMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock("@shared/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/utils")>()),
+  notify: notifyMock,
+}));
 const DETAIL = vi.hoisted(() => ({
   slug: "subscription.confirmed",
   label: "Abo bestätigt",
@@ -47,10 +55,12 @@ vi.mock("@shared/api/generated/notifications/notifications", () => ({
     data: DETAIL,
     isLoading: false,
   }),
-  useNotificationsEmailTemplatesPartialUpdate: () => ({
-    mutate: api.save,
-    isPending: false,
-  }),
+  useNotificationsEmailTemplatesPartialUpdate: (
+    options: typeof api.saveOptions,
+  ) => {
+    api.saveOptions = options;
+    return { mutate: api.save, isPending: false };
+  },
   useNotificationsEmailTemplatesReset: () => ({ mutate: vi.fn(), isPending: false }),
   useNotificationsEmailTemplatesTestSend: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -65,10 +75,7 @@ function renderModal() {
   );
 }
 
-const variableTag = () =>
-  screen
-    .getAllByText("Vorname Mitglied")
-    .find((element) => element.closest(".email-tpl-var-tag"))!;
+const variableTag = () => screen.getByRole("button", { name: "Vorname Mitglied" });
 
 const savedData = () =>
   (api.save.mock.lastCall?.[0] as { data: Record<string, string> }).data;
@@ -90,6 +97,26 @@ describe("EmailTemplateEditorModal", () => {
       subject: "Hallo {{ user.first_name }}",
       body_html: "<p>Dein Abo.</p><p><br></p><p>Grüße</p>",
     });
+  });
+
+  it("shows the server's reason when a save is refused", () => {
+    notifyMock.error.mockClear();
+    renderModal();
+
+    api.saveOptions!.mutation.onError({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: {
+          code: "test.refused",
+          message: "Unbekannte Platzhalter: {{ user.nickname }}",
+        },
+      },
+    });
+
+    expect(notifyMock.error).toHaveBeenCalledWith(
+      "Unbekannte Platzhalter: {{ user.nickname }}",
+    );
   });
 
   it("inserts a variable into the body", async () => {
@@ -119,5 +146,19 @@ describe("EmailTemplateEditorModal", () => {
     await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
     expect(savedData().subject?.match(/\{\{ user\.first_name \}\}/g)).toHaveLength(2);
     expect(savedData().body_html).toBe(DETAIL.body_html);
+  });
+
+  it("inserts a variable from the keyboard", async () => {
+    api.save.mockClear();
+    renderModal();
+
+    variableTag().focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "common.save" }));
+
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+    expect(savedData().body_html).toBe(
+      "<p>{{ user.first_name }}Dein Abo.</p><p><br></p><p>Grüße</p>",
+    );
   });
 });

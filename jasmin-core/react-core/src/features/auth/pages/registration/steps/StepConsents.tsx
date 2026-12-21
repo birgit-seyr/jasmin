@@ -62,7 +62,7 @@ export default function StepConsents({ data, update, next, back }: StepProps) {
   return (
     <>
       <Paragraph>{t("auth.registration.consents.intro")}</Paragraph>
-      <Space direction="vertical" className="w-full" size="middle">
+      <Space orientation="vertical" className="w-full" size="medium">
         {privacy.doc && (
           <ConsentDocumentField
             doc={privacy.doc}
@@ -87,7 +87,7 @@ export default function StepConsents({ data, update, next, back }: StepProps) {
         <Alert
           type="error"
           showIcon
-          message={error}
+          title={error}
           className="mt-12"
         />
       )}

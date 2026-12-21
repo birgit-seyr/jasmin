@@ -978,7 +978,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                 type="warning"
                 showIcon
                 className="mb-16"
-                message={t("abos.delivery_pauses_in_term")}
+                title={t("abos.delivery_pauses_in_term")}
                 description={
                   <ul className="m-0 new-subscription-pauses">
                     {pausesInTerm.map((p) => (
@@ -1032,8 +1032,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
               rules={[{ required: true, message: t("common.required") }]}
             >
               <Select
-                showSearch
-                optionFilterProp="label"
+                showSearch={{ optionFilterProp: "label" }}
                 loading={stationsLoading}
                 placeholder={t("delivery.select_station")}
                 options={stationOptions}
@@ -1067,7 +1066,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                 type="warning"
                 showIcon
                 className="mb-16"
-                message={
+                title={
                   !allowsWaitingList
                     ? t("abos.full_unavailable_notice")
                     : selectedVariationIsFull
@@ -1082,7 +1081,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                 type="warning"
                 showIcon
                 className="mb-16"
-                message={
+                title={
                   waitingListOffer === "variation"
                     ? t("abos.waiting_list_offer_text_variation")
                     : t("abos.waiting_list_offer_text")
@@ -1097,8 +1096,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                     {t("abos.waiting_list_offer_confirm")}
                   </Button>
                 }
-                closable
-                onClose={() => setWaitingListOffer(null)}
+                closable={{ onClose: () => setWaitingListOffer(null) }}
               />
             )}
 
@@ -1213,7 +1211,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                 type="info"
                 showIcon
                 className="mt-12"
-                message={t("abos.public_sepa_mandate_hint")}
+                title={t("abos.public_sepa_mandate_hint")}
               />
             )}
             {needsSepaMandate && !sepaReady && (
@@ -1221,7 +1219,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                 type="warning"
                 showIcon
                 className="mt-12"
-                message={t(
+                title={t(
                   selfService
                     ? "abos.sepa_mandate_missing_self"
                     : "abos.sepa_mandate_missing",

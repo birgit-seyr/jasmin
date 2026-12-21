@@ -1,4 +1,4 @@
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShareWeightsSummary } from "@shared/api/generated/models";
@@ -30,7 +30,7 @@ export default function ShareWeightsSummaryTable({
   const { format } = useNumberFormat();
   const { getShareTypeVariationSizeLabel } = useShareTypeVariationSizeOptions();
 
-  const columns = useMemo<ColumnsType<ShareWeightsSummary>>(() => {
+  const columns = useMemo<TableColumnsType<ShareWeightsSummary>>(() => {
     const kilos = (value: string | null) =>
       value === null ? "—" : `${format(Number(value), 3)} kg`;
     const signedKilos = (value: string | null) => {

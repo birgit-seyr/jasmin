@@ -215,7 +215,7 @@ describe("DeliveryStationFeeModal showing a station's fee", () => {
     await renderLoaded();
 
     await waitFor(() => expect(feeInput()).toHaveValue("1.50"));
-    const field = feeInput().closest<HTMLElement>(".ant-input-number-affix-wrapper");
+    const field = feeInput().closest<HTMLElement>(".ant-input-number");
     expect(field).not.toBeNull();
     expect(within(field!).getByText(symbol)).toBeInTheDocument();
   });

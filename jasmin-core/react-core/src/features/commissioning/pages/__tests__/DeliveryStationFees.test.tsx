@@ -241,7 +241,7 @@ const weekArrow = (direction: "common.previous" | "common.next") =>
 
 /** The label a select shows for its current value. */
 const selectedIn = (select: HTMLElement) =>
-  select.closest(".ant-select")?.querySelector(".ant-select-selection-item")?.textContent ?? "";
+  select.closest(".ant-select")?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 
 function openPopup(selector: string): HTMLElement {
   const popups = Array.from(document.querySelectorAll<HTMLElement>(selector));

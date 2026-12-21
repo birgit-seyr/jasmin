@@ -119,7 +119,9 @@ describe("ChargesSubscriptions", () => {
     );
     expect(screen.queryByText("Member 051")).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("listitem", { name: "2" }));
+    await userEvent.click(
+      within(screen.getByRole("listitem", { name: "2" })).getByRole("button"),
+    );
 
     expect(screen.getByText("Member 051").closest("td")).toHaveAttribute(
       "rowspan",

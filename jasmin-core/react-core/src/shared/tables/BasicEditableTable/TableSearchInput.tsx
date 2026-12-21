@@ -23,7 +23,7 @@ export default function TableSearchInput({
       allowClear
       onChange={onChange}
       prefix={<SearchIcon />}
-      size={mobile ? "middle" : "small"}
+      size={mobile ? "medium" : "small"}
       className={mobile ? "table-search-input table-search-input--mobile" : "table-search-input"}
     />
   );

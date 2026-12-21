@@ -24,7 +24,7 @@ import {
   Space,
   Table,
 } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import type {
   ChangeEvent,
   ComponentProps,
@@ -272,7 +272,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
           setPageSize(newPageSize);
         },
         locale: { items_per_page: t("table.items_per_page") },
-        position: ["topRight" as const, "bottomRight" as const],
+        placement: ["topEnd" as const, "bottomEnd" as const],
       }
     : false;
 
@@ -866,10 +866,9 @@ const EditableTable = <T extends TableRecord = TableRecord>({
         <Alert
           type="error"
           showIcon
-          closable
-          message={t("table.save_failed_title")}
+          closable={{ onClose: () => setSaveErrorMessage(null) }}
+          title={t("table.save_failed_title")}
           description={`${saveErrorMessage} — ${t("table.save_failed_hint")}`}
-          onClose={() => setSaveErrorMessage(null)}
           className="editable-table-banner"
         />
       )}
@@ -877,10 +876,9 @@ const EditableTable = <T extends TableRecord = TableRecord>({
         <Alert
           type="error"
           showIcon
-          closable
-          message={t("table.delete_failed_title")}
+          closable={{ onClose: () => setDeleteErrorMessage(null) }}
+          title={t("table.delete_failed_title")}
           description={deleteErrorMessage}
-          onClose={() => setDeleteErrorMessage(null)}
           className="editable-table-banner"
         />
       )}
@@ -929,7 +927,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
                   cell: EditableCell,
                 },
               }}
-              columns={enhancedColumns as ColumnsType<T>}
+              columns={enhancedColumns as TableColumnsType<T>}
               dataSource={filteredData}
               loading={tableLoading}
               size={size}

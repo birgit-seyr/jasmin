@@ -1,5 +1,5 @@
 import { Alert, Button, Modal, Upload } from "antd";
-import type { RcFile } from "antd/es/upload";
+import type { GetProp, UploadProps } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commissioningDataImportCreate } from "@shared/api/generated/commissioning/commissioning";
@@ -23,6 +23,8 @@ import type {
 import ReadOnlyReportTable from "@shared/tables/ReadOnlyReportTable";
 import { columnTitle } from "@shared/tables/BasicEditableTable/saveFailure";
 import ToolTipIcon from "./ToolTipIcon";
+
+type RcFile = Parameters<GetProp<UploadProps, "beforeUpload">>[0];
 
 interface DownloadCsvTemplateButtonProps {
   /** Source columns to derive header names from — same array the table uses. */
@@ -275,14 +277,14 @@ export default function DownloadCsvTemplateButton({
                 type="warning"
                 showIcon
                 className="mt-1em"
-                message={t("csv_upload.no_rows")}
+                title={t("csv_upload.no_rows")}
               />
             ) : result.errors.length === 0 ? (
               <Alert
                 type="success"
                 showIcon
                 className="mt-1em"
-                message={t("csv_upload.all_ok")}
+                title={t("csv_upload.all_ok")}
               />
             ) : (
               <>

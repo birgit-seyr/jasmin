@@ -88,6 +88,7 @@
   "reject_reason_prompt": "Please provide a reason why this request is being rejected.",
   "reject_title": "Reject deletion request",
   "rejected": "Deletion request rejected",
+  "reject_failed": "The deletion request couldn't be rejected.",
   "rejection_reason": "Rejection reason",
   "requested_at": "Requested on",
   "requested_email": "Requested email",

@@ -1,0 +1,10 @@
+/* A tag that acts as a button (shared/ui/ClickableTag). */
+.ant-tag.clickable-tag {
+  cursor: pointer;
+  user-select: none;
+}
+
+.ant-tag.clickable-tag:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}

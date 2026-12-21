@@ -62,7 +62,7 @@ export default function ForgotPasswordPage() {
         <LanguageSwitcher />
       </div>
       <Card className="auth-card">
-        <Space direction="vertical" size="large" className="w-full">
+        <Space orientation="vertical" size="large" className="w-full">
           <div className="text-center">
             <Title level={3} className="mb-4">
               {t("auth.forgot_password.title")}
@@ -72,13 +72,13 @@ export default function ForgotPasswordPage() {
             </Text>
           </div>
 
-          {error && <Alert type="error" message={error} showIcon />}
+          {error && <Alert type="error" title={error} showIcon />}
 
           {submitted ? (
             <Alert
               type="success"
               showIcon
-              message={t("auth.forgot_password.sent_title")}
+              title={t("auth.forgot_password.sent_title")}
               description={t("auth.forgot_password.sent_description")}
             />
           ) : (

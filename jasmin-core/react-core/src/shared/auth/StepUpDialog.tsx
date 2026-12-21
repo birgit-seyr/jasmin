@@ -66,7 +66,7 @@ export default function StepUpDialog({
         <Alert
           type="error"
           showIcon
-          message={errorMessage}
+          title={errorMessage}
           className="step-up-modal__error"
         />
       )}

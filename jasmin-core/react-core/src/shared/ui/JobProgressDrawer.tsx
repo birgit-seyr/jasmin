@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useJob, type BackgroundJob } from "@hooks/useJob";
 import { LoadingIcon } from "@shared/icons";
 import ReadOnlyReportTable from "@shared/tables/ReadOnlyReportTable";
+import { messageForErrorCode } from "@shared/utils/apiError";
 import LoadingState from "./LoadingState";
 import StatusTag from "./StatusTag";
 
@@ -60,7 +61,25 @@ const countersOf = (progress: ProgressShape, result: JobResult) => ({
 export type FollowedJob = Pick<
   BackgroundJob,
   "status" | "progress" | "result" | "error"
->;
+> &
+  Partial<Pick<BackgroundJob, "error_code" | "error_details">>;
+
+/** A failed job's reason, in the reader's language where its code has one,
+ * else in the server's own text. */
+function JobFailure({ job }: { job: FollowedJob }) {
+  const { t } = useTranslation();
+  if (job.status !== "failed") return null;
+  const details =
+    job.error_details && typeof job.error_details === "object"
+      ? (job.error_details as Record<string, unknown>)
+      : undefined;
+  const reason =
+    (job.error_code && messageForErrorCode(job.error_code, details)) || job.error;
+  if (!reason) return null;
+  return (
+    <Alert type="error" showIcon title={t("job_progress.failed")} description={reason} />
+  );
+}
 
 interface JobProgressDrawerProps {
   /** Job to poll. ``null`` without a ``job`` → drawer is closed. */
@@ -137,9 +156,9 @@ export const JobProgressDrawer: FC<JobProgressDrawerProps> = ({
     <Drawer
       open={!!jobId || !!ownJob}
       onClose={onClose}
-      maskClosable={!pageIsSending}
+      mask={{ closable: !pageIsSending }}
       keyboard={!pageIsSending}
-      width={640}
+      size={640}
       destroyOnHidden
       title={
         <Space>
@@ -159,7 +178,7 @@ export const JobProgressDrawer: FC<JobProgressDrawerProps> = ({
       {isLoading || !job ? (
         <LoadingState />
       ) : (
-        <Space direction="vertical" size="middle" className="w-full">
+        <Space orientation="vertical" size="medium" className="w-full">
           <Progress
             percent={percent}
             status={
@@ -193,18 +212,11 @@ export const JobProgressDrawer: FC<JobProgressDrawerProps> = ({
             <Alert
               type="info"
               showIcon
-              message={t("job_progress.keep_open")}
+              title={t("job_progress.keep_open")}
             />
           )}
 
-          {job.status === "failed" && job.error && (
-            <Alert
-              type="error"
-              showIcon
-              message={t("job_progress.failed")}
-              description={job.error}
-            />
-          )}
+          <JobFailure job={job} />
 
           {rows.length > 0 && (
             <>

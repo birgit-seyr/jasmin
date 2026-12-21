@@ -19,7 +19,7 @@ export default function ConfigurationGDPR() {
   return (
     <div>
       <PageHeader title={t("gdpr.title")} />
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         <PrivacyPolicyEditorCard />
         {/* Art. 30 VVT: the controller-identity fields (legal form, DPO,
             data-protection contact, supervisory authority) feed the export

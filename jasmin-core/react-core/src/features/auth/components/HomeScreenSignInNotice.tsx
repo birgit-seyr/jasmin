@@ -42,9 +42,8 @@ export function HomeScreenSignInNotice() {
     <Alert
       type="info"
       showIcon
-      closable
-      onClose={dismiss}
-      message={t("auth.login_card.home_screen_sign_in")}
+      closable={{ onClose: dismiss }}
+      title={t("auth.login_card.home_screen_sign_in")}
     />
   );
 }

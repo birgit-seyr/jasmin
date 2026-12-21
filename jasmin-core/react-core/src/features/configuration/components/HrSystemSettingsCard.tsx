@@ -59,7 +59,7 @@ export default function HrSystemSettingsCard() {
         </Text>
       </div>
       {enabled && (
-        <Space direction="vertical" size="middle" className="w-full mt-16">
+        <Space orientation="vertical" size="medium" className="w-full mt-16">
           {ADDRESS_FIELDS.map((field) => (
             <AddressInput
               key={field}

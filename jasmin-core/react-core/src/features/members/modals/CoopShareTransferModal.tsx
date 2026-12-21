@@ -270,7 +270,7 @@ export default function CoopShareTransferModal({
             <Alert
               type="warning"
               showIcon
-              message={t("members.transfer_cancels_member")}
+              title={t("members.transfer_cancels_member")}
             />
             <Form.Item
               name="confirm_member_cancellation"
@@ -296,7 +296,7 @@ export default function CoopShareTransferModal({
           <Alert
             type="error"
             showIcon
-            message={t("members.transfer_below_minimum", {
+            title={t("members.transfer_below_minimum", {
               remaining,
               min: minShares,
             })}

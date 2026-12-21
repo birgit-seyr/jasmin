@@ -57,6 +57,7 @@
   "application_pending_subtitle_no_email": "Thanks for signing up. Your membership hasn't been approved yet — once it is, your subscriptions, deliveries, and payments will appear automatically.",
   "application_rejected_title": "Your application could not be confirmed.",
   "application_rejected_subtitle": "Your application was not accepted at this time. Please contact the office if you have any questions.",
+  "application_rejected_reason": "Reason: {{reason}}",
   "entry_date_long": "Entry date",
   "admin_confirmed": "Approved",
   "amount_of_rates_paid": "Installments paid",

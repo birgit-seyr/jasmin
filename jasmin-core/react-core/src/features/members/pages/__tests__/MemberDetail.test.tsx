@@ -694,6 +694,36 @@ describe("MemberDetail (integration)", () => {
     expect(deliveriesCard.lastProps?.canEditDelivery).toBeUndefined();
   });
 
+  it("reloads the charges after an opt-in, since the backend re-plans them", async () => {
+    server.use(
+      http.get(`/api/commissioning/members/${MEMBER_ID}/`, () =>
+        HttpResponse.json(baseMember),
+      ),
+      http.get("/api/commissioning/share_delivery/", () =>
+        HttpResponse.json([]),
+      ),
+      http.get("/api/commissioning/abos/", () => HttpResponse.json([])),
+      http.post("/api/commissioning/share_delivery/d-1/toggle_optin/", () =>
+        HttpResponse.json({ id: "d-1" }),
+      ),
+    );
+    const { client } = renderPage();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    await screen.findByTestId("deliveries-card");
+
+    const toggle = deliveriesCard.lastProps!.onToggleOptin as (
+      delivery: { id: string },
+      optIn: boolean,
+    ) => void;
+    toggle({ id: "d-1" }, true);
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ["/api/payments/charge_schedules/"],
+      }),
+    );
+  });
+
   describe("pending application page", () => {
     beforeEach(() => {
       // The applicant on their own page.
@@ -712,9 +742,12 @@ describe("MemberDetail (integration)", () => {
     it("says an email follows the approval while onboarding mode is off", async () => {
       renderPage();
 
-      expect(
-        await screen.findAllByText("members.application_pending_subtitle"),
-      ).toHaveLength(2);
+      // German first; the English line follows once its bundle has loaded.
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("members.application_pending_subtitle"),
+        ).toHaveLength(2),
+      );
       expect(
         screen.queryByText("members.application_pending_subtitle_no_email"),
       ).not.toBeInTheDocument();
@@ -725,13 +758,37 @@ describe("MemberDetail (integration)", () => {
 
       renderPage();
 
-      expect(
-        await screen.findAllByText(
-          "members.application_pending_subtitle_no_email",
-        ),
-      ).toHaveLength(2);
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("members.application_pending_subtitle_no_email"),
+        ).toHaveLength(2),
+      );
       expect(
         screen.queryByText("members.application_pending_subtitle"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("gives a rejected applicant the reason, without the office's label", async () => {
+      server.use(
+        http.get(`/api/commissioning/members/${MEMBER_ID}/`, () =>
+          HttpResponse.json({
+            ...baseMember,
+            admin_confirmed: false,
+            admin_rejected_at: "2026-12-01T10:00:00Z",
+            admin_rejection_reason: "Keine Plätze frei",
+          }),
+        ),
+      );
+
+      renderPage();
+
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("members.application_rejected_reason"),
+        ).toHaveLength(2),
+      );
+      expect(
+        screen.queryByText(/members\.reject_reason_label/),
       ).not.toBeInTheDocument();
     });
   });

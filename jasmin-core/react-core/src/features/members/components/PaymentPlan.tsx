@@ -179,14 +179,14 @@ export default function PaymentPlan({
     ) => ({
       key,
       color: isNext ? "green" : group.isPast ? "gray" : "blue",
-      dot: isNext ? (
+      icon: isNext ? (
         <DueDateIcon />
       ) : group.isPast ? (
         <SuccessIcon />
       ) : (
         <PendingIcon />
       ),
-      children: (
+      content: (
         <div>
           <Space>
             <Text strong>{formatDate(group.date)}</Text>
@@ -237,8 +237,8 @@ export default function PaymentPlan({
       return {
         key: `batch-${windowIndex}`,
         color: isNextBatch ? "green" : "gray",
-        dot: <PaymentBatchIcon />,
-        children: (
+        icon: <PaymentBatchIcon />,
+        content: (
           <div className="payment-batch-subtotal">
             <Space size={6} wrap>
               <Text strong>{t("members.batch_total")}</Text>

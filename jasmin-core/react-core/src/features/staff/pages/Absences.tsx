@@ -1,6 +1,6 @@
 import { useMutationState, useQueryClient } from "@tanstack/react-query";
 import { Checkbox, Tag } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -132,7 +132,7 @@ export default function Absences() {
     [defaultCategoryId, saveDays, showEmployee, weekParams],
   );
 
-  const columns = useMemo<ColumnsType<AbsenceWeekEmployee>>(() => {
+  const columns = useMemo<TableColumnsType<AbsenceWeekEmployee>>(() => {
     // The HR system's employees have their absences from there.
     const editable = (employee: AbsenceWeekEmployee) =>
       isOffice &&

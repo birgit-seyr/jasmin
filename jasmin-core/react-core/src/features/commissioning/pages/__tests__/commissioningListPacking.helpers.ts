@@ -14,7 +14,7 @@ export function selectNamed(name: string): HTMLElement {
 
 /** The label a select shows for its current value. */
 export const shownIn = (select: HTMLElement) =>
-  select.querySelector(".ant-select-selection-item")?.textContent ?? "";
+  select.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 
 function openDropdown(): HTMLElement {
   const open = Array.from(

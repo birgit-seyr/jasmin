@@ -53,7 +53,7 @@ export default function GdprDeletionRequests() {
           closeRejectModal();
         },
         onError: (error) => {
-          notify.error(getErrorMessage(error, "Failed to reject"));
+          notify.error(getErrorMessage(error, t("gdpr.reject_failed")));
         },
       },
     });
@@ -69,7 +69,7 @@ export default function GdprDeletionRequests() {
   return (
     <>
       <PageHeader title={t("members.dsgvo_deletion")} />
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         <PendingDeletionsTable onRejectRequested={setRejectTarget} />
         <DecidedDeletionsTable />
       </Space>

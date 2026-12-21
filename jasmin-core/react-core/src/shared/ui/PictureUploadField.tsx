@@ -147,7 +147,7 @@ export default function PictureUploadField({
           className="picture-upload-field__inline-image"
         />
       )}
-      <Space direction="vertical">
+      <Space orientation="vertical">
         {uploadButton}
         {deleteButton}
       </Space>

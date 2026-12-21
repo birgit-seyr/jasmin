@@ -148,7 +148,7 @@ export default function ConsentDocumentModal({
         width={720}
       >
         {document && (
-          <Space direction="vertical" className="w-full" size={4}>
+          <Space orientation="vertical" className="w-full" size={4}>
             <Text strong>
               {t("consent.admin.col_version")} {document.version}
             </Text>
@@ -241,7 +241,7 @@ export default function ConsentDocumentModal({
         type="info"
         showIcon
         className="mt-8"
-        message={t("consent.admin.append_only_notice")}
+        title={t("consent.admin.append_only_notice")}
       />
     </Modal>
   );

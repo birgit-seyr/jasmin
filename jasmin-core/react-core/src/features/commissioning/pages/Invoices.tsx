@@ -18,14 +18,14 @@ import { useResellerDocumentColumns } from "@features/commissioning/hooks/column
 import { useInvoiceDocuments } from "@features/commissioning/hooks/useInvoiceDocuments";
 import { InvoiceModal } from "@features/commissioning/modals";
 import StornoInvoiceModal from "@features/commissioning/modals/StornoInvoiceModal";
-// ``InvoicePDFButtons`` is light (no @react-pdf import) — safe to
+// ``InvoicePDFButton`` is light (no @react-pdf import) — safe to
 // import from the barrel. The barrel re-exports both heavy and light
 // modules though, and Vite's tree-shaking through the barrel isn't
 // perfect for side-effectful files, so for the helper we import it
 // directly from its dedicated file. That file has no top-level
 // @react-pdf static import, which is what keeps the ~450 kB gzip
 // PDF chunk out of Invoices.tsx's eager bundle.
-import { InvoicePDFButtons } from "@features/commissioning/pdfs";
+import { InvoicePDFButton } from "@features/commissioning/pdfs";
 import { generateAndUploadInvoicePDF } from "@features/commissioning/pdfs/forResellers/generateInvoicePDF";
 import {
   GroupByMonthIcon,
@@ -302,8 +302,9 @@ export default function Invoices() {
         setCreatingStorno(false);
         setStornoModalVisible(false);
         setStornoTargetInvoiceId(null);
+        // Show the storno at once; building its PDF below takes seconds.
+        invalidateData();
 
-        // Generate and upload PDF/e-PDF for the storno
         if (stornoId) {
           try {
             await generateAndUploadInvoicePDF(
@@ -407,11 +408,7 @@ export default function Invoices() {
                 />
               )}
               {record.has_finalized_invoice && (
-                <InvoicePDFButtons
-                  invoiceId={record.invoice_id}
-                  buttonText={t("commissioning.pdf")}
-                  buttonSize="small"
-                />
+                <InvoicePDFButton invoiceId={record.invoice_id} buttonSize="small" />
               )}
               {record.has_finalized_invoice && !record.invoice_cancelled_by && (
                 <Button
@@ -423,9 +420,9 @@ export default function Invoices() {
                 </Button>
               )}
               {record.invoice_storno_id && (
-                <InvoicePDFButtons
+                <InvoicePDFButton
                   invoiceId={record.invoice_storno_id}
-                  buttonText={`${t("commissioning.storno_pdf")} ${record.invoice_storno_number || ""}`}
+                  buttonText={`${t("commissioning.storno_e_pdf")} ${record.invoice_storno_number || ""}`}
                   buttonSize="small"
                 />
               )}

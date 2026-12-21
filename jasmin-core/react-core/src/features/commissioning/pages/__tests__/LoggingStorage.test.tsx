@@ -219,13 +219,13 @@ const isLoading = (table: HTMLElement) =>
 const storageSelect = () =>
   screen.getByRole("combobox", { name: "placeholder.storage_selector" });
 
-/** The spinner the storage select shows in place of its (aria-hidden) arrow
- *  while the storages load. */
+/** The spinner the storage select shows in place of its arrow while the
+ *  storages load. Both icons are aria-hidden, so they have no accessible name
+ *  and are found by their label. */
 const storageSpinner = () =>
-  within(storageSelect().closest(".ant-select") as HTMLElement).queryByRole("img", {
-    name: "loading",
-    hidden: true,
-  });
+  (storageSelect().closest(".ant-select") as HTMLElement).querySelector(
+    '[role="img"][aria-label="loading"]',
+  );
 
 async function storagesSettled() {
   await waitFor(() => expect(storageSpinner()).toBeNull());
@@ -603,11 +603,13 @@ describe("LoggingStorage storage ledger", () => {
     expect(startInput).toHaveValue("01.10.2026");
     expect(screen.getByPlaceholderText("common.end_date")).toHaveValue("04.10.2026");
 
-    await userEvent.click(
-      within(startInput.closest(".ant-picker") as HTMLElement).getByRole("button", {
-        name: "close-circle",
-      }),
-    );
+    // AntD's own label in its default (English) locale. The button takes
+    // pointer events only while the picker is hovered, which jsdom's CSS
+    // never matches, so it is pressed from the keyboard.
+    within(startInput.closest(".ant-picker") as HTMLElement)
+      .getByRole("button", { name: "Clear" })
+      .focus();
+    await userEvent.keyboard("{Enter}");
 
     await cellarLedgerShown();
     expect(lastLedgerRequest()).toEqual({ storage: CELLAR.id });

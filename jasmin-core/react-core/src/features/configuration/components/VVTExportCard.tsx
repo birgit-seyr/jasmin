@@ -117,7 +117,7 @@ export default function VVTExportCard() {
         <Alert
           type="error"
           className="mt-16"
-          message={t("gdpr.vvt.error")}
+          title={t("gdpr.vvt.error")}
           description={getErrorMessage(error, t("gdpr.vvt.error"))}
         />
       )}

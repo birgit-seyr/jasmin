@@ -495,7 +495,7 @@ export default function PackingListBoxes() {
         <Alert
           type="error"
           showIcon
-          message={t("table.load_failed_title")}
+          title={t("table.load_failed_title")}
           description={t("table.load_failed_hint")}
           action={
             <Button size="small" onClick={() => refetch()}>

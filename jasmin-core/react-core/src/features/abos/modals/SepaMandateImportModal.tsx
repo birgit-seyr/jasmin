@@ -85,13 +85,13 @@ export default function SepaMandateImportModal({
       width={720}
       destroyOnHidden
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         <Paragraph type="secondary">{t("onboarding.sepa_intro")}</Paragraph>
 
         <Alert
           type="info"
           showIcon
-          message={t("onboarding.sepa_create_only_notice")}
+          title={t("onboarding.sepa_create_only_notice")}
         />
 
         <Card size="small" title={t("onboarding.columns_title")}>

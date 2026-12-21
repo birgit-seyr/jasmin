@@ -54,7 +54,7 @@ vi.mock("@features/commissioning/pdfs", () => ({
   DeliveryNotePDFButtons: ({ deliveryNoteId }: { deliveryNoteId: string | null }) => (
     <button type="button">{`Delivery note PDF ${deliveryNoteId}`}</button>
   ),
-  InvoicePDFButtons: ({ invoiceId }: { invoiceId: string | null }) => (
+  InvoicePDFButton: ({ invoiceId }: { invoiceId: string | null }) => (
     <button type="button">{`Invoice PDF ${invoiceId}`}</button>
   ),
 }));

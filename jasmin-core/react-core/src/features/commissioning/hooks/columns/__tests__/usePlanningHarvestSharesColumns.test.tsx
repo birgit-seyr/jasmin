@@ -78,6 +78,7 @@ const setters = {
 
 const baseArgs = (): Args => ({
   finalColumn,
+  showFinalColumn: true,
   shareArticleColumn,
   amountUnitSizeColumns,
   washingCleaningColumns,
@@ -356,6 +357,15 @@ describe("usePlanningHarvestSharesColumns cells", () => {
     ).toBe("commissioning.forecast_enough_available");
   });
 
+  it("shows a forecast of 0 as 0, not as enough", () => {
+    expect(
+      cellText(column("forecast_available_amount"), undefined, {
+        ...forecastRow,
+        forecast_available_amount: 0,
+      }),
+    ).toBe("0,00");
+  });
+
   it("leaves the forecast blank for a row without one", () => {
     expect(cellText(column("forecast_available_amount"), undefined, plainRow)).toBe("");
   });
@@ -415,6 +425,19 @@ describe("usePlanningHarvestSharesColumns cells", () => {
     const col = column("still_free", { calculateStillFree: () => -0.4 });
 
     expect(cellText(col, undefined, forecastRow)).toBe("-0,40");
+  });
+
+  it("says enough is still free when the forecast says enough", () => {
+    const calculateStillFree = vi.fn(() => -30);
+    const col = column("still_free", { calculateStillFree });
+    const sufficient = { ...forecastRow, forecast_available_amount: null };
+
+    expect(cellText(col, undefined, sufficient)).toBe(
+      "commissioning.forecast_enough_available",
+    );
+    expect(cellElement(col, undefined, sufficient)).not.toHaveClass(
+      "still-free-over-planned",
+    );
   });
 
   it("shows float drift that rounds to nothing as an unplanned zero", () => {

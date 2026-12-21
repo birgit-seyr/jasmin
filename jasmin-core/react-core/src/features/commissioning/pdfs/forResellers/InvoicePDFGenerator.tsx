@@ -7,13 +7,9 @@ import { useDateFormat } from "@hooks/index";
 import { useTenant } from "@hooks/configuration/useTenant";
 import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
 import { notify } from "@shared/utils";
-import { getErrorMessage, readBlobErrorBody } from "@shared/utils/apiError";
+import { getErrorMessage } from "@shared/utils/apiError";
 import { generatePaymentQRCode } from "../qrcodeGenerator";
-import {
-  downloadZugferd,
-  invoicePdfFilename,
-  openStoredPdf,
-} from "./pdfDownload";
+import { downloadInvoiceDocument, invoicePdfFilename } from "./pdfDownload";
 import InvoicePDF, { type InvoicePDFData } from "./InvoicePDF";
 import { useResellerPdfContext } from "./resellerPdfContext";
 import {
@@ -36,15 +32,13 @@ import {
 
 interface InvoicePDFGeneratorProps {
   invoiceId: string | null;
-  buttonText?: string;
-  buttonSize?: "small" | "middle" | "large";
+  buttonSize?: "small" | "medium" | "large";
   viewMode?: boolean;
 }
 
 export default function InvoicePDFGenerator({
   invoiceId,
-  buttonText,
-  buttonSize = "middle",
+  buttonSize = "medium",
   viewMode = false,
 }: InvoicePDFGeneratorProps) {
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
@@ -152,26 +146,20 @@ export default function InvoicePDFGenerator({
     />
   );
 
-  const handleZUGFeRDDownload = async () => {
-    if (!invoiceId || !storedFileUrl || !storedXmlUrl) return;
+  const handleDownload = async () => {
+    if (!invoiceId || !storedFileUrl) return;
     setZugferdDownloading(true);
     try {
-      await downloadZugferd(invoiceId, fileName);
-    } catch (downloadError) {
-      notify.error(
-        getErrorMessage(
-          await readBlobErrorBody(downloadError),
-          t("common.error_loading_data"),
-        ),
+      const fellBack = await downloadInvoiceDocument(
+        invoiceId,
+        storedFileUrl,
+        !!storedXmlUrl,
+        fileName,
       );
+      if (fellBack) notify.warning(t("commissioning.e_pdf_fallback"));
     } finally {
       setZugferdDownloading(false);
     }
-  };
-
-  const handlePDFDownload = () => {
-    if (!storedFileUrl) return;
-    openStoredPdf(storedFileUrl);
   };
 
   if (viewMode) {
@@ -185,24 +173,14 @@ export default function InvoicePDFGenerator({
   }
 
   return (
-    <div style={{ display: "flex", gap: 8 }}>
-      <Button
-        type="primary"
-        size={buttonSize}
-        onClick={handlePDFDownload}
-        disabled={!storedFileUrl}
-      >
-        {buttonText || t("commissioning.download_pdf")}
-      </Button>
-      <Button
-        type="primary"
-        size={buttonSize}
-        onClick={handleZUGFeRDDownload}
-        loading={zugferdDownloading}
-        disabled={!storedFileUrl || !storedXmlUrl}
-      >
-        {t("commissioning.download_zugferd")}
-      </Button>
-    </div>
+    <Button
+      type="primary"
+      size={buttonSize}
+      onClick={handleDownload}
+      loading={zugferdDownloading}
+      disabled={!storedFileUrl}
+    >
+      {t("commissioning.download_zugferd")}
+    </Button>
   );
 }

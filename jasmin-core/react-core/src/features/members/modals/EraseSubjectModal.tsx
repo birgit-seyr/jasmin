@@ -111,7 +111,7 @@ export default function EraseSubjectModal({
         <Alert
           type="warning"
           showIcon
-          message={t("gdpr.office_actions.blocked_title")}
+          title={t("gdpr.office_actions.blocked_title")}
           description={
             <>
               <Paragraph>{t("gdpr.office_actions.blocked_intro")}</Paragraph>

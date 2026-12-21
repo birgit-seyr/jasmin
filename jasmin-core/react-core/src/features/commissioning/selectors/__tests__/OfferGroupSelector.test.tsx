@@ -93,9 +93,9 @@ const PLACEHOLDER = "placeholder.offer_group_selector";
 
 const groupSelect = () => screen.getByRole("combobox", { name: PLACEHOLDER });
 const selectRoot = () => groupSelect().closest(".ant-select") as HTMLElement;
-const shownGroup = () => selectRoot().querySelector(".ant-select-selection-item")?.textContent ?? "";
+const shownGroup = () => selectRoot().querySelector(".ant-select-content-has-value")?.textContent ?? "";
 const placeholderShown = () =>
-  selectRoot().querySelector(".ant-select-selection-placeholder")?.textContent ?? "";
+  selectRoot().querySelector(".ant-select-placeholder")?.textContent ?? "";
 
 async function chooseGroup(label: string) {
   await userEvent.click(groupSelect());

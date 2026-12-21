@@ -33,6 +33,19 @@ export function forecastAmountInRowUnit(record: TableRecord): number {
   return parseFloat(String(record.forecast_available_amount)) || 0;
 }
 
+/**
+ * Whether the row's forecast is marked "ausreichend": a forecast without an
+ * amount. A forecast of 0 has an amount.
+ */
+export function forecastIsSufficient(record: TableRecord): boolean {
+  return (
+    Boolean(record.forecast_unit) &&
+    (record.forecast_available_amount === null ||
+      record.forecast_available_amount === undefined ||
+      record.forecast_available_amount === "")
+  );
+}
+
 const UNITS: readonly string[] = Object.values(UnitEnum);
 const SIZES: readonly string[] = Object.values(VegetableSizeEnum);
 

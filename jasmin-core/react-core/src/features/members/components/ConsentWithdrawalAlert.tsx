@@ -50,7 +50,7 @@ export default function ConsentWithdrawalAlert({ member }: { member: Member }) {
       className="member-consent-review-alert"
       type="warning"
       showIcon
-      message={t("consent.review.title", {
+      title={t("consent.review.title", {
         date: formatDateTimeWithFallback(member.consent_withdrawn_at, "—"),
       })}
       description={t("consent.review.description")}

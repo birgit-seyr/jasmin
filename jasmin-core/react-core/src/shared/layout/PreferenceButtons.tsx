@@ -19,10 +19,10 @@ export default function PreferenceButtons() {
 
   return (
     <Space
-      size={isMobile ? "small" : "middle"}
-      split={
+      size={isMobile ? "small" : "medium"}
+      separator={
         isMobile ? undefined : (
-          <Divider type="vertical" className="top-navigation-divider" />
+          <Divider orientation="vertical" className="top-navigation-divider" />
         )
       }
     >

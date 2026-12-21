@@ -86,13 +86,13 @@ export default function CoopShareImportModal({
       width={720}
       destroyOnHidden
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         <Paragraph type="secondary">{t("onboarding.coop_intro")}</Paragraph>
 
         <Alert
           type="info"
           showIcon
-          message={t("onboarding.coop_unconfirmed_notice")}
+          title={t("onboarding.coop_unconfirmed_notice")}
         />
 
         <Card size="small" title={t("onboarding.columns_title")}>

@@ -128,11 +128,11 @@ const daySelect = () => screen.getByRole("combobox", { name: DAY });
 
 /** The label the day select shows for the pick. */
 const shownDay = () =>
-  daySelect().closest(".ant-select")?.querySelector(".ant-select-selection-item")?.textContent ?? "";
+  daySelect().closest(".ant-select")?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 
 /** What the day select shows while nothing is picked. */
 const placeholderShown = () =>
-  daySelect().closest(".ant-select")?.querySelector(".ant-select-selection-placeholder")?.textContent ??
+  daySelect().closest(".ant-select")?.querySelector(".ant-select-placeholder")?.textContent ??
   "";
 
 /** The previous / next arrow beside the day select. */

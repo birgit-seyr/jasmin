@@ -22,8 +22,9 @@ interface StubSelectProps {
   value?: unknown;
   placeholder?: string;
   options?: StubOption[];
-  showSearch?: boolean;
-  filterOption?: (input: string, option?: StubOption) => boolean;
+  showSearch?:
+    | boolean
+    | { filterOption?: (input: string, option?: StubOption) => boolean };
 }
 
 const selectPropsMock = vi.fn();
@@ -184,10 +185,13 @@ describe("ResellerSelector — options", () => {
   it("is searchable by the displayed name, ignoring case", () => {
     renderSelector();
 
-    const { showSearch, filterOption, options = [] } = lastSelectProps();
-    expect(showSearch).toBe(true);
+    const { showSearch, options = [] } = lastSelectProps();
+    expect(showSearch).toEqual(expect.objectContaining({ filterOption: expect.any(Function) }));
+    const { filterOption } = showSearch as {
+      filterOption: (input: string, option?: StubOption) => boolean;
+    };
     const matches = options
-      .filter((option) => filterOption?.("LINDE", option))
+      .filter((option) => filterOption("LINDE", option))
       .map((option) => option.value);
     expect(matches).toEqual(["res-2"]);
   });

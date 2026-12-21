@@ -72,24 +72,24 @@ function PrimaryNavigation() {
       </div>
       <div className="top-navigation-spacer" />
       <Space
-        size={isMobile ? "small" : "middle"}
+        size={isMobile ? "small" : "medium"}
         className="top-navigation-actions"
       >
         {!isMobile && <SidebarToggle />}
         {!isMobile && (
-          <Divider type="vertical" className="top-navigation-divider" />
+          <Divider orientation="vertical" className="top-navigation-divider" />
         )}
         {!isMobile && <ModalToggle />}
         {!isMobile && (
-          <Divider type="vertical" className="top-navigation-divider" />
+          <Divider orientation="vertical" className="top-navigation-divider" />
         )}
         {showsConfigurationIcon && <ConfigurationButton />}
         {showsConfigurationIcon && (
-          <Divider type="vertical" className="top-navigation-divider" />
+          <Divider orientation="vertical" className="top-navigation-divider" />
         )}
         {offersSupportTickets && <HelpButton />}
         {offersSupportTickets && !isMobile && (
-          <Divider type="vertical" className="top-navigation-divider" />
+          <Divider orientation="vertical" className="top-navigation-divider" />
         )}
         <UserMenu />
       </Space>

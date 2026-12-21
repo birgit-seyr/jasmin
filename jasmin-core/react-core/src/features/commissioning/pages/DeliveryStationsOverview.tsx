@@ -40,7 +40,7 @@ import {
   getDayName,
 } from "@shared/utils";
 import { widthForNames } from "@shared/utils/nameColumnWidth";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import type { TFunction } from "i18next";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -59,7 +59,7 @@ const listedDayOf = (day: number | null, dayNumbers: number[]) =>
 // (the demand-service-backed ``variation_<id>`` value, which works in both modes).
 function useVariationColumns(
   variations: ShareTypeVariationMetadata[],
-): ColumnsType<StationOverview> {
+): TableColumnsType<StationOverview> {
   const { format } = useNumberFormat();
   const { getShareTypeVariationSizeLabel } = useShareTypeVariationSizeOptions();
 
@@ -140,13 +140,13 @@ function TourTable({
   tourNumber: number;
   columns: PackingBoxesMatrixColumn[];
   stations: StationOverview[];
-  variationColumns: ColumnsType<StationOverview>;
+  variationColumns: TableColumnsType<StationOverview>;
   usesExternalDemand: boolean;
   t: TFunction;
 }) {
   const comboColumns = useBoxCombinationColumns(matrixColumns);
 
-  const columns = useMemo<ColumnsType<StationOverview>>(
+  const columns = useMemo<TableColumnsType<StationOverview>>(
     () => [
       {
         title: t("commissioning.delivery_station"),
@@ -167,7 +167,7 @@ function TourTable({
       // Import tenants have no combinations → show flat per-variation columns.
       ...(usesExternalDemand
         ? variationColumns
-        : (comboColumns as unknown as ColumnsType<StationOverview>)),
+        : (comboColumns as unknown as TableColumnsType<StationOverview>)),
     ],
     [comboColumns, usesExternalDemand, variationColumns, t],
   );

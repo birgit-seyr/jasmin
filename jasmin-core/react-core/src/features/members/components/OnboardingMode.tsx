@@ -23,7 +23,7 @@ export function OnboardingModeBanner() {
       <Alert
         type="warning"
         showIcon
-        message={<span id={titleId}>{t("onboarding.mode.banner_title")}</span>}
+        title={<span id={titleId}>{t("onboarding.mode.banner_title")}</span>}
         description={
           <>
             <Paragraph className="onboarding-mode-banner__intro">

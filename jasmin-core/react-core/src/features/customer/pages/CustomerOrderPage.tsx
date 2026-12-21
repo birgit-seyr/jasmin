@@ -52,6 +52,7 @@ import {
   useCustomerOrderMutations,
 } from "@features/customer/hooks/useCustomerOrderMutations";
 import { useOrderingDeadline } from "@features/customer/hooks/useOrderingDeadline";
+import { useDiscardPendingGuard } from "@features/customer/hooks/useDiscardPendingGuard";
 
 const { Text } = Typography;
 
@@ -121,9 +122,10 @@ export default function CustomerOrderPage() {
     [selectedYear, selectedWeek, resellerId],
   );
 
-  const { data: fetchedOffers } = useCommissioningOffersList(offersParams, {
-    query: { enabled: !!resellerId },
-  });
+  const { data: fetchedOffers, isFetching: offersFetching } =
+    useCommissioningOffersList(offersParams, {
+      query: { enabled: !!resellerId },
+    });
   const offers = useMemo(() => fetchedOffers ?? [], [fetchedOffers]);
 
   const orderParams = useMemo<CommissioningOrderContentsListParams>(
@@ -136,10 +138,11 @@ export default function CustomerOrderPage() {
     [selectedYear, selectedWeek, selectedDay, resellerId],
   );
 
-  const { data: rawOrderContents } = useCommissioningOrderContentsList(
-    orderParams,
-    { query: { enabled: !!resellerId } },
-  );
+  const { data: rawOrderContents, isFetching: orderFetching } =
+    useCommissioningOrderContentsList(orderParams, {
+      query: { enabled: !!resellerId },
+    });
+  const loading = offersFetching || orderFetching;
 
   const orderContents = useMemo(
     () => rawOrderContents?.items ?? [],
@@ -237,8 +240,11 @@ export default function CustomerOrderPage() {
     [orderContents, isOrderable],
   );
 
-  // The order contents response already merges ordered items with unused offers from the backend.
+  // The order contents response already merges ordered items with unused
+  // offers from the backend. Until it is in, the bare offers would show
+  // without the amounts already ordered.
   const tableData = useMemo<CustomerOrderTableRow[]>(() => {
+    if (!rawOrderContents) return [];
     if (orderContents.length > 0) {
       return offerRows.map((item): CustomerOrderRow => {
         const hasOrder = !!item.order_id;
@@ -266,7 +272,7 @@ export default function CustomerOrderPage() {
           order_is_finalized: false,
         }),
       );
-  }, [orderContents, offerRows, offers]);
+  }, [rawOrderContents, orderContents, offerRows, offers]);
 
   const orderedCount = useMemo(
     () => tableData.filter(isOrdered).length,
@@ -350,6 +356,7 @@ export default function CustomerOrderPage() {
     () => tableData.filter((row) => hasPendingChange(row, orderAmounts)).length,
     [tableData, orderAmounts],
   );
+  const { guard, contextHolder } = useDiscardPendingGuard(pendingCount);
 
   if (!resellerId) {
     return (
@@ -367,20 +374,23 @@ export default function CustomerOrderPage() {
 
   return (
     <div className="customer-order-page">
+      {contextHolder}
       <CustomerOrderHeader reseller={reseller} logoUrl={logoUrl} />
 
       <div className="mb-16">
         <WeekSelector
           selectedYear={selectedYear}
-          setSelectedYear={setSelectedYear}
+          setSelectedYear={guard(setSelectedYear)}
           selectedWeek={selectedWeek}
-          setSelectedWeek={setSelectedWeek}
+          setSelectedWeek={guard(setSelectedWeek)}
         />
         <DaySelector
           selectedYear={selectedYear}
           selectedWeek={selectedWeek}
           selectedDay={selectedDay}
-          setSelectedDay={(v) => v !== null && setSelectedDay(v)}
+          setSelectedDay={guard((v: number | null) => {
+            if (v !== null) setSelectedDay(v);
+          })}
           days={
             orderDayNumbers.length > 0 ? orderDayNumbers : [0, 1, 2, 3, 4, 5]
           }
@@ -434,15 +444,18 @@ export default function CustomerOrderPage() {
                 columns={columns}
                 rowKey="id"
                 pagination={false}
+                loading={loading}
                 rowClassName={(row) =>
                   isOrdered(row) ? "customer-order-row--ordered" : ""
                 }
                 className="customer-order-table compact-table"
                 scroll={{ x: "max-content" }}
                 emptyText={
-                  offerFilter === "ordered"
-                    ? t("customer.no_items")
-                    : t("customer.no_offers")
+                  loading
+                    ? ""
+                    : offerFilter === "ordered"
+                      ? t("customer.no_items")
+                      : t("customer.no_offers")
                 }
               />
             </Card>

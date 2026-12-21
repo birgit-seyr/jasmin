@@ -148,7 +148,7 @@ export const ResellerInvoiceSettingsModal: FC<
       open={open}
       width={720}
       title={
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <span>
             {t("resellers.invoice_settings_title")} {subtitle}
           </span>

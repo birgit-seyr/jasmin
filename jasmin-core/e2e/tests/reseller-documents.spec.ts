@@ -190,7 +190,7 @@ test("an order becomes a delivery note and an invoice, which is finalized and ca
   expect(cancelledResponse.status()).toBe(201);
   await expect(cancellation).toBeHidden();
   const cancellationPdf = deliveryNoteRow.getByRole("button", {
-    name: new RegExp(`^${t("commissioning.storno_pdf")} RK-\\d+$`),
+    name: new RegExp(`^${t("commissioning.storno_e_pdf")} RK-\\d+$`),
   });
   await expect(cancellationPdf).toBeVisible();
   const cancellationNumber = (await cancellationPdf.innerText()).match(/RK-\d+/)?.[0];

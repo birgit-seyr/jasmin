@@ -3,7 +3,7 @@
  * emails share. The time format and the purpose names are stubbed.
  */
 import { render, renderHook } from "@testing-library/react";
-import type { ColumnType } from "antd/es/table";
+import type { TableColumnType } from "antd";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -43,9 +43,9 @@ const email = (fields: Partial<Row>): Row => ({
   ...fields,
 });
 
-const column = (columns: ColumnType<Row>[], key: string) => columns.find((c) => c.key === key)!;
+const column = (columns: TableColumnType<Row>[], key: string) => columns.find((c) => c.key === key)!;
 
-function cellText(col: ColumnType<Row>, row: Row) {
+function cellText(col: TableColumnType<Row>, row: Row) {
   const value = row[col.dataIndex as keyof Row];
   const { container } = render(<>{col.render?.(value, row, 0) as ReactNode}</>);
   return container.textContent;
@@ -62,7 +62,7 @@ describe("useEmailLogColumns", () => {
 
   it("lists the newest email first and sorts the purposes by their names", () => {
     const { result } = renderHook(() => useEmailLogColumns<Row>());
-    const columns = result.current as ColumnType<Row>[];
+    const columns = result.current as TableColumnType<Row>[];
     const sortPurpose = column(columns, "purpose").sorter as (a: Row, b: Row) => number;
 
     expect(column(columns, "created_at").defaultSortOrder).toBe("descend");
@@ -72,7 +72,7 @@ describe("useEmailLogColumns", () => {
 
   it("shows when an email went out, and a dash for one still waiting", () => {
     const { result } = renderHook(() => useEmailLogColumns<Row>());
-    const sentAt = column(result.current as ColumnType<Row>[], "sent_at");
+    const sentAt = column(result.current as TableColumnType<Row>[], "sent_at");
 
     expect(cellText(sentAt, email({ sent_at: "2026-12-01T09:05:00Z" }))).toBe("at 2026-12-01T09:05:00Z");
     expect(cellText(sentAt, email({ sent_at: null }))).toBe("—");

@@ -423,7 +423,7 @@ export default function ConfigurationGeneral() {
 
       <AutoSaveIndicator saving={saving} hasChanges={hasChanges} />
 
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         {/* Tenant Fields. The branding/upload card is rendered right after the
             "organization" (Sonstiges) card rather than at the very bottom. */}
         {shownCategories.map((category) => (

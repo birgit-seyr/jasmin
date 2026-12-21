@@ -1,4 +1,4 @@
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "@hooks/configuration/useCurrency";
@@ -57,7 +57,7 @@ export function useCustomerOrderColumns({
         ? `${formatCurrency(Number(price))}/${getUnitLabel(unit)}`
         : null;
 
-    const cols: ColumnsType<CustomerOrderTableRow> = [
+    const cols: TableColumnsType<CustomerOrderTableRow> = [
       {
         title: t("customer.article"),
         dataIndex: "offer_share_article_name",

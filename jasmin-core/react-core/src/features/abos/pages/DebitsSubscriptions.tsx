@@ -247,7 +247,7 @@ export default function DebitsSubscriptions() {
           type="warning"
           showIcon
           className="mb-16"
-          message={t("abos.debits_charges_left_out", {
+          title={t("abos.debits_charges_left_out", {
             count,
             month: month.format(monthFormat),
           })}

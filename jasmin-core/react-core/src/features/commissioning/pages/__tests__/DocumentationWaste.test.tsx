@@ -186,7 +186,7 @@ function amountText(value: number): RegExp {
 
 /** The label a select shows for its current value. */
 const selectionOf = (combobox: HTMLElement) =>
-  combobox.closest(".ant-select")?.querySelector(".ant-select-selection-item")?.textContent ?? "";
+  combobox.closest(".ant-select")?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 const selectedIn = (name: string) => selectionOf(screen.getByRole("combobox", { name }));
 
 function openDropdown(): HTMLElement {

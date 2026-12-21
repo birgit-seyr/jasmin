@@ -43,7 +43,7 @@ export default function MembersImportModal({
       width={620}
       destroyOnHidden
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         <Paragraph type="secondary">{t("onboarding.members_intro")}</Paragraph>
 
         <div>
@@ -68,7 +68,7 @@ export default function MembersImportModal({
           )}
         </div>
 
-        <Alert type="info" showIcon message={t("onboarding.members_manual_hint")} />
+        <Alert type="info" showIcon title={t("onboarding.members_manual_hint")} />
       </Space>
     </Modal>
   );

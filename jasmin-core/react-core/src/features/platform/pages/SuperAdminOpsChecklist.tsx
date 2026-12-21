@@ -305,14 +305,14 @@ export default function SuperAdminOpsChecklist() {
       </div>
 
       {error && (
-        <Alert type="error" showIcon message={error} className="mb-16" />
+        <Alert type="error" showIcon title={error} className="mb-16" />
       )}
 
       {overdueCount > 0 && (
         <Alert
           type="warning"
           showIcon
-          message={`${overdueCount} task(s) overdue`}
+          title={`${overdueCount} task(s) overdue`}
           className="mb-16"
         />
       )}
@@ -354,7 +354,7 @@ export default function SuperAdminOpsChecklist() {
                 type="warning"
                 showIcon
                 className="mb-16"
-                message="Save this secret now — it won't be shown again"
+                title="Save this secret now — it won't be shown again"
                 description={
                   <>
                     <Text type="secondary" className="text-12">
@@ -383,7 +383,7 @@ export default function SuperAdminOpsChecklist() {
                 type="info"
                 showIcon
                 className="mb-16"
-                message={`${rotationResult.items_affected} record(s) modified.`}
+                title={`${rotationResult.items_affected} record(s) modified.`}
               />
             )}
             <Paragraph strong>Next steps</Paragraph>

@@ -21,6 +21,11 @@ const { useJobMock } = vi.hoisted(() => ({ useJobMock: vi.fn() }));
 
 vi.mock("@hooks/useJob", () => ({ useJob: useJobMock }));
 
+vi.mock("@shared/utils/apiError", () => ({
+  messageForErrorCode: (code: string) =>
+    code === "background_job.worker_lost" ? "Bitte neu starten." : undefined,
+}));
+
 import { JobProgressDrawer } from "../JobProgressDrawer";
 
 const finishedJob = (result: Record<string, unknown>) => ({
@@ -137,6 +142,20 @@ describe("JobProgressDrawer", () => {
 
     expect(screen.getByText("Hofladen")).toBeInTheDocument();
     expect(screen.getByText("No email address")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["background_job.worker_lost", "worker lost — no heartbeat within timeout", "Bitte neu starten."],
+    ["some.unknown_code", "Something broke", "Something broke"],
+  ])("gives a failed job's reason in the reader's language where its code has one: %s", (code, error, shown) => {
+    useJobMock.mockReturnValue({
+      data: { id: "job-1", status: "failed", progress: {}, result: {}, error, error_code: code, error_details: null },
+      isLoading: false,
+    });
+
+    render(<JobProgressDrawer jobId="job-1" onClose={vi.fn()} />);
+
+    expect(screen.getByText(shown)).toBeInTheDocument();
   });
 
   it("asks to keep nothing open while it polls a background job", () => {

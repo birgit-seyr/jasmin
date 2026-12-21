@@ -10,7 +10,7 @@ import {
   Spin,
   Upload,
 } from "antd";
-import type { UploadFile } from "antd/es/upload/interface";
+import type { UploadFile } from "antd";
 
 import { UploadFileIcon } from "@shared/icons";
 import { WeekSelector } from "@shared/selectors";
@@ -373,7 +373,7 @@ export default function ImportShares() {
             <Alert
               type="error"
               showIcon
-              message={t("import_shares.has_errors", {
+              title={t("import_shares.has_errors", {
                 n: activeBatch.error_count,
               })}
               className="mb-12"
@@ -405,7 +405,7 @@ export default function ImportShares() {
             <Alert
               type="info"
               showIcon
-              message={t("import_shares.diff_summary", {
+              title={t("import_shares.diff_summary", {
                 a: activeBatch.diff_report.totals.added,
                 u: activeBatch.diff_report.totals.updated,
                 r: activeBatch.diff_report.totals.removed,

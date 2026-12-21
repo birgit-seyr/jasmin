@@ -58,7 +58,7 @@ export default function PaymentsResellers() {
   const { noteColumn } = useNoteColumn({
     tooltipTitle: t("tooltip.payment_resellers_note"),
   });
-  const documentColumns = useResellerDocumentColumns();
+  const documentColumns = useResellerDocumentColumns({ withInvoiceDownload: true });
 
   const listParams = useMemo<CommissioningOrdersOverviewListParams>(
     () => ({

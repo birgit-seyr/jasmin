@@ -365,7 +365,7 @@ export default function ResellerDocPreviewButtons({
       <Text type="secondary" className="d-block mb-12">
         {t("settings.reseller.preview.description")}
       </Text>
-      <Flex gap="middle" wrap="wrap">
+      <Flex gap="medium" wrap="wrap">
         <PDFDownloadLink document={offerDoc} fileName="preview-offer.pdf">
           <Button type="primary" icon={<DownloadIcon />}>
             {t("settings.reseller.preview.offer")}

@@ -89,8 +89,8 @@ export default function StepShareTypeVariation({
           size="small"
           className="registration-chosen-variation"
         >
-          <Flex justify="space-between" align="center" gap="middle" wrap>
-            <Space direction="vertical" size={0}>
+          <Flex justify="space-between" align="center" gap="medium" wrap>
+            <Space orientation="vertical" size={0}>
               <Text strong>
                 {data.quantity ?? 1} ×{" "}
                 {chosenVariation
@@ -139,7 +139,7 @@ export default function StepShareTypeVariation({
         <Alert
           type="info"
           showIcon
-          message={t("auth.registration.variation.optional_hint")}
+          title={t("auth.registration.variation.optional_hint")}
           className="mb-12"
         />
       )}

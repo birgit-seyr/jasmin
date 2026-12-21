@@ -253,7 +253,7 @@ async function savedPlan() {
 /** The label the delivery-day selector shows for its current day. */
 function selectedDay(): string {
   const select = screen.getByRole("combobox", { name: DAY_SELECTOR }).closest(".ant-select");
-  return select?.querySelector(".ant-select-selection-item")?.textContent ?? "";
+  return select?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 }
 
 function openDropdown(): HTMLElement {

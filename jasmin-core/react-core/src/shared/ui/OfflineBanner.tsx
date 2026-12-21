@@ -35,7 +35,7 @@ export default function OfflineBanner() {
       type="error"
       banner
       showIcon
-      message={t("common.offline_banner")}
+      title={t("common.offline_banner")}
       className="offline-banner"
     />
   );

@@ -430,7 +430,7 @@ export default function WeeklyStaffPlan() {
           type="warning"
           showIcon
           className="mb-1em"
-          message={t("staff.absence_conflicts", { count: conflictCount })}
+          title={t("staff.absence_conflicts", { count: conflictCount })}
         />
       )}
       <DndGrid

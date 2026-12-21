@@ -15,7 +15,7 @@ import type {
 import { WeekSelector } from "@shared/selectors";
 import { ExplainerText, LabeledSwitch, PageHeader } from "@shared/ui";
 import { ReadOnlyReportTable } from "@shared/tables";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
@@ -105,10 +105,10 @@ export default function Jokers() {
   // alike.
   const labelColumn = useBoxMatrixLabelColumn();
   const jokerComboColumns = useBoxCombinationColumns(jokerMatrixColumns);
-  const jokerColumns = useMemo<ColumnsType<BoxMatrixRow>>(
+  const jokerColumns = useMemo<TableColumnsType<BoxMatrixRow>>(
     () => [
       labelColumn,
-      ...(jokerComboColumns as unknown as ColumnsType<BoxMatrixRow>),
+      ...(jokerComboColumns as unknown as TableColumnsType<BoxMatrixRow>),
     ],
     [labelColumn, jokerComboColumns],
   );
@@ -122,16 +122,16 @@ export default function Jokers() {
     [donationMatrix],
   );
   const donationComboColumns = useBoxCombinationColumns(donationMatrixColumns);
-  const donationColumns = useMemo<ColumnsType<BoxMatrixRow>>(
+  const donationColumns = useMemo<TableColumnsType<BoxMatrixRow>>(
     () => [
       labelColumn,
-      ...(donationComboColumns as unknown as ColumnsType<BoxMatrixRow>),
+      ...(donationComboColumns as unknown as TableColumnsType<BoxMatrixRow>),
     ],
     [labelColumn, donationComboColumns],
   );
 
   const boxTable = (
-    columns: ColumnsType<BoxMatrixRow>,
+    columns: TableColumnsType<BoxMatrixRow>,
     rows: BoxMatrixRow[],
     loading: boolean,
   ) => (

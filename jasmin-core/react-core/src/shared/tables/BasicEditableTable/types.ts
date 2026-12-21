@@ -205,7 +205,7 @@ export interface EditableTableProps<T extends TableRecord = TableRecord> {
   loading?: boolean;
   onDataChange?: (data: T[]) => void;
   permissions?: TablePermissions<T>;
-  size?: "small" | "middle" | "large";
+  size?: "small" | "medium" | "large";
   customSave?: ((data: Record<string, unknown>, record: T) => CustomSaveResult | null) | null;
   customEdit?: ((record: T, form: FormInstance) => T) | null;
   customDelete?: ((record: T) => Record<string, unknown> | null) | null;
@@ -376,7 +376,7 @@ export interface FormInputProps {
    * blank option auto-prepended so the value can be cleared (see FormInput).
    */
   required?: boolean;
-  size?: "small" | "middle" | "large";
+  size?: "small" | "medium" | "large";
   placeholder?: string;
   title?: ReactNode;
   isModal?: boolean;

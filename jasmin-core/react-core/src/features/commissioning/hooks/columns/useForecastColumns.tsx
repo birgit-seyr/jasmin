@@ -1,6 +1,6 @@
 /**
  * Column factory for the Forecast page. The page supplies the prebuilt
- * shared column refs (final / share-article / amount-unit-size / note),
+ * shared column refs (share-article / amount-unit-size / note),
  * the per-variation + offer-group child columns, the master ⇄ variation
  * checkbox sync handlers, the tenant flags, and the plot options; every
  * column shape lives here.
@@ -17,7 +17,6 @@ import type { PlotOption } from "../usePlots";
 
 interface UseForecastColumnsArgs {
   columnsReady: boolean;
-  finalColumn: EditableColumnConfig<TableRecord>;
   shareArticleColumn: EditableColumnConfig<TableRecord>;
   amountUnitSizeColumns: EditableColumnConfig<TableRecord>[];
   noteColumn: EditableColumnConfig<TableRecord>;
@@ -39,7 +38,6 @@ interface UseForecastColumnsArgs {
 
 export function useForecastColumns({
   columnsReady,
-  finalColumn,
   shareArticleColumn,
   amountUnitSizeColumns,
   noteColumn,
@@ -63,8 +61,8 @@ export function useForecastColumns({
   return useMemo<EditableColumnConfig<TableRecord>[]>(() => {
     if (!columnsReady) return [];
 
+    // No finalized column: nothing reads a forecast's finalized flag.
     return [
-      finalColumn,
       {
         ...shareArticleColumn,
         disabled: editableOnlyOnCreate,
@@ -272,7 +270,6 @@ export function useForecastColumns({
     countPlots,
     plots,
     t,
-    finalColumn,
     noteColumn,
   ]);
 }

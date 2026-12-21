@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import {
   commissioningBulkCreateDocumentsFromOrdersCreate,
   commissioningBulkDeleteDocumentsCreate,
-  commissioningBulkFinalizeDocumentsCreate,
   commissioningDeliveryNoteContentsCreate,
   commissioningDeliveryNoteContentsPartialUpdate,
   commissioningDeliveryNotesDestroy,
@@ -14,8 +13,6 @@ import {
 import { generatePdfFilename, notify } from "@shared/utils";
 import { getServerErrorMessage } from "@shared/utils/apiError";
 import type {
-  BulkDocumentRequest,
-  BulkOperationResponse,
   CombinedOrderOverview,
   CommissioningOrdersOverviewListParams,
   DeliveryNoteResellerContent,
@@ -23,14 +20,9 @@ import type {
 import BulkSendDocumentsButton from "@features/commissioning/components/BulkSendDocumentsButton";
 import OpenResellerButton from "@features/commissioning/components/OpenResellerButton";
 import { useResellerDocumentColumns } from "@features/commissioning/hooks/columns/useResellerDocumentColumns";
+import { useDeliveryNoteDocuments } from "@features/commissioning/hooks/useDeliveryNoteDocuments";
 import { DeliveryNoteModal } from "@features/commissioning/modals";
 import { DeliveryNotePDFButtons } from "@features/commissioning/pdfs";
-// Helper imported directly from its dedicated file — the file has
-// no top-level @react-pdf static import, so this page's eager
-// bundle does NOT carry the ~450 kB gzip PDF chunk. See
-// generateDeliveryNotePDF.tsx's docstring for the architecture.
-import { generateAndUploadDeliveryNotePDF } from "@features/commissioning/pdfs/forResellers/generateDeliveryNotePDF";
-import { uploadPdfsWarningOnFailure } from "@features/commissioning/pdfs/forResellers/uploadPdfsWarningOnFailure";
 import { SendIcon } from "@shared/icons";
 import { ResellerSelector, WeekSelector } from "@shared/selectors";
 import {
@@ -50,15 +42,8 @@ import {
   PageHeader,
   ToolTipIcon,
 } from "@shared/ui";
-import {
-  useTableRowSelection,
-  useTenant,
-  useYearWeekState,
-} from "@hooks/index";
-import {
-  loadTenantLanguageT,
-  useTenantLanguageT,
-} from "@hooks/configuration/useTenantLanguageT";
+import { useTableRowSelection, useYearWeekState } from "@hooks/index";
+import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
 
 /** A table row: the generated overview shape + the EditableTable key. */
 type DeliveryNoteOverviewRow = CombinedOrderOverview & TableRecord;
@@ -74,7 +59,6 @@ export default function DeliveryNotes() {
   const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
     useYearWeekState({ allWeeks: true });
   const [selectedReseller, setSelectedReseller] = useState<string | null>(null);
-  const { getSetting, tenant, logoUrl, bioLogoUrl } = useTenant();
 
   // Modal state
   const [modalVisible, setModalVisible] = useState(false);
@@ -142,38 +126,11 @@ export default function DeliveryNotes() {
     rowSelection: rowSelectionConfig,
   } = useTableRowSelection();
 
-  const handleFinalizeDeliveryNotesSuccess = useCallback(
-    async (responseData: BulkOperationResponse) => {
-      const deliveryNoteIds = responseData.results
-        .filter((r) => r.success && r.delivery_note_id)
-        .map((r) => r.delivery_note_id!);
-
-      await uploadPdfsWarningOnFailure(
-        deliveryNoteIds.map(
-          (id) => () =>
-            generateAndUploadDeliveryNotePDF(
-              id,
-              tenant,
-              getSetting,
-              logoUrl,
-              bioLogoUrl,
-            ),
-        ),
-        t,
-      );
-
-      void refetchOrders();
-    },
-    [t, tenant, getSetting, logoUrl, bioLogoUrl, refetchOrders],
-  );
-
-  const finalizeDeliveryNotes = useCallback(
-    async (payload: BulkDocumentRequest) => {
-      await loadTenantLanguageT(tenant);
-      return commissioningBulkFinalizeDocumentsCreate(payload);
-    },
-    [tenant],
-  );
+  const refreshOrders = useCallback(() => {
+    void refetchOrders();
+  }, [refetchOrders]);
+  const { finalizeDeliveryNotes, handleDeliveryNotesFinalized } =
+    useDeliveryNoteDocuments(refreshOrders);
 
   // Delivery-note ids of the selected rows that carry a finalized delivery
   // note — the only ones with a stored PDF to bundle into the bulk ZIP.
@@ -325,8 +282,7 @@ export default function DeliveryNotes() {
                         type: "primary",
                         className: "bulk-action-button--flush",
                       }}
-                      onSuccess={handleFinalizeDeliveryNotesSuccess}
-                      payload={{ model: "delivery_note" }}
+                      onSuccess={handleDeliveryNotesFinalized}
                     />
                   )}
                 {!record.delivery_note_is_finalized &&
@@ -357,7 +313,7 @@ export default function DeliveryNotes() {
       data.length,
       documentColumns,
       finalizeDeliveryNotes,
-      handleFinalizeDeliveryNotesSuccess,
+      handleDeliveryNotesFinalized,
       handleOpenModal,
       handleSendDeliveryNoteToReseller,
       refetchOrders,
@@ -420,8 +376,7 @@ export default function DeliveryNotes() {
                 item.delivery_note_is_finalized,
             )
           }
-          onSuccess={handleFinalizeDeliveryNotesSuccess}
-          payload={{ model: "delivery_note" }}
+          onSuccess={handleDeliveryNotesFinalized}
         />
       </div>
       <div className="delivery-notes__button-row mb-16">

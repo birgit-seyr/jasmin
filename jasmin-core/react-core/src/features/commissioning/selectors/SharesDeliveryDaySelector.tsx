@@ -8,8 +8,6 @@ import { useShareDeliveryDays } from '@features/commissioning/hooks';
 import { SteppedSelect } from "@shared/selectors";
 import { EmptyHint } from "@shared/ui";
 
-const { Option } = Select;
-
 interface SharesDeliveryDaySelectorProps {
   selectedSharesDeliveryDay: string | null;
   setSelectedSharesDeliveryDay: (value: string | null) => void;
@@ -241,19 +239,21 @@ const SharesDeliveryDaySelector = ({
           placeholder={placeholder}
           loading={loading}
           notFoundContent={emptyWeekHint}
-        >
-          {include_null_option && (
-            <Option key="none" value={null}>
-              {t("commissioning.all_delivery_days")}
-            </Option>
-          )}
-          {sortedDays.map((day) => (
-            <Option key={day.id} value={day.id}>
-              {!isMobile && suffix ? `${suffix} ` : ""}
-              {calculateDate(day.day_number)}
-            </Option>
-          ))}
-        </SteppedSelect>
+          options={[
+            ...(include_null_option
+              ? [{ value: null, label: t("commissioning.all_delivery_days") }]
+              : []),
+            ...sortedDays.map((day) => ({
+              value: day.id,
+              label: (
+                <>
+                  {!isMobile && suffix ? `${suffix} ` : ""}
+                  {calculateDate(day.day_number)}
+                </>
+              ),
+            })),
+          ]}
+        />
       </Space>
     );
   }

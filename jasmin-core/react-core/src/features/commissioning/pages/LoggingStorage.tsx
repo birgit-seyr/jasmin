@@ -31,7 +31,7 @@ import { ExplainerText, PageHeader } from "@shared/ui";
 import { ReadOnlyReportTable } from "@shared/tables";
 import type { TablePaginationConfig } from "antd";
 import { DatePicker, Divider, Switch, Tag } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import dayjs from "dayjs";
 import { dateForWeekDayNumber, toApiDate } from "@shared/utils";
 import { useMemo, useState } from "react";
@@ -258,7 +258,7 @@ export default function LoggingStorage() {
     }
   };
 
-  const columns: ColumnsType<StorageLoggingEntry> = [
+  const columns: TableColumnsType<StorageLoggingEntry> = [
     {
       title: t("commissioning.date"),
       dataIndex: "date",
@@ -329,10 +329,10 @@ export default function LoggingStorage() {
     },
     // EditableColumnConfig-based unit/size columns reused inside a plain AntD
     // table — structurally compatible cells, widened once at the spread.
-    ...(amountUnitSizeColumns as unknown as ColumnsType<StorageLoggingEntry>),
+    ...(amountUnitSizeColumns as unknown as TableColumnsType<StorageLoggingEntry>),
   ];
 
-  const workflowColumns: ColumnsType<WorkflowEntry> = [
+  const workflowColumns: TableColumnsType<WorkflowEntry> = [
     {
       title: t("commissioning.date"),
       dataIndex: "date",
@@ -398,7 +398,7 @@ export default function LoggingStorage() {
     },
     // EditableColumnConfig-based unit/size columns reused inside a plain AntD
     // table — structurally compatible cells, widened once at the spread.
-    ...(amountUnitSizeColumns as unknown as ColumnsType<WorkflowEntry>),
+    ...(amountUnitSizeColumns as unknown as TableColumnsType<WorkflowEntry>),
   ];
 
   const sourceOptions = WORKFLOW_SOURCES.filter(
@@ -417,7 +417,7 @@ export default function LoggingStorage() {
       setPageSize(newPageSize);
     },
     locale: { items_per_page: t("table.items_per_page") },
-    position: ["topRight", "bottomRight"],
+    placement: ["topEnd", "bottomEnd"],
   };
 
   const [workflowPageSize, setWorkflowPageSize] = useState(10);
@@ -429,7 +429,7 @@ export default function LoggingStorage() {
       setWorkflowPageSize(newPageSize);
     },
     locale: { items_per_page: t("table.items_per_page") },
-    position: ["topRight", "bottomRight"],
+    placement: ["topEnd", "bottomEnd"],
   };
 
   return (

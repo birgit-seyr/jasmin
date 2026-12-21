@@ -119,7 +119,7 @@ export default function ExportCsvDateRangeModal({
         </Button>,
       ]}
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         <div>
           <div className="mb-8">
             {t("common.select_date_range")}

@@ -64,7 +64,7 @@ export default function SupportDrawer({
       open={open}
       onClose={close}
       title={t("support.drawer.title")}
-      width={480}
+      size={480}
     >
       {selectedId ? (
         <TicketDetail id={selectedId} onBack={() => setSelectedId(null)} />

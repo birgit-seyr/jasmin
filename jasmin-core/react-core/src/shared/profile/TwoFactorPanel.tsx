@@ -170,7 +170,7 @@ export default function TwoFactorPanel() {
   if (mode === "off") {
     return (
       <Card>
-        <Space direction="vertical" size="middle" className="w-full">
+        <Space orientation="vertical" size="medium" className="w-full">
           <Space>
             <TwoFactorIcon className="two-factor-panel__status-icon" />
             <Text strong>{t("profile.two_factor.status_off")}</Text>
@@ -203,7 +203,7 @@ export default function TwoFactorPanel() {
         />
 
         {enrolStep === 0 && (
-          <Space direction="vertical" size="middle" className="w-full">
+          <Space orientation="vertical" size="medium" className="w-full">
             <Paragraph>{t("profile.two_factor.scan_instructions")}</Paragraph>
             {qrDataUrl && (
               <div className="two-factor-panel__qr">
@@ -213,10 +213,9 @@ export default function TwoFactorPanel() {
             <Paragraph type="secondary" className="two-factor-panel__hint">
               {t("profile.two_factor.cant_scan")}
             </Paragraph>
-            <Input
-              readOnly
-              value={secret}
-              addonAfter={
+            <Space.Compact block>
+              <Input readOnly value={secret} />
+              <Space.Addon>
                 <Button
                   type="text"
                   size="small"
@@ -224,8 +223,8 @@ export default function TwoFactorPanel() {
                   aria-label={t("common.copy")}
                   onClick={() => copyToClipboard(secret)}
                 />
-              }
-            />
+              </Space.Addon>
+            </Space.Compact>
             <Space>
               <Button onClick={finishEnrolment}>{t("common.cancel")}</Button>
               <Button type="primary" onClick={() => setEnrolStep(1)}>
@@ -236,7 +235,7 @@ export default function TwoFactorPanel() {
         )}
 
         {enrolStep === 1 && (
-          <Space direction="vertical" size="middle" className="w-full">
+          <Space orientation="vertical" size="medium" className="w-full">
             <Paragraph>{t("profile.two_factor.confirm_instructions")}</Paragraph>
             <Form layout="vertical" onFinish={confirmEnrolment}>
               <Form.Item label={t("profile.two_factor.code_label")} required>
@@ -269,12 +268,12 @@ export default function TwoFactorPanel() {
         )}
 
         {enrolStep === 2 && recoveryCodes && (
-          <Space direction="vertical" size="middle" className="w-full">
+          <Space orientation="vertical" size="medium" className="w-full">
             <Alert
               type="success"
               showIcon
               icon={<SuccessIcon />}
-              message={t("profile.two_factor.activated")}
+              title={t("profile.two_factor.activated")}
             />
             <Paragraph strong>
               {t("profile.two_factor.recovery_codes_title")}
@@ -307,11 +306,11 @@ export default function TwoFactorPanel() {
   const lowRecovery = remaining > 0 && remaining <= 3;
 
   return (
-    <Space direction="vertical" size="middle" className="w-full">
+    <Space orientation="vertical" size="medium" className="w-full">
       <Alert
         type="success"
         showIcon
-        message={t("profile.two_factor.status_on")}
+        title={t("profile.two_factor.status_on")}
         description={t("profile.two_factor.status_on_description", {
           count: remaining,
         })}
@@ -321,7 +320,7 @@ export default function TwoFactorPanel() {
         <Alert
           type="warning"
           showIcon
-          message={t("profile.two_factor.low_recovery_codes")}
+          title={t("profile.two_factor.low_recovery_codes")}
         />
       )}
 

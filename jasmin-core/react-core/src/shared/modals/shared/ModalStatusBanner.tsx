@@ -101,7 +101,7 @@ export default function ModalStatusBanner({
       showIcon
       icon={config.icon}
       className="mb-16"
-      message={title ?? config.defaultTitle}
+      title={title ?? config.defaultTitle}
       description={
         hasAt || hasReason ? (
           <div>

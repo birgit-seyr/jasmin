@@ -39,11 +39,14 @@ vi.mock("@shared/auth", () => ({
   useRoles: () => ({ isOffice: true, isMember: false, isAdmin: false }),
 }));
 
-// ``useTenant().getSetting`` gates the crates tab; return the caller's fallback
-// so ``crates_should_be_on_documents`` defaults to true (crates tab shown).
+// ``useTenant().getSetting`` gates the crates tab; every other setting takes
+// the caller's fallback.
 vi.mock("@hooks/index", () => ({
   useTenant: () => ({
-    getSetting: (_key: string, fallback?: unknown) => fallback,
+    getSetting: (key: string, fallback?: unknown) =>
+      key === "crates_should_be_on_documents"
+        ? ordersState.cratesOnDocuments
+        : fallback,
   }),
   useWashingCleaningVisibility: () => ({ showsWashing: true, showsCleaning: true }),
 }));
@@ -57,6 +60,8 @@ vi.mock("@hooks/index", () => ({
 
 // The tab on screen, the order's crate lines and what is being read, per test.
 const ordersState = vi.hoisted(() => ({
+  cratesOnDocuments: true,
+  filteredDataOffers: [] as Record<string, unknown>[],
   activeTab: "offers",
   dataCrates: [] as Record<string, unknown>[],
   loading: false,
@@ -88,7 +93,7 @@ vi.mock("@features/commissioning/hooks/useOrdersData", () => ({
 
     // Data
     data: [],
-    filteredDataOffers: [],
+    filteredDataOffers: ordersState.filteredDataOffers,
     filteredDataArticles: [],
     filteredDataArticlesCount: 0,
     filteredDataOffersCount: 0,
@@ -232,6 +237,8 @@ function crateTable(): EditableTableProps {
 }
 
 beforeEach(() => {
+  ordersState.cratesOnDocuments = true;
+  ordersState.filteredDataOffers = [];
   ordersState.activeTab = "offers";
   ordersState.dataCrates = [];
   ordersState.loading = false;
@@ -318,6 +325,53 @@ describe("Orders crate lines", () => {
     renderOrders();
     await screen.findByText("commissioning.orders");
     expect(crateTable().loading).toBe(true);
+  });
+});
+
+describe("Orders empties hints", () => {
+  // The offers tab shows its table, and the hint above it, once there are offers.
+  beforeEach(() => {
+    ordersState.filteredDataOffers = [{ id: "offer-1", key: "offer-1" }];
+  });
+
+  it.each(["offers", "articles"])(
+    "says on the %s tab how empties get onto the order",
+    async (tab) => {
+      ordersState.activeTab = tab;
+      renderOrders();
+      await screen.findByText("commissioning.orders");
+
+      expect(
+        screen.getByText(`commissioning.setting_crates_from_ordered_${tab}`),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it.each(["offers", "articles"])(
+    "leaves the hint off the %s tab of a farm without crates on its documents",
+    async (tab) => {
+      ordersState.cratesOnDocuments = false;
+      ordersState.activeTab = tab;
+      renderOrders();
+      await screen.findByText("commissioning.orders");
+
+      expect(
+        screen.queryByText(`commissioning.setting_crates_from_ordered_${tab}`),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/commissioning.crates_in_orders/)).not.toBeInTheDocument();
+    },
+  );
+
+  it("keeps the hint where crates already exist this week", async () => {
+    ordersState.cratesOnDocuments = false;
+    ordersState.dataCrates = [{ id: "ct-small_row-1", crate_type: "ct-small" }];
+    ordersState.activeTab = "articles";
+    renderOrders();
+    await screen.findByText("commissioning.orders");
+
+    expect(
+      screen.getByText("commissioning.setting_crates_from_ordered_articles"),
+    ).toBeInTheDocument();
   });
 });
 

@@ -21,7 +21,7 @@ export default function NewVersionBanner() {
       type="info"
       banner
       showIcon
-      message={t("common.new_version_banner")}
+      title={t("common.new_version_banner")}
       action={
         <Button
           size="small"

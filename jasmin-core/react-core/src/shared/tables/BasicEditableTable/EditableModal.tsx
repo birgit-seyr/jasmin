@@ -343,7 +343,7 @@ const EditableModal = <T extends TableRecord = TableRecord>({
         <Alert
           type="error"
           showIcon
-          message={errorMessage}
+          title={errorMessage}
           className="editable-table-banner"
         />
       )}

@@ -1,0 +1,44 @@
+import { Modal } from "antd";
+import { useCallback, useRef } from "react";
+import { useTranslation } from "react-i18next";
+
+/**
+ * Wraps the setters that switch the order shown, so that with amounts typed
+ * but not saved the customer is asked first; the switch then drops them.
+ * Setters called in one go (a new year sets the year and the week) share one
+ * question and all apply on "discard".
+ */
+export function useDiscardPendingGuard(pendingCount: number) {
+  const { t } = useTranslation();
+  const [modal, contextHolder] = Modal.useModal();
+  const queued = useRef<(() => void)[]>([]);
+
+  const guard = useCallback(
+    <V,>(apply: (value: V) => void) =>
+      (value: V) => {
+        if (pendingCount === 0) {
+          apply(value);
+          return;
+        }
+        queued.current.push(() => apply(value));
+        if (queued.current.length > 1) return;
+        void modal.confirm({
+          title: t("customer.unsaved_changes", { count: pendingCount }),
+          content: t("customer.discard_pending_text"),
+          okText: t("customer.discard"),
+          cancelText: t("common.cancel"),
+          onOk: () => {
+            const switches = queued.current;
+            queued.current = [];
+            switches.forEach((run) => run());
+          },
+          onCancel: () => {
+            queued.current = [];
+          },
+        });
+      },
+    [pendingCount, modal, t],
+  );
+
+  return { guard, contextHolder };
+}

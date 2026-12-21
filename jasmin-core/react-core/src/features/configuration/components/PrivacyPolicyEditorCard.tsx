@@ -102,7 +102,7 @@ export default function PrivacyPolicyEditorCard() {
         className="settings-card-header"
         title={t("gdpr.privacy_policy_card_title")}
       >
-        <Space direction="vertical" size="middle" className="w-full">
+        <Space orientation="vertical" size="medium" className="w-full">
           <Text type="secondary" className="text-12">
             {t("gdpr.privacy_policy_card_description")}
           </Text>

@@ -251,7 +251,7 @@ async function optionsOf(select: HTMLElement): Promise<string[]> {
 
 /** The label a select shows for its current value. */
 const selectedIn = (select: HTMLElement) =>
-  select.closest(".ant-select")?.querySelector(".ant-select-selection-item")?.textContent ?? "";
+  select.closest(".ant-select")?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 
 async function typeInto(title: string, text: string) {
   await userEvent.clear(input(title));

@@ -440,7 +440,7 @@ async function choose(title: string, option: string) {
 
 /** The label the select of the column titled `title` shows for its value. */
 const selectedIn = (title: string) =>
-  select(title).closest(".ant-select")?.querySelector(".ant-select-selection-item")
+  select(title).closest(".ant-select")?.querySelector(".ant-select-content-has-value")
     ?.textContent ?? "";
 
 async function save() {

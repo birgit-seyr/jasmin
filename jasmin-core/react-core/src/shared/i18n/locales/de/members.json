@@ -59,6 +59,7 @@
   "application_pending_subtitle_no_email": "Vielen Dank für die Anmeldung. Die Mitgliedschaft wurde noch nicht freigegeben — sobald das passiert, werden Abos, Lieferungen und Zahlungen automatisch sichtbar.",
   "application_rejected_title": "Die Aufnahme konnte nicht bestätigt werden.",
   "application_rejected_subtitle": "Der Aufnahmeantrag wurde derzeit nicht angenommen. Bei Fragen gerne beim Büro melden.",
+  "application_rejected_reason": "Begründung: {{reason}}",
   "entry_date_long": "Eintrittsdatum",
   "admin_confirmed": "freigegeben",
   "amount_of_rates_paid": "gezahlte Raten",

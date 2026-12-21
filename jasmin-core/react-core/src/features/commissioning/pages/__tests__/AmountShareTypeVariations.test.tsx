@@ -306,7 +306,7 @@ const shownIn = (name: string) =>
   screen
     .getByRole("combobox", { name })
     .closest(".ant-select")
-    ?.querySelector(".ant-select-selection-item")?.textContent ?? "";
+    ?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 
 /** The previous / next arrow beside a stepped selector. */
 function arrow(name: string, direction: "common.previous" | "common.next") {

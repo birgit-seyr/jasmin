@@ -10,8 +10,14 @@
   font-size: 0.7em;
 }
 
+/* The price field with its currency in front; the field takes the width the
+   currency leaves. */
 .offer-spot-price {
   width: 12em;
+}
+
+.offer-spot-price > .ant-input-number {
+  flex: 1;
 }
 
 .solidarity-price-table {

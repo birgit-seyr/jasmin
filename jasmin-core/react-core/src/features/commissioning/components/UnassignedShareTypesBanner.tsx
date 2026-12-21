@@ -22,7 +22,7 @@ export default function UnassignedShareTypesBanner() {
       type="warning"
       banner
       showIcon
-      message={t("commissioning.unassigned_share_types.title", {
+      title={t("commissioning.unassigned_share_types.title", {
         count: unassignedShareTypes.length,
       })}
       description={

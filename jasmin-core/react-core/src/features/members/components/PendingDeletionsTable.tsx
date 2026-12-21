@@ -79,7 +79,7 @@ export default function PendingDeletionsTable({
         dataIndex: "subject_label",
         key: "subject_label",
         render: (label: string, row: AdminPendingDeletion) => (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <span>{label}</span>
             {row.channel !== "self_service" && (
               <Tag>
@@ -120,7 +120,7 @@ export default function PendingDeletionsTable({
           return blockers.length === 0 ? (
             <StatusTag state="success">{t("gdpr.ready")}</StatusTag>
           ) : (
-            <Space direction="vertical" size={2}>
+            <Space orientation="vertical" size={2}>
               {blockers.map((blocker) => (
                 <StatusTag
                   key={blocker.code}

@@ -62,7 +62,7 @@ export default function MyDataTab({ onRequestDeletion }: MyDataTabProps) {
 
   return (
     <Space
-      direction="vertical"
+      orientation="vertical"
       className="w-full"
       size="large"
     >
@@ -98,7 +98,7 @@ export default function MyDataTab({ onRequestDeletion }: MyDataTabProps) {
         {t("gdpr.data_protection")}
       </Title>
       <Alert
-        message={t("gdpr.info_title")}
+        title={t("gdpr.info_title")}
         description={t("gdpr.info_description")}
         type="info"
         showIcon
@@ -161,7 +161,7 @@ function AdvancedRightsFooter({
           <Alert
             type="info"
             showIcon
-            message={t("gdpr.status_pending_email")}
+            title={t("gdpr.status_pending_email")}
           />
         );
       case "pending_admin":
@@ -169,7 +169,7 @@ function AdvancedRightsFooter({
           <Alert
             type="info"
             showIcon
-            message={t("gdpr.status_pending_admin")}
+            title={t("gdpr.status_pending_admin")}
             description={t(
               "gdpr.status_pending_admin_detail",
               { date: fmt(status.requested_at) },
@@ -181,7 +181,7 @@ function AdvancedRightsFooter({
           <Alert
             type="warning"
             showIcon
-            message={t("gdpr.status_rejected")}
+            title={t("gdpr.status_rejected")}
             description={
               <>
                 <div>
@@ -206,7 +206,7 @@ function AdvancedRightsFooter({
   };
 
   return (
-    <Space direction="vertical" size="middle" className="w-full">
+    <Space orientation="vertical" size="medium" className="w-full">
       {renderStatusBanner()}
       <Space wrap>
         <Button

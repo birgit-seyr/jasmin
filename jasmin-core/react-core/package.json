@@ -36,7 +36,7 @@
     "@tiptap/pm": "^3.35.3",
     "@tiptap/react": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
-    "antd": "^5.26.0",
+    "antd": "^6.7.4",
     "axios": "^1.22.0",
     "buffer": "^6.0.3",
     "dayjs": "^1.11.23",

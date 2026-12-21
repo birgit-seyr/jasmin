@@ -79,7 +79,7 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
     return (
       <Alert
         type="error"
-        message={t("profile.load_error")}
+        title={t("profile.load_error")}
       />
     );
   }
@@ -116,7 +116,7 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
         >
           <Input />
         </Form.Item>
-        <Flex gap="middle">
+        <Flex gap="medium">
           <Form.Item
             name="first_name"
             label={t("profile.first_name")}
@@ -136,7 +136,7 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
         <Form.Item name="address" label={t("profile.address")}>
           <Input />
         </Form.Item>
-        <Flex gap="middle">
+        <Flex gap="medium">
           <Form.Item
             name="zip_code"
             label={t("profile.zip_code")}

@@ -35,7 +35,7 @@
 }
 
 /* Custom error toast styling for antd message component */
-.custom-error-message .ant-message-notice-content {
+.custom-error-message.ant-message-notice {
   background-color: var(--color-error);
   color: rgb(8, 7, 7);
   font-size: 1.2em;
@@ -43,6 +43,12 @@
   width: 30em;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(255, 77, 79, 0.3) !important;
+}
+
+/* The text sits in the notice's title, which AntD gives its own colour and size. */
+.custom-error-message .ant-message-notice-title {
+  color: inherit;
+  font-size: inherit;
 }
 
 /* Dismiss control for the centred validation-error toast (notify.validationError).

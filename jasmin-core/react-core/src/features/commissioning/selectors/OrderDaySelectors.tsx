@@ -1,8 +1,6 @@
 import { useMemo } from "react";
 import { Alert, Select } from "antd";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import { useRoles } from "@shared/auth";
 import { ToolTipIcon } from "@shared/ui";
 import { getWeekdayChoices } from "@shared/utils/weekdayChoices";
 import {
@@ -26,40 +24,16 @@ interface OrderDaySelectorsProps {
   loading?: boolean;
 }
 
-function MissingOrderDaysHint({
-  missing,
-  oddDefaults,
-}: {
-  missing: OrderDayConfig[];
-  oddDefaults: OddDefaults;
-}) {
+function MissingOrderDaysHint({ missing }: { missing: OrderDayConfig[] }) {
   const { t } = useTranslation();
-  const { isAdmin } = useRoles();
-  const defaultsMissing = missing.some(
-    ({ defaultField }) => oddDefaults[defaultField] == null,
-  );
-  let description = null;
-  if (defaultsMissing) {
-    description = isAdmin ? (
-      <>
-        {t("commissioning.order_days_defaults_missing_admin")}{" "}
-        <Link to="/configuration/time-management">
-          {t("commissioning.order_days_defaults_link")}
-        </Link>
-      </>
-    ) : (
-      t("commissioning.order_days_defaults_missing_office")
-    );
-  }
   return (
     <Alert
       type="warning"
       showIcon
       className="mb-1em"
-      message={t("commissioning.order_days_missing", {
+      title={t("commissioning.order_days_missing", {
         days: missing.map(({ label }) => label).join(", "),
       })}
-      description={description}
     />
   );
 }
@@ -114,7 +88,7 @@ export function OrderDaySelectors({
         })}
       </div>
       {!loading && missing.length > 0 && (
-        <MissingOrderDaysHint missing={missing} oddDefaults={oddDefaults} />
+        <MissingOrderDaysHint missing={missing} />
       )}
     </>
   );

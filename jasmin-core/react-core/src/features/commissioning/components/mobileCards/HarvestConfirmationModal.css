@@ -19,3 +19,7 @@
   width: 100%;
   font-size: 18px;
 }
+
+.harvest-confirmation-amount > .ant-input-number {
+  flex: 1;
+}

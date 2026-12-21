@@ -1,5 +1,5 @@
 import { Alert, Button, Card } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -115,7 +115,7 @@ export default function CommissioningListResellers() {
 
   const { noteColumn } = useNoteColumn();
 
-  const columns: ColumnsType<OrderContent> = useMemo(
+  const columns: TableColumnsType<OrderContent> = useMemo(
     () => [
       {
         title: t("commissioning.amount"),
@@ -169,7 +169,7 @@ export default function CommissioningListResellers() {
           </>
         ),
       },
-      noteColumn as ColumnsType<OrderContent>[number],
+      noteColumn as TableColumnsType<OrderContent>[number],
     ],
     [t, getUnitLabel, getVegetableSizeLabel, noteColumn, format],
   );
@@ -229,7 +229,7 @@ export default function CommissioningListResellers() {
           <Alert
             type="error"
             showIcon
-            message={t("table.load_failed_title")}
+            title={t("table.load_failed_title")}
             description={t("table.load_failed_hint")}
             action={
               <Button size="small" onClick={() => refetchOrders()}>

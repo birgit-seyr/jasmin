@@ -14,13 +14,11 @@
    so the absence still stands out. The text red keeps more than 3:1 against
    the grey box, in both themes. */
 .absence-locked.ant-checkbox-wrapper
-  .ant-checkbox-disabled.ant-checkbox-checked
-  .ant-checkbox-inner {
+  .ant-checkbox-disabled.ant-checkbox-checked {
   border-color: var(--color-error-text);
 }
 
 .absence-locked.ant-checkbox-wrapper
-  .ant-checkbox-disabled.ant-checkbox-checked
-  .ant-checkbox-inner::after {
+  .ant-checkbox-disabled.ant-checkbox-checked::after {
   border-color: var(--color-error-text);
 }

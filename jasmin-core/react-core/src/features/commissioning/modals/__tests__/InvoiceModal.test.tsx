@@ -121,9 +121,7 @@ vi.mock("@features/commissioning/components/InvoiceSendStatus", () => ({
 }));
 
 vi.mock("@features/commissioning/pdfs/forResellers/InvoicePDFGenerator", () => ({
-  default: ({ buttonText }: { buttonText: string }) => (
-    <button type="button">{buttonText}</button>
-  ),
+  default: () => <button type="button">commissioning.download_zugferd</button>,
 }));
 
 // The props each grid received on its latest render. The crate grid is the one
@@ -585,7 +583,7 @@ describe("InvoiceModal finalized invoice", () => {
   // resolution inside the test.
   async function renderFinalized() {
     renderModal({ invoice: finalizedInvoice() });
-    return screen.findByRole("button", { name: "commissioning.pdf" });
+    return screen.findByRole("button", { name: "commissioning.download_zugferd" });
   }
 
   it("shows the backend's tax breakdown and totals verbatim", async () => {
@@ -629,7 +627,7 @@ describe("InvoiceModal finalized invoice", () => {
     renderModal();
 
     expect(
-      screen.queryByRole("button", { name: "commissioning.pdf" }),
+      screen.queryByRole("button", { name: "commissioning.download_zugferd" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByText(/commissioning\.invoice_finalized_notice/),

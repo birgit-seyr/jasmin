@@ -112,7 +112,7 @@ export default function ConsentsSection() {
               }
             >
               {c.revoked_at ? (
-                <Space direction="vertical" size={0}>
+                <Space orientation="vertical" size={0}>
                   <Text>
                     {t(
                       isSupersededConsent(c)
@@ -167,8 +167,8 @@ export default function ConsentsSection() {
         okButtonProps={{ danger: true, loading: revokeMutation.isPending }}
         okText={t("consent.revoke")}
       >
-        <Space direction="vertical" className="w-full">
-          <Alert type="warning" showIcon message={t("consent.revoke_warning")} />
+        <Space orientation="vertical" className="w-full">
+          <Alert type="warning" showIcon title={t("consent.revoke_warning")} />
           <Input.TextArea
             rows={3}
             value={revokeReason}
@@ -226,7 +226,7 @@ function ConsentDocumentModal({
         <Alert
           type="error"
           showIcon
-          message={t("consent.block.missing_document_title")}
+          title={t("consent.block.missing_document_title")}
         />
       ) : (
         <>

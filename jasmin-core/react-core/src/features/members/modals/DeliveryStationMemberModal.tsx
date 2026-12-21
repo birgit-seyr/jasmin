@@ -146,7 +146,7 @@ export default function DeliveryStationMemberModal({
       {dayLoading || !stationDay ? (
         <LoadingState />
       ) : (
-        <Space direction="vertical" size={12} className="w-full">
+        <Space orientation="vertical" size={12} className="w-full">
           {pictureSrc && (
             <Image
               src={pictureSrc}

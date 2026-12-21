@@ -61,8 +61,8 @@
 :root.dark .account-values-table .ant-table-tbody > tr.ant-table-row:hover > td {
   background-color: #1a2a40 !important;
 }
-:root.dark .account-values-table .ant-table-thead .ant-table-cell-fix-left,
-:root.dark .account-values-table .ant-table-thead .ant-table-cell-fix-right {
+:root.dark .account-values-table .ant-table-thead .ant-table-cell-fix-start,
+:root.dark .account-values-table .ant-table-thead .ant-table-cell-fix-end {
   background-color: #1a2a3a !important;
 }
 :root.dark .account-values-table .ant-table-summary tr,
@@ -208,7 +208,7 @@
 }
 
 /* --- Tooltip dark --- */
-:root.dark .custom-tooltip .ant-tooltip-inner {
+:root.dark .custom-tooltip .ant-tooltip-container {
   background-color: #1f1f1f !important;
   border-color: #383838 !important;
   color: #a0a0a0 !important;
@@ -292,7 +292,7 @@
 }
 
 /* --- Error message dark --- */
-:root.dark .custom-error-message .ant-message-notice-content {
+:root.dark .custom-error-message.ant-message-notice {
   color: #e0e0e0;
 }
 
@@ -302,7 +302,7 @@
 }
 
 /* --- Green checkbox dark --- */
-:root.dark .green-checkbox .ant-checkbox-checked .ant-checkbox-inner {
+:root.dark .green-checkbox .ant-checkbox-checked {
   background-color: #2a5a1a !important;
   border-color: #2a5a1a !important;
 }

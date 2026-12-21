@@ -16,7 +16,7 @@ import { openStoredPdf } from "./pdfDownload";
 interface DeliveryNotePDFButtonsProps {
   deliveryNoteId: string | null;
   buttonText?: string;
-  buttonSize?: "small" | "middle" | "large";
+  buttonSize?: "small" | "medium" | "large";
   /** Override the AntD button type (defaults to "primary"). */
   buttonType?: ButtonProps["type"];
   /** Optional leading icon; pass buttonText="" for an icon-only button. */
@@ -33,7 +33,7 @@ interface DeliveryNotePDFButtonsProps {
 export default function DeliveryNotePDFButtons({
   deliveryNoteId,
   buttonText,
-  buttonSize = "middle",
+  buttonSize = "medium",
   buttonType = "primary",
   icon,
   className,

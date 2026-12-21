@@ -121,7 +121,7 @@ export default function MobileSidebar() {
         placement="left"
         onClose={() => setVisible(false)}
         open={visible}
-        width={250}
+        size={250}
       >
         {" "}
         <div className="sidebar-header">{t("nav.commissioning")}</div>

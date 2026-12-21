@@ -1,13 +1,11 @@
 /**
  * OrderDaySelectors: the four work-day selects of an order, each named by its
- * label, and the hint a new order shows while one of its days is missing —
- * pointing an admin to the order-day defaults and telling the office who can
- * set them.
+ * label, and the hint a new order shows while one of its days is missing.
  */
 
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type {
   OddDefaults,
@@ -26,11 +24,6 @@ vi.mock("react-i18next", () => ({
   }),
   Trans: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
   initReactI18next: { type: "3rdParty", init: () => {} },
-}));
-
-const roles = vi.hoisted(() => ({ isAdmin: false }));
-vi.mock("@shared/auth", () => ({
-  useRoles: () => ({ isOffice: true, isAdmin: roles.isAdmin }),
 }));
 
 vi.mock("@shared/ui", () => ({ ToolTipIcon: () => null }));
@@ -96,10 +89,6 @@ function renderSelectors(
   );
 }
 
-beforeEach(() => {
-  roles.isAdmin = false;
-});
-
 describe("OrderDaySelectors", () => {
   it("names each day select by its label", () => {
     renderSelectors({ orderDays: ALL_DAYS });
@@ -127,45 +116,15 @@ describe("OrderDaySelectors", () => {
     expect(differing).toHaveClass("order-day-label-differs");
   });
 
-  it("tells the office which days a new order lacks and who sets their defaults", () => {
+  it("names the days a new order still lacks, to be picked on the page", () => {
     renderSelectors({
       orderDays: { ...ALL_DAYS, harvesting_day: null, packing_day: null },
     });
 
-    expect(
-      screen.getByText(
-        "commissioning.order_days_missing: Harvest day, Commissioning day",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("commissioning.order_days_defaults_missing_office"),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^commissioning\.order_days_missing: Harvest day, Commissioning day$/,
+    );
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
-  });
-
-  it("links an admin to where the order-day defaults are set", () => {
-    roles.isAdmin = true;
-    renderSelectors();
-
-    expect(
-      screen.getByRole("link", {
-        name: "commissioning.order_days_defaults_link",
-      }),
-    ).toHaveAttribute("href", "/configuration/time-management");
-  });
-
-  it("only names the missing days when their defaults exist", () => {
-    renderSelectors({
-      orderDays: { ...ALL_DAYS, washing_day: null },
-      oddDefaults: { ...NO_DEFAULTS, default_washing_day: 2 },
-    });
-
-    expect(
-      screen.getByText("commissioning.order_days_missing: Washing day"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText("commissioning.order_days_defaults_missing_office"),
-    ).not.toBeInTheDocument();
   });
 
   it("shows no hint once every day is picked, for an existing order or while loading", () => {

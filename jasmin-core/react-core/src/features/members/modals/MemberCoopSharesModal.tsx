@@ -144,12 +144,12 @@ export default function MemberCoopSharesModal({
       onOk={handleSubmit}
       okButtonProps={{ disabled: !canSubmit, loading: isPending }}
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         {memberCancelled && (
           <Alert
             type="warning"
             showIcon
-            message={t("members.coop_subscribe_member_cancelled")}
+            title={t("members.coop_subscribe_member_cancelled")}
           />
         )}
         <Space size="large">
@@ -203,10 +203,10 @@ export default function MemberCoopSharesModal({
         <Alert
           type="info"
           showIcon
-          message={t("members.coop_subscribe_pending_note")}
+          title={t("members.coop_subscribe_pending_note")}
         />
 
-        {submitError && <Alert type="error" showIcon message={submitError} />}
+        {submitError && <Alert type="error" showIcon title={submitError} />}
       </Space>
     </Modal>
   );

@@ -53,7 +53,6 @@ vi.mock("react-i18next", () => ({
 // query-key helper + the list hook. The list hook records whether the page
 // enabled it, and returns a fully-resolved shape.
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
-  commissioningBulkFinalizeCreate: vi.fn().mockResolvedValue({}),
   commissioningForecastBulkCopyToNextWeekCreate: copyToNextWeek,
   commissioningForecastCreate: vi.fn().mockResolvedValue({}),
   commissioningForecastDestroy: vi.fn().mockResolvedValue({}),
@@ -128,9 +127,6 @@ vi.mock("@features/commissioning/hooks", () => ({
       loading: pageState.variationsLoading,
     };
   },
-  useFinalColumn: () => ({
-    finalColumn: { title: "final", dataIndex: "is_finalized", key: "final" },
-  }),
   useShareArticleColumn: () => ({
     shareArticleColumn: {
       title: "article",
@@ -253,6 +249,20 @@ describe("Forecast (smoke)", () => {
     expect(screen.getByTestId("week-selector")).toBeInTheDocument();
     expect(
       screen.getByTestId("add-share-article-entry"),
+    ).toBeInTheDocument();
+  });
+
+  it("offers no finalizing, as nothing reads a forecast's finalized flag", async () => {
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <Forecast />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByTestId("editable-table");
+    expect(screen.queryByText("commissioning.finalize")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "commissioning.copy_selected_to_next_week" }),
     ).toBeInTheDocument();
   });
 

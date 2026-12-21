@@ -106,6 +106,7 @@
     "reply_by": "Bitte antworte bis",
     "accept": "Ja, ich nehme ihn",
     "decline": "Nein danke",
+    "decline_confirm": "Die Warteliste für dieses Abo wirklich verlassen?",
     "decline_note": "Mit „Nein danke“ verlässt du die Warteliste für dieses Abo, ebenso wenn du bis zum genannten Datum nicht antwortest.",
     "accepted_title": "Alles klar!",
     "accepted_text": "Danke — das Abo ist reserviert. Das Büro bestätigt es in Kürze.",

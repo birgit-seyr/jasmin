@@ -16,6 +16,7 @@ import {
 import { planningRowEmphasisClass } from "@shared/styles/planningRowEmphasis";
 import { useNumberFormat } from "@hooks/useNumberFormat";
 import {
+  forecastIsSufficient,
   planningRowForecastUnit,
   planningRowUnit,
 } from "../../utils/planningRow";
@@ -28,6 +29,8 @@ interface DataHasNotes {
 
 interface UsePlanningHarvestSharesColumnsArgs {
   finalColumn: EditableColumnConfig<TableRecord>;
+  /** Off where nothing is finalized for the members. */
+  showFinalColumn: boolean;
   shareArticleColumn: EditableColumnConfig<TableRecord>;
   amountUnitSizeColumns: EditableColumnConfig<TableRecord>[];
   washingCleaningColumns: EditableColumnConfig<TableRecord>[];
@@ -50,6 +53,7 @@ export function usePlanningHarvestSharesColumns(
 ): EditableColumnConfig<TableRecord>[] {
   const {
     finalColumn,
+    showFinalColumn,
     shareArticleColumn,
     amountUnitSizeColumns,
     washingCleaningColumns,
@@ -73,7 +77,7 @@ export function usePlanningHarvestSharesColumns(
 
   return useMemo<EditableColumnConfig<TableRecord>[]>(() => {
     const baseColumns: EditableColumnConfig<TableRecord>[] = [
-      finalColumn,
+      ...(showFinalColumn ? [finalColumn] : []),
       {
         ...shareArticleColumn,
         disabled: editableOnlyOnCreate,
@@ -165,14 +169,14 @@ export function usePlanningHarvestSharesColumns(
         hidden: !showDetailedColumns,
         render: (_: unknown, record: TableRecord) => (
           <div className="read-only-amounts-planning">
-            {record.forecast_available_amount
-              ? formatAmountForUnit(
-                  Number(record.forecast_available_amount),
-                  planningRowForecastUnit(record),
-                  format,
-                )
+            {forecastIsSufficient(record)
+              ? t("commissioning.forecast_enough_available")
               : record.forecast_unit
-                ? t("commissioning.forecast_enough_available")
+                ? formatAmountForUnit(
+                    Number(record.forecast_available_amount),
+                    planningRowForecastUnit(record),
+                    format,
+                  )
                 : ""}
           </div>
         ),
@@ -256,7 +260,10 @@ export function usePlanningHarvestSharesColumns(
         : []),
       {
         title: (
-          <div className="tiny-title">{t("commissioning.still_free")}</div>
+          <div className="tiny-title">
+            {t("commissioning.still_free")}{" "}
+            <ToolTipIcon title={t("tooltip.still_free")} />
+          </div>
         ),
         dataIndex: "still_free",
         key: "still_free",
@@ -267,6 +274,13 @@ export function usePlanningHarvestSharesColumns(
         readOnly: true,
         hidden: !showDetailedColumns,
         render: (_: unknown, record: TableRecord) => {
+          if (forecastIsSufficient(record)) {
+            return (
+              <div className="read-only-amounts-planning">
+                {t("commissioning.forecast_enough_available")}
+              </div>
+            );
+          }
           // Rounded to what the cell shows, so float drift that rounds to
           // zero neither reads as over-planned nor prints "-0".
           const decimals = decimalsForUnit(planningRowUnit(record));
@@ -373,6 +387,7 @@ export function usePlanningHarvestSharesColumns(
   }, [
     t,
     finalColumn,
+    showFinalColumn,
     shareArticleColumn,
     amountUnitSizeColumns,
     washingCleaningColumns,

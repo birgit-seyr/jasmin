@@ -528,7 +528,7 @@ export default function CoopSharesModal({
           className="mb-12"
           type="warning"
           showIcon
-          message={t("members.member_cancelled_title", {
+          title={t("members.member_cancelled_title", {
             date: formatDate(memberCancelledEffectiveAt),
           })}
         />
@@ -539,7 +539,7 @@ export default function CoopSharesModal({
             className="mb-12"
             type={rangeAlertType}
             showIcon
-            message={
+            title={
               <span>
                 {t("members.shares_range_label")}:{" "}
                 <strong>
@@ -558,7 +558,7 @@ export default function CoopSharesModal({
           className="mb-12"
           type="warning"
           showIcon
-          message={t("members.coop_shares_awaiting_confirmation", {
+          title={t("members.coop_shares_awaiting_confirmation", {
             count: pendingConfirmationCount,
           })}
         />

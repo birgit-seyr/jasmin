@@ -46,6 +46,7 @@
     "unsaved_changes": "{{count}} Änderungen noch nicht gespeichert",
     "unsaved_changes_one": "{{count}} Änderung noch nicht gespeichert",
     "discard": "Verwerfen",
+    "discard_pending_text": "Beim Wechsel des Tages oder der Woche gehen die nicht gespeicherten Mengen verloren.",
     "all_saved": "Alle Mengen gespeichert",
     "amount_of": "Menge {{article}} in VPE",
     "amount_less": "{{article}}: eine VPE weniger",

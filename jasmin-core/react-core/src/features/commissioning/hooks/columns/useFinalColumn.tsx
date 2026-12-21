@@ -32,7 +32,12 @@ export const useFinalColumn = (config: FinalColumnConfig = {}) => {
       render: (value: unknown) =>
         value ? (
           <>
-            <FinalizedIcon className="text-success" />
+            <FinalizedIcon
+              className="finalized-mark"
+              size={16}
+              strokeWidth={3}
+              aria-hidden
+            />
             <span className="sr-only">{t("commissioning.finalized")}</span>
           </>
         ) : (

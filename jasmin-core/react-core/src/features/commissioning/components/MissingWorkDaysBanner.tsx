@@ -42,7 +42,7 @@ export default function MissingWorkDaysBanner() {
       type="error"
       banner
       showIcon
-      message={t("commissioning.missing_work_days.title")}
+      title={t("commissioning.missing_work_days.title")}
       description={
         <>
           <ul>

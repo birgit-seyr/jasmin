@@ -1,5 +1,5 @@
 import { Alert, Tabs } from "antd";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useRoles } from "@shared/auth";
 import {
@@ -46,8 +46,8 @@ export default function Orders() {
   const { isOffice } = useRoles();
   const { getSetting } = useTenant();
   // The setting gates crate CREATION (backend). The crates tab shows when the
-  // tenant puts crates on documents OR crates already exist this week (see the
-  // tab filter below) — an off-tenant simply has none, so the tab stays hidden.
+  // tenant puts crates on documents OR crates already exist this week (see
+  // ``showCrates`` below) — an off-tenant simply has none, so the tab stays hidden.
   const showCratesOnDocuments = Boolean(
     getSetting("crates_should_be_on_documents", true),
   );
@@ -99,6 +99,7 @@ export default function Orders() {
     summaryDataCrates,
     defaultTaxRateArticles,
   } = useOrdersData();
+  const showCrates = showCratesOnDocuments || dataCratesCount > 0;
 
   const {
     columnsOffers,
@@ -273,7 +274,7 @@ export default function Orders() {
               type="info"
               showIcon
               className="mt-1em"
-              message={t("commissioning.no_released_offers_for_reseller")}
+              title={t("commissioning.no_released_offers_for_reseller")}
             />
           ) : (
             <div>
@@ -285,7 +286,9 @@ export default function Orders() {
                   withEyeIcons
                 />
               </div>
-              <h6>{t("commissioning.setting_crates_from_ordered_offers")}</h6>
+              <CratesHint show={showCrates}>
+                {t("commissioning.setting_crates_from_ordered_offers")}
+              </CratesHint>
               <EditableTable
                 key={`${selectedYear}-${selectedWeek}-${selectedDay}-${selectedReseller}-offers`}
                 columns={columnsOffers}
@@ -324,7 +327,9 @@ export default function Orders() {
         ),
         children: (
           <div>
-            <h6>{t("commissioning.setting_crates_from_ordered_articles")}</h6>
+            <CratesHint show={showCrates}>
+              {t("commissioning.setting_crates_from_ordered_articles")}
+            </CratesHint>
             <EditableTable
               key={`${selectedYear}-${selectedWeek}-${selectedDay}-${selectedReseller}-articles`}
               columns={columnsArticles}
@@ -393,17 +398,10 @@ export default function Orders() {
           </div>
         ),
       },
-    ]
-      // Presence-based: keep the crates tab when the tenant puts crates on
-      // documents OR crates already exist this week (so the tab stays in sync
-      // with ``totalSum``, which counts any existing crates).
-      .filter(
-        (item) =>
-          showCratesOnDocuments || dataCratesCount > 0 || item.key !== "crates",
-      ),
+    ].filter((item) => showCrates || item.key !== "crates"),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- canModify stands for the permission memos built from it
     [
-      showCratesOnDocuments,
+      showCrates,
       t,
       selectedYear,
       selectedWeek,
@@ -534,4 +532,9 @@ export default function Orders() {
       />
     </div>
   );
+}
+
+/** How empties get onto an order, above its offers and its articles. */
+function CratesHint({ show, children }: { show: boolean; children: ReactNode }) {
+  return show ? <p className="text-hint-md">{children}</p> : null;
 }

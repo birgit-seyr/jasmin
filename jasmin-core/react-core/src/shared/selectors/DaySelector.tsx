@@ -1,12 +1,10 @@
-import { Select, Space } from "antd";
+import { Space } from "antd";
 import dayjs from "dayjs";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useIsMobile, useDeliveryDayLabel } from "@hooks/index";
 import { dateForWeekDayNumber } from "@shared/utils";
 import SteppedSelect from "./SteppedSelect";
-
-const { Option } = Select;
 
 /**
  * ``TDay`` is the page's own day type — plain ``number`` by default, or a
@@ -131,30 +129,25 @@ export default function DaySelector<TDay extends number = number>({
           width: isMobile ? "10em" : suffix === null ? "15em" : "22em",
         }}
         selectAriaLabel={t("common.delivery_day")}
-      >
-        {dayOptions.map((day) => (
-          <Option
-            key={day === null ? "none" : day}
-            value={day}
-            className={
-              day !== null && usesDaysWithOrders && daysWithOrders.includes(day)
-                ? "with-orders"
-                : day !== null && usesDaysWithOrders
-                  ? "without-orders"
-                  : undefined
-            }
-          >
-            {day === null ? (
+        options={dayOptions.map((day) => ({
+          value: day,
+          className:
+            day !== null && usesDaysWithOrders && daysWithOrders.includes(day)
+              ? "with-orders"
+              : day !== null && usesDaysWithOrders
+                ? "without-orders"
+                : undefined,
+          label:
+            day === null ? (
               t("commissioning.all_delivery_days")
             ) : (
               <>
                 {!isMobile && suffix ? `${suffix} ` : ""}
                 {calculateDate(day)}
               </>
-            )}
-          </Option>
-        ))}
-      </SteppedSelect>
+            ),
+        }))}
+      />
     </Space>
   );
 }

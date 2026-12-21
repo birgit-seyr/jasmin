@@ -125,6 +125,10 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     dnDestroyMock(...args),
   commissioningDeliveryNotesSendToResellerCreate: (...args: unknown[]) =>
     sendToResellerMock(...args),
+  getCommissioningDeliveryNotesRetrieveQueryKey: (id: string) => [
+    "delivery_note",
+    id,
+  ],
 }));
 
 // ── Sub-component stubs ─────────────────────────────────────────────────────

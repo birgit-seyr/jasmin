@@ -97,7 +97,7 @@ export default function SetPasswordPage() {
         <LanguageSwitcher />
       </div>
       <Card className="auth-card">
-        <Space direction="vertical" size="large" className="w-full">
+        <Space orientation="vertical" size="large" className="w-full">
           <div className="text-center">
             <Title level={3} className="mb-4">
               {t("auth.set_password.welcome")}
@@ -112,13 +112,13 @@ export default function SetPasswordPage() {
             )}
           </div>
 
-          {shownError && <Alert type="error" message={shownError} showIcon />}
+          {shownError && <Alert type="error" title={shownError} showIcon />}
 
           {success ? (
             <Alert
               type="success"
               showIcon
-              message={t("auth.set_password.success")}
+              title={t("auth.set_password.success")}
             />
           ) : invitation ? (
             <Form

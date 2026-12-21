@@ -1,7 +1,8 @@
-/* Custom Ant Design checkbox variants */
+/* Custom Ant Design checkbox variants. `.ant-checkbox` is the box itself and
+ * its `::after` the tick. */
 
 /* Generic green checkbox (used as a "selected/active" cue) */
-.green-checkbox .ant-checkbox-checked .ant-checkbox-inner {
+.green-checkbox .ant-checkbox-checked {
   background-color: #d5eac4 !important;
   border-color: #d5eac4 !important;
 }
@@ -11,40 +12,40 @@
  * Checked + Enabled     -> green       ("trial active")
  * Checked + Disabled    -> orange      ("trial finalized")
  */
-.is-trial-checkbox.ant-checkbox-wrapper-disabled .ant-checkbox-inner,
-.is-trial-checkbox .ant-checkbox-disabled .ant-checkbox-inner {
+.is-trial-checkbox.ant-checkbox-wrapper-disabled .ant-checkbox,
+.is-trial-checkbox .ant-checkbox-disabled {
   background-color: #c9c8c8 !important;
   border-color: #f1f0f0 !important;
   opacity: 1 !important;
 }
 
-.is-trial-checkbox.ant-checkbox-wrapper-checked .ant-checkbox-inner,
-.is-trial-checkbox .ant-checkbox-checked .ant-checkbox-inner {
+.is-trial-checkbox.ant-checkbox-wrapper-checked .ant-checkbox,
+.is-trial-checkbox .ant-checkbox-checked {
   background-color: var(--color-success) !important;
   border-color: var(--color-success) !important;
 }
 
-.is-trial-checkbox.ant-checkbox-wrapper-checked.ant-checkbox-wrapper-disabled .ant-checkbox-inner,
-.is-trial-checkbox .ant-checkbox-checked.ant-checkbox-disabled .ant-checkbox-inner {
+.is-trial-checkbox.ant-checkbox-wrapper-checked.ant-checkbox-wrapper-disabled .ant-checkbox,
+.is-trial-checkbox .ant-checkbox-checked.ant-checkbox-disabled {
   background-color: #ff8800 !important;
   border-color: #ff9800 !important;
   opacity: 1 !important;
 }
 
-.is-trial-checkbox .ant-checkbox-checked .ant-checkbox-inner::after {
+.is-trial-checkbox .ant-checkbox-checked::after {
   border-color: var(--color-bg-base) !important;
 }
 
 /* Over-allowance joker cue: the subscription has taken MORE jokers / donation
  * jokers than its share type grants. A warning only (the office may over-grant
  * on purpose for special cases), never a block. */
-.over-limit-checkbox .ant-checkbox-checked .ant-checkbox-inner,
-.over-limit-checkbox.ant-checkbox-wrapper-checked .ant-checkbox-inner {
+.over-limit-checkbox .ant-checkbox-checked,
+.over-limit-checkbox.ant-checkbox-wrapper-checked .ant-checkbox {
   background-color: #ff8800 !important;
   border-color: #ff9800 !important;
   opacity: 1 !important;
 }
 
-.over-limit-checkbox .ant-checkbox-checked .ant-checkbox-inner::after {
+.over-limit-checkbox .ant-checkbox-checked::after {
   border-color: var(--color-bg-base) !important;
 }

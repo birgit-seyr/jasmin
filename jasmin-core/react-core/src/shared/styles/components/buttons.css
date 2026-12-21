@@ -3,6 +3,13 @@
   margin-right: 8px;
 }
 
+/* The finalized mark of a table row: a bolder check in the readable green, as
+   the thin one in light green is too faint to find in a narrow column. */
+.finalized-mark {
+  color: var(--color-success-text);
+  vertical-align: middle;
+}
+
 /* ---- Row / section layout helpers ---- */
 .button-row {
   display: flex;

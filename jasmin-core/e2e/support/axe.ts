@@ -11,13 +11,7 @@ const FAILING_IMPACTS = new Set(["critical", "serious"]);
  * elements its selector matches (and inside them); every other rule still runs
  * there. Each is an app defect waiting for its fix: delete the entry with it.
  */
-const KNOWN_VIOLATIONS: Array<{ rule: string; selector: string }> = [
-  // AntD's Form puts aria-required on a required Select, and rc-select 14
-  // (antd 5) passes it on to both the combobox input and the wrapper div,
-  // whose role doesn't allow it. No Select or Form.Item prop keeps it off the
-  // div, so this waits for an antd update that does.
-  { rule: "aria-allowed-attr", selector: ".ant-select-in-form-item" },
-];
+const KNOWN_VIOLATIONS: Array<{ rule: string; selector: string }> = [];
 
 /**
  * Waits for the page's running CSS animations and transitions, such as AntD's

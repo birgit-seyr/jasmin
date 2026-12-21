@@ -20,6 +20,7 @@ export { default as SummaryStatsCard } from './SummaryStatsCard';
 export type { SummaryStat } from './SummaryStatsCard';
 export { default as ComingSoon } from './ComingSoon';
 export { default as EmptyHint } from './EmptyHint';
+export { default as ClickableTag } from './ClickableTag';
 export { default as LoadingState } from './LoadingState';
 export { default as PageHeader } from './PageHeader';
 export { default as TenantHeaderLogo } from './TenantHeaderLogo';

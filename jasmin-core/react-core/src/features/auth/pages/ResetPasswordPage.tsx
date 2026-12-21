@@ -98,20 +98,20 @@ export default function ResetPasswordPage() {
         <LanguageSwitcher />
       </div>
       <Card className="auth-card">
-        <Space direction="vertical" size="large" className="w-full">
+        <Space orientation="vertical" size="large" className="w-full">
           <div className="text-center">
             <Title level={3} className="mb-4">
               {t("auth.reset_password.title")}
             </Title>
           </div>
 
-          {error && <Alert type="error" message={error} showIcon />}
+          {error && <Alert type="error" title={error} showIcon />}
 
           {success ? (
             <Alert
               type="success"
               showIcon
-              message={t("auth.reset_password.success")}
+              title={t("auth.reset_password.success")}
             />
           ) : (
             <Form

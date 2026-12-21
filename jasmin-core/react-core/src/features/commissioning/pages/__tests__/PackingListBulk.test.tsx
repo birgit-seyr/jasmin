@@ -259,7 +259,7 @@ const DOWNLOAD_DAY = /download\.packing_lists_bulk_day$/;
 /** The label a selector shows for its current value. */
 function selectedIn(name: string): string {
   const select = screen.getByRole("combobox", { name }).closest(".ant-select");
-  return select?.querySelector(".ant-select-selection-item")?.textContent ?? "";
+  return select?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 }
 
 function openDropdown(): HTMLElement {

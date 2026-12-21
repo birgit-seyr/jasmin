@@ -1,5 +1,5 @@
 export { default as DeliveryNotePDFButtons } from "./forResellers/DeliveryNotePDFButtons";
-export { default as InvoicePDFButtons } from "./forResellers/InvoicePDFButtons";
+export { default as InvoicePDFButton } from "./forResellers/InvoicePDFButton";
 export { default as PackingListBulkPDFGenerator } from "./exports/PackingListBulkPDFGenerator";
 export { default as PackingBoxesMatrixPDFGenerator } from "./exports/PackingBoxesMatrixPDFGenerator";
 export { default as WashingListPDFGenerator } from "./exports/WashingListPDFGenerator";

@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { Checkbox } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -277,8 +277,8 @@ export default function DeliveryStationsDetails() {
     [tenantName, logoUrl, tenant],
   );
 
-  const columns = useMemo<ColumnsType<any>>(() => {
-    const baseColumns: ColumnsType<any> = [
+  const columns = useMemo<TableColumnsType<any>>(() => {
+    const baseColumns: TableColumnsType<any> = [
       {
         title: t("commissioning.pickup_name"),
         dataIndex: "name",
@@ -299,7 +299,7 @@ export default function DeliveryStationsDetails() {
       ...baseColumns,
       // The SAME combination columns the packing boxes matrix uses. Cast:
       // EditableColumnConfig is a superset of Ant's column type.
-      ...(comboColumns as unknown as ColumnsType<unknown>),
+      ...(comboColumns as unknown as TableColumnsType<unknown>),
     ];
   }, [comboColumns, t]);
 

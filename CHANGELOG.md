@@ -9,15 +9,41 @@ refactors, tests and tooling stay in the commit log.
 
 ### Before or after deploying
 
+- **This release is deployed in these steps, in this order**, from the repo
+  root on the server. It moves the database to Postgres 18, with a few minutes
+  of downtime, and the super-admin allowlist to a new path; the entries below
+  say why.
+  1. While the old release still runs, make sure every encrypted value
+     decrypts with the keys in `FIELD_ENCRYPTION_KEY`, as the encryption entry
+     below describes.
+  2. Save your allowlist and put the tracked file back, so the update can
+     delete it: `cp nginx/super_admin_allowed_ips.conf ~/allowlist.live`, then
+     `git checkout -- nginx/super_admin_allowed_ips.conf`.
+  3. `./scripts/update.sh`. It fast-forwards to a commit CI and E2E passed;
+     then `deploy.sh` stops before it builds anything: "The data is still in
+     jasmin-platform_postgres_data and not yet copied". Nothing on the server
+     has changed yet.
+  4. `cp ~/allowlist.live nginx/super_admin_allowlist/super_admin_allowed_ips.conf`,
+     then `./scripts/validate_gateway_config.sh`. Don't run the
+     `--force-recreate gateway` it suggests; step 6 recreates the gateway.
+  5. `./scripts/upgrade_postgres.sh`. The site is down from here.
+  6. `./scripts/deploy.sh`.
+  7. Sign in, open a page with data and one with an IBAN, and sign in once
+     with 2FA. The super-admin host answers from an allowed IP and refuses
+     any other.
+  8. Once all is well, `docker volume rm jasmin-platform_postgres_data`: the
+     old database holds personal data that later erasures no longer reach.
+
+  Between steps 3 and 5, run no other `docker compose up` or `run`: it would
+  start Postgres 18 on its new, empty volume under the live site.
+  `deploy.sh` and `rollback.sh` refuse to run until step 5 is done, and
+  `upgrade_postgres.sh` says how to get back to 15 if it happens anyway.
 - Postgres now keeps query statistics (`pg_stat_statements`): how often each
-  query ran and how long it took, with its values taken out. The deploy
-  restarts the `postgres` container to load them, so the app is unavailable
-  for a few seconds. Afterwards, run once on the server, from the repo root:
-  `docker compose exec postgres /docker-entrypoint-initdb.d/pg_stat_statements.sh`.
-  It creates the statistics view in the `postgres` database as the superuser,
-  with names looked up in `pg_catalog` only; a new data volume gets it by
-  itself. The header of `postgres/pg_stat_statements.sh` has the query that
-  lists the 20 slowest queries.
+  query ran and how long it took, with its values taken out. Nothing to do:
+  the new data volume of the Postgres 18 upgrade creates the statistics view
+  in the `postgres` database by itself. The header of
+  `postgres/pg_stat_statements.sh` has the query that lists the 20 slowest
+  queries.
 - Error reports in GlitchTip name the release they come from
   (`<UTC time>-<git hash>`, as `./scripts/rollback.sh` lists them), so you can
   see which deploy brought an error and whether a rollback cleared it. Nothing
@@ -26,14 +52,13 @@ refactors, tests and tooling stay in the commit log.
   on every deploy, also when the backend didn't change.
 - The library that encrypts IBANs, account holders, 2FA secrets and the stored
   SMTP and HR passwords is updated, and it no longer passes over a value it
-  can't decrypt: such a value now fails the page that reads it. Before
-  deploying, make sure every stored value decrypts with the keys in
-  `FIELD_ENCRYPTION_KEY`, especially after a key rotation or a restore; plain
-  text from before encryption is re-encrypted by
-  `python manage.py rotate_field_encryption` on the old release. The backend
-  now refuses to start when `FIELD_ENCRYPTION_KEY` holds a value that isn't a
-  Fernet key. After deploying, open a page with an IBAN and sign in once with
-  2FA.
+  can't decrypt: such a value now fails the page that reads it. That matters
+  after a key rotation or a restore: a value under a key no longer in
+  `FIELD_ENCRYPTION_KEY` needs that key back first, and plain text from before
+  encryption is re-encrypted by
+  `docker compose exec backend python manage.py rotate_field_encryption`,
+  run while the old release is still up. The backend now refuses to start
+  when `FIELD_ENCRYPTION_KEY` holds a value that isn't a Fernet key.
 - `./scripts/update.sh` now also waits for the newest E2E run of the commit to
   pass, not only CI; one that is still running, failed or missing stops it.
   `--skip-ci-check` skips both.
@@ -58,45 +83,35 @@ refactors, tests and tooling stay in the commit log.
   `nginx/super_admin_allowlist/super_admin_allowed_ips.conf`, and the gateway
   mounts its directory, so `docker compose exec gateway nginx -s reload` picks
   up any edit of it without a restart. Your server edits the old file, which
-  this update deletes, so `./scripts/update.sh` can't bring it: save your list
-  with `cp nginx/super_admin_allowed_ips.conf ~/allowlist.live`, run
-  `git checkout -- nginx/super_admin_allowed_ips.conf`, fast-forward to a
-  commit CI passed, copy the saved list to the new path, run
-  `./scripts/validate_gateway_config.sh`, then `./scripts/deploy.sh`. Without
-  the file at the new path the gateway doesn't start, and with it every
-  tenant's site goes down. `ops/pending/README.md` has the steps in full.
+  this update deletes, so the list is saved first and copied to the new path
+  afterwards (steps 2 and 4 above). The tracked file at the new path allows no
+  one: without your list the super-admin host refuses every address, while the
+  tenants' sites keep running. Later updates through `./scripts/update.sh`
+  tolerate your edit at the new path, as they did at the old one.
 - `./scripts/deploy.sh` and `./scripts/rollback.sh` refuse to run while
   `backups/restore.sh` is restoring, since they would recreate the container
   the restore runs in. `restore.sh` now checks the disk before it unpacks the
   dump and asks for the live database's size plus twice the unpacked dump; a
   disk that passed before may now need `-e ALLOW_LOW_DISK=1` or more room.
+- `./scripts/deploy.sh` and `./scripts/rollback.sh` run one at a time: a
+  second one, also from another login, stops with a message (the lock is
+  `.deploy.lock` in the repo root). A deploy that fails while it starts the new
+  containers now names the release that ran before and the
+  `./scripts/rollback.sh <release>` that switches back to it.
 - **The database moves from Postgres 15 to 18**, which can't open 15's data
-  directory, so this deploy has a step of its own and a few minutes of
-  downtime. `./scripts/update.sh` fast-forwards as usual, then `deploy.sh`
-  stops before it builds anything: "The data is still in
-  jasmin-platform_postgres_data and not yet copied". Nothing has changed at
-  that point. Between the fast-forward and step 1, run no other `docker
-  compose up` or `run` — not even the `--force-recreate gateway` that
-  `validate_gateway_config.sh` suggests: it would start Postgres 18 on its new,
-  empty volume under the live site. `rollback.sh` refuses too until step 1 has
-  run, for the same reason. If it happens anyway, `deploy.sh` still refuses and
-  `upgrade_postgres.sh` says how to get back to 15. Then, from the
-  repo root:
-  1. `./scripts/upgrade_postgres.sh` takes an encrypted snapshot, stops
-     whichever of backend, huey, GlitchTip and the backup service run, copies
-     every database, role and password into Postgres 18 on a new volume
-     (`jasmin-platform_postgres_data_18`), compares every table's row count
-     between the two, marks the new volume as holding the copy and switches
-     the postgres service over. The site is down from here. A failure before
-     the switch removes the new volume and starts again the services it
-     stopped, on Postgres 15; one that doesn't start is named.
-  2. `./scripts/deploy.sh` builds and starts the new release.
-  3. Sign in, open a page with data. The old volume
-     (`jasmin-platform_postgres_data`) stays as the way back: check out the
-     commit before this one and run `docker compose up -d postgres`; whatever
-     was written since is lost there. Once the new server is confirmed, remove
-     it with `docker volume rm jasmin-platform_postgres_data`, since it holds
-     personal data that later erasures no longer reach.
+  directory; hence steps 3 to 6 above. `./scripts/upgrade_postgres.sh` takes
+  an encrypted snapshot, stops whichever of backend, huey, GlitchTip and the
+  backup service run, copies every database, role and password into Postgres
+  18 on a new volume (`jasmin-platform_postgres_data_18`), compares every
+  table's row count between the two, marks the new volume as holding the copy
+  and switches the postgres service over. A failure before the switch removes
+  the new volume and starts again the services it stopped, on Postgres 15; one
+  that doesn't start is named. It refuses while a restore runs, and when the
+  disk lacks room for about twice the databases (`ALLOW_LOW_DISK=1` goes
+  ahead). Until step 8, the old volume is the way back, with whatever was
+  written since lost: the four steps are in the header of
+  `scripts/upgrade_postgres.sh` (the allowlist, the checkout, `docker compose
+  up -d postgres`, and `./scripts/rollback.sh` to the release before).
   A rollback to a release from before this one runs a backup image whose
   `pg_dump` can't read Postgres 18, so the nightly backups fail while it runs.
   The dev stack upgrades the same way:
@@ -105,6 +120,74 @@ refactors, tests and tooling stay in the commit log.
 
 ### Behaviour changes
 
+- An invoice and its storno each have one download button, "e-PDF" and
+  "e-Storno-PDF", in place of a PDF and an e-PDF button. An invoice stored
+  without its e-invoice data, or one whose e-PDF can't be built, opens its
+  plain PDF instead. A new storno shows in the invoice list at once, without
+  waiting for its PDF to be built.
+- The payments page has a download button for the e-PDF beside each finalized
+  invoice's number.
+- When a send or another background job fails, its progress drawer gives the
+  reason in the reader's language instead of the server's English text.
+- The forecast shows no finalized column and no finalize button, as nothing
+  uses a forecast's finalized flag.
+- Narrow tables (such as the share days) no longer grow or shrink while the
+  page loads.
+- The interface runs on Ant Design 6, as version 5 is no longer maintained.
+  Some controls look slightly different (checkboxes, selects, tags, alerts);
+  what they do is unchanged.
+- Where the share demand is imported (and always when jasmin runs inside a
+  host application), the share planning shows no finalized column and no
+  finalize buttons: no member page shows the planned contents there.
+- The finalized check in the planning, forecast, harvest, stock and offer
+  tables is bolder and in a darker green, so it is easier to find.
+- On the orders page, the empties hints are grey notes instead of small bold
+  headings and show only where the crates tab shows; the one above the offers
+  says the empties are added and billed automatically.
+- The hint on a new order with missing work days no longer sends the office to
+  the configuration: it names the missing days, which are picked right above.
+- The purchase documentation accepts only articles marked as purchased; any
+  other article is refused with a message. A purchase already documented for
+  an article that is no longer marked as purchased stays editable.
+- In the share planning, "noch frei" also takes off what the week's reseller
+  orders and the other share types packed in the week need from the same
+  stock and forecast, for forecast rows and stock rows alike. Where the
+  forecast is marked "ausreichend", "noch frei" says "ausreichend" too, and a
+  forecast of 0 shows 0 instead of "ausreichend". The column has a tooltip
+  that explains the figure.
+- Two people deleting and saving the same stock count at once no longer get a
+  server error, and a count finalized meanwhile can't be deleted.
+- On a member's page, an opt-in or a changed delivery updates the next payment
+  in the payments card at once, without a reload.
+- The email template editor shows why the server refused a save, a reset or a
+  test mail (such as the unknown placeholders it found), instead of a general
+  error.
+- An applicant whose membership is pending or was not accepted sees the page's
+  English line only once the English texts have loaded, instead of the German
+  one twice; a rejection reason is introduced as "Begründung" / "Reason",
+  without the office's note that it is emailed.
+- On the waiting-list offer page, "No thanks" asks before it takes the member
+  off the waiting list. Answering an offer that was already answered or
+  withdrawn shows the invalid-link page instead of "please try again".
+- A member's own subscription request can't end later than the farm's term
+  rule (end of season or one year) allows; the subscribe form already fills
+  the end in that way.
+- Finalizing an invoice on the orders page stores, and so emails, the invoice
+  PDF before the delivery note's, as the invoices page does: a tab closed
+  halfway no longer leaves a finalized invoice that was never stored or sent.
+  After finalizing, the PDF buttons on the orders, invoices and delivery notes
+  pages open the stored file right away.
+- The customer order page shows a spinner while a day or week loads, instead
+  of "no offers" or offers without the amounts already ordered. Switching the
+  day or week with amounts typed but not saved asks first, and a save still
+  running then no longer puts its amounts into the newly chosen day.
+- The long-term share planning of a past year says that it is read-only, as
+  the weekly planning pages do.
+- A deletion request the server refuses to reject now says so in German too,
+  not only in English.
+- The variable chips of the email template editor and the placeholder chips of
+  the SEPA remittance text can be reached with Tab and inserted with Enter or
+  Space.
 - The e-PDF download of a reseller invoice now hands out the e-invoice the
   server stored when the invoice was finalized: one PDF/A-3 that carries its
   XML once. Until now the browser attached the XML a second time, which

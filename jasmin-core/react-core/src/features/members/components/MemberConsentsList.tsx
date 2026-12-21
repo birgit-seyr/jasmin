@@ -103,7 +103,7 @@ const MemberConsentsList = ({ memberId }: MemberConsentsListProps) => {
   }
 
   if (error) {
-    return <Alert type="error" showIcon message={t("consent.load_error")} />;
+    return <Alert type="error" showIcon title={t("consent.load_error")} />;
   }
 
   return (
@@ -173,7 +173,7 @@ const MemberConsentsList = ({ memberId }: MemberConsentsListProps) => {
                     </Space>
                   }
                   description={
-                    <Space direction="vertical" size={0}>
+                    <Space orientation="vertical" size={0}>
                       <Text>
                         {t("consent.consented_at")}:{" "}
                         {formatDateTimeWithFallback(record.consented_at, "—")}
@@ -226,11 +226,11 @@ const MemberConsentsList = ({ memberId }: MemberConsentsListProps) => {
         }}
         okText={t("consent.revoke")}
       >
-        <Space direction="vertical" className="w-full">
+        <Space orientation="vertical" className="w-full">
           <Alert
             type="warning"
             showIcon
-            message={t("consent.revoke_warning")}
+            title={t("consent.revoke_warning")}
           />
           <Input.TextArea
             rows={3}

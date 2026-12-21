@@ -16,7 +16,7 @@ import {
 } from "@shared/icons";
 
 type ButtonType = "default" | "primary" | "dashed" | "text" | "link";
-type ButtonSize = "small" | "middle" | "large";
+type ButtonSize = "small" | "medium" | "large";
 
 interface ButtonConfig {
   type?: ButtonType;

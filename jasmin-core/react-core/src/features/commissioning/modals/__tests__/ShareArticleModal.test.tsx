@@ -262,7 +262,7 @@ async function pickUnit(user: User, unit: string) {
 
 /** The label the unit select shows for its current value. */
 const shownUnit = () =>
-  unitSelect().closest(".ant-select")?.querySelector(".ant-select-selection-item")?.textContent ??
+  unitSelect().closest(".ant-select")?.querySelector(".ant-select-content-has-value")?.textContent ??
   "";
 
 async function fillArticle(user: User, name: string, unit: string) {

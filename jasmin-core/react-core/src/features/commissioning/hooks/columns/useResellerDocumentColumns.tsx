@@ -9,6 +9,7 @@ import type {
 import { StatusTag, ToolTipIcon } from "@shared/ui";
 import { useCurrency, useDateFormat } from "@hooks/index";
 import DeliveryNotePDFButtons from "@features/commissioning/pdfs/forResellers/DeliveryNotePDFButtons";
+import InvoicePDFButton from "@features/commissioning/pdfs/forResellers/InvoicePDFButton";
 
 type DocumentOverviewRow = CombinedOrderOverview & TableRecord;
 type DocumentColumn = EditableColumnConfig<DocumentOverviewRow>;
@@ -16,6 +17,8 @@ type DocumentColumn = EditableColumnConfig<DocumentOverviewRow>;
 interface ResellerDocumentColumnsOptions {
   /** Puts a download button for the delivery note's stored PDF beside its number. */
   withDeliveryNoteDownload?: boolean;
+  /** Puts a download button for a finalized invoice's e-PDF beside its number. */
+  withInvoiceDownload?: boolean;
 }
 
 // Shown, sorted, never edited: a row's save leaves these out.
@@ -29,6 +32,7 @@ const DISPLAY_ONLY = { readOnly: true, disabled: true, sortable: true } as const
  */
 export const useResellerDocumentColumns = ({
   withDeliveryNoteDownload = false,
+  withInvoiceDownload = false,
 }: ResellerDocumentColumnsOptions = {}) => {
   const { t } = useTranslation();
   const { formatDate } = useDateFormat();
@@ -155,9 +159,23 @@ export const useResellerDocumentColumns = ({
         t("resellers.invoice_number"),
         (record) => (
           <>
-            {numberWithMark(record.invoice_number, record.has_finalized_invoice)}
+            <span className="dn-number-cell">
+              {numberWithMark(record.invoice_number, record.has_finalized_invoice)}
+              {withInvoiceDownload && record.has_finalized_invoice && record.invoice_id && (
+                <InvoicePDFButton
+                  invoiceId={record.invoice_id}
+                  buttonSize="small"
+                  buttonType="text"
+                  buttonText=""
+                  ariaLabel={t("commissioning.download_invoice_n", {
+                    number: record.invoice_number,
+                  })}
+                  className="dn-number-download"
+                />
+              )}
+            </span>
             {record.invoice_cancelled_by ? (
-              <StatusTag state="cancelled" bordered={false}>
+              <StatusTag state="cancelled" variant="filled">
                 {t("commissioning.storno_short")}
                 {record.invoice_storno_number
                   ? ` ${record.invoice_storno_number}`
@@ -184,5 +202,5 @@ export const useResellerDocumentColumns = ({
         t("resellers.has_been_sent_to_accounting"),
       ),
     };
-  }, [t, formatDate, formatCurrency, withDeliveryNoteDownload]);
+  }, [t, formatDate, formatCurrency, withDeliveryNoteDownload, withInvoiceDownload]);
 };

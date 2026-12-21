@@ -1,9 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
   commissioningBulkCreateDocumentsFromOrdersCreate,
   commissioningBulkCreateSummaryInvoiceFromOrdersCreate,
   commissioningBulkFinalizeDocumentsCreate,
+  getCommissioningDeliveryNotesRetrieveQueryKey,
+  getCommissioningInvoicesRetrieveQueryKey,
 } from "@shared/api/generated/commissioning/commissioning";
 import type {
   BulkCreateSummaryInvoiceResponse,
@@ -39,6 +42,7 @@ export function useInvoiceDocuments(
 ) {
   const { t } = useTranslation();
   const { getSetting, tenant, logoUrl, bioLogoUrl } = useTenant();
+  const queryClient = useQueryClient();
 
   const createInvoices = useCallback(
     async ({ ids }: OrderIds) => {
@@ -98,9 +102,22 @@ export function useInvoiceDocuments(
         ],
         t,
       );
+      // The PDF buttons read a document's stored file from its own query.
+      await Promise.all([
+        ...invoiceIds.map((id) =>
+          queryClient.invalidateQueries({
+            queryKey: getCommissioningInvoicesRetrieveQueryKey(id),
+          }),
+        ),
+        ...deliveryNoteIds.map((id) =>
+          queryClient.invalidateQueries({
+            queryKey: getCommissioningDeliveryNotesRetrieveQueryKey(id),
+          }),
+        ),
+      ]);
       invalidateData();
     },
-    [t, tenant, getSetting, logoUrl, bioLogoUrl, invalidateData],
+    [t, tenant, getSetting, logoUrl, bioLogoUrl, queryClient, invalidateData],
   );
 
   const handleInvoicesCreated = useCallback(

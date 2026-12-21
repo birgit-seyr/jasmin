@@ -63,7 +63,7 @@ const RegisterPage = () => {
   return (
     <div className="auth-page auth-page--top">
       <Card className="auth-card auth-card--wide">
-        <Space direction="vertical" size="large" className="w-full">
+        <Space orientation="vertical" size="large" className="w-full">
           <div className="text-center">
             <Title level={3} className="mb-4">
               {t("auth.apply.title")}
@@ -71,13 +71,13 @@ const RegisterPage = () => {
             <Text type="secondary">{t("auth.apply.subtitle")}</Text>
           </div>
 
-          {error && <Alert type="error" message={error} showIcon />}
+          {error && <Alert type="error" title={error} showIcon />}
 
           {success ? (
             <Alert
               type="success"
               showIcon
-              message={t("auth.apply.success_title")}
+              title={t("auth.apply.success_title")}
               description={t("auth.apply.success_description")}
             />
           ) : (

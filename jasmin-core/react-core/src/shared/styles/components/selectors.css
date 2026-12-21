@@ -5,23 +5,24 @@
 .without-orders {
   color: var(--color-text-secondary) !important;
 }
-.day-select-differs .ant-select-selector {
+.day-select-differs.ant-select {
   border-color: var(--color-error) !important;
 }
 
-/* Day selects with violet border */
-.day-select-violet .ant-select-selector {
+/* Day selects with violet border. AntD's own variable sets the border's width,
+   so the select's padding makes room for it and the height stays. */
+.day-select-violet.ant-select {
   border-color: var(--color-order-day-border) !important;
-  border-width: 2px !important;
+  --ant-select-border-size: 2px;
 }
 
-.day-select-violet.ant-select-focused .ant-select-selector {
+.day-select-violet.ant-select-focused {
   border-color: var(--color-order-day-border) !important;
   box-shadow: 0 0 0 2px
     color-mix(in srgb, var(--color-order-day-border) 20%, transparent) !important;
 }
 
-.day-select-violet.ant-select-disabled .ant-select-selector {
+.day-select-violet.ant-select-disabled {
   border-color: var(--color-text-muted) !important;
 }
 
@@ -47,13 +48,17 @@
   font-weight: bold;
 }
 
-.bold-select .ant-select-selection-item,
-.bold-select .ant-select-selection-placeholder {
+/* The value, but not the search text typed over it. An option with a class of
+   its own (a day's `.with-orders`) brings that class to the shown value too,
+   in `.ant-select-content-value`; the select's own look wins there. */
+.bold-select .ant-select-content-has-value:not(.ant-select-content-has-search-value),
+.bold-select .ant-select-content-value,
+.bold-select .ant-select-placeholder {
   font-weight: 700 !important;
   color: var(--color-primary) !important;
 }
 
-.week-selector-select .ant-select-selector {
+.week-selector-select.ant-select {
   border-color: var(--color-primary) !important;
   box-shadow:
     0 2px 4px rgba(34, 108, 71, 0.1),
@@ -62,11 +67,11 @@
     0 16px 32px rgba(34, 108, 71, 0.05);
 }
 
-.week-selector-select:hover .ant-select-selector {
+.week-selector-select.ant-select:hover {
   border-color: var(--color-primary-hover) !important;
 }
 
-.week-selector-select.ant-select-focused .ant-select-selector {
+.week-selector-select.ant-select-focused {
   border-color: var(--color-primary) !important;
   box-shadow: 0 0 0 2px var(--color-primary-light) !important;
 }

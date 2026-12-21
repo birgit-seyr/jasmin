@@ -155,7 +155,7 @@ export default function CoopSharesCard({
           className="mt-16"
           type="warning"
           showIcon
-          message={
+          title={
             <>
               <span>
                 {t("members.cancelled_effective_at")}:{" "}
@@ -173,7 +173,7 @@ export default function CoopSharesCard({
           className="mt-16"
           type="info"
           showIcon
-          message={t("members.coop_pending_banner", { count: pending })}
+          title={t("members.coop_pending_banner", { count: pending })}
         />
       )}
     </Card>

@@ -80,7 +80,7 @@ export default function ApproveDeletionModal({
     >
       {isLoading && <LoadingState />}
       {isError && (
-        <Alert type="error" showIcon message={t("gdpr.preview.load_error")} />
+        <Alert type="error" showIcon title={t("gdpr.preview.load_error")} />
       )}
       {preview && request && (
         <DeletionPreviewDetails
@@ -108,7 +108,7 @@ function DeletionPreviewDetails({
         <Alert
           type="warning"
           showIcon
-          message={t("gdpr.preview.blocked")}
+          title={t("gdpr.preview.blocked")}
           description={
             <ul>
               {preview.retention_block_codes.map((blocker) => (

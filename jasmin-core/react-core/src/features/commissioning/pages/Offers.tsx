@@ -427,14 +427,14 @@ export default function Offers() {
         {selectedOfferGroup && data.length > 0 && allFinalized && (
           <>
             <Suspense
-              fallback={<Button loading size="middle" type="primary" />}
+              fallback={<Button loading size="medium" type="primary" />}
             >
               <OfferPDFGenerator
                 year={selectedYear}
                 delivery_week={selectedWeek}
                 offerGroupId={selectedOfferGroup}
                 buttonText={t("commissioning.download_offers_pdf")}
-                buttonSize="middle"
+                buttonSize="medium"
                 resellerInfo={null}
                 resellers={resellersForPdf}
                 pricesPerPU={pricesPerPU}

@@ -51,13 +51,13 @@
   width: 20em;
 }
 
-.add-share-option-select.ant-select .ant-select-selector {
-  border-color: var(--color-primary);
+.add-share-option-select.ant-select {
+  --ant-select-border-color: var(--color-primary);
 }
 
 .add-share-option-select .ant-select-prefix,
-.add-share-option-select .ant-select-selection-placeholder,
-.add-share-option-select .ant-select-arrow {
+.add-share-option-select .ant-select-placeholder,
+.add-share-option-select .ant-select-suffix {
   color: var(--color-primary);
   font-weight: 500;
 }

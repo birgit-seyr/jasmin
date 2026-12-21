@@ -295,7 +295,7 @@ function MobileCardList<T extends TableRecord>({
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => e.stopPropagation()}
               >
-                <Space direction="vertical" size={8}>
+                <Space orientation="vertical" size={8}>
                   <Button
                     className="mobile-card-action-btn"
                     type="text"

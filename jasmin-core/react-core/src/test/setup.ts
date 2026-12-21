@@ -11,7 +11,9 @@ import "@testing-library/jest-dom/vitest";
 import type { AxeMatchers } from "vitest-axe/matchers";
 import * as axeMatchers from "vitest-axe/matchers";
 import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
-import { cleanup, configure } from "@testing-library/react";
+import { act, cleanup, configure } from "@testing-library/react";
+import { createRequire } from "node:module";
+import { useId as useReactId } from "react";
 
 declare module "vitest" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- merging with vitest's Matchers needs its type parameters
@@ -36,6 +38,31 @@ import { server } from "./msw/server";
 // ``tenant.friendly_captcha_sitekey`` (empty in tests), so they never touch
 // the SDK; a test that renders the widget mocks the SDK itself.
 vi.mock("@friendlycaptcha/sdk", () => ({}));
+
+// jsdom's selector engine (nwsapi) throws on AntD's `:has(…)` style rules
+// when the element it checks has an id with a colon, and React 18's useId
+// ids are `:r1:`. Tests get the same ids without the colons.
+vi.mock("react", async (importOriginal) => {
+  const react = await importOriginal<typeof import("react")>();
+  const useId = () => react.useId().replaceAll(":", "");
+  return { ...react, default: { ...react, useId }, useId };
+});
+
+// AntD's own components take their ids from @rc-component/util's useId, which
+// answers "test-id" to every caller under NODE_ENV=test. A dialog's
+// aria-labelledby then names the first element in the page with that id, a
+// select's input as often as its own title. Give them React's unique ids, as
+// in the browser.
+{
+  const requireFromNodeModules = createRequire(import.meta.url);
+  const rcUseIdModule = requireFromNodeModules(
+    "@rc-component/util/lib/hooks/useId",
+  ) as { default: (id?: string) => string };
+  rcUseIdModule.default = function useId(id?: string) {
+    const reactId = useReactId().replaceAll(":", "");
+    return id || reactId;
+  };
+}
 
 // MSW intercepts every HTTP call. Tests that don't expect any traffic stay
 // quiet; tests that do supply handlers via `server.use(...)` per case.
@@ -69,6 +96,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// AntD's toasts live outside the rendered tree, so cleanup() leaves them for
+// the next test, where each one counts as an alert.
+afterEach(async () => {
+  if (typeof document !== "undefined" && document.querySelector(".ant-message")) {
+    const { message } = await import("antd");
+    act(() => message.destroy());
+  }
+});
+
 // AntD's Modal/Drawer measure the scrollbar width by reading the
 // ``::-webkit-scrollbar`` pseudo-element via ``getComputedStyle(el, pseudoElt)``
 // (rc-util ``getScrollBarSize``). jsdom has no layout engine and emits a noisy
@@ -92,6 +128,17 @@ if (typeof window !== "undefined") {
     [] as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect ??= emptyRect;
   document.elementFromPoint ??= () => null;
+}
+
+// AntD observes the size of tables, tabs, selects and more with the browser's
+// ResizeObserver, which jsdom doesn't ship. Without layout no size ever
+// changes, so this one never reports.
+if (typeof window !== "undefined" && typeof window.ResizeObserver === "undefined") {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
 }
 
 // Some libraries (antd, MUI) probe matchMedia. jsdom doesn't ship it.

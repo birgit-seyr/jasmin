@@ -47,6 +47,7 @@
   "unsaved_changes": "{{count}} unsaved changes",
   "unsaved_changes_one": "{{count}} unsaved change",
   "discard": "Discard",
+  "discard_pending_text": "Switching the day or week drops the amounts not saved yet.",
   "all_saved": "All quantities saved",
   "amount_of": "Quantity of {{article}} in PU",
   "amount_less": "{{article}}: one PU less",

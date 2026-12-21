@@ -249,7 +249,7 @@ export default function UserProfileModal({
         ]}
       >
         <Alert
-          message={t("gdpr.deletion_warning")}
+          title={t("gdpr.deletion_warning")}
           description={t("gdpr.deletion_warning_description")}
           type="error"
           showIcon

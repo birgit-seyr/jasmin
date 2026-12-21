@@ -148,7 +148,22 @@ vi.mock("@features/customer/hooks/useOrderingDeadline", () => ({
 // ── Sub-component stubs ─────────────────────────────────────────────────────
 
 vi.mock("@shared/selectors", () => ({
-  DaySelector: () => <div data-testid="day-selector" />,
+  // A click switches to another of the order days.
+  DaySelector: ({
+    selectedDay,
+    setSelectedDay,
+  }: {
+    selectedDay: number;
+    setSelectedDay: (day: number | null) => void;
+  }) => (
+    <button
+      type="button"
+      data-testid="day-selector"
+      onClick={() => setSelectedDay(selectedDay === 3 ? 2 : 3)}
+    >
+      other day
+    </button>
+  ),
   WeekSelector: () => <div data-testid="week-selector" />,
 }));
 
@@ -508,6 +523,59 @@ describe("the order", () => {
     lastSummaryProps().onSave();
     const savedRows = handleSaveAllMock.mock.calls[0]![0] as { id: string }[];
     expect(savedRows.map((row) => row.id)).toEqual(["offer-a", "offer-b"]);
+  });
+
+  it("switches the day at once with nothing typed", async () => {
+    renderPage();
+    await screen.findByTestId("order-header");
+    const dayBefore = lastMutationsParams().selectedDay;
+
+    await userEvent.click(screen.getByTestId("day-selector"));
+
+    expect(lastMutationsParams().selectedDay).not.toBe(dayBefore);
+    expect(screen.queryByText("customer.discard_pending_text")).not.toBeInTheDocument();
+  });
+
+  it("asks before a day switch drops typed amounts, and stays on cancel", async () => {
+    useCustomerOrderMutationsMock.mockReturnValue(mutations({ "offer-b": 2 }));
+    renderPage();
+    await screen.findByTestId("order-header");
+    const dayBefore = lastMutationsParams().selectedDay;
+
+    await userEvent.click(screen.getByTestId("day-selector"));
+    expect(await screen.findByText("customer.discard_pending_text")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "common.cancel" }));
+
+    expect(lastMutationsParams().selectedDay).toBe(dayBefore);
+  });
+
+  it("switches the day once the customer discards the typed amounts", async () => {
+    useCustomerOrderMutationsMock.mockReturnValue(mutations({ "offer-b": 2 }));
+    renderPage();
+    await screen.findByTestId("order-header");
+    const dayBefore = lastMutationsParams().selectedDay;
+
+    await userEvent.click(screen.getByTestId("day-selector"));
+    await userEvent.click(await screen.findByRole("button", { name: "customer.discard" }));
+
+    await waitFor(() => expect(lastMutationsParams().selectedDay).not.toBe(dayBefore));
+  });
+});
+
+describe("while the order loads", () => {
+  it("shows a spinner instead of the bare offers or a 'no offers' line", async () => {
+    useCustomerOrderColumnsMock.mockReturnValue([nameColumn]);
+    offersListMock.mockReturnValue({
+      data: [{ id: "offer-a", is_finalized: true, offer_share_article_name: "Carrots" }],
+    });
+    orderContentsListMock.mockReturnValue({ data: undefined, isFetching: true });
+
+    const { container } = renderPage();
+    await screen.findByTestId("order-header");
+
+    expect(container.querySelector(".ant-spin-spinning")).not.toBeNull();
+    expect(screen.queryByText("Carrots")).not.toBeInTheDocument();
+    expect(screen.queryByText("customer.no_offers")).not.toBeInTheDocument();
   });
 });
 

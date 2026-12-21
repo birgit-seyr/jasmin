@@ -161,8 +161,18 @@ function puAmountColumns(
 ): EditableColumnConfig<TableRecord>[] {
   const amounts = [
     { field: "kg", inputType: "positive_decimal3", decimals: 3, width: "6em" },
-    { field: "pieces", inputType: "positive_integer", decimals: 0, width: "6.5em" },
-    { field: "bunches", inputType: "positive_integer", decimals: 0, width: "7em" },
+    {
+      field: "pieces",
+      inputType: "positive_integer",
+      decimals: 0,
+      width: "6.5em",
+    },
+    {
+      field: "bunches",
+      inputType: "positive_integer",
+      decimals: 0,
+      width: "7em",
+    },
   ] as const;
   return amounts.map(({ field, inputType, decimals, width }, index) => ({
     title: (
@@ -250,286 +260,288 @@ export function useShareArticleListColumns({
   return useMemo(
     () =>
       (
-      [
-        isActiveColumn,
-        numberColumn,
-        {
-          title: <>{t("commissioning.name")}</>,
-          dataIndex: "name",
-          key: "name",
-          inputType: "text",
-          required: true,
-          width: "16em",
-          align: "left",
-          fixed: true,
-          sortable: true,
-          disabled: isLockedWhileInUse,
-        },
-        {
-          title: (
-            <>
-              {t("commissioning.default_movement_unit")}
-              <ToolTipIcon title={t("tooltip.default_movement_unit")} />
-            </>
-          ),
-          dataIndex: "default_movement_unit",
-          key: "default_movement_unit",
-          inputType: "select",
-          required: true,
-          width: "8em",
-          align: "center",
-          fixed: true,
-          options: unitOptions,
-          disabled: isLockedWhileInUse,
-          render: (value: unknown) => getUnitLabel(value as string),
-        },
-        {
-          title: <>{t("commissioning.is_purchased")}</>,
-          dataIndex: "is_purchased",
-          key: "is_purchased",
-          inputType: "checkbox",
-          required: false,
-          fixed: true,
-          hidden: !has_purchases,
-          disabled: isLockedWhileInUse,
-          sortable: true,
-        },
-
-        ...organicStatusColumn.map((column) => ({
-          ...column,
-          disabled: isLockedWhileInUse,
-        })),
-        ...(priceModalColumn ? [priceModalColumn] : []),
-        {
-          title: <>{t("commissioning.description")}</>,
-          dataIndex: "description",
-          key: "description",
-          inputType: "text",
-          required: false,
-          width: "24em",
-        },
-        ...(activeFilter === "all"
-          ? visibleShareOptions
-          : visibleShareOptions.filter(
-              (opt) => opt.value.toLowerCase() === activeFilter,
-            )
-        ).map(
-          (opt, idx): EditableColumnConfig<TableRecord> => ({
-            // A fragment, not the span itself: EditableTable sets a checkbox
-            // column's title vertical only when it carries no className.
+        [
+          isActiveColumn,
+          numberColumn,
+          {
+            title: <>{t("commissioning.name")}</>,
+            dataIndex: "name",
+            key: "name",
+            inputType: "text",
+            required: true,
+            width: "16em",
+            align: "left",
+            fixed: true,
+            sortable: true,
+            disabled: isLockedWhileInUse,
+          },
+          {
             title: (
               <>
-                <span className="text-label-sm">
-                  {getShareOptionLabel(opt.value, t)}
-                </span>
+                {t("commissioning.default_movement_unit")}
+                <ToolTipIcon title={t("tooltip.default_movement_unit")} />
               </>
             ),
-            dataIndex: opt.value.toLowerCase(),
-            key: opt.value.toLowerCase(),
+            dataIndex: "default_movement_unit",
+            key: "default_movement_unit",
+            inputType: "select",
+            required: true,
+            width: "8em",
+            align: "center",
+            fixed: true,
+            options: unitOptions,
+            disabled: isLockedWhileInUse,
+            render: (value: unknown) => getUnitLabel(value as string),
+          },
+          {
+            title: <>{t("commissioning.is_purchased")}</>,
+            dataIndex: "is_purchased",
+            key: "is_purchased",
             inputType: "checkbox",
             required: false,
+            fixed: true,
+            hidden: !has_purchases,
+            disabled: isLockedWhileInUse,
             sortable: true,
-            ...(idx === 0
-              ? {
-                  className: "column-group-start",
-                  modalSection: t("commissioning.article_sections.use"),
-                }
-              : {}),
-          }),
-        ),
-        {
-          title: <>{t("commissioning.for_resellers")}</>,
-          dataIndex: "is_sold_to_resellers",
-          key: "is_sold_to_resellers",
-          inputType: "checkbox",
-          required: false,
-          hidden: !sells_to_resellers,
-          className: "column-group-start",
-          ...(visibleShareOptions.length === 0
-            ? { modalSection: t("commissioning.article_sections.use") }
-            : {}),
-          sortable: true,
-        },
-        ...sizeColumns(t, format, show_size_column),
-        {
-          title: (
-            <div className="checkbox-column-title">
-              {t("commissioning.packing_station")}
-              <ToolTipIcon title={t("tooltip.default_packing_station")} />
-            </div>
-          ),
-          dataIndex: "default_packing_station",
-          key: "default_packing_station",
-          inputType: "select",
-          width: "4.5em",
-          required: true,
-          className: "column-group-start",
-          modalSection: t("commissioning.packing"),
-          align: "center",
-          sortable: true,
-          hidden: number_packing_stations <= 1,
-          options: Array.from({ length: number_packing_stations }, (_, i) => ({
-            label: i + 1,
-            value: i + 1,
+          },
+
+          ...organicStatusColumn.map((column) => ({
+            ...column,
+            disabled: isLockedWhileInUse,
           })),
-        },
-        ...(packingBulk
-          ? ([
-              {
-                title: (
-                  <span className="text-sm">
-                    {t("commissioning.percentage_added_to_bulk_packing_list")}
-                    <ToolTipIcon
-                      title={t("tooltip.percentage_bulk_packing_list")}
-                    />
+          ...(priceModalColumn ? [priceModalColumn] : []),
+          {
+            title: <>{t("commissioning.description")}</>,
+            dataIndex: "description",
+            key: "description",
+            inputType: "text",
+            required: false,
+            width: "24em",
+          },
+          ...(activeFilter === "all"
+            ? visibleShareOptions
+            : visibleShareOptions.filter(
+                (opt) => opt.value.toLowerCase() === activeFilter,
+              )
+          ).map(
+            (opt, idx): EditableColumnConfig<TableRecord> => ({
+              // A fragment, not the span itself: EditableTable sets a checkbox
+              // column's title vertical only when it carries no className.
+              title: (
+                <>
+                  <span className="text-label-sm">
+                    {getShareOptionLabel(opt.value, t)}
                   </span>
-                ),
-                dataIndex: "percentage_added_to_bulk_packing_list",
-                key: "percentage_added_to_bulk_packing_list",
-                inputType: "positive_integer",
-                required: false,
-                align: "center",
-                width: "8em",
-                className: "column-group-start",
-                render: (value: unknown) =>
-                  value ? `${format(Number(value), 0)} %` : null,
-              },
-            ] satisfies EditableColumnConfig<TableRecord>[])
-          : []),
-        {
-          title: (
-            <span className="text-sm">
-              {t(
-                "commissioning.percentage_added_to_commissioning_list_packing",
-              )}
-              <ToolTipIcon
-                title={t(
-                  "tooltip.percentage_added_to_commissioning_list_packing",
+                </>
+              ),
+              dataIndex: opt.value.toLowerCase(),
+              key: opt.value.toLowerCase(),
+              inputType: "checkbox",
+              required: false,
+              sortable: true,
+              ...(idx === 0
+                ? {
+                    className: "column-group-start",
+                    modalSection: t("commissioning.article_sections.use"),
+                  }
+                : {}),
+            }),
+          ),
+          {
+            title: <>{t("commissioning.for_resellers")}</>,
+            dataIndex: "is_sold_to_resellers",
+            key: "is_sold_to_resellers",
+            inputType: "checkbox",
+            required: false,
+            hidden: !sells_to_resellers,
+            className: "column-group-start",
+            ...(visibleShareOptions.length === 0
+              ? { modalSection: t("commissioning.article_sections.use") }
+              : {}),
+            sortable: true,
+          },
+          ...sizeColumns(t, format, show_size_column),
+          {
+            title: (
+              <div className="checkbox-column-title">
+                {t("commissioning.packing_station")}
+                <ToolTipIcon title={t("tooltip.default_packing_station")} />
+              </div>
+            ),
+            dataIndex: "default_packing_station",
+            key: "default_packing_station",
+            inputType: "select",
+            width: "4.5em",
+            required: true,
+            className: "column-group-start",
+            modalSection: t("commissioning.packing"),
+            align: "center",
+            sortable: true,
+            hidden: number_packing_stations <= 1,
+            options: Array.from(
+              { length: number_packing_stations },
+              (_, i) => ({
+                label: i + 1,
+                value: i + 1,
+              }),
+            ),
+          },
+          ...(packingBulk
+            ? ([
+                {
+                  title: (
+                    <span className="text-sm">
+                      {t("commissioning.percentage_added_to_bulk_packing_list")}
+                      <ToolTipIcon
+                        title={t("tooltip.percentage_bulk_packing_list")}
+                      />
+                    </span>
+                  ),
+                  dataIndex: "percentage_added_to_bulk_packing_list",
+                  key: "percentage_added_to_bulk_packing_list",
+                  inputType: "positive_integer",
+                  required: false,
+                  align: "center",
+                  width: "8em",
+                  className: "column-group-start",
+                  render: (value: unknown) =>
+                    value ? `${format(Number(value), 0)} %` : null,
+                },
+              ] satisfies EditableColumnConfig<TableRecord>[])
+            : []),
+          {
+            title: (
+              <span className="text-sm">
+                {t(
+                  "commissioning.percentage_added_to_commissioning_list_packing",
                 )}
-              />
-            </span>
-          ),
-          dataIndex: "percentage_added_to_commissioning_list_packing",
-          key: "percentage_added_to_commissioning_list_packing",
-          inputType: "positive_integer",
-          required: false,
-          align: "center",
-          width: "8em",
-          className: "column-group-start",
-          render: (value: unknown) =>
-            value ? `${format(Number(value), 0)} %` : null,
-        },
-        ...packingStepColumns(t, format, distributes_forecast_by_weight),
-        ...puAmountColumns(t, {
-          use: "harvest",
-          render: renderHarvestNumber,
-          shared: { disabled: isHarvestDisabled },
-          first: {
+                <ToolTipIcon
+                  title={t(
+                    "tooltip.percentage_added_to_commissioning_list_packing",
+                  )}
+                />
+              </span>
+            ),
+            dataIndex: "percentage_added_to_commissioning_list_packing",
+            key: "percentage_added_to_commissioning_list_packing",
+            inputType: "positive_integer",
+            required: false,
+            align: "center",
+            width: "8em",
             className: "column-group-start",
-            modalSection: t("commissioning.harvest"),
+            render: (value: unknown) =>
+              value ? `${format(Number(value), 0)} %` : null,
           },
-          tooltip: "tooltip.amount_per_pu_harvest",
-        }),
-        {
-          title: (
-            <span className="text-sm">
-              {t("commissioning.default_crate_harvest")}
-            </span>
-          ),
-          dataIndex: "default_crate_harvest_name",
-          key: "default_crate_harvest_name",
-          inputType: "select",
-          required: false,
-          align: "center",
-          width: "9em",
-          options: crates,
-          foreignKey: {
-            valueField: "default_crate_harvest",
-            displayField: "default_crate_harvest_name",
+          ...packingStepColumns(t, format, distributes_forecast_by_weight),
+          ...puAmountColumns(t, {
+            use: "harvest",
+            render: renderHarvestNumber,
+            shared: { disabled: isHarvestDisabled },
+            first: {
+              className: "column-group-start",
+              modalSection: t("commissioning.harvest"),
+            },
+            tooltip: "tooltip.amount_per_pu_harvest",
+          }),
+          {
+            title: (
+              <span className="text-sm">
+                {t("commissioning.default_crate_harvest")}
+              </span>
+            ),
+            dataIndex: "default_crate_harvest_name",
+            key: "default_crate_harvest_name",
+            inputType: "select",
+            required: false,
+            align: "center",
+            width: "9em",
+            options: crates,
+            foreignKey: {
+              valueField: "default_crate_harvest",
+              displayField: "default_crate_harvest_name",
+            },
+            sortable: true,
+            disabled: isHarvestDisabled,
+            render: (value: unknown, record: TableRecord) =>
+              isHarvestDisabled(record) ? null : String(value ?? ""),
           },
-          sortable: true,
-          disabled: isHarvestDisabled,
-          render: (value: unknown, record: TableRecord) =>
-            isHarvestDisabled(record) ? null : String(value ?? ""),
-        },
-        {
-          title: (
-            <>
-              {t("commissioning.default_commissioning_unit")}
-              <ToolTipIcon title={t("tooltip.default_commissioning_unit")} />
-            </>
-          ),
-          dataIndex: "default_commissioning_unit",
-          key: "default_commissioning_unit",
-          inputType: "select",
-          required: false,
-          width: "8em",
-          align: "center",
-          fixed: true,
-          options: unitOptions,
-          className: "column-group-start",
-          modalSection: t("commissioning.resellers"),
-          hidden: !sells_to_resellers,
-          render: (value: unknown) => getUnitLabel(value as string),
-        },
-        ...puAmountColumns(t, {
-          use: "reseller",
-          render: (decimals) => renderNumber(format, decimals),
-          shared: { hidden: !sells_to_resellers },
-        }),
-        {
-          title: (
-            <span className="text-sm">
-              {t("commissioning.default_crate_reseller")}
-            </span>
-          ),
-          dataIndex: "default_crate_reseller_name",
-          key: "default_crate_reseller_name",
-          inputType: "select",
-          required: false,
-          align: "center",
-          width: "9em",
-          options: crates,
-          foreignKey: {
-            valueField: "default_crate_reseller",
-            displayField: "default_crate_reseller_name",
-          },
-          sortable: true,
-          hidden: !sells_to_resellers,
-        },
-        ...puAmountColumns(t, {
-          use: "purchase",
-          render: renderPurchaseNumber,
-          shared: { hidden: !has_purchases, disabled: isPurchaseDisabled },
-          first: {
+          {
+            title: (
+              <span className="text-sm">
+                {t("commissioning.default_commissioning_unit")}
+                <ToolTipIcon title={t("tooltip.default_commissioning_unit")} />
+              </span>
+            ),
+            dataIndex: "default_commissioning_unit",
+            key: "default_commissioning_unit",
+            inputType: "select",
+            required: false,
+            width: "8em",
+            align: "center",
+            options: unitOptions,
             className: "column-group-start",
-            modalSection: t("commissioning.purchase"),
+            modalSection: t("commissioning.resellers"),
+            hidden: !sells_to_resellers,
+            render: (value: unknown) => getUnitLabel(value as string),
           },
-        }),
-        {
-          title: (
-            <>
-              {t("commissioning.seller")}
-              <ToolTipIcon title={t("tooltip.article_seller")} />
-            </>
-          ),
-          dataIndex: "seller_1_name",
-          key: "seller_1_name",
-          inputType: "select",
-          required: false,
-          width: "14em",
-          options: sellers,
-          foreignKey: {
-            valueField: "seller_1",
-            displayField: "seller_1_name",
+          ...puAmountColumns(t, {
+            use: "reseller",
+            render: (decimals) => renderNumber(format, decimals),
+            shared: { hidden: !sells_to_resellers },
+          }),
+          {
+            title: (
+              <span className="text-sm">
+                {t("commissioning.default_crate_reseller")}
+              </span>
+            ),
+            dataIndex: "default_crate_reseller_name",
+            key: "default_crate_reseller_name",
+            inputType: "select",
+            required: false,
+            align: "center",
+            width: "9em",
+            options: crates,
+            foreignKey: {
+              valueField: "default_crate_reseller",
+              displayField: "default_crate_reseller_name",
+            },
+            sortable: true,
+            hidden: !sells_to_resellers,
           },
-          sortable: true,
-          hidden: !has_purchases,
-          disabled: isPurchaseDisabled,
-          render: (value: unknown, record: TableRecord) =>
-            isPurchaseDisabled(record) ? null : String(value ?? ""),
-        },
-      ] satisfies EditableColumnConfig<TableRecord>[]
+          ...puAmountColumns(t, {
+            use: "purchase",
+            render: renderPurchaseNumber,
+            shared: { hidden: !has_purchases, disabled: isPurchaseDisabled },
+            first: {
+              className: "column-group-start",
+              modalSection: t("commissioning.purchase"),
+            },
+          }),
+          {
+            title: (
+              <>
+                {t("commissioning.seller")}
+                <ToolTipIcon title={t("tooltip.article_seller")} />
+              </>
+            ),
+            dataIndex: "seller_1_name",
+            key: "seller_1_name",
+            inputType: "select",
+            required: false,
+            width: "14em",
+            options: sellers,
+            foreignKey: {
+              valueField: "seller_1",
+              displayField: "seller_1_name",
+            },
+            sortable: true,
+            hidden: !has_purchases,
+            disabled: isPurchaseDisabled,
+            render: (value: unknown, record: TableRecord) =>
+              isPurchaseDisabled(record) ? null : String(value ?? ""),
+          },
+        ] satisfies EditableColumnConfig<TableRecord>[]
       ).map(hideUnusedInModal),
     [
       activeFilter,

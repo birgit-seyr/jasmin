@@ -100,9 +100,9 @@ const PLACEHOLDER = "placeholder.storage_selector";
 
 const storageSelect = () => screen.getByRole("combobox", { name: PLACEHOLDER });
 const selectRoot = () => storageSelect().closest(".ant-select") as HTMLElement;
-const shownStorage = () => selectRoot().querySelector(".ant-select-selection-item")?.textContent ?? "";
+const shownStorage = () => selectRoot().querySelector(".ant-select-content-has-value")?.textContent ?? "";
 const placeholderShown = () =>
-  selectRoot().querySelector(".ant-select-selection-placeholder")?.textContent ?? "";
+  selectRoot().querySelector(".ant-select-placeholder")?.textContent ?? "";
 
 function openDropdown(): HTMLElement {
   const open = document.querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");

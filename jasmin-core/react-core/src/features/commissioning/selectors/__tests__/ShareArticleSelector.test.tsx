@@ -95,7 +95,7 @@ const ALL = "commissioning.all_share_articles";
 
 const articleSelect = () => screen.getByRole("combobox", { name: PLACEHOLDER });
 const selectRoot = () => articleSelect().closest(".ant-select") as HTMLElement;
-const shownArticle = () => selectRoot().querySelector(".ant-select-selection-item")?.textContent ?? "";
+const shownArticle = () => selectRoot().querySelector(".ant-select-content-has-value")?.textContent ?? "";
 
 async function chooseArticle(label: string) {
   await userEvent.click(articleSelect());

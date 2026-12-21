@@ -125,7 +125,7 @@ function renderPage(props: PageProps) {
 
 const tourSelect = () => screen.getByRole("combobox");
 const selectRoot = () => tourSelect().closest(".ant-select") as HTMLElement;
-const shownTour = () => selectRoot().querySelector(".ant-select-selection-item")?.textContent ?? "";
+const shownTour = () => selectRoot().querySelector(".ant-select-content-has-value")?.textContent ?? "";
 
 function openDropdown(): HTMLElement {
   const open = document.querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");

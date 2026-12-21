@@ -38,6 +38,7 @@
 @import './components/delivery-tours.css';
 @import './components/dnd-grid.css';
 @import './components/diff-cell.css';
+@import './components/clickable-tag.css';
 @import './components/email-templates.css';
 @import './components/empty-hint.css';
 @import './components/error-boundary.css';

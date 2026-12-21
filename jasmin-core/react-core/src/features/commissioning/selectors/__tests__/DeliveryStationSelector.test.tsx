@@ -116,9 +116,9 @@ const PLACEHOLDER = "placeholder.delivery_station_selector";
 
 const stationSelect = () => screen.getByRole("combobox", { name: PLACEHOLDER });
 const selectRoot = () => stationSelect().closest(".ant-select") as HTMLElement;
-const shownStation = () => selectRoot().querySelector(".ant-select-selection-item")?.textContent ?? "";
+const shownStation = () => selectRoot().querySelector(".ant-select-content-has-value")?.textContent ?? "";
 const placeholderShown = () =>
-  selectRoot().querySelector(".ant-select-selection-placeholder")?.textContent ?? "";
+  selectRoot().querySelector(".ant-select-placeholder")?.textContent ?? "";
 
 function openDropdown(): HTMLElement {
   const open = document.querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");

@@ -128,13 +128,13 @@ export default function ExistingSubscriptionImportModal({
       <Paragraph type="secondary">{t("onboarding.intro")}</Paragraph>
 
       <Steps
-        direction="vertical"
+        orientation="vertical"
         current={-1}
         items={[
           {
             title: t("onboarding.stage1.title"),
-            description: (
-              <Space direction="vertical" size="small">
+            content: (
+              <Space orientation="vertical" size="small">
                 <Text>{t("onboarding.stage1.body")}</Text>
                 <Space size="small" wrap>
                   <Link to="/configuration/share-type-variations">
@@ -152,8 +152,8 @@ export default function ExistingSubscriptionImportModal({
           },
           {
             title: t("onboarding.stage2.title"),
-            description: (
-              <Space direction="vertical" size="small">
+            content: (
+              <Space orientation="vertical" size="small">
                 <Text>{t("onboarding.stage2.body")}</Text>
                 <Link to="/members">{t("onboarding.stage2.link")}</Link>
               </Space>
@@ -161,13 +161,13 @@ export default function ExistingSubscriptionImportModal({
           },
           {
             title: t("onboarding.stage3.title"),
-            description: (
-              <Space direction="vertical" size="small" className="w-full">
+            content: (
+              <Space orientation="vertical" size="small" className="w-full">
                 <Text>{t("onboarding.stage3.body")}</Text>
                 <Alert
                   type="info"
                   showIcon
-                  message={t("onboarding.stage3.drafts_notice")}
+                  title={t("onboarding.stage3.drafts_notice")}
                 />
                 <Card size="small" title={t("onboarding.columns_title")}>
                   <CsvColumnsTable columns={subscriptionColumns} />

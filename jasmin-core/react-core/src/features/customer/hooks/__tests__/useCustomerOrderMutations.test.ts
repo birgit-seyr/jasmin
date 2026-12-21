@@ -500,4 +500,33 @@ describe("handleSaveAll — success + failure", () => {
     expect(result.current.saving).toBe(false);
     expect(result.current.orderAmounts).toEqual({});
   });
+
+  it("leaves the amounts of a failed save out of the day switched to meanwhile", async () => {
+    createMock.mockRejectedValueOnce(new Error("boom"));
+    let refetched: () => void = () => {};
+    const tuesday = makeParams({
+      invalidateOrders: vi.fn(
+        () => new Promise<void>((resolve) => (refetched = resolve)),
+      ),
+    });
+    const { result, rerender } = renderHook(
+      (params) => useCustomerOrderMutations(params),
+      { initialProps: tuesday },
+    );
+
+    act(() => result.current.handleAmountChange(OFFER_ID, 2));
+    let saved: Promise<void> = Promise.resolve();
+    await act(async () => {
+      saved = result.current.handleSaveAll([offer]);
+      await Promise.resolve();
+    });
+    rerender({ ...tuesday, selectedDay: 4 });
+
+    await act(async () => {
+      refetched();
+      await saved;
+    });
+    expect(result.current.orderAmounts).toEqual({});
+    expect(result.current.saving).toBe(false);
+  });
 });

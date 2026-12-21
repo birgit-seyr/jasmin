@@ -26,14 +26,14 @@ import { buildDeliveryNotePdfData } from "./resellerPdfData";
 interface DeliveryNotePDFGeneratorProps {
   deliveryNoteId: string | null;
   buttonText?: string;
-  buttonSize?: "small" | "middle" | "large";
+  buttonSize?: "small" | "medium" | "large";
   viewMode?: boolean;
 }
 
 export default function DeliveryNotePDFGenerator({
   deliveryNoteId,
   buttonText,
-  buttonSize = "middle",
+  buttonSize = "medium",
   viewMode = false,
 }: DeliveryNotePDFGeneratorProps) {
   const { t } = useTranslation();

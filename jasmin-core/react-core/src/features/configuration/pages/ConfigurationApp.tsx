@@ -553,7 +553,7 @@ export default function ConfigurationApp() {
 
       <AutoSaveIndicator saving={saving} hasChanges={hasChanges} />
 
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         {settingsConfig.map((category) => (
           <Fragment key={category.category}>
             <Card

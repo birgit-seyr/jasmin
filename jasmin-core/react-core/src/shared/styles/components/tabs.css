@@ -51,7 +51,7 @@
   border-bottom: none !important;
 }
 
-.custom-tabs .ant-tabs-content-holder {
+.custom-tabs .ant-tabs-body-holder {
   border: none !important;
   border-top: none !important;
 }
@@ -112,7 +112,7 @@
 }
 
 /* Content panel: a bordered box the active card fuses into. */
-.orders-view-switcher .ant-tabs-content-holder {
+.orders-view-switcher .ant-tabs-body-holder {
   border: 1px solid var(--color-primary);
   border-radius: 0 8px 8px 8px;
   padding: 1.25em;

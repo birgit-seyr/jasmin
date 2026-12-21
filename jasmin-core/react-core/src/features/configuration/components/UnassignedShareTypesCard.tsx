@@ -75,7 +75,7 @@ export default function UnassignedShareTypesCard({
       type="warning"
       showIcon
       className="mb-16"
-      message={t("configuration.unassigned_share_types.title")}
+      title={t("configuration.unassigned_share_types.title")}
       description={
         <>
           <div className="mb-12">

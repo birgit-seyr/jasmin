@@ -93,7 +93,7 @@ export default function ConfigurationEmailTemplates({
       title: t("email_templates.col_label"),
       dataIndex: "label",
       render: (_: unknown, row: EmailTemplateListItem) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Text strong>{translatedLabel(row)}</Text>
           <Text type="secondary" className="text-12">
             {translatedDescription(row)}
@@ -147,7 +147,7 @@ export default function ConfigurationEmailTemplates({
         subtitle={t("email_templates.page_intro")}
       />
 
-      <Space direction="vertical" size="large" className="w-full">
+      <Space orientation="vertical" size="large" className="w-full">
         {grouped.map(({ category, rows }) => (
           <Card
             key={category}

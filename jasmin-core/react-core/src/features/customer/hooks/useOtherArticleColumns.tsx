@@ -1,4 +1,4 @@
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "@hooks/configuration/useCurrency";
@@ -23,7 +23,7 @@ export function useOtherArticleColumns() {
   const { getUnitLabel } = useUnitOptions();
   const { getVegetableSizeLabel } = useVegetableSizeOptions();
 
-  return useMemo<ColumnsType<OtherArticleRow>>(() => {
+  return useMemo<TableColumnsType<OtherArticleRow>>(() => {
     return [
       {
         title: t("customer.article"),

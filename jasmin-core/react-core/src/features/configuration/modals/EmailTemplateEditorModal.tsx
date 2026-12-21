@@ -36,7 +36,8 @@ import {
   plainTextToChips,
 } from "@shared/richText/templateVariables";
 import { notify } from "@shared/utils";
-import { LoadingState, ToolTipIcon } from "@shared/ui";
+import { getErrorMessage } from "@shared/utils/apiError";
+import { ClickableTag, LoadingState, ToolTipIcon } from "@shared/ui";
 
 const { Text, Paragraph } = Typography;
 
@@ -133,7 +134,8 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
           queryKey: getNotificationsEmailTemplatesListQueryKey(),
         });
       },
-      onError: () => notify.error(t("email_templates.save_error")),
+      onError: (err) =>
+        notify.error(getErrorMessage(err, t("email_templates.save_error"))),
     },
   });
 
@@ -152,7 +154,8 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
         });
         notify.success(t("email_templates.reset_done"));
       },
-      onError: () => notify.error(t("email_templates.reset_error")),
+      onError: (err) =>
+        notify.error(getErrorMessage(err, t("email_templates.reset_error"))),
     },
   });
 
@@ -160,7 +163,8 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
     mutation: {
       meta: { silent: true },
       onSuccess: (data) => notify.success(data.detail),
-      onError: () => notify.error(t("email_templates.test_error")),
+      onError: (err) =>
+        notify.error(getErrorMessage(err, t("email_templates.test_error"))),
     },
   });
 
@@ -229,7 +233,7 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
       ) : (
         <Row gutter={16}>
           <Col span={16}>
-            <Space direction="vertical" size="middle" className="w-full">
+            <Space orientation="vertical" size="medium" className="w-full">
               <Paragraph type="secondary" className="mb-0">
                 {localizedDescription}
               </Paragraph>
@@ -273,7 +277,7 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
                     ),
                     children: (
                       <Space
-                        direction="vertical"
+                        orientation="vertical"
                         size="small"
                         className="w-full"
                       >
@@ -344,13 +348,12 @@ export default function EmailTemplateEditorModal({ slug, onClose }: Props) {
               <Space wrap size={[6, 6]}>
                 {detail.variables.map((v) => (
                   <span key={v.name}>
-                    <Tag
+                    <ClickableTag
                       color="geekblue"
-                      className="email-tpl-var-tag"
                       onClick={() => insertVariable(v.name, v.label)}
                     >
                       {v.label}
-                    </Tag>
+                    </ClickableTag>
                     <ToolTipIcon
                       title={`${v.description ? `${v.description} ` : ""}{{ ${v.name} }}`}
                     />

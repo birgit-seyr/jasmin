@@ -9,14 +9,13 @@
  * ``/waiting-list-offer/:token`` route through a ``MemoryRouter`` instead of a
  * stubbed ``useParams``, so the token genuinely travels URL → hook → request.
  *
- * The branch earning the most coverage is accept's error handling:
- * ``waiting_list_offer.expired`` maps to the dedicated expired screen while
- * every other failure maps to the generic error screen. Decline has no such
- * special case — an asymmetry pinned explicitly below, so a later "tidy-up"
- * that unifies the two handlers has to change a failing test to do it.
+ * The branch earning the most coverage is the error handling of an answer:
+ * ``waiting_list_offer.expired`` maps to the expired screen,
+ * ``waiting_list_offer.invalid`` (already answered or withdrawn) to the
+ * invalid-link screen, and every other failure to the generic error screen.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -152,6 +151,16 @@ const acceptButton = () =>
   screen.queryByRole("button", { name: "abos.offer_page.accept" });
 const declineButton = () =>
   screen.queryByRole("button", { name: "abos.offer_page.decline" });
+
+/** Declining asks first; the confirm's button repeats the decline label. */
+async function declineAndConfirm() {
+  await userEvent.click(declineButton()!);
+  const question = await screen.findByText("abos.offer_page.decline_confirm");
+  const popover = question.closest<HTMLElement>(".ant-popover")!;
+  await userEvent.click(
+    within(popover).getByRole("button", { name: "abos.offer_page.decline" }),
+  );
+}
 
 /** Value cell of a bordered <Descriptions> row, found via its label. */
 function descriptionValue(label: string): string {
@@ -350,11 +359,26 @@ describe("accepting", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows the generic error result for any other error code", async () => {
+  it("shows the invalid-link result when the offer was answered meanwhile", async () => {
     loadedOffer();
     acceptMock.mockRejectedValue(
-      axiosErrorWithCode("waiting_list_offer.already_answered"),
+      axiosErrorWithCode("waiting_list_offer.invalid"),
     );
+
+    renderPage();
+    await userEvent.click(acceptButton()!);
+
+    expect(
+      await screen.findByText("abos.offer_page.invalid_title"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("abos.offer_page.error_title"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the generic error result for any other error code", async () => {
+    loadedOffer();
+    acceptMock.mockRejectedValue(axiosErrorWithCode("some.other_code"));
 
     renderPage();
     await userEvent.click(acceptButton()!);
@@ -392,7 +416,7 @@ describe("declining", () => {
     loadedOffer();
 
     renderPage("tok-from-the-url-42");
-    await userEvent.click(declineButton()!);
+    await declineAndConfirm();
 
     expect(declineMock).toHaveBeenCalledWith("tok-from-the-url-42");
     expect(
@@ -402,22 +426,47 @@ describe("declining", () => {
     expect(declineButton()).not.toBeInTheDocument();
   });
 
-  it("falls to the generic error result even when the code is expired", async () => {
-    // Asymmetry with accept, and intentional: decline has no expired
-    // special-case, so the expired screen must NOT appear here.
+  it("asks before declining, and a cancel declines nothing", async () => {
+    loadedOffer();
+
+    renderPage();
+    await userEvent.click(declineButton()!);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "common.cancel" }),
+    );
+
+    expect(declineMock).not.toHaveBeenCalled();
+    expect(screen.getByText("abos.offer_page.intro")).toBeInTheDocument();
+  });
+
+  it("shows the expired result when the offer expired meanwhile", async () => {
     loadedOffer();
     declineMock.mockRejectedValue(
       axiosErrorWithCode("waiting_list_offer.expired"),
     );
 
     renderPage();
-    await userEvent.click(declineButton()!);
+    await declineAndConfirm();
 
     expect(
-      await screen.findByText("abos.offer_page.error_title"),
+      await screen.findByText("abos.offer_page.expired_title"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the invalid-link result for a second answer", async () => {
+    loadedOffer();
+    declineMock.mockRejectedValue(
+      axiosErrorWithCode("waiting_list_offer.invalid"),
+    );
+
+    renderPage();
+    await declineAndConfirm();
+
+    expect(
+      await screen.findByText("abos.offer_page.invalid_title"),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText("abos.offer_page.expired_title"),
+      screen.queryByText("abos.offer_page.error_title"),
     ).not.toBeInTheDocument();
   });
 });

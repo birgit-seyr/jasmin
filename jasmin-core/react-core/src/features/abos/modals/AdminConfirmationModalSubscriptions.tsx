@@ -177,7 +177,7 @@ export const AdminConfirmationModalSubscriptions: FC<
             type="info"
             showIcon
             className="onboarding-subscription-confirm-hint"
-            message={t("onboarding.mode.subscription_confirm_hint")}
+            title={t("onboarding.mode.subscription_confirm_hint")}
           />
         )}
         <Descriptions

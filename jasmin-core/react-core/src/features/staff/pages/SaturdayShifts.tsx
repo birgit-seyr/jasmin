@@ -1,6 +1,6 @@
 import { useMutationState, useQueryClient } from "@tanstack/react-query";
 import { Checkbox } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -202,7 +202,7 @@ export default function SaturdayShifts() {
     };
   }, [currentWeek, currentYear, saturdays, t]);
 
-  const columns = useMemo<ColumnsType<SaturdayShiftEmployee>>(() => {
+  const columns = useMemo<TableColumnsType<SaturdayShiftEmployee>>(() => {
     const crossFor = (employee: SaturdayShiftEmployee, week: number) => {
       const onDuty = employee.weeks.includes(week);
       const absent = employee.absent_weeks.includes(week);

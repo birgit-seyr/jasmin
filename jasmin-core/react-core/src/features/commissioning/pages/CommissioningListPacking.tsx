@@ -175,7 +175,7 @@ function ShareOptionPackingTable({
         <Alert
           type="error"
           showIcon
-          message={t("commissioning.share_option_load_failed", {
+          title={t("commissioning.share_option_load_failed", {
             option: label,
           })}
           description={t("table.load_failed_hint")}

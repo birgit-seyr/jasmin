@@ -1,9 +1,6 @@
-import type { TableProps } from "antd";
-import type {
-  ColumnType,
-  CompareFn,
-  SorterResult,
-} from "antd/es/table/interface";
+import type { TableColumnType, TableProps } from "antd";
+// antd's public index doesn't export these two.
+import type { CompareFn, SorterResult } from "antd/es/table/interface";
 import type { Key } from "react";
 import { useCallback, useMemo, useState } from "react";
 
@@ -15,7 +12,7 @@ interface SortState {
 type Columns<T> = NonNullable<TableProps<T>["columns"]>;
 
 function compareOf<T>(column: Columns<T>[number]): CompareFn<T> | undefined {
-  const { sorter } = column as ColumnType<T>;
+  const { sorter } = column as TableColumnType<T>;
   if (typeof sorter === "function") return sorter;
   if (sorter && typeof sorter === "object") return sorter.compare;
   return undefined;

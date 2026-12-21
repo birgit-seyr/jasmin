@@ -1,105 +1,81 @@
-import { Button } from "antd";
+import { Button, type ButtonProps } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commissioningInvoicesRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import { DownloadIcon } from "@shared/icons";
 import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
 import { notify } from "@shared/utils";
-import { getErrorMessage, readBlobErrorBody } from "@shared/utils/apiError";
-import { downloadZugferd, invoicePdfFilename, openStoredPdf } from "./pdfDownload";
+import { getErrorMessage } from "@shared/utils/apiError";
+import { downloadInvoiceDocument, invoicePdfFilename } from "./pdfDownload";
 
 /**
- * Lightweight invoice download buttons.
+ * Lightweight download button for a finalized invoice or storno: its e-PDF,
+ * the stored PDF with the invoice's XML embedded (see
+ * ``downloadInvoiceDocument`` for when the stored PDF opens instead).
  *
  * Unlike `InvoicePDFGenerator` (which fetches the invoice + builds a QR
  * code + converts the logo on mount so it can show a `<PDFViewer>` in
- * `viewMode`), this component does NO work until the user actually clicks
- * a button. Use it inside table rows / lists where each row would
- * otherwise trigger its own per-invoice request.
- *
- * Renders two buttons:
- *   - "PDF"     → opens the already-stored file URL in a new tab
- *   - "e-PDF"   → downloads the ZUGFeRD e-invoice PDF the server keeps
+ * `viewMode`), this component does NO work until the user clicks. Use it
+ * inside table rows / lists where each row would otherwise trigger its own
+ * per-invoice request.
  */
-interface InvoicePDFButtonsProps {
+interface InvoicePDFButtonProps {
   invoiceId: string | null;
+  /** Pass "" for an icon-only button, named by ``ariaLabel``. */
   buttonText?: string;
-  buttonSize?: "small" | "middle" | "large";
+  buttonSize?: "small" | "medium" | "large";
+  buttonType?: ButtonProps["type"];
+  className?: string;
+  ariaLabel?: string;
 }
 
-export default function InvoicePDFButtons({
+export default function InvoicePDFButton({
   invoiceId,
   buttonText,
-  buttonSize = "middle",
-}: InvoicePDFButtonsProps) {
+  buttonSize = "medium",
+  buttonType = "primary",
+  className,
+  ariaLabel,
+}: InvoicePDFButtonProps) {
   const { t } = useTranslation();
   const tenantT = useTenantLanguageT();
-  const [busy, setBusy] = useState<"none" | "pdf" | "zugferd">("none");
+  const [busy, setBusy] = useState(false);
 
-  const handlePDFDownload = async () => {
+  const handleDownload = async () => {
     if (!invoiceId) return;
-    setBusy("pdf");
+    setBusy(true);
     try {
       const invoice = await commissioningInvoicesRetrieve(invoiceId);
       if (!invoice.file) {
         notify.error(t("commissioning.pdf_not_available"));
         return;
       }
-      openStoredPdf(invoice.file);
-    } catch {
-      notify.error(t("common.error_loading_data"));
-    } finally {
-      setBusy("none");
-    }
-  };
-
-  const handleZUGFeRDDownload = async () => {
-    if (!invoiceId) return;
-    setBusy("zugferd");
-    try {
-      const invoice = await commissioningInvoicesRetrieve(invoiceId);
-      if (!invoice.file || !invoice.xml_file) {
-        notify.error(t("commissioning.zugferd_not_available"));
-        return;
-      }
-
-      await downloadZugferd(
+      const fellBack = await downloadInvoiceDocument(
         invoiceId,
+        invoice.file,
+        !!invoice.xml_file,
         invoicePdfFilename(tenantT, invoice.prefix, invoice.number, invoice.document_type),
       );
+      if (fellBack) notify.warning(t("commissioning.e_pdf_fallback"));
     } catch (error) {
-      notify.error(
-        getErrorMessage(await readBlobErrorBody(error), t("common.error_loading_data")),
-      );
+      notify.error(getErrorMessage(error, t("common.error_loading_data")));
     } finally {
-      setBusy("none");
+      setBusy(false);
     }
   };
 
-  const disabled = !invoiceId || busy !== "none";
-
   return (
-    <div style={{ display: "flex", gap: 8 }}>
-      <Button
-        type="primary"
-        size={buttonSize}
-        onClick={handlePDFDownload}
-        loading={busy === "pdf"}
-        disabled={disabled}
-        icon={<DownloadIcon />}
-      >
-        {buttonText || t("commissioning.download_pdf")}
-      </Button>
-      <Button
-        type="primary"
-        size={buttonSize}
-        onClick={handleZUGFeRDDownload}
-        loading={busy === "zugferd"}
-        disabled={disabled}
-        icon={<DownloadIcon />}
-      >
-        {t("commissioning.download_zugferd")}
-      </Button>
-    </div>
+    <Button
+      type={buttonType}
+      size={buttonSize}
+      className={className}
+      aria-label={buttonText === "" ? ariaLabel : undefined}
+      onClick={handleDownload}
+      loading={busy}
+      disabled={!invoiceId || busy}
+      icon={<DownloadIcon />}
+    >
+      {buttonText ?? t("commissioning.download_zugferd")}
+    </Button>
   );
 }

@@ -7,7 +7,6 @@ import ToolTipIcon from "@shared/ui/ToolTipIcon";
 import { RemittanceTemplateInput } from "./RemittanceTemplateInput";
 
 const { Text } = Typography;
-const { Option } = Select;
 const { TextArea } = Input;
 
 type SettingType =
@@ -235,13 +234,10 @@ export const SettingsRenderer = {
               onChange={onChange}
               className="w-full mt-4"
               disabled={setting.disabled}
-            >
-              {setting.options?.map((option) => (
-                <Option
-                  key={option.value}
-                  value={option.value}
-                  disabled={option.disabled}
-                >
+              options={setting.options?.map((option) => ({
+                value: option.value,
+                disabled: option.disabled,
+                label: (
                   <DisabledReasonTooltip
                     reason={option.disabled ? option.disabledReason : null}
                   >
@@ -249,9 +245,9 @@ export const SettingsRenderer = {
                       <span aria-describedby={reasonId}>{option.label}</span>
                     )}
                   </DisabledReasonTooltip>
-                </Option>
-              ))}
-            </Select>
+                ),
+              }))}
+            />
           </div>
         );
 

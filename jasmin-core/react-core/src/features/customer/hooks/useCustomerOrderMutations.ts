@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   commissioningOrderContentsCreate,
@@ -89,6 +89,11 @@ export function useCustomerOrderMutations({
     setOrderAmounts({});
     setStockErrors({});
   }
+  // The order shown now, read by a save that finishes after a switch.
+  const shownOrderKey = useRef(orderKey);
+  useEffect(() => {
+    shownOrderKey.current = orderKey;
+  }, [orderKey]);
 
   const calculatePricePerUnit = useCallback(
     (amount: number, record: TierPrices) =>
@@ -191,6 +196,7 @@ export function useCustomerOrderMutations({
       }
 
       setSaving(true);
+      const savedOrderKey = orderKey;
       const results = await Promise.allSettled(dirty.map(persistRow));
 
       // ``allSettled`` keeps order, so results[i] pairs with dirty[i]. An
@@ -225,16 +231,20 @@ export function useCustomerOrderMutations({
 
       // The typed amounts give way only once the refetched order shows what
       // was saved, so the inputs never fall back to the old amounts meanwhile.
+      // After a switch to another day or week they'd land in the wrong order:
+      // the switch already cleared them.
       try {
         await invalidateOrders();
       } finally {
-        setStockErrors(nextStockErrors);
-        setOrderAmounts(nextAmounts);
-        setSaving(false);
+        if (shownOrderKey.current === savedOrderKey) {
+          setStockErrors(nextStockErrors);
+          setOrderAmounts(nextAmounts);
+          setSaving(false);
+        }
       }
       if (!hadError) notify.success(t("customer.order_success"));
     },
-    [orderAmounts, stockErrors, persistRow, t, invalidateOrders],
+    [orderAmounts, stockErrors, persistRow, t, invalidateOrders, orderKey],
   );
 
   return {

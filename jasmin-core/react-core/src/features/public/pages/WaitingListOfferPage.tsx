@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Button, Descriptions, Result, Space, Typography } from "antd";
+import {
+  Button,
+  Descriptions,
+  Popconfirm,
+  Result,
+  Space,
+  Typography,
+} from "antd";
 import {
   commissioningWaitingListOffersAcceptCreate,
   commissioningWaitingListOffersDeclineCreate,
@@ -19,7 +26,26 @@ import { LoadingState } from "@shared/ui";
 
 const { Title, Paragraph } = Typography;
 
-type Outcome = "pending" | "accepted" | "declined" | "expired" | "error";
+type Outcome =
+  | "pending"
+  | "accepted"
+  | "declined"
+  | "expired"
+  | "invalid"
+  | "error";
+
+/** The outcome of a refused answer: an offer already answered or withdrawn
+ * meanwhile is `waiting_list_offer.invalid`, as the page's own load would say. */
+function refusedOutcome(error: unknown): Outcome {
+  switch (getErrorCode(error)) {
+    case "waiting_list_offer.expired":
+      return "expired";
+    case "waiting_list_offer.invalid":
+      return "invalid";
+    default:
+      return "error";
+  }
+}
 
 /**
  * Public (no-login) magic-link page: a waiting-list member accepts or declines
@@ -46,9 +72,7 @@ export default function WaitingListOfferPage() {
       await commissioningWaitingListOffersAcceptCreate(token);
       setOutcome("accepted");
     } catch (error) {
-      setOutcome(
-        getErrorCode(error) === "waiting_list_offer.expired" ? "expired" : "error",
-      );
+      setOutcome(refusedOutcome(error));
     } finally {
       setSubmitting(false);
     }
@@ -59,8 +83,8 @@ export default function WaitingListOfferPage() {
     try {
       await commissioningWaitingListOffersDeclineCreate(token);
       setOutcome("declined");
-    } catch {
-      setOutcome("error");
+    } catch (error) {
+      setOutcome(refusedOutcome(error));
     } finally {
       setSubmitting(false);
     }
@@ -74,7 +98,7 @@ export default function WaitingListOfferPage() {
     );
   }
 
-  if (isError || !data) {
+  if (isError || !data || outcome === "invalid") {
     return (
       <PublicCard logoUrl={logoUrl}>
         <Result
@@ -194,9 +218,17 @@ export default function WaitingListOfferPage() {
         ) : null}
       </Descriptions>
       <Space className="waiting-list-offer-actions mt-24">
-        <Button danger onClick={onDecline} loading={submitting}>
-          {t("abos.offer_page.decline")}
-        </Button>
+        <Popconfirm
+          title={t("abos.offer_page.decline_confirm")}
+          okText={t("abos.offer_page.decline")}
+          okButtonProps={{ danger: true }}
+          cancelText={t("common.cancel")}
+          onConfirm={onDecline}
+        >
+          <Button danger loading={submitting}>
+            {t("abos.offer_page.decline")}
+          </Button>
+        </Popconfirm>
         <Button type="primary" onClick={onAccept} loading={submitting}>
           {t("abos.offer_page.accept")}
         </Button>

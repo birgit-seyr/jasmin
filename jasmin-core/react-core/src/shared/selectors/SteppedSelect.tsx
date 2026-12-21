@@ -1,6 +1,6 @@
 import { Button, Divider, Select, Space } from "antd";
 import type { SelectProps } from "antd";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { NextIcon, PreviousIcon } from "@shared/icons";
 
@@ -11,9 +11,8 @@ import { NextIcon, PreviousIcon } from "@shared/icons";
  *
  * Typing mirrors AntD's own loose ``Select`` surface (``value`` / ``onChange`` /
  * ``options`` picked straight from ``SelectProps``) so the existing per-selector
- * handlers pass through unchanged. Pass ``children`` (``<Option>`` elements)
- * INSTEAD of ``options`` when leaves need per-option classNames, as Day and
- * SharesDeliveryDay do.
+ * handlers pass through unchanged. An option that needs its own styling carries
+ * a ``className``, as Day's do.
  */
 export interface SteppedSelectProps
   extends Pick<
@@ -29,8 +28,6 @@ export interface SteppedSelectProps
   onNext: () => void;
   canGoPrev: boolean;
   canGoNext: boolean;
-  /** ``<Option>`` children; use INSTEAD of ``options`` for per-option styling. */
-  children?: ReactNode;
   selectStyle?: CSSProperties;
   selectAriaLabel?: string;
   /** Defaults to the shared week-selector select styling; override for
@@ -42,7 +39,7 @@ export interface SteppedSelectProps
   /** Render a leading vertical divider before the prev button (Week / Day /
    *  SharesDeliveryDay steppers do; Year / Month don't). */
   showDivider?: boolean;
-  size?: "small" | "middle" | "large";
+  size?: "small" | "medium" | "large";
   prevAriaLabel?: string;
   nextAriaLabel?: string;
 }
@@ -58,7 +55,6 @@ const SteppedSelect = ({
   onNext,
   canGoPrev,
   canGoNext,
-  children,
   selectStyle,
   selectAriaLabel,
   selectClassName = "bold-select week-selector-select",
@@ -72,7 +68,7 @@ const SteppedSelect = ({
 
   return (
     <Space>
-      {showDivider ? <Divider type="vertical" /> : null}
+      {showDivider ? <Divider orientation="vertical" /> : null}
       <Button
         size={size}
         icon={<PreviousIcon />}
@@ -84,7 +80,7 @@ const SteppedSelect = ({
       <Select
         value={value}
         onChange={onChange}
-        options={children ? undefined : options}
+        options={options}
         style={selectStyle}
         size={size}
         className={selectClassName}
@@ -92,9 +88,7 @@ const SteppedSelect = ({
         placeholder={placeholder}
         loading={loading}
         notFoundContent={notFoundContent}
-      >
-        {children}
-      </Select>
+      />
       <Button
         size={size}
         icon={<NextIcon />}

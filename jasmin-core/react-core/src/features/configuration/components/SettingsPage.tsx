@@ -282,7 +282,7 @@ export default function SettingsPage({
 
       <AutoSaveIndicator saving={saving} hasChanges={hasChanges} />
 
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         {resolvedExtraBefore}
         {resolvedConfig.map((category) => (
           <Card

@@ -53,19 +53,19 @@ export default function CustomerOrderStatus(props: Props) {
         : null;
 
   const steps: NonNullable<StepsProps["items"]> = [
-    { title: t("customer.ordered"), description: order?.number },
+    { title: t("customer.ordered"), content: order?.number },
     ...(deadlineText
-      ? [{ title: t("customer.order_deadline"), description: deadlineText }]
+      ? [{ title: t("customer.order_deadline"), content: deadlineText }]
       : []),
     {
       title: t("customer.delivery_note"),
-      description: documents.deliveryNote?.finalized
+      content: documents.deliveryNote?.finalized
         ? documents.deliveryNote.number
         : undefined,
     },
     {
       title: t("customer.invoice"),
-      description: documents.invoice?.finalized
+      content: documents.invoice?.finalized
         ? documents.invoice.number
         : undefined,
     },
@@ -104,7 +104,7 @@ export default function CustomerOrderStatus(props: Props) {
         <Steps
           className="customer-order-status__steps"
           size="small"
-          progressDot
+          type="dot"
           current={current}
           status={stepStatus}
           items={steps}

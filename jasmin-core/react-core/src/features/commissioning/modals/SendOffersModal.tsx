@@ -102,7 +102,7 @@ export default function SendOffersModal({
       onCancel={onClose}
       // Closing wouldn't stop the send, so the dialog stays until it is under way.
       closable={!sending}
-      maskClosable={!sending}
+      mask={{ closable: !sending }}
       keyboard={!sending}
       width={500}
       footer={

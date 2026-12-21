@@ -381,7 +381,7 @@ export default function ConfigurationEmail() {
           icon={
             config.is_verified ? <SuccessIcon /> : <WarningIcon />
           }
-          message={
+          title={
             config.is_verified
               ? t("email_config.verified")
               : t("email_config.not_verified")
@@ -389,7 +389,7 @@ export default function ConfigurationEmail() {
         />
       )}
 
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         {/* Status */}
         <Card
           title={t("email_config.status_title")}
@@ -444,7 +444,7 @@ export default function ConfigurationEmail() {
             type="info"
             showIcon
             icon={<HiddenIcon />}
-            message={t("email_config.credentials_info")}
+            title={t("email_config.credentials_info")}
             className="mb-16"
           />
 

@@ -60,6 +60,9 @@ function useFormInputRef(ref: ForwardedRef<FormInputRef>) {
   );
 }
 
+const optionLabelIncludes = (input: string, option?: SelectOption) =>
+  nodeText(option?.label).toLowerCase().includes(input.toLowerCase());
+
 const FormInput = forwardRef<FormInputRef, FormInputProps>(
   (
     {
@@ -345,12 +348,11 @@ const FormInput = forwardRef<FormInputRef, FormInputProps>(
             disabled={disabled}
             value={value as SelectProps["value"]}
             {...ariaProps}
-            showSearch
+            showSearch={{
+              optionFilterProp: "children",
+              filterOption: optionLabelIncludes,
+            }}
             options={selectOptions}
-            optionFilterProp="children"
-            filterOption={(input: string, option?: SelectOption) =>
-              nodeText(option?.label).toLowerCase().includes(input.toLowerCase())
-            }
             onChange={handleSelectChange}
             onKeyDown={(e: KeyboardEvent) => {
               if (e.key === "Enter") {

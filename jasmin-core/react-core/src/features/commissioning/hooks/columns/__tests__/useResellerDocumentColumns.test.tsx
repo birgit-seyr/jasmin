@@ -33,6 +33,12 @@ vi.mock("@hooks/index", () => ({
   useDateFormat: () => formatting.date,
 }));
 
+vi.mock("@features/commissioning/pdfs/forResellers/InvoicePDFButton", () => ({
+  default: ({ invoiceId, ariaLabel }: { invoiceId: string; ariaLabel?: string }) => (
+    <button type="button" aria-label={ariaLabel} data-invoice-id={invoiceId} />
+  ),
+}));
+
 import { useResellerDocumentColumns } from "../useResellerDocumentColumns";
 
 type Row = CombinedOrderOverview & TableRecord;
@@ -93,6 +99,26 @@ describe("useResellerDocumentColumns", () => {
 
     render(<>{withDownload.current.deliveryNoteNumber.render?.(undefined, record, 0) as ReactNode}</>);
     expect(screen.getByRole("button", { name: "commissioning.download_delivery_note_n" })).toBeInTheDocument();
+  });
+
+  it("puts a finalized invoice's download beside its number only where the page asks for it", () => {
+    const finalized = row({ invoice_id: "inv-1", invoice_number: "RE-1", has_finalized_invoice: true });
+    const draft = row({ invoice_id: "inv-2", invoice_number: "RE-2v", has_finalized_invoice: false });
+    const { result: plain } = renderHook(() => useResellerDocumentColumns());
+    const { result: withDownload } = renderHook(() => useResellerDocumentColumns({ withInvoiceDownload: true }));
+
+    const { unmount } = render(<>{plain.current.invoiceNumber.render?.(undefined, finalized, 0) as ReactNode}</>);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    unmount();
+
+    render(<>{withDownload.current.invoiceNumber.render?.(undefined, draft, 0) as ReactNode}</>);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+
+    render(<>{withDownload.current.invoiceNumber.render?.(undefined, finalized, 0) as ReactNode}</>);
+    expect(screen.getByRole("button", { name: "commissioning.download_invoice_n" })).toHaveAttribute(
+      "data-invoice-id",
+      "inv-1",
+    );
   });
 
   it("shows the net total as money, and a missing one as zero", () => {

@@ -34,7 +34,7 @@ export default function ImportSharesModeBanner({
       type="info"
       banner
       showIcon
-      message={
+      title={
         <>
           {t(messageKey)}{" "}
           {offersManualShareImport && (

@@ -185,7 +185,7 @@ export default function RichTextEditorModal({
       <div className="rich-text-editor-body">
         {validation.warnings.length > 0 && (
           <Alert
-            message={
+            title={
               validation.valid
                 ? t("common.warning")
                 : t("common.error")

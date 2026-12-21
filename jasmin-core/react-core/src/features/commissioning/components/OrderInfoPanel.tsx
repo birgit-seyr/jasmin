@@ -9,20 +9,23 @@ import {
   commissioningBulkDeleteDocumentsCreate,
   commissioningBulkFinalizeDocumentsCreate,
 } from "@shared/api/generated/commissioning/commissioning";
-import type { BulkDocumentRequest } from "@shared/api/generated/models";
+import type {
+  BulkDocumentRequest,
+  BulkOperationResponse,
+} from "@shared/api/generated/models";
 import { useTenant } from "@hooks/configuration/useTenant";
 import { loadTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
 import type { OrderState } from "@features/commissioning/hooks/useOrdersData";
-import { DeliveryNotePDFButtons, InvoicePDFButtons } from "@features/commissioning/pdfs";
+import { DeliveryNotePDFButtons, InvoicePDFButton } from "@features/commissioning/pdfs";
 
 interface OrderInfoPanelProps {
   orderState: OrderState;
   formattedOrderNumber: string;
   totalSum: string;
   fetchData: () => void;
-  handleFinalizeDeliveryNotesSuccess: (data: unknown) => void;
-  handleFinalizeInvoicesSuccess: (data: unknown) => void;
-  handleCreateInvoiceSuccess: (data: unknown) => void;
+  handleFinalizeDeliveryNotesSuccess: (data: BulkOperationResponse) => void;
+  handleFinalizeInvoicesSuccess: (data: BulkOperationResponse) => void;
+  handleCreateInvoiceSuccess: (data: BulkOperationResponse) => void;
   onOpenDeliveryNoteModal: () => void;
   onOpenInvoiceModal: () => void;
   orderNote: string;
@@ -259,11 +262,7 @@ export function OrderInfoPanel({
             />
           )}
           {hasFinalizedInvoice && (
-            <InvoicePDFButtons
-              invoiceId={invoiceId}
-              buttonText={t("commissioning.pdf")}
-              buttonSize="small"
-            />
+            <InvoicePDFButton invoiceId={invoiceId} buttonSize="small" />
           )}
           {!invoiceNumber && (
             <BulkActionButton

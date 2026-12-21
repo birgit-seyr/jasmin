@@ -14,17 +14,24 @@
 }
 
 /* ``.w-max`` puts ``width: max-content`` on the .ant-table-wrapper so a table
-   hugs its content instead of stretching to full page width. AntD's own base
-   rule sets the inner <table> to ``width: 100%`` though — inside a max-content
-   wrapper that percentage resolves against the wrapper's *content-derived*
-   width, which AntD's ResizeObserver re-measures every frame, slowly creeping
-   the table out to 100%. It's most visible on a read-only grid that has no
-   fixed action column to pin the layout (e.g. a past-week ShareDays table).
-   Pin the inner table to its own content width to break the feedback loop; the
-   ``min-width`` AntD sets from ``scroll={{ x }}`` still keeps horizontal
-   scrolling for genuinely wide tables. */
+   hugs its content instead of stretching to full page width. AntD writes
+   ``width: <scroll.x>; min-width: 100%`` onto the inner <table> as an inline
+   style, though. Inside a max-content wrapper that percentage resolves against
+   the wrapper's *content-derived* width, which AntD's ResizeObserver
+   re-measures every frame, so the table creeps wider or narrower while the
+   page loads. Pinning the inner table to its own content width breaks the
+   loop; it needs ``!important`` to beat the inline style. A table wider than
+   the page still scrolls, as the wrapper keeps AntD's ``max-width: 100%``. */
 .w-max .ant-table table {
-  width: max-content;
+  width: max-content !important;
+  min-width: 0 !important;
+}
+
+/* The empty or loading table's placeholder gets the wrapper's measured width
+   in pixels as an inline style, which widens the max-content wrapper again on
+   every measurement. */
+.w-max .ant-table-placeholder .ant-table-expanded-row-fixed {
+  width: auto !important;
 }
 
 /* --- Custom Forecast Table (green theme) ---------------------------------- */
@@ -218,12 +225,12 @@
 }
 
 /* Fixed columns background */
-.account-values-table .ant-table-thead .ant-table-cell-fix-left,
-.account-values-table .ant-table-thead .ant-table-cell-fix-right {
+.account-values-table .ant-table-thead .ant-table-cell-fix-start,
+.account-values-table .ant-table-thead .ant-table-cell-fix-end {
   background-color: #e6f0ff !important;
 }
-.account-values-table .ant-table-tbody .ant-table-cell-fix-left,
-.account-values-table .ant-table-tbody .ant-table-cell-fix-right {
+.account-values-table .ant-table-tbody .ant-table-cell-fix-start,
+.account-values-table .ant-table-tbody .ant-table-cell-fix-end {
   background-color: inherit !important;
 }
 
@@ -279,7 +286,10 @@
   border-bottom: 2px solid var(--color-border);
 }
 
+/* AntD's fixed cell takes its z-index from a variable it sets inline on its
+   own cells; the totals label sets it here. */
 .ant-table-wrapper .report-table-totals > th {
+  --z-offset-reverse: 0;
   left: 0;
   text-align: start;
 }

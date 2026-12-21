@@ -1,13 +1,13 @@
 /**
  * Shared download flows for the stored reseller invoice documents, used by both
- * ``InvoicePDFButtons`` (lazy) and ``InvoicePDFGenerator`` (eager). Each
+ * ``InvoicePDFButton`` (lazy) and ``InvoicePDFGenerator`` (eager). Each
  * component keeps its own loading/error UI; only the download mechanics +
  * filename live here.
  */
 
 import type { TFunction } from "i18next";
 import { commissioningInvoicesEInvoicePdfRetrieve } from "@shared/api/generated/commissioning/commissioning";
-import { downloadBlob } from "@shared/utils";
+import { downloadBlob, openStoredPdf } from "@shared/utils";
 import { isCreditNote } from "./pdfBase";
 
 // Relocated to the shared utils layer (it only opens a stored URL, no
@@ -58,4 +58,29 @@ export async function downloadZugferd(
   filename: string,
 ): Promise<void> {
   downloadBlob(await fetchZugferdBlob(invoiceId), filename);
+}
+
+/**
+ * Download a finalized invoice's e-PDF. An invoice stored without its XML, or
+ * one whose e-PDF the server can't build, opens its stored PDF instead, so the
+ * document stays reachable. Resolves ``true`` when it fell back that way after
+ * a failed e-PDF, for the caller to say so.
+ */
+export async function downloadInvoiceDocument(
+  invoiceId: string,
+  storedFileUrl: string,
+  hasXml: boolean,
+  filename: string,
+): Promise<boolean> {
+  if (!hasXml) {
+    openStoredPdf(storedFileUrl);
+    return false;
+  }
+  try {
+    await downloadZugferd(invoiceId, filename);
+    return false;
+  } catch {
+    openStoredPdf(storedFileUrl);
+    return true;
+  }
 }

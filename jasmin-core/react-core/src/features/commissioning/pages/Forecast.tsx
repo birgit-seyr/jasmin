@@ -2,7 +2,6 @@ import { AddShareArticleEntry } from "@features/commissioning/components";
 import { ForecastMobileCard } from "@features/commissioning/components/mobileCards";
 import {
   useAmountUnitSizeColumns,
-  useFinalColumn,
   useForecastColumns,
   useOfferGroups,
   usePlots,
@@ -21,7 +20,6 @@ import {
   useYearWeekState,
 } from "@hooks/index";
 import {
-  commissioningBulkFinalizeCreate,
   commissioningForecastBulkCopyToNextWeekCreate,
   commissioningForecastCreate,
   commissioningForecastDestroy,
@@ -30,7 +28,6 @@ import {
   useCommissioningForecastList,
 } from "@shared/api/generated/commissioning/commissioning";
 import type {
-  BulkFinalizeRequest,
   CommissioningForecastListParams,
   Forecast as ForecastModel,
 } from "@shared/api/generated/models";
@@ -47,13 +44,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import {
-  BulkActionButton,
-  ExplainerText,
-  PastWarningMessage,
-  ToolTipIcon,
-  PageHeader,
-} from "@shared/ui";
+import { ExplainerText, PastWarningMessage, PageHeader } from "@shared/ui";
 import {
   activeAtDateForWeek,
   isWeekInPast,
@@ -174,7 +165,6 @@ export default function Forecast() {
   const fruit_and_veg_shares_are_separate =
     shareTypeVariationsCount > 0 && shareTypeVariationsFruitsCount > 0;
 
-  const { finalColumn } = useFinalColumn();
   const { noteColumn } = useNoteColumn({ titleKey: "commissioning.note_forecast" });
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
@@ -439,7 +429,6 @@ export default function Forecast() {
 
   const columns = useForecastColumns({
     columnsReady,
-    finalColumn,
     shareArticleColumn,
     amountUnitSizeColumns,
     noteColumn,
@@ -499,25 +488,6 @@ export default function Forecast() {
 
       {!isPast && !isMobile && (
         <div className="button-row-spaced">
-          <BulkActionButton
-            selectedIds={selectedRowKeys}
-            apiFunction={(payload) => {
-              const body: BulkFinalizeRequest = {
-                model: "forecast",
-                app_label: "commissioning",
-                ids: payload.ids,
-              };
-              return commissioningBulkFinalizeCreate(body);
-            }}
-            buttonText={t("commissioning.finalize")}
-            buttonProps={{ type: "primary" }}
-            disabled={selectedRowKeys.length === 0}
-            onSuccess={invalidateData}
-          />
-          <ToolTipIcon
-            title={t("tooltip.finalize")}
-            className="tooltip-icon-bulk-action"
-          />
           <Popconfirm
             title={t("commissioning.confirm_forecast_copy_title")}
             description={t("commissioning.confirm_forecast_copy_message", {

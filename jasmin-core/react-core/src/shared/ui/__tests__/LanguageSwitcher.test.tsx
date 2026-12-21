@@ -46,7 +46,7 @@ async function openList(): Promise<HTMLElement> {
 
 /** What the closed select shows as the language in effect. */
 const shownLanguage = (container: HTMLElement) =>
-  container.querySelector(".ant-select-selection-item")?.textContent ?? null;
+  container.querySelector(".ant-select-content-has-value")?.textContent ?? null;
 
 const pressKey = (key: string, which: number) =>
   fireEvent.keyDown(switcher(), { key, keyCode: which, which });

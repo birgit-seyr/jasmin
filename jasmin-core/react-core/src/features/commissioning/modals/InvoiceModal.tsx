@@ -294,16 +294,12 @@ export default function InvoiceModal({
         <div className="flex-end gap-8">
           {isFinalized && (
             <Suspense
-              fallback={<Button loading size="middle" type="primary" />}
+              fallback={<Button loading size="medium" type="primary" />}
             >
-              <InvoicePDFGenerator
-                invoiceId={invoiceId}
-                buttonText={t("commissioning.pdf")}
-                buttonSize="middle"
-              />
+              <InvoicePDFGenerator invoiceId={invoiceId} buttonSize="medium" />
             </Suspense>
           )}
-          <Button onClick={onClose} size="middle">
+          <Button onClick={onClose} size="medium">
             {t("common.close")}
           </Button>
         </div>

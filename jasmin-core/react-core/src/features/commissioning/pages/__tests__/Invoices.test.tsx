@@ -119,6 +119,11 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   commissioningBulkSendDocumentsViaEmailCreate: (...args: unknown[]) =>
     bulkSendDocsMock(...args),
   getCommissioningOrdersOverviewListQueryKey: (p?: unknown) => ["orders", p],
+  getCommissioningInvoicesRetrieveQueryKey: (id: string) => ["invoice", id],
+  getCommissioningDeliveryNotesRetrieveQueryKey: (id: string) => [
+    "delivery_note",
+    id,
+  ],
 }));
 
 // ── Sub-component stubs ─────────────────────────────────────────────────────
@@ -129,12 +134,12 @@ vi.mock("@features/commissioning/modals", () => ({
 }));
 
 vi.mock("@features/commissioning/pdfs", () => ({
-  InvoicePDFButtons: ({
+  InvoicePDFButton: ({
     invoiceId,
-    buttonText,
+    buttonText = "commissioning.download_zugferd",
   }: {
     invoiceId: string;
-    buttonText: string;
+    buttonText?: string;
   }) => <button data-invoice-id={invoiceId}>{buttonText}</button>,
 }));
 
@@ -332,9 +337,9 @@ function makeQueryClient() {
   });
 }
 
-function renderPage() {
+function renderPage(client = makeQueryClient()) {
   return render(
-    <QueryClientProvider client={makeQueryClient()}>
+    <QueryClientProvider client={client}>
       <Invoices />
     </QueryClientProvider>,
   );
@@ -686,7 +691,7 @@ describe("storno flow", () => {
     renderPage();
     const rowActions = screen.getByTestId("row-actions");
     const stornoPdf = within(rowActions).getByRole("button", {
-      name: "commissioning.storno_pdf ST-2026-001",
+      name: "commissioning.storno_e_pdf ST-2026-001",
     });
     expect(stornoPdf).toHaveAttribute("data-invoice-id", "st-1");
     // A storno is final: the delivery note isn't invoiced again.
@@ -700,7 +705,7 @@ describe("storno flow", () => {
     renderPage();
     expect(
       within(screen.getByTestId("row-actions")).queryByRole("button", {
-        name: /commissioning\.storno_pdf/,
+        name: /commissioning\.storno_e_pdf/,
       }),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId("row-invoice-number")).toHaveTextContent(/^commissioning\.finalizedRE-2026-001$/);
@@ -761,6 +766,31 @@ describe("storno flow", () => {
     );
     const [stornoId] = vi.mocked(generateAndUploadInvoicePDF).mock.calls[0]!;
     expect(stornoId).toBe("storno-1");
+  });
+
+  it("shows the new storno without waiting for its PDF", async () => {
+    vi.mocked(generateAndUploadInvoicePDF).mockReturnValueOnce(
+      new Promise<void>(() => {}),
+    );
+    const client = makeQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderPage(client);
+    await userEvent.click(
+      within(screen.getByTestId("row-actions")).getByText("commissioning.create_storno"),
+    );
+    const modal = await screen.findByRole("dialog");
+    await userEvent.type(within(modal).getByRole("textbox"), "duplicate charge");
+
+    await userEvent.click(
+      within(modal).getByRole("button", { name: /commissioning\.create_storno/ }),
+    );
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ["orders", expect.anything()],
+      }),
+    );
+    expect(generateAndUploadInvoicePDF).toHaveBeenCalledTimes(1);
   });
 
   it("cancels nothing while the farm's language can't be loaded, and says why", async () => {

@@ -102,6 +102,7 @@
     "reply_by": "Please reply by",
     "accept": "Yes, I'll take it",
     "decline": "No thanks",
+    "decline_confirm": "Leave the waiting list for this subscription?",
     "decline_note": "With \"No thanks\" you leave the waiting list for this subscription, and likewise if you don't reply by the date given.",
     "accepted_title": "All set!",
     "accepted_text": "Thanks — your subscription has been reserved. The office will confirm it shortly.",

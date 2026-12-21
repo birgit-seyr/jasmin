@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Select } from "antd";
-import type { DefaultOptionType } from "antd/es/select";
+import type { GetProp, SelectProps } from "antd";
+
+type DefaultOptionType = GetProp<SelectProps, "options">[number];
 
 export interface SelectorOption<V> {
   value: V;
@@ -153,9 +155,9 @@ export default function BaseEntitySelector<V extends string | number | null>({
       aria-label={ariaLabel ?? placeholder}
       loading={loading}
       disabled={disabled}
-      showSearch={showSearch}
-      filterOption={showSearch ? matchesOptionLabel : undefined}
-      optionFilterProp={optionFilterProp}
+      showSearch={
+        showSearch && { filterOption: matchesOptionLabel, optionFilterProp }
+      }
     />
   );
 }

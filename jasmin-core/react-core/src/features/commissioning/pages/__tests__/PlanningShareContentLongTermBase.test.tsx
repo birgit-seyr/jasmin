@@ -501,6 +501,7 @@ describe("PlanningShareContentLongTermBase seasons and roles", () => {
 
     await expectReadOnly();
     expect(button(ADD_ARTICLE)).toBeDisabled();
+    expect(screen.getByText("table.past_week_readonly")).toBeInTheDocument();
   });
 
   it("lets the office plan next season ahead", async () => {

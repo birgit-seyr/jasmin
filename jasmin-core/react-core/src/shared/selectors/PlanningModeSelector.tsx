@@ -7,7 +7,7 @@ interface PlanningModeSelectorProps {
   value: string;
   onChange?: (value: string) => void;
   style?: CSSProperties;
-  size?: "small" | "middle" | "large";
+  size?: "small" | "medium" | "large";
   disabled?: boolean;
   /** Whether a delivery day of the week has more than one tour; without one,
    *  planning per tour is planning per day, so the tour option is left out. */
@@ -32,7 +32,7 @@ const PlanningModeSelector = ({
   value,
   onChange,
   style,
-  size = "middle",
+  size = "medium",
   disabled = false,
   toursExist = false,
   severalDays = false,

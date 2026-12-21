@@ -19,6 +19,8 @@ import {
   useCommissioningShareDeliveryList,
   useCommissioningShareDeliveryToggleOptinCreate,
 } from "@shared/api/generated/commissioning/commissioning";
+import { getPaymentsChargeSchedulesListQueryKey } from "@shared/api/generated/payments-—-charge-schedule/payments-—-charge-schedule";
+import i18n, { loadLanguageBundle } from "@shared/i18n";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import type { ShareDelivery } from "@shared/api/generated/models";
@@ -27,7 +29,7 @@ import { todayApiDate } from "@shared/utils/apiDate";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Col, Result, Row, Typography } from "antd";
 import dayjs from "dayjs";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import ActiveSubscriptionsCard from "../components/ActiveSubscriptionsCard";
@@ -93,8 +95,16 @@ const MemberDetail = () => {
 
   // On-off opt-in toggle (folded into the deliveries card — no separate card).
   // The deadline / lock state lives on each ShareDelivery row; the dedicated
-  // endpoint stamps the audit fields + re-runs billing, then we refetch both
-  // year queries (no-arg key → prefix match).
+  // endpoint stamps the audit fields + re-plans the charges, so both delivery
+  // years and the charges reload (no-arg keys → prefix match).
+  const reloadDeliveriesAndCharges = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: getCommissioningShareDeliveryListQueryKey(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getPaymentsChargeSchedulesListQueryKey(),
+    });
+  }, [queryClient]);
   const {
     mutate: toggleOptin,
     isPending: isTogglingOptin,
@@ -102,11 +112,7 @@ const MemberDetail = () => {
   } = useCommissioningShareDeliveryToggleOptinCreate({
     mutation: {
       meta: { silent: true },
-      onSuccess: () => {
-        void queryClient.invalidateQueries({
-          queryKey: getCommissioningShareDeliveryListQueryKey(),
-        });
-      },
+      onSuccess: reloadDeliveriesAndCharges,
       onError: (err) =>
         notify.error(getErrorMessage(err, t("members.optin_toggle_failed"))),
     },
@@ -179,20 +185,37 @@ const MemberDetail = () => {
     [shareDeliveries, confirmedSubscriptionIds],
   );
 
+  // The application gate shows its text in German and in English, but only the
+  // reader's language and German are loaded up front, so the English line waits
+  // for its bundle.
+  const [englishLoaded, setEnglishLoaded] = useState(() =>
+    i18n.hasResourceBundle("en", "translation"),
+  );
+  useEffect(() => {
+    if (!selfService || englishLoaded) return;
+    let cancelled = false;
+    void loadLanguageBundle("en").then(() => {
+      if (!cancelled) {
+        setEnglishLoaded(i18n.hasResourceBundle("en", "translation"));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selfService, englishLoaded]);
+
   const handleDeliveryEdit = (delivery: ShareDelivery) => {
     setSelectedDelivery(delivery);
     setDeliveryModalVisible(true);
   };
 
   // A change may move the following weeks into next year and changes the
-  // subscription's joker count, so both delivery years and the subscriptions
-  // reload (no-arg keys → prefix match).
+  // subscription's joker count and charges, so the deliveries, the charges and
+  // the subscriptions reload.
   const handleDeliverySuccess = () => {
     setDeliveryModalVisible(false);
     setSelectedDelivery(null);
-    void queryClient.invalidateQueries({
-      queryKey: getCommissioningShareDeliveryListQueryKey(),
-    });
+    reloadDeliveriesAndCharges();
     void queryClient.invalidateQueries({ queryKey: getCommissioningAbosListQueryKey() });
   };
 
@@ -250,12 +273,14 @@ const MemberDetail = () => {
   // call without touching the global i18next state — so the rest of
   // the page (when it becomes visible after confirmation) still
   // honours whatever language they've picked.
-  const bilingual = (deKey: string, enFallback?: string) => (
+  const bilingual = (key: string, options?: Record<string, string>) => (
     <>
-      <div>{t(deKey, { lng: "de" })}</div>
-      <div className="mt-4 text-secondary text-italic">
-        {t(deKey, { lng: "en", defaultValue: enFallback })}
-      </div>
+      <div>{t(key, { ...options, lng: "de" })}</div>
+      {englishLoaded && (
+        <div className="mt-4 text-secondary text-italic">
+          {t(key, { ...options, lng: "en" })}
+        </div>
+      )}
     </>
   );
 
@@ -268,29 +293,13 @@ const MemberDetail = () => {
           icon={
             <FailedIcon className="member-application-gate__status-icon member-application-gate__status-icon--rejected" />
           }
-          title={bilingual(
-            "members.application_rejected_title",
-            "Your application was not accepted.",
-          )}
+          title={bilingual("members.application_rejected_title")}
           subTitle={
-            member.admin_rejection_reason ? (
-              <>
-                {t("members.reject_reason_label", { lng: "de" })}:{" "}
-                {member.admin_rejection_reason}
-                <div className="mt-4 text-secondary text-italic">
-                  {t("members.reject_reason_label", {
-                    lng: "en",
-                    defaultValue: "Reason",
-                  })}
-                  : {member.admin_rejection_reason}
-                </div>
-              </>
-            ) : (
-              bilingual(
-                "members.application_rejected_subtitle",
-                "The office decided not to accept your application at this time. Please contact us if you have questions.",
-              )
-            )
+            member.admin_rejection_reason
+              ? bilingual("members.application_rejected_reason", {
+                  reason: member.admin_rejection_reason,
+                })
+              : bilingual("members.application_rejected_subtitle")
           }
         />
       </div>
@@ -306,18 +315,12 @@ const MemberDetail = () => {
           icon={
             <PendingIcon className="member-application-gate__status-icon member-application-gate__status-icon--pending" />
           }
-          title={bilingual(
-            "members.application_pending_title",
-            "Your application is being reviewed.",
-          )}
-          subTitle={
+          title={bilingual("members.application_pending_title")}
+          subTitle={bilingual(
             onboardingMode
-              ? bilingual("members.application_pending_subtitle_no_email")
-              : bilingual(
-                  "members.application_pending_subtitle",
-                  "Thanks for signing up. The office hasn't confirmed your membership yet — once they do, your portal will unlock with your subscriptions, deliveries, and payments. We'll email you the moment it's done.",
-                )
-          }
+              ? "members.application_pending_subtitle_no_email"
+              : "members.application_pending_subtitle",
+          )}
         />
       </div>
     );

@@ -335,7 +335,7 @@ const listRequest = (fields: Partial<SummaryParams & { is_past: boolean }> = {})
 
 /** The label a selector shows for its current value. */
 const selectedIn = (name: string) =>
-  screen.getByRole("combobox", { name }).closest(".ant-select")?.querySelector(".ant-select-selection-item")?.textContent;
+  screen.getByRole("combobox", { name }).closest(".ant-select")?.querySelector(".ant-select-content-has-value")?.textContent;
 const openDropdown = () => {
   const open = document.querySelectorAll<HTMLElement>(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
   return present(Array.from(open).pop(), "No dropdown is open");

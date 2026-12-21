@@ -88,6 +88,7 @@
   "reject_reason_prompt": "Bitte eine Begründung angeben, warum dieser Antrag abgelehnt wird.",
   "reject_title": "Löschantrag ablehnen",
   "rejected": "Löschantrag abgelehnt",
+  "reject_failed": "Der Löschantrag konnte nicht abgelehnt werden.",
   "rejection_reason": "Ablehnungsgrund",
   "requested_at": "Beantragt am",
   "requested_email": "Beantragte E-Mail",

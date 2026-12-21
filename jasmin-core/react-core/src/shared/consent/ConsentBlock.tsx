@@ -189,7 +189,7 @@ export default function ConsentBlock({
       <Alert
         type="error"
         showIcon
-        message={t("consent.block.missing_document_title")}
+        title={t("consent.block.missing_document_title")}
         description={t(
           "consent.block.missing_document_body",
           { kind, locale: effectiveLocale },
@@ -230,9 +230,9 @@ export default function ConsentBlock({
           type="info"
           showIcon
           className="mb-12"
-          message={t("consent.print.paper_required_hint")}
+          title={t("consent.print.paper_required_hint")}
           description={
-            <Space direction="vertical" size={6} className="w-full">
+            <Space orientation="vertical" size={6} className="w-full">
               {officeAddressLines.length > 0 && (
                 <div>
                   {officeAddressLines.map((line) => (

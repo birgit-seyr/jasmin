@@ -44,11 +44,10 @@
 /* A shift set before the employee's absence on that Saturday: red, as the
    weekly plan shows the same conflict — on hover too, which the checkbox's
    own hover colour would otherwise take over. */
-.saturday-shift-conflict .ant-checkbox-checked .ant-checkbox-inner,
+.saturday-shift-conflict .ant-checkbox-checked,
 .saturday-shifts-table
   .saturday-shift-conflict.ant-checkbox-wrapper:hover
-  .ant-checkbox-checked:not(.ant-checkbox-disabled)
-  .ant-checkbox-inner {
+  .ant-checkbox-checked:not(.ant-checkbox-disabled) {
   border-color: var(--color-error);
   background-color: var(--color-error);
 }

@@ -462,7 +462,7 @@ export default function CultivationPlanner() {
           type="info"
           showIcon
           className="mb-1em"
-          message={t("cultivation.unsaved_adjustments")}
+          title={t("cultivation.unsaved_adjustments")}
         />
       )}
 

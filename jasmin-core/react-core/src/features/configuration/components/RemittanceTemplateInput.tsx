@@ -1,5 +1,6 @@
 import { useDateFormat } from "@hooks/index";
-import { Input, Space, Tag, Typography } from "antd";
+import { ClickableTag } from "@shared/ui";
+import { Input, Space, Typography } from "antd";
 import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import type { SettingConfig } from "./SettingsRenderer";
@@ -86,13 +87,13 @@ export function RemittanceTemplateInput({ setting, value, onChange }: Props) {
           {t("tenant.sepa.remittance_insert")}
         </Text>
         {PLACEHOLDERS.map((token) => (
-          <Tag
+          <ClickableTag
             key={token}
             onClick={() => onChange(`${current}${token}`)}
-            className="cursor-pointer m-0"
+            className="m-0"
           >
             {token}
-          </Tag>
+          </ClickableTag>
         ))}
       </Space>
       <div className="mt-8">

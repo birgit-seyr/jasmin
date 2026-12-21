@@ -67,10 +67,10 @@ export default function CsvImportModal({
       width={720}
       destroyOnHidden
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         <Paragraph type="secondary">{t("csv_upload.intro")}</Paragraph>
 
-        {notice ? <Alert type="info" showIcon message={notice} /> : null}
+        {notice ? <Alert type="info" showIcon title={notice} /> : null}
 
         <Card size="small" title={t("csv_upload.columns_title")}>
           {showHelpTable ? (

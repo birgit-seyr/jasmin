@@ -1,4 +1,4 @@
-import { Descriptions, Modal, Typography } from "antd";
+import { Descriptions, Modal, Space, Typography } from "antd";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -90,7 +90,7 @@ export function OfferSpotModal({
       }}
       onOk={() => onConfirm(price)}
       onCancel={onCancel}
-      destroyOnClose
+      destroyOnHidden
     >
       {onboardingMode && (
         <Typography.Paragraph
@@ -121,18 +121,19 @@ export function OfferSpotModal({
           {record?.quantity}
         </Descriptions.Item>
         <Descriptions.Item label={t("abos.price_per_delivery")}>
-          <NumberInput
-            // Descriptions.Item's label isn't programmatically tied to the
-            // control — give the input its own accessible name.
-            aria-label={t("abos.price_per_delivery")}
-            value={price}
-            onChange={(v) => setPrice(v)}
-            min={0}
-            step={0.5}
-            precision={2}
-            addonBefore={currencySymbol}
-            className="offer-spot-price"
-          />
+          <Space.Compact className="offer-spot-price">
+            <Space.Addon>{currencySymbol}</Space.Addon>
+            <NumberInput
+              // Descriptions.Item's label isn't programmatically tied to the
+              // control — give the input its own accessible name.
+              aria-label={t("abos.price_per_delivery")}
+              value={price}
+              onChange={(v) => setPrice(v)}
+              min={0}
+              step={0.5}
+              precision={2}
+            />
+          </Space.Compact>
         </Descriptions.Item>
       </Descriptions>
     </Modal>

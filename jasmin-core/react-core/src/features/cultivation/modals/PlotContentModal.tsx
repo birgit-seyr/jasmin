@@ -181,7 +181,7 @@ const PlotContentModal: FC<PlotContentModalProps> = ({
         {isLoading ? (
           <LoadingState />
         ) : (
-          <Flex vertical gap="middle" align="start">
+          <Flex vertical gap="medium" align="start">
             <EditableTable<PlotContentRow>
               columns={columns}
               apiFunctions={apiFunctions}

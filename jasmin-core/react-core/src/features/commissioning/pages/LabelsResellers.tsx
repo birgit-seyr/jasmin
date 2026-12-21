@@ -1,5 +1,5 @@
 import { Alert, Button } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useCallback, useMemo, useState, type Key } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -215,7 +215,7 @@ export default function LabelsResellers() {
     deliveryDate,
   ]);
 
-  const columns: ColumnsType<LabelRow> = [
+  const columns: TableColumnsType<LabelRow> = [
     {
       title: t("commissioning.reseller"),
       key: "reseller",
@@ -305,7 +305,7 @@ export default function LabelsResellers() {
           type="error"
           showIcon
           className="labels-page__hint"
-          message={t("table.load_failed_title")}
+          title={t("table.load_failed_title")}
           description={t("table.load_failed_hint")}
         />
       ) : !loadingTemplate && layout === null && (
@@ -313,7 +313,7 @@ export default function LabelsResellers() {
           type="info"
           showIcon
           className="labels-page__hint"
-          message={t("commissioning.labels.no_template")}
+          title={t("commissioning.labels.no_template")}
           action={
             isAdmin ? (
               <Link to="/configuration/labels">
@@ -361,7 +361,7 @@ export default function LabelsResellers() {
         <Alert
           type="error"
           showIcon
-          message={t("table.load_failed_title")}
+          title={t("table.load_failed_title")}
           description={t("table.load_failed_hint")}
           action={
             <Button size="small" onClick={() => refetchOrders()}>

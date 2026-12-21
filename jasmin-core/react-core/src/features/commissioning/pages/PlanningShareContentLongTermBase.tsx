@@ -51,7 +51,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable";
-import { ExplainerText, PageHeader } from "@shared/ui";
+import { ExplainerText, PageHeader, PastWarningMessage } from "@shared/ui";
 import {
   editableOnlyOnCreate,
   isYearInPast,
@@ -842,6 +842,10 @@ export default function PlanningShareContentLongTermBase({
           </Space.Compact>
         )}
       </div>
+
+      {isPast && (
+        <PastWarningMessage>{t("table.past_week_readonly")}</PastWarningMessage>
+      )}
 
       <EditableTable
         // The route keeps this page mounted across share options.

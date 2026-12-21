@@ -1,4 +1,4 @@
-import type { ColumnType } from "antd/es/table";
+import type { TableColumnType } from "antd";
 import type { TFunction } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,7 +25,7 @@ function boxRowLabel(row: WeeklyComboMatrixRow, t: TFunction): string {
  * counts, with the arrow that opens a row's delivery station for the office.
  * The combination columns beside it come from `useBoxCombinationColumns`.
  */
-export function useBoxMatrixLabelColumn(): ColumnType<BoxMatrixRow> {
+export function useBoxMatrixLabelColumn(): TableColumnType<BoxMatrixRow> {
   const { t } = useTranslation();
   return useMemo(
     () => ({

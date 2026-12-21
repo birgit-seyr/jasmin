@@ -89,7 +89,7 @@ const ALL = "commissioning.all_market_product_groups";
 const groupSelect = () =>
   screen.getByRole("combobox", { name: "commissioning.filter_by_market_product_group" });
 const shownGroup = () =>
-  groupSelect().closest(".ant-select")?.querySelector(".ant-select-selection-item")
+  groupSelect().closest(".ant-select")?.querySelector(".ant-select-content-has-value")
     ?.textContent ?? "";
 
 /** The options of the open list. */

@@ -127,7 +127,7 @@ export default function SubscriptionDetailModal({
               type="info"
               showIcon
               className="mt-12"
-              message={t("members.optin_required")}
+              title={t("members.optin_required")}
             />
           )}
 

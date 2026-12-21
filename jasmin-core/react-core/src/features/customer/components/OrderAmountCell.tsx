@@ -56,7 +56,7 @@ export default function OrderAmountCell({
       : null) ?? record.share_article_name;
 
   return (
-    <Space direction="vertical" size={2} align="center">
+    <Space orientation="vertical" size={2} align="center">
       <Space.Compact className="order-amount-stepper">
         <Button
           icon={<DecreaseIcon />}

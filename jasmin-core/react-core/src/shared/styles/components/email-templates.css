@@ -47,9 +47,3 @@
 .ant-input.email-tpl-test-recipient {
   width: 280px;
 }
-
-/* A variable in the side panel; a click inserts it into the active field. */
-.email-tpl-var-tag {
-  cursor: pointer;
-  user-select: none;
-}

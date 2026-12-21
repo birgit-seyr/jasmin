@@ -153,7 +153,7 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
       width={560}
       destroyOnHidden
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         <Title level={5} className="m-0">
           {subscription.member_first_name} {subscription.member_last_name}
           {subscription.share_type_variation_string
@@ -182,7 +182,7 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
         <Alert
           type="warning"
           showIcon
-          message={t("members.cancel_abo_warning_title")}
+          title={t("members.cancel_abo_warning_title")}
           description={
             <ul className="mb-0 pl-20">
               <li>

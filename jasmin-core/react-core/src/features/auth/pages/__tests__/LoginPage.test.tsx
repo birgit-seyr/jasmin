@@ -450,7 +450,7 @@ describe("LoginPage (integration)", () => {
     const languageOf = (code: string) =>
       SUPPORTED_LANGUAGES.find((language) => language.code === code)!;
     const shownLanguage = () =>
-      container.querySelector(".ant-select-selection-item")?.textContent;
+      container.querySelector(".ant-select-content-has-value")?.textContent;
     expect(pageLanguage).toBe("de");
     expect(shownLanguage()).toBe(languageOf("de").label);
 

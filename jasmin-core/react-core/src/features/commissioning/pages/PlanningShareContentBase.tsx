@@ -140,6 +140,7 @@ export default function PlanningShareContentBase({
     numberPackingStations: number_packing_stations,
     showSummaryOnTop: showSummaryInHarvestSharePlanningOnTop,
     hasPurchases,
+    demandIsImported,
   } = usePlanningTenantSettings();
 
   const [showForecastClassification, setShowForecastClassification] =
@@ -812,7 +813,7 @@ export default function PlanningShareContentBase({
     });
 
   // Live still-free indicator: stock + forecast not yet harvested − Σ (planned
-  // per day), all in the row's own unit. Per-day planned is derived from the variation
+  // per day) − the week's other demand, in the row's unit. Per-day planned is derived from the variation
   // cells the user is editing right now (`computePlannedAmountForDay`), not
   // the saved `day_X_planned_amount` snapshot, which lags a save behind.
   // EditableCell hands `record === liveRecord` to this render while the row
@@ -823,6 +824,7 @@ export default function PlanningShareContentBase({
       const currentStock =
         parseFloat(String(record.current_stock_begin_of_week)) || 0;
       const harvested = parseFloat(String(record.harvested_this_week)) || 0;
+      const otherDemand = parseFloat(String(record.other_demand_this_week)) || 0;
 
       const totalPlanned = shareDeliveryDays.reduce(
         (sum, deliveryDay) =>
@@ -837,7 +839,8 @@ export default function PlanningShareContentBase({
         0,
       );
 
-      return currentStock + Math.max(forecastAmount - harvested, 0) - totalPlanned;
+      const supply = currentStock + Math.max(forecastAmount - harvested, 0);
+      return supply - totalPlanned - otherDemand;
     },
     [
       shareDeliveryDays,
@@ -915,6 +918,7 @@ export default function PlanningShareContentBase({
 
   const columns = usePlanningHarvestSharesColumns({
     finalColumn,
+    showFinalColumn: !demandIsImported,
     shareArticleColumn,
     amountUnitSizeColumns,
     washingCleaningColumns,
@@ -936,6 +940,7 @@ export default function PlanningShareContentBase({
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
   } = useTableRowSelection((record: TableRecord) => record.key === -1);
+  const canFinalize = !isPast && !demandIsImported;
 
   const handleSaveSuccess = useCallback(
     (savedRecord: TableRecord, action: "create" | "update") => {
@@ -1092,12 +1097,12 @@ export default function PlanningShareContentBase({
         <PastWarningMessage>{t("table.past_week_readonly")}</PastWarningMessage>
       )}
 
-      {!isPast && showGrid && (
+      {canFinalize && showGrid && (
         <div className="bulk-actions-header">
           <strong>{t("commissioning.for_selected")}</strong>
         </div>
       )}
-      {!isPast && showGrid && (
+      {canFinalize && showGrid && (
         <div className="button-row-spaced">
           <BulkActionButton
             selectedIds={selectedRowKeys}
@@ -1145,7 +1150,7 @@ export default function PlanningShareContentBase({
             "validation.unique.share_article_unit_size_must_be_unique",
           )}
           forceInlineMode={true}
-          rowSelection={!isPast ? rowSelectionConfig : undefined}
+          rowSelection={canFinalize ? rowSelectionConfig : undefined}
           onSelectedRowsChange={handleRowSelectionChange}
           selectedRowKeys={selectedRowKeys}
           summaryPosition={

@@ -58,7 +58,7 @@ export default function SubscriptionEmails() {
           className="dark-green-border abos-emails__card"
           title={t("abos.delivery_station_days_emails")}
         >
-          <Flex vertical gap="middle" align="start">
+          <Flex vertical gap="medium" align="start">
             <Text type="secondary">{t("abos.emails_by_station_hint")}</Text>
             <DeliveryStationDaySelector
               selectedDeliveryStationDay={selectedDeliveryStationDay}
@@ -76,7 +76,7 @@ export default function SubscriptionEmails() {
           className="dark-green-border abos-emails__card"
           title={t("abos.share_type_emails")}
         >
-          <Flex vertical gap="middle" align="start">
+          <Flex vertical gap="medium" align="start">
             <Text type="secondary">{t("abos.emails_by_share_type_hint")}</Text>
             <ShareTypeSelector
               selectedShareType={selectedShareType}
@@ -95,7 +95,7 @@ export default function SubscriptionEmails() {
           className="dark-green-border abos-emails__card"
           title={t("abos.active_subscriptions_date_range_emails")}
         >
-          <Flex vertical gap="middle" align="start">
+          <Flex vertical gap="medium" align="start">
             <Text type="secondary">{t("abos.emails_by_date_range_hint")}</Text>
             <RangePicker
               value={range}

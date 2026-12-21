@@ -43,3 +43,8 @@
 .ant-menu-item {
   min-width: 80px; /* Adjust based on your menu items */
 }
+
+/* Tags in a row keep a gap after each; AntD's own tag has none. */
+.ant-tag {
+  margin-inline-end: 8px;
+}

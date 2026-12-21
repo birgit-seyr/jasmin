@@ -1,4 +1,4 @@
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useTimeFormat } from "@hooks/index";
@@ -22,12 +22,12 @@ interface EmailLogColumnsOptions {
 /** The columns of a list of logged emails, newest first. */
 export function useEmailLogColumns<Row extends LoggedEmail>({
   showRecipient = false,
-}: EmailLogColumnsOptions = {}): ColumnsType<Row> {
+}: EmailLogColumnsOptions = {}): TableColumnsType<Row> {
   const { t } = useTranslation();
   const { formatDateTime } = useTimeFormat();
   const purposeLabel = useEmailPurposeLabel();
 
-  return useMemo<ColumnsType<Row>>(
+  return useMemo<TableColumnsType<Row>>(
     () => [
       {
         title: t("logging.created"),

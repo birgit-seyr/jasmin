@@ -117,7 +117,7 @@ export default function StepCoopShares({ data, update, next }: StepProps) {
                 className="mt-8"
                 type="info"
                 showIcon
-                message={t("auth.registration.coop.paper_hint")}
+                title={t("auth.registration.coop.paper_hint")}
               />
             )}
           </Form.Item>
@@ -127,7 +127,7 @@ export default function StepCoopShares({ data, update, next }: StepProps) {
           <Alert
             type="error"
             showIcon
-            message={error}
+            title={error}
             className="mb-12"
           />
         )}

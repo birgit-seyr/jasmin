@@ -93,8 +93,15 @@ function renderDialog(dialog: React.ReactElement) {
   return { invalidate };
 }
 
+/** The field showing ``value``, once the dialog has filled its form and
+ *  focused its first field; the field's element is replaced until then. */
+async function focusedField(value: string) {
+  await waitFor(() => expect(screen.getByDisplayValue(value)).toHaveFocus());
+  return screen.getByDisplayValue(value);
+}
+
 async function changeCity(city: string) {
-  const field = await screen.findByDisplayValue("Greenville");
+  const field = await focusedField("Greenville");
   await userEvent.clear(field);
   await userEvent.type(field, city);
   await userEvent.click(screen.getByRole("button", { name: "table.save" }));
@@ -153,7 +160,7 @@ describe("SellerEditModal", () => {
   it("offers the certificates as soon as a control number is typed, and keeps it while they are open", async () => {
     api.reseller.mockResolvedValue({ id: "rs-1", organic_control_number: "DE-ECO-006" });
     renderDialog(<SellerEditModal sellerId="rs-1" onClose={vi.fn()} />);
-    const controlNumber = await screen.findByDisplayValue("DE-ECO-006");
+    const controlNumber = await focusedField("DE-ECO-006");
     const certificates = { name: /resellers\.organic_certificates/ };
     await userEvent.clear(controlNumber);
     expect(screen.queryByRole("button", certificates)).not.toBeInTheDocument();

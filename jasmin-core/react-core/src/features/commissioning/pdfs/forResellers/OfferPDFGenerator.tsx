@@ -17,7 +17,7 @@ interface OfferPDFGeneratorProps {
   delivery_week: number;
   offerGroupId: string;
   buttonText?: string;
-  buttonSize?: "small" | "middle" | "large";
+  buttonSize?: "small" | "medium" | "large";
   viewMode?: boolean;
   resellerInfo?: ResellerInfo | null;
   resellers?: ResellerInfo[];
@@ -29,7 +29,7 @@ export default function OfferPDFGenerator({
   delivery_week,
   offerGroupId,
   buttonText,
-  buttonSize = "middle",
+  buttonSize = "medium",
   resellerInfo,
   resellers,
   pricesPerPU = false,

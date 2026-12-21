@@ -249,7 +249,7 @@ function renderOrders() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useOrdersData(), { wrapper });
+  return { ...renderHook(() => useOrdersData(), { wrapper }), queryClient };
 }
 
 /** The hook for reseller-1's order, once its crate lines are in. */
@@ -603,29 +603,92 @@ describe("useOrdersData order note", () => {
 });
 
 describe("useOrdersData PDFs after finalizing", () => {
+  const farm = { tenant_language: "fr" };
+
+  /** Every stored PDF as ``[document, id, farm]``, in the order stored. */
+  function storedPdfs() {
+    const stored = (
+      document: string,
+      mock: { calls: unknown[][]; invocationCallOrder: number[] },
+    ) =>
+      mock.calls.map(([id, tenant], index) => ({
+        at: mock.invocationCallOrder[index]!,
+        pdf: [document, id, tenant],
+      }));
+    return [
+      ...stored("invoice", vi.mocked(generateAndUploadInvoicePDF).mock),
+      ...stored(
+        "delivery_note",
+        vi.mocked(generateAndUploadDeliveryNotePDF).mock,
+      ),
+    ]
+      .sort((a, b) => a.at - b.at)
+      .map(({ pdf }) => pdf);
+  }
+
+  // One order's row in the answer to a finalize or create request.
+  const finalized = (deliveryNoteId: string, invoiceId?: string) => ({
+    order_id: "order-1",
+    order_number: "2026-031",
+    delivery_note_id: deliveryNoteId,
+    delivery_note_number: "LS-2026-031",
+    invoice_id: invoiceId,
+    success: true,
+  });
+
+  const answer = (...results: ReturnType<typeof finalized>[]) => ({
+    total_processed: results.length,
+    successful: results.length,
+    failed: 0,
+    results,
+  });
+
   it.each([
-    "handleFinalizeInvoicesSuccess",
     "handleFinalizeDeliveryNotesSuccess",
     "handleCreateInvoiceSuccess",
-  ] as const)("stores the farm's PDFs of what was finalized (%s)", async (handler) => {
+  ] as const)("stores the farm's PDFs of the delivery notes it finalized (%s)", async (handler) => {
     const { result } = renderOrders();
 
     await act(async () => {
-      await result.current[handler]({
-        results: [{ success: true, delivery_note_id: "dn-1", invoice_id: "inv-1" }],
-      });
+      await result.current[handler](answer(finalized("dn-1", "inv-1")));
     });
 
-    const stored = [
-      ...vi.mocked(generateAndUploadDeliveryNotePDF).mock.calls,
-      ...vi.mocked(generateAndUploadInvoicePDF).mock.calls,
-    ].map(([id, tenant]) => [id, tenant]);
-    const farm = { tenant_language: "fr" };
-    expect(stored).toEqual(
-      handler === "handleFinalizeInvoicesSuccess"
-        ? [["dn-1", farm], ["inv-1", farm]]
-        : [["dn-1", farm]],
-    );
+    expect(storedPdfs()).toEqual([["delivery_note", "dn-1", farm]]);
+  });
+
+  it("stores the invoice PDFs before the delivery note PDFs, as storing an invoice emails it", async () => {
+    const { result } = renderOrders();
+
+    await act(async () => {
+      await result.current.handleFinalizeInvoicesSuccess(
+        answer(finalized("dn-1", "inv-1"), finalized("dn-2", "inv-2")),
+      );
+    });
+
+    expect(storedPdfs()).toEqual([
+      ["invoice", "inv-1", farm],
+      ["invoice", "inv-2", farm],
+      ["delivery_note", "dn-1", farm],
+      ["delivery_note", "dn-2", farm],
+    ]);
+  });
+
+  it("reads the finalized documents again, so their PDF buttons find the stored files", async () => {
+    const { result, queryClient } = renderOrders();
+    const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries");
+
+    await act(async () => {
+      await result.current.handleFinalizeInvoicesSuccess(
+        answer(finalized("dn-1", "inv-1")),
+      );
+    });
+
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["/api/commissioning/invoices/inv-1/"],
+    });
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["/api/commissioning/delivery_notes/dn-1/"],
+    });
   });
 
   it("generates every PDF and says how many failed", async () => {
@@ -635,12 +698,9 @@ describe("useOrdersData PDFs after finalizing", () => {
     const { result } = renderOrders();
 
     await act(async () => {
-      await result.current.handleFinalizeInvoicesSuccess({
-        results: [
-          { success: true, delivery_note_id: "dn-1", invoice_id: "inv-1" },
-          { success: true, delivery_note_id: "dn-2", invoice_id: "inv-2" },
-        ],
-      });
+      await result.current.handleFinalizeInvoicesSuccess(
+        answer(finalized("dn-1", "inv-1"), finalized("dn-2", "inv-2")),
+      );
     });
 
     expect(generateAndUploadDeliveryNotePDF).toHaveBeenCalledTimes(2);
@@ -655,9 +715,9 @@ describe("useOrdersData PDFs after finalizing", () => {
     const { result } = renderOrders();
 
     await act(async () => {
-      await result.current.handleFinalizeDeliveryNotesSuccess({
-        results: [{ success: true, delivery_note_id: "dn-1" }],
-      });
+      await result.current.handleFinalizeDeliveryNotesSuccess(
+        answer(finalized("dn-1")),
+      );
     });
 
     expect(generateAndUploadDeliveryNotePDF).toHaveBeenCalledTimes(1);

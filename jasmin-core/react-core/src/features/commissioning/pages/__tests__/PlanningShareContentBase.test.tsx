@@ -407,6 +407,25 @@ describe("PlanningShareContentBase", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("offers finalizing where members see the planned contents", () => {
+    renderPage();
+
+    expect(
+      screen.getByRole("button", { name: "commissioning.finalize" }),
+    ).toBeInTheDocument();
+    expect(grid().columns.some((c) => c.key === "is_finalized")).toBe(true);
+  });
+
+  it("offers no finalizing where the share demand is imported", () => {
+    tenantSettings.values = { uploads_weekly_share_amount: true };
+    renderPage();
+
+    expect(
+      screen.queryByRole("button", { name: "commissioning.finalize" }),
+    ).not.toBeInTheDocument();
+    expect(grid().columns.some((c) => c.key === "is_finalized")).toBe(false);
+  });
+
   it("does not let rows scaffolded from a forecast or from stock be deleted", () => {
     renderPage();
     const canDeleteRecord = grid().permissions?.canDeleteRecord as (
@@ -791,6 +810,37 @@ describe("PlanningShareContentBase still free", () => {
     expect(
       stillFree({ key: "row-leek", unit: "KG", current_stock_begin_of_week: 3 }),
     ).toHaveTextContent("3,00");
+  });
+
+  it("takes off the week's other demand, orders and the other share options", () => {
+    renderPage();
+
+    // 40 kg forecast + 12.5 kg stock − (10 × 0.5 kg + 4 × 1 kg) − 7.5 kg ordered
+    expect(
+      stillFree({
+        key: "row-carrot",
+        unit: "KG",
+        forecast_available_amount: "40.00",
+        forecast_unit: "KG",
+        current_stock_begin_of_week: 12.5,
+        other_demand_this_week: 7.5,
+        "day_dtue_variation_vsmall": 0.5,
+        "day_dtue_variation_vlarge": 1,
+      }),
+    ).toHaveTextContent("36,00");
+  });
+
+  it("takes the other demand off a row from stock alone too", () => {
+    renderPage();
+
+    expect(
+      stillFree({
+        key: "row-leek",
+        unit: "KG",
+        current_stock_begin_of_week: 3,
+        other_demand_this_week: 4,
+      }),
+    ).toHaveTextContent("-1,00");
   });
 });
 

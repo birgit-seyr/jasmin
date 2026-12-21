@@ -21,7 +21,7 @@ export default function NoShareSizesBanner() {
       type="warning"
       banner
       showIcon
-      message={t("commissioning.no_share_sizes.title")}
+      title={t("commissioning.no_share_sizes.title")}
       description={
         <>
           {t("commissioning.no_share_sizes.consequence")}{" "}

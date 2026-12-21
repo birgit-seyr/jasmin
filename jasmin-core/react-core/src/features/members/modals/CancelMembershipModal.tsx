@@ -158,7 +158,7 @@ export const CancelMembershipModal: FC<CancelMembershipModalProps> = ({
       width={560}
       destroyOnHidden
     >
-      <Space direction="vertical" size="middle" className="w-full">
+      <Space orientation="vertical" size="medium" className="w-full">
         {!self && memberName && (
           <Title level={5} className="m-0">
             {memberName}
@@ -168,7 +168,7 @@ export const CancelMembershipModal: FC<CancelMembershipModalProps> = ({
         <Alert
           type="warning"
           showIcon
-          message={t("members.cancel_membership_warning_title")}
+          title={t("members.cancel_membership_warning_title")}
           description={
             <ul className="mb-0 pl-20">
               {self ? (

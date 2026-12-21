@@ -1,4 +1,4 @@
-import { Modal } from "antd";
+import { Modal, Space } from "antd";
 import { useTranslation } from "react-i18next";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import NumberInput from "@shared/ui/NumberInput";
@@ -46,16 +46,21 @@ export function HarvestConfirmationModal({
             {(record.computed_total_amount as number) || 0}{" "}
             {record.computed_unit_label as string}
           </div>
-          <NumberInput
-            aria-label={t("commissioning.actual_harvest")}
-            value={amount}
-            onChange={onChangeAmount}
-            min={0}
-            precision={2}
+          <Space.Compact
+            block
             size="large"
             className="harvest-confirmation-amount"
-            addonAfter={record.computed_unit_label as string}
-          />
+          >
+            <NumberInput
+              aria-label={t("commissioning.actual_harvest")}
+              value={amount}
+              onChange={onChangeAmount}
+              min={0}
+              precision={2}
+              size="large"
+            />
+            <Space.Addon>{record.computed_unit_label as string}</Space.Addon>
+          </Space.Compact>
         </div>
       )}
     </Modal>

@@ -142,7 +142,7 @@ export default function StepConfirmEmail({ data, update, next, back }: StepProps
           type="error"
           showIcon
           className="mb-12"
-          message={getErrorMessage(
+          title={getErrorMessage(
             sendCode.error,
             t("auth.registration.confirm.send_error"),
           )}
@@ -172,7 +172,7 @@ export default function StepConfirmEmail({ data, update, next, back }: StepProps
           <Alert
             type="error"
             showIcon
-            message={error}
+            title={error}
             className="mb-12"
           />
         )}

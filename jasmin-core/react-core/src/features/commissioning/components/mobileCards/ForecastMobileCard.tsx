@@ -35,7 +35,6 @@ export function ForecastMobileCard({
   const plotName = recordText(record, "plot_name");
   const bedNumber = record.bed_number as number | null | undefined;
   const noteText = recordText(record, "note");
-  const isFinalized = !!record.is_finalized;
 
   const tags: string[] = [];
   if (record.for_all_harvest_shares) tags.push(t("commissioning.for_shares"));
@@ -51,15 +50,11 @@ export function ForecastMobileCard({
       </span>
     ) : null;
 
+  // No finalized mark: nothing reads a forecast's finalized flag.
   return (
-    <MobileCard onClick={onEdit && (() => onEdit(record))} finalized={isFinalized}>
+    <MobileCard onClick={onEdit && (() => onEdit(record))}>
       <MobileCardContent>
-        <MobileCardTitle
-          name={articleName}
-          sizeLabel={sizeLabel}
-          finalized={isFinalized}
-          rightSlot={rightSlot}
-        />
+        <MobileCardTitle name={articleName} sizeLabel={sizeLabel} rightSlot={rightSlot} />
         {(plotName || bedNumber != null) && (
           <div className="text-meta">
             {plotName && (

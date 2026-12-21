@@ -148,8 +148,7 @@ export default function WeeklyPlanCopyTools({
           <Select
             aria-label={t("staff.copy_weekly_plan_from")}
             size="small"
-            showSearch
-            optionFilterProp="label"
+            showSearch={{ optionFilterProp: "label" }}
             className="weekly-plan-copy-select"
             placeholder={t("staff.copy_source_week")}
             value={source}

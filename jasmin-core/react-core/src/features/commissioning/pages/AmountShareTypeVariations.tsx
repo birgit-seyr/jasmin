@@ -20,7 +20,7 @@ import {
   PageHeader,
 } from "@shared/ui";
 import { ReadOnlyReportTable } from "@shared/tables";
-import type { ColumnsType } from "antd/es/table";
+import type { TableColumnsType } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -111,10 +111,10 @@ export default function AmountShareTypeVariations({
   const labelColumn = useBoxMatrixLabelColumn();
   const comboColumns = useBoxCombinationColumns(matrixColumns);
 
-  const boxColumns = useMemo<ColumnsType<BoxMatrixRow>>(
+  const boxColumns = useMemo<TableColumnsType<BoxMatrixRow>>(
     () => [
       labelColumn,
-      ...(comboColumns as unknown as ColumnsType<BoxMatrixRow>),
+      ...(comboColumns as unknown as TableColumnsType<BoxMatrixRow>),
     ],
     [labelColumn, comboColumns],
   );

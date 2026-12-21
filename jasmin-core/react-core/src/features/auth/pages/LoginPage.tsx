@@ -182,7 +182,7 @@ const LoginPage = () => {
           {/* Login Card */}
 
           <Card className="auth-card auth-card--narrow auth-card--shadow">
-            <Space direction="vertical" size="large" className="w-full">
+            <Space orientation="vertical" size="large" className="w-full">
               <div className="text-center">
                 <Title level={2}>
                   {isSuperAdminDomain
@@ -203,11 +203,10 @@ const LoginPage = () => {
 
               {displayError && (
                 <Alert
-                  message={displayError}
+                  title={displayError}
                   type="error"
                   showIcon
-                  closable
-                  onClose={() => setLocalError("")}
+                  closable={{ onClose: () => setLocalError("") }}
                 />
               )}
 
@@ -346,7 +345,7 @@ const LoginPage = () => {
           {/* Registration Card */}
           {!isSuperAdminDomain && (
             <Card className="auth-card auth-card--narrow auth-card--shadow">
-              <Space direction="vertical" size="large" className="w-full">
+              <Space orientation="vertical" size="large" className="w-full">
                 <div className="text-center">
                   <Title level={2}>{t("auth.registration.card_title")}</Title>
                   <p className="auth-card-subtitle">
@@ -378,7 +377,7 @@ const LoginPage = () => {
           {/* Trial Subscription Card */}
           {!isSuperAdminDomain && showTrialCard && (
             <Card className="auth-card auth-card--narrow auth-card--shadow">
-              <Space direction="vertical" size="large" className="w-full">
+              <Space orientation="vertical" size="large" className="w-full">
                 <div className="text-center">
                   <Title level={2}>
                     {t("auth.registration.card_title_trial")}
@@ -430,7 +429,7 @@ const LoginPage = () => {
             </Text>
           )}
           <div className="mt-4">
-            <Space split={<Text type="secondary">·</Text>} wrap>
+            <Space separator={<Text type="secondary">·</Text>} wrap>
               <Link to="/privacy-policy" className="text-12">
                 {t("privacy.title")}
               </Link>

@@ -22,7 +22,7 @@ export default function TotalsRowBody({
             colSpan={row.labelColSpan}
             className={
               row.labelFixed
-                ? "ant-table-cell ant-table-cell-fix-left ant-table-cell-fix-left-last"
+                ? "ant-table-cell ant-table-cell-fix ant-table-cell-fix-start"
                 : "ant-table-cell"
             }
           >
