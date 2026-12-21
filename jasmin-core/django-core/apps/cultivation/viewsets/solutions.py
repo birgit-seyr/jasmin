@@ -1,5 +1,6 @@
 from typing import Any
 
+from django.db import transaction
 from django.db.models import Count
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
@@ -9,10 +10,17 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.authz.permissions import CanEditCultivation, IsStaff, RolePermissionsMixin
+from apps.shared.errors import JobAlreadyRunning
 from apps.shared.request_utils import body
+from core.serializers import ErrorResponseSerializer
 
-from ..errors import NoBatchesToPlace, NoPlotsAvailable
-from ..models import CultivationPlanSolution
+from ..errors import (
+    NoBatchesToPlace,
+    NoPlotsAvailable,
+    NumSolutionsOutOfRange,
+    PlanSolveAlreadyRunning,
+)
+from ..models import CultivationPlanSolution, SolverSettings
 from ..query_params import validate_query_params
 from ..schemas import catalogue_param
 from ..serializers import (
@@ -20,6 +28,20 @@ from ..serializers import (
     CultivationPlanSolutionWithDetailsSerializer,
 )
 from ..services.placements import ProposedPlacement, choose_solution, save_placements
+
+
+def _whole_number(value: object) -> int | None:
+    """``value`` as an int when it is a whole number (or its digits), else None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            return None
+    return None
 
 
 class CultivationPlanSolutionViewSet(
@@ -67,6 +89,8 @@ class CultivationPlanSolutionViewSet(
                 "year": drf_serializers.IntegerField(),
                 "num_solutions": drf_serializers.IntegerField(
                     required=False,
+                    min_value=1,
+                    max_value=SolverSettings.MAX_NUM_SOLUTIONS,
                     help_text="Defaults to the tenant's solver setting.",
                 ),
             },
@@ -79,7 +103,9 @@ class CultivationPlanSolutionViewSet(
                     "kind": drf_serializers.CharField(),
                     "status": drf_serializers.CharField(),
                 },
-            )
+            ),
+            400: ErrorResponseSerializer,
+            409: ErrorResponseSerializer,
         },
     )
     @action(detail=False, methods=["post"], url_path="run")
@@ -95,11 +121,20 @@ class CultivationPlanSolutionViewSet(
         from ..tasks import run_cultivation_solver
 
         data = body(request)
-        year = data.get("year")
-        if year in (None, ""):
+        year = _whole_number(data.get("year"))
+        if year is None:
             raise NoBatchesToPlace("A year is required.", field="year")
-        year = int(year)
-        num_solutions = data.get("num_solutions")
+        num_solutions = None
+        if data.get("num_solutions") not in (None, ""):
+            num_solutions = _whole_number(data.get("num_solutions"))
+            if num_solutions is None or not (
+                1 <= num_solutions <= SolverSettings.MAX_NUM_SOLUTIONS
+            ):
+                raise NumSolutionsOutOfRange(
+                    "num_solutions must be a whole number from 1 to "
+                    f"{SolverSettings.MAX_NUM_SOLUTIONS}.",
+                    field="num_solutions",
+                )
 
         if not load_batches(year):
             raise NoBatchesToPlace(
@@ -111,15 +146,23 @@ class CultivationPlanSolutionViewSet(
                 "No outdoor plot has beds configured — add plot contents first."
             )
 
-        job = enqueue_job(
-            kind="cultivation.solve_plan",
-            task=run_cultivation_solver,
-            task_kwargs={
-                "year": year,
-                "num_solutions": int(num_solutions) if num_solutions else None,
-            },
-            created_by=request.user if request.user.is_authenticated else None,
-        )
+        # One run per tenant at a time: a solve may hold a worker for hours,
+        # and the pool is shared with every tenant's mails and sweeps.
+        try:
+            with transaction.atomic():
+                job = enqueue_job(
+                    kind="cultivation.solve_plan",
+                    task=run_cultivation_solver,
+                    task_kwargs={"year": year, "num_solutions": num_solutions},
+                    created_by=(
+                        request.user if request.user.is_authenticated else None
+                    ),
+                    exclusive=True,
+                )
+        except JobAlreadyRunning as error:
+            raise PlanSolveAlreadyRunning(
+                "A solver run is still queued or running."
+            ) from error
         return Response(
             {"job_id": job.id, "kind": job.kind, "status": job.status},
             status=status.HTTP_202_ACCEPTED,

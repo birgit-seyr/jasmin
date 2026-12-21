@@ -17,6 +17,10 @@ day's other movements, its packing above all.
 The planning's stock at the start of a week that isn't past takes in the
 harvests, purchases and waste entered for the week, so a harvest brought in on
 the Monday is there to plan from on the Monday.
+
+In every week, past or not, the planning's stock puts back the week's own
+packing dated in the week before and, for a row with the forecast, leaves out
+the week's own planned harvest there: the planning counts both in the week.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
+from django.db.models import Q
 from django.utils import timezone
 from isoweek import Week
 
@@ -166,6 +171,212 @@ def with_entered_movements_of_the_week(
     return with_movements
 
 
+def with_the_weeks_packing_in_the_week_before(
+    stock_data: dict[tuple, dict], year: int, week: int
+) -> dict[tuple, dict]:
+    """``stock_data``, the stock at the close of the Sunday before the week,
+    with what the week's own shares and orders packed in the week before took
+    put back into the storage it came from: a packing day after the delivery
+    day lies there (``compute_rolled_back_week``), and the planning counts that
+    packing in the week, the row's own shares itself and the rest as
+    ``other_demand_this_week``.
+
+    Put back storage by storage, before a storage below zero is taken as
+    nothing, so a shortage the packing ran into still shows; and whether or
+    not the storage was counted since, as a count after the packing holds what
+    the packing left."""
+    with_packing = dict(stock_data)
+    start, end = _the_week_before(year, week)
+    for (
+        article_id,
+        unit,
+        size,
+        storage_id,
+        amount,
+    ) in MovementShareArticle.objects.filter(
+        Q(
+            movement_type=MovementTypeOptions.SHARE,
+            share_content__share__year=year,
+            share_content__share__delivery_week=week,
+        )
+        | Q(
+            movement_type=MovementTypeOptions.ORDERCONTENT,
+            order_content__order__year=year,
+            order_content__order__delivery_week=week,
+        ),
+        date__gte=start,
+        date__lt=end,
+    ).values_list("share_article_id", "unit", "size", "storage_id", "amount"):
+        storage_key = _storage_key(article_id, unit, size, storage_id)
+        with_packing[storage_key] = _with_movement(
+            with_packing.get(storage_key, {}), -amount
+        )
+    return with_packing
+
+
+def leave_the_weeks_earlier_harvest_to_the_forecast(
+    rows: list[dict[str, Any]],
+) -> None:
+    """Leave to the forecast of each row that carries one the week's own
+    harvest dated in the week before: a harvesting day after the delivery day
+    lies there (``compute_rolled_back_week``), and the stock at the close of
+    the Sunday before holds it.
+
+    The row's stock loses the week's planned harvest there that wasn't
+    entered, which the forecast stands for, and ``harvested_this_week`` counts
+    against the forecast what was entered on the days the week's harvest is
+    planned. Worked out per article over its storages, as the movements of the
+    day move goods between storages (washing, cleaning). A row without the
+    forecast keeps the harvest in its stock, standing in for the forecast it
+    doesn't show.
+
+    Such an entry counts in full, unlike an entry of the week itself, which
+    counts only what it lifts its storage above zero
+    (``with_entered_movements_of_the_week``): what the week before then took
+    from it is taken from the forecast's harvest, not from older stock."""
+    for year, week in {(row["year"], row["delivery_week"]) for row in rows}:
+        week_rows = [
+            row
+            for row in rows
+            if (row["year"], row["delivery_week"]) == (year, week)
+            and row.get("forecast") is not None
+        ]
+        if not week_rows:
+            continue
+        article_ids = sorted({str(row["share_article"]) for row in week_rows})
+        window = _the_week_before(year, week)
+        harvest = _the_weeks_earlier_harvest(
+            year, week, article_ids, window, _last_count_by_storage(article_ids, window)
+        )
+        for row in week_rows:
+            article = (str(row["share_article"]), row["unit"], row["size"])
+            if article not in harvest:
+                continue
+            not_entered, entered = harvest[article]
+            # Each storage below zero counts as nothing in the stock, so the
+            # harvest taken out can't take it below zero either.
+            stock = Decimal(str(row.get("current_stock_begin_of_week") or 0))
+            row["current_stock_begin_of_week"] = float(
+                max(stock - not_entered, Decimal("0"))
+            )
+            row["harvested_this_week"] = float(
+                Decimal(str(row.get("harvested_this_week") or 0)) + entered
+            )
+
+
+def _the_week_before(year: int, week: int) -> tuple[datetime, datetime]:
+    """The week before ``week``, Monday to Sunday, as a range of moments."""
+    monday = Week(year, week).monday()
+    return (
+        timezone.make_aware(datetime.combine(monday - timedelta(days=7), time.min)),
+        timezone.make_aware(datetime.combine(monday, time.min)),
+    )
+
+
+def _last_count_by_storage(
+    article_ids: list[str], window: tuple[datetime, datetime]
+) -> dict[tuple, datetime]:
+    """When each storage of ``article_ids`` was last counted in ``window``."""
+    last_count: dict[tuple, datetime] = {}
+    for (
+        moment,
+        article_id,
+        unit,
+        size,
+        storage_id,
+    ) in MovementShareArticle.objects.filter(
+        movement_type=MovementTypeOptions.INVENTORY,
+        counted_amount__isnull=False,
+        share_article_id__in=article_ids,
+        date__gte=window[0],
+        date__lt=window[1],
+    ).values_list("date", "share_article_id", "unit", "size", "storage_id"):
+        storage_key = _storage_key(article_id, unit, size, storage_id)
+        last_count[storage_key] = max(moment, last_count.get(storage_key, moment))
+    return last_count
+
+
+def _the_weeks_earlier_harvest(
+    year: int,
+    week: int,
+    article_ids: list[str],
+    window: tuple[datetime, datetime],
+    last_count: dict[tuple, datetime],
+) -> dict[tuple[str, str | None, str | None], tuple[Decimal, Decimal]]:
+    """For each (article, unit, size) with a harvest planned in ``window`` for
+    the forecast of the week: the week's planned harvest on the days and
+    storages not entered and not counted since, and what was entered on the
+    days of those plans less what was planned for other weeks there.
+
+    An entry takes the place of its day and storage's plans (its movement is
+    the counted amount less them), whatever week they were for. An entry into
+    another storage on a planned day counts for the week too; one on a day
+    without the week's plan is the week before's own harvest."""
+    total: defaultdict[tuple, Decimal] = defaultdict(Decimal)
+    planned_for_the_week: defaultdict[tuple, Decimal] = defaultdict(Decimal)
+    planned_for_others: defaultdict[tuple, Decimal] = defaultdict(Decimal)
+    entered: set[tuple] = set()
+    moments: dict[tuple, datetime] = {}
+    for (
+        moment,
+        article_id,
+        unit,
+        size,
+        storage_id,
+        amount,
+        harvest_id,
+        forecast_year,
+        forecast_week,
+    ) in MovementShareArticle.objects.filter(
+        movement_type=MovementTypeOptions.HARVEST,
+        share_article_id__in=article_ids,
+        date__gte=window[0],
+        date__lt=window[1],
+    ).values_list(
+        "date",
+        "share_article_id",
+        "unit",
+        "size",
+        "storage_id",
+        "amount",
+        "harvest_id",
+        "theoretical_harvest__forecast__year",
+        "theoretical_harvest__forecast__delivery_week",
+    ):
+        bucket = (
+            timezone.localtime(moment).date(),
+            _storage_key(article_id, unit, size, storage_id),
+        )
+        moments[bucket] = max(moment, moments.get(bucket, moment))
+        total[bucket] += amount
+        if harvest_id is not None:
+            entered.add(bucket)
+        elif (forecast_year, forecast_week) == (year, week):
+            planned_for_the_week[bucket] += amount
+        else:
+            planned_for_others[bucket] += amount
+
+    planned_articles = {bucket[1][:3] for bucket in planned_for_the_week}
+    harvest: dict[tuple, tuple[Decimal, Decimal]] = {
+        article: (Decimal("0"), Decimal("0")) for article in planned_articles
+    }
+    for bucket, planned in planned_for_the_week.items():
+        storage_key = bucket[1]
+        counted = last_count.get(storage_key)
+        if bucket in entered or (counted is not None and counted > moments[bucket]):
+            continue
+        not_entered, entered_amount = harvest[storage_key[:3]]
+        harvest[storage_key[:3]] = (not_entered + planned, entered_amount)
+    planned_days = {(day, storage_key[:3]) for day, storage_key in planned_for_the_week}
+    for bucket in entered:
+        day, storage_key = bucket
+        if (day, storage_key[:3]) in planned_days:
+            not_entered, entered_amount = harvest[storage_key[:3]]
+            for_the_week = max(total[bucket] - planned_for_others[bucket], Decimal("0"))
+            harvest[storage_key[:3]] = (not_entered, entered_amount + for_the_week)
+    return harvest
+
+
 def add_other_demand(rows: list[dict[str, Any]], share_option: str | None) -> None:
     """Give each ``share_option`` planning row, as ``other_demand_this_week``,
     what the week's other packing takes from its article
@@ -196,16 +407,19 @@ def other_demand_of_the_week(
     """What the week's packing other than ``share_option``'s shares of the week
     takes from each (article, unit, size) of ``article_ids``: reseller orders,
     and the shares of the other share options and of other weeks, packed Monday
-    to Sunday.
+    to Sunday, and the week's own orders and shares of other share options
+    packed in the week before.
 
     The planning stock is read at the close of the Sunday before, so packing
-    dated before the Monday is in it already; the planning row subtracts its
-    own shares itself."""
+    dated before the Monday is in it already, but for the week's own, which
+    goes back into it (``with_the_weeks_packing_in_the_week_before``); the
+    planning row subtracts its own shares itself."""
     monday = Week(year, week).monday()
     total: defaultdict[tuple[str, str | None, str | None], Decimal] = defaultdict(
         Decimal
     )
     for (
+        moment,
         article_id,
         unit,
         size,
@@ -214,14 +428,17 @@ def other_demand_of_the_week(
         share_year,
         share_week,
         option,
+        order_year,
+        order_week,
     ) in MovementShareArticle.objects.filter(
         share_article_id__in=article_ids,
         movement_type__in=(MovementTypeOptions.SHARE, MovementTypeOptions.ORDERCONTENT),
-        date__gte=timezone.make_aware(datetime.combine(monday, time.min)),
+        date__gte=_the_week_before(year, week)[0],
         date__lt=timezone.make_aware(
             datetime.combine(monday + timedelta(days=7), time.min)
         ),
     ).values_list(
+        "date",
         "share_article_id",
         "unit",
         "size",
@@ -230,14 +447,18 @@ def other_demand_of_the_week(
         "share_content__share__year",
         "share_content__share__delivery_week",
         "share_content__share__share_type_variation__share_type__share_option",
+        "order_content__order__year",
+        "order_content__order__delivery_week",
     ):
-        own = movement_type == MovementTypeOptions.SHARE and (
-            share_year,
-            share_week,
-            option,
-        ) == (year, week, share_option)
-        if not own:
-            total[(str(article_id), unit, size)] -= amount
+        if movement_type == MovementTypeOptions.SHARE:
+            is_the_weeks = (share_year, share_week) == (year, week)
+            own = is_the_weeks and option == share_option
+        else:
+            is_the_weeks = (order_year, order_week) == (year, week)
+            own = False
+        if own or (timezone.localtime(moment).date() < monday and not is_the_weeks):
+            continue
+        total[(str(article_id), unit, size)] -= amount
     return dict(total)
 
 
@@ -291,12 +512,7 @@ def _entered_movements(
         day = timezone.localtime(moment).date()
         if day not in dates:
             continue
-        storage_key = (
-            str(article_id),
-            unit,
-            size,
-            str(storage_id) if storage_id else None,
-        )
+        storage_key = _storage_key(article_id, unit, size, storage_id)
         by_storage = amounts[day]
         by_storage[storage_key] = by_storage.get(storage_key, Decimal("0")) + amount
         if entry_id is not None:
@@ -306,6 +522,13 @@ def _entered_movements(
     for day, storage_key in entered:
         entered_by_date[day][storage_key] = amounts[day][storage_key]
     return dict(entered_by_date)
+
+
+def _storage_key(
+    article_id: Any, unit: str | None, size: str | None, storage_id: Any
+) -> tuple[str, str | None, str | None, str | None]:
+    """A movement's key in the stock reading."""
+    return (str(article_id), unit, size, str(storage_id) if storage_id else None)
 
 
 def _packing_date(

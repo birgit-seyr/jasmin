@@ -27,7 +27,10 @@ from django.utils import timezone
 from huey import crontab
 from huey.contrib.djhuey import db_periodic_task, periodic_task
 
-from apps.shared.retention import NOTIFICATION_LOG_RETENTION_DAYS
+from apps.shared.retention import (
+    NOTIFICATION_LOG_RETENTION_DAYS,
+    UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS,
+)
 from apps.shared.tenants.sweep import for_each_tenant
 
 log = logging.getLogger("tasks")
@@ -35,10 +38,11 @@ log = logging.getLogger("tasks")
 # EmailLog statuses we DELETE after the retention window: healthy traffic and
 # the two kinds of send that never went out on purpose — ``suppressed`` (the
 # tenant was in onboarding mode) and ``rate_limited`` (the tenant's hourly cap
-# was reached; the office resends long before the window ends). Statuses we
-# KEEP regardless of age, because they're still actionable from an ops /
-# forensic angle, are the rest: ``pending`` (still in flight, or a send that
-# died mid-way) and ``failed`` (network / unknown error worth investigating).
+# was reached; the office resends long before the window ends). The rest stay
+# for the longer ``UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS``, as they're
+# still actionable from an ops / forensic angle: ``pending`` (still in flight,
+# or a send that died mid-way) and ``failed`` (network / unknown error worth
+# investigating).
 DELETABLE_STATUSES = ("sent", "suppressed", "rate_limited")
 
 
@@ -48,21 +52,25 @@ def cleanup_stale_email_logs() -> None:
 
     EmailLog grows linearly with sends. Iterate every tenant schema and
     delete rows older than ``NOTIFICATION_LOG_RETENTION_DAYS`` whose status is in the
-    deletable set (the bulk of healthy traffic). Anything still in
-    flight or in a state ops might want to inspect is kept.
+    deletable set (the bulk of healthy traffic), and every row older than
+    ``UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS``, whatever its status.
     """
     # Imported lazily because ``EmailLog`` lives in a TENANT_APP — the
     # decorator runs at module-load time in any schema, but the actual
     # query only runs once we've entered a tenant via schema_context.
     from apps.notifications.models import EmailLog
 
-    cutoff = timezone.now() - datetime.timedelta(days=NOTIFICATION_LOG_RETENTION_DAYS)
+    now = timezone.now()
+    cutoff = now - datetime.timedelta(days=NOTIFICATION_LOG_RETENTION_DAYS)
+    unresolved_cutoff = now - datetime.timedelta(
+        days=UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS
+    )
     counters = {"deleted": 0}
 
     def prune(tenant) -> None:
         deleted, _ = EmailLog.objects.filter(
-            created_at__lt=cutoff,
-            status__in=DELETABLE_STATUSES,
+            Q(created_at__lt=cutoff, status__in=DELETABLE_STATUSES)
+            | Q(created_at__lt=unresolved_cutoff)
         ).delete()
         counters["deleted"] += deleted
         if deleted:

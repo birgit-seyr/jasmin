@@ -1675,6 +1675,12 @@ class TestHarvestSharePlanningViewSet:
     ``create`` returns 400 "Please enter at least one amount.".
     """
 
+    @pytest.fixture(autouse=True)
+    def _monday_before_week_15(self):
+        # Week 15 of 2026 stays writable: a past week is refused.
+        with time_machine.travel(datetime.datetime(2026, 3, 30, 12, 0), tick=False):
+            yield
+
     @staticmethod
     def _setup():
         article = ShareArticleFactory()

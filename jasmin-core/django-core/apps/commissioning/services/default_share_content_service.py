@@ -23,6 +23,7 @@ from ..errors import (
 from ..models import (
     DefaultShareContent,
     DeliveryStationDay,
+    Forecast,
     MovementShareArticle,
     Reseller,
     Share,
@@ -337,6 +338,18 @@ class DefaultShareContentService:
             list(share_type_variations.values()),
             all_delivery_days_flat,
         )
+        # The week's forecast of the slot, which a planned harvest needs, as
+        # the weekly planning links it.
+        forecast_by_week = {
+            forecast.delivery_week: forecast
+            for forecast in Forecast.objects.filter(
+                year=year,
+                delivery_week__in=future_week_dates,
+                share_article=share_article,
+                unit=unit,
+                size=size,
+            )
+        }
 
         # Build objects in memory
         all_default_contents: list[DefaultShareContent] = []
@@ -427,6 +440,7 @@ class DefaultShareContentService:
                             seller=seller,
                             packing_station=share_article.default_packing_station,
                             kg_per_piece=share_article.kg_per_unit(unit, size),
+                            forecast=forecast_by_week.get(week),
                         )
                         all_share_contents.append(
                             (share_content, share, delivery_day, station)

@@ -473,7 +473,7 @@ def alert_on_stale_backups() -> dict[str, int]:
             "Check that it is up and its cron is installed:\n"
             "  docker compose ps backup\n"
             "  docker compose exec backup crontab -l\n"
-            "  docker compose exec backup tail -50 /var/log/backup.log\n"
+            "  docker compose logs --tail 50 backup\n"
             "A one-shot run: docker compose exec backup "
             "/usr/local/bin/backup.sh now"
         ),
@@ -518,8 +518,8 @@ def _disk_space_dirs() -> list[Path]:
 
     Both are mounted in the huey container (docker-compose.yml): the backups,
     where the nightly dumps and media archives pile up, and the media volume,
-    which Docker keeps in its volume storage next to ``postgres_data`` and
-    ``redis_data``. On a single-disk host the two report the same filesystem.
+    which Docker keeps in its volume storage next to the database's and
+    Redis's volumes. On a single-disk host the two report the same filesystem.
     """
     return [_backup_dir(), Path(settings.MEDIA_ROOT)]
 

@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 
-from apps.commissioning.models import CrateContentInvoiceReseller, InvoiceReseller
+from apps.commissioning.errors import DeliveryNoteNothingToInvoice
+from apps.commissioning.models import (
+    CrateContentInvoiceReseller,
+    CrateDeliveryNoteContent,
+    DeliveryNoteReseller,
+    InvoiceReseller,
+)
 from apps.commissioning.services.invoice_hash import (
     build_hash_payload,
     compute_document_hash,
@@ -24,6 +31,7 @@ from apps.commissioning.tests.factories import (
     ResellerFactory,
     ShareArticleFactory,
 )
+from apps.shared.tenants.models import TenantSettings
 from core.errors import JasminError
 
 
@@ -80,6 +88,59 @@ class TestCreateFromDeliveryNote:
 
         with pytest.raises(JasminError, match="already exists"):
             InvoiceService.create_from_delivery_note(dn)
+
+
+@pytest.mark.django_db
+class TestADeliveryNoteWithNothingToInvoice:
+    """A note without a line the invoice would take over is refused before an
+    invoice is made, and stays as it was."""
+
+    def _note(self):
+        return DeliveryNoteReseller.objects.create(
+            order=OrderFactory(), date=date.today()
+        )
+
+    def _crate_line(self, delivery_note):
+        return CrateDeliveryNoteContent.objects.create(
+            delivery_note=delivery_note,
+            crate_type=CrateFactory(),
+            amount=2,
+            tax_rate=Decimal("19.00"),
+        )
+
+    def test_a_note_without_lines_is_refused(self, tenant):
+        delivery_note = self._note()
+
+        with pytest.raises(DeliveryNoteNothingToInvoice):
+            InvoiceService.create_from_delivery_note(delivery_note)
+
+        assert not InvoiceReseller.objects.filter(
+            reseller=delivery_note.order.reseller
+        ).exists()
+        delivery_note.refresh_from_db()
+        assert delivery_note.is_finalized is False
+
+    def test_crates_kept_off_documents_are_nothing_to_invoice(self, tenant):
+        TenantSettings.objects.create(
+            tenant=tenant,
+            valid_from=timezone.now() - timedelta(seconds=1),
+            crates_should_be_on_documents=False,
+        )
+        delivery_note = self._note()
+        self._crate_line(delivery_note)
+
+        with pytest.raises(DeliveryNoteNothingToInvoice):
+            InvoiceService.create_from_delivery_note(delivery_note)
+
+    def test_crates_on_documents_are_invoiced(self, tenant):
+        delivery_note = self._note()
+        self._crate_line(delivery_note)
+
+        invoice = InvoiceService.create_from_delivery_note(delivery_note)
+
+        assert invoice.crate_items.count() == 1
+        with pytest.raises(JasminError, match="already exists"):
+            InvoiceService.create_from_delivery_note(delivery_note)
 
 
 # ---------------------------------------------------------------------------

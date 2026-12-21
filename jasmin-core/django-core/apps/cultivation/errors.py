@@ -67,6 +67,20 @@ class PlanSolveTimedOut(BadRequestError):
     code = "cultivation.plan_solve_timed_out"
 
 
+class PlanSolveAlreadyRunning(ConflictError):
+    """A solver run of this tenant is still queued or running. One at a time, so
+    a few clicks can't hold every background worker for hours."""
+
+    code = "cultivation.plan_solve_already_running"
+
+
+class NumSolutionsOutOfRange(BadRequestError):
+    """``num_solutions`` must be a whole number within the range the solver
+    settings allow for the default."""
+
+    code = "cultivation.num_solutions_out_of_range"
+
+
 class PlacementOutOfBounds(BadRequestError):
     """A manual placement would run past the end of the plot."""
 

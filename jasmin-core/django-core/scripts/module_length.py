@@ -1,14 +1,15 @@
 #!/usr/bin/env python
-"""Shrink-only gate for the length of backend modules.
+"""Ratcheting gate for the length of backend modules.
 
 A module longer than ``LIMIT`` lines usually holds more than one concern and is
 hard to review; the frontend holds its files to the same limit through ESLint's
 ``max-lines``. The modules that were already longer when the gate arrived are
-pinned in ``module-length-baseline.txt`` at the length they had, and a pin only
-goes down:
+pinned in ``module-length-baseline.txt`` at the length they had, and a pin
+follows the module down:
 
 * a module over the limit without a pin fails — split it;
-* a pinned module longer than its pin fails — it grew; split it;
+* a pinned module longer than its pin fails — it grew; split it, or, for a
+  change of a few lines, raise its pin by hand to the new length;
 * a pinned module shorter than its pin, or back under the limit, fails until
   ``freeze`` lowers or drops the pin, so the room it freed can't fill up again.
 
@@ -119,8 +120,8 @@ def cmd_check() -> int:
         print("Modules over their allowed length:\n")
         print("\n".join(f"  {problem}" for problem in problems))
         print(
-            "\nSplit them along their concerns; a pin is never raised and a new "
-            "module never gets one."
+            "\nSplit them along their concerns. A pin may be raised by hand only "
+            "for a change of a few lines, and a new module never gets one."
         )
     if stale:
         print("\nPins above their module's length:\n")

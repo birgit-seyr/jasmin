@@ -15,7 +15,7 @@ from apps.shared.tenants.rate_limits import enforce_action_quota
 from core.errors import ConflictError
 
 from ..constants import crates_should_be_on_documents
-from ..errors import CommissioningError
+from ..errors import CommissioningError, DeliveryNoteNothingToInvoice
 from ..models import (
     CrateContentInvoiceReseller,
     DeliveryNoteReseller,
@@ -223,6 +223,14 @@ class InvoiceService:
             raise ConflictError(
                 f"Invoice already exists for this delivery note: {existing_invoice.number}",
                 code="invoice.already_exists",
+            )
+
+        has_crates_to_invoice = (
+            crates_should_be_on_documents() and delivery_note.crate_items.exists()
+        )
+        if not delivery_note.items.exists() and not has_crates_to_invoice:
+            raise DeliveryNoteNothingToInvoice(
+                "The delivery note has no lines to invoice."
             )
 
         invoice_date = coerce_document_date(

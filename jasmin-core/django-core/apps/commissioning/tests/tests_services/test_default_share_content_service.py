@@ -15,6 +15,7 @@ from apps.commissioning.models import (
     MovementShareArticle,
     Share,
     ShareContent,
+    TheoreticalHarvest,
 )
 from apps.commissioning.services.default_share_content_service import (
     DefaultShareContentService,
@@ -22,6 +23,7 @@ from apps.commissioning.services.default_share_content_service import (
 from apps.commissioning.tests.factories import (
     DefaultShareContentFactory,
     DeliveryStationDayFactory,
+    ForecastFactory,
     MemberFactory,
     MovementShareArticleFactory,
     ShareArticleFactory,
@@ -417,6 +419,36 @@ class TestCreateDefaultShareContent:
         contents = ShareContent.objects.filter(share__year=2030, share_article=article)
         assert contents.exists()
         assert {content.kg_per_piece for content in contents} == {Decimal("0.200")}
+
+    @time_machine.travel(datetime.datetime(2026, 11, 4, 12, 0), tick=False)
+    def test_the_shares_contents_link_the_weeks_forecast(self, tenant):
+        article = ShareArticleFactory()
+        variation = ShareTypeVariationFactory()
+        delivery_day = SharesDeliveryDayFactory(day_number=2)
+        DeliveryStationDayFactory(delivery_day=delivery_day)
+        forecast = ForecastFactory(
+            year=2030, delivery_week=10, share_article=article, unit="KG", size="M"
+        )
+        data = {
+            "year": 2030,
+            "share_article": str(article.pk),
+            "share_option": "HARVEST_SHARE",
+            "range_1": 10,
+            "range_2": 11,
+            "unit": "KG",
+            "size": "M",
+            f"amount_{variation.pk}": "2",
+        }
+
+        DefaultShareContentService.create_default_share_content(data)
+
+        contents = ShareContent.objects.filter(share__year=2030, share_article=article)
+        assert {
+            (content.share.delivery_week, content.forecast_id) for content in contents
+        } == {(10, forecast.pk), (11, None)}
+        assert TheoreticalHarvest.objects.filter(
+            share_content__in=contents.filter(share__delivery_week=10)
+        ).exists()
 
 
 # ---------------------------------------------------------------------------

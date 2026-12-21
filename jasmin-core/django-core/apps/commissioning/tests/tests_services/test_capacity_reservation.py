@@ -638,12 +638,10 @@ class TestCapacityCheckQueryCounts:
 
 
 @pytest.mark.django_db
-class TestCapacityExcludesNonShippingDeliveries:
-    """Capacity occupancy must use the same 'this delivery actually ships'
-    predicate as demand — a jokered (joker_taken=True) or opted-out
-    (requires_optin + not opted in) delivery does NOT ship that week and must not
-    consume a physical pickup slot, else a capped station-day reports phantom
-    occupancy and falsely rejects new subscribers/moves."""
+class TestEverySubscriptionHoldsItsSlot:
+    """A jokered or opted-out delivery still occupies its station-day slot:
+    the member may give the joker back or opt in without any check, and the
+    station day must still fit."""
 
     def _dsd(self):
         return DeliveryStationDayFactory(
@@ -682,20 +680,20 @@ class TestCapacityExcludesNonShippingDeliveries:
         self._harvest_delivery(dsd)
         assert self._count(dsd) == 1
 
-    def test_jokered_delivery_excluded(self, tenant):
+    def test_jokered_delivery_counts(self, tenant):
         dsd = self._dsd()
-        self._harvest_delivery(dsd)  # ships → counts
-        self._harvest_delivery(dsd, joker=True)  # jokered → must NOT count
-        assert self._count(dsd) == 1
+        self._harvest_delivery(dsd)
+        self._harvest_delivery(dsd, joker=True)
+        assert self._count(dsd) == 2
 
-    def test_opted_out_delivery_excluded(self, tenant):
+    def test_opted_out_delivery_counts(self, tenant):
         dsd = self._dsd()
-        self._harvest_delivery(dsd)  # ships → counts
+        self._harvest_delivery(dsd)
         # requires_optin + default_optin_state=False → is_opted_in=False → opted out
         self._harvest_delivery(dsd, requires_optin=True, default_optin_state=False)
-        assert self._count(dsd) == 1
+        assert self._count(dsd) == 2
 
-    def test_batched_and_peak_also_exclude(self, tenant):
+    def test_batched_and_peak_count_them_too(self, tenant):
         dsd = self._dsd()
         self._harvest_delivery(dsd)
         self._harvest_delivery(dsd, joker=True)
@@ -704,13 +702,43 @@ class TestCapacityExcludesNonShippingDeliveries:
             station_day_ids=[dsd.id],
             year_weeks=[(2026, 2)],
         )
-        assert by_week.get((dsd.id, 2026, 2)) == 1
+        assert by_week.get((dsd.id, 2026, 2)) == 3
         peak, _y, _w = ShareDemandService.peak_occupied_from_week(
             delivery_station_day_id=dsd.id,
             from_year=2026,
             from_week=1,
         )
-        assert peak == 1
+        assert peak == 3
+
+    def test_a_full_day_refuses_a_new_box_though_its_holders_are_off(self, tenant):
+        dsd = self._dsd()
+        dsd.capacity = 2
+        dsd.save(update_fields=["capacity"])
+        self._harvest_delivery(dsd, joker=True)
+        self._harvest_delivery(dsd, requires_optin=True, default_optin_state=False)
+
+        with pytest.raises(DeliveryStationOverCapacity):
+            CapacityReservationService.assert_share_delivery_fits(
+                delivery_station_day_id=dsd.id,
+                year=2026,
+                week=2,
+                is_additional_share_type=False,
+            )
+
+    def test_a_jokered_delivery_saved_in_place_fits(self, tenant):
+        dsd = self._dsd()
+        dsd.capacity = 2
+        dsd.save(update_fields=["capacity"])
+        self._harvest_delivery(dsd)
+        jokered = self._harvest_delivery(dsd, joker=True)
+
+        CapacityReservationService.assert_share_delivery_fits(
+            delivery_station_day_id=dsd.id,
+            year=2026,
+            week=2,
+            is_additional_share_type=False,
+            moving_delivery_id=jokered.pk,
+        )
 
 
 @pytest.mark.django_db

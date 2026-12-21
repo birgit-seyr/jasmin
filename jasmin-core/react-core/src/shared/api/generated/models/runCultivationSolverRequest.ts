@@ -8,6 +8,10 @@
 
 export interface RunCultivationSolverRequest {
   year: number;
-  /** Defaults to the tenant's solver setting. */
+  /**
+     * Defaults to the tenant's solver setting.
+     * @minimum 1
+     * @maximum 20
+     */
   num_solutions?: number;
 }

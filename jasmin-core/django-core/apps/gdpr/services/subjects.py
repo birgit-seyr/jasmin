@@ -74,6 +74,21 @@ class ErasureSubject:
         return cls(reseller=reseller)
 
     @classmethod
+    def of_ex_reseller(cls, reseller: Reseller) -> ErasureSubject:
+        """What the retention sweep erases once ``reseller``'s last activity is
+        past the retention period: :meth:`of_reseller`, unless its login is
+        also a member's or holds a staff role.
+
+        Such a login serves more than the reseller, so it stays and the erasure
+        releases it from the reseller, as :meth:`of_ex_member` does the other
+        way round.
+        """
+        user = reseller.linked_user
+        if user is not None and user.has_any_role(STAFF_ROLES | {Role.MEMBER}):
+            return cls(reseller=reseller)
+        return cls.of_reseller(reseller)
+
+    @classmethod
     def from_keys(
         cls, *, user_pk: str = "", member_pk: str = "", reseller_pk: str = ""
     ) -> ErasureSubject | None:

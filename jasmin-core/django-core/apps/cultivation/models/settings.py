@@ -20,6 +20,9 @@ class SolverSettings(JasminModel):
     plan), not a preference.
     """
 
+    # The most candidate plans one run may produce, as the default or per run.
+    MAX_NUM_SOLUTIONS = 20
+
     # Exactly one active row. Extra rows with is_active=False are the upgrade
     # path to named profiles (add a ``name`` column, keep this constraint).
     is_active = models.BooleanField(default=True)
@@ -42,7 +45,7 @@ class SolverSettings(JasminModel):
     )
     default_num_solutions = models.PositiveSmallIntegerField(
         default=4,
-        validators=[MinValueValidator(1), MaxValueValidator(20)],
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_NUM_SOLUTIONS)],
         help_text="How many distinct candidate plans one run produces.",
     )
 

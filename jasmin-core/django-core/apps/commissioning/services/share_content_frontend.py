@@ -31,7 +31,9 @@ from ..utils.iso_week_utils import (
 from .available_stock import (
     add_available_stock,
     add_other_demand,
+    leave_the_weeks_earlier_harvest_to_the_forecast,
     with_entered_movements_of_the_week,
+    with_the_weeks_packing_in_the_week_before,
 )
 from .delivery_tours import tour_numbers_by_week
 from .movements import allocatable_amount
@@ -196,9 +198,10 @@ class ShareContentFrontendData(ShareContentStock):
     @staticmethod
     def _planning_stock(year: int, delivery_week: int) -> dict[tuple, dict]:
         """The stock at the close of the Sunday before the week, with the
-        harvests, purchases and waste entered for the week unless it is past."""
+        week's own packing dated then put back, and the harvests, purchases
+        and waste entered for the week unless it is past."""
         stock_coords = previous_day_stock_coordinates(Week(year, delivery_week).day(0))
-        return with_entered_movements_of_the_week(
+        stock_data = with_the_weeks_packing_in_the_week_before(
             StockService.get_theoretical_current_stock(
                 year=stock_coords.year,
                 delivery_week=stock_coords.week,
@@ -207,6 +210,7 @@ class ShareContentFrontendData(ShareContentStock):
             year,
             delivery_week,
         )
+        return with_entered_movements_of_the_week(stock_data, year, delivery_week)
 
     @staticmethod
     def _prefetch_pricing_cache(
@@ -445,17 +449,24 @@ class ShareContentFrontendData(ShareContentStock):
                 if available is not None:
                     stock_value += Decimal(str(available))
 
+        inventory_note = "; ".join(collected_notes)
         if any_counted:
-            cs_note = "; ".join(collected_notes)
-            note = f"gezählt; {cs_note}" if cs_note else "gezählt"
+            source = "counted"
+            # The German note serves tabs still running an older bundle; the
+            # page builds its own from the source and the inventory note.
+            note = f"gezählt; {inventory_note}" if inventory_note else "gezählt"
         elif any_stock:
+            source = "calculated"
             note = "errechnet"
         else:
+            source = None
             note = ""
 
         return {
             "current_stock_begin_of_week": float(stock_value),
             "current_stock_note": note,
+            "current_stock_source": source,
+            "current_stock_inventory_note": inventory_note,
             "harvested_this_week": float(harvested),
         }
 
@@ -518,6 +529,7 @@ class ShareContentFrontendData(ShareContentStock):
 
         add_available_stock(rows)
         add_other_demand(rows, share_option)
+        leave_the_weeks_earlier_harvest_to_the_forecast(rows)
         return rows
 
     def purchase_cost_by_week(
@@ -731,6 +743,7 @@ class ShareContentFrontendData(ShareContentStock):
             contents[0].share.share_type_variation_id
         )
         add_other_demand(frontend_data, share_option)
+        leave_the_weeks_earlier_harvest_to_the_forecast(frontend_data)
         return frontend_data[0]
 
     @staticmethod

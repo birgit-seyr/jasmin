@@ -80,10 +80,10 @@ from ..serializers import (
     CreateStornoRequestSerializer,
     DeliveryNoteResellerContentSerializer,
     DeliveryNoteResellerSerializer,
+    DocumentSentToResellerSerializer,
     InvoiceResellerContentSerializer,
     InvoiceResellerSerializer,
     InvoiceSentToAccountingSerializer,
-    InvoiceSentToResellerSerializer,
     OfferGroupSerializer,
     OrderContentItemSerializer,
     OrderContentListResponseSerializer,
@@ -1122,7 +1122,7 @@ class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     @extend_schema(
         request=None,
         responses={
-            200: InvoiceSentToResellerSerializer,
+            200: DocumentSentToResellerSerializer,
             400: ErrorResponseSerializer,
         },
     )
@@ -1148,7 +1148,7 @@ class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         sent = InvoiceService.send_to_reseller(invoice)
         invoice.refresh_from_db(fields=["has_been_sent_to_reseller_at"])
         return Response(
-            InvoiceSentToResellerSerializer(
+            DocumentSentToResellerSerializer(
                 {
                     "sent": sent,
                     "has_been_sent_to_reseller_at": (
@@ -1323,17 +1323,7 @@ class DeliveryNoteResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     @extend_schema(
         request=None,
         responses={
-            200: inline_serializer(
-                name="DeliveryNoteSendToResellerResponse",
-                fields={
-                    "sent": drf_serializers.BooleanField(),
-                    # ISO datetime of the send; null on the ``sent: false`` path
-                    # (SMTP rejected the message, timestamp never set).
-                    "has_been_sent_to_reseller_at": drf_serializers.DateTimeField(
-                        allow_null=True
-                    ),
-                },
-            ),
+            200: DocumentSentToResellerSerializer,
             400: ErrorResponseSerializer,
         },
     )
@@ -1374,15 +1364,14 @@ class DeliveryNoteResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         # timestamp is just for the response payload.
         delivery_note.refresh_from_db(fields=["has_been_sent_to_reseller_at"])
         return Response(
-            {
-                "sent": bool(sent),
-                "has_been_sent_to_reseller_at": (
-                    delivery_note.has_been_sent_to_reseller_at.isoformat()
-                    if delivery_note.has_been_sent_to_reseller_at
-                    else None
-                ),
-            },
-            status=status.HTTP_200_OK,
+            DocumentSentToResellerSerializer(
+                {
+                    "sent": bool(sent),
+                    "has_been_sent_to_reseller_at": (
+                        delivery_note.has_been_sent_to_reseller_at
+                    ),
+                }
+            ).data
         )
 
 

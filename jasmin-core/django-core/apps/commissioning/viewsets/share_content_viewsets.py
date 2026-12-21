@@ -43,6 +43,7 @@ from ..services.station_contents import get_station_contents
 from ..services.station_pickup_weeks_service import StationPickupWeeksService
 from ..utils.iso_week_utils import iso_week_range
 from ..utils.query_params import validate_query_params
+from ..utils.read_only_week import refuse_read_only_week
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +112,8 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
             200: HarvestSharePlanningRowSerializer,
             # DRF field validation (is_valid) / ``ShareContentError`` below.
             400: ErrorResponseSerializer,
-            # ``ShareContentAlreadyPlanned``: the slot was planned meanwhile.
+            # ``ShareContentAlreadyPlanned``: the slot was planned meanwhile;
+            # ``PastWeekError``: the week is read-only.
             409: ErrorResponseSerializer,
         },
         description="Create new share content from planning data.",
@@ -119,6 +121,10 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
     def create(self, request: Request) -> Response:
         serializer = HarvestSharePlanningCreateRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        refuse_read_only_week(
+            serializer.validated_data["year"],
+            serializer.validated_data["delivery_week"],
+        )
 
         # ``validated_data`` carries the dynamic ``day_<id>_variation_<id>`` cells:
         # ``DynamicAmountKeysMixin`` validates and merges them back in (coerced
@@ -141,7 +147,10 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
     @extend_schema(
         parameters=[_PLANNING_ID_PARAMETER],
         request=HarvestSharePlanningUpdateRequestSerializer,
-        responses={200: HarvestSharePlanningRowSerializer},
+        responses={
+            200: HarvestSharePlanningRowSerializer,
+            409: ErrorResponseSerializer,
+        },
         description=f"Update share content. {_PLANNING_PK_FORMAT}",
     )
     def update(
@@ -149,6 +158,7 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
     ) -> Response:
         slot = PlanningSlot.parse(pk, code="share_content.invalid_pk")
         slot.refuse_unknown_unit_or_size(code="share_content.invalid_pk")
+        refuse_read_only_week(slot.year, slot.delivery_week)
         serializer = HarvestSharePlanningUpdateRequestSerializer(
             data=request.data, partial=partial
         )
@@ -192,7 +202,10 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
     @extend_schema(
         parameters=[_PLANNING_ID_PARAMETER],
         request=HarvestSharePlanningUpdateRequestSerializer,
-        responses={200: HarvestSharePlanningRowSerializer},
+        responses={
+            200: HarvestSharePlanningRowSerializer,
+            409: ErrorResponseSerializer,
+        },
         description=(
             "Partially update share content: the slot is rebuilt from the cells "
             "in the body, and a row-level field the body omits (washing, "
@@ -210,12 +223,14 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
             200: inline_serializer(
                 name="HarvestSharePlanningDeleteResponse",
                 fields={"message": drf_serializers.CharField()},
-            )
+            ),
+            409: ErrorResponseSerializer,
         },
         description=f"Delete share content. {_PLANNING_PK_FORMAT}",
     )
     def destroy(self, request: Request, pk: str | None = None) -> Response:
         slot = PlanningSlot.parse(pk, code="share_content.invalid_pk")
+        refuse_read_only_week(slot.year, slot.delivery_week)
         # ``delete_share_planning`` raises ``ShareContentNotFound`` (404) when no
         # rows match; the central exception handler maps it to the canonical body.
         deleted_count = self.service.delete_share_planning(slot=slot)
@@ -228,7 +243,10 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
     @extend_schema(
         parameters=[_PLANNING_ID_PARAMETER],
         request=HarvestSharePlanningBackupRequestSerializer,
-        responses={200: HarvestSharePlanningRowSerializer},
+        responses={
+            200: HarvestSharePlanningRowSerializer,
+            409: ErrorResponseSerializer,
+        },
         description=(
             "Update backup fields on existing ShareContent rows. "
             f"{_PLANNING_PK_FORMAT} "
@@ -239,6 +257,7 @@ class HarvestSharePlanningViewSet(RolePermissionsMixin, viewsets.ViewSet):
     @action(detail=True, methods=["put"], url_path="backup")
     def backup(self, request: Request, pk: str | None = None) -> Response:
         slot = PlanningSlot.parse(pk, code="share_content.invalid_pk")
+        refuse_read_only_week(slot.year, slot.delivery_week)
         serializer = HarvestSharePlanningBackupRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         # ``update_backup_fields`` raises typed errors — ``ShareContentNotFound``

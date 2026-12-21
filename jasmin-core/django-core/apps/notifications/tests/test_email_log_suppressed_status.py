@@ -1,8 +1,9 @@
 """The ``suppressed`` EmailLog status: a send that onboarding mode blocked.
 
 Suppressed rows are pruned after the retention window like healthy traffic —
-as are ``rate_limited`` ones, held back by the hourly cap — and the email log
-API accepts ``suppressed`` as a status filter.
+as are ``rate_limited`` ones, held back by the hourly cap; failed and pending
+rows only after a year — and the email log API accepts ``suppressed`` as a
+status filter.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from apps.commissioning.tests.factories import JasminUserFactory
 from apps.notifications.models import EmailLog
 from apps.notifications.tasks import (
     NOTIFICATION_LOG_RETENTION_DAYS,
+    UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS,
     cleanup_stale_email_logs,
 )
 
@@ -74,6 +76,27 @@ class TestCleanup:
 
         assert list(EmailLog.objects.values_list("recipient", flat=True)) == [
             "recent-held-back@example.org"
+        ]
+
+    def test_failed_and_pending_rows_go_after_a_year(self, tenant):
+        year_old_failed = _log("failed", recipient="year-old-failed@example.org")
+        year_old_pending = _log("pending", recipient="year-old-pending@example.org")
+        old_failed = _log("failed", recipient="old-failed@example.org")
+        EmailLog.objects.filter(
+            pk__in=[year_old_failed.pk, year_old_pending.pk]
+        ).update(
+            created_at=timezone.now()
+            - datetime.timedelta(days=UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS + 1)
+        )
+        EmailLog.objects.filter(pk=old_failed.pk).update(
+            created_at=timezone.now()
+            - datetime.timedelta(days=NOTIFICATION_LOG_RETENTION_DAYS + 1)
+        )
+
+        cleanup_stale_email_logs.call_local()
+
+        assert list(EmailLog.objects.values_list("recipient", flat=True)) == [
+            "old-failed@example.org"
         ]
 
 

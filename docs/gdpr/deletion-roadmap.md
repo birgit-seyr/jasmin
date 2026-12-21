@@ -77,6 +77,14 @@ customer role outlives its member: the sweep erases the member alone and
 releases the login, which keeps its account and loses only the member role
 (`ErasureSubject.of_ex_member`).
 
+The same task erases a reseller ten years after the end of the calendar year
+of its last order, delivery note or invoice; a reseller with none of them is
+kept, and so is one that still supplies the farm (an active seller or
+supplier, or one bought from within the period). Its login goes with it, unless the login is also a member's or holds a
+staff role: then the reseller is erased alone and the login released from it
+(`ErasureSubject.of_ex_reseller`). An invoice the reseller still owes blocks
+the erasure, and the operator is told.
+
 ## Access requests (Art. 15)
 
 `GET /api/gdpr/my-data/` (the person themselves) and

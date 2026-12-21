@@ -963,10 +963,17 @@ class HarvestSharePlanningRowSerializer(serializers.Serializer):
     )
     # Computed in Python (float at the boundary).
     current_stock_begin_of_week = serializers.FloatField(required=False)
+    # German, for tabs still on an older bundle; the page uses the two below.
     current_stock_note = serializers.CharField(allow_blank=True, required=False)
+    current_stock_source = serializers.ChoiceField(
+        choices=["counted", "calculated"], allow_null=True, required=False
+    )
+    current_stock_inventory_note = serializers.CharField(
+        allow_blank=True, required=False
+    )
     harvested_this_week = serializers.FloatField(
         required=False,
-        help_text="Entered harvest of the week, already in the stock; 0 when past.",
+        help_text="Entered harvest for the week, already in the stock.",
     )
     other_demand_this_week = serializers.FloatField(
         required=False,

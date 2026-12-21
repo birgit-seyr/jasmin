@@ -202,8 +202,8 @@ ACTIVITIES: list[Activity] = [
             "None by the platform; depends on the mail provider the tenant configures"
         ),
         retention=(
-            "EmailLog: 90 days; rows in a status that still needs attention "
-            "(pending, failed) are not pruned"
+            "EmailLog: 90 days; rows in a status that may still need attention "
+            "(pending, failed): one year"
         ),
         security_measures=(
             "TLS to the mail server (STARTTLS or SSL, as configured); its "

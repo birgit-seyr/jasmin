@@ -5,6 +5,7 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
+import type { CurrentStockSourceEnum } from './currentStockSourceEnum';
 import type { HarvestSharePlanningRowBackupVariations } from './harvestSharePlanningRowBackupVariations';
 import type { HarvestSharePlanningRowBasicVariations } from './harvestSharePlanningRowBasicVariations';
 import type { HarvestSharePlanningRowTourVariations } from './harvestSharePlanningRowTourVariations';
@@ -107,7 +108,9 @@ export interface HarvestSharePlanningRow {
   forecast_share_type_variation_ids?: string[];
   current_stock_begin_of_week?: number;
   current_stock_note?: string;
-  /** Entered harvest of the week, already in the stock; 0 when past. */
+  current_stock_source?: CurrentStockSourceEnum | null;
+  current_stock_inventory_note?: string;
+  /** Entered harvest for the week, already in the stock. */
   harvested_this_week?: number;
   /** What the week's reseller orders and other shares take from the article, in the row's unit and size. */
   other_demand_this_week?: number;

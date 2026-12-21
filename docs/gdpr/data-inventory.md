@@ -107,6 +107,13 @@ Reseller / delivery-station contact information. **Not member PII**,
 but Art. 4(1) DSGVO covers natural persons identifiable through a
 business contact, so we treat the data accordingly.
 
+A reseller's business relationship counts as ended with its last order,
+delivery note or invoice. Ten years after the end of that calendar year the
+retention sweep anonymises the reseller and its contact, unless the reseller
+still supplies the farm (an active seller or supplier, or one bought from
+within the period); the contact stays when it also serves another reseller or
+a delivery station.
+
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|
 | `company_name`, `first_name`, `last_name`, `acronym` | Identification | Display, invoice header | Contract | While business relationship + 10y | |
@@ -155,7 +162,7 @@ Operational record of every email sent.
 
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|
-| `recipient` | Contact | Delivery target | Contract | 90 days rolling — pruned daily (02:15) by `cleanup_stale_email_logs` (`apps/notifications/tasks.py`); rows in a still-actionable status (pending / failed) are kept past the window until resolved | Indexed |
+| `recipient` | Contact | Delivery target | Contract | 90 days rolling — pruned daily (02:15) by `cleanup_stale_email_logs` (`apps/notifications/tasks.py`); rows in a still-actionable status (pending / failed) are kept for one year | Indexed |
 | `subject`, `template`, `purpose` | Comms | What was sent + why | Contract | 90 days | |
 | `provider_message_id` | Audit | The Message-ID header the platform stamps on the mail, to trace a bounce or a mail-server log line back to the row | Legitimate interest | 90 days | |
 | `error` | Audit | Failure reason | Legitimate interest | 90 days | |
@@ -247,7 +254,7 @@ Consequence the inventory has to acknowledge: encrypted columns
 |---|---|
 | **Art. 15 — Access** | `GET /api/gdpr/my-data/` (`gdpr_my_data_view`, `apps/gdpr/views.py`). Member portal also exposes `MemberConsentsCard` for the consent subset. |
 | **Art. 16 — Rectification** | Member can edit their own profile (`PATCH /api/commissioning/members/{self}/`); office staff can edit any. |
-| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`). |
+| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, resellers ten years after the end of the calendar year of their last order, delivery note or invoice. |
 | **Art. 7(3) — Withdraw consent** | `POST /api/commissioning/consents/{id}/revoke/` (and `MemberConsentsCard` in the UI). |
 | **Art. 20 — Portability** | Same as Art. 15 access — `my-data/` returns the full JSON. |
 

@@ -5,8 +5,9 @@ Three tasks live here:
   * ``anonymise_long_cancelled_members`` — enforces the 10-year retention
     clock that the published retention policy advertises. Without this
     task, ``Member.objects.filter(cancelled_effective_at__lt=ten_years_ago)``
-    would find PII the policy claims is erased. It also deletes the files an
-    earlier erasure had to keep until their own retention window closed.
+    would find PII the policy claims is erased. It erases the resellers past
+    their own retention the same way, and deletes the files an earlier
+    erasure had to keep until their own retention window closed.
 
   * ``alert_on_mass_deletes`` — detects mass-deletion bursts on
     PII / legally-relevant tables. The brute-force alert in
@@ -45,7 +46,7 @@ from collections.abc import Callable
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.core.mail import mail_admins
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from huey import crontab
 from huey.contrib.djhuey import db_periodic_task
@@ -54,6 +55,8 @@ from apps.commissioning.models import (
     DeliveryNoteReseller,
     InvoiceReseller,
     Member,
+    Order,
+    Purchase,
     Reseller,
 )
 from apps.gdpr.errors import RetentionPeriodActive
@@ -64,7 +67,7 @@ from apps.gdpr.services.subjects import (
     anonymized_reseller_q,
 )
 from apps.shared.ops_alerts import alert_operator, first_alert_in_window
-from apps.shared.retention import EX_MEMBER_RETENTION_YEARS
+from apps.shared.retention import EX_MEMBER_RETENTION_YEARS, RESELLER_RETENTION_YEARS
 from apps.shared.tenants.sweep import for_each_tenant
 
 log = logging.getLogger("gdpr")
@@ -105,6 +108,47 @@ def _candidates_for_anonymisation(cutoff: datetime.date):
     )
 
 
+def _reseller_retention_cutoff(today: datetime.date | None = None) -> datetime.date:
+    """The latest day a reseller's last activity may fall on and be past the
+    retention period, which runs from the end of that day's calendar year."""
+    year = (today or timezone.localdate()).year - RESELLER_RETENTION_YEARS - 1
+    return datetime.date(year, 12, 31)
+
+
+def _resellers_past_retention(cutoff: datetime.date) -> QuerySet[Reseller]:
+    """Resellers not yet anonymised whose orders, delivery notes and invoices
+    all lie on or before ``cutoff``: the newest of them is the last activity.
+
+    A reseller with none of the three (one only supplying, or never used) has
+    no last activity and stays. So does one that still supplies the farm: an
+    active seller or supplier, or one the farm bought from after the cutoff's
+    year. An order and a purchase count by their year, a document without a
+    date as recent.
+    """
+    orders = Order.objects.filter(reseller=OuterRef("pk"))
+    notes = DeliveryNoteReseller.objects.filter(order__reseller=OuterRef("pk"))
+    invoices = InvoiceReseller.objects.filter(reseller=OuterRef("pk"))
+    recent_purchases = Purchase.objects.filter(
+        seller=OuterRef("pk"), year__gt=cutoff.year
+    )
+    recent = Q(date__isnull=True) | Q(date__gt=cutoff)
+    still_supplying = (
+        Q(is_seller=True, is_active_seller=True)
+        | Q(is_supplier=True, is_active_supplier=True)
+        | Exists(recent_purchases)
+    )
+    return (
+        Reseller.objects.filter(Exists(orders) | Exists(notes) | Exists(invoices))
+        .exclude(Exists(orders.filter(year__gt=cutoff.year)))
+        .exclude(Exists(notes.filter(recent)))
+        .exclude(Exists(invoices.filter(recent)))
+        .exclude(still_supplying)
+        .exclude(anonymized_reseller_q())
+        .select_related("linked_user", "contact")
+        .order_by("pk")
+    )
+
+
 @db_periodic_task(crontab(hour="3", minute="0"), retries=2, retry_delay=600)
 def anonymise_long_cancelled_members() -> dict[str, int]:
     """Anonymise ex-members past the 10-year retention window.
@@ -139,21 +183,32 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
         erasure raised. The operator gets an email per tenant listing those
         members, at most once a day; the sweep tries them again every night.
 
+    Resellers go the same way once their last order, delivery note or invoice
+    is past their retention (``_resellers_past_retention``), logged as
+    ``gdpr.reseller_anonymised`` / ``_login_kept`` / ``_blocked`` /
+    ``_anonymisation_failed``, with one operator email per tenant for the
+    failed and the blocked ones.
+
     A tenant whose sweep raises outside a member's erasure (the file purge,
     say) is not counted as scanned, and ``for_each_tenant`` emails the
     operator about it.
     """
     cutoff = _retention_cutoff()
+    reseller_cutoff = _reseller_retention_cutoff()
     log.info(
-        "gdpr.retention_sweep_start cutoff=%s retention_years=%s",
+        "gdpr.retention_sweep_start cutoff=%s retention_years=%s reseller_cutoff=%s",
         cutoff.isoformat(),
         EX_MEMBER_RETENTION_YEARS,
+        reseller_cutoff.isoformat(),
     )
 
     counters = {
         "anonymised": 0,
         "blocked": 0,
         "failed": 0,
+        "resellers_anonymised": 0,
+        "resellers_blocked": 0,
+        "resellers_failed": 0,
         "files_purged_for": 0,
         "tenants_scanned": 0,
         "tenants_failed": 0,
@@ -192,6 +247,7 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
                 throttle_key=f"gdpr.ex_member_blocked:{tenant.schema_name}",
                 throttle_seconds=7 * 24 * 3600,
             )
+        _sweep_resellers(tenant, reseller_cutoff, counters)
         counters["files_purged_for"] += _purge_files_kept_by_erasure(cutoff)
         counters["tenants_scanned"] += 1
 
@@ -205,10 +261,14 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
 
     log.info(
         "gdpr.retention_sweep_done anonymised=%s blocked=%s failed=%s "
+        "resellers_anonymised=%s resellers_blocked=%s resellers_failed=%s "
         "files_purged_for=%s tenants_scanned=%s tenants_failed=%s",
         counters["anonymised"],
         counters["blocked"],
         counters["failed"],
+        counters["resellers_anonymised"],
+        counters["resellers_blocked"],
+        counters["resellers_failed"],
         counters["files_purged_for"],
         counters["tenants_scanned"],
         counters["tenants_failed"],
@@ -273,6 +333,78 @@ def _run_for_current_schema(
                 )
             anonymised += 1
 
+    return anonymised, blocked
+
+
+def _sweep_resellers(tenant, cutoff: datetime.date, counters: dict[str, int]) -> None:
+    """The reseller half of a tenant's retention sweep, with an operator email
+    when an erasure failed, and a weekly one while invoices still owed block
+    some."""
+    failed_reseller_ids: list[str] = []
+    anonymised, blocked = _run_resellers_for_current_schema(
+        cutoff, failed_reseller_ids=failed_reseller_ids
+    )
+    counters["resellers_anonymised"] += anonymised
+    counters["resellers_blocked"] += blocked
+    counters["resellers_failed"] += len(failed_reseller_ids)
+    if failed_reseller_ids:
+        alert_operator(
+            f"{tenant.name}: {len(failed_reseller_ids)} reseller erasure(s) failed",
+            f"Tenant '{tenant.name}' (schema {tenant.schema_name}): the erasure "
+            f"of these resellers past the {RESELLER_RETENTION_YEARS}-year "
+            f"retention raised an error: {', '.join(failed_reseller_ids)}. The "
+            "huey container's log (docker compose logs huey) holds each "
+            "traceback as gdpr.reseller_anonymisation_failed; the sweep tries "
+            "them again every night.",
+            throttle_key=f"gdpr.reseller_failed:{tenant.schema_name}",
+            throttle_seconds=20 * 3600,
+        )
+    if blocked:
+        alert_operator(
+            f"{tenant.name}: {blocked} reseller erasure(s) blocked",
+            f"Tenant '{tenant.name}' (schema {tenant.schema_name}) has {blocked} "
+            f"reseller(s) past the {RESELLER_RETENTION_YEARS}-year retention who "
+            "still owe an invoice. The office has to settle or close it; the "
+            "huey container's log lists each as gdpr.reseller_blocked.",
+            throttle_key=f"gdpr.reseller_blocked:{tenant.schema_name}",
+            throttle_seconds=7 * 24 * 3600,
+        )
+
+
+def _run_resellers_for_current_schema(
+    cutoff: datetime.date, *, failed_reseller_ids: list[str] | None = None
+) -> tuple[int, int]:
+    """Erase the resellers past the retention period under the active schema,
+    each in its own transaction, as :func:`_run_for_current_schema` erases the
+    members. Returns ``(anonymised_count, blocked_count)``."""
+    anonymised = 0
+    blocked = 0
+    for reseller in _resellers_past_retention(cutoff).iterator():
+        try:
+            subject = ErasureSubject.of_ex_reseller(reseller)
+            GDPRService.anonymize_subject(subject)
+        except RetentionPeriodActive as exc:
+            log.warning(
+                "gdpr.reseller_blocked reseller_id=%s reasons=%s",
+                reseller.pk,
+                "|".join(exc.details.get("reasons", [])) or "unknown",
+            )
+            blocked += 1
+        except Exception:
+            log.exception(
+                "gdpr.reseller_anonymisation_failed reseller_id=%s", reseller.pk
+            )
+            if failed_reseller_ids is not None:
+                failed_reseller_ids.append(reseller.pk)
+        else:
+            log.info("gdpr.reseller_anonymised reseller_id=%s", reseller.pk)
+            if subject.user is None and reseller.linked_user_id is not None:
+                log.info(
+                    "gdpr.reseller_login_kept reseller_id=%s user_id=%s",
+                    reseller.pk,
+                    reseller.linked_user_id,
+                )
+            anonymised += 1
     return anonymised, blocked
 
 

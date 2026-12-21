@@ -249,6 +249,15 @@ class InvoiceEInvoiceFailed(InternalError):
     code = "invoice.e_invoice_failed"
 
 
+class DeliveryNoteNothingToInvoice(ConflictError):
+    """The delivery note has no line an invoice would take over: no article
+    lines, and no crate lines or crates kept off documents. An invoice links to
+    its delivery note only through its lines, so an empty one could be made
+    again and again, each with a number of its own."""
+
+    code = "invoice.nothing_to_invoice"
+
+
 class OfferGroupNotFound(NotFoundError):
     code = "offer_group.not_found"
 

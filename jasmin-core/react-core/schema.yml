@@ -7487,7 +7487,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeliveryNoteSendToResellerResponse'
+                $ref: '#/components/schemas/DocumentSentToReseller'
           description: ''
         '400':
           content:
@@ -10129,6 +10129,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/HarvestSharePlanningRow'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -10188,6 +10194,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/HarvestSharePlanningRow'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -10232,6 +10244,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HarvestSharePlanningDeleteResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '401':
           content:
@@ -10285,6 +10303,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HarvestSharePlanningRow'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '401':
           content:
@@ -11105,7 +11129,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvoiceSentToReseller'
+                $ref: '#/components/schemas/DocumentSentToReseller'
           description: ''
         '400':
           content:
@@ -25245,13 +25269,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/RunCultivationSolverResponse'
           description: ''
-        '401':
+        '400':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
           content:
             application/json:
               schema:
@@ -34667,6 +34697,14 @@ components:
           maxLength: 200
         is_greenhouse:
           type: boolean
+    CurrentStockSourceEnum:
+      enum:
+      - counted
+      - calculated
+      type: string
+      description: |-
+        * `counted` - counted
+        * `calculated` - calculated
     CurrentTenant:
       type: object
       description: |-
@@ -35907,18 +35945,6 @@ components:
       properties:
         is_cancelled:
           type: boolean
-    DeliveryNoteSendToResellerResponse:
-      type: object
-      properties:
-        sent:
-          type: boolean
-        has_been_sent_to_reseller_at:
-          type: string
-          format: date-time
-          nullable: true
-      required:
-      - has_been_sent_to_reseller_at
-      - sent
     DeliveryNoteUploadPdfResponse:
       type: object
       properties:
@@ -36651,6 +36677,23 @@ components:
       description: |-
         * `given` - given
         * `received` - received
+    DocumentSentToReseller:
+      type: object
+      description: |-
+        Response of the invoice and delivery-note ``send_to_reseller`` actions.
+        ``sent`` is False when the email did not go out: the mail server refused
+        it (its EmailLog row holds the error), or the tenant has no SMTP host, or
+        the PDF or template could not be loaded (logged server-side).
+      properties:
+        sent:
+          type: boolean
+        has_been_sent_to_reseller_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - has_been_sent_to_reseller_at
+      - sent
     DocumentTypeEnum:
       enum:
       - invoice
@@ -37937,10 +37980,16 @@ components:
           format: double
         current_stock_note:
           type: string
+        current_stock_source:
+          allOf:
+          - $ref: '#/components/schemas/CurrentStockSourceEnum'
+          nullable: true
+        current_stock_inventory_note:
+          type: string
         harvested_this_week:
           type: number
           format: double
-          description: Entered harvest of the week, already in the stock; 0 when past.
+          description: Entered harvest for the week, already in the stock.
         other_demand_this_week:
           type: number
           format: double
@@ -38790,7 +38839,7 @@ components:
       type: object
       description: |-
         Response of the invoice ``send_to_accounting`` action, shaped like
-        :class:`InvoiceSentToResellerSerializer`.
+        :class:`DocumentSentToResellerSerializer`.
       properties:
         sent:
           type: boolean
@@ -38800,23 +38849,6 @@ components:
           nullable: true
       required:
       - has_been_sent_to_accounting_at
-      - sent
-    InvoiceSentToReseller:
-      type: object
-      description: |-
-        Response of the invoice ``send_to_reseller`` action. ``sent`` is False
-        when the email did not go out: the mail server refused it (its EmailLog
-        row holds the error), or the tenant has no SMTP host, or the PDF or
-        template could not be loaded (logged server-side).
-      properties:
-        sent:
-          type: boolean
-        has_been_sent_to_reseller_at:
-          type: string
-          format: date-time
-          nullable: true
-      required:
-      - has_been_sent_to_reseller_at
       - sent
     InvoiceUploadPdfResponse:
       type: object
@@ -46730,6 +46762,8 @@ components:
           type: integer
         num_solutions:
           type: integer
+          maximum: 20
+          minimum: 1
           description: Defaults to the tenant's solver setting.
       required:
       - year

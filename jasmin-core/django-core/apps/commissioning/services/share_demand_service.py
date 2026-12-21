@@ -269,20 +269,17 @@ class SubscriptionDemandBackend:
         # quantity_for_station_day, the external backend, and the
         # DeliveryStationDay.capacity docstring. Counting rows would under-occupy
         # multi-quantity subscriptions and let a capped station-day overfill.
-        # Occupancy must use the SAME "this delivery actually ships"
-        # predicate as demand — a jokered (joker_taken) or opted-out delivery
-        # does not ship that week and must not consume a physical pickup slot,
-        # else a capped station-day reports phantom occupancy and falsely
-        # rejects new subscribers/moves. Mirrors the demand methods above.
+        # A subscription holds its slot whatever its joker or opt-in state, so
+        # unlike demand this counts jokered and opted-out deliveries too: the
+        # member can opt in or give the joker back without any check, and the
+        # station day must still fit.
         deliveries = (
             ShareDelivery.objects.filter(
                 delivery_station_day_id=delivery_station_day_id,
                 share__year=year,
                 share__delivery_week=delivery_week,
                 share__share_type_variation__share_type__is_additional_share_type=False,
-            )
-            .filter(ShareDelivery.delivery_counts_q())
-            .aggregate(n=Sum(Coalesce("subscription__quantity", 1)))["n"]
+            ).aggregate(n=Sum(Coalesce("subscription__quantity", 1)))["n"]
             or 0
         )
         # Active draft reservations also hold a slot (see CapacityReservation),
@@ -321,8 +318,7 @@ class SubscriptionDemandBackend:
                 share__delivery_week__in=weeks,
                 share__share_type_variation__share_type__is_additional_share_type=False,
             )
-            # Jokered/opted-out don't ship — the ONE canonical predicate.
-            .filter(ShareDelivery.delivery_counts_q())
+            # Every subscription holds its slot (see ``capacity_count``).
             .values(
                 "delivery_station_day_id",
                 "share__year",
@@ -375,8 +371,7 @@ class SubscriptionDemandBackend:
                 share__share_type_variation__share_type__is_additional_share_type=False,
             )
             .filter(future_deliveries)
-            # Jokered/opted-out don't ship — the ONE canonical predicate.
-            .filter(ShareDelivery.delivery_counts_q())
+            # Every subscription holds its slot (see ``capacity_count``).
             .values("share__year", "share__delivery_week")
             .annotate(count=Sum(Coalesce("subscription__quantity", 1)))
         )

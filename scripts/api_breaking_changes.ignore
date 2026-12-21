@@ -26,3 +26,12 @@ POST /api/commissioning/theoretical_wash_amounts/ API removed without deprecatio
 DELETE /api/commissioning/theoretical_wash_amounts/{id}/ API removed without deprecation
 PATCH /api/commissioning/theoretical_wash_amounts/{id}/ API removed without deprecation
 PUT /api/commissioning/theoretical_wash_amounts/{id}/ API removed without deprecation
+
+# A solver run asks for 1 to 20 candidate plans, the range the solver setting
+# allows. The planner page sends only the year, never a number of plans.
+POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's max was set to `20.00` (media type: application/json)
+POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's max was set to `20.00` (media type: application/x-www-form-urlencoded)
+POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's max was set to `20.00` (media type: multipart/form-data)
+POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's min was set to `1.00` (media type: application/json)
+POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's min was set to `1.00` (media type: application/x-www-form-urlencoded)
+POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's min was set to `1.00` (media type: multipart/form-data)

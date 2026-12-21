@@ -14,6 +14,11 @@ it applies.
 # ``GDPRService.check_retention_blocks``).
 EX_MEMBER_RETENTION_YEARS = 10
 
+# HGB §257 (1, 4) / AO §147 (1, 3) — invoices and the records behind them:
+# ten years from the end of the calendar year of a reseller's last order,
+# delivery note or invoice. After that the reseller's personal data goes.
+RESELLER_RETENTION_YEARS = 10
+
 # Abandoned share-import batches, i.e. the FAILED / PREVIEW_READY rows an
 # upload-and-preview cycle leaves behind. APPLIED rows are never swept:
 # they are the audit trail of which membership changes actually happened.
@@ -34,3 +39,8 @@ UNSENT_OFFER_PDF_RETENTION_DAYS = 7
 # window. 90 days is long enough to answer "did this member get the
 # invoice?", short enough not to bloat either per-tenant table.
 NOTIFICATION_LOG_RETENTION_DAYS = 90
+
+# A pending or failed ``EmailLog`` row outlives that window, as someone may
+# still be looking into it, but nothing ever marks one resolved: after a year
+# its recipient and subject go too.
+UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS = 365

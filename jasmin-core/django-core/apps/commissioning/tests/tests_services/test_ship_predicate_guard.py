@@ -23,7 +23,21 @@ _PREDICATE_TOKENS = ("shippable(", "delivery_counts_q(", "opted_out_q(")
 
 # (module-relative-path, function name) → why the raw aggregation is correct
 # WITHOUT the ship predicate. Keep this list short and justified.
-_ALLOWED_RAW_AGGREGATIONS: dict[tuple[str, str], str] = {}
+_SLOT_REASON = (
+    "station-day capacity: a subscription holds its slot whatever its joker or "
+    "opt-in state, so opting in or giving a joker back can't overfill the day"
+)
+_ALLOWED_RAW_AGGREGATIONS: dict[tuple[str, str], str] = {
+    ("commissioning/services/share_demand_service.py", "capacity_count"): _SLOT_REASON,
+    (
+        "commissioning/services/share_demand_service.py",
+        "capacity_counts_by_week",
+    ): _SLOT_REASON,
+    (
+        "commissioning/services/share_demand_service.py",
+        "peak_occupied_from_week",
+    ): _SLOT_REASON,
+}
 
 
 def _function_spans(tree: ast.Module, source: str) -> list[tuple[str, str]]:

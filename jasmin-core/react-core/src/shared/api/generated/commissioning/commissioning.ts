@@ -209,7 +209,6 @@ import type {
   DeliveryNoteResellerContent,
   DeliveryNoteResellerContentRequest,
   DeliveryNoteResellerRequest,
-  DeliveryNoteSendToResellerResponse,
   DeliveryNoteUploadPdfResponse,
   DeliveryStation,
   DeliveryStationDay,
@@ -219,6 +218,7 @@ import type {
   DeliveryStationsToursOverviewResponse,
   DeliveryTourResponse,
   DeliveryToursUpdateRequest,
+  DocumentSentToReseller,
   DocumentationAggregationItem,
   DocumentationSummaryRow,
   ErrorResponse,
@@ -243,7 +243,6 @@ import type {
   InvoiceResellerContentRequest,
   InvoiceResellerRequest,
   InvoiceSentToAccounting,
-  InvoiceSentToReseller,
   InvoiceUploadPdfResponse,
   LabelTemplate,
   LabelTemplateRequest,
@@ -9806,7 +9805,7 @@ export const commissioningDeliveryNotesSendToResellerCreate = (
 ) => {
 
 
-      return axiosService<DeliveryNoteSendToResellerResponse>(
+      return axiosService<DocumentSentToReseller>(
       {url: `/api/commissioning/delivery_notes/${id}/send_to_reseller/`, method: 'POST', signal
     },
       );
@@ -15245,7 +15244,7 @@ export const commissioningInvoicesSendToResellerCreate = (
 ) => {
 
 
-      return axiosService<InvoiceSentToReseller>(
+      return axiosService<DocumentSentToReseller>(
       {url: `/api/commissioning/invoices/${id}/send_to_reseller/`, method: 'POST', signal
     },
       );

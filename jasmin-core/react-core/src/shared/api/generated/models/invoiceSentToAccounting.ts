@@ -8,7 +8,7 @@
 
 /**
  * Response of the invoice ``send_to_accounting`` action, shaped like
- * :class:`InvoiceSentToResellerSerializer`.
+ * :class:`DocumentSentToResellerSerializer`.
  */
 export interface InvoiceSentToAccounting {
   sent: boolean;
