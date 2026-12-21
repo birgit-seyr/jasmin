@@ -600,6 +600,50 @@ class TestPurchaseViewSet:
 
         assert resp.status_code == status.HTTP_200_OK, resp.data
 
+    def test_an_article_not_marked_as_purchased_is_refused(self, api_client, tenant):
+        article = ShareArticleFactory(is_purchased=False)
+
+        resp = self._post_purchase(api_client, article, StorageFactory())
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "purchase.article_not_purchased"
+        assert not Purchase.objects.filter(share_article=article).exists()
+
+    def test_moving_a_purchase_to_an_article_not_purchased_is_refused(
+        self, api_client, tenant
+    ):
+        purchase = PurchaseFactory(**self.KEY, storage=StorageFactory())
+        other = ShareArticleFactory(is_purchased=False)
+
+        resp = api_client.patch(
+            reverse("purchase-detail", args=[purchase.pk]),
+            {"share_article": str(other.id)},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "purchase.article_not_purchased"
+
+    def test_a_purchase_of_an_article_no_longer_purchased_stays_editable(
+        self, api_client, tenant
+    ):
+        purchase = PurchaseFactory(**self.KEY, storage=StorageFactory())
+        article = purchase.share_article
+        article.is_purchased = False
+        article.save(update_fields=["is_purchased"])
+
+        resp = api_client.patch(
+            reverse("purchase-detail", args=[purchase.pk]),
+            {
+                "share_article": str(article.id),
+                "amount": "6",
+                "storage": str(purchase.storage_id),
+            },
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+
 
 # ---------------------------------------------------------------------------
 # ForecastViewSet

@@ -453,14 +453,29 @@ class CurrentStockComparisonView(APIViewRolePermissionsMixin, APIView):
         inventory_start = inventory_date.replace(hour=0, minute=0, second=0)
         inventory_end = inventory_date.replace(hour=23, minute=59, second=59)
 
-        entries = MovementShareArticle.objects.filter(
-            movement_type=MovementTypeOptions.INVENTORY,
-            share_article_id=parsed["share_article_id"],
-            unit=parsed["unit"],
-            size=parsed["size"],
-            storage_id=parsed["storage_id"],
-            date__gte=inventory_start,
-            date__lte=inventory_end,
+        # The stock lock before the rows, in the order saving a count and the
+        # harvest cascade take them; the rows locked before the finalized check,
+        # so a finalize committing meanwhile is seen.
+        CurrentBalanceService.acquire_locks_for_entities(
+            [
+                (
+                    parsed["share_article_id"],
+                    parsed["unit"],
+                    parsed["size"],
+                    parsed["storage_id"],
+                )
+            ]
+        )
+        entries = list(
+            MovementShareArticle.objects.select_for_update().filter(
+                movement_type=MovementTypeOptions.INVENTORY,
+                share_article_id=parsed["share_article_id"],
+                unit=parsed["unit"],
+                size=parsed["size"],
+                storage_id=parsed["storage_id"],
+                date__gte=inventory_start,
+                date__lte=inventory_end,
+            )
         )
 
         if any(entry.is_finalized for entry in entries):
@@ -468,7 +483,9 @@ class CurrentStockComparisonView(APIViewRolePermissionsMixin, APIView):
                 "Inventory entry is finalized — unfinalize it before deleting it."
             )
 
-        deleted_count, _ = entries.delete()
+        deleted_count, _ = MovementShareArticle.objects.filter(
+            pk__in=[entry.pk for entry in entries]
+        ).delete()
 
         if deleted_count == 0:
             raise InventoryEntryNotFound("Inventory entry not found")

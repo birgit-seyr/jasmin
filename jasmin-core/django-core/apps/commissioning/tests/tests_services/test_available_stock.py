@@ -13,7 +13,8 @@ is entered, that day's harvest movements are added to its storages.
 
 The planning's stock at the start of a week that isn't past takes in the
 harvests, purchases and waste entered for the week, and an article harvested
-without a plan gets a row of its own.
+without a plan gets a row of its own. Each row also carries what the week's
+other packing takes from its article: orders and the other share options.
 
 The stock itself comes from the stock service, which answers per day here and
 is asked for the rows' articles only.
@@ -31,7 +32,7 @@ import pytest
 import time_machine
 from django.utils import timezone
 
-from apps.commissioning.models import Share
+from apps.commissioning.models import Share, SharesDeliveryDay
 from apps.commissioning.services.available_stock import (
     add_available_stock,
     available_stock_key,
@@ -41,11 +42,14 @@ from apps.commissioning.tests.factories import (
     DeliveryStationDayFactory,
     HarvestFactory,
     MovementShareArticleFactory,
+    OrderContentFactory,
+    OrderFactory,
     PurchaseFactory,
     ShareArticleFactory,
     ShareContentFactory,
     ShareFactory,
     SharesDeliveryDayFactory,
+    ShareTypeFactory,
     ShareTypeVariationFactory,
     StorageFactory,
     TheoreticalHarvestFactory,
@@ -772,3 +776,106 @@ class TestTheStockAtTheStartOfTheWeek:
         assert row is not None
         assert row["current_stock_begin_of_week"] == 2.0
         assert row["harvested_this_week"] == 0.0
+
+
+def _packing(article, day_of_november, amount, *, share_content=None):
+    """A packing movement at noon of that day of November 2026: of
+    ``share_content``'s shares, else of a reseller order."""
+    source = (
+        {"movement_type": "SHARECONTENT", "share_content": share_content}
+        if share_content
+        else {
+            "movement_type": "ORDERCONTENT",
+            "order_content": OrderContentFactory(
+                order=OrderFactory(year=2026, delivery_week=WEEK, day_number=FRIDAY),
+                share_article=article,
+            ),
+        }
+    )
+    return MovementShareArticleFactory(
+        date=timezone.make_aware(datetime.datetime(2026, 11, day_of_november, 12, 0)),
+        share_article=article,
+        amount=-Decimal(amount),
+        is_theoretical=True,
+        **source,
+    )
+
+
+@pytest.mark.django_db
+class TestTheWeeksOtherDemand:
+    """What the week's other packing takes from the row's article: reseller
+    orders and the other share options' shares, packed Monday to Sunday. The
+    row's own shares stay out, which the page subtracts itself, and so does
+    packing before the Monday, which the stock at its start holds already."""
+
+    def _line(self, article, share_option="HARVEST_SHARE"):
+        friday = SharesDeliveryDay.objects.filter(day_number=FRIDAY).first()
+        if friday is None:
+            friday = SharesDeliveryDayFactory(
+                day_number=FRIDAY, default_packing_day=FRIDAY
+            )
+        return ShareContentFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=WEEK,
+                delivery_day=friday,
+                share_type_variation=ShareTypeVariationFactory(
+                    share_type=ShareTypeFactory(share_option=share_option)
+                ),
+            ),
+            share_article=article,
+            delivery_station=DeliveryStationDayFactory(
+                delivery_day=friday
+            ).delivery_station,
+            amount=Decimal("5"),
+            unit="KG",
+            size="M",
+        )
+
+    def test_counts_the_orders_and_other_share_options_packed_this_week(self, tenant):
+        carrots = ShareArticleFactory()
+        own = self._line(carrots)
+        fruit = self._line(carrots, share_option="HARVEST_SHARE_FRUIT")
+        _packing(carrots, 12, "7.5")
+        _packing(carrots, 13, "3", share_content=fruit)
+        _packing(carrots, 13, "30", share_content=own)
+
+        with _stock_on({SUNDAY_BEFORE_THE_WEEK: _in_stock(carrots, "40")}):
+            row = _planning_row(carrots)
+
+        assert row is not None
+        assert row["other_demand_this_week"] == 10.5
+
+    def test_packing_before_the_monday_stays_out(self, tenant):
+        carrots = ShareArticleFactory()
+        self._line(carrots)
+        _packing(carrots, 7, "7.5")
+
+        with _stock_on({SUNDAY_BEFORE_THE_WEEK: _in_stock(carrots, "40")}):
+            row = _planning_row(carrots)
+
+        assert row is not None
+        assert row["other_demand_this_week"] == 0.0
+
+    def test_a_stock_only_row_carries_it(self, tenant):
+        carrots = ShareArticleFactory(share_option="HARVEST_SHARE")
+        _packing(carrots, 12, "4")
+
+        with _stock_on({SUNDAY_BEFORE_THE_WEEK: _in_stock(carrots, "40")}):
+            row = _planning_row(carrots)
+
+        assert row is not None
+        assert row["is_stock_only"] is True
+        assert row["other_demand_this_week"] == 4.0
+
+    def test_a_saved_row_carries_it(self, tenant):
+        carrots = ShareArticleFactory()
+        own = self._line(carrots)
+        _packing(carrots, 12, "7.5")
+        _packing(carrots, 13, "30", share_content=own)
+
+        with _stock_on({SUNDAY_BEFORE_THE_WEEK: _in_stock(carrots, "40")}):
+            row = ShareContentService().get_group_data([own])
+
+        assert row is not None
+        assert row["other_demand_this_week"] == 7.5

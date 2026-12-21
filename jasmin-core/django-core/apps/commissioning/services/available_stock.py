@@ -166,6 +166,81 @@ def with_entered_movements_of_the_week(
     return with_movements
 
 
+def add_other_demand(rows: list[dict[str, Any]], share_option: str | None) -> None:
+    """Give each ``share_option`` planning row, as ``other_demand_this_week``,
+    what the week's other packing takes from its article
+    (``other_demand_of_the_week``): what is free is the stock and the forecast
+    less the row's own plan and this."""
+    for year, week in {(row["year"], row["delivery_week"]) for row in rows}:
+        week_rows = [
+            row for row in rows if (row["year"], row["delivery_week"]) == (year, week)
+        ]
+        demand = other_demand_of_the_week(
+            year,
+            week,
+            share_option,
+            sorted({str(row["share_article"]) for row in week_rows}),
+        )
+        for row in week_rows:
+            row["other_demand_this_week"] = float(
+                demand.get(
+                    (str(row["share_article"]), row["unit"], row["size"]),
+                    Decimal("0"),
+                )
+            )
+
+
+def other_demand_of_the_week(
+    year: int, week: int, share_option: str | None, article_ids: list[str]
+) -> StockByArticle:
+    """What the week's packing other than ``share_option``'s shares of the week
+    takes from each (article, unit, size) of ``article_ids``: reseller orders,
+    and the shares of the other share options and of other weeks, packed Monday
+    to Sunday.
+
+    The planning stock is read at the close of the Sunday before, so packing
+    dated before the Monday is in it already; the planning row subtracts its
+    own shares itself."""
+    monday = Week(year, week).monday()
+    total: defaultdict[tuple[str, str | None, str | None], Decimal] = defaultdict(
+        Decimal
+    )
+    for (
+        article_id,
+        unit,
+        size,
+        amount,
+        movement_type,
+        share_year,
+        share_week,
+        option,
+    ) in MovementShareArticle.objects.filter(
+        share_article_id__in=article_ids,
+        movement_type__in=(MovementTypeOptions.SHARE, MovementTypeOptions.ORDERCONTENT),
+        date__gte=timezone.make_aware(datetime.combine(monday, time.min)),
+        date__lt=timezone.make_aware(
+            datetime.combine(monday + timedelta(days=7), time.min)
+        ),
+    ).values_list(
+        "share_article_id",
+        "unit",
+        "size",
+        "amount",
+        "movement_type",
+        "share_content__share__year",
+        "share_content__share__delivery_week",
+        "share_content__share__share_type_variation__share_type__share_option",
+    ):
+        own = movement_type == MovementTypeOptions.SHARE and (
+            share_year,
+            share_week,
+            option,
+        ) == (year, week, share_option)
+        if not own:
+            total[(str(article_id), unit, size)] -= amount
+    return dict(total)
+
+
 # The field naming the entry an entered movement of each type comes from.
 _ENTRY_FIELD = {
     MovementTypeOptions.HARVEST: "harvest_id",

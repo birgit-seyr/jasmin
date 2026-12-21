@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 import pytest
 import time_machine
-from django.db import DatabaseError
+from django.db import DatabaseError, connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -368,6 +369,36 @@ class TestCurrentStockComparisonDelete:
 
         resp = api_client.delete(url)
         assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_takes_the_stock_lock_before_locking_the_count(self, api_client, tenant):
+        """The same order as saving a count, so the two never deadlock, and the
+        count is read locked, so a finalize committed meanwhile is seen."""
+        article = ShareArticleFactory()
+        storage = StorageFactory()
+        cid = _make_composite_id(article, "KG", "M", storage)
+        url = reverse("current_stock_comparison_detail", args=[cid])
+        api_client.patch(url, {"amount": 50}, format="json")
+        table = MovementShareArticle._meta.db_table
+        captured = CaptureQueriesContext(connection)
+        lock_key = f"current_balance:{article.id}:KG:M:{storage.id}"
+        queries_before_lock: list[int] = []
+
+        def note_lock(key):
+            if key == lock_key and not queries_before_lock:
+                queries_before_lock.append(len(captured.captured_queries))
+
+        with (
+            captured,
+            patch("core.db_locks.acquire_advisory_xact_lock", side_effect=note_lock),
+        ):
+            resp = api_client.delete(url)
+
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
+        sql = [query["sql"] for query in captured.captured_queries]
+        before, after = sql[: queries_before_lock[0]], sql[queries_before_lock[0] :]
+        assert not [query for query in before if table in query]
+        first_read = next(query for query in after if table in query)
+        assert "FOR UPDATE" in first_read
 
 
 # ---------------------------------------------------------------------------

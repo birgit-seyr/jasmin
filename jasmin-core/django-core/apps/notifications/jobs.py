@@ -18,17 +18,20 @@ This matches the pattern in ``apps/commissioning/tasks.py``.
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable
 from contextlib import contextmanager
 from typing import Any
 
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context
 from huey.exceptions import CancelExecution
 
 from core.db_locks import acquire_advisory_xact_lock
+from core.errors import JasminError
 from core.tenant_db import connection
 
 from .errors import JobAlreadyRunning
@@ -167,17 +170,30 @@ def mark_done(job_id: str, result: dict[str, Any] | None) -> None:
         status=BackgroundJob.STATUS_DONE,
         result=result if result is not None else {},
         error="",
+        error_code="",
+        error_details=None,
         completed_at=timezone.now(),
     )
 
 
-def mark_failed(job_id: str, error: str) -> None:
+def mark_failed(
+    job_id: str,
+    error: str,
+    code: str = "background_job.failed",
+    details: dict[str, Any] | None = None,
+) -> None:
     BackgroundJob.objects.filter(pk=job_id).update(
         status=BackgroundJob.STATUS_FAILED,
         # Cap at 2000 chars for parity with EmailLog.error — long
         # stack traces belong in the log, not in a polled API
         # response.
         error=str(error)[:2000],
+        error_code=code,
+        # An error's details may hold dates or Decimals, which the field's
+        # plain JSON encoder refuses: they are stored as the API sends them.
+        error_details=(
+            json.loads(json.dumps(details, cls=DjangoJSONEncoder)) if details else None
+        ),
         completed_at=timezone.now(),
     )
 
@@ -229,4 +245,7 @@ def run_job(schema_name: str, job_id: str):
             _task_logger.exception(
                 "background_job.failed schema=%s job=%s", schema_name, job_id
             )
-            mark_failed(job_id, str(exc))
+            if isinstance(exc, JasminError):
+                mark_failed(job_id, str(exc), exc.code, exc.details)
+            else:
+                mark_failed(job_id, str(exc))

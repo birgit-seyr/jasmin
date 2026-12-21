@@ -184,5 +184,7 @@ class BackgroundJobSerializer(serializers.Serializer):
     progress = serializers.JSONField(read_only=True)
     result = serializers.JSONField(read_only=True)
     error = serializers.CharField(read_only=True, allow_blank=True)
+    error_code = serializers.CharField(read_only=True, allow_blank=True)
+    error_details = serializers.JSONField(read_only=True, allow_null=True)
     created_at = serializers.DateTimeField(read_only=True)
     completed_at = serializers.DateTimeField(read_only=True, allow_null=True)

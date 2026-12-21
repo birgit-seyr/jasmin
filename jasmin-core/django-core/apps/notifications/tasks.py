@@ -125,6 +125,8 @@ def reconcile_stale_background_jobs() -> None:
         ).update(
             status=BackgroundJob.STATUS_FAILED,
             error="worker lost — no heartbeat within timeout",
+            error_code="background_job.worker_lost",
+            error_details=None,
             completed_at=timezone.now(),
         )
         counters["reconciled"] += reconciled

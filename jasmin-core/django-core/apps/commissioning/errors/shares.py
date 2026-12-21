@@ -224,6 +224,13 @@ class PurchaseWithoutSellerAlreadyDocumented(BadRequestError):
     code = "purchase.already_documented_without_seller"
 
 
+class PurchaseOfArticleNotPurchased(BadRequestError):
+    """Only an article marked as purchased (``ShareArticle.is_purchased``) can
+    be documented as a purchase."""
+
+    code = "purchase.article_not_purchased"
+
+
 class DataImportInvalid(BadRequestError):
     """The uploaded CSV cannot be imported as a whole (unknown model,
     undecodable file, wrong extension, missing data row). Per-row failures

@@ -232,7 +232,7 @@ PRODUCE: tuple[Produce, ...] = (
         bed=8,
     ),
     Produce(
-        "Ingwer",
+        "Ingwer Zukauf",
         KG,
         _amount("5"),
         _amount("9.80"),
@@ -241,7 +241,7 @@ PRODUCE: tuple[Produce, ...] = (
         large=_amount("0.1"),
     ),
     Produce(
-        "Champignons",
+        "Champignons Zukauf",
         KG,
         _amount("3"),
         _amount("8.40"),
@@ -281,7 +281,7 @@ PRODUCE: tuple[Produce, ...] = (
         harvest_note="nur gelbe Früchte",
     ),
     Produce(
-        "Zitronen",
+        "Zitronen Zukauf",
         KG,
         _amount("5"),
         _amount("4.40"),
@@ -290,7 +290,7 @@ PRODUCE: tuple[Produce, ...] = (
         add_on=_amount("0.25"),
     ),
     Produce(
-        "Orangen",
+        "Orangen Zukauf",
         KG,
         _amount("10"),
         _amount("3.20"),
@@ -301,7 +301,7 @@ PRODUCE: tuple[Produce, ...] = (
     ),
     # In the honey shares.
     Produce(
-        "Blütenhonig 500 g",
+        "Blütenhonig 500 g Zukauf",
         PCS,
         _amount("12"),
         _amount("6.90"),

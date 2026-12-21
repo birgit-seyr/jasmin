@@ -31653,6 +31653,12 @@ components:
         error:
           type: string
           readOnly: true
+        error_code:
+          type: string
+          readOnly: true
+        error_details:
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -31666,6 +31672,8 @@ components:
       - completed_at
       - created_at
       - error
+      - error_code
+      - error_details
       - id
       - kind
       - progress
@@ -37933,6 +37941,11 @@ components:
           type: number
           format: double
           description: Entered harvest of the week, already in the stock; 0 when past.
+        other_demand_this_week:
+          type: number
+          format: double
+          description: What the week's reseller orders and other shares take from
+            the article, in the row's unit and size.
         backup_share_article:
           type: string
           nullable: true

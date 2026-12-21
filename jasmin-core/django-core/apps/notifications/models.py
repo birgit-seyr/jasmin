@@ -226,6 +226,11 @@ class BackgroundJob(models.Model):
     # Short error text on failure (capped at 2000 chars by the writer
     # for parity with EmailLog.error). Empty unless ``status=failed``.
     error = models.TextField(blank=True)
+    # The failure's error code, which the frontend translates: a JasminError's
+    # own code with its details, else ``background_job.failed`` or
+    # ``background_job.worker_lost``.
+    error_code = models.CharField(max_length=128, blank=True, default="", db_default="")
+    error_details = models.JSONField(null=True, blank=True)
 
     # Who kicked the job off, if known. ``None`` for cron-initiated jobs
     # that hit this table from periodic tasks (none today; future-proof).

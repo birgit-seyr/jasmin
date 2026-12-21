@@ -30,6 +30,7 @@ from ..utils.iso_week_utils import (
 )
 from .available_stock import (
     add_available_stock,
+    add_other_demand,
     with_entered_movements_of_the_week,
 )
 from .delivery_tours import tour_numbers_by_week
@@ -516,6 +517,7 @@ class ShareContentFrontendData(ShareContentStock):
             )
 
         add_available_stock(rows)
+        add_other_demand(rows, share_option)
         return rows
 
     def purchase_cost_by_week(
@@ -720,9 +722,16 @@ class ShareContentFrontendData(ShareContentStock):
         """Return frontend data for a single group, or None. A saved row is
         laid over the planning's one with its day values, the available stock
         included."""
-        frontend_data = self.get_share_content_as_frontend_data(share_contents)
+        contents = list(share_contents)
+        frontend_data = self.get_share_content_as_frontend_data(contents)
+        if not frontend_data:
+            return None
         add_available_stock(frontend_data)
-        return frontend_data[0] if frontend_data else None
+        share_option = self._prefetch_share_options(contents[:1]).get(
+            contents[0].share.share_type_variation_id
+        )
+        add_other_demand(frontend_data, share_option)
+        return frontend_data[0]
 
     @staticmethod
     def _get_kg_per_piece_with_fallback(share_content: ShareContent) -> Decimal | None:

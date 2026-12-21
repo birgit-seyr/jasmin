@@ -109,6 +109,8 @@ export interface HarvestSharePlanningRow {
   current_stock_note?: string;
   /** Entered harvest of the week, already in the stock; 0 when past. */
   harvested_this_week?: number;
+  /** What the week's reseller orders and other shares take from the article, in the row's unit and size. */
+  other_demand_this_week?: number;
   /** @nullable */
   backup_share_article?: string | null;
   /** @nullable */

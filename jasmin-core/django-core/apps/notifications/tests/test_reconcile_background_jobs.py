@@ -57,6 +57,7 @@ class TestReconcileStaleBackgroundJobs:
         job.refresh_from_db()
         assert job.status == BackgroundJob.STATUS_FAILED
         assert "worker lost" in job.error
+        assert job.error_code == "background_job.worker_lost"
         assert job.completed_at is not None
 
     def test_stale_queued_job_with_no_heartbeat_marked_failed(self, tenant):
@@ -236,12 +237,14 @@ class TestAJobAfterTheSweep:
             BackgroundJob.objects.filter(pk=job.pk).update(
                 status=BackgroundJob.STATUS_FAILED,
                 error="worker lost — no heartbeat within timeout",
+                error_code="background_job.worker_lost",
             )
             handle.result = {"sent": 3}
 
         job.refresh_from_db()
         assert job.status == BackgroundJob.STATUS_DONE
         assert job.error == ""
+        assert job.error_code == ""
         assert job.result == {"sent": 3}
 
     def test_a_queued_job_runs(self, tenant):

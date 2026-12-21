@@ -1,14 +1,19 @@
 """``enqueue_job``: a background job belongs to a tenant schema, and an
-exclusive one runs alone of its kind."""
+exclusive one runs alone of its kind. ``run_job``: a failed job keeps the code
+the office's drawer translates."""
 
 from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
 
 import pytest
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from apps.notifications.errors import JobAlreadyRunning
-from apps.notifications.jobs import enqueue_job
+from apps.notifications.jobs import enqueue_job, run_job
 from apps.notifications.models import BackgroundJob
+from core.errors import JasminError
 
 
 def _task(**kwargs) -> None:
@@ -69,3 +74,47 @@ class TestExclusiveJob:
         )
 
         assert job.status == BackgroundJob.STATUS_QUEUED
+
+
+class _Refused(JasminError):
+    code = "test.refused"
+
+
+@pytest.mark.django_db
+class TestAFailedJob:
+    def _run_failing(self, tenant, exc):
+        job = BackgroundJob.objects.create(kind="test.job")
+        with run_job(tenant.schema_name, job.pk):
+            raise exc
+        job.refresh_from_db()
+        return job
+
+    def test_keeps_a_jasmin_errors_code_and_details(self, tenant):
+        job = self._run_failing(
+            tenant, _Refused("no stock", details={"article": "Ingwer"})
+        )
+
+        assert job.status == BackgroundJob.STATUS_FAILED
+        assert job.error_code == "test.refused"
+        assert job.error_details == {"article": "Ingwer"}
+
+    def test_keeps_details_holding_a_date_and_a_decimal(self, tenant):
+        job = self._run_failing(
+            tenant,
+            _Refused(
+                "too late",
+                details={"entry_date": date(2026, 3, 2), "amount": Decimal("1.50")},
+            ),
+        )
+
+        assert job.status == BackgroundJob.STATUS_FAILED
+        assert job.error_code == "test.refused"
+        assert job.error_details == {"entry_date": "2026-03-02", "amount": "1.50"}
+
+    def test_any_other_error_gets_the_generic_code(self, tenant):
+        job = self._run_failing(tenant, RuntimeError("SMTP said no"))
+
+        assert job.status == BackgroundJob.STATUS_FAILED
+        assert job.error == "SMTP said no"
+        assert job.error_code == "background_job.failed"
+        assert job.error_details is None

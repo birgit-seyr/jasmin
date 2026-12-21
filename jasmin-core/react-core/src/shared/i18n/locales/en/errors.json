@@ -1,7 +1,8 @@
 {
   "purchase": {
     "already_documented": "This article in this unit and size is already documented as a purchase from this supplier for this week and storage.",
-    "already_documented_without_seller": "This article in this unit and size is already documented as a purchase without a supplier for this week and storage."
+    "already_documented_without_seller": "This article in this unit and size is already documented as a purchase without a supplier for this week and storage.",
+    "article_not_purchased": "Only articles marked as purchased can be documented as a purchase."
   },
   "harvest": {
     "already_documented": "This article in this unit and size is already documented as harvest for this day and storage."
@@ -28,6 +29,7 @@
   "subscription": {
     "contract_agreement_required": "The subscription contract hasn't been accepted — the subscription can't be created without it.",
     "start_too_soon": "The subscription can't start before {{earliest}} ({{min_weeks}} week(s) lead time).",
+    "end_beyond_term": "The subscription can't end after {{latest}}, the end of its term.",
     "additional_requires_base": "This is an additional share and can only be added when the member already has a base share active for the same period.",
     "additional_exceeds_base": "An additional share cannot run longer than the base share it is packed into. Set the end date to {{suggested_valid_until}} (the base share's end) to continue.",
     "additional_base_not_confirmed": "An additional share can only be confirmed once confirmed base shares cover its whole term. Confirm the base share first.",
@@ -606,7 +608,9 @@
     "model_invalid": "model must be 'invoice'."
   },
   "background_job": {
-    "already_running": "A send of this kind is still running. Wait until it has finished; whatever it sent is skipped by the next send."
+    "already_running": "A send of this kind is still running. Wait until it has finished; whatever it sent is skipped by the next send.",
+    "failed": "The job stopped with an error. Please try again; if it fails again, the server log says why.",
+    "worker_lost": "The job stopped without finishing, for example because the server restarted. Please start it again."
   },
   "bulk_set_paid": {
     "model_invalid": "model must be 'invoice'."

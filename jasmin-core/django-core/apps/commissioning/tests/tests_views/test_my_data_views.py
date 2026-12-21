@@ -664,6 +664,64 @@ class TestMySubscriptionSubscribe:
         assert sub.admin_confirmed is False
         assert sub.is_trial is False
 
+    # ---- Term end ----
+    def _one_year_terms(self, tenant):
+        from django.utils import timezone
+
+        from apps.shared.tenants.models import TenantSettings
+
+        return TenantSettings.objects.create(
+            tenant=tenant,
+            valid_from=timezone.now() - datetime.timedelta(seconds=1),
+            subscriptions_end_after_one_year=True,
+            subscriptions_end_at_end_of_season=False,
+        )
+
+    @time_machine.travel(datetime.date(2026, 6, 29), tick=False)
+    def test_end_after_the_term_is_refused(self, member_user, tenant):
+        MemberFactory(user=member_user)
+        variation, payment_cycle, dsd = self._setup()
+        self._one_year_terms(tenant)
+        resp = _client_for(member_user).post(
+            URL_SUB_SUBSCRIBE,
+            # A one-year term from 2026-07-20 ends on 2027-07-25.
+            self._payload(
+                variation,
+                payment_cycle,
+                dsd,
+                valid_from="2026-07-20",
+                valid_until="2029-07-22",
+            ),
+            format="json",
+        )
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "subscription.end_beyond_term"
+        assert resp.data["details"]["latest"] == "2027-07-25"
+        assert not Subscription.objects.filter(member__user=member_user).exists()
+
+    @time_machine.travel(datetime.date(2026, 6, 29), tick=False)
+    def test_end_before_the_term_ends_is_accepted(self, member_user, tenant):
+        # The subscribe form ends the term early where the share size's own
+        # validity ends first.
+        member = MemberFactory(user=member_user)
+        variation, payment_cycle, dsd = self._setup()
+        self._one_year_terms(tenant)
+        resp = _client_for(member_user).post(
+            URL_SUB_SUBSCRIBE,
+            self._payload(
+                variation,
+                payment_cycle,
+                dsd,
+                valid_from="2026-07-20",
+                valid_until="2026-12-27",
+            ),
+            format="json",
+        )
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert Subscription.objects.get(member=member).valid_until == datetime.date(
+            2026, 12, 27
+        )
+
     # ---- Solidarity pricing ----
     def _enable_solidarity(self, tenant, allows=True):
         import datetime

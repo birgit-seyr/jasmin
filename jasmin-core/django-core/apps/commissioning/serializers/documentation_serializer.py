@@ -10,6 +10,7 @@ from ..errors import (
     OfferGroupNotFound,
     PlotAlreadyExists,
     PurchaseAlreadyDocumented,
+    PurchaseOfArticleNotPurchased,
     PurchaseWithoutSellerAlreadyDocumented,
     ShareTypeVariationNotFound,
     WasteAlreadyDocumented,
@@ -229,6 +230,18 @@ class PurchaseSerializer(
             # day a client sends. On another day it would never net against the
             # plan, and the stock would count both.
             attrs["day_number"] = PURCHASE_DAY
+        article = attrs.get("share_article")
+        # Checked only for a new purchase or a new article, so a purchase of an
+        # article no longer marked as purchased stays editable.
+        if (
+            article is not None
+            and not article.is_purchased
+            and (self.instance is None or self.instance.share_article_id != article.pk)
+        ):
+            raise PurchaseOfArticleNotPurchased(
+                "Only an article marked as purchased can be documented as a purchase.",
+                field="share_article",
+            )
         return super().validate(attrs)
 
 

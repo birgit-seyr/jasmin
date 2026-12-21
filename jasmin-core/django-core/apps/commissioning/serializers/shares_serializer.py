@@ -968,6 +968,13 @@ class HarvestSharePlanningRowSerializer(serializers.Serializer):
         required=False,
         help_text="Entered harvest of the week, already in the stock; 0 when past.",
     )
+    other_demand_this_week = serializers.FloatField(
+        required=False,
+        help_text=(
+            "What the week's reseller orders and other shares take from the "
+            "article, in the row's unit and size."
+        ),
+    )
     backup_share_article = serializers.CharField(allow_null=True, required=False)
     # Only present on real rows (not on stock-only rows / placeholder).
     backup_share_article_name = serializers.CharField(allow_null=True, required=False)

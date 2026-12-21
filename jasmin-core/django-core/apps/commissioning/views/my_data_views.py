@@ -17,7 +17,11 @@ from core.errors import NotFoundError
 from core.serializers import ErrorResponseSerializer
 from core.tenant_db import connection
 
-from ..errors import CustomerProfileNotLinked, MemberProfileNotLinked
+from ..errors import (
+    CustomerProfileNotLinked,
+    MemberProfileNotLinked,
+    SubscriptionEndBeyondTerm,
+)
 from ..models import CoopShare, Member, Reseller
 from ..serializers import (
     MyCoopShareSubscribeSerializer,
@@ -29,8 +33,28 @@ from ..serializers import (
     MySubscriptionSubscribeSerializer,
     SubscriptionSerializer,
 )
+from ..services.subscription_term import compute_term_valid_until
 
 logger = logging.getLogger(__name__)
+
+
+def _refuse_end_beyond_term(choice: dict, settings: TenantSettings | None) -> None:
+    """Refuse a member's own subscription request that ends after the term the
+    tenant's rule gives it. An earlier end stays allowed: the subscribe form
+    shortens the term to the share size's own validity. Without a term rule the
+    member picks the end."""
+    if settings is None:
+        return
+    latest = compute_term_valid_until(
+        choice["valid_from"],
+        end_at_end_of_season=settings.subscriptions_end_at_end_of_season,
+        end_after_one_year=settings.subscriptions_end_after_one_year,
+        season_start_week=settings.season_start_week,
+    )
+    if latest is not None and choice["valid_until"] > latest:
+        raise SubscriptionEndBeyondTerm(
+            valid_until=choice["valid_until"], latest=latest
+        )
 
 
 def _notify_office_of_self_cancel(member: Member) -> None:
@@ -456,6 +480,8 @@ class MySubscriptionSubscribeView(APIView):
         contract = ConsentService.accepted_subscription_contract(
             choice.get("subscription_contract_document")
         )
+        current_settings = TenantSettings.get_current_settings(connection.tenant)
+        _refuse_end_beyond_term(choice, current_settings)
 
         # The variation's gross-price window effective AT THE SUBSCRIPTION'S
         # START (``valid_from``), not today — ``ShareTypeVariationGrossPrice`` is
@@ -485,9 +511,6 @@ class MySubscriptionSubscribeView(APIView):
         # tenant enables it (validated against the variation's floor by
         # SubscriptionSerializer). Otherwise the reference price is forced — the
         # member never sets their own price.
-        from apps.shared.tenants.models import TenantSettings
-
-        current_settings = TenantSettings.get_current_settings(connection.tenant)
         allows_solidarity = bool(
             current_settings and current_settings.allows_solidarity_pricing
         )

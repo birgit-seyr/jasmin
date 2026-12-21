@@ -1,7 +1,8 @@
 {
   "purchase": {
     "already_documented": "Dieser Artikel ist in dieser Einheit und Größe für diese Woche und dieses Lager bereits als Zukauf von diesem Lieferanten dokumentiert.",
-    "already_documented_without_seller": "Dieser Artikel ist in dieser Einheit und Größe für diese Woche und dieses Lager bereits als Zukauf ohne Lieferanten dokumentiert."
+    "already_documented_without_seller": "Dieser Artikel ist in dieser Einheit und Größe für diese Woche und dieses Lager bereits als Zukauf ohne Lieferanten dokumentiert.",
+    "article_not_purchased": "Als Zukauf lassen sich nur Artikel dokumentieren, die als Zukauf markiert sind."
   },
   "harvest": {
     "already_documented": "Dieser Artikel ist in dieser Einheit und Größe für diesen Tag und dieses Lager bereits als Ernte dokumentiert."
@@ -28,6 +29,7 @@
   "subscription": {
     "contract_agreement_required": "Die Zustimmung zum Abovertrag fehlt — ohne sie kann das Abo nicht angelegt werden.",
     "start_too_soon": "Das Abo kann frühestens am {{earliest}} starten ({{min_weeks}} Woche(n) Vorlauf).",
+    "end_beyond_term": "Das Abo kann spätestens am {{latest}} enden, am Ende seiner Laufzeit.",
     "additional_requires_base": "Dies ist ein Zusatzanteil und kann nur hinzugefügt werden, wenn das Mitglied im selben Zeitraum bereits einen Basisanteil hat.",
     "additional_exceeds_base": "Ein Zusatzanteil kann nicht länger laufen als der Basisanteil, in den er gepackt wird. Bitte das Enddatum auf {{suggested_valid_until}} (Ende des Basisanteils) setzen.",
     "additional_base_not_confirmed": "Ein Zusatzanteil kann erst bestätigt werden, wenn bestätigte Basisanteile seine ganze Laufzeit abdecken. Bitte zuerst den Basisanteil bestätigen.",
@@ -606,7 +608,9 @@
     "model_invalid": "Ungültiger Typ — es werden nur Rechnungen unterstützt."
   },
   "background_job": {
-    "already_running": "Ein Versand dieser Art läuft noch. Bitte warten, bis er fertig ist; was er verschickt hat, wird beim nächsten Versand übersprungen."
+    "already_running": "Ein Versand dieser Art läuft noch. Bitte warten, bis er fertig ist; was er verschickt hat, wird beim nächsten Versand übersprungen.",
+    "failed": "Der Vorgang ist mit einem Fehler abgebrochen. Bitte erneut versuchen; schlägt er wieder fehl, steht der Grund im Server-Log.",
+    "worker_lost": "Der Vorgang wurde nicht zu Ende geführt, zum Beispiel weil der Server neu gestartet ist. Bitte neu starten."
   },
   "bulk_set_paid": {
     "model_invalid": "Ungültiger Typ — es werden nur Rechnungen unterstützt."

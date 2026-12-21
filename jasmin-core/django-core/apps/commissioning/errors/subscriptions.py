@@ -413,6 +413,21 @@ class SubscriptionStartTooSoon(BadRequestError):
         )
 
 
+class SubscriptionEndBeyondTerm(BadRequestError):
+    """A member's own subscription request ends after the term the tenant's
+    rule gives it (end of season, or one year). The subscribe form fills the
+    end in itself; this is the backstop for direct API calls."""
+
+    code = "subscription.end_beyond_term"
+
+    def __init__(self, *, valid_until, latest) -> None:
+        super().__init__(
+            f"Subscription cannot end after {latest}, the end of its term.",
+            field="valid_until",
+            details={"valid_until": str(valid_until), "latest": str(latest)},
+        )
+
+
 class SolidarityPriceBelowMinimum(BadRequestError):
     """The chosen solidarity price is below the variation's floor
     (``solidarity_min_price_per_delivery``, or the reference price if no

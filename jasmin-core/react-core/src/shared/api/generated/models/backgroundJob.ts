@@ -20,6 +20,8 @@ export interface BackgroundJob {
   readonly progress: unknown;
   readonly result: unknown;
   readonly error: string;
+  readonly error_code: string;
+  readonly error_details: unknown;
   readonly created_at: string;
   /** @nullable */
   readonly completed_at: string | null;
