@@ -22,3 +22,8 @@ notice is in `CHANGELOG.md`.
   as plain text is saved once more first, which stores it encrypted. Filtering
   by an encrypted field's value now raises `FieldError`; only `isnull` still
   works.
+- Check that the database runs PostgreSQL 15 or later, the version jasmin
+  needs. Several of its unique constraints treat empty values as equal
+  (`nulls_distinct=False`), which only 15 and later enforce: on 14 Django only
+  warns and leaves them out, and two requests at once can then store a stock
+  balance twice. jasmin's own CI and stack run 18.

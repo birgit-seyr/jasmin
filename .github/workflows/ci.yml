@@ -286,7 +286,7 @@ jobs:
         # Catches "someone changed a serializer and forgot to run
         # `make generate-api`" before it ships as a silent frontend break.
         # Fix when this fails: run `make generate-api` locally and commit
-        # both schema.yml + src/api/generated/ updates.
+        # both schema.yml + src/shared/api/generated/ updates.
         run: |
           poetry run python manage.py spectacular --file ../react-core/schema.yml
           git diff --exit-code ../react-core/schema.yml
@@ -385,7 +385,7 @@ jobs:
     # fresh — the `backend_venv_dev` mount repopulates from the built image);
     # that is precisely the point — a green run here is the "clean boot works"
     # baseline, so a local breakage is known to be environmental (fix locally
-    # with `docker volume rm jasmin-platform_backend_venv_dev && make dev-up`).
+    # with `make dev-sync-deps`).
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -504,8 +504,8 @@ if [ ! -f "$LEDGER_FILE" ]; then
     echo "WARNING: $LEDGER_FILE not found — skipping the erasure replay." >&2
     {
         echo "- **Result:** SKIPPED — \`$LEDGER_FILE\` not found. The backup"
-        echo "  container writes it every 10 minutes; check \`/var/log/backup.log\`"
-        echo "  in that container."
+        echo "  container writes it every 10 minutes; check"
+        echo "  \`docker compose logs backup\`."
     } >> "$OUTPUT_FILE"
 elif [ -z "$HUEY_CONTAINER" ]; then
     REPLAY_STATUS="SKIPPED (huey not running)"

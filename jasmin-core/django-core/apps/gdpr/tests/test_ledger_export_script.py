@@ -2,10 +2,10 @@
 
 The ledger keeps an erasure after a restore has taken its log row out of the
 database, so an export may add lines but must never leave fewer. The nightly
-run and the container start call ``export_gdpr_ledger || true``, which turns
-``set -e`` off inside the function: every step has to check its own status, or
-a merge a full disk cut short replaces the ledger, and its off-host copy with
-it. These tests run the script's ledger section under ``sh`` in that state,
+run and the container start call ``export_gdpr_ledger || LEDGER_FAILED=1``,
+which turns ``set -e`` off inside the function: every step has to check its own
+status, or a merge a full disk cut short replaces the ledger, and its off-host
+copy with it. These tests run the script's ledger section under ``sh`` in that state,
 with ``psql``, ``flock``, the encryption and the off-host push stubbed, and
 ``sort``, ``mv`` or ``mktemp`` failing the way they fail on a full disk.
 """
@@ -30,12 +30,13 @@ NEW_ENTRY = '{"id": "new-0001", "schema": "t2"}'
 
 # Sets -e like the script and calls the export the way its callers do, so the
 # function body runs with -e off; LEDGER_STRICT=1 asks for the strict export.
-# The push fails, as push_offsite does, while the file push.fails exists.
+# The push fails, as push_offsite does, while the file push.fails exists, and
+# the encryption while encrypt.fails does.
 _HARNESS = """set -eu
 BACKUP_DIR="$1"
 DB_HOST=postgres DB_PORT=5432 DB_USER=backup DB_NAME=jasmin
 OFFSITE_FAILED=0
-encrypt_gpg() { cat > "$1"; }
+encrypt_gpg() { [ ! -f "${BACKUP_DIR}/encrypt.fails" ] && cat > "$1"; }
 push_offsite() {
     if [ -f "${BACKUP_DIR}/push.fails" ]; then
         OFFSITE_FAILED=1
@@ -47,6 +48,7 @@ push_offsite() {
 status=0
 export_gdpr_ledger ${LEDGER_STRICT:+strict} || status=$?
 echo "export returned ${status}"
+echo "ledger failed: ${LEDGER_FAILED:-0}"
 exit "$status"
 """
 
@@ -462,6 +464,25 @@ class TestEncryptedCopyRetries:
 
         assert result.returncode == 0, result.stderr
         assert backups.encrypted.read_text() == backups.ledger.read_text()
+        assert backups.pushed.read_text() == backups.ledger.read_text()
+
+    def test_a_failed_encryption_marks_the_run_for_the_heartbeat(
+        self, backups, ledger_section
+    ):
+        (backups.dir / "encrypt.fails").touch()
+
+        failed = run_export(backups, ledger_section)
+
+        assert failed.returncode == 0, failed.stderr
+        assert NEW_ENTRY in backups.ledger.read_text()
+        assert "ledger failed: 1" in failed.stdout
+        (backups.dir / "encrypt.fails").unlink()
+        hour_ago = backups.ledger.stat().st_mtime - 3600
+        os.utime(backups.encrypted, (hour_ago, hour_ago))
+
+        retried = run_export(backups, ledger_section)
+
+        assert "ledger failed: 0" in retried.stdout
         assert backups.pushed.read_text() == backups.ledger.read_text()
 
     def test_a_missing_copy_is_encrypted_again(self, backups, ledger_section):

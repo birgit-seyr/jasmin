@@ -58,6 +58,9 @@ RCLONE_REMOTE="${RCLONE_REMOTE:-}"
 # Set by push_offsite when an off-host copy fails; report_to_monitor turns it
 # into a "down" heartbeat.
 OFFSITE_FAILED=0
+# Set when a backup run's GDPR-ledger export or its encryption fails; a "down"
+# heartbeat too, since a restore replays erasures from that ledger.
+LEDGER_FAILED=0
 
 # Optional Uptime Kuma push monitor, e.g. http://uptime-kuma:3001/api/push/<token>
 # (any query string is dropped and rebuilt). Unset -> no heartbeat.
@@ -95,17 +98,20 @@ push_offsite() {
 }
 
 # Heartbeat to the Uptime Kuma push monitor: "up" after a verified backup
-# whose off-host pushes all went through, "down" when one of them failed. A
+# whose ledger export and off-host pushes all went through, "down" when one of
+# them failed. A
 # failed run sends nothing (set -e ends a nightly run first; the startup run
 # reports only when it wrote a dump or archive and every step succeeded), so
 # the monitor alerts once its interval passes. The push itself is best-effort: a short
 # timeout, and a failure is a warning, never a failed backup.
 report_to_monitor() {
     [ -n "$KUMA_PUSH_BACKUP_URL" ] || return 0
-    if [ "$OFFSITE_FAILED" -eq 0 ]; then
-        query="status=up&msg=OK"
-    else
+    if [ "$LEDGER_FAILED" -ne 0 ]; then
+        query="status=down&msg=GDPR%20ledger%20export%20failed"
+    elif [ "$OFFSITE_FAILED" -ne 0 ]; then
         query="status=down&msg=off-host%20push%20failed"
+    else
+        query="status=up&msg=OK"
     fi
     wget -q -T 10 -O /dev/null "${KUMA_PUSH_BACKUP_URL%%\?*}?${query}" 2>/dev/null \
         || echo "[$(date)] WARN: heartbeat to the backup monitor failed" >&2
@@ -258,6 +264,7 @@ publish_ledger() {
             || ! chmod 644 "$1/ledger.gpg" \
             || ! mv "$1/ledger.gpg" "${LEDGER_FILE}.gpg"; then
         echo "[$(date)] ERROR: GDPR ledger: encryption failed; no off-host copy this run" >&2
+        LEDGER_FAILED=1
         return 1
     fi
     failed_before=$OFFSITE_FAILED
@@ -282,9 +289,9 @@ write_gdpr_ledger() {
     skipped=0
     skipped_schemas=""
     # Nothing here relies on set -e, which the callers that carry on after a
-    # failed export (export_gdpr_ledger || true) turn off. A write a full disk
-    # cut short must never replace the ledger: its copy goes off-host too, and
-    # the entries only the ledger still holds would be lost. ``true``, not
+    # failed export (export_gdpr_ledger || LEDGER_FAILED=1) turn off. A write a
+    # full disk cut short must never replace the ledger: its copy goes off-host
+    # too, and the entries only the ledger still holds would be lost. ``true``, not
     # ``:``: a failed redirect on that special built-in ends the whole script.
     if ! true > "$rows"; then
         echo "[$(date)] ERROR: GDPR ledger: cannot write ${rows}; the ledger stays as it is" >&2
@@ -520,7 +527,7 @@ case "${1:-scheduled}" in
         # Run a single backup immediately
         do_backup
         do_media_backup
-        export_gdpr_ledger || true
+        export_gdpr_ledger || LEDGER_FAILED=1
         report_to_monitor
         ;;
     ledger)
@@ -565,7 +572,7 @@ case "${1:-scheduled}" in
             wrote=1
             do_media_backup || ok=0
         fi
-        export_gdpr_ledger || true
+        export_gdpr_ledger || LEDGER_FAILED=1
         if [ "$ok" -eq 1 ]; then
             # A pass that only reused recent backups has nothing to report:
             # an "up" would cover a failed off-host push of the run that wrote
@@ -574,10 +581,13 @@ case "${1:-scheduled}" in
         else
             echo "[$(date)] ERROR: startup backup FAILED (see above); starting cron anyway, the run at '${SCHEDULE}' tries again" >&2
         fi
-        echo "${SCHEDULE} ${SELF} now >> /var/log/backup.log 2>&1" > /etc/crontabs/root
+        # The jobs write to crond's own output, PID 1 after the exec below, so
+        # every run reaches ``docker compose logs`` and the journal and outlives
+        # the container.
+        echo "${SCHEDULE} ${SELF} now >> /proc/1/fd/1 2>&1" > /etc/crontabs/root
         # The ledger every 10 minutes, so an erasure reaches it (and its
         # off-host copy) long before the next nightly backup.
-        echo "*/10 * * * * ${SELF} ledger >> /var/log/backup.log 2>&1" >> /etc/crontabs/root
+        echo "*/10 * * * * ${SELF} ledger >> /proc/1/fd/1 2>&1" >> /etc/crontabs/root
         echo "[$(date)] Cron scheduled: ${SCHEDULE} (GDPR ledger every 10 minutes)"
         exec crond -f -l 2
         ;;

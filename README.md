@@ -53,7 +53,7 @@ forecast, then the per-day × per-share-size quantities that make up each week's
 ## Tech stack
 
 **Backend** — Python 3.14, Django 5.2, Django REST Framework, PostgreSQL
-(schema-per-tenant via django-tenants), Redis, Huey for background jobs,
+(15 or later, 18 in the stack; schema-per-tenant via django-tenants), Redis, Huey for background jobs,
 drf-spectacular for OpenAPI, WeasyPrint for PDFs, OR-Tools for the cultivation solver.
 
 **Frontend** — React 18, Vite, TypeScript, TanStack Query, React Router, Ant Design, i18next, Orval-generated API client, @react-pdf/renderer.

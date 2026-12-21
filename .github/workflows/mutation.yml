@@ -168,6 +168,7 @@ jobs:
     # Also when a mutation job failed, which the issue then says.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       issues: write # gh issue create
     steps:

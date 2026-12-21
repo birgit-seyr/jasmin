@@ -19,8 +19,8 @@
 # volume the compose file names doesn't hold the copy yet (the script marks it
 # once the row counts matched). Until then, nothing may start the postgres
 # service from this compose file — it would serve an empty database.
-# For the dev stack:
-#     COMPOSE_FILE=docker-compose.dev.yml ./scripts/upgrade_postgres.sh
+# For the dev stack (the env file the Makefile hands compose too):
+#     COMPOSE_FILE=docker-compose.dev.yml COMPOSE_ENV_FILES=.env.dev ./scripts/upgrade_postgres.sh
 #     then make dev-up
 #
 # The services that write to the database (backend, huey, glitchtip-web,

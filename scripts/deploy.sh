@@ -145,7 +145,7 @@ ADMIN_HOST="$(envval SUPER_ADMIN_SUBDOMAIN)"; ADMIN_HOST="${ADMIN_HOST:-admin}"
 # just on first issuance) for exactly that reason.
 [ -f certbots/linode.ini ] || die "certbots/linode.ini missing. Create it with your Linode API token:
    printf 'dns_linode_key = <token>\\ndns_linode_version = 4\\n' > certbots/linode.ini && chmod 600 certbots/linode.ini
-(needs your domain's nameservers pointed at Linode — see the runbook, Phase 0.2)."
+(needs your domain's nameservers pointed at Linode: the wildcard certificate is issued through Linode's DNS)."
 
 log "domain=$DOMAIN project=$PROJECT"
 
@@ -437,14 +437,14 @@ fi
 
 echo ""
 echo "✅ Deploy run complete."
-echo "   Next (see the runbook, Phase 2.5+):"
+echo "   Next (CLAUDE.md, \"Production deployment\", describes the stack):"
 echo "   1. Add your IP to nginx/super_admin_allowlist/super_admin_allowed_ips.conf, then:"
 echo "        docker compose exec gateway nginx -s reload"
 echo "   2. Log in at https://${ADMIN_HOST}.${DOMAIN} and create your tenants."
 echo "      While BUNNY_ORIGIN_SECRET is set, add each new tenant host to the Bunny"
 echo "      pull zone first: the gateway gives a host that bypasses Bunny no answer."
 echo "   3. Configure EACH tenant's own SMTP before inviting its users."
-echo "   4. Wire off-host backups (Phase 3), then run scripts/restore_drill.sh."
+echo "   4. Wire off-host backups (RCLONE_REMOTE in .env), then run scripts/restore_drill.sh."
 echo "   5. Uptime Kuma: ssh -L 3001:localhost:3001 <host>, open http://localhost:3001"
 echo "      and add the monitors; set KUMA_PUSH_BACKUP_URL / KUMA_PUSH_HUEY_URL in .env."
 

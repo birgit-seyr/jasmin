@@ -2,8 +2,7 @@
 # =============================================================================
 # bootstrap-server.sh — one-shot hardening for a fresh Ubuntu 24.04 Linode.
 #
-# Idempotent: safe to re-run. Does everything Phase 1 of the go-live runbook
-# describes:
+# Idempotent: safe to re-run. Sets up a new server:
 #   1. create a non-root sudo user (key-login, passwordless sudo)
 #   2. copy root's SSH key to that user
 #   3. install Docker Engine + compose plugin
