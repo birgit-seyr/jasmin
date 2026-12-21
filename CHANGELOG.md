@@ -135,7 +135,8 @@ refactors, tests and tooling stay in the commit log.
   page loads.
 - The interface runs on Ant Design 6, as version 5 is no longer maintained.
   Some controls look slightly different (checkboxes, selects, tags, alerts);
-  what they do is unchanged.
+  what they do is unchanged. Placeholder text in fields and dropdowns is
+  darker and easier to read.
 - Where the share demand is imported (and always when jasmin runs inside a
   host application), the share planning shows no finalized column and no
   finalize buttons: no member page shows the planned contents there.

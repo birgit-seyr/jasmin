@@ -23,6 +23,9 @@ export const useTheme = () => {
           colorError: getCSSVariable('--color-error'),
           colorInfo: getCSSVariable('--color-info'),
           colorTextDescription: getCSSVariable('--color-text-description'),
+          // AntD's own placeholder grey reads at 1.8:1, and a select writes its
+          // placeholder as text, which has to clear 4.5:1 like any other.
+          colorTextPlaceholder: getCSSVariable('--color-text-description'),
           borderRadius: getCSSVariableAsNumber('--border-radius'),
         },
         // AntD writes these as text in a colour too light (or, in the dark
