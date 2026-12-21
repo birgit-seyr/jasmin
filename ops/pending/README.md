@@ -81,28 +81,30 @@ takes `POSTGRES_PASSWORD` out of the backup container:
 
 ### Allowlist (must start BEFORE the pull)
 
-The live allowlist is a local edit of a file the pull deletes, so a plain pull
-fails, and `scripts/update.sh` cannot be used for this one update.
+The live allowlist is a local edit of a file the pull deletes, so it is saved
+and the file put back before `scripts/update.sh` runs. The release that brings
+the move also moves the database to Postgres 18: its CHANGELOG entry has the
+full sequence, of which these are the allowlist steps.
 
 1. Save the live allowlist:
    `cp nginx/super_admin_allowed_ips.conf ~/super_admin_allowed_ips.conf.live`
 2. Drop the local edit: `git checkout -- nginx/super_admin_allowed_ips.conf`
-3. Pull only a commit CI passed — `scripts/update.sh` asks GitHub for you,
-   this path doesn't: `git fetch origin`, find `git rev-parse origin/main` among
-   the CI runs on GitHub (Actions → CI) and check it is green, then
-   `git merge --ff-only <that sha>`.
+3. `./scripts/update.sh`. It fast-forwards to a commit CI and E2E passed; in
+   the Postgres 18 release, `deploy.sh` then stops before it changes anything.
 4. Put the saved list in the new place:
    `cp ~/super_admin_allowed_ips.conf.live nginx/super_admin_allowlist/super_admin_allowed_ips.conf`
 5. Check that its last directive is `deny all;`:
    `grep -vE '^[[:space:]]*(#|$)' nginx/super_admin_allowlist/super_admin_allowed_ips.conf | tail -n 1`
-6. `scripts/validate_gateway_config.sh` — must pass.
-7. Deploy: `./scripts/deploy.sh` (it recreates the gateway with the new mount).
+6. `scripts/validate_gateway_config.sh` — must pass. Skip the
+   `--force-recreate gateway` it suggests; the deploy recreates the gateway.
+7. Deploy: in the Postgres 18 release `./scripts/upgrade_postgres.sh` first,
+   then `./scripts/deploy.sh` (it recreates the gateway with the new mount).
 8. Verify: the super-admin host answers from an allowed IP and returns 403 from
    any other IP.
 9. From now on, edit the file in `nginx/super_admin_allowlist/` and run
    `docker compose exec gateway nginx -s reload` — no restart needed. Later
-   updates go through `scripts/update.sh` again, which tolerates the edit at the
-   new path.
+   updates go through `scripts/update.sh` as before, which tolerates the edit
+   at the new path.
 
 ### Backup role (after the deploy above)
 
@@ -137,11 +139,13 @@ Backups keep running as the superuser until these steps are done.
   backup container, so its dumps fail. After such a rollback, check out that
   release's `docker-compose.yml` as well (or add `POSTGRES_PASSWORD` back to the
   backup service) and watch the next backup run.
-- **Missing allowlist file stops the gateway.** The template includes one named
-  file, not a glob, so nginx refuses to start when
-  `nginx/super_admin_allowlist/super_admin_allowed_ips.conf` is missing — and
-  with it every tenant's site. Run `scripts/validate_gateway_config.sh` before
-  every deploy that follows a change to the file.
+- **A forgotten copy locks the super-admin host.** The tracked file at the new
+  path holds only `deny all;`, so without step 4 every address gets 403 there,
+  while the tenants' sites keep running. Deleting the file is worse: the
+  template includes it by name, not by glob, so nginx refuses to start, and
+  every tenant's site goes down with it. Run
+  `scripts/validate_gateway_config.sh` before every deploy that follows a
+  change to the file.
 - **Restores need the superuser password passed in.** Once the patch is live,
   `restore.sh` fails fast without `-e POSTGRES_PASSWORD`; use the command shown
   above.

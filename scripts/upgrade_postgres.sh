@@ -29,11 +29,25 @@
 # with the database of a few tenants that is a minute or two. A failure before
 # the switch removes the new volume and starts them again on the old server.
 #
-# The way back, until the new server is confirmed: check out the commit
-# before the upgrade, then docker compose up -d postgres starts the old
-# version on the old volume again; whatever was written since is lost there.
+# The way back, until the new server is confirmed and the old volume removed;
+# whatever was written since the upgrade is lost there. From the repo root:
+#   1. Save your super-admin allowlist and put the tracked file back, so the
+#      checkout can go on: cp nginx/super_admin_allowlist/super_admin_allowed_ips.conf
+#      ~/allowlist.live, then git checkout -- that file.
+#   2. git checkout <the commit before the upgrade>, and copy ~/allowlist.live
+#      to the path that commit's compose file mounts.
+#   3. docker compose up -d postgres starts the old version on the old volume.
+#   4. ./scripts/rollback.sh <the release before the upgrade> starts that
+#      release's backend, huey, frontend and backup on it: once deploy.sh ran,
+#      the images compose names are the new release's, migrated past the old
+#      data. ./scripts/rollback.sh without an argument lists the releases.
 # Once confirmed, remove the old volume (the script prints its name): it holds
 # personal data that later erasures no longer reach.
+#
+# It refuses to run while backups/restore.sh restores, which it would cut off
+# by stopping the backup container, and when the disk Docker keeps its volumes
+# on hasn't room for about twice the databases (the new cluster beside the old
+# one, the load's write-ahead log, the snapshot); ALLOW_LOW_DISK=1 goes ahead.
 #
 # The copy loads as the superuser, so a CHECK constraint or a generated column
 # that calls one of the app's own functions would run that function with the
@@ -102,6 +116,12 @@ if [ "${1:-}" = "--check" ]; then
 fi
 
 [ "$PENDING" = "1" ] || { log "the data is already in ${TARGET_VOLUME} for Postgres ${TARGET}; nothing to do."; exit 0; }
+
+# Under deploy.sh's lock, so no deploy or rollback recreates the containers
+# while the data is copied. Taken only here: deploy.sh and rollback.sh run
+# --check above while they hold it.
+exec 9>"${REPO_ROOT}/.deploy.lock"
+flock -n 9 || die "a deploy or rollback is running — let it finish first."
 
 # The postgres service's own container, not a one-off of it.
 OLD_CID="$(docker ps -a -q \
@@ -186,6 +206,34 @@ Nothing changed."
 done
 
 if grep -qx backup <<< "$SERVICES"; then
+    # backups/restore.sh holds this lock while it runs, inside the backup
+    # container this script stops. Busybox's flock can't tell a held lock from
+    # one it couldn't check, so both stop the upgrade.
+    docker compose run --rm --no-deps -T --entrypoint flock backup \
+        -n /backups/.restore.lock true > /dev/null 2>&1 \
+        || die "a database restore is running (or its lock /backups/.restore.lock couldn't be checked). Let backups/restore.sh finish first; nothing changed."
+fi
+
+# The room on the disk Docker keeps its volumes on, which the live server
+# shares. A value that can't be measured (Docker Desktop keeps them in a VM)
+# lets the upgrade go on with a warning.
+DATA_KB="$(old_psql postgres <<< "SELECT (sum(pg_database_size(datname)) / 1024)::bigint FROM pg_database;")"
+FREE_KB="$(df -Pk "$(docker info -f '{{.DockerRootDir}}')" 2> /dev/null | awk 'NR == 2 { print $4 }' || true)"
+case "${DATA_KB}:${FREE_KB}" in
+    *[!0-9:]* | :* | *:)
+        log "WARN: can't measure the free space for the copy; going on unchecked"
+        ;;
+    *)
+        NEEDED_KB=$((2 * DATA_KB))
+        if [ "$FREE_KB" -lt "$NEEDED_KB" ]; then
+            [ "${ALLOW_LOW_DISK:-0}" = "1" ] \
+                || die "${FREE_KB} KiB free on Docker's disk; the copy needs about ${NEEDED_KB} KiB (twice the databases' ${DATA_KB} KiB). Nothing changed. Free some space, or run with ALLOW_LOW_DISK=1 when the volumes live on another disk."
+            log "WARN: ${FREE_KB} KiB free, ${NEEDED_KB} KiB wanted; going on (ALLOW_LOW_DISK=1)"
+        fi
+        ;;
+esac
+
+if grep -qx backup <<< "$SERVICES"; then
     log "taking an encrypted snapshot first"
     docker compose run --rm --no-deps -T backup predeploy \
         || die "the snapshot failed — nothing changed. The backup output above says why."
@@ -210,7 +258,7 @@ cleanup() {
             echo "❌ The upgrade stopped before the switch. Postgres ${CURRENT} on ${OLD_VOLUME} serves as before, but these services didn't start again:${failed} — docker compose start${failed}, the error is above." >&2
         fi
     elif [ "$status" != "0" ]; then
-        echo "❌ The upgrade failed after the switch. The old data is untouched in ${OLD_VOLUME}: check out the commit before the upgrade and run docker compose up -d postgres to go back." >&2
+        echo "❌ The upgrade failed after the switch. The old data is untouched in ${OLD_VOLUME}; the way back is in the header of scripts/upgrade_postgres.sh." >&2
     fi
 }
 trap cleanup EXIT
@@ -280,5 +328,6 @@ docker compose exec -T postgres sh -c '
 echo ""
 echo "✅ Postgres ${TARGET} runs on ${NEW_VOLUME}. The services that write to it are still stopped:"
 echo "   start them with ./scripts/deploy.sh (in dev: make dev-up)."
-echo "   The old data stays in ${OLD_VOLUME} as the way back. Once the new server is confirmed,"
+echo "   The old data stays in ${OLD_VOLUME} as the way back (the steps are in this script's"
+echo "   header). Once the new server is confirmed,"
 echo "   remove it: docker volume rm ${OLD_VOLUME}"

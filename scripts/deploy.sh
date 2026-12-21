@@ -39,6 +39,13 @@ ENV_FILE="${REPO_ROOT}/.env"
 die() { echo "❌ $*" >&2; exit 1; }
 log() { echo "[deploy] $*"; }
 
+# One deploy, rollback or Postgres upgrade at a time: two would pull, build,
+# tag and recreate the same containers at once. The lock goes when the script
+# ends, however it ends.
+exec 9>"${REPO_ROOT}/.deploy.lock"
+command -v flock >/dev/null 2>&1 || die "flock not found — install util-linux."
+flock -n 9 || die "another deploy, rollback or Postgres upgrade is running — let it finish first."
+
 # ── preflight ────────────────────────────────────────────────────────────────
 [ -f docker-compose.yml ] || die "no docker-compose.yml here — run from the repo root."
 command -v docker >/dev/null 2>&1 || die "docker not found — run scripts/bootstrap-server.sh first."
@@ -207,6 +214,26 @@ KEEP_RELEASES=5
 release_tags() {
     docker image ls "$1" --format '{{.Tag}}' | grep -E '^[0-9]{8}-[0-9]{6}-' | sort -r || true
 }
+# The release that ran before this one, named if the switch below fails: the
+# release tag of the image the backend container runs. The newest tag can be a
+# release rolled back from, or a build whose migration trial failed; it stands
+# in only while no backend runs (right after ./scripts/upgrade_postgres.sh).
+backend_image="$(docker compose config --images | grep '^jasmin/backend:' | sed -n 1p || true)"
+PREVIOUS_RELEASE=""
+if [ -n "$backend_image" ]; then
+    backend_cid="$(docker compose ps -q backend 2>/dev/null || true)"
+    if [ -z "$backend_cid" ]; then
+        PREVIOUS_RELEASE="$(release_tags "${backend_image%:*}" | sed -n 1p)"
+    else
+        running_id="$(docker inspect -f '{{.Image}}' "$backend_cid")"
+        for tag in $(release_tags "${backend_image%:*}"); do
+            if [ "$(docker image inspect -f '{{.Id}}' "${backend_image%:*}:${tag}" 2>/dev/null || true)" = "$running_id" ]; then
+                PREVIOUS_RELEASE="$tag"
+                break
+            fi
+        done
+    fi
+fi
 for image in $(docker compose config --images | grep '^jasmin/' | sort -u); do
     repository="${image%:*}"
     docker tag "$image" "${repository}:${RELEASE}"
@@ -243,7 +270,7 @@ if [ -n "$PG_CID" ] && \
     # a copy of the live data first.
     log "trying the new migrations on a copy of the database"
     ./scripts/migration_trial.sh "jasmin/backend:${RELEASE}" "$PG_CID" \
-        || die "migration trial FAILED — not deploying. The running containers are untouched, but the image tag compose starts now points at this build: before you start a container by hand, switch back with ./scripts/rollback.sh. Then fix the migration forward and push."
+        || die "migration trial FAILED — not deploying. The running containers are untouched (right after ./scripts/upgrade_postgres.sh, backend, huey and backup stay stopped, as it left them), but the image tag compose starts now points at this build: before you start a container by hand, switch back with ./scripts/rollback.sh. Then fix the migration forward and push."
     # backups/restore.sh keeps the database a restore replaced
     # (<db>_pre_restore_<UTC time>), a copy no one confirmed (<db>_restore) and
     # the copy a swap back set aside (<db>_restored_<UTC time>) until someone
@@ -274,6 +301,19 @@ if [ -n "$plain_dumps" ]; then
 fi
 
 # ── 5. bring up the core stack and Uptime Kuma ──────────────────────────────
+# From here on the containers switch to this build, which IMAGE_TAG already
+# names: a step that fails leaves the stack half switched, and the readiness
+# probe with its advice below never runs.
+stopped_while_switching() {
+    echo "❌ The deploy stopped while starting release ${RELEASE}; the step above says why." >&2
+    if [ -n "$PREVIOUS_RELEASE" ]; then
+        echo "   To go back to the release that ran before: ./scripts/rollback.sh ${PREVIOUS_RELEASE}" >&2
+    else
+        echo "   ./scripts/rollback.sh lists the releases to go back to." >&2
+    fi
+}
+trap stopped_while_switching ERR
+
 # The Bunny edges whose X-Forwarded-For the origin gate trusts (only while
 # BUNNY_ORIGIN_SECRET is set). A failed fetch keeps the list already there.
 log "refreshing the Bunny edge list"

@@ -71,6 +71,8 @@ jasmin-core/django-core-mutants/
 
 # Docker
 .env
+# The lock deploy.sh, rollback.sh and upgrade_postgres.sh share on the server.
+/.deploy.lock
 # Real per-environment secret files (keep only the *.example templates tracked).
 # .env.dev holds live DJANGO_SECRET_KEY / FIELD_ENCRYPTION_KEY / POSTGRES_PASSWORD
 # and must never be committed.

@@ -105,9 +105,11 @@ def test_deploy_goes_on_with_an_env_that_names_no_app_role(tmp_path: Path) -> No
     )
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    docker = bin_dir / "docker"
-    docker.write_text("#!/bin/sh\nexit 0\n")
-    docker.chmod(0o755)
+    # flock, which a Mac lacks, takes the deploy lock before any check runs.
+    for command in ("docker", "flock"):
+        stub = bin_dir / command
+        stub.write_text("#!/bin/sh\nexit 0\n")
+        stub.chmod(0o755)
 
     result = subprocess.run(
         ["bash", "scripts/deploy.sh"],

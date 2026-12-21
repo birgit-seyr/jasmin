@@ -96,6 +96,10 @@ for image in $IMAGES; do
         die "${image%:*}:${RELEASE} isn't on this host. ./scripts/rollback.sh lists the releases kept."
 done
 
+# One deploy, rollback or Postgres upgrade at a time, under deploy.sh's lock.
+exec 9>"${REPO_ROOT}/.deploy.lock"
+flock -n 9 || die "another deploy, rollback or Postgres upgrade is running — let it finish first."
+
 # backups/restore.sh holds this lock while it runs, inside the backup container
 # the switch recreates, with backend and huey stopped on purpose. A rollback
 # that undoes a deploy comes before the restore (step 0 in its header).
