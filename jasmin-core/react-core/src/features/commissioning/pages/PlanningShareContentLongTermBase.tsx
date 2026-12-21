@@ -260,7 +260,7 @@ function useSizeAmountColumns(
         // backend keys amounts by variation id as `amount_<id>` (there is no
         // day axis here).
         dataIndex: variationAmountKey(variation.id!),
-        inputType: "positive_decimal2",
+        inputType: "positive_decimal3",
         key: variationAmountKey(variation.id!),
         align: "center",
         width: widthForNames("5em", [variation.size_name]),

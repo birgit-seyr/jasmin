@@ -54,6 +54,7 @@
   },
   "print": {
     "action": "Drucken",
+    "popup_blocked": "Das Druckfenster wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben und erneut drucken.",
     "paper_required_hint": "Dieses Dokument bitte ausdrucken, ausfüllen, unterschreiben und per Post an folgende Adresse senden:",
     "signature_line": "Ort, Datum, Unterschrift"
   },

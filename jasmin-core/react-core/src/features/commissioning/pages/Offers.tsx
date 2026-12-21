@@ -202,7 +202,7 @@ export default function Offers() {
 
   const handleSendOffers = async () => {
     if (!selectedOfferGroup) {
-      alert(t("commissioning.please_select_offer_group"));
+      notify.warning(t("commissioning.please_select_offer_group"));
       return;
     }
     setIsSendOffersModalOpen(true);

@@ -47,6 +47,11 @@ import { notify } from "@shared/utils";
 import type { SubscriptionRecord } from "./types";
 import { validateCancelledDate } from "./validation";
 
+// The page lists only subscriptions holding a place, so one a save put on the
+// waiting list leaves it.
+const isOnWaitingList = (record: TableRecord) =>
+  Boolean((record as SubscriptionRecord).on_waiting_list);
+
 export default function Subscriptions() {
   const { t } = useTranslation();
   const { dateFormat } = useDateFormat();
@@ -384,6 +389,7 @@ export default function Subscriptions() {
         loading={isFetching}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
+        savedRowLeavesList={isOnWaitingList}
         customSave={customSave}
         customEdit={customEdit}
         permissions={permissions}

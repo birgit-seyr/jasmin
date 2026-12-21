@@ -54,6 +54,7 @@
   },
   "print": {
     "action": "Print",
+    "popup_blocked": "The browser blocked the print window. Allow pop-ups for this site and print again.",
     "paper_required_hint": "This document must be printed, signed, and mailed to the following address:",
     "signature_line": "Place, date, signature"
   },

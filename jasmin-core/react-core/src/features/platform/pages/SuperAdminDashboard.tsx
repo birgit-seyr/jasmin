@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import type { TableColumnsType } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import axiosService from "@shared/services/api";
 import { SUPER_ADMIN_ENDPOINTS } from "@features/platform/services/superAdmin";
 import { useAuth } from "@shared/contexts/AuthContext";
+import { ReadOnlyReportTable } from "@shared/tables";
+import { formatFixedDate } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import CreateTenantModal from "@features/platform/modals/CreateTenantModal";
 
@@ -73,6 +76,60 @@ export default function SuperAdminDashboard() {
     await logout();
   };
 
+  const columns: TableColumnsType<Tenant> = [
+    {
+      title: "status",
+      key: "status",
+      render: (_, tenant) => {
+        const isActive = tenant.is_active !== false;
+        const label = isActive ? "Active" : "Inactive";
+        return (
+          <span
+            className={`sa-badge ${isActive ? "sa-badge--active" : "sa-badge--inactive"}`}
+            title={label}
+          >
+            <span className="sr-only">{label}</span>
+          </span>
+        );
+      },
+    },
+    { title: "schema name", dataIndex: "schema_name", key: "schema_name" },
+    { title: "name", dataIndex: "name", key: "name" },
+    {
+      title: "domain",
+      key: "domain",
+      render: (_, tenant) => tenant.domain || "No domain",
+    },
+    {
+      title: "created",
+      key: "created",
+      render: (_, tenant) => formatFixedDate(tenant.created_on) ?? "N/A",
+    },
+    {
+      title: "duration",
+      key: "duration",
+      render: (_, tenant) =>
+        tenant.created_on ? formatDuration(tenant.created_on) : "N/A",
+    },
+    {
+      title: "users",
+      key: "users",
+      render: (_, tenant) => tenant.user_count || 0,
+    },
+    {
+      title: "",
+      key: "action",
+      render: (_, tenant) => (
+        <button
+          onClick={() => navigate(`/tenants/${tenant.id}`)}
+          className="sa-btn sa-btn--detail"
+        >
+          Details
+        </button>
+      ),
+    },
+  ];
+
   if (loading) {
     return <div className="sa-fullscreen-state">Loading tenants...</div>;
   }
@@ -140,67 +197,13 @@ export default function SuperAdminDashboard() {
             </button>
           </div>
 
-          {tenants.length === 0 ? (
-            <div className="sa-section-empty">
-              No tenants yet. Create your first tenant to get started.
-            </div>
-          ) : (
-            <table className="sa-table">
-              <thead>
-                <tr>
-                  <th>status</th>
-                  <th>schema name</th>
-                  <th>name</th>
-                  <th>domain</th>
-                  <th>created</th>
-                  <th>duration</th>
-                  <th>users</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {tenants.map((tenant) => (
-                  <tr key={tenant.id}>
-                    <td>
-                      <span
-                        className={`sa-badge ${tenant.is_active !== false ? "sa-badge--active" : "sa-badge--inactive"}`}
-                        title={tenant.is_active !== false ? "Active" : "Inactive"}
-                      >
-                        <span className="sr-only">
-                          {tenant.is_active !== false ? "Active" : "Inactive"}
-                        </span>
-                      </span>
-                    </td>
-                    <td>{tenant.schema_name}</td>
-                    <td>{tenant.name}</td>
-                    <td>{tenant.domain || "No domain"}</td>
-                    <td>
-                      {tenant.created_on
-                        ? new Date(tenant.created_on).toLocaleDateString(
-                            "de-DE",
-                          )
-                        : "N/A"}
-                    </td>
-                    <td>
-                      {tenant.created_on
-                        ? formatDuration(tenant.created_on)
-                        : "N/A"}
-                    </td>
-
-                    <td>{tenant.user_count || 0}</td>
-                    <td>
-                      <button
-                        onClick={() => navigate(`/tenants/${tenant.id}`)}
-                        className="sa-btn sa-btn--detail"
-                      >
-                        Details
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          <ReadOnlyReportTable<Tenant>
+            rowKey="id"
+            dataSource={tenants}
+            columns={columns}
+            pagination={false}
+            emptyText="No tenants yet. Create your first tenant to get started."
+          />
         </div>
 
         {/* The backup sidecar owns the backups; the backend container can

@@ -11,6 +11,7 @@ import {
 import { CommissioningConsentDocumentsCurrentRetrieveKind } from "@shared/api/generated/models/commissioningConsentDocumentsCurrentRetrieveKind";
 import { useDateFormat, useTenant } from "@hooks/index";
 import { PrintIcon } from "@shared/icons";
+import { notify } from "@shared/utils";
 import { getErrorCode } from "@shared/utils/apiError";
 
 type ConsentKind = CommissioningConsentDocumentsCurrentRetrieveKind;
@@ -138,7 +139,10 @@ export default function ConsentBlock({
   const handlePrint = () => {
     if (!document) return;
     const printWindow = window.open("", "_blank", "width=820,height=900");
-    if (!printWindow) return;
+    if (!printWindow) {
+      notify.warning(t("consent.print.popup_blocked"));
+      return;
+    }
     const escape = (value: string) =>
       value.replace(
         /[&<>"]/g,

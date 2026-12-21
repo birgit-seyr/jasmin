@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Button, Flex, Radio } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -138,6 +139,26 @@ export default function ListShareArticles() {
     [activeFilter, visibleShareOptions, defaultPercentageBulk, organicGateEnabled],
   );
 
+  // A save doesn't refetch the list, but the share-option filter and the CSV
+  // export read it, so the saved article is written into it.
+  const queryClient = useQueryClient();
+  const { onSaveSuccess } = list;
+  const handleSaveSuccess = useCallback(
+    (saved: ShareArticleRow, action: "create" | "update") => {
+      queryClient.setQueryData<ShareArticle[]>(
+        getCommissioningShareArticlesListQueryKey(SHARE_ARTICLE_LIST_PARAMS),
+        (cached) =>
+          action === "create"
+            ? cached && [saved, ...cached]
+            : cached?.map((article) =>
+                article.id === saved.id ? { ...article, ...saved } : article,
+              ),
+      );
+      onSaveSuccess?.(saved, action);
+    },
+    [queryClient, onSaveSuccess],
+  );
+
   // Layer the share-option radio filter on top of the hook's hide-inactive
   // filter (`list.filteredData` already dropped inactive rows).
   const filteredData = useMemo(
@@ -212,7 +233,7 @@ export default function ListShareArticles() {
         focusIndex="name"
         initialData={filteredData}
         loading={list.isLoading}
-        onSaveSuccess={list.onSaveSuccess}
+        onSaveSuccess={handleSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}
         customSave={customSave}
         customEdit={customEdit}

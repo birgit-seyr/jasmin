@@ -1,4 +1,3 @@
-import { useDateFormat } from "@hooks/index";
 import { ClickableTag } from "@shared/ui";
 import { Input, Space, Typography } from "antd";
 import dayjs from "dayjs";
@@ -36,15 +35,19 @@ const PLACEHOLDERS = [
 // Same default the backend falls back to when the template is blank.
 const DEFAULT_TEMPLATE = "{creditor} - {month}";
 
-function renderPreview(template: string, dateFormat: string): string {
+// The SEPA export writes the period in this format whatever the tenant's date
+// format is, and the preview shows what the bank statement will carry.
+const STATEMENT_DATE_FORMAT = "DD.MM.YYYY";
+
+function renderPreview(template: string): string {
   const now = dayjs();
   const sample: Record<string, string> = {
     "{creditor}": "Marillenhof",
     "{member}": "Anna Huber",
     "{month}": `${DE_MONTHS[now.month()]} ${now.year()}`,
-    "{period}": `${now.startOf("month").format(dateFormat)}–${now
+    "{period}": `${now.startOf("month").format(STATEMENT_DATE_FORMAT)}–${now
       .endOf("month")
-      .format(dateFormat)}`,
+      .format(STATEMENT_DATE_FORMAT)}`,
     "{amount}": "25.00",
   };
   let text = (template || "").trim() || DEFAULT_TEMPLATE;
@@ -69,7 +72,6 @@ interface Props {
  */
 export function RemittanceTemplateInput({ setting, value, onChange }: Props) {
   const { t } = useTranslation();
-  const { dateFormat } = useDateFormat();
   const current = value || "";
 
   return (
@@ -101,7 +103,7 @@ export function RemittanceTemplateInput({ setting, value, onChange }: Props) {
           {t("tenant.sepa.remittance_preview")}:{" "}
         </Text>
         <Text code className="text-12">
-          {renderPreview(current, dateFormat)}
+          {renderPreview(current)}
         </Text>
       </div>
     </div>

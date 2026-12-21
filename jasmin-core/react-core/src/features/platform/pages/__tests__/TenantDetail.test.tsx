@@ -25,7 +25,15 @@ const { api, notify } = vi.hoisted(() => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 vi.mock("@shared/services/api", () => ({ default: api }));
-vi.mock("@shared/utils", () => ({ notify }));
+vi.mock("@shared/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/utils")>()),
+  notify,
+}));
+
+import {
+  formatFixedDate,
+  formatFixedDateTime,
+} from "@shared/utils/fixedDateFormat";
 
 import TenantDetail from "../TenantDetail";
 
@@ -302,7 +310,7 @@ describe("TenantDetail details", () => {
     expect(detailValue("Schema Name")).toHaveTextContent("farm_north");
     expect(detailValue("Name")).toHaveTextContent("North Farm");
     expect(detailValue("Created")).toHaveTextContent(
-      new Date("2025-03-10T12:00:00Z").toLocaleString(),
+      formatFixedDateTime("2025-03-10T12:00:00Z")!,
     );
     expect(detailValue("Main Language").textContent).toBe("de");
   });
@@ -514,14 +522,10 @@ describe("TenantDetail users", () => {
     expect(within(row).getByText("active")).toHaveClass("sa-status-pill");
     expect(within(row).getByTitle("Active")).toHaveClass("sa-status-dot--on");
     expect(
-      within(row).getByText(
-        new Date("2025-03-11T12:00:00Z").toLocaleDateString(),
-      ),
+      within(row).getByText(formatFixedDate("2025-03-11T12:00:00Z")!),
     ).toBeInTheDocument();
     expect(
-      within(row).getByText(
-        new Date("2026-09-30T12:00:00Z").toLocaleDateString(),
-      ),
+      within(row).getByText(formatFixedDate("2026-09-30T12:00:00Z")!),
     ).toBeInTheDocument();
   });
 
@@ -551,9 +555,16 @@ describe("TenantDetail users", () => {
     backend.users = { admin_users: [], other_users: [] };
     renderPage();
 
-    expect(await screen.findByText("No admin users found")).toBeInTheDocument();
-    expect(screen.getByText("No other users found")).toBeInTheDocument();
-    expect(userTables()).toHaveLength(0);
+    await screen.findByText("No admin users found");
+    const [adminTable, otherTable] = userTables();
+    expect(
+      within(adminTable!).getByText("No admin users found"),
+    ).toBeInTheDocument();
+    expect(
+      within(otherTable!).getByText("No other users found"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(ADA.email)).not.toBeInTheDocument();
+    expect(screen.queryByText(OLLY.email)).not.toBeInTheDocument();
   });
 
   it.each([

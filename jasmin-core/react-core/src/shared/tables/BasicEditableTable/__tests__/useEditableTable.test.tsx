@@ -215,6 +215,43 @@ describe("useEditableTable", () => {
     expect(onSaveSuccess).toHaveBeenCalledWith(created, "create");
   });
 
+  it("drops a saved row the page's list leaves out instead of pinning it", async () => {
+    const created = { id: "new1", key: "new1", name: "Kale", amount: 3, gone: true };
+    const updated = { ...sampleRow, gone: true };
+    const apiFunctions = {
+      create: vi.fn().mockResolvedValue({ data: created }),
+      update: vi.fn().mockResolvedValue({ data: updated }),
+    };
+    const onSaveSuccess = vi.fn();
+    const { result } = renderHook(() =>
+      useEditableTable<Row>({
+        columns: baseColumns,
+        apiFunctions,
+        onSaveSuccess,
+        savedRowLeavesList: (record) => Boolean((record as { gone?: boolean }).gone),
+      }),
+    );
+    act(() => {
+      result.current.setDataWithTransform([
+        { id: "draft", key: -1, name: "", amount: 0 } as unknown as Row,
+        sampleRow,
+      ]);
+    });
+
+    await act(async () => {
+      await result.current.save(-1, { name: "Kale", amount: 3 });
+    });
+    expect(result.current.data.map((row) => row.key)).toEqual(["r1"]);
+    expect(result.current.recentlyAddedIds).toEqual([]);
+    expect(onSaveSuccess).toHaveBeenCalledWith(created, "create");
+
+    await act(async () => {
+      await result.current.save("r1", { name: "Kale", amount: 3 });
+    });
+    expect(result.current.data).toEqual([]);
+    expect(onSaveSuccess).toHaveBeenCalledWith(updated, "update");
+  });
+
   it.each([
     "integer", "positive_integer", "negative_integer", "decimal2", "decimal3",
     "positive_decimal2", "positive_decimal3", "kw",

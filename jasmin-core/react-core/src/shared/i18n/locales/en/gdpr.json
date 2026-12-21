@@ -119,9 +119,7 @@
   "vvt_data_protection_contact": "Data-protection contact",
   "vvt_dpo": "Data protection officer (if appointed)",
   "vvt_supervisory_authority": "Supervisory authority",
-  "vvt_controller_saved": "Controller details saved",
   "vvt_controller_save_failed": "Failed to save controller details",
-  "vvt_controller_save": "Save",
   "subject": "Person",
   "filed_by_office": "Filed by the office: {{channel}}",
   "channel": {

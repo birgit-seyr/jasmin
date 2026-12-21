@@ -16,6 +16,8 @@ import { parseDateLoose } from "@shared/utils/endOfTerm";
 import { useCallback, useMemo, useState, type Key } from "react";
 import {
   getCommissioningAbosListQueryKey,
+  getCommissioningDeliveryStationsDaysListQueryKey,
+  getCommissioningShareTypeVariationsListQueryKey,
   useCommissioningAbosList,
 } from "@shared/api/generated/commissioning/commissioning";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
@@ -113,11 +115,22 @@ export function useSubscriptionListData() {
     [subscriptionsData],
   );
 
+  // A subscription takes or frees a slot, so the occupancy in the station-day
+  // and size labels ("(peak/total)") changes with every save.
+  const refreshCapacity = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: getCommissioningDeliveryStationsDaysListQueryKey(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getCommissioningShareTypeVariationsListQueryKey(),
+    });
+  }, [queryClient]);
   const invalidateData = useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: getCommissioningAbosListQueryKey(),
     });
-  }, [queryClient]);
+    refreshCapacity();
+  }, [queryClient, refreshCapacity]);
   const { onDeleteSuccess: invalidateOnDelete } =
     useInvalidateAfterTableMutation(invalidateData);
 
@@ -129,11 +142,12 @@ export function useSubscriptionListData() {
   );
   const onSaveSuccess = useCallback(
     (record: TableRecord, action: "create" | "update") => {
+      refreshCapacity();
       if (action !== "create" || record.id == null) return;
       const id = String(record.id);
       setRecentlyAddedIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
     },
-    [],
+    [refreshCapacity],
   );
   const onDeleteSuccess = useCallback(
     (key: Key) => {

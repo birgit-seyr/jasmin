@@ -4,12 +4,15 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import type { TableColumnsType } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axiosService from "@shared/services/api";
 import { SUPER_ADMIN_ENDPOINTS } from "@features/platform/services/superAdmin";
 import { useAuth } from "@shared/contexts/AuthContext";
-import { notify } from "@shared/utils";
+import { ReadOnlyReportTable } from "@shared/tables";
+import { EmptyHint } from "@shared/ui";
+import { formatFixedDateTime, notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import {
   type AdminTicketDetail,
@@ -88,6 +91,34 @@ export default function SuperAdminSupportTickets() {
     return [...map.entries()];
   }, [rows]);
 
+  const columns: TableColumnsType<AdminTicketListRow> = [
+    {
+      title: "",
+      key: "open",
+      render: (_, row) => (
+        <button
+          onClick={() => setSelectedId(row.id)}
+          className="sa-btn sa-btn--detail"
+        >
+          Open
+        </button>
+      ),
+    },
+    {
+      title: "status",
+      key: "status",
+      render: (_, row) => <StatusPill status={row.status} />,
+    },
+    { title: "subject", dataIndex: "subject", key: "subject" },
+    { title: "from", dataIndex: "creator_name", key: "creator_name" },
+    { title: "priority", dataIndex: "priority", key: "priority" },
+    {
+      title: "updated",
+      key: "updated_at",
+      render: (_, row) => formatFixedDateTime(row.updated_at),
+    },
+  ];
+
   if (authorized && listQuery.isPending) {
     return <div className="sa-fullscreen-state">Loading tickets...</div>;
   }
@@ -135,46 +166,17 @@ export default function SuperAdminSupportTickets() {
                 onRetry={() => void listQuery.refetch()}
               />
             ) : rows.length === 0 ? (
-              <div className="sa-section-empty">No support tickets.</div>
+              <EmptyHint>No support tickets.</EmptyHint>
             ) : (
               groups.map(([tenantName, tenantRows]) => (
                 <div key={tenantName} className="sa-ticket-group">
                   <h3 className="sa-ticket-group-title">{tenantName}</h3>
-                  <table className="sa-table">
-                    <thead>
-                      <tr>
-                        <th></th>
-                        <th>status</th>
-                        <th>subject</th>
-                        <th>from</th>
-                        <th>priority</th>
-                        <th>updated</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {tenantRows.map((row) => (
-                        <tr key={row.id}>
-                          <td>
-                            <button
-                              onClick={() => setSelectedId(row.id)}
-                              className="sa-btn sa-btn--detail"
-                            >
-                              Open
-                            </button>
-                          </td>
-                          <td>
-                            <StatusPill status={row.status} />
-                          </td>
-                          <td>{row.subject}</td>
-                          <td>{row.creator_name}</td>
-                          <td>{row.priority}</td>
-                          <td>
-                            {new Date(row.updated_at).toLocaleString("de-DE")}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <ReadOnlyReportTable<AdminTicketListRow>
+                    rowKey="id"
+                    dataSource={tenantRows}
+                    columns={columns}
+                    pagination={false}
+                  />
                 </div>
               ))
             )}
@@ -296,7 +298,7 @@ function TicketDetailPanel({ id, onBack }: { id: string; onBack: () => void }) {
             <span>{ticket.priority}</span>
 
             <span className="sa-ticket-meta-label">Created</span>
-            <span>{new Date(ticket.created_at).toLocaleString("de-DE")}</span>
+            <span>{formatFixedDateTime(ticket.created_at)}</span>
 
             <span className="sa-ticket-meta-label">Status</span>
             <span>
@@ -330,7 +332,7 @@ function TicketDetailPanel({ id, onBack }: { id: string; onBack: () => void }) {
                     {m.author_kind === "super_admin" ? "Support" : "Staff"}
                   </span>
                   <span className="sa-ticket-message-time">
-                    {new Date(m.created_at).toLocaleString("de-DE")}
+                    {formatFixedDateTime(m.created_at)}
                   </span>
                 </div>
                 <div className="sa-ticket-message-body">{m.body}</div>

@@ -119,9 +119,7 @@
   "vvt_data_protection_contact": "Datenschutzkontakt",
   "vvt_dpo": "Datenschutzbeauftragte:r (falls benannt)",
   "vvt_supervisory_authority": "Aufsichtsbehörde",
-  "vvt_controller_saved": "Verantwortlichenangaben gespeichert",
   "vvt_controller_save_failed": "Speichern der Verantwortlichenangaben fehlgeschlagen",
-  "vvt_controller_save": "Speichern",
   "subject": "Person",
   "filed_by_office": "Vom Büro erfasst: {{channel}}",
   "channel": {

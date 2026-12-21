@@ -47,6 +47,7 @@ export { pickTierPrice } from './tierPrice';
 export { isSepaMandateActiveForTerm } from './sepaMandate';
 export { filterVariationsForTrial } from './trialVariations';
 export { formatApiDate, toApiDate, todayApiDate } from './apiDate';
+export { formatFixedDate, formatFixedDateTime } from './fixedDateFormat';
 export { buildMonthAxis } from './monthAxis';
 /** @public Plain code outside a component formats a month with these. */
 export { MONTH_FORMAT, SHORT_MONTH_FORMAT } from './monthFormats';

@@ -112,7 +112,7 @@ export function usePlanningHarvestSharesColumns(
       {
         title: (
           <div className="small-title">
-            {t("commissioning.kg_per_piece")}{" "}
+            {t("commissioning.kg_per_piece_or_bunch")}{" "}
             <ToolTipIcon title={t("tooltip.kg_per_piece_share_content")} />
           </div>
         ),
@@ -250,9 +250,18 @@ export function usePlanningHarvestSharesColumns(
               disabled: true,
               readOnly: true,
               hidden: !showDetailedColumns,
-              render: (value: unknown) => (
+              render: (_value: unknown, record: TableRecord) => (
                 <div className="read-only-amounts-planning">
-                  {value as string}
+                  {[
+                    record.current_stock_source === "counted"
+                      ? t("commissioning.stock_counted")
+                      : record.current_stock_source === "calculated"
+                        ? t("commissioning.stock_calculated")
+                        : "",
+                    record.current_stock_inventory_note as string | undefined,
+                  ]
+                    .filter(Boolean)
+                    .join("; ")}
                 </div>
               ),
             },

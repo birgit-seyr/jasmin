@@ -29,7 +29,7 @@ import { ReadOnlyReportTable } from "@shared/tables";
 import { ApproveIcon, CopyIcon, RunIcon } from "@shared/icons";
 import { LoadingState, ToolTipIcon } from "@shared/ui";
 import axiosService from "@shared/services/api";
-import { notify } from "@shared/utils";
+import { formatFixedDate, notify } from "@shared/utils";
 import { getServerErrorMessage } from "@shared/utils/apiError";
 import { SUPER_ADMIN_ENDPOINTS } from "@features/platform/services/superAdmin";
 
@@ -74,14 +74,6 @@ interface OpsChecklistItem {
   last_run: OpsChecklistRun | null;
   next_due_at: string;
   is_overdue: boolean;
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "never";
-  const d = new Date(iso);
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return `${dd}.${mm}.${d.getFullYear()}`;
 }
 
 export default function SuperAdminOpsChecklist() {
@@ -234,7 +226,7 @@ export default function SuperAdminOpsChecklist() {
         const who = row.last_run.completed_by_email ?? "?";
         return (
           <span>
-            {formatDate(row.last_run.completed_at)} <Text type="secondary">— {who}</Text>
+            {formatFixedDate(row.last_run.completed_at)} <Text type="secondary">— {who}</Text>
             {row.last_run.notes && <ToolTipIcon title={row.last_run.notes} />}
           </span>
         );
@@ -246,7 +238,7 @@ export default function SuperAdminOpsChecklist() {
       width: 160,
       render: (_: unknown, row: OpsChecklistItem) => (
         <Space>
-          <span>{formatDate(row.next_due_at)}</span>
+          <span>{formatFixedDate(row.next_due_at)}</span>
           {row.is_overdue && <Tag color="red">overdue</Tag>}
         </Space>
       ),

@@ -277,6 +277,14 @@ vi.mock("@shared/tables", async () => {
           >
             select-all
           </button>
+          <button
+            data-testid="select-first"
+            onClick={() =>
+              onSelectedRowsChange?.(rows[0]?.id != null ? [rows[0].id as string] : [])
+            }
+          >
+            select-first
+          </button>
           <span data-testid="row-count">{rows.length}</span>
           {rows[0] && actionsCol?.render && (
             <div data-testid="row-actions">
@@ -531,6 +539,21 @@ describe("bulk action bar", () => {
     await userEvent.click(screen.getByTestId("select-all"));
     expect(screen.getByTestId(SEND_REMINDERS_TESTID)).toBeDisabled();
     expect(screen.getByTestId(SET_PAID_TESTID)).toBeDisabled();
+    expect(screen.getByTestId(SET_UNPAID_TESTID)).not.toBeDisabled();
+  });
+
+  it("judges the buttons by the selected rows only, not by the others on the page", async () => {
+    ordersOverviewHookMock.mockReturnValue({
+      data: [
+        makeRow({ id: "ord-paid", has_been_paid: true }),
+        makeRow({ id: "ord-open", has_been_paid: false }),
+      ],
+      refetch: vi.fn(),
+    });
+    renderPage();
+    await userEvent.click(screen.getByTestId("select-first"));
+    expect(screen.getByTestId(SET_PAID_TESTID)).toBeDisabled();
+    expect(screen.getByTestId(SEND_REMINDERS_TESTID)).toBeDisabled();
     expect(screen.getByTestId(SET_UNPAID_TESTID)).not.toBeDisabled();
   });
 

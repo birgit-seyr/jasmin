@@ -102,9 +102,11 @@ export function usePlanningSummaryData({
     [activeCells],
   );
 
+  // Null until the counts have loaded, so nobody reads a missing count as no
+  // shares.
   const shareTypeVariationAmountsSummary = useMemo(() => {
     if (!shareTypeVariationAmounts) {
-      return {};
+      return null;
     }
 
     // Keyed by each day's own cells, which the days' planned totals count by;
@@ -129,6 +131,7 @@ export function usePlanningSummaryData({
 
   // The count row: per week, a size's cell counts its boxes of every day.
   const countRowData = useMemo(() => {
+    if (!shareTypeVariationAmountsSummary) return {};
     if (!weekMode) return shareTypeVariationAmountsSummary;
     const counts: Record<string, string> = {};
     activeCells.forEach(({ key, variation }) => {

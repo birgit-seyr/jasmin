@@ -65,6 +65,11 @@ refactors, tests and tooling stay in the commit log.
 - A daily task mails the operator once the running release is more than 14
   days old, at most once a week, as a reminder to deploy and pick up the
   security fixes of newer images.
+- The backup container's nightly runs and GDPR-ledger refreshes now write to
+  its own output, so `docker compose logs backup` and the journal show them;
+  `/var/log/backup.log` inside the container is no longer written. A nightly
+  run whose GDPR-ledger export or encryption fails now sends a "down"
+  heartbeat to the backup monitor, as a failed off-host push does.
 - The containers run with `no-new-privileges`, and backend and huey without
   any Linux capabilities. The app can no longer write its own source code, and
   curl is gone from the backend image; a healthcheck or script of your own that
@@ -115,11 +120,76 @@ refactors, tests and tooling stay in the commit log.
   A rollback to a release from before this one runs a backup image whose
   `pg_dump` can't read Postgres 18, so the nightly backups fail while it runs.
   The dev stack upgrades the same way:
-  `COMPOSE_FILE=docker-compose.dev.yml ./scripts/upgrade_postgres.sh`, then
-  `make dev-up`.
+  `COMPOSE_FILE=docker-compose.dev.yml COMPOSE_ENV_FILES=.env.dev
+  ./scripts/upgrade_postgres.sh`, then `make dev-up`.
+- The nightly GDPR sweep now also anonymises resellers (see below). In the
+  first night after the deploy it erases every reseller whose last order,
+  delivery note and invoice lie in 2015 or earlier, which an import may have
+  brought in, unless it still supplies the farm (an active seller or supplier,
+  or bought from since 2016). A reseller still needed otherwise should get a
+  newer document before then.
 
 ### Behaviour changes
 
+- A reseller's personal data, with its contact and its login, is anonymised
+  ten years after the end of the calendar year of its last order, delivery
+  note or invoice, by the nightly GDPR sweep that already does this for former
+  members. A reseller without any of them is kept, and so is one that still
+  supplies the farm: an active seller or supplier, or one bought from within
+  the period. A login that also belongs to a member or to staff stays, released
+  from the reseller. An invoice still owed holds the erasure back, and the
+  operator gets a weekly email about it.
+- A station day's capacity counts every confirmed subscription, also in a week
+  its member took a joker or hasn't opted in. Opting in or giving a joker back
+  can then never overfill the station day; a station day that is full now
+  refuses a new subscription or move although some of its members are off that
+  week.
+- A row the long-term share planning creates now links the week's forecast,
+  so the week gets its planned harvest, as when the row is planned week by
+  week.
+- The share planning refuses to create, change or delete a row in a week the
+  page shows read-only, also when the request doesn't come from the page.
+- The amount cells of the weekly and the long-term share planning take three
+  decimals, and the weekly one shows kg amounts with three, so 75 g can be
+  entered as 0,075 kg.
+- In the share planning, the weight column is headed "kg/Stk. bzw. Bund", and
+  the English columns read "Free this week" and "Stock on the packing day".
+- The GDPR page's controller details (legal form, data-protection contact,
+  DPO, supervisory authority) save each field once it is left, like every
+  other setting; the "Save" button is gone, and nothing typed is lost by
+  leaving the page.
+- The cultivation planner runs one solver at a time per farm: starting a
+  second run while one is queued or running is refused with a message, so
+  long solves can't hold up every farm's emails and background jobs.
+- On the reseller payments page, "Set to paid", "Set to unpaid" and the
+  reminders go by the selected invoices alone: "Set to paid" is greyed out
+  with only paid invoices selected, "Set to unpaid" with only open ones, and
+  the reminders as soon as a paid one is among them.
+- When the browser blocks the window for printing a consent document, a
+  message says so and asks to allow pop-ups.
+- Sending offers without an offer group shows the app's own notice instead of
+  a browser alert.
+- The SEPA remittance text's preview writes the period as DD.MM.YYYY, as the
+  bank statement does.
+- The super-admin pages write dates as DD.MM.YYYY (with HH:mm for times), the
+  same on every page and in every browser.
+- Copy: the English invoices page is titled "Invoices", the commissioning plot
+  list is subtitled "Plots and beds for the harvest forecast", and the English
+  seed and seedling lists say "suppliers"; the loans page shows the usual
+  "coming soon" notice.
+- In the share planning, the stock note ("counted", "calculated") is in the
+  reader's language, followed by the count's own note.
+- The share planning's summary rows (kg and price per share) follow a saved
+  row at once, and while the share counts are still loading, "vergeben" and
+  "noch frei" count with the saved totals instead of no shares.
+- Failed and pending email-log entries are deleted after a year; before, they
+  were kept for good. Sent ones still go after 90 days.
+- In the share planning, a harvest or packing day after the delivery day,
+  which lies in the week before, is no longer counted twice in "noch frei":
+  the week's planned harvest there no longer counts as stock beside the
+  forecast, an entered one counts against the forecast, and the week's own
+  shares and orders packed then are subtracted once, in the week they belong
+  to.
 - An invoice and its storno each have one download button, "e-PDF" and
   "e-Storno-PDF", in place of a PDF and an e-PDF button. An invoice stored
   without its e-invoice data, or one whose e-PDF can't be built, opens its
@@ -296,6 +366,14 @@ refactors, tests and tooling stay in the commit log.
 - Changes to share types, sizes and their prices (capacity, validity, packing,
   prices per delivery and the rest) are kept in the audit log with who made
   them.
+- On the subscriptions page, a subscription that a save puts on the waiting
+  list leaves the list at once, and the free places shown for stations and
+  sizes follow every save. The joker counts on the share deliveries page, the
+  share-option filter and export of the share articles, and a delivery day
+  closed by its successor show the saved state without a reload.
+- A delivery note with nothing to bill (no article lines, and no crates or
+  crates kept off documents) can no longer be invoiced, so it no longer gets an
+  empty invoice with a number of its own, or several.
 
 ## v2026.12.17
 

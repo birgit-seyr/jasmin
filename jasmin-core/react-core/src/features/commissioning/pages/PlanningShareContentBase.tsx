@@ -762,8 +762,8 @@ export default function PlanningShareContentBase({
       ),
       hasStockNote: data.some(
         (record) =>
-          record.current_stock_note &&
-          (record.current_stock_note as string).trim() !== "",
+          record.current_stock_source != null ||
+          Boolean(record.current_stock_inventory_note),
       ),
     };
   }, [data]);
@@ -804,7 +804,7 @@ export default function PlanningShareContentBase({
       shareDeliveryDays,
       shareTypeVariations,
       planningMode,
-      data,
+      data: liveData,
       vegetables_and_fruits,
       shareTypeVariationAmounts,
       t,
@@ -817,7 +817,22 @@ export default function PlanningShareContentBase({
   // cells the user is editing right now (`computePlannedAmountForDay`), not
   // the saved `day_X_planned_amount` snapshot, which lags a save behind.
   // EditableCell hands `record === liveRecord` to this render while the row
-  // is in edit mode, so the result updates per keystroke.
+  // is in edit mode, so the result updates per keystroke. Until the share
+  // counts have loaded, a day counts with the row's saved total.
+  const plannedAmountForDay = useCallback(
+    (record: TableRecord, deliveryDay: DeliveryDay) =>
+      shareTypeVariationAmountsSummary
+        ? computePlannedAmountForDay(
+            record as Record<string, unknown>,
+            deliveryDay,
+            shareTypeVariations,
+            shareTypeVariationAmountsSummary,
+            planningMode,
+          )
+        : Number(record[dayPlannedAmountKey(deliveryDay.id!)]) || 0,
+    [shareTypeVariations, shareTypeVariationAmountsSummary, planningMode],
+  );
+
   const calculateStillFree = useCallback(
     (record: TableRecord) => {
       const forecastAmount = forecastAmountInRowUnit(record);
@@ -827,27 +842,14 @@ export default function PlanningShareContentBase({
       const otherDemand = parseFloat(String(record.other_demand_this_week)) || 0;
 
       const totalPlanned = shareDeliveryDays.reduce(
-        (sum, deliveryDay) =>
-          sum +
-          computePlannedAmountForDay(
-            record as Record<string, unknown>,
-            deliveryDay,
-            shareTypeVariations,
-            shareTypeVariationAmountsSummary,
-            planningMode,
-          ),
+        (sum, deliveryDay) => sum + plannedAmountForDay(record, deliveryDay),
         0,
       );
 
       const supply = currentStock + Math.max(forecastAmount - harvested, 0);
       return supply - totalPlanned - otherDemand;
     },
-    [
-      shareDeliveryDays,
-      shareTypeVariations,
-      shareTypeVariationAmountsSummary,
-      planningMode,
-    ],
+    [shareDeliveryDays, plannedAmountForDay],
   );
 
   // Total money spent buying in purchased ("Zukauf") articles this week.
@@ -881,15 +883,7 @@ export default function PlanningShareContentBase({
       if (pricePerUnit <= 0) return total;
 
       const weeklyAmount = shareDeliveryDays.reduce(
-        (sum, deliveryDay) =>
-          sum +
-          computePlannedAmountForDay(
-            record as Record<string, unknown>,
-            deliveryDay,
-            shareTypeVariations,
-            shareTypeVariationAmountsSummary,
-            planningMode,
-          ),
+        (sum, deliveryDay) => sum + plannedAmountForDay(record, deliveryDay),
         0,
       );
 
@@ -899,9 +893,7 @@ export default function PlanningShareContentBase({
     liveData,
     vegetables_and_fruits,
     shareDeliveryDays,
-    shareTypeVariations,
-    shareTypeVariationAmountsSummary,
-    planningMode,
+    plannedAmountForDay,
     tenantT,
   ]);
 

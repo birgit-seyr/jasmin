@@ -888,7 +888,7 @@ describe("PlanningShareContentBase tour planning", () => {
     const friday = grid().columns.find((c) => c.key === "day_dfri")!;
     expect(friday.children?.[0]).toMatchObject({
       dataIndex: "day_dfri_variation_vsmall",
-      inputType: "positive_decimal2",
+      inputType: "positive_decimal3",
     });
     expect(friday.children![0]!.children).toBeUndefined();
     expect(friday.children![1]!.children).toBeUndefined();

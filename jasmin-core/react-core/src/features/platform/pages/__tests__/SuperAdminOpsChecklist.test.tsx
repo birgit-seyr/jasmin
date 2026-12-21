@@ -23,7 +23,10 @@ const { api, notify } = vi.hoisted(() => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 vi.mock("@shared/services/api", () => ({ default: api }));
-vi.mock("@shared/utils", () => ({ notify }));
+vi.mock("@shared/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/utils")>()),
+  notify,
+}));
 
 import SuperAdminOpsChecklist from "../SuperAdminOpsChecklist";
 

@@ -29,10 +29,15 @@ const { api, notify, auth } = vi.hoisted(() => ({
   },
 }));
 vi.mock("@shared/services/api", () => ({ default: api }));
-vi.mock("@shared/utils", () => ({ notify }));
+vi.mock("@shared/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/utils")>()),
+  notify,
+}));
 vi.mock("@shared/contexts/AuthContext", () => ({
   useAuth: () => ({ ...auth.state, logout: auth.logout }),
 }));
+
+import { formatFixedDate } from "@shared/utils/fixedDateFormat";
 
 import SuperAdminDashboard from "../SuperAdminDashboard";
 
@@ -245,7 +250,7 @@ describe("SuperAdminDashboard tenants", () => {
     const north = tenantCells("farm_north");
     expect(north.name).toHaveTextContent("North Farm");
     expect(north.domain).toHaveTextContent("north.example.org");
-    expect(north.created).toHaveTextContent("10.3.2025");
+    expect(north.created).toHaveTextContent("10.03.2025");
     expect(north.users).toHaveTextContent("42");
   });
 
@@ -388,7 +393,7 @@ describe("SuperAdminDashboard tenant age", () => {
 
     expect(tenantCells("farm_north").duration).toHaveTextContent(age);
     expect(tenantCells("farm_north").created).toHaveTextContent(
-      createdOn.toLocaleDateString("de-DE"),
+      formatFixedDate(createdOn)!,
     );
   });
 });

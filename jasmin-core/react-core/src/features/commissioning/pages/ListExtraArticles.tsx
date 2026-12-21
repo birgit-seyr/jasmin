@@ -25,13 +25,11 @@ import {
   permissionsWithDeletable,
   useCrudListPage,
 } from "@shared/tables";
-import type {
-  EditableColumnConfig,
-  TableRecord,
-} from "@shared/tables/BasicEditableTable/types";
+import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import { ExplainerText, HideInactiveSwitch, PageHeader } from "@shared/ui";
 import { CsvImportButton } from "@shared/modals";
 import { useTenant } from "@hooks/index";
+import { useShareArticlePriceColumn } from "@features/commissioning/hooks";
 import {
   saveAsExtraArticle,
   useExtraArticleListColumns,
@@ -95,31 +93,8 @@ export default function ListExtraArticles() {
     setSelectedShareArticleName("");
   }, []);
 
-  const priceModalColumn = useMemo<EditableColumnConfig<TableRecord>>(
-    () => ({
-      title: "",
-      dataIndex: "actions",
-      key: "actions",
-      width: "6em",
-      align: "center",
-      readOnly: true,
-      disabled: true,
-      render: (_: unknown, record: TableRecord) => (
-        <Button
-          type="primary"
-          size="small"
-          onClick={() => handleOpenModal(record)}
-          disabled={record.key === -1 || !record.id}
-          title={t("commissioning.manage_prices")}
-        >
-          {t("commissioning.prices")}
-        </Button>
-      ),
-    }),
-    [handleOpenModal, t],
-  );
-
-  const columns = useExtraArticleListColumns(priceModalColumn);
+  const priceColumn = useShareArticlePriceColumn(handleOpenModal);
+  const columns = useExtraArticleListColumns(priceColumn);
 
   return (
     <div>

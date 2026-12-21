@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import type { TableColumnsType } from "antd";
 import { ReactNode, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { ApproveIcon, CloseIcon, LoadingIcon } from "@shared/icons";
 import axiosService from "@shared/services/api";
-import { notify } from "@shared/utils";
+import { ReadOnlyReportTable } from "@shared/tables";
+import { formatFixedDate, formatFixedDateTime, notify } from "@shared/utils";
 import { getErrorMessage, getErrorStatus } from "@shared/utils/apiError";
 import { SUPER_ADMIN_ENDPOINTS } from "@features/platform/services/superAdmin";
 import CreateAdminModal from "@features/platform/modals/CreateAdminModal";
@@ -169,7 +171,7 @@ export default function TenantDetail() {
             <DetailRow label="Name" value={tenant.name} />
             <DetailRow
               label="Created"
-              value={new Date(tenant.created_on).toLocaleString()}
+              value={formatFixedDateTime(tenant.created_on)}
             />
             <DetailRow
               label="Main Language"
@@ -320,10 +322,6 @@ function UserTable({
   const [savingRoles, setSavingRoles] = useState(false);
   const [editedRoles, setEditedRoles] = useState<string[]>([]);
 
-  if (users.length === 0) {
-    return <div className="sa-table-empty">{emptyText}</div>;
-  }
-
   const startEditing = (user: TenantUser) => {
     setEditingUserId(user.id);
     setEditedRoles([...(Array.isArray(user.roles) ? user.roles : [])]);
@@ -351,114 +349,113 @@ function UserTable({
     }
   };
 
-  return (
-    <div className="sa-table-scroll">
-      <table className="sa-table">
-        <thead>
-          <tr>
-            <th>Active</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Roles</th>
-            <th>Status</th>
-            <th>Joined</th>
-            <th>Last Login</th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((user) => {
-            const statusStyle =
-              ACCOUNT_STATUS_COLORS[user.account_status] ||
-              ACCOUNT_STATUS_COLORS.inactive;
-            return (
-              <tr key={user.id}>
-                <td>
-                  <span
-                    className={`sa-status-dot ${user.is_active ? "sa-status-dot--on" : "sa-status-dot--off"}`}
-                    title={user.is_active ? "Active" : "Inactive"}
-                  />
-                </td>
-                <td>
-                  {user.first_name} {user.last_name}
-                </td>
-                <td>{user.email}</td>
-                <td>
-                  {editingUserId === user.id ? (
-                    <div className="sa-roles-edit">
-                      <RoleChipSelector
-                        selectedRoles={editedRoles}
-                        onToggle={toggleRole}
-                      />
-                      <button
-                        onClick={() => saveRoles(user.id)}
-                        disabled={savingRoles}
-                        className="sa-icon-btn sa-icon-btn--save"
-                        aria-label="Save roles"
-                      >
-                        {savingRoles ? (
-                          <LoadingIcon className="app-icon--spin" />
-                        ) : (
-                          <ApproveIcon />
-                        )}
-                      </button>
-                      <button
-                        onClick={() => setEditingUserId(null)}
-                        className="sa-icon-btn sa-icon-btn--cancel"
-                        aria-label="Cancel"
-                      >
-                        <CloseIcon />
-                      </button>
-                    </div>
-                  ) : (
-                    <div
-                      className="sa-roles-view"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => startEditing(user)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          startEditing(user);
-                        }
-                      }}
-                      title="Click to edit roles"
-                    >
-                      {(Array.isArray(user.roles) ? user.roles : []).length >
-                      0 ? (
-                        user.roles.map((role) => (
-                          <span key={role} className="sa-role-chip">
-                            {role}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="sa-role-empty">No roles</span>
-                      )}
-                    </div>
-                  )}
-                </td>
+  const columns: TableColumnsType<TenantUser> = [
+    {
+      title: "Active",
+      key: "is_active",
+      render: (_, user) => (
+        <span
+          className={`sa-status-dot ${user.is_active ? "sa-status-dot--on" : "sa-status-dot--off"}`}
+          title={user.is_active ? "Active" : "Inactive"}
+        />
+      ),
+    },
+    {
+      title: "Name",
+      key: "name",
+      render: (_, user) => `${user.first_name} ${user.last_name}`,
+    },
+    { title: "Email", dataIndex: "email", key: "email" },
+    {
+      title: "Roles",
+      key: "roles",
+      render: (_, user) =>
+        editingUserId === user.id ? (
+          <div className="sa-roles-edit">
+            <RoleChipSelector selectedRoles={editedRoles} onToggle={toggleRole} />
+            <button
+              onClick={() => saveRoles(user.id)}
+              disabled={savingRoles}
+              className="sa-icon-btn sa-icon-btn--save"
+              aria-label="Save roles"
+            >
+              {savingRoles ? (
+                <LoadingIcon className="app-icon--spin" />
+              ) : (
+                <ApproveIcon />
+              )}
+            </button>
+            <button
+              onClick={() => setEditingUserId(null)}
+              className="sa-icon-btn sa-icon-btn--cancel"
+              aria-label="Cancel"
+            >
+              <CloseIcon />
+            </button>
+          </div>
+        ) : (
+          <div
+            className="sa-roles-view"
+            role="button"
+            tabIndex={0}
+            onClick={() => startEditing(user)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                startEditing(user);
+              }
+            }}
+            title="Click to edit roles"
+          >
+            {(Array.isArray(user.roles) ? user.roles : []).length > 0 ? (
+              user.roles.map((role) => (
+                <span key={role} className="sa-role-chip">
+                  {role}
+                </span>
+              ))
+            ) : (
+              <span className="sa-role-empty">No roles</span>
+            )}
+          </div>
+        ),
+    },
+    {
+      title: "Status",
+      key: "account_status",
+      render: (_, user) => {
+        const statusStyle =
+          ACCOUNT_STATUS_COLORS[user.account_status] ||
+          ACCOUNT_STATUS_COLORS.inactive;
+        return (
+          <span
+            className="sa-status-pill"
+            style={{ background: statusStyle.bg, color: statusStyle.color }}
+          >
+            {user.account_status}
+          </span>
+        );
+      },
+    },
+    {
+      title: "Joined",
+      key: "date_joined",
+      render: (_, user) => formatFixedDate(user.date_joined),
+    },
+    {
+      title: "Last Login",
+      key: "last_login",
+      render: (_, user) => formatFixedDate(user.last_login) ?? "N/A",
+    },
+  ];
 
-                <td>
-                  <span
-                    className="sa-status-pill"
-                    style={{
-                      background: statusStyle.bg,
-                      color: statusStyle.color,
-                    }}
-                  >
-                    {user.account_status}
-                  </span>
-                </td>
-                <td>{new Date(user.date_joined).toLocaleDateString()}</td>
-                <td>
-                  {user.last_login
-                    ? new Date(user.last_login).toLocaleDateString()
-                    : "N/A"}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+  return (
+    <ReadOnlyReportTable<TenantUser>
+      rowKey="id"
+      dataSource={users}
+      columns={columns}
+      pagination={false}
+      scroll={{ x: "max-content" }}
+      emptyText={emptyText}
+    />
   );
 }

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { server } from "../../../test/msw/server";
 import ConsentBlock, { ConsentDocumentKind } from "../ConsentBlock";
+import { notify } from "@shared/utils";
 
 // Full enum-value union ("privacy" | "sepa" | "withdrawal" | "terms"),
 // not the literal type of any single member — so the helper accepts
@@ -36,14 +37,19 @@ vi.mock("react-i18next", () => ({
 // ``<TenantProvider>`` because the component's behaviour we're
 // asserting (fetch doc → render body → checkbox) doesn't depend on
 // the real tenant context — a stub is enough.
+const tenantSettings = vi.hoisted(() => ({ paperSepaMandate: false }));
+
 vi.mock("@hooks/index", async () => {
   const { makeUseTenantMock } = await import("../../../test/tenantMock");
   const tenant = makeUseTenantMock({
     tenant: { tenant_language: "de" },
     // Test asserts a German date format — override the passthrough
     // ``getSetting`` for that one key only.
-    getSetting: (key: string, defaultValue?: unknown) =>
-      key === "date_format" ? "DD/MM/YYYY" : defaultValue,
+    getSetting: (key: string, defaultValue?: unknown) => {
+      if (key === "date_format") return "DD/MM/YYYY";
+      if (key === "requires_paper_signature_for_sepa_mandate") return tenantSettings.paperSepaMandate;
+      return defaultValue;
+    },
   });
   return {
     useTenant: () => tenant,
@@ -239,5 +245,28 @@ describe("ConsentBlock", () => {
 
     await waitFor(() => expect(captured).not.toBeNull());
     expect(captured).toEqual({ kind: "withdrawal", locale: "en" });
+  });
+
+  it("says so when the browser blocks the print window", async () => {
+    tenantSettings.paperSepaMandate = true;
+    const warning = vi.spyOn(notify, "warning").mockImplementation(() => {});
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    server.use(
+      http.get("/api/commissioning/consent_documents/current/", () =>
+        HttpResponse.json({ ...SAMPLE_DOC, kind: "sepa" }),
+      ),
+    );
+    try {
+      renderBlock({ kind: ConsentDocumentKind.sepa });
+
+      await userEvent.click(await screen.findByRole("button", { name: /consent\.print\.action/ }));
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(warning).toHaveBeenCalledWith("consent.print.popup_blocked");
+    } finally {
+      tenantSettings.paperSepaMandate = false;
+      warning.mockRestore();
+      open.mockRestore();
+    }
   });
 });

@@ -54,6 +54,15 @@ const carrots: ShareArticleOption = {
 const pricesFor = (data: Record<string, unknown>[]) =>
   summaryFor(data, [carrots]).dayVariationCounts[cell];
 
+describe("usePlanningSummaryData share counts", () => {
+  it("has no counts, rather than zero shares, until they have loaded", () => {
+    const summary = summaryFor([{ unit: "KG", size: "M", [cell]: 2 }]);
+
+    expect(summary.shareTypeVariationAmountsSummary).toBeNull();
+    expect(summary.summaryRows[0]?.data).toEqual({});
+  });
+});
+
 describe("usePlanningSummaryData kilo sums", () => {
   it("adds kilos as they are and weighs pieces and bunches by size", () => {
     expect(

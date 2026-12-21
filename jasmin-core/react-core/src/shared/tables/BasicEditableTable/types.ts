@@ -236,6 +236,12 @@ export interface EditableTableProps<T extends TableRecord = TableRecord> {
   onSaveSuccess?: ((record: T, type: "create" | "update") => void) | null;
   onDeleteSuccess?: ((key: Key) => void) | null;
   /**
+   * True for a saved row the page's list leaves out, such as a subscription the
+   * save put on the waiting list. The table then drops the row instead of
+   * keeping it until a refetch, or pinning it as a new row for good.
+   */
+  savedRowLeavesList?: ((record: T) => boolean) | null;
+  /**
    * A page's own phone card for a row. `onEdit` opens the row's edit dialog;
    * it is undefined where the table's permissions refuse editing the row, and
    * the card then must not offer it.
@@ -282,6 +288,7 @@ export interface UseEditableTableOptions<T extends TableRecord = TableRecord> {
   uniqueCheckRows?: T[];
   onSaveSuccess?: EditableTableProps<T>["onSaveSuccess"];
   onDeleteSuccess?: EditableTableProps<T>["onDeleteSuccess"];
+  savedRowLeavesList?: EditableTableProps<T>["savedRowLeavesList"];
   /** Called with the row as the table holds it after a successful update. */
   onRowUpdated?: (row: T) => void;
 }

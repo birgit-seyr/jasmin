@@ -1,5 +1,4 @@
-import { Button, Card, Form, Input } from "antd";
-import type { ChangeEvent } from "react";
+import { Card, Form, Input } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,11 +25,23 @@ function controllerFieldsOf(
   };
 }
 
+function takeOverUnedited(
+  shown: ControllerFields,
+  before: ControllerFields,
+  after: ControllerFields,
+): ControllerFields {
+  const keys = Object.keys(shown) as Array<keyof ControllerFields>;
+  return Object.fromEntries(
+    keys.map((key) => [key, shown[key] === before[key] ? after[key] : shown[key]]),
+  ) as ControllerFields;
+}
+
 /**
  * Art. 30 GDPR record-of-processing (VVT) controller-identity fields. They ride
  * on the ``Tenant`` row and feed the structured ``gdpr_processing_activities``
  * export (VVTExportCard) — an auditor expects them populated. Empty until the
- * office fills them in.
+ * office fills them in. Each field saves on its own once it is left, and only
+ * when it changed, as the other settings save themselves.
  */
 export default function VVTControllerFieldsCard() {
   const { t } = useTranslation();
@@ -41,14 +52,19 @@ export default function VVTControllerFieldsCard() {
   const [syncedTenant, setSyncedTenant] = useState(tenant);
   if (tenant !== syncedTenant) {
     setSyncedTenant(tenant);
-    if (tenant) setValues(controllerFieldsOf(tenant));
+    // A save reloads the tenant while the next field may be half typed: only
+    // a field still showing the value it had before takes the new one.
+    if (tenant) {
+      setValues(
+        takeOverUnedited(values, controllerFieldsOf(syncedTenant), controllerFieldsOf(tenant)),
+      );
+    }
   }
 
-  const { mutate, isPending } = useTenantsTenantsPartialUpdate({
+  const { mutate } = useTenantsTenantsPartialUpdate({
     mutation: {
       meta: { silent: true },
       onSuccess: async () => {
-        notify.success(t("gdpr.vvt_controller_saved"));
         await refreshTenant();
       },
       onError: (error) =>
@@ -58,13 +74,10 @@ export default function VVTControllerFieldsCard() {
     },
   });
 
-  const setField =
-    (key: keyof ControllerFields) => (e: ChangeEvent<HTMLInputElement>) =>
-      setValues((v) => ({ ...v, [key]: e.target.value }));
-
-  const handleSave = () => {
-    if (!tenantId) return;
-    mutate({ id: tenantId, data: values });
+  const commit = (key: keyof ControllerFields) => {
+    const value = values[key].trim();
+    if (!tenantId || value === controllerFieldsOf(tenant)[key]) return;
+    mutate({ id: tenantId, data: { [key]: value } });
   };
 
   const fields: Array<{ key: keyof ControllerFields; label: string }> = [
@@ -87,19 +100,16 @@ export default function VVTControllerFieldsCard() {
           <Form.Item key={f.key} label={f.label}>
             <Input
               value={values[f.key]}
-              onChange={setField(f.key)}
-              disabled={!tenantId || isPending}
+              onChange={(event) =>
+                setValues((v) => ({ ...v, [f.key]: event.target.value }))
+              }
+              onBlur={() => commit(f.key)}
+              onPressEnter={() => commit(f.key)}
+              aria-label={f.label}
+              disabled={!tenantId}
             />
           </Form.Item>
         ))}
-        <Button
-          type="primary"
-          onClick={handleSave}
-          disabled={!tenantId || isPending}
-          loading={isPending}
-        >
-          {t("gdpr.vvt_controller_save")}
-        </Button>
       </Form>
     </Card>
   );

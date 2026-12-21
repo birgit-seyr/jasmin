@@ -4,6 +4,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
+import { UnitEnum } from "@shared/api/generated/models";
 import ToolTipIcon from "@shared/ui/ToolTipIcon";
 import {
   amountCellText,
@@ -43,10 +44,10 @@ interface UseDeliveryDayColumnsParams {
   planningMode: string;
   showForecastClassification: boolean;
   /** Counts of subscribers per variation-day key, used to derive the
-   *  per-day "planned amount" live as the user types into variation cells.
-   *  Optional so existing callers that don't display planned_amount aren't
-   *  forced to pass it. */
-  shareTypeVariationAmountsSummary?: Record<string, string>;
+   *  per-day "planned amount" live as the user types into variation cells;
+   *  null while they load. Optional so existing callers that don't display
+   *  planned_amount aren't forced to pass it. */
+  shareTypeVariationAmountsSummary?: Record<string, string> | null;
   /** The page's articles: an amount their packing step doesn't divide is
    *  marked. */
   shareArticles?: ShareArticleOption[];
@@ -92,7 +93,12 @@ export function useDeliveryDayColumns({
       if (isEmpty && !shouldHighlight) return "";
 
       const unit = planningRowUnit(record);
-      const displayValue = formatAmountForUnit(numValue, unit, format);
+      // A kilogram amount at the 3 decimals it is stored with, so 75 g reads
+      // as 0,075, as on the long-term planning.
+      const displayValue =
+        unit && unit !== UnitEnum.KG
+          ? formatAmountForUnit(numValue, unit, format)
+          : format(numValue, 3);
       const step = packingStep(
         articleById.get(String(record.share_article)),
         unit,
@@ -149,7 +155,7 @@ export function useDeliveryDayColumns({
         title,
         dataIndex: key,
         key,
-        inputType: "positive_decimal2",
+        inputType: "positive_decimal3",
         align: "center",
         width: amountWidth(AMOUNT_COLUMN_WIDTH, variation, deliveryDay),
         render: (value: unknown, record: TableRecord) =>
@@ -175,7 +181,7 @@ export function useDeliveryDayColumns({
           title: `T${tourNumber}`,
           dataIndex: tourKey,
           key: tourKey,
-          inputType: "positive_decimal2",
+          inputType: "positive_decimal3",
           align: "center",
           width: amountWidth(AMOUNT_COLUMN_WIDTH, variation, deliveryDay),
           render: (value: unknown, record: TableRecord) =>
@@ -197,7 +203,7 @@ export function useDeliveryDayColumns({
           title: `${station.short_name}`,
           dataIndex: stationKey,
           key: stationKey,
-          inputType: "positive_decimal2",
+          inputType: "positive_decimal3",
           align: "center",
           width: amountWidth("8em", variation, deliveryDay),
           render: (value: unknown, record: TableRecord) =>

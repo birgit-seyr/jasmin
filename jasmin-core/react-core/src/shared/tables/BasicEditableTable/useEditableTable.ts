@@ -86,6 +86,39 @@ const ruleErrors = <T extends TableRecord>({
   ...periodErrors(check),
 });
 
+/**
+ * Where a saved row goes: a new one to the top, with its id to pin as new; an
+ * updated one in its place, the response merged over it, since a
+ * partial-update endpoint (set-invoice-note, say) answers with the changed
+ * fields only; one the page's list leaves out, nowhere.
+ */
+const placeSavedRow = <T extends TableRecord>({
+  key,
+  saved,
+  current,
+  rows,
+  fromApi,
+  leavesList,
+}: {
+  key: Key;
+  saved: T;
+  current: T;
+  rows: T[];
+  fromApi: (rows: unknown[]) => T[];
+  leavesList: boolean;
+}): { rows: T[]; newId?: string; updated?: T } => {
+  if (leavesList) return { rows: rows.filter((row) => row.key !== key) };
+  if (key === -1) {
+    const created = fromApi([saved]).map((row) => ({ ...row, key: saved.id }) as T);
+    return {
+      rows: [...created, ...rows.filter((row) => row.key !== -1)],
+      newId: typeof saved.id === "string" && saved.id ? saved.id : undefined,
+    };
+  }
+  const updated = { ...current, ...fromApi([saved])[0], key } as T;
+  return { rows: rows.map((row) => (row.key === key ? updated : row)), updated };
+};
+
 export const useEditableTable = <T extends TableRecord = TableRecord>({
   apiFunctions,
   onDataChange,
@@ -100,6 +133,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
   uniqueCheckRows,
   onSaveSuccess = null,
   onDeleteSuccess = null,
+  savedRowLeavesList = null,
   onRowUpdated,
 }: UseEditableTableOptions<T>): UseEditableTableReturn<T> => {
   const { t } = useTranslation();
@@ -522,44 +556,22 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
         setFormErrors({});
         setSaveErrorMessage(null);
 
-        if (key === -1) {
-          const newRecords = transformRowsFromApi([savedRecord]).map((row) => ({ ...row, key: (savedRecord as T).id }));
-          const newDataWithRecord = [...newRecords, ...data.filter((item) => item.key !== -1)];
-          setData(newDataWithRecord);
-          const newId = (savedRecord as T).id;
-          if (typeof newId === "string" && newId) {
-            setRecentlyAddedIds((prev) =>
-              prev.includes(newId) ? prev : [newId, ...prev],
-            );
-          }
-          if (onDataChange) {
-            onDataChange(newDataWithRecord);
-          }
-          if (onSaveSuccess) {
-            onSaveSuccess(savedRecord as T, "create");
-          }
-        } else {
-          // Merge the server response OVER the existing row rather than
-          // replacing it. Partial-update endpoints (e.g. set-invoice-note
-          // returns only ``{note}``) would otherwise blank every other column.
-          // For a full response this is equivalent to a replace (each returned
-          // field overwrites the old value); for a partial one the untouched
-          // columns survive.
-          const updatedRecord = {
-            ...currentRecord,
-            ...transformRowsFromApi([savedRecord])[0],
-            key,
-          };
-          const newData = data.map((item) => (item.key === key ? updatedRecord : item));
-          setData(newData);
-          onRowUpdated?.(updatedRecord);
-          if (onDataChange) {
-            onDataChange(newData);
-          }
-          if (onSaveSuccess) {
-            onSaveSuccess(savedRecord as T, "update");
-          }
+        const placed = placeSavedRow({
+          key,
+          saved: savedRecord as T,
+          current: currentRecord,
+          rows: data,
+          fromApi: transformRowsFromApi,
+          leavesList: savedRowLeavesList?.(savedRecord as T) ?? false,
+        });
+        setData(placed.rows);
+        const { newId } = placed;
+        if (newId) {
+          setRecentlyAddedIds((prev) => (prev.includes(newId) ? prev : [newId, ...prev]));
         }
+        if (placed.updated) onRowUpdated?.(placed.updated);
+        onDataChange?.(placed.rows);
+        onSaveSuccess?.(savedRecord as T, key === -1 ? "create" : "update");
         return true;
       } catch (error) {
         console.error("Save operation failed:", error);
@@ -585,6 +597,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
       onDataChange,
       onSaveSuccess,
       onDeleteSuccess,
+      savedRowLeavesList,
       onRowUpdated,
       apiFunctions,
       t,

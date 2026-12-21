@@ -99,6 +99,7 @@ export default function PaymentsResellers() {
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
   } = useTableRowSelection();
+  const selectedRows = data.filter((item) => selectedRowKeys.includes(item.id));
 
   const columns = useMemo<EditableColumnConfig<CombinedOrderOverviewRow>[]>(
     () =>
@@ -214,11 +215,8 @@ export default function PaymentsResellers() {
             buttonText={t("commissioning.set_to_paid_bulk")}
             buttonProps={{ type: "primary" }}
             disabled={
-              selectedRowKeys.length === 0 ||
-              data.every(
-                (item) =>
-                  selectedRowKeys.includes(item.id) && item.has_been_paid,
-              )
+              selectedRows.length === 0 ||
+              selectedRows.every((item) => item.has_been_paid)
             }
             onSuccess={invalidateData}
             payload={{ model: "invoice" }}
@@ -234,11 +232,8 @@ export default function PaymentsResellers() {
             buttonText={t("commissioning.set_to_unpaid_bulk")}
             buttonProps={{ type: "primary" }}
             disabled={
-              selectedRowKeys.length === 0 ||
-              data.every(
-                (item) =>
-                  selectedRowKeys.includes(item.id) && !item.has_been_paid,
-              )
+              selectedRows.length === 0 ||
+              selectedRows.every((item) => !item.has_been_paid)
             }
             onSuccess={invalidateData}
             payload={{ model: "invoice" }}
@@ -249,11 +244,8 @@ export default function PaymentsResellers() {
             buttonText={t("commissioning.send_reminders_bulk_via_email")}
             buttonProps={{ type: "primary" }}
             disabled={
-              selectedRowKeys.length === 0 ||
-              data.some(
-                (item) =>
-                  selectedRowKeys.includes(item.id) && item.has_been_paid,
-              )
+              selectedRows.length === 0 ||
+              selectedRows.some((item) => item.has_been_paid)
             }
           />
         </div>

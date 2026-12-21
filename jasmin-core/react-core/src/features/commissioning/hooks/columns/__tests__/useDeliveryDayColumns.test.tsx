@@ -120,10 +120,10 @@ describe("useDeliveryDayColumns day by day", () => {
     expect(planned!.className).toBeUndefined();
   });
 
-  it("takes amounts per share at two decimals", () => {
+  it("takes amounts per share at three decimals", () => {
     const column = findColumn(build(), cellKey("var-s"));
 
-    expect(column.inputType).toBe("positive_decimal2");
+    expect(column.inputType).toBe("positive_decimal3");
     expect(column.children).toBeUndefined();
   });
 
@@ -171,7 +171,7 @@ describe("useDeliveryDayColumns tours and stations", () => {
       expect(smallColumn.children).toBeUndefined();
       expect(smallColumn.dataIndex).toBe("day_day-fri_variation_var-s");
       expect(smallColumn.title).toBe("commissioning.S");
-      expect(smallColumn.inputType).toBe("positive_decimal2");
+      expect(smallColumn.inputType).toBe("positive_decimal3");
     }
   });
 
@@ -235,7 +235,7 @@ describe("useDeliveryDayColumns days together", () => {
     ]);
     expect((first.children ?? []).map((c) => c.title)).toEqual(["Di", "Fr"]);
     expect(first.children![0]!.className).toBe("column-group-start");
-    expect(first.children![0]!.inputType).toBe("positive_decimal2");
+    expect(first.children![0]!.inputType).toBe("positive_decimal3");
   });
 
   it("splits each day into its tours", () => {
@@ -308,11 +308,11 @@ describe("useDeliveryDayColumns widths under a size's name", () => {
 });
 
 describe("useDeliveryDayColumns amount cells", () => {
-  it("shows a kilo amount at two decimals in the farm's format", () => {
+  it("shows a kilo amount at three decimals in the farm's format", () => {
     const column = findColumn(build(), cellKey("var-l"));
 
-    expect(cellText(column, 0.75, carrotRow)).toBe("0,75");
-    expect(cellText(column, "1234.5", carrotRow)).toBe("1.234,50");
+    expect(cellText(column, 0.075, carrotRow)).toBe("0,075");
+    expect(cellText(column, "1234.5", carrotRow)).toBe("1.234,500");
   });
 
   it("shows a piece amount at one decimal", () => {
@@ -321,17 +321,17 @@ describe("useDeliveryDayColumns amount cells", () => {
     expect(cellText(column, 2, { key: "r", unit: "PCS" })).toBe("2,0");
   });
 
-  it("shows an amount without a unit at two decimals", () => {
+  it("shows an amount without a unit at three decimals", () => {
     const column = findColumn(build(), cellKey("var-l"));
 
-    expect(cellText(column, 2, { key: "r" })).toBe("2,00");
+    expect(cellText(column, 2, { key: "r" })).toBe("2,000");
   });
 
   it("follows the farm's number locale", () => {
     tenantState.settings = { number_locale: "en-US" };
     const column = findColumn(build(), cellKey("var-l"));
 
-    expect(cellText(column, 1234.5, carrotRow)).toBe("1,234.50");
+    expect(cellText(column, 1234.5, carrotRow)).toBe("1,234.500");
   });
 
   it("marks an amount the packing step doesn't divide, a third of a lettuce", () => {
@@ -377,8 +377,8 @@ describe("useDeliveryDayColumns amount cells", () => {
     ];
 
     for (const leaf of leaves) {
-      expect(cellText(leaf, 0.25, carrotRow)).toBe("0,25");
-      expect(leaf.inputType).toBe("positive_decimal2");
+      expect(cellText(leaf, 0.25, carrotRow)).toBe("0,250");
+      expect(leaf.inputType).toBe("positive_decimal3");
     }
   });
 
@@ -402,7 +402,7 @@ describe("useDeliveryDayColumns amount cells", () => {
 
     const cell = renderCell(column, 0.75, carrotRow).firstElementChild as HTMLElement;
 
-    expect(cell.textContent).toBe("0,75");
+    expect(cell.textContent).toBe("0,750");
     expect(cell).toHaveClass("planning-variation-cell");
     expect(cell).not.toHaveClass("planning-variation-cell-highlight");
   });

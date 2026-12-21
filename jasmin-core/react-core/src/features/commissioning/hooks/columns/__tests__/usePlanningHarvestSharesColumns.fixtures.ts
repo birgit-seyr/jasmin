@@ -65,7 +65,9 @@ export const forecastRow: TableRecord = {
   forecast_unit: "KG",
   forecast_note: "Feld 3",
   current_stock_begin_of_week: 12.5,
-  current_stock_note: "gezählt",
+  current_stock_note: "gezählt; Kiste 2",
+  current_stock_source: "counted",
+  current_stock_inventory_note: "Kiste 2",
   backup_share_article: "sa-beet",
 };
 

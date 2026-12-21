@@ -33,10 +33,15 @@ const { api, notify, auth } = vi.hoisted(() => ({
   },
 }));
 vi.mock("@shared/services/api", () => ({ default: api }));
-vi.mock("@shared/utils", () => ({ notify }));
+vi.mock("@shared/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/utils")>()),
+  notify,
+}));
 vi.mock("@shared/contexts/AuthContext", () => ({
   useAuth: () => auth.state,
 }));
+
+import { formatFixedDateTime } from "@shared/utils/fixedDateFormat";
 
 import SuperAdminSupportTickets from "../SuperAdminSupportTickets";
 
@@ -350,7 +355,7 @@ describe("SuperAdminSupportTickets list", () => {
       status: "resolved",
       from: "Sven Staff",
       priority: "low",
-      updated: new Date("2026-09-30T10:00:00Z").toLocaleString("de-DE"),
+      updated: formatFixedDateTime("2026-09-30T10:00:00Z"),
     });
   });
 
@@ -567,6 +572,9 @@ describe("SuperAdminSupportTickets conversation", () => {
       "Olga Office <olga@north.example.org>",
     );
     expect(metaValue("Priority")).toHaveTextContent("high");
+    expect(metaValue("Created")).toHaveTextContent(
+      formatFixedDateTime("2026-09-28T08:00:00Z")!,
+    );
     expect(screen.getByRole("combobox", { name: "Change status" })).toHaveValue(
       "open",
     );

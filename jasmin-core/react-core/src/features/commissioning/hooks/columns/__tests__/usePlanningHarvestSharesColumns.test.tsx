@@ -383,8 +383,27 @@ describe("usePlanningHarvestSharesColumns cells", () => {
     const notes = { hasForecastNote: true, hasStockNote: true };
 
     expect(cellText(column("forecast_note", { dataHasNotes: notes }), "Feld 3", forecastRow)).toBe("Feld 3");
-    expect(cellText(column("current_stock_note", { dataHasNotes: notes }), "gezählt", forecastRow)).toBe("gezählt");
     expect(cellText(column("forecast_note", { dataHasNotes: notes }), null, plainRow)).toBe("");
+  });
+
+  it("writes the stock note in the reader's language, with the count's own note", () => {
+    const col = column("current_stock_note", {
+      dataHasNotes: { hasForecastNote: false, hasStockNote: true },
+    });
+
+    expect(cellText(col, "gezählt; Kiste 2", forecastRow)).toBe(
+      "commissioning.stock_counted; Kiste 2",
+    );
+    expect(
+      cellText(col, "errechnet", {
+        ...forecastRow,
+        current_stock_source: "calculated",
+        current_stock_inventory_note: "",
+      }),
+    ).toBe("commissioning.stock_calculated");
+    expect(
+      cellText(col, "", { ...forecastRow, current_stock_source: null, current_stock_inventory_note: "" }),
+    ).toBe("");
   });
 
   it("shows a piece stock amount at one decimal, blank without one", () => {

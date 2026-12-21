@@ -43,6 +43,36 @@ import {
 } from "@hooks/index";
 import type { ShareDeliveryRecord } from "./types";
 
+/**
+ * The table's `onSaveSuccess`. The joker counts are taken from the cached
+ * list, so a saved delivery goes into it: a new one through a refetch, an
+ * edited one written in place.
+ */
+function useSavedDeliveryInList(
+  listParams: CommissioningShareDeliveryOverviewListParams,
+  invalidateData: () => void,
+) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (saved: TableRecord, action: "create" | "update") => {
+      if (action === "create") {
+        invalidateData();
+        return;
+      }
+      queryClient.setQueryData<ShareDeliveryOverview[]>(
+        getCommissioningShareDeliveryOverviewListQueryKey(listParams),
+        (cached) =>
+          cached?.map((row) =>
+            row.id === saved.id
+              ? { ...row, ...(saved as Partial<ShareDeliveryOverview>) }
+              : row,
+          ),
+      );
+    },
+    [invalidateData, queryClient, listParams],
+  );
+}
+
 export default function ShareDeliveries() {
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
   // ``null`` / ``"none"`` = "all stations" (the selector's null option).
@@ -260,11 +290,9 @@ export default function ShareDeliveries() {
       queryKey: getCommissioningShareDeliveryOverviewListQueryKey(listParams),
     });
   }, [queryClient, listParams]);
-  const { onSaveSuccess, onDeleteSuccess } =
-    useInvalidateAfterTableMutation(invalidateData);
+  const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);
+  const onSaveSuccess = useSavedDeliveryInList(listParams, invalidateData);
 
-  // ``onSaveSuccess``/``onDeleteSuccess`` invalidate the query above to
-  // refresh after these mutations.
   const apiFunctions = useMemo<ApiFunctions>(
     () =>
       wrapApiFunctions<ShareDeliveryOverview & TableRecord>({

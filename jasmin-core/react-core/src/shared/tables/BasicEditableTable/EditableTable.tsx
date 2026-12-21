@@ -223,6 +223,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
   uniqueCheckRows,
   onSaveSuccess = null,
   onDeleteSuccess = null,
+  savedRowLeavesList = null,
   renderMobileCard,
   keyboardAddShortcut = false,
   className = "custom-jasmin-table",
@@ -313,6 +314,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
     uniqueCheckRows,
     onSaveSuccess,
     onDeleteSuccess,
+    savedRowLeavesList,
     onRowUpdated: rememberUpdatedRow,
   });
 
