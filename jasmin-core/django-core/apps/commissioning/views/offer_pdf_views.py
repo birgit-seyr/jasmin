@@ -12,7 +12,7 @@ from core.serializers import ErrorResponseSerializer
 
 from ..errors import OfferGroupNotFound, ResellerNotFound
 from ..models import OfferGroup, Reseller
-from ..serializers.resellers_serializer import UploadOfferPdfRequestSerializer
+from ..serializers.reseller_requests_serializer import UploadOfferPdfRequestSerializer
 from ..services.einvoice_upload import validate_pdf_upload
 from ..services.offer_pdf import store_offer_pdf
 from ..utils.lookup import get_or_404

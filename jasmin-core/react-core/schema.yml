@@ -33520,7 +33520,7 @@ components:
       type: object
       description: |-
         A crate. While it is ``in_use``, rows outside the crate use it, and its
-        name can't change.
+        name can't change, nor can it be deleted.
       properties:
         id:
           type: string
@@ -33999,6 +33999,9 @@ components:
         short_name:
           type: string
           readOnly: true
+        can_be_edited:
+          type: boolean
+          readOnly: true
         valid_from:
           type: string
           format: date
@@ -34021,6 +34024,7 @@ components:
           readOnly: true
       required:
       - can_be_deleted
+      - can_be_edited
       - crate
       - id
       - name
@@ -34190,7 +34194,7 @@ components:
       type: object
       description: |-
         A crate. While it is ``in_use``, rows outside the crate use it, and its
-        name can't change.
+        name can't change, nor can it be deleted.
       properties:
         is_active:
           type: boolean
@@ -35082,8 +35086,8 @@ components:
         Default quantity of a ``ShareArticle`` inside a ``ShareTypeVariation``.
 
         Used by the ``DefaultShareArticlesInShare`` configuration page (one cell
-        per (share_article, share_type_variation) pair). The ``unit`` is optional
-        and falls back to the share article's ``default_movement_unit``.
+        per (share_article, share_type_variation) pair). The amount is meant in the
+        share article's ``default_movement_unit`` and for vegetable size M.
       properties:
         id:
           type: string
@@ -35101,6 +35105,7 @@ components:
         unit:
           allOf:
           - $ref: '#/components/schemas/UnitEnum'
+          readOnly: true
           nullable: true
         share_type_variation:
           type: string
@@ -35117,6 +35122,7 @@ components:
       - share_type_id
       - share_type_variation
       - share_type_variation_size
+      - unit
     DefaultShareArticleInShareBulkEntryRequest:
       type: object
       description: One cell in the ``bulk_upsert`` payload.
@@ -35128,10 +35134,6 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,4}(?:\.\d{0,3})?$
-          nullable: true
-        unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
           nullable: true
       required:
       - quantity
@@ -35156,17 +35158,13 @@ components:
         Default quantity of a ``ShareArticle`` inside a ``ShareTypeVariation``.
 
         Used by the ``DefaultShareArticlesInShare`` configuration page (one cell
-        per (share_article, share_type_variation) pair). The ``unit`` is optional
-        and falls back to the share article's ``default_movement_unit``.
+        per (share_article, share_type_variation) pair). The amount is meant in the
+        share article's ``default_movement_unit`` and for vegetable size M.
       properties:
         quantity:
           type: string
           format: decimal
           pattern: ^-?\d{0,4}(?:\.\d{0,3})?$
-        unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
         share_type_variation:
           type: string
           minLength: 1
@@ -42538,7 +42536,7 @@ components:
       type: object
       description: |-
         A crate. While it is ``in_use``, rows outside the crate use it, and its
-        name can't change.
+        name can't change, nor can it be deleted.
       properties:
         is_active:
           type: boolean
@@ -42677,17 +42675,13 @@ components:
         Default quantity of a ``ShareArticle`` inside a ``ShareTypeVariation``.
 
         Used by the ``DefaultShareArticlesInShare`` configuration page (one cell
-        per (share_article, share_type_variation) pair). The ``unit`` is optional
-        and falls back to the share article's ``default_movement_unit``.
+        per (share_article, share_type_variation) pair). The amount is meant in the
+        share article's ``default_movement_unit`` and for vegetable size M.
       properties:
         quantity:
           type: string
           format: decimal
           pattern: ^-?\d{0,4}(?:\.\d{0,3})?$
-        unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
         share_type_variation:
           type: string
           minLength: 1
@@ -44575,7 +44569,8 @@ components:
       type: object
       description: |-
         A share article. While it is ``in_use``, rows outside the article use
-        it, and its name, unit, bought-in flag and organic status can't change.
+        it, and its name, unit, bought-in flag and organic status can't change,
+        nor can it be deleted.
       properties:
         share_option_list:
           type: array
@@ -48318,7 +48313,8 @@ components:
       type: object
       description: |-
         A share article. While it is ``in_use``, rows outside the article use
-        it, and its name, unit, bought-in flag and organic status can't change.
+        it, and its name, unit, bought-in flag and organic status can't change,
+        nor can it be deleted.
       properties:
         id:
           type: string
@@ -48897,7 +48893,8 @@ components:
       type: object
       description: |-
         A share article. While it is ``in_use``, rows outside the article use
-        it, and its name, unit, bought-in flag and organic status can't change.
+        it, and its name, unit, bought-in flag and organic status can't change,
+        nor can it be deleted.
       properties:
         share_option_list:
           type: array

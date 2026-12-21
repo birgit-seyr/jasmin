@@ -430,6 +430,14 @@ class DeliveryStationNameRequired(BadRequestError):
     code = "delivery_station.name_required"
 
 
+class DeliveryStationFieldLocked(ConflictError):
+    """A station's short name and address can't change while it can't be
+    deleted, nor while its linked reseller can't: the rows using it show it by
+    them, and the reseller shares its address."""
+
+    code = "delivery_station.field_locked"
+
+
 class ShareTypeVariationCapacityBelowOccupancy(BadRequestError):
     """The production-cap twin of ``DeliveryStationCapacityBelowOccupancy``: a
     variation's farm-wide ``capacity`` may not drop below the busiest

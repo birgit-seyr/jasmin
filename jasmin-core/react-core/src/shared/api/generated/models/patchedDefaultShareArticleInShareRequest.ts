@@ -5,19 +5,17 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
-import type { UnitEnum } from './unitEnum';
 
 /**
  * Default quantity of a ``ShareArticle`` inside a ``ShareTypeVariation``.
  *
  * Used by the ``DefaultShareArticlesInShare`` configuration page (one cell
- * per (share_article, share_type_variation) pair). The ``unit`` is optional
- * and falls back to the share article's ``default_movement_unit``.
+ * per (share_article, share_type_variation) pair). The amount is meant in the
+ * share article's ``default_movement_unit`` and for vegetable size M.
  */
 export interface PatchedDefaultShareArticleInShareRequest {
   /** @pattern ^-?\d{0,4}(?:\.\d{0,3})?$ */
   quantity?: string;
-  unit?: UnitEnum | null;
   /** @minLength 1 */
   share_type_variation?: string;
   /** @minLength 1 */

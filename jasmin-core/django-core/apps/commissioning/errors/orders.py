@@ -292,13 +292,27 @@ class CrateFieldLocked(ConflictError):
     code = "crate.field_locked"
 
 
+class ResellerFieldLocked(ConflictError):
+    """A reseller's or supplier's name and address can't change while the row
+    can't be deleted: the rows using it show it by them."""
+
+    code = "reseller.field_locked"
+
+
 class CrateNetPriceInUse(ConflictError):
-    """A currently valid ``CrateNetPrice`` cannot be deleted while its crate is
-    in use (offers, crate orders, deliveries, a variation's packing crate) —
-    the same rule its serializer's ``can_be_deleted`` reports. Future and past
-    prices stay deletable."""
+    """A crate price that has begun cannot be deleted while its crate is in use
+    (offers, crate orders, deliveries, a variation's packing crate) — the same
+    rule its serializer's ``can_be_deleted`` reports. A future price stays
+    deletable."""
 
     code = "crate.net_price_in_use"
+
+
+class CrateNetPriceEnded(ConflictError):
+    """A crate price whose period has ended can't change once its crate is in
+    use: a crate line made for one of those dates reads it."""
+
+    code = "crate.net_price_ended"
 
 
 class CrateLineOfferBound(ConflictError):

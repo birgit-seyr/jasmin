@@ -949,6 +949,48 @@ class TestBulkSendOffersViaEmailContext:
         )
 
 
+class TestConvertAmount:
+    """Between kg and pieces either of the article's two weights does, the one
+    for the direction preferred; between kg and bunches the weight per bunch,
+    and between pieces and bunches the pieces per bunch or a way through kg."""
+
+    @pytest.mark.parametrize(
+        ("weights", "from_unit", "to_unit", "expected"),
+        [
+            ({"pieces_per_kg_M": "5", "kg_per_piece_M": "0.25"}, "KG", "PCS", "50"),
+            ({"kg_per_piece_M": "0.25"}, "KG", "PCS", "40"),
+            ({"pieces_per_kg_M": "5", "kg_per_piece_M": "0.25"}, "PCS", "KG", "2.5"),
+            ({"pieces_per_kg_M": "5"}, "PCS", "KG", "2"),
+            ({"kg_per_bunch_M": "0.5"}, "KG", "BUNCH", "20"),
+            ({"kg_per_bunch_M": "0.5"}, "BUNCH", "KG", "5"),
+            ({"pieces_per_bunch_M": "4"}, "PCS", "BUNCH", "2.5"),
+            ({"pieces_per_bunch_M": "4"}, "BUNCH", "PCS", "40"),
+            ({"pieces_per_kg_M": "5", "kg_per_bunch_M": "0.5"}, "PCS", "BUNCH", "4"),
+        ],
+    )
+    def test_converts(self, weights, from_unit, to_unit, expected):
+        article = ShareArticle(
+            **{key: Decimal(value) for key, value in weights.items()}
+        )
+
+        converted = OfferService._convert_amount(
+            Decimal("10"), from_unit, to_unit, "M", article
+        )
+
+        assert converted == Decimal(expected)
+
+    @pytest.mark.parametrize(
+        ("from_unit", "to_unit"),
+        [("KG", "PCS"), ("PCS", "KG"), ("KG", "BUNCH"), ("PCS", "BUNCH")],
+    )
+    def test_none_without_a_weight(self, from_unit, to_unit):
+        converted = OfferService._convert_amount(
+            Decimal("10"), from_unit, to_unit, "M", ShareArticle()
+        )
+
+        assert converted is None
+
+
 class TestOfferPeriod:
     """The delivery week an offer email names, in the email's language."""
 

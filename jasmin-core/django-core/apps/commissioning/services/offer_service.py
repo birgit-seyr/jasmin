@@ -34,6 +34,24 @@ from .share_demand_service import ShareDemandService
 
 logger = logging.getLogger(__name__)
 
+# Per unit pair, the ShareArticle weights that convert between them, without
+# the size suffix and in the order tried, and whether the amount is divided by
+# the weight rather than multiplied. Between kg and pieces either weight does.
+_UNIT_FACTORS: dict[tuple[str, str], tuple[tuple[str, bool], ...]] = {
+    (UnitOptions.KG, UnitOptions.PCS): (
+        ("pieces_per_kg", False),
+        ("kg_per_piece", True),
+    ),
+    (UnitOptions.PCS, UnitOptions.KG): (
+        ("kg_per_piece", False),
+        ("pieces_per_kg", True),
+    ),
+    (UnitOptions.KG, UnitOptions.BUNCH): (("kg_per_bunch", True),),
+    (UnitOptions.BUNCH, UnitOptions.KG): (("kg_per_bunch", False),),
+    (UnitOptions.PCS, UnitOptions.BUNCH): (("pieces_per_bunch", True),),
+    (UnitOptions.BUNCH, UnitOptions.PCS): (("pieces_per_bunch", False),),
+}
+
 
 def offer_period(delivery_week: int, year: int, language: str | None) -> str:
     """The delivery week an offer email names, in the email's language."""
@@ -642,57 +660,20 @@ class OfferService:
         share_article: ShareArticle,
     ) -> Decimal | None:
         """
-        Convert amount from one unit to another using ShareArticle conversion factors.
-
-        Conversion paths:
-        - KG <-> PCS: using kg_per_piece_{size} or pieces_per_kg_{size}
-        - KG <-> BUNCH: using kg_per_bunch_{size}
-        - PCS <-> BUNCH: using pieces_per_bunch_{size}
-
-        Returns None if conversion not possible.
+        Convert amount from one unit to another with the ShareArticle's
+        factors for ``size`` (``_UNIT_FACTORS``). Pieces and bunches without
+        a direct factor go through kg. Returns None if no factor is set.
         """
         if from_unit == to_unit:
             return amount
 
-        # KG -> PCS
-        if from_unit == UnitOptions.KG and to_unit == UnitOptions.PCS:
-            pieces_per_kg = getattr(share_article, f"pieces_per_kg_{size}", None)
-            if pieces_per_kg and pieces_per_kg > 0:
-                return amount * Decimal(str(pieces_per_kg))
+        for field, divides in _UNIT_FACTORS.get((from_unit, to_unit), ()):
+            value = getattr(share_article, f"{field}_{size}", None)
+            if value and value > 0:
+                factor = Decimal(str(value))
+                return amount / factor if divides else amount * factor
 
-        # PCS -> KG
-        if from_unit == UnitOptions.PCS and to_unit == UnitOptions.KG:
-            kg_per_piece = getattr(share_article, f"kg_per_piece_{size}", None)
-            if kg_per_piece and kg_per_piece > 0:
-                return amount * Decimal(str(kg_per_piece))
-
-        # KG -> BUNCH
-        if from_unit == UnitOptions.KG and to_unit == UnitOptions.BUNCH:
-            kg_per_bunch = getattr(share_article, f"kg_per_bunch_{size}", None)
-            if kg_per_bunch and kg_per_bunch > 0:
-                return amount / Decimal(str(kg_per_bunch))
-
-        # BUNCH -> KG
-        if from_unit == UnitOptions.BUNCH and to_unit == UnitOptions.KG:
-            kg_per_bunch = getattr(share_article, f"kg_per_bunch_{size}", None)
-            if kg_per_bunch and kg_per_bunch > 0:
-                return amount * Decimal(str(kg_per_bunch))
-
-        # PCS -> BUNCH
-        if from_unit == UnitOptions.PCS and to_unit == UnitOptions.BUNCH:
-            pieces_per_bunch = getattr(share_article, f"pieces_per_bunch_{size}", None)
-            if pieces_per_bunch and pieces_per_bunch > 0:
-                return amount / Decimal(str(pieces_per_bunch))
-
-        # BUNCH -> PCS
-        if from_unit == UnitOptions.BUNCH and to_unit == UnitOptions.PCS:
-            pieces_per_bunch = getattr(share_article, f"pieces_per_bunch_{size}", None)
-            if pieces_per_bunch and pieces_per_bunch > 0:
-                return amount * Decimal(str(pieces_per_bunch))
-
-        # Indirect conversions (e.g., PCS -> KG -> BUNCH)
-        if from_unit not in [UnitOptions.KG] and to_unit not in [UnitOptions.KG]:
-            # Try converting through KG as intermediate
+        if UnitOptions.KG not in (from_unit, to_unit):
             amount_in_kg = OfferService._convert_amount(
                 amount, from_unit, UnitOptions.KG, size, share_article
             )

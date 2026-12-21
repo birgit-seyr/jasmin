@@ -115,11 +115,13 @@ class TestCanDeleteInstance:
 # ---------------------------------------------------------------------------
 @pytest.mark.django_db
 class TestHiddenRelations:
-    """A foreign key declared with ``related_name="+"`` counts in the check a
-    delete runs (``include_hidden``), not in the flag a list shows: the lines
-    behind it would cost every list a scan."""
+    """A foreign key declared with ``related_name="+"`` counts where it is asked
+    for (``include_hidden``) and always in the flag a list shows, so the list
+    hides the delete button the delete itself would refuse."""
 
-    def test_a_hidden_protect_relation_blocks_the_delete_only(self, tenant):
+    def test_a_hidden_protect_relation_blocks_the_delete_and_the_list_flag(
+        self, tenant
+    ):
         article = ShareArticleFactory()
         ShareContentFactory(share_article=article)
 
@@ -130,7 +132,7 @@ class TestHiddenRelations:
             info["protected_relations"]
         )
         assert can_delete_instance(article)[0] is True
-        assert bulk_deletable_pks(ShareArticle, [article.pk]) == ({article.pk}, False)
+        assert bulk_deletable_pks(ShareArticle, [article.pk]) == (set(), False)
 
     def test_a_hidden_set_null_relation_blocks_the_delete_only(self, tenant):
         crate = CrateFactory()

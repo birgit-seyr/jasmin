@@ -151,6 +151,10 @@ class TestFitsDecimalColumn:
             amount, max_digits=max_digits, decimal_places=decimal_places
         )
 
+    def test_a_decimal_that_rounds_past_the_precision_does_not_fit(self):
+        amount = Decimal("9999999999999999999999999999.5")
+        assert not fits_decimal_column(amount, max_digits=28, decimal_places=0)
+
     @_PROPERTY
     @given(_COLUMNS, st.integers(min_value=0, max_value=10**6))
     def test_an_integer_part_too_wide_does_not_fit(self, column, beyond):

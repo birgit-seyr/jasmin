@@ -117,19 +117,21 @@ from .my_data_serializer import (
 )
 from .offers_serializer import OfferSerializer
 from .reseller_import_serializer import ResellerImportSerializer
-from .resellers_serializer import (
+from .reseller_requests_serializer import (
     CommissioningListResellersEntry,
     CommissioningListResellersOrder,
     CommissioningListResellersOrderContent,
+    CreateStornoRequestSerializer,
+    DocumentSentToResellerSerializer,
+    InvoiceSentToAccountingSerializer,
+)
+from .resellers_serializer import (
     CrateContentInvoiceResellerSerializer,
     CrateDeliveryNoteContentSerializer,
-    CreateStornoRequestSerializer,
     DeliveryNoteResellerContentSerializer,
     DeliveryNoteResellerSerializer,
-    DocumentSentToResellerSerializer,
     InvoiceResellerContentSerializer,
     InvoiceResellerSerializer,
-    InvoiceSentToAccountingSerializer,
     OfferGroupSerializer,
     OrderContentItemSerializer,
     OrderContentListItemSerializer,

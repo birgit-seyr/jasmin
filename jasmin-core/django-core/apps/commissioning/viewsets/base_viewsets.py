@@ -18,6 +18,7 @@ from core.pagination import OptionalLimitOffsetPagination
 from core.serializers import ErrorResponseSerializer
 
 from ..schemas import catalogue_param
+from ..serializers.serializers_mixin import InUseMixin
 from ..utils.deletion_utils import can_delete_instance
 from ..utils.query_params import validate_query_params
 
@@ -30,10 +31,11 @@ from ..utils.query_params import validate_query_params
 # mixes this in refuses such a delete with its
 # ``not_deletable_error`` (a 409 ``ConflictError`` subclass carrying a per-model
 # code). The check calls the very same ``get_can_be_deleted`` the UI flag comes
-# from, so the server never deletes what the button hides. It then also counts
-# the hidden relations (``related_name="+"``) the flag leaves out to keep lists
-# cheap, minus the serializer's ``deletable_exclude``: a delete the button
-# offers can still be refused, but never cascades over them.
+# from, so the server never deletes what the button hides. Both count the
+# hidden relations (``related_name="+"``) too, minus the serializer's
+# ``deletable_exclude``, so the button and the delete agree, and a delete never
+# cascades over such rows. A serializer with ``InUseMixin`` goes by its in-use
+# rule, and that rule is the whole check.
 #
 # A viewset with a narrower refusal of its own (a protected default row, one
 # that names what still uses it) overrides ``refuse_if_not_deletable``, raises
@@ -78,10 +80,15 @@ class CanBeDeletedDestroyMixin(mixins.DestroyModelMixin, _DestroyBase):
                 f"{type(self).__name__} enforces can_be_deleted, but its "
                 "serializer does not report it."
             )
-        unreferenced, _ = can_delete_instance(
-            instance,
-            exclude_models=list(getattr(serializer, "deletable_exclude", ())),
-            include_hidden=True,
+        # A record that reports ``in_use`` counts hidden relations already, and
+        # the rows it owns go with it.
+        unreferenced = (
+            isinstance(serializer, InUseMixin)
+            or can_delete_instance(
+                instance,
+                exclude_models=list(getattr(serializer, "deletable_exclude", ())),
+                include_hidden=True,
+            )[0]
         )
         # The message names the model only: every JasminError message is
         # logged, and a row's ``str()`` can be a person's name.

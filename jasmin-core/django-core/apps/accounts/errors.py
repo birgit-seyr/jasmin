@@ -74,13 +74,6 @@ class InvalidToken(AuthError):
     code = "auth.invalid_token"
 
 
-class MissingCredentials(_AuthError):
-    """Login payload is missing email or password — input validation, not auth."""
-
-    code = "auth.missing_fields"
-    http_status = 400
-
-
 class RefreshTokenMissing(_AuthError):
     """No refresh cookie on the request."""
 
@@ -283,7 +276,6 @@ __all__ = [
     "SelfRegistrationDisabled",
     "TenantMismatch",
     "InvalidToken",
-    "MissingCredentials",
     "RefreshTokenMissing",
     "InvitationInvalid",
     "RegistrationError",

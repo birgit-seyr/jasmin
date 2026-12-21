@@ -1,4 +1,4 @@
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from rest_framework import serializers
 
@@ -9,6 +9,7 @@ from ..errors import (
     HarvestAlreadyDocumented,
     OfferGroupNotFound,
     PlotAlreadyExists,
+    PlotFieldLocked,
     PurchaseAlreadyDocumented,
     PurchaseOfArticleNotPurchased,
     PurchaseWithoutSellerAlreadyDocumented,
@@ -33,6 +34,7 @@ from .serializers_mixin import (
     NameFieldMixin,
     StorageFieldsMixin,
     UniqueConstraintErrorsMixin,
+    changed_fields,
 )
 
 
@@ -56,6 +58,20 @@ class PlotSerializer(
     class Meta:
         model = Plot
         fields = "__all__"
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """A forecast shows its plot by name, so the name stays for as long as
+        a forecast keeps the plot from being deleted."""
+        attrs = super().validate(attrs)
+        if (
+            self.instance is not None
+            and changed_fields(attrs, {"name": self.instance.name})
+            and not self.get_can_be_deleted(self.instance)
+        ):
+            raise PlotFieldLocked(
+                "The name can't change while forecasts use this plot.", field="name"
+            )
+        return attrs
 
 
 class ForecastSerializer(IsoWeekBodyMixin, NameFieldMixin, serializers.ModelSerializer):

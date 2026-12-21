@@ -2,7 +2,7 @@
 # Managed by scripts/mypy_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/mypy_baseline.py freeze
-# 241 finding(s).
+# 239 finding(s).
 
 apps/accounts/services/auth_service.py: Argument 1 to "update_last_login" has incompatible type "None"; expected "type[JasminUser]"  [arg-type]
 apps/commissioning/management/commands/seed_test_users.py: Argument 1 to "_seed_one" of "Command" has incompatible type "object"; expected "dict[str, Any]"  [arg-type]
@@ -58,18 +58,16 @@ apps/commissioning/models/resellers.py: Need type annotation for "crate_delivery
 apps/commissioning/models/resellers.py: Need type annotation for "delivery_note_contents"  [var-annotated]
 apps/commissioning/models/shares.py: Argument 1 to "bulk_update" of "Manager" has incompatible type "list[Share]"; expected "Iterable[Self]"  [arg-type]
 apps/commissioning/models/shares.py: Item "None" of "Subscription | None" has no attribute "share_type_variation_id"  [union-attr]
-apps/commissioning/serializers/basics_serializer.py: "Mapping[str, Any]" has no attribute "setdefault"  [attr-defined]
-apps/commissioning/serializers/basics_serializer.py: "Mapping[str, Any]" has no attribute "setdefault"  [attr-defined]
 apps/commissioning/serializers/basics_serializer.py: Unexpected keyword argument "max_length" for "DefaultShareArticleInShareBulkEntrySerializer"  [call-arg]
 apps/commissioning/serializers/finalize_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
 apps/commissioning/serializers/finalize_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
 apps/commissioning/serializers/imports_serializer.py: Incompatible types in assignment (expression has type "DataImportErrorItemSerializer", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
 apps/commissioning/serializers/imports_serializer.py: Incompatible types in assignment (expression has type "DictField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
 apps/commissioning/serializers/my_data_serializer.py: Incompatible return value type (got "ReturnDict[Any, Any]", expected "list[dict[Any, Any]]")  [return-value]
-apps/commissioning/serializers/resellers_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
-apps/commissioning/serializers/resellers_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
-apps/commissioning/serializers/resellers_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
-apps/commissioning/serializers/resellers_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
+apps/commissioning/serializers/reseller_requests_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
+apps/commissioning/serializers/reseller_requests_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
+apps/commissioning/serializers/reseller_requests_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
+apps/commissioning/serializers/reseller_requests_serializer.py: Incompatible types in assignment (expression has type "ListField", base class "Serializer" defined the type as "ReturnDict[Any, Any]")  [assignment]
 apps/commissioning/serializers/resellers_serializer.py: Need type annotation for "linked_delivery_station"  [var-annotated]
 apps/commissioning/serializers/serializers_mixin.py: "DynamicContactFieldsMixin" has no attribute "fields"  [attr-defined]
 apps/commissioning/serializers/serializers_mixin.py: "DynamicContactFieldsMixin" has no attribute "fields"  [attr-defined]

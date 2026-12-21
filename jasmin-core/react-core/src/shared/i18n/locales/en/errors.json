@@ -254,7 +254,8 @@
     "referenced": "This delivery station still has pickup days or is used elsewhere, so it can't be deleted. Set it inactive if it's no longer served.",
     "not_found": "Delivery station does not exist.",
     "more_than_one_fee": "Only one fee applies: per box, per month or per year.",
-    "name_required": "A delivery station needs an abbreviation or a company name."
+    "name_required": "A delivery station needs an abbreviation or a company name.",
+    "field_locked": "The abbreviation and address can't be changed because the delivery station or its linked reseller is already in use."
   },
   "my_data": {
     "shared_station_identity_locked": "The name and address on this account belong to a delivery station and cannot be changed here — please contact the office. Email, phone and bank details remain editable."
@@ -334,7 +335,8 @@
     "customer_role_required": "Reseller link is only available for the 'customer' role.",
     "email_missing": "This reseller has no billing email address configured.",
     "invoice_email_disabled": "This reseller receives invoices on paper only — invoice email is turned off.",
-    "in_use": "This entry is still in use (by purchases, articles, organic certificates, a delivery station or documents, say) and can't be deleted."
+    "in_use": "This entry is still in use (by purchases, articles, organic certificates, a delivery station or documents, say) and can't be deleted.",
+    "field_locked": "The name and address can't be changed because this entry is already in use."
   },
   "storage": {
     "not_found": "Storage not found.",
@@ -387,7 +389,6 @@
     "error": "Authentication failed.",
     "invalid_credentials": "Login failed — email or password is incorrect.",
     "invalid_token": "Session invalid or expired — please sign in again.",
-    "missing_fields": "Please fill in all required fields.",
     "refresh_missing": "Session expired — please sign in again.",
     "tenant_mismatch": "This account does not belong to this tenant.",
     "account_blocked": "This account is blocked.",
@@ -553,8 +554,9 @@
     "not_found": "Crate not found.",
     "already_exists": "An active crate with this name already exists; deactivate it first.",
     "field_locked": "The name can't be changed because the crate is already in use.",
-    "net_price_in_use": "This currently valid price can't be deleted because the crate is already in use. Add a new price with a later start date instead.",
-    "in_use": "This crate is still in use (with prices or in deliveries, say) and can't be deleted."
+    "net_price_in_use": "This price has already begun and can't be deleted because the crate is already in use. Add a new price with a later start date instead.",
+    "net_price_ended": "This price has ended and can't be changed anymore because the crate is already in use.",
+    "in_use": "This crate is still in use (in offers, orders or deliveries, say) and can't be deleted."
   },
   "document": {
     "date_required": "A date is required for this document.",
@@ -750,7 +752,8 @@
   },
   "plot": {
     "already_exists": "An active plot with this name already exists; deactivate it first.",
-    "in_use": "This plot is still in use (by forecasts, say) and can't be deleted."
+    "in_use": "This plot is still in use (by forecasts, say) and can't be deleted.",
+    "field_locked": "The name can't be changed anymore because forecasts use this plot."
   },
   "orders_delivery_day": {
     "in_use": "This order day is still in use and can't be deleted."

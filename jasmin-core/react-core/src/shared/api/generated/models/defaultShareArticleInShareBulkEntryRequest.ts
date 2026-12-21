@@ -5,7 +5,6 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
-import type { UnitEnum } from './unitEnum';
 
 /**
  * One cell in the ``bulk_upsert`` payload.
@@ -18,5 +17,4 @@ export interface DefaultShareArticleInShareBulkEntryRequest {
      * @pattern ^-?\d{0,4}(?:\.\d{0,3})?$
      */
   quantity: string | null;
-  unit?: UnitEnum | null;
 }

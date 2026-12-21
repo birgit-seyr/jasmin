@@ -42,7 +42,7 @@ from ..serializers.bulk_serializer import (
     BulkIdsRequestSerializer,
     BulkIdsWithDateRequestSerializer,
 )
-from ..serializers.resellers_serializer import (
+from ..serializers.reseller_requests_serializer import (
     BulkCopyOffersResponseSerializer,
     BulkCopyOffersToOfferGroupRequestSerializer,
     BulkCreateSummaryInvoiceResponseSerializer,

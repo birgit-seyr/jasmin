@@ -16,7 +16,7 @@ primitive lives here.
 
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 #: One cent — the canonical money quantum.
 CENT = Decimal("0.01")
@@ -68,4 +68,11 @@ def fits_decimal_column(
     if amount.copy_abs() >= Decimal(10) ** (max_digits - decimal_places):
         return False
     quantum = Decimal(1).scaleb(-decimal_places)
-    return amount.quantize(quantum, rounding=ROUND_HALF_UP) == amount
+    try:
+        return amount.quantize(quantum, rounding=ROUND_HALF_UP) == amount
+    except InvalidOperation:
+        # Rounding carried the amount past the context's precision
+        # (``9…9.5`` to ``10…0``). An amount with no more decimals than the
+        # column keeps is left unchanged by ``quantize`` and never raises, so
+        # this one carries too many.
+        return False

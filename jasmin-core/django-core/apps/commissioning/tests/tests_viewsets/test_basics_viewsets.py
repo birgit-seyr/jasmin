@@ -449,7 +449,7 @@ class TestShareArticleViewSet:
         article.refresh_from_db()
         assert article.description == "Orange"
 
-    def test_the_list_marks_in_use_what_the_lock_holds_and_no_priced_article(
+    def test_the_list_lets_delete_exactly_what_the_lock_leaves_free(
         self, api_client, tenant
     ):
         used = ShareArticleFactory()
@@ -460,14 +460,16 @@ class TestShareArticleViewSet:
 
         rows = {row["id"]: row for row in resp.data}
         assert rows[used.pk]["in_use"] is True
+        assert rows[used.pk]["can_be_deleted"] is False
         assert rows[priced.pk]["in_use"] is False
-        assert rows[priced.pk]["can_be_deleted"] is False
+        assert rows[priced.pk]["can_be_deleted"] is True
 
 
 @pytest.mark.django_db
 class TestShareArticleTwins:
     """Two active articles may not share a name, ignoring upper and lower case,
-    a movement unit and the bought-in flag; inactive ones may."""
+    a movement unit and the bought-in flag, nor an article number; inactive
+    ones may."""
 
     URL = reverse("share_article-list")
 
@@ -527,6 +529,25 @@ class TestShareArticleTwins:
         resp = self._post(api_client, name="Salad", default_movement_unit="PCS")
 
         assert resp.status_code == status.HTTP_201_CREATED
+
+    def test_a_successor_takes_the_number_of_a_deactivated_article(
+        self, api_client, tenant
+    ):
+        ShareArticleFactory(name="Salad", article_number="SA-1", is_active=False)
+
+        resp = self._post(api_client, name="Salad", article_number="SA-1")
+
+        assert resp.status_code == status.HTTP_201_CREATED
+
+    def test_two_active_articles_never_share_a_number(self, api_client, tenant):
+        ShareArticleFactory(name="Salad", article_number="SA-1")
+
+        resp = self._post(api_client, name="Carrots", article_number="SA-1")
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+        assert resp.data["code"] == "data.value_taken"
+        assert resp.data["field"] == "article_number"
+        assert ShareArticle.objects.filter(article_number="SA-1").count() == 1
 
     def test_reactivating_an_article_waits_for_its_successor_to_go(
         self, api_client, tenant
@@ -727,7 +748,7 @@ class TestCrateNameLock:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data["in_use"] is False
 
-    def test_the_list_marks_a_used_crate_in_use_and_a_priced_one_not(
+    def test_the_list_lets_delete_exactly_the_crates_not_in_use(
         self, api_client, tenant
     ):
         used = CrateFactory()
@@ -738,8 +759,9 @@ class TestCrateNameLock:
 
         rows = {row["id"]: row for row in resp.data}
         assert rows[used.pk]["in_use"] is True
+        assert rows[used.pk]["can_be_deleted"] is False
         assert rows[priced.pk]["in_use"] is False
-        assert rows[priced.pk]["can_be_deleted"] is False
+        assert rows[priced.pk]["can_be_deleted"] is True
 
 
 # The lists whose active records the office tells apart by name alone.
@@ -930,8 +952,8 @@ class TestDefaultShareArticleInShareViewSet:
         assert resp.data[0]["share_type_id"] == wanted_type.pk
 
     # ---- CRUD -----------------------------------------------------------
-    def test_create(self, api_client, tenant):
-        article = ShareArticleFactory()
+    def test_create_stores_the_article_unit(self, api_client, tenant):
+        article = ShareArticleFactory(default_movement_unit="KG")
         variation = ShareTypeVariationFactory()
         resp = api_client.post(
             self.URL,
@@ -939,7 +961,7 @@ class TestDefaultShareArticleInShareViewSet:
                 "share_article": article.pk,
                 "share_type_variation": variation.pk,
                 "quantity": "2.500",
-                "unit": "KG",
+                "unit": "PCS",
             },
             format="json",
         )
@@ -963,6 +985,47 @@ class TestDefaultShareArticleInShareViewSet:
         assert resp.status_code == status.HTTP_200_OK
         row.refresh_from_db()
         assert row.quantity == Decimal("9.999")
+
+    def test_a_new_article_unit_clears_its_default_amounts(self, api_client, tenant):
+        article = ShareArticleFactory(default_movement_unit="KG")
+        other = ShareArticleFactory(default_movement_unit="KG")
+        for share_article in (article, other):
+            DefaultShareArticleInShare.objects.create(
+                share_article=share_article,
+                share_type_variation=ShareTypeVariationFactory(),
+                quantity=Decimal("1.000"),
+                unit="KG",
+            )
+
+        resp = api_client.patch(
+            reverse("share_article-detail", args=[article.pk]),
+            {"default_movement_unit": "PCS"},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert not DefaultShareArticleInShare.objects.filter(
+            share_article=article
+        ).exists()
+        assert DefaultShareArticleInShare.objects.filter(share_article=other).exists()
+
+    def test_the_same_article_unit_keeps_its_default_amounts(self, api_client, tenant):
+        article = ShareArticleFactory(default_movement_unit="KG")
+        DefaultShareArticleInShare.objects.create(
+            share_article=article,
+            share_type_variation=ShareTypeVariationFactory(),
+            quantity=Decimal("1.000"),
+            unit="KG",
+        )
+
+        resp = api_client.patch(
+            reverse("share_article-detail", args=[article.pk]),
+            {"default_movement_unit": "KG", "kg_per_piece_M": "0.200"},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert DefaultShareArticleInShare.objects.filter(share_article=article).exists()
 
     def test_delete(self, api_client, tenant):
         row = DefaultShareArticleInShare.objects.create(
@@ -1071,11 +1134,35 @@ class TestDefaultShareArticleInShareViewSet:
             share_article=article
         ).exists()
 
-    def test_bulk_upsert_falls_back_to_share_article_default_unit(
+    @pytest.mark.parametrize("sent_unit", [None, "", "PCS", "PIECE"])
+    def test_bulk_upsert_stores_the_article_unit(self, api_client, tenant, sent_unit):
+        """An older client may still send a unit; the amount is always meant in
+        the article's own unit, so it is ignored."""
+        article = ShareArticleFactory(default_movement_unit="KG")
+        variation = ShareTypeVariationFactory()
+        entry = {"share_type_variation": variation.pk, "quantity": "1.000"}
+        if sent_unit is not None:
+            entry["unit"] = sent_unit
+        resp = api_client.post(
+            self.BULK_URL,
+            {"share_article": article.pk, "entries": [entry]},
+            format="json",
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        row = DefaultShareArticleInShare.objects.get(share_article=article)
+        assert row.unit == "KG"
+
+    def test_bulk_upsert_moves_an_amount_into_the_article_unit(
         self, api_client, tenant
     ):
         article = ShareArticleFactory(default_movement_unit="KG")
         variation = ShareTypeVariationFactory()
+        DefaultShareArticleInShare.objects.create(
+            share_article=article,
+            share_type_variation=variation,
+            quantity=Decimal("4.000"),
+            unit="PCS",
+        )
         resp = api_client.post(
             self.BULK_URL,
             {
@@ -1088,28 +1175,7 @@ class TestDefaultShareArticleInShareViewSet:
         )
         assert resp.status_code == status.HTTP_200_OK
         row = DefaultShareArticleInShare.objects.get(share_article=article)
-        assert row.unit == "KG"
-
-    def test_bulk_upsert_uses_explicit_unit(self, api_client, tenant):
-        article = ShareArticleFactory(default_movement_unit="KG")
-        variation = ShareTypeVariationFactory()
-        resp = api_client.post(
-            self.BULK_URL,
-            {
-                "share_article": article.pk,
-                "entries": [
-                    {
-                        "share_type_variation": variation.pk,
-                        "quantity": "1.000",
-                        "unit": "PCS",
-                    },
-                ],
-            },
-            format="json",
-        )
-        assert resp.status_code == status.HTTP_200_OK
-        row = DefaultShareArticleInShare.objects.get(share_article=article)
-        assert row.unit == "PCS"
+        assert (row.quantity, row.unit) == (Decimal("1.000"), "KG")
 
     def test_bulk_upsert_returns_only_rows_for_share_article(self, api_client, tenant):
         article = ShareArticleFactory(default_movement_unit="KG")
@@ -1155,54 +1221,6 @@ class TestDefaultShareArticleInShareViewSet:
             format="json",
         )
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
-
-    def test_bulk_upsert_rejects_a_unit_outside_the_choices(self, api_client, tenant):
-        """The column is choices-constrained and the upsert writes it without
-        ``full_clean``, so an off-list unit has to be refused here."""
-        article = ShareArticleFactory(default_movement_unit="KG")
-        variation = ShareTypeVariationFactory()
-        resp = api_client.post(
-            self.BULK_URL,
-            {
-                "share_article": article.pk,
-                "entries": [
-                    {
-                        "share_type_variation": variation.pk,
-                        "quantity": "1.000",
-                        "unit": "PIECE",
-                    },
-                ],
-            },
-            format="json",
-        )
-        assert resp.status_code == status.HTTP_400_BAD_REQUEST
-        assert not DefaultShareArticleInShare.objects.filter(
-            share_article=article
-        ).exists()
-
-    def test_bulk_upsert_accepts_a_blank_unit_and_falls_back(self, api_client, tenant):
-        """Blank stays allowed — the upsert reads it as "use the article's
-        default movement unit"."""
-        article = ShareArticleFactory(default_movement_unit="KG")
-        variation = ShareTypeVariationFactory()
-        resp = api_client.post(
-            self.BULK_URL,
-            {
-                "share_article": article.pk,
-                "entries": [
-                    {
-                        "share_type_variation": variation.pk,
-                        "quantity": "1.000",
-                        "unit": "",
-                    },
-                ],
-            },
-            format="json",
-        )
-        assert resp.status_code == status.HTTP_200_OK
-        assert (
-            DefaultShareArticleInShare.objects.get(share_article=article).unit == "KG"
-        )
 
     def test_bulk_upsert_unknown_variation_returns_404(self, api_client, tenant):
         article = ShareArticleFactory(default_movement_unit="KG")

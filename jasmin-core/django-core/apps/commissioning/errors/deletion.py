@@ -58,6 +58,13 @@ class PlotInUse(ConflictError):
     code = "plot.in_use"
 
 
+class PlotFieldLocked(ConflictError):
+    """A plot keeps its name while a forecast uses it: the forecast shows its
+    plot by that name."""
+
+    code = "plot.field_locked"
+
+
 class StorageInUse(ConflictError):
     """A storage still used by forecasts or documentation rows cannot be
     deleted: the delete would take them with it."""
@@ -66,15 +73,17 @@ class StorageInUse(ConflictError):
 
 
 class ShareArticleInUse(ConflictError):
-    """A share article still used by share contents, default-share entries or
-    its price history cannot be deleted: the delete would take them with it."""
+    """A share article that rows outside it use (forecasts, share contents,
+    documents, stock) cannot be deleted; its prices and default amounts go with
+    it (``can_be_deleted`` reports the same)."""
 
     code = "share_article.in_use"
 
 
 class CrateInUse(ConflictError):
-    """A crate still used by prices, offers or deliveries cannot be deleted:
-    the delete would take its prices with it."""
+    """A crate that rows outside it use (offers, orders, deliveries, a size's
+    packing crate) cannot be deleted; its prices go with it (``can_be_deleted``
+    reports the same)."""
 
     code = "crate.in_use"
 

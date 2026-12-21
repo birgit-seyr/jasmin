@@ -4,10 +4,10 @@ stations and their pickup days, offer groups, resellers and members.
 
 The list reports ``can_be_deleted`` from the rows that still point at an
 object; the delete refuses the same objects with a 409 instead of cascading
-over those rows (a plot's forecasts, an article's price history, a crate's
-prices) or failing on a protected one. The delete also counts the hidden
-relations (``related_name="+"``) the list leaves out to stay cheap, so it can
-refuse what the list offers. An unused object still deletes.
+over those rows (a plot's forecasts) or failing on a protected one. The list
+and the delete both count the hidden relations (``related_name="+"``), so the
+delete refuses nothing the list offers. An unused object still deletes. A share article or crate goes by whether it is in use, so its own
+prices go with it.
 """
 
 from __future__ import annotations
@@ -78,11 +78,11 @@ def _in_use_storage():
 
 
 def _in_use_share_article():
-    return ShareArticleNetPriceFactory().share_article
+    return ForecastFactory().share_article
 
 
 def _in_use_crate():
-    return CrateNetPriceFactory().crate
+    return ShareTypeVariationFactory(used_crate=CrateFactory()).used_crate
 
 
 def _in_use_share_type():
@@ -200,26 +200,46 @@ def test_an_unused_object_is_deleted(api_client, route, model, make):
     assert not model.objects.filter(pk=instance.pk).exists()
 
 
-# The cases above where only a hidden relation points at the object.
-HIDDEN_ONLY = {
-    "share_type_variation-detail",
-    "delivery_station_day-detail",
-    "member-detail",
-}
-
-
 @pytest.mark.parametrize(
     "route, model, make, code", IN_USE, ids=[row[0] for row in IN_USE]
 )
-def test_the_flag_reads_false_for_what_the_delete_refuses_unless_only_hidden(
+def test_the_flag_reads_false_for_what_the_delete_refuses(
     api_client, route, model, make, code
 ):
+    """Hidden relations count too: a share size only a subscription names, or a
+    member only a coop share holds, shows no delete button."""
     instance = make()
 
     resp = api_client.get(reverse(route, args=[instance.pk]))
 
     assert resp.status_code == status.HTTP_200_OK, resp.data
-    assert resp.data["can_be_deleted"] is (route in HIDDEN_ONLY)
+    assert resp.data["can_be_deleted"] is False
+
+
+@pytest.mark.parametrize(
+    "route, model, price_factory, owner",
+    [
+        (
+            "share_article-detail",
+            ShareArticle,
+            ShareArticleNetPriceFactory,
+            "share_article",
+        ),
+        ("crates-detail", Crate, CrateNetPriceFactory, "crate"),
+    ],
+)
+def test_an_unused_article_or_crate_goes_with_its_prices(
+    api_client, route, model, price_factory, owner
+):
+    price = price_factory()
+    instance = getattr(price, owner)
+
+    assert api_client.get(reverse(route, args=[instance.pk])).data["can_be_deleted"]
+    resp = api_client.delete(reverse(route, args=[instance.pk]))
+
+    assert resp.status_code == status.HTTP_204_NO_CONTENT
+    assert not model.objects.filter(pk=instance.pk).exists()
+    assert not type(price).objects.filter(pk=price.pk).exists()
 
 
 def test_a_virtual_size_goes_with_its_own_components(api_client):

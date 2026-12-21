@@ -178,7 +178,7 @@ class ShareArticle(JasminModel, PricingMixin):
     is_extra = models.BooleanField(
         default=False, db_index=True
     )  # for non-article items like gardening courses, machine use
-    article_number = models.CharField(max_length=50, unique=True, blank=True, null=True)
+    article_number = models.CharField(max_length=50, blank=True, null=True)
     name = models.CharField(max_length=100)
     description = models.CharField(max_length=500, blank=True, null=True)
 
@@ -391,6 +391,12 @@ class ShareArticle(JasminModel, PricingMixin):
                 condition=models.Q(is_active=True),
                 name="sharearticle_unique_active_name_unit_purchased",
             ),
+            # The successor of a deactivated article takes over its number.
+            models.UniqueConstraint(
+                fields=["article_number"],
+                condition=models.Q(is_active=True),
+                name="sharearticle_unique_active_article_number",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -451,13 +457,24 @@ class DefaultShareArticleInShare(JasminModel):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["share_article", "share_type_variation", "unit"],
-                name="default_share_article_in_share_unique_pair",
+                fields=["share_article", "share_type_variation"],
+                name="default_share_article_in_share_one_per_size",
             ),
         ]
 
     def __str__(self) -> str:
         return f"{self.share_article} {self.quantity} {self.unit} in {self.share_type_variation}"
+
+    @staticmethod
+    def applies_to(
+        share_article: ShareArticle, unit: str | None, size: str | None
+    ) -> bool:
+        """A default amount is meant in the article's own unit and for size M,
+        so a row in another unit or size takes none."""
+        return (
+            unit == share_article.default_movement_unit
+            and size == VegetableSizeOptions.M
+        )
 
 
 class ShareArticleNetPrice(JasminModel, TimeBoundMixin):

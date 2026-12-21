@@ -21,10 +21,8 @@ def can_delete_instance(
     Returns False if there are ANY related objects, regardless of on_delete
     behavior, on any reverse relation. ``include_hidden`` also counts the
     relations declared with ``related_name="+"`` (see
-    :func:`_reverse_relations`): a delete itself checks them, while the
-    ``can_be_deleted`` flag a list shows leaves them out, as the many lines
-    behind them (every share content of a station or an article) would cost
-    each list a scan.
+    :func:`_reverse_relations`), as a delete and the ``can_be_deleted`` flag
+    both do.
 
     Args:
         instance: The model instance to check
@@ -80,8 +78,8 @@ def bulk_deletable_pks(
     pks,
     exclude_models: list | None = None,
 ) -> tuple[set, bool]:
-    """Batched equivalent of :func:`can_delete_instance` (without the hidden
-    relations) for many pks at once.
+    """Batched equivalent of :func:`can_delete_instance` with the hidden
+    relations for many pks at once.
 
     Returns ``(deletable_pks, failed)``:
 
@@ -104,9 +102,7 @@ def bulk_deletable_pks(
 
     candidates = model._base_manager.filter(pk__in=pks)
     non_deletable: set = set()
-    for relation in _reverse_relations(
-        model, exclude_model_names, include_hidden=False
-    ):
+    for relation in _reverse_relations(model, exclude_model_names, include_hidden=True):
         try:
             referenced = relation.related_model._base_manager.filter(
                 **{relation.field.attname: OuterRef("pk")}

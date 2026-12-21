@@ -571,16 +571,20 @@ class ForecastService:
 
         days = list(SharesDeliveryDay.current.active_at_date(active_at_date))
 
-        # Pre-fetch defaults
-        default_in_shares = {
-            (
-                article_in_share.share_article_id,
-                article_in_share.share_type_variation_id,
-            ): article_in_share
-            for article_in_share in DefaultShareArticleInShare.objects.filter(
-                share_article=share_article, share_type_variation_id__in=variation_ids
-            )
-        }
+        default_in_shares = (
+            {
+                (
+                    article_in_share.share_article_id,
+                    article_in_share.share_type_variation_id,
+                ): article_in_share
+                for article_in_share in DefaultShareArticleInShare.objects.filter(
+                    share_article=share_article,
+                    share_type_variation_id__in=variation_ids,
+                )
+            }
+            if DefaultShareArticleInShare.applies_to(share_article, unit, size)
+            else {}
+        )
         default_share_contents = {
             (
                 default_share_content.share_type_variation_id,

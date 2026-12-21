@@ -29,7 +29,7 @@ from core.serializers import ErrorResponseSerializer
 from ..errors import CommissioningError, OfferGroupNotFound
 from ..models import OfferGroup
 from ..serializers.bulk_serializer import BulkEmailSendResultSerializer
-from ..serializers.resellers_serializer import (
+from ..serializers.reseller_requests_serializer import (
     BackgroundJobEnqueueResponseSerializer,
     BulkDocumentRequestSerializer,
     BulkSendOffersRequestSerializer,

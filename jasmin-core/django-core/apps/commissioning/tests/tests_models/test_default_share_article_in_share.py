@@ -2,7 +2,8 @@
 
 Covers:
 - ``__str__`` representation.
-- Unique constraint on ``(share_article, share_type_variation, unit)``.
+- One amount per ``(share_article, share_type_variation)``.
+- It applies only in the article's own unit and for size M.
 - ``unit`` may be NULL.
 - Cascading deletes from both FKs.
 """
@@ -57,7 +58,8 @@ class TestDefaultShareArticleInShareModel:
         row.refresh_from_db()
         assert row.quantity == Decimal("2.345")
 
-    def test_unique_constraint_on_article_variation_unit(self, tenant):
+    @pytest.mark.parametrize("second_unit", ["KG", "PCS"])
+    def test_one_amount_per_article_and_share_size(self, tenant, second_unit):
         article = ShareArticleFactory()
         variation = ShareTypeVariationFactory()
         DefaultShareArticleInShare.objects.create(
@@ -72,32 +74,24 @@ class TestDefaultShareArticleInShareModel:
                     share_article=article,
                     share_type_variation=variation,
                     quantity=Decimal("2.000"),
-                    unit="KG",
+                    unit=second_unit,
                 )
 
-    def test_same_article_and_variation_with_different_unit_is_allowed(self, tenant):
-        article = ShareArticleFactory()
-        variation = ShareTypeVariationFactory()
-        DefaultShareArticleInShare.objects.create(
-            share_article=article,
-            share_type_variation=variation,
-            quantity=Decimal("1.000"),
-            unit="KG",
-        )
-        # different unit → distinct row
-        row = DefaultShareArticleInShare.objects.create(
-            share_article=article,
-            share_type_variation=variation,
-            quantity=Decimal("2.000"),
-            unit="PIECE",
-        )
-        assert row.pk is not None
-        assert (
-            DefaultShareArticleInShare.objects.filter(
-                share_article=article, share_type_variation=variation
-            ).count()
-            == 2
-        )
+    @pytest.mark.parametrize(
+        "unit, size, applies",
+        [
+            ("KG", "M", True),
+            ("PCS", "M", False),
+            ("KG", "L", False),
+            ("KG", "S", False),
+        ],
+    )
+    def test_applies_only_in_the_article_unit_and_size_m(
+        self, tenant, unit, size, applies
+    ):
+        article = ShareArticleFactory(default_movement_unit="KG")
+
+        assert DefaultShareArticleInShare.applies_to(article, unit, size) is applies
 
     def test_cascade_delete_when_share_article_deleted(self, tenant):
         article = ShareArticleFactory()

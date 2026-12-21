@@ -6,12 +6,14 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.authz.permissions import IsStaff, has_any_role
+from apps.shared.host_capabilities import host_capabilities
 from apps.shared.image_upload import normalize_uploaded_picture
 
 from ..errors import (
     DeliveryExceptionInvalidRange,
     DeliveryExceptionOverlap,
     DeliveryExceptionPeriodLocked,
+    DeliveryStationFieldLocked,
     DeliveryStationMoreThanOneFee,
     DeliveryStationNameRequired,
     PictureInvalid,
@@ -23,6 +25,9 @@ from ..models import (
     DeliveryStationDay,
     SharesDeliveryDay,
 )
+from ..services.reseller_and_delivery_station_service import (
+    LINKED_RESELLER_DELETABLE_EXCLUDE,
+)
 from ..utils.capacity_window import build_capacity_by_week, parse_capacity_window
 from ..utils.deletion_utils import bulk_deletable_pks, can_delete_instance
 from .box_matrix_columns_serializer import PackingBoxesMatrixColumnSerializer
@@ -31,6 +36,7 @@ from .serializers_mixin import (
     DynamicContactFieldsMixin,
     DynamicPrefixPassthroughMixin,
     ShareTypeVariationStringMixin,
+    changed_fields,
     mask_capacity_for_anonymous,
     rows_being_serialized,
 )
@@ -119,7 +125,7 @@ class DeliveryStationListSerializer(serializers.ListSerializer):
             self._linked_reseller_deletable_pks = set()
             return
         deletable, failed = bulk_deletable_pks(
-            Reseller, reseller_pks, exclude_models=["DeliveryStation"]
+            Reseller, reseller_pks, exclude_models=LINKED_RESELLER_DELETABLE_EXCLUDE
         )
         self._linked_reseller_deletable_pks = deletable
         self._linked_reseller_failed = failed
@@ -205,12 +211,41 @@ class DeliveryStationSerializer(
 
     FEE_FIELDS = ("fee_per_box_net", "fee_per_month_net", "fee_per_year_net")
     NAME_FIELDS = ("short_name", "company_name")
+    LOCKED_CONTACT_FIELDS = ("address", "zip_code", "city")
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
         self._validate_fees(attrs)
         self._validate_name(attrs)
+        self._validate_locked(attrs)
         return attrs
+
+    def _validate_locked(self, attrs):
+        """The short name and address stay while the station can't be deleted,
+        as the list locks them: the rows using it show it by them. Its linked
+        reseller shares the address, so the reseller's lock holds here too.
+        Where the host owns the delivery stations, its sync renames them in
+        place and is never refused."""
+        if self.instance is None or not host_capabilities()["delivery_stations"]:
+            return
+        contact = self.instance.contact
+        stored = {
+            "short_name": self.instance.short_name,
+            **{
+                field: getattr(contact, field, None)
+                for field in self.LOCKED_CONTACT_FIELDS
+            },
+        }
+        changed = changed_fields(attrs, stored)
+        if changed and not (
+            self.get_can_be_deleted(self.instance)
+            and self.get_linked_reseller_can_be_deleted(self.instance)
+        ):
+            raise DeliveryStationFieldLocked(
+                "The short name and address can't be changed because the station "
+                "or its linked reseller is already in use.",
+                field=changed[0],
+            )
 
     def _validate_fees(self, attrs):
         """A station is paid one way only. A partial update is judged together
@@ -268,7 +303,9 @@ class DeliveryStationSerializer(
         ):
             return obj.pk in parent._station_deletable_pks
         # Detail / create / update path — single instance, single check.
-        can_delete, _ = can_delete_instance(obj, exclude_models=["Reseller"])
+        can_delete, _ = can_delete_instance(
+            obj, exclude_models=["Reseller"], include_hidden=True
+        )
         return can_delete
 
     def get_linked_reseller_can_be_deleted(self, obj) -> bool:
@@ -286,7 +323,9 @@ class DeliveryStationSerializer(
             return reseller.pk in parent._linked_reseller_deletable_pks
         # Detail / create / update path — single instance, single check.
         can_delete, _ = can_delete_instance(
-            reseller, exclude_models=["DeliveryStation"]
+            reseller,
+            exclude_models=LINKED_RESELLER_DELETABLE_EXCLUDE,
+            include_hidden=True,
         )
         return can_delete
 

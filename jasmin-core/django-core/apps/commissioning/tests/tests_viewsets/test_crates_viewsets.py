@@ -309,7 +309,7 @@ class TestCrateNetPriceViewSet:
 
     @time_machine.travel(datetime.date(2026, 6, 1), tick=False)
     def test_future_price_deletable_even_when_crate_in_use(self, api_client, tenant):
-        # Future (and past) prices stay deletable regardless of crate usage.
+        # A future price stays deletable regardless of crate usage.
         crate = CrateFactory()
         ShareTypeVariationFactory(used_crate=crate)  # crate in use
         future = CrateNetPriceFactory(
@@ -760,3 +760,42 @@ class TestCrateNetPriceDestroyGuard:
 
         assert resp.status_code == status.HTTP_204_NO_CONTENT
         assert not CrateNetPrice.objects.filter(pk=price.pk).exists()
+
+    @staticmethod
+    def _ended_price(crate):
+        price = CrateNetPriceFactory(
+            crate=crate,
+            valid_from=datetime.date(2026, 1, 5),
+            valid_until=datetime.date(2026, 3, 29),
+        )
+        CrateNetPriceFactory(crate=crate, valid_from=datetime.date(2026, 3, 30))
+        return price
+
+    def test_ended_price_of_crate_in_use_stays_and_is_locked(self, api_client, tenant):
+        crate = CrateFactory()
+        price = self._ended_price(crate)
+        ShareTypeVariationFactory(used_crate=crate)
+
+        listed = api_client.get(URL_CRATE_NET_PRICE, {"crate": str(crate.id)})
+        row = next(r for r in listed.data if r["id"] == str(price.id))
+        assert (row["can_be_deleted"], row["can_be_edited"]) == (False, False)
+
+        deleted = api_client.delete(self._url(price))
+        assert deleted.status_code == status.HTTP_409_CONFLICT
+        assert deleted.data["code"] == "crate.net_price_in_use"
+
+        patched = api_client.patch(self._url(price), {"price": "9.99"}, format="json")
+        assert patched.status_code == status.HTTP_409_CONFLICT
+        assert patched.data["code"] == "crate.net_price_ended"
+        price.refresh_from_db()
+        assert price.price == Decimal("2.50")
+
+    def test_ended_price_of_unused_crate_can_change(self, api_client, tenant):
+        price = self._ended_price(CrateFactory())
+
+        patched = api_client.patch(self._url(price), {"price": "9.99"}, format="json")
+
+        assert patched.status_code == status.HTTP_200_OK
+        assert patched.data["can_be_edited"] is True
+        price.refresh_from_db()
+        assert price.price == Decimal("9.99")

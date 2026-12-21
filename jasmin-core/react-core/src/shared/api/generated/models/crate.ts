@@ -8,7 +8,7 @@
 
 /**
  * A crate. While it is ``in_use``, rows outside the crate use it, and its
- * name can't change.
+ * name can't change, nor can it be deleted.
  */
 export interface Crate {
   readonly id: string;

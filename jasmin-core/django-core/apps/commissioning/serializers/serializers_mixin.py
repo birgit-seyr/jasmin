@@ -1,5 +1,5 @@
 import copy
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.types import OpenApiTypes
@@ -90,6 +90,24 @@ def mask_capacity_for_anonymous(
         data.pop(field, None)
 
 
+def _comparable(value: Any) -> Any:
+    if value is None:
+        return ""
+    return value.strip() if isinstance(value, str) else value
+
+
+def changed_fields(attrs: dict, stored: dict) -> list[str]:
+    """The fields of ``stored`` that ``attrs`` sets to another value. A grid
+    sends an empty text cell as ``""`` or ``None`` alike, and DRF trims the text
+    it receives while a stored value may still carry blanks, so neither counts
+    as a change."""
+    return [
+        field
+        for field, value in stored.items()
+        if field in attrs and _comparable(attrs[field]) != _comparable(value)
+    ]
+
+
 def rows_being_serialized(serializer: serializers.BaseSerializer) -> list:
     """The rows ``serializer`` answers with in this run, for a lookup in one
     query: the whole list or page under ``many=True``, which its parent holds,
@@ -107,7 +125,7 @@ class DeletableListSerializer(serializers.ListSerializer):
     N+1 on list endpoints.
 
     This list serializer collapses that to **R queries total** (one
-    ``EXISTS`` semi-join per visible reverse relation). Each child
+    ``EXISTS`` semi-join per reverse relation, hidden ones included). Each child
     serializer's ``get_can_be_deleted`` then reads the precomputed set
     instead of hitting the DB.
 
@@ -123,11 +141,12 @@ class DeletableListSerializer(serializers.ListSerializer):
     def to_representation(self, data):
         instances = list(data)
         if instances:
-            self._compute_bulk_deletable(instances)
             if isinstance(self.child, InUseMixin):
                 self._bulk_in_use_pks = bulk_in_use_pks(
                     type(instances[0]), [obj.pk for obj in instances]
                 )
+            else:
+                self._compute_bulk_deletable(instances)
         return super().to_representation(instances)
 
     def _compute_bulk_deletable(self, instances: list) -> None:
@@ -193,7 +212,7 @@ class DeletableMixin:
             return obj.pk in parent._bulk_deletable_pks
         # Detail / create / update path — single instance, single check.
         can_delete, _ = can_delete_instance(
-            obj, exclude_models=list(self.deletable_exclude)
+            obj, exclude_models=list(self.deletable_exclude), include_hidden=True
         )
         return can_delete
 
@@ -201,14 +220,18 @@ class DeletableMixin:
 class InUseMixin:
     """Adds ``in_use``: whether rows outside the record use it, by
     :func:`parent_in_use`, the rule the serializer's own field locks apply, so
-    a grid locks the same cells. Unlike ``can_be_deleted`` it leaves out the
-    rows that go with the record, such as its prices. With
-    :class:`DeletableMixin`, a list computes it for all its rows at once."""
+    a grid locks the same cells. The record can be deleted exactly while it
+    isn't in use: the rows that go with it, such as its prices, are deleted
+    with it. List it before :class:`DeletableMixin`, which then computes the
+    flag for all a list's rows at once."""
 
     def get_fields(self):
         fields = super().get_fields()
         fields["in_use"] = serializers.SerializerMethodField()
         return fields
+
+    def get_can_be_deleted(self, obj) -> bool:
+        return not self.get_in_use(obj)
 
     def get_in_use(self, obj) -> bool:
         parent = getattr(self, "parent", None)
@@ -552,7 +575,8 @@ class StorageFieldsMixin:
 # ``UNIQUE_CONSTRAINT_ERRORS`` maps a constraint name to its error class and
 # message. The check is the constraint's own ``validate()``, so its fields,
 # condition and NULL handling are the database's. Set ``Meta.validators = []``
-# alongside, or DRF adds its generic check first.
+# alongside, or DRF adds its generic check first. A constraint on exactly one
+# field names that field in the error.
 #
 # A ``storage_<id>`` flag set to true moves the row to that storage, as
 # ``GenericDocumentationService`` does when it saves, so the check runs against
@@ -571,11 +595,15 @@ class UniqueConstraintErrorsMixin:
         }
         candidate = self._unique_candidate(model, attrs)
         for name, (error_class, message) in self.UNIQUE_CONSTRAINT_ERRORS.items():
+            constraint = constraints[name]
             try:
-                constraints[name].validate(model, candidate)
+                constraint.validate(model, candidate)
             except DjangoValidationError:
+                fields = getattr(constraint, "fields", ())
                 raise error_class(
-                    message, details={"non_field_errors": [message]}
+                    message,
+                    field=fields[0] if len(fields) == 1 else None,
+                    details={"non_field_errors": [message]},
                 ) from None
         return attrs
 

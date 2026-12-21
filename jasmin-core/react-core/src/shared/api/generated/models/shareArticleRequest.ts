@@ -11,7 +11,8 @@ import type { UnitEnum } from './unitEnum';
 
 /**
  * A share article. While it is ``in_use``, rows outside the article use
- * it, and its name, unit, bought-in flag and organic status can't change.
+ * it, and its name, unit, bought-in flag and organic status can't change,
+ * nor can it be deleted.
  */
 export interface ShareArticleRequest {
   /** @items.minLength 1 */

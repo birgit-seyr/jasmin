@@ -3,9 +3,12 @@ from typing import Any
 from django.utils import timezone
 from rest_framework import serializers
 
+from core.errors import ConflictError, ValueTaken
+
 from ..errors import (
     CrateAlreadyExists,
     CrateFieldLocked,
+    CrateNetPriceEnded,
     ShareArticleAlreadyExists,
     ShareArticleFieldLocked,
     ShareArticleNetPriceEnded,
@@ -22,13 +25,14 @@ from ..models import (
     ShareTypeVariation,
     Storage,
 )
-from ..models.choices import ShareOptions, UnitOptions
+from ..models.choices import ShareOptions
 from ..utils.deletion_utils import parent_in_use
 from .serializers_mixin import (
     DeletableMixin,
     InUseMixin,
     NameFieldMixin,
     UniqueConstraintErrorsMixin,
+    changed_fields,
 )
 
 # Rows using an article read the name, "purchased" and organic status from it
@@ -71,13 +75,18 @@ class ShareArticleSerializer(
     serializers.ModelSerializer,
 ):
     """A share article. While it is ``in_use``, rows outside the article use
-    it, and its name, unit, bought-in flag and organic status can't change."""
+    it, and its name, unit, bought-in flag and organic status can't change,
+    nor can it be deleted."""
 
     UNIQUE_CONSTRAINT_ERRORS = {
         "sharearticle_unique_active_name_unit_purchased": (
             ShareArticleAlreadyExists,
             "An active article with this name, unit and bought-in flag already "
             "exists; deactivate it first.",
+        ),
+        "sharearticle_unique_active_article_number": (
+            ValueTaken,
+            "An active article already has this article number.",
         ),
     }
 
@@ -170,6 +179,7 @@ class ShareArticleSerializer(
     class Meta:
         model = ShareArticle
         fields = "__all__"
+        validators: list = []
 
     def to_internal_value(self, data: Any) -> Any:
         # A tab still open on an older release sends null for an article it
@@ -182,11 +192,10 @@ class ShareArticleSerializer(
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if self.instance is not None:
-            changed = [
-                field
-                for field in LOCKED_WHILE_IN_USE
-                if field in attrs and attrs[field] != getattr(self.instance, field)
-            ]
+            changed = changed_fields(
+                attrs,
+                {field: getattr(self.instance, field) for field in LOCKED_WHILE_IN_USE},
+            )
             if changed and parent_in_use(self.instance):
                 raise ShareArticleFieldLocked(
                     "The name, unit, bought-in flag and organic status can't be "
@@ -196,9 +205,53 @@ class ShareArticleSerializer(
         return super().validate(attrs)
 
 
+# The price history of an article or crate (``PRICED_FIELD``). A row made for a
+# date without a price of its own (a share content from the forecast, a
+# purchase cost, a crate line) reads the price valid then. Once the article or
+# crate is in use, a price that has begun stays, and one that has ended no
+# longer changes either; a future one is free. A comment, not a docstring:
+# drf-spectacular would take it as the description of every price serializer.
+class PriceHistoryLockMixin(DeletableMixin, serializers.ModelSerializer):
+    PRICED_FIELD: str
+    ended_error: type[ConflictError]
+    # Filled per serializer, so a price list asks once per article or crate.
+    _priced_in_use_cache: dict[Any, bool] | None = None
+
+    def get_can_be_deleted(self, obj: Any) -> bool:
+        if not super().get_can_be_deleted(obj):
+            return False
+        if obj.valid_from > timezone.localdate():
+            return True
+        return not self._priced_in_use(obj)
+
+    def get_can_be_edited(self, obj: Any) -> bool:
+        return not (_has_ended(obj) and self._priced_in_use(obj))
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if self.instance is not None and not self.get_can_be_edited(self.instance):
+            raise self.ended_error()
+        return super().validate(attrs)
+
+    def _priced_in_use(self, obj: Any) -> bool:
+        if self._priced_in_use_cache is None:
+            self._priced_in_use_cache = {}
+        priced_id = getattr(obj, f"{self.PRICED_FIELD}_id")
+        if priced_id not in self._priced_in_use_cache:
+            self._priced_in_use_cache[priced_id] = parent_in_use(
+                getattr(obj, self.PRICED_FIELD)
+            )
+        return self._priced_in_use_cache[priced_id]
+
+
+def _has_ended(price: ShareArticleNetPrice | CrateNetPrice) -> bool:
+    return price.valid_until is not None and price.valid_until < timezone.localdate()
+
+
 class ShareArticleNetPriceSerializer(
-    DeletableMixin, NameFieldMixin, serializers.ModelSerializer
+    PriceHistoryLockMixin, NameFieldMixin, serializers.ModelSerializer
 ):
+    PRICED_FIELD = "share_article"
+    ended_error = ShareArticleNetPriceEnded
     # share_article_name (auto source share_article.name) via NameFieldMixin.
     NAME_FIELDS = ["share_article_name"]
 
@@ -208,38 +261,6 @@ class ShareArticleNetPriceSerializer(
         model = ShareArticleNetPrice
         fields = "__all__"
 
-    # Rows that use an article without a price of their own (share contents
-    # from the forecast and the defaults, purchase costs) read the price valid
-    # in their week. Once the article is in use, a price that has begun stays,
-    # and one that has ended no longer changes either; a future one is free.
-
-    def get_can_be_deleted(self, obj: ShareArticleNetPrice) -> bool:
-        if not super().get_can_be_deleted(obj):
-            return False
-        if obj.valid_from > timezone.localdate():
-            return True
-        return not self._article_in_use(obj)
-
-    def get_can_be_edited(self, obj: ShareArticleNetPrice) -> bool:
-        return not (_has_ended(obj) and self._article_in_use(obj))
-
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        if self.instance is not None and not self.get_can_be_edited(self.instance):
-            raise ShareArticleNetPriceEnded()
-        return super().validate(attrs)
-
-    def _article_in_use(self, obj: ShareArticleNetPrice) -> bool:
-        # Cached per article so a price list stays O(articles).
-        cache = self.context.setdefault("_share_article_in_use", {})
-        article_id = obj.share_article_id
-        if article_id not in cache:
-            cache[article_id] = parent_in_use(obj.share_article)
-        return cache[article_id]
-
-
-def _has_ended(price: ShareArticleNetPrice) -> bool:
-    return price.valid_until is not None and price.valid_until < timezone.localdate()
-
 
 class CrateSerializer(
     UniqueConstraintErrorsMixin,
@@ -248,7 +269,7 @@ class CrateSerializer(
     serializers.ModelSerializer,
 ):
     """A crate. While it is ``in_use``, rows outside the crate use it, and its
-    name can't change."""
+    name can't change, nor can it be deleted."""
 
     UNIQUE_CONSTRAINT_ERRORS = {
         "crate_unique_active_name": (
@@ -288,40 +309,24 @@ class CrateSerializer(
         return super().validate(attrs)
 
 
-class CrateNetPriceSerializer(DeletableMixin, serializers.ModelSerializer):
+class CrateNetPriceSerializer(PriceHistoryLockMixin, serializers.ModelSerializer):
+    PRICED_FIELD = "crate"
+    ended_error = CrateNetPriceEnded
     name = serializers.CharField(source="crate.name", read_only=True)
     short_name = serializers.CharField(source="crate.short_name", read_only=True)
+    can_be_edited = serializers.SerializerMethodField()
 
     class Meta:
         model = CrateNetPrice
         fields = "__all__"
-
-    def get_can_be_deleted(self, obj: CrateNetPrice) -> bool:
-        # See ShareArticleNetPriceSerializer: an ACTIVE price becomes
-        # non-deletable once the priced Crate is itself in use (offers, crate
-        # orders, deliveries, a variation's packing crate). Future and past
-        # prices stay deletable. Cached per crate to avoid an N+1 over history.
-        if not super().get_can_be_deleted(obj):
-            return False
-        today = timezone.localdate()
-        is_active = obj.valid_from <= today and (
-            obj.valid_until is None or obj.valid_until >= today
-        )
-        if not is_active:
-            return True
-        cache = self.context.setdefault("_crate_in_use", {})
-        crate_id = obj.crate_id
-        if crate_id not in cache:
-            cache[crate_id] = parent_in_use(obj.crate)
-        return not cache[crate_id]
 
 
 class DefaultShareArticleInShareSerializer(NameFieldMixin, serializers.ModelSerializer):
     """Default quantity of a ``ShareArticle`` inside a ``ShareTypeVariation``.
 
     Used by the ``DefaultShareArticlesInShare`` configuration page (one cell
-    per (share_article, share_type_variation) pair). The ``unit`` is optional
-    and falls back to the share article's ``default_movement_unit``.
+    per (share_article, share_type_variation) pair). The amount is meant in the
+    share article's ``default_movement_unit`` and for vegetable size M.
     """
 
     NAME_FIELDS = ["share_article_name"]
@@ -335,6 +340,16 @@ class DefaultShareArticleInShareSerializer(NameFieldMixin, serializers.ModelSeri
     class Meta:
         model = DefaultShareArticleInShare
         fields = "__all__"
+        read_only_fields = ["unit"]
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        attrs = super().validate(attrs)
+        share_article = attrs.get("share_article") or getattr(
+            self.instance, "share_article", None
+        )
+        if share_article is not None:
+            attrs["unit"] = share_article.default_movement_unit
+        return attrs
 
 
 class DefaultShareArticleInShareBulkEntrySerializer(serializers.Serializer):
@@ -342,12 +357,6 @@ class DefaultShareArticleInShareBulkEntrySerializer(serializers.Serializer):
 
     share_type_variation = serializers.CharField()
     quantity = serializers.DecimalField(max_digits=7, decimal_places=3, allow_null=True)
-    # The column is choices-constrained and the upsert writes it without
-    # ``full_clean``, so the choice check has to happen here. Blank / null falls
-    # back to the share article's ``default_movement_unit``.
-    unit = serializers.ChoiceField(
-        choices=UnitOptions.choices, required=False, allow_null=True, allow_blank=True
-    )
 
 
 class DefaultShareArticleInShareBulkUpsertRequestSerializer(serializers.Serializer):

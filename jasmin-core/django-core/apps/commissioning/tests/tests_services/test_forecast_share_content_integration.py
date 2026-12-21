@@ -625,8 +625,8 @@ class TestDefaultShareArticleInShareDrivesForecastAmount:
     3. else ``0``.
     """
 
-    def _run(self, article, stv, sdd, station):
-        data = _forecast_data(article, stv)
+    def _run(self, article, stv, sdd, station, **forecast):
+        data = _forecast_data(article, stv, **forecast)
         totals = _make_totals_for_all([sdd.pk], [stv.pk], [station.pk])
         svc = ForecastService()
         with _patch_totals(totals):
@@ -646,6 +646,27 @@ class TestDefaultShareArticleInShareDrivesForecastAmount:
         scs = list(ShareContent.objects.filter(forecast=forecast))
         assert scs, "expected at least one ShareContent created from forecast"
         assert all(sc.amount == Decimal("4.250") for sc in scs)
+
+    @pytest.mark.parametrize(
+        "forecast", [{"unit": "PCS"}, {"size": "L"}], ids=["other unit", "size L"]
+    )
+    def test_a_forecast_in_another_unit_or_size_takes_no_default(
+        self, tenant, forecast
+    ):
+        """The amount is meant in the article's own unit and for size M."""
+        storage, article, stv, sdd, station = _setup_base(tenant)
+        DefaultShareArticleInShare.objects.create(
+            share_article=article,
+            share_type_variation=stv,
+            quantity=Decimal("4.250"),
+            unit="KG",
+        )
+
+        created = self._run(article, stv, sdd, station, **forecast)
+
+        scs = list(ShareContent.objects.filter(forecast=created))
+        assert scs
+        assert all(sc.amount == 0 for sc in scs)
 
     def test_default_share_article_in_share_takes_precedence_over_default_share_content(
         self, tenant

@@ -254,7 +254,8 @@
     "referenced": "Löschen ist nicht möglich, weil $t(terms.the_station) noch Abholtage hat oder anderweitig verwendet wird. Wird $t(terms.station_pronoun) nicht mehr beliefert, kann $t(terms.station_pronoun) auf inaktiv gesetzt werden.",
     "not_found": "$t(terms.station) nicht gefunden.",
     "more_than_one_fee": "Nur eine Gebühr ist möglich: pro Kiste, pro Monat oder pro Jahr.",
-    "name_required": "Für $t(terms.a_station_accusative) braucht es ein Kürzel oder einen Firmennamen."
+    "name_required": "Für $t(terms.a_station_accusative) braucht es ein Kürzel oder einen Firmennamen.",
+    "field_locked": "Kürzel und Adresse können nicht mehr geändert werden, weil $t(terms.the_station) oder der verknüpfte Wiederverkäufer bereits verwendet wird."
   },
   "my_data": {
     "shared_station_identity_locked": "Name und Adresse dieses Kontos gehören zu $t(terms.a_station_dative) und können hier nicht geändert werden — bitte ans Büro wenden. E-Mail, Telefon und Bankverbindung bleiben änderbar."
@@ -334,7 +335,8 @@
     "customer_role_required": "Eine Wiederverkäuferverknüpfung ist nur für die Rolle 'Kunde' möglich.",
     "email_missing": "Für diesen Wiederverkäufer ist keine Rechnungs-E-Mail-Adresse hinterlegt.",
     "invoice_email_disabled": "Dieser Wiederverkäufer erhält Rechnungen nur auf Papier — der Rechnungsversand per E-Mail ist ausgeschaltet.",
-    "in_use": "Dieser Eintrag wird noch verwendet (etwa von Zukäufen, Artikeln, Biozertifikaten, $t(terms.a_station_dative) oder Dokumenten) und kann nicht gelöscht werden."
+    "in_use": "Dieser Eintrag wird noch verwendet (etwa von Zukäufen, Artikeln, Biozertifikaten, $t(terms.a_station_dative) oder Dokumenten) und kann nicht gelöscht werden.",
+    "field_locked": "Name und Adresse können nicht mehr geändert werden, weil dieser Eintrag bereits verwendet wird."
   },
   "storage": {
     "not_found": "Lager nicht gefunden.",
@@ -356,7 +358,7 @@
   },
   "offer": {
     "amount_changed": "Die verfügbare Menge dieses Angebots hat sich inzwischen geändert — bitte die Seite neu laden und die Menge erneut eintragen.",
-    "amount_per_pu_ordered": "Aus diesem Angebot wurde schon bestellt, deshalb kann sich die Menge pro VE nicht mehr ändern.",
+    "amount_per_pu_ordered": "Aus diesem Angebot wurde schon bestellt, deshalb kann sich die Menge pro VPE nicht mehr ändern.",
     "already_ordered": "Aus diesem Angebot wurde schon bestellt, deshalb kann es nicht mehr gelöscht werden.",
     "already_sent": "Dieses Angebot wurde schon per E-Mail an Wiederverkäufer verschickt, deshalb kann es nicht mehr gelöscht werden.",
     "price_missing": "Ein Angebot ohne Preis kann nicht finalisiert werden. Bitte zuerst einen Preis eintragen, bei mehreren Preisstaffeln mindestens in der ersten."
@@ -387,7 +389,6 @@
     "error": "Authentifizierung fehlgeschlagen.",
     "invalid_credentials": "Login fehlgeschlagen — E-Mail oder Passwort stimmt nicht.",
     "invalid_token": "Sitzung ungültig oder abgelaufen — bitte erneut anmelden.",
-    "missing_fields": "Bitte alle Pflichtfelder ausfüllen.",
     "refresh_missing": "Sitzung abgelaufen — bitte erneut anmelden.",
     "tenant_mismatch": "Dieser Account gehört nicht zu diesem Mandanten.",
     "account_blocked": "Dieser Account ist gesperrt.",
@@ -553,8 +554,9 @@
     "not_found": "Kiste nicht gefunden.",
     "already_exists": "Eine aktive Kiste mit diesem Namen existiert schon; sie zuerst deaktivieren.",
     "field_locked": "Der Name kann nicht mehr geändert werden, weil die Kiste bereits verwendet wird.",
-    "net_price_in_use": "Dieser aktuell gültige Preis kann nicht gelöscht werden, weil die Kiste bereits verwendet wird. Stattdessen einen neuen Preis mit späterem Gültigkeitsbeginn anlegen.",
-    "in_use": "Diese Kiste wird noch verwendet (etwa mit Preisen oder in Lieferungen) und kann nicht gelöscht werden."
+    "net_price_in_use": "Dieser Preis gilt schon und kann nicht gelöscht werden, weil die Kiste bereits verwendet wird. Stattdessen einen neuen Preis mit späterem Gültigkeitsbeginn anlegen.",
+    "net_price_ended": "Dieser Preis ist abgelaufen und kann nicht mehr geändert werden, weil die Kiste bereits verwendet wird.",
+    "in_use": "Diese Kiste wird noch verwendet (etwa in Angeboten, Bestellungen oder Lieferungen) und kann nicht gelöscht werden."
   },
   "document": {
     "date_required": "Für dieses Dokument ist ein Datum erforderlich.",
@@ -750,7 +752,8 @@
   },
   "plot": {
     "already_exists": "Eine aktive Fläche mit diesem Namen existiert schon; sie zuerst deaktivieren.",
-    "in_use": "Diese Fläche wird noch verwendet (etwa von Prognosen) und kann nicht gelöscht werden."
+    "in_use": "Diese Fläche wird noch verwendet (etwa von Prognosen) und kann nicht gelöscht werden.",
+    "field_locked": "Der Name kann nicht mehr geändert werden, weil Prognosen diese Fläche verwenden."
   },
   "orders_delivery_day": {
     "in_use": "Dieser Bestelltag wird noch verwendet und kann nicht gelöscht werden."

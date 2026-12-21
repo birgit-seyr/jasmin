@@ -19,6 +19,11 @@ from ..models import (
 )
 from ..utils.deletion_utils import can_delete_instance
 
+# What doesn't keep a station's linked reseller from being deleted with the
+# unlink: the station itself, and an erasure request's audit row, which
+# outlives the reseller.
+LINKED_RESELLER_DELETABLE_EXCLUDE = ["DeliveryStation", "DeletionRequest"]
+
 
 class ResellerAndDeliveryStationService:
     @transaction.atomic
@@ -193,7 +198,7 @@ class ResellerAndDeliveryStationService:
                 reseller = Reseller.objects.get(contact=instance.contact)
                 can_delete, _ = can_delete_instance(
                     reseller,
-                    exclude_models=["DeliveryStation", "DeletionRequest"],
+                    exclude_models=LINKED_RESELLER_DELETABLE_EXCLUDE,
                     include_hidden=True,
                 )
                 if can_delete:

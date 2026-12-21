@@ -19,6 +19,7 @@ export interface CrateNetPrice {
   readonly id: string;
   readonly name: string;
   readonly short_name: string;
+  readonly can_be_edited: boolean;
   valid_from: string;
   /** @nullable */
   valid_until?: string | null;

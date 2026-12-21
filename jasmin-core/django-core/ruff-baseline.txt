@@ -2,7 +2,7 @@
 # Managed by scripts/ruff_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/ruff_baseline.py freeze
-# 170 finding(s).
+# 169 finding(s).
 
 apps/accounts/backends.py: N806 Variable `UserModel` in function should be lowercase
 apps/accounts/models.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
@@ -67,7 +67,6 @@ apps/commissioning/services/movements.py: C901 `create_movements` is too complex
 apps/commissioning/services/movements.py: PLR0913 Too many parameters in function definition (11 > 5)
 apps/commissioning/services/movements.py: PLR0913 Too many parameters in function definition (7 > 5)
 apps/commissioning/services/movements.py: PLR0915 Too many statements (55 > 50)
-apps/commissioning/services/offer_service.py: C901 `_convert_amount` is too complex (16 > 10)
 apps/commissioning/services/offer_service.py: C901 `bulk_send_offers_via_email` is too complex (12 > 10)
 apps/commissioning/services/offer_service.py: PLR0913 Too many parameters in function definition (6 > 5)
 apps/commissioning/services/offer_service.py: PLR0913 Too many parameters in function definition (9 > 5)

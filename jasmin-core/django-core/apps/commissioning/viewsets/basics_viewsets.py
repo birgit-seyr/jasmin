@@ -264,9 +264,20 @@ class ShareArticleViewSet(
             share_option_values = self._validate_share_options(share_option_list)
             self._assign_share_options(validated_data, share_option_values)
 
-        for attr, value in validated_data.items():
-            setattr(instance, attr, value)
-        instance.save()
+        # The default amounts are kept in the article's own unit, so after a
+        # new unit they would read as amounts of it.
+        unit_changed = (
+            validated_data.get("default_movement_unit", instance.default_movement_unit)
+            != instance.default_movement_unit
+        )
+        with transaction.atomic():
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
+            instance.save()
+            if unit_changed:
+                DefaultShareArticleInShare.objects.filter(
+                    share_article_id=instance.pk
+                ).delete()
 
         updated_instance = self._annotated_response_instance(instance.pk)
 
@@ -707,12 +718,12 @@ class DefaultShareArticleInShareViewSet(RolePermissionsMixin, viewsets.ModelView
                 f"ShareArticle {data['share_article']} not found"
             )
 
-        fallback_unit = share_article.default_movement_unit
+        # A default amount is always meant in the article's own unit.
+        unit = share_article.default_movement_unit
 
         for entry in data["entries"]:
             variation_id = entry["share_type_variation"]
             quantity = entry.get("quantity")
-            unit = entry.get("unit") or fallback_unit
 
             if quantity is None or quantity <= 0:
                 DefaultShareArticleInShare.objects.filter(

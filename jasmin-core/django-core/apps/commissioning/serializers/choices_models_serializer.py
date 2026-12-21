@@ -133,7 +133,7 @@ class SharesDeliveryDaySerializer(serializers.ModelSerializer):
             )
 
         can_delete, _ = can_delete_instance(
-            obj, exclude_models=list(self.deletable_exclude)
+            obj, exclude_models=list(self.deletable_exclude), include_hidden=True
         )
         if not can_delete:
             return False
