@@ -20,14 +20,21 @@
         "trial_subscription_started": "Trial subscription confirmed",
         "trial_subscription_ending": "Trial subscription ends soon",
         "member_cancelled": "Cancellation",
+        "subscription_cancelled": "Subscription canceled",
+        "coop_shares_confirmed": "Cooperative shares confirmed",
+        "coop_shares_repaid": "Cooperative shares repaid",
         "offer": "Offer",
         "invoice": "Invoice",
         "delivery_note": "Delivery note",
         "invoice_reminder": "Invoice reminder",
+        "invoice_paid": "Payment received",
         "waiting_list_offer": "Waiting-list offer",
         "member_self_cancelled_office": "Self-cancellation (office notice)",
         "consent_withdrawn_office": "Consent withdrawn (office notice)",
         "subscription_renewal_failures_office": "Failed renewals (office notice)"
+    },
+    "payments": {
+        "sepa_mandate_confirmed": "SEPA mandate confirmed"
     },
     "gdpr": {
         "deletion_confirm": "Deletion confirm",

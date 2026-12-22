@@ -573,7 +573,7 @@ finding registers can only shrink; a size pin may grow a little, as below.
 | Backend import layering (commissioning one-way, shared is the bottom layer) | `poetry run python scripts/import_contracts.py` / `make import-contracts` | `EXEMPTIONS` in the script |
 | Backend module length (1000 lines, the frontend's `max-lines`; tests and migrations don't count) | `poetry run python scripts/module_length.py check` / `make module-length` | `jasmin-core/django-core/module-length-baseline.txt` |
 | Frontend size & complexity (`max-lines`, `max-lines-per-function`, `complexity`) | `npm run lint` **and** `npm run lint:pins` / `make lint-pins` | `jasmin-core/react-core/eslint.hygiene-pins.js` |
-| Frontend type-aware lint (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`) | `npm run lint` / `make lint` | `jasmin-core/react-core/eslint-suppressions.json` |
+| Frontend type-aware lint (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`, `no-explicit-any` and the `no-unsafe-*` rules) | `npm run lint` / `make lint` | `jasmin-core/react-core/eslint-suppressions.json` |
 
 - **Never hand-edit a finding baseline** (mypy, ruff). Re-freeze it: `poetry
   run python scripts/ruff_baseline.py freeze` (or `make ruff-freeze`) and commit

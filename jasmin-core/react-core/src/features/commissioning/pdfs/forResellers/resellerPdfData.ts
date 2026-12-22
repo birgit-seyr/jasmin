@@ -14,6 +14,7 @@
  * document to the cent.
  */
 
+import dayjs from "dayjs";
 import type {
   DeliveryNoteReseller,
   InvoiceReseller,
@@ -68,16 +69,22 @@ export interface ResolvedPaymentTerms {
 }
 
 /**
- * Per-invoice payment terms from the API's raw nullable per-reseller columns:
- * the days fall back to the tenant setting and then 14; the Skonto is the
- * reseller's own.
+ * Per-invoice payment terms. The days run to the invoice's stored due date,
+ * which the email and the reminders state too; an invoice without one (a
+ * draft) takes the reseller's terms, then the tenant setting, then 14. The
+ * Skonto is the reseller's own.
  */
 export function resolvePaymentTerms(
   invoiceRecord: InvoiceReseller | null | undefined,
   getSetting: GetSetting,
 ): ResolvedPaymentTerms {
+  const daysToDueDate =
+    invoiceRecord?.due_date && invoiceRecord.date
+      ? dayjs(invoiceRecord.due_date).diff(dayjs(invoiceRecord.date), "day")
+      : null;
   return {
     days:
+      daysToDueDate ??
       invoiceRecord?.reseller_payment_terms_in_days ??
       (getSetting("payment_terms_reseller_in_days") as number | undefined) ??
       14,

@@ -877,7 +877,15 @@ describe("ListCrates roles", () => {
     expect(rowButton("Euro crate", "table.edit")).toBeEnabled();
   });
 
-  it("shows the crates read-only to management, who may still look at a crate's prices", async () => {
+  it.each(["gardener", "staff", "management"])("offers no prices and no price export to the %s", async (role) => {
+    auth.roles = [role];
+    await renderLoaded();
+
+    expect(screen.queryByRole("button", { name: PRICES })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /commissioning\.export_prices/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the crates read-only to management", async () => {
     auth.roles = ["management"];
     const { user } = await renderLoaded();
 
@@ -890,10 +898,6 @@ describe("ListCrates roles", () => {
 
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "table.save" })).not.toBeInTheDocument();
-
-    await user.click(rowButton("Half crate", PRICES));
-
-    expect(dialog("Prices")).toHaveTextContent("Prices of Half crate (crate-half)");
   });
 });
 

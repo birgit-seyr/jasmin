@@ -673,6 +673,17 @@ describe("ListExtraArticles roles", () => {
     expect(rowButton("Gardening course", "table.edit")).toBeEnabled();
   });
 
+  it.each(["gardener", "staff", "management"])("offers no prices and no exports to the %s", async (role) => {
+    auth.roles = [role];
+    await renderLoaded();
+
+    expect(screen.queryByRole("button", { name: PRICES })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /commissioning\.export_prices/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /commissioning\.csv_export_extra_articles/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it.each(["management"])("shows the extras read-only to the %s", async (role) => {
     auth.roles = [role];
     const { user } = await renderLoaded();

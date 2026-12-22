@@ -59,7 +59,7 @@ const extraArticlesResource: CrudResource<ShareArticleRow> = {
 
 export default function ListExtraArticles() {
   const { t } = useTranslation();
-  const { canEdit } = useRoles();
+  const { canEdit, isOffice: canManagePrices } = useRoles();
   const { getSetting } = useTenant();
   const permissions = useMemo(
     () => permissionsWithDeletable(canEdit),
@@ -94,7 +94,10 @@ export default function ListExtraArticles() {
   }, []);
 
   const priceColumn = useShareArticlePriceColumn(handleOpenModal);
-  const columns = useExtraArticleListColumns(priceColumn);
+  // The prices are the office's to manage, so only the office gets the button.
+  const columns = useExtraArticleListColumns(
+    canManagePrices ? priceColumn : null,
+  );
 
   return (
     <div>
@@ -103,13 +106,15 @@ export default function ListExtraArticles() {
         subtitle={t("commissioning.extra_articles_description")}
         actions={
           <>
-            <Button
-              className="download-button"
-              icon={<DownloadIcon />}
-              onClick={() => setPriceExportVisible(true)}
-            >
-              {t("commissioning.export_prices")}
-            </Button>
+            {canManagePrices && (
+              <Button
+                className="download-button"
+                icon={<DownloadIcon />}
+                onClick={() => setPriceExportVisible(true)}
+              >
+                {t("commissioning.export_prices")}
+              </Button>
+            )}
             <ListCsvExport
               label={t("commissioning.csv_export_extra_articles")}
               filename={t("commissioning.extra_articles")}

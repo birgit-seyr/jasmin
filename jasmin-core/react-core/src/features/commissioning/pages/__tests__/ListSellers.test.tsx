@@ -888,6 +888,7 @@ describe("ListSellers roles", () => {
       expect(addButton()).toBeEnabled();
       expect(rowButton("Hofkäserei Berger", "table.edit")).toBeEnabled();
       expect(rowButton("Hofkäserei Berger", "table.delete")).toBeEnabled();
+      expect(screen.getByRole("button", { name: /commissioning\.csv_export_sellers/ })).toBeEnabled();
     },
   );
 
@@ -900,6 +901,9 @@ describe("ListSellers roles", () => {
       expect(addButton()).not.toBeInTheDocument();
       expect(columnTitles()).not.toContain("table.actions");
       expect(screen.queryByRole("button", { name: /table\.(edit|delete)/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /commissioning\.csv_export_sellers/ }),
+      ).not.toBeInTheDocument();
 
       await user.click(screen.getByText("Hofkäserei Berger"));
       await user.keyboard("+");

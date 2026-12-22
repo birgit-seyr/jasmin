@@ -49,15 +49,20 @@ vi.mock("react-i18next", () => ({
 
 // Referenced as a direct property value of the factory below, so it has to
 // come from vi.hoisted.
-const { notifyMock } = vi.hoisted(() => ({
+const { notifyMock, isWeekInPastMock } = vi.hoisted(() => ({
   notifyMock: {
     success: vi.fn(),
     error: vi.fn(),
     warning: vi.fn(),
     info: vi.fn(),
   },
+  // The weeks the fixtures name are not read-only unless a test says so.
+  isWeekInPastMock: vi.fn((_year?: number | null, _week?: number | null) => false),
 }));
-vi.mock("@shared/utils", () => ({ notify: notifyMock }));
+vi.mock("@shared/utils", () => ({
+  notify: notifyMock,
+  isWeekInPast: isWeekInPastMock,
+}));
 
 vi.mock("@hooks/index", async () => {
   const { makeUseTenantMock } = await import("@/test/tenantMock");
@@ -90,6 +95,9 @@ vi.mock("@shared/ui", async () => ({
     <div data-testid="explainer">{children}</div>
   ),
   EmptyHint: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  PastWarningMessage: ({ children }: { children?: React.ReactNode }) => (
+    <div data-testid="past-week-warning">{children}</div>
+  ),
 }));
 
 vi.mock("@features/commissioning/modals", () => ({
@@ -200,6 +208,7 @@ async function selectBatch(user: ReturnType<typeof userEvent.setup>) {
 describe("ImportShares validation-failed handling", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    isWeekInPastMock.mockReturnValue(false);
   });
 
   it("renders the per-row report from a failed preview's 400 body", async () => {
@@ -332,6 +341,7 @@ describe("ImportShares validation-failed handling", () => {
 describe("ImportShares batch on screen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    isWeekInPastMock.mockReturnValue(false);
   });
 
   it("names the batch by its file and week, not its id", async () => {
@@ -384,5 +394,29 @@ describe("ImportShares batch on screen", () => {
     expect(screen.getByText("VaRiAtIoN002")).toBeInTheDocument();
     expect(screen.getByText("StAtIoNdAy02")).toBeInTheDocument();
     expect(notifyMock.success).toHaveBeenCalledWith("import_shares.preview_done");
+  });
+});
+
+describe("ImportShares in a read-only week", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    isWeekInPastMock.mockReturnValue(true);
+  });
+
+  it("says the week is read-only and takes no upload or apply", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(screen.getByTestId("past-week-warning")).toHaveTextContent(
+      "table.past_week_readonly",
+    );
+    expect(
+      screen.getByRole("button", { name: "import_shares.upload_btn" }),
+    ).toBeDisabled();
+
+    await selectBatch(user);
+    expect(
+      screen.getByRole("button", { name: "import_shares.apply_btn" }),
+    ).toBeDisabled();
   });
 });

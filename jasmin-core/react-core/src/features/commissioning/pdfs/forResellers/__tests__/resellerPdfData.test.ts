@@ -54,6 +54,15 @@ describe("resolvePaymentTerms", () => {
     });
   });
 
+  it("runs the days to the stored due date over the reseller's terms", () => {
+    const invoice = makeInvoiceReseller({
+      date: "2026-12-28",
+      due_date: "2027-01-18",
+      reseller_payment_terms_in_days: 7,
+    });
+    expect(resolvePaymentTerms(invoice, getSetting).days).toBe(21);
+  });
+
   it("keeps a reseller discount of zero", () => {
     const invoice = makeInvoiceReseller({ reseller_early_payment_discount_percent: "0" });
     expect(resolvePaymentTerms(invoice, getSetting).earlyPaymentDiscountPercent).toBe(0);

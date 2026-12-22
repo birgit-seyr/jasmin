@@ -214,12 +214,12 @@ function generateLineItemsXML(
 ): string {
   let xml = "";
   let lineNumber = 1;
-  // A storno / correction is emitted as a credit note (TypeCode 381) whose
-  // amounts and quantities are POSITIVE (EN 16931 practice), while the
-  // underlying records carry negated values — so take magnitudes for credit
-  // notes. The unit price is never negated, so it is left untouched.
-  const mag = (value: number): number =>
-    isCreditNote ? Math.abs(value) : value;
+  // A storno / correction is emitted as a credit note (TypeCode 381), which
+  // states the reversed invoice's amounts with their own signs, while its
+  // records carry them negated — so flip every sign back. A line that was
+  // negative on the invoice (returned empties) stays negative here. The unit
+  // price is never negated, so it is left untouched.
+  const asStated = (value: number): number => (isCreditNote ? -value : value);
 
   for (const item of lineItems) {
     const amount = Number(item.amount);
@@ -259,7 +259,7 @@ function generateLineItemsXML(
           </ram:NetPriceProductTradePrice>
         </ram:SpecifiedLineTradeAgreement>
         <ram:SpecifiedLineTradeDelivery>
-          <ram:BilledQuantity unitCode="${toUnEceUnitCode(item.unit)}">${mag(amount).toFixed(3)}</ram:BilledQuantity>
+          <ram:BilledQuantity unitCode="${toUnEceUnitCode(item.unit)}">${asStated(amount).toFixed(3)}</ram:BilledQuantity>
         </ram:SpecifiedLineTradeDelivery>
         <ram:SpecifiedLineTradeSettlement>
           <ram:ApplicableTradeTax>
@@ -273,13 +273,13 @@ function generateLineItemsXML(
             <ram:ChargeIndicator>
               <udt:Indicator>false</udt:Indicator>
             </ram:ChargeIndicator>
-            <ram:ActualAmount>${(mag(allowanceCents) / 100).toFixed(2)}</ram:ActualAmount>
+            <ram:ActualAmount>${(asStated(allowanceCents) / 100).toFixed(2)}</ram:ActualAmount>
             <ram:Reason>${escapeXml(t("commissioning.rabatt_pdf"))} ${item.rabatt}%</ram:Reason>
           </ram:SpecifiedTradeAllowanceCharge>`
         : ""
     }
           <ram:SpecifiedTradeSettlementLineMonetarySummation>
-            <ram:LineTotalAmount>${mag(netAmount).toFixed(2)}</ram:LineTotalAmount>
+            <ram:LineTotalAmount>${asStated(netAmount).toFixed(2)}</ram:LineTotalAmount>
           </ram:SpecifiedTradeSettlementLineMonetarySummation>
         </ram:SpecifiedLineTradeSettlement>
       </ram:IncludedSupplyChainTradeLineItem>`;
@@ -316,7 +316,7 @@ function generateLineItemsXML(
           </ram:NetPriceProductTradePrice>
         </ram:SpecifiedLineTradeAgreement>
         <ram:SpecifiedLineTradeDelivery>
-          <ram:BilledQuantity unitCode="${toUnEceUnitCode(item.unit)}">${mag(amount).toFixed(0)}</ram:BilledQuantity>
+          <ram:BilledQuantity unitCode="${toUnEceUnitCode(item.unit)}">${asStated(amount).toFixed(0)}</ram:BilledQuantity>
         </ram:SpecifiedLineTradeDelivery>
         <ram:SpecifiedLineTradeSettlement>
           <ram:ApplicableTradeTax>
@@ -330,13 +330,13 @@ function generateLineItemsXML(
             <ram:ChargeIndicator>
               <udt:Indicator>false</udt:Indicator>
             </ram:ChargeIndicator>
-            <ram:ActualAmount>${(mag(allowanceCents) / 100).toFixed(2)}</ram:ActualAmount>
+            <ram:ActualAmount>${(asStated(allowanceCents) / 100).toFixed(2)}</ram:ActualAmount>
             <ram:Reason>${escapeXml(t("commissioning.rabatt_pdf"))} ${item.rabatt}%</ram:Reason>
           </ram:SpecifiedTradeAllowanceCharge>`
         : ""
     }
           <ram:SpecifiedTradeSettlementLineMonetarySummation>
-            <ram:LineTotalAmount>${mag(netAmount).toFixed(2)}</ram:LineTotalAmount>
+            <ram:LineTotalAmount>${asStated(netAmount).toFixed(2)}</ram:LineTotalAmount>
           </ram:SpecifiedTradeSettlementLineMonetarySummation>
         </ram:SpecifiedLineTradeSettlement>
       </ram:IncludedSupplyChainTradeLineItem>`;
@@ -351,15 +351,14 @@ function generateTaxBreakdownXML(
   taxBreakdown: TaxBreakdownItem[],
   isCreditNote: boolean,
 ): string {
-  const mag = (value: number): number =>
-    isCreditNote ? Math.abs(value) : value;
+  const asStated = (value: number): number => (isCreditNote ? -value : value);
   return taxBreakdown
     .map(
       (item) => `
       <ram:ApplicableTradeTax>
-        <ram:CalculatedAmount>${mag(item.tax).toFixed(2)}</ram:CalculatedAmount>
+        <ram:CalculatedAmount>${asStated(item.tax).toFixed(2)}</ram:CalculatedAmount>
         <ram:TypeCode>VAT</ram:TypeCode>
-        <ram:BasisAmount>${mag(item.netto).toFixed(2)}</ram:BasisAmount>
+        <ram:BasisAmount>${asStated(item.netto).toFixed(2)}</ram:BasisAmount>
         <ram:CategoryCode>S</ram:CategoryCode>
         <ram:RateApplicablePercent>${item.rate.toFixed(2)}</ram:RateApplicablePercent>
       </ram:ApplicableTradeTax>`,
@@ -387,6 +386,45 @@ export interface PaymentTerms {
 }
 
 /**
+ * The BG-20 payment terms: the terms text, with the Skonto line only when both
+ * of its halves are set (one without the other would confuse strict
+ * validators), and the BT-9 due date. A credit note is not paid, so it says so
+ * instead and has no due date.
+ */
+function generatePaymentTermsXML(
+  invoiceDate: string,
+  terms: PaymentTerms,
+  creditNote: boolean,
+  t: TFunction,
+): string {
+  const days = terms.days;
+  const skontoPct = terms.earlyPaymentDiscountPercent;
+  const skontoDays = terms.earlyPaymentDiscountDays;
+  const termsText = t("commissioning.payment_terms_invoice_pdf", { days });
+  let description = termsText;
+  if (creditNote) {
+    description = t("commissioning.credit_note_payment_terms_pdf");
+  } else if (skontoPct != null && skontoDays != null && Number(skontoPct) > 0) {
+    description = `${termsText} ${t(
+      "commissioning.early_payment_discount_invoice_pdf",
+      { percent: skontoPct, days: skontoDays },
+    )}`;
+  }
+  // BT-9 is optional in EN 16931 but recommended: receivers that schedule
+  // payments themselves (DATEV, SAP, Lexware) read it instead of the text.
+  const dueDate = creditNote
+    ? ""
+    : `
+        <ram:DueDateDateTime>
+          <udt:DateTimeString format="102">${formatDueDate(invoiceDate, days)}</udt:DateTimeString>
+        </ram:DueDateDateTime>`;
+  return `
+      <ram:SpecifiedTradePaymentTerms>
+        <ram:Description>${escapeXml(description)}</ram:Description>${dueDate}
+      </ram:SpecifiedTradePaymentTerms>`;
+}
+
+/**
  * Generates ZUGFeRD 2.1 / EN 16931 compliant XML for e-invoicing.
  *
  * ``currencyCode`` is the ISO 4217 alpha-3 code (``"EUR"``, ``"USD"``,
@@ -410,36 +448,19 @@ export function generateZUGFeRDXML(
 ): string {
   const { invoice, lineItems, crateItems, taxBreakdown, totals } = invoiceData;
 
-  // A storno / correction is a credit note: TypeCode 381, positive amounts
-  // (the record carries negatives), and a BG-3 reference back to the
-  // original invoice. A plain invoice stays 380 with its values as-is.
+  // A storno / correction is a credit note: TypeCode 381, the reversed
+  // invoice's amounts with their signs flipped back (the record carries them
+  // negated), and a BG-3 reference back to the original invoice. A plain
+  // invoice stays 380 with its values as-is.
   const creditNote = isCreditNote(invoice.document_type);
   const documentTypeCode = creditNote ? "381" : "380";
-  const mag = (value: number): number =>
-    creditNote ? Math.abs(value) : value;
+  const asStated = (value: number): number => (creditNote ? -value : value);
 
   const resolvedTerms: PaymentTerms = paymentTerms ?? {
-    days: tenantSettings.payment_terms_reseller_in_days || 14,
+    days: tenantSettings.payment_terms_reseller_in_days ?? 14,
     earlyPaymentDiscountPercent: null,
     earlyPaymentDiscountDays: null,
   };
-  const paymentTermsDays = resolvedTerms.days || 14;
-  const skontoPct = resolvedTerms.earlyPaymentDiscountPercent;
-  const skontoDays = resolvedTerms.earlyPaymentDiscountDays;
-  // Render the Skonto line only when both halves are configured. A
-  // percent-without-days (or vice versa) is meaningless on an invoice
-  // and would confuse strict ZUGFeRD validators.
-  const skontoActive =
-    skontoPct != null && skontoDays != null && Number(skontoPct) > 0;
-  const paymentTermsDescription = skontoActive
-    ? `${t("commissioning.payment_terms_invoice_pdf", { days: paymentTermsDays })} ${t(
-        "commissioning.early_payment_discount_invoice_pdf",
-        {
-          percent: skontoPct,
-          days: skontoDays,
-        },
-      )}`
-    : t("commissioning.payment_terms_invoice_pdf", { days: paymentTermsDays });
 
   // The guideline ID is the plain EN 16931 identifier, not XRechnung's:
   // declaring XRechnung would switch on its BR-DE-* rules, and these invoices
@@ -590,30 +611,14 @@ export function generateZUGFeRDXML(
         : ""
     }
       ${generateTaxBreakdownXML(taxBreakdown, creditNote)}
-
-      <ram:SpecifiedTradePaymentTerms>
-        <ram:Description>${escapeXml(paymentTermsDescription)}</ram:Description>
-        <!--
-          BT-9 DueDateDateTime — derived from invoice_date + tenant's
-          payment_terms_reseller_in_days. Optional in EN 16931, but
-          recommended: receivers that auto-schedule outgoing payments
-          (DATEV, SAP, Lexware) read BT-9 directly instead of parsing
-          the Description text.
-        -->
-        <ram:DueDateDateTime>
-          <udt:DateTimeString format="102">${formatDueDate(
-            invoice.invoice_date || "",
-            paymentTermsDays,
-          )}</udt:DateTimeString>
-        </ram:DueDateDateTime>
-      </ram:SpecifiedTradePaymentTerms>
+${generatePaymentTermsXML(invoice.invoice_date || "", resolvedTerms, creditNote, t)}
 
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
-        <ram:LineTotalAmount>${mag(totals.netto).toFixed(2)}</ram:LineTotalAmount>
-        <ram:TaxBasisTotalAmount>${mag(totals.netto).toFixed(2)}</ram:TaxBasisTotalAmount>
-        <ram:TaxTotalAmount currencyID="${currencyCode}">${mag(totals.tax).toFixed(2)}</ram:TaxTotalAmount>
-        <ram:GrandTotalAmount>${mag(totals.brutto).toFixed(2)}</ram:GrandTotalAmount>
-        <ram:DuePayableAmount>${mag(totals.brutto).toFixed(2)}</ram:DuePayableAmount>
+        <ram:LineTotalAmount>${asStated(totals.netto).toFixed(2)}</ram:LineTotalAmount>
+        <ram:TaxBasisTotalAmount>${asStated(totals.netto).toFixed(2)}</ram:TaxBasisTotalAmount>
+        <ram:TaxTotalAmount currencyID="${currencyCode}">${asStated(totals.tax).toFixed(2)}</ram:TaxTotalAmount>
+        <ram:GrandTotalAmount>${asStated(totals.brutto).toFixed(2)}</ram:GrandTotalAmount>
+        <ram:DuePayableAmount>${asStated(totals.brutto).toFixed(2)}</ram:DuePayableAmount>
       </ram:SpecifiedTradeSettlementHeaderMonetarySummation>${
       // BG-3 preceding-invoice reference (BT-25): a credit note must point
       // back at the invoice it reverses so the receiver can net them.

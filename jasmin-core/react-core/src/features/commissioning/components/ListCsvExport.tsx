@@ -1,6 +1,7 @@
 import { Button } from "antd";
 import { useMemo, useState } from "react";
 import { ExportCsv } from "@features/commissioning/modals";
+import { useRoles } from "@shared/auth";
 import { DownloadIcon } from "@shared/icons";
 import { rowsMatchingSearch } from "@shared/tables";
 import type {
@@ -25,6 +26,7 @@ interface ListCsvExportProps<TRow extends TableRecord> {
 /**
  * A data list's CSV export: a button that opens the column picker for the rows
  * the list shows — its active filter, its other filters and its search applied.
+ * Only the office gets it.
  */
 export default function ListCsvExport<TRow extends TableRecord>({
   label,
@@ -34,11 +36,14 @@ export default function ListCsvExport<TRow extends TableRecord>({
   searchText,
   completeRows,
 }: ListCsvExportProps<TRow>) {
+  const { isOffice } = useRoles();
   const [open, setOpen] = useState(false);
   const shownRows = useMemo(() => {
     const matching = rowsMatchingSearch(rows, columns, searchText);
     return completeRows ? completeRows(matching) : matching;
   }, [rows, columns, searchText, completeRows]);
+
+  if (!isOffice) return null;
 
   return (
     <>

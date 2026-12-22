@@ -219,7 +219,7 @@ export default function InvoicePDF({
   // Skonto. Same shape ZUGFeRD uses, kept here so the visible PDF and the
   // embedded XML always print the same terms.
   const resolvedTerms: InvoicePaymentTerms = paymentTerms ?? {
-    days: tenantSettings.payment_terms_reseller_in_days || 14,
+    days: tenantSettings.payment_terms_reseller_in_days ?? 14,
     earlyPaymentDiscountPercent: null,
     earlyPaymentDiscountDays: null,
   };
@@ -541,7 +541,7 @@ export default function InvoicePDF({
                 />
                 <Text>
                   {t("commissioning.payment_terms_invoice_pdf", {
-                    days: resolvedTerms.days || 14,
+                    days: resolvedTerms.days,
                   })}
                 </Text>
                 {skontoActive && (

@@ -146,15 +146,10 @@ vi.mock("@shared/selectors", () => ({
 }));
 
 vi.mock("@features/commissioning/selectors/OfferGroupSelector", () => ({
-  default: ({
-    setSelectedOfferGroup,
-  }: {
-    setSelectedOfferGroup: (id: string) => void;
-  }) => (
+  default: ({ setSelectedOfferGroup: pick }: { setSelectedOfferGroup: (id: string) => void }) => (
     <div>
-      <button type="button" onClick={() => setSelectedOfferGroup("og-1")}>
-        pick Restaurants
-      </button>
+      <button type="button" onClick={() => pick("og-1")}>pick Restaurants</button>
+      <button type="button" onClick={() => pick("og-2")}>pick Shops</button>
     </div>
   ),
 }));
@@ -528,6 +523,14 @@ describe("Offers creation", () => {
 // ── Editing and permissions ─────────────────────────────────────────────────
 
 describe("Offers editing", () => {
+  it("starts a new table for another offer group, so no row of the last one stays", async () => {
+    renderPage();
+    await pickOfferGroup();
+    const restaurants = screen.getByTestId("offers-grid");
+    await userEvent.click(screen.getByRole("button", { name: "pick Shops" }));
+    expect(screen.getByTestId("offers-grid")).not.toBe(restaurants);
+  });
+
   it("lets the office edit the current week but not delete an offer that was already ordered or sent", async () => {
     renderPage();
     await pickOfferGroup();

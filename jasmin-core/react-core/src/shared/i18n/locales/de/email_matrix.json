@@ -20,14 +20,21 @@
         "trial_subscription_started": "Probe-Abo bestätigt",
         "trial_subscription_ending": "Probe-Abo endet bald",
         "member_cancelled": "Kündigung",
+        "subscription_cancelled": "Abo gekündigt",
+        "coop_shares_confirmed": "Geschäftsanteile bestätigt",
+        "coop_shares_repaid": "Geschäftsanteile ausgezahlt",
         "offer": "Angebot",
         "invoice": "Rechnung",
         "delivery_note": "Lieferschein",
         "invoice_reminder": "Zahlungserinnerung",
+        "invoice_paid": "Zahlung erhalten",
         "waiting_list_offer": "Wartelistenangebot",
         "member_self_cancelled_office": "Selbstkündigung (Hinweis ans Büro)",
         "consent_withdrawn_office": "Einwilligung widerrufen (Hinweis ans Büro)",
         "subscription_renewal_failures_office": "Fehlgeschlagene Verlängerungen (Hinweis ans Büro)"
+    },
+    "payments": {
+        "sepa_mandate_confirmed": "SEPA-Mandat bestätigt"
     },
     "gdpr": {
         "deletion_confirm": "Löschbestätigung",

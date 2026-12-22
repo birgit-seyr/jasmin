@@ -183,6 +183,7 @@ export function makeShare(
 export function makeInvoiceReseller(fields: Partial<InvoiceReseller> = {}): InvoiceReseller {
   return {
     id: "invoice-1",
+    due_date: null,
     line_items: [],
     crate_items: [],
     sum_netto: "0.00",

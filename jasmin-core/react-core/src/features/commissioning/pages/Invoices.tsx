@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Card, Flex, Radio, Typography } from "antd";
 import dayjs from "dayjs";
+import type { Dispatch, Key, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -79,6 +80,32 @@ interface GroupData {
   items: InvoiceOverviewRow[];
   totalAmount: number;
   canInvoice: boolean;
+}
+
+/**
+ * The selection props of one group's table. A table drops the ticks it has no
+ * row for, so it gets the page's ticks without the other groups' and gives back
+ * only its own.
+ */
+function groupSelection(
+  groups: Record<string, GroupData>,
+  groupKey: string,
+  selectedRowKeys: (string | number)[],
+  setSelectedRowKeys: Dispatch<SetStateAction<(string | number)[]>>,
+) {
+  const inOtherGroup = (key: Key) =>
+    Object.entries(groups).some(
+      ([otherKey, group]) =>
+        otherKey !== groupKey && group.items.some((item) => item.key === key),
+    );
+  return {
+    selectedRowKeys: selectedRowKeys.filter((key) => !inOtherGroup(key)),
+    onSelectedRowsChange: (keys: Key[]) =>
+      setSelectedRowKeys((previous) => [
+        ...previous.filter(inOtherGroup),
+        ...(keys as (string | number)[]),
+      ]),
+  };
 }
 
 export default function Invoices() {
@@ -514,6 +541,7 @@ export default function Invoices() {
         >
           {renderInvoiceTable(group.items, {
             className: "w-max custom-jasmin-table invoice-group-table",
+            ...groupSelection(groupedData, groupKey, selectedRowKeys, setSelectedRowKeys),
           })}
         </Card>
       ))}

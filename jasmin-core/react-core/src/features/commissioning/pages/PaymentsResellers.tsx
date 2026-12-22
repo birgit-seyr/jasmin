@@ -162,7 +162,10 @@ export default function PaymentsResellers() {
     let filtered = data.filter((item) => item.has_finalized_invoice);
 
     if (showOnlyNotPaid) {
-      filtered = filtered.filter((item) => !item.has_been_paid);
+      // A cancelled invoice is no longer owed.
+      filtered = filtered.filter(
+        (item) => !item.has_been_paid && !item.invoice_cancelled_by,
+      );
     }
 
     return filtered;

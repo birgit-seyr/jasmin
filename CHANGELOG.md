@@ -10,33 +10,54 @@ refactors, tests and tooling stay in the commit log.
 ### Before or after deploying
 
 - **This release is deployed in these steps, in this order**, from the repo
-  root on the server. It moves the database to Postgres 18, with a few minutes
-  of downtime, and the super-admin allowlist to a new path; the entries below
-  say why.
-  1. While the old release still runs, make sure every encrypted value
-     decrypts with the keys in `FIELD_ENCRYPTION_KEY`, as the encryption entry
-     below describes.
+  root on the server. It moves the database to Postgres 18 and the super-admin
+  allowlist to a new path; the entries below say why. The site is down from
+  step 6 until step 7 has started the new release: while the database is
+  copied, and then while `deploy.sh` takes its snapshot, tries the migrations
+  on a copy and runs them. Pick a quiet hour.
+  1. While the old release still runs, check that every encrypted value
+     decrypts with the keys in `FIELD_ENCRYPTION_KEY`. The check only reads,
+     and prints no values:
+
+     ```
+     git fetch
+     git show origin/main:scripts/check_encrypted_values.py | docker compose exec -T backend python manage.py shell
+     ```
+
+     Go on when its last line starts with "OK". The encryption entry below
+     says what to do otherwise.
   2. Save your allowlist and put the tracked file back, so the update can
      delete it: `cp nginx/super_admin_allowed_ips.conf ~/allowlist.live`, then
      `git checkout -- nginx/super_admin_allowed_ips.conf`.
-  3. `./scripts/update.sh`. It fast-forwards to a commit CI and E2E passed;
-     then `deploy.sh` stops before it builds anything: "The data is still in
-     jasmin-platform_postgres_data and not yet copied". Nothing on the server
-     has changed yet.
+  3. Check on GitHub that the commit's E2E run passed: the `update.sh` on the
+     server still asks only about CI. Then `./scripts/update.sh`. It
+     fast-forwards; then `deploy.sh` stops before it builds anything: "The
+     data is still in jasmin-platform_postgres_data and not yet copied". Only
+     the checkout has changed so far. Don't restart the gateway or the
+     server before step 7: the running gateway doesn't have the new allowlist
+     path yet.
   4. `cp ~/allowlist.live nginx/super_admin_allowlist/super_admin_allowed_ips.conf`,
      then `./scripts/validate_gateway_config.sh`. Don't run the
-     `--force-recreate gateway` it suggests; step 6 recreates the gateway.
-  5. `./scripts/upgrade_postgres.sh`. The site is down from here.
-  6. `./scripts/deploy.sh`.
-  7. Sign in, open a page with data and one with an IBAN, and sign in once
+     `--force-recreate gateway` it suggests; step 7 recreates the gateway.
+  5. Build and download the images while the site still runs, so step 7
+     finds most of the work done:
+
+     ```
+     VITE_BUILD_ID="$(git rev-parse --short HEAD)" docker compose build --pull
+     docker compose pull postgres redis gateway certbot uptime-kuma
+     ```
+
+  6. `./scripts/upgrade_postgres.sh`. The site is down from here.
+  7. `./scripts/deploy.sh`, right after it.
+  8. Sign in, open a page with data and one with an IBAN, and sign in once
      with 2FA. The super-admin host answers from an allowed IP and refuses
      any other.
-  8. Once all is well, `docker volume rm jasmin-platform_postgres_data`: the
+  9. Once all is well, `docker volume rm jasmin-platform_postgres_data`: the
      old database holds personal data that later erasures no longer reach.
 
-  Between steps 3 and 5, run no other `docker compose up` or `run`: it would
-  start Postgres 18 on its new, empty volume under the live site.
-  `deploy.sh` and `rollback.sh` refuse to run until step 5 is done, and
+  Between steps 3 and 6, run no other `docker compose up`: it would start
+  Postgres 18 on its new, empty volume under the live site.
+  `deploy.sh` and `rollback.sh` refuse to run until step 6 is done, and
   `upgrade_postgres.sh` says how to get back to 15 if it happens anyway.
 - Postgres now keeps query statistics (`pg_stat_statements`): how often each
   query ran and how long it took, with its values taken out. Nothing to do:
@@ -53,12 +74,21 @@ refactors, tests and tooling stay in the commit log.
 - The library that encrypts IBANs, account holders, 2FA secrets and the stored
   SMTP and HR passwords is updated, and it no longer passes over a value it
   can't decrypt: such a value now fails the page that reads it. That matters
-  after a key rotation or a restore: a value under a key no longer in
-  `FIELD_ENCRYPTION_KEY` needs that key back first, and plain text from before
-  encryption is re-encrypted by
-  `docker compose exec backend python manage.py rotate_field_encryption`,
-  run while the old release is still up. The backend now refuses to start
-  when `FIELD_ENCRYPTION_KEY` holds a value that isn't a Fernet key.
+  after a key rotation or a restore. The check in step 1 names the fields with
+  such values:
+  - "unreadable": the value is under a key no longer in
+    `FIELD_ENCRYPTION_KEY`. Put that key back in `.env`, after the current
+    one, run `docker compose up -d backend huey` so the containers see it
+    (before step 3), and check again. Don't run `rotate_field_encryption`
+    before: the old release would encrypt the unreadable value a second time.
+  - "plain text", from before encryption: `docker compose exec backend python
+    manage.py rotate_field_encryption`, run while the old release is still up,
+    encrypts it.
+  - "encrypted twice": an earlier rotation did what the first point warns of.
+    Don't deploy before it is repaired by hand.
+
+  The backend now refuses to start when `FIELD_ENCRYPTION_KEY` holds a value
+  that isn't a Fernet key.
 - `./scripts/update.sh` now also waits for the newest E2E run of the commit to
   pass, not only CI; one that is still running, failed or missing stops it.
   `--skip-ci-check` skips both.
@@ -104,7 +134,7 @@ refactors, tests and tooling stay in the commit log.
   containers now names the release that ran before and the
   `./scripts/rollback.sh <release>` that switches back to it.
 - **The database moves from Postgres 15 to 18**, which can't open 15's data
-  directory; hence steps 3 to 6 above. `./scripts/upgrade_postgres.sh` takes
+  directory; hence steps 3 to 7 above. `./scripts/upgrade_postgres.sh` takes
   an encrypted snapshot, stops whichever of backend, huey, GlitchTip and the
   backup service run, copies every database, role and password into Postgres
   18 on a new volume (`jasmin-platform_postgres_data_18`), compares every
@@ -113,10 +143,13 @@ refactors, tests and tooling stay in the commit log.
   the new volume and starts again the services it stopped, on Postgres 15; one
   that doesn't start is named. It refuses while a restore runs, and when the
   disk lacks room for about twice the databases (`ALLOW_LOW_DISK=1` goes
-  ahead). Until step 8, the old volume is the way back, with whatever was
-  written since lost: the four steps are in the header of
+  ahead). Until step 9, the old volume is the way back, with whatever was
+  written since lost: the six steps are in the header of
   `scripts/upgrade_postgres.sh` (the allowlist, the checkout, `docker compose
-  up -d postgres`, and `./scripts/rollback.sh` to the release before).
+  up -d postgres`, removing the Postgres 18 volume, `./scripts/rollback.sh`
+  to the release before, and recreating the gateway). The 18 volume has to go
+  because its copy ages from then on; while it exists beside a running
+  Postgres 15, `deploy.sh` and `upgrade_postgres.sh` refuse to run.
   A rollback to a release from before this one runs a backup image whose
   `pg_dump` can't read Postgres 18, so the nightly backups fail while it runs.
   The dev stack upgrades the same way:
@@ -131,6 +164,71 @@ refactors, tests and tooling stay in the commit log.
 
 ### Behaviour changes
 
+- Ticking invoices in the week and month views keeps the ticks, across all
+  weeks or months shown, so the bulk actions work there.
+- An offer just added no longer stays in the table after switching to another
+  offer group, where editing it moved it to that group. The share article list
+  starts afresh the same way when its filter changes.
+- The offer proposals count a share size made up of other sizes as the boxes
+  it is packed as. Its demand was left out, so too much was offered to
+  resellers.
+- Moving a member to another station "for all following weeks" also makes it
+  the subscription's station, so the renewed subscription goes there too. A
+  renewal created before the move keeps the station it has.
+- The CSV export of the data lists (share articles, extra articles, crates,
+  PLUs, delivery stations, resellers) is the office's only, and the supplier
+  list has one too.
+- Erasing a member from now on also clears the reason they typed when
+  withdrawing a consent; the date of the withdrawal stays as proof.
+- Six more events send an email, each with a template in German and English
+  that a farm can change under its email templates:
+  - to an applicant, when their application has arrived;
+  - to a member, when the office cancels their subscription (naming the
+    additional shares that end with it), when a SEPA mandate is signed, set up
+    or replaced (with its reference and a masked IBAN), when the office
+    confirms further cooperative shares, and when it enters the date
+    cooperative shares are paid back;
+  - to a reseller, when an invoice is marked as paid: one email per invoice,
+    none if the payment is undone before it goes out.
+
+  While onboarding mode is on, the emails to members are held back.
+- Moving a member to another delivery station "for all following weeks" also
+  reaches the weeks after the delivery day was replaced by a new one; until
+  now those deliveries stayed at the old station without a message.
+- The farm's own IBAN is stored without spaces and in upper case, and the SEPA
+  export writes it that way, so one typed in lower case no longer makes every
+  export fail.
+- The price button and the price export on the crate and extra-article lists
+  are the office's only, as on the share-article list. Other roles could open
+  the prices there read-only.
+- `recompute_virtual_size_shares --tenant <schema>` with a schema that doesn't
+  exist now stops with an error, as the other commands with `--tenant` already
+  did, instead of doing nothing.
+- A trial subscription is refused, through the API and the subscription import,
+  on a share size not open to trials. The pages already offered only the open
+  ones.
+- Copying a forecast to the next week links the share sizes valid in that
+  week: a size that ended before it is replaced by its successor, and an
+  expired or virtual size is no longer linked.
+- An emptied crate line on an invoice shows the crate's own tax rate, as on
+  a delivery note, instead of the farm's default rate.
+- The e-invoice of a cancellation states the cancelled invoice's lines with
+  their own signs, so returned empties stay a deduction, and it names no due
+  date: its payment terms say no payment is due.
+- An invoice's due date is set when it is finalized, from its date and the
+  reseller's payment terms, and the PDF, the e-invoice, the email and the
+  reminders all take that stored date. A cancellation or correction has none.
+  Payment terms of 0 days mean due on the invoice date; the PDF and the
+  e-invoice took them for 14 days.
+- A cancelled invoice no longer shows among the unpaid ones on the payments
+  page.
+- A subscription without a price per delivery can't be confirmed or offered a
+  waiting-list spot any more; the office is asked to enter the price first.
+- The share import refuses a week that is already read-only, both the upload
+  and applying an earlier batch; the page warns and disables both buttons.
+  Inside a host application the sync is not affected.
+- A summary invoice keeps lines of different varieties, or with different
+  descriptions, apart instead of adding them up into one line.
 - The share article list asks for the weight per bunch and the pieces per
   bunch, per vegetable size like the weight per piece. The share planning
   takes the weight per bunch for a new bunch row, the share weights in the

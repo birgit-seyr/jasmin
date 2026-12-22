@@ -127,7 +127,7 @@ const budgets = [
   {
     name: "locale-de (the resident fallback bundle)",
     kb: sizes[deLocaleChunk],
-    limit: 116,
+    limit: 117,
   },
   { name: "vendor-react", kb: sizes[reactChunk], limit: 60 },
 ];

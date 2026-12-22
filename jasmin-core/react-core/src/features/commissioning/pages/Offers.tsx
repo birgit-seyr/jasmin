@@ -366,7 +366,7 @@ export default function Offers() {
         <PastWarningMessage>{t("table.past_week_readonly")}</PastWarningMessage>
       )}
       <EditableTable
-        key={`${selectedYear}-${selectedWeek}`}
+        key={`${selectedYear}-${selectedWeek}-${selectedOfferGroup}`}
         columns={columns}
         apiFunctions={apiFunctions}
         focusIndex="share_article_name"

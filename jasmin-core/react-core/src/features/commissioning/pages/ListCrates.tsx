@@ -48,13 +48,15 @@ const cratesResource: CrudResource<CrateRow> = {
 
 export default function ListCrates() {
   const { t } = useTranslation();
-  const { canEdit } = useRoles();
+  const { canEdit, isOffice } = useRoles();
   const { noteColumn } = useNoteColumn({ fillRow: true });
   const isActiveColumn = useIsActiveColumn();
   const numberColumn = useNumberColumn();
   const { getSetting } = useTenant();
-  // A crate's price is charged to resellers only.
-  const sellsToResellers = Boolean(getSetting("sells_to_resellers", true));
+  // A crate's price is charged to resellers only, and the prices are the
+  // office's to manage.
+  const canManagePrices =
+    isOffice && Boolean(getSetting("sells_to_resellers", true));
   const permissions = useMemo(
     () => permissionsWithDeletable(canEdit),
     [canEdit],
@@ -115,7 +117,7 @@ export default function ListCrates() {
         width: "12em",
         align: "left",
       },
-      ...(sellsToResellers ? [priceModalColumn] : []),
+      ...(canManagePrices ? [priceModalColumn] : []),
       noteColumn,
     ],
     [
@@ -124,7 +126,7 @@ export default function ListCrates() {
       t,
       priceModalColumn,
       noteColumn,
-      sellsToResellers,
+      canManagePrices,
     ],
   );
 
@@ -134,7 +136,7 @@ export default function ListCrates() {
         title={t("commissioning.list_crates")}
         actions={
           <>
-            {sellsToResellers && (
+            {canManagePrices && (
               <Button
                 className="download-button"
                 icon={<DownloadIcon />}

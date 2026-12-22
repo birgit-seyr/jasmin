@@ -16,6 +16,7 @@ import {
 } from "@shared/tables";
 import { CsvImportButton } from "@shared/modals";
 import { useOrganicGate, useTenant } from "@hooks/index";
+import ListCsvExport from "@features/commissioning/components/ListCsvExport";
 import { sellerLabel } from "@features/commissioning/hooks/useSellers";
 import {
   type SellerRow,
@@ -91,6 +92,15 @@ export default function ListSellers() {
         customSave={customSave}
         pagination
         showSearchBar
+        headerActions={(list) => (
+          <ListCsvExport
+            label={t("commissioning.csv_export_sellers")}
+            filename={t("resellers.list_sellers")}
+            columns={columns}
+            rows={list.filteredData}
+            searchText={list.searchText}
+          />
+        )}
       >
         {(list) =>
           uploadAllowed ? (

@@ -234,9 +234,13 @@ vi.mock("@shared/ui", async () => ({
 // per-row Storno button (and any other row-level controls) are reachable
 // from the test. Also exposes a "select-all" button for bulk wiring tests.
 vi.mock("@shared/tables", async () => {
-  // wrapApiFunctions is pure (type-only deps) — use the real one.
+  // wrapApiFunctions is pure (type-only deps) — use the real one. So is the
+  // selection hook, which drops the ticks a table has no row for.
   const { wrapApiFunctions } = await import(
     "@shared/tables/BasicEditableTable/wrapApiFunctions"
+  );
+  const { useRowSelectionState } = await import(
+    "@shared/tables/BasicEditableTable/useRowSelectionState"
   );
   return {
     READ_ONLY_PERMISSION: {},
@@ -245,6 +249,7 @@ vi.mock("@shared/tables", async () => {
       columns,
       initialData,
       onSelectedRowsChange,
+      selectedRowKeys,
     }: {
       columns?: Array<{
         key?: string;
@@ -253,25 +258,31 @@ vi.mock("@shared/tables", async () => {
           record: Record<string, unknown>,
         ) => React.ReactNode;
       }>;
-      initialData?: Array<Record<string, unknown>>;
-      onSelectedRowsChange?: (ids: (string | number)[]) => void;
+      initialData?: Array<Record<string, unknown> & { key: string }>;
+      onSelectedRowsChange?: (ids: React.Key[]) => void;
+      selectedRowKeys?: React.Key[];
     }) => {
       const rows = initialData ?? [];
+      const { selectedKeys, changeSelection } = useRowSelectionState({
+        rows,
+        selectedRowKeys,
+        onSelectedRowsChange: onSelectedRowsChange ?? null,
+      });
       const actionsCol = columns?.find((c) => c.key === "actions");
       const invoiceNumberCol = columns?.find((c) => c.key === "invoice_number");
       return (
         <div data-testid="editable-table">
           <button
             onClick={() =>
-              onSelectedRowsChange?.(
-                rows
-                  .map((r) => r.id as string | number | undefined)
-                  .filter((id): id is string | number => id != null),
+              changeSelection(
+                rows.map((r) => r.key),
+                rows,
               )
             }
           >
             select-all
           </button>
+          <span data-testid="ticked">{selectedKeys.join(",")}</span>
           <span data-testid="row-count">{rows.length}</span>
           {/* Render the per-row actions cell so the Storno trigger button
               shows up in the DOM under a recognisable wrapper. */}
@@ -455,6 +466,27 @@ describe("grouped by week", () => {
 
     expect(screen.getByText("50.00 €")).toBeInTheDocument();
     expect(screen.queryByText("100.00 €")).not.toBeInTheDocument();
+  });
+
+  it("keeps the ticks of every week", async () => {
+    ordersOverviewHookMock.mockReturnValue({
+      data: [
+        makeRow({ id: "ord-1", delivery_note_date: "2026-05-18" }),
+        makeRow({ id: "ord-2", delivery_note_date: "2026-05-25" }),
+      ],
+      refetch: vi.fn(),
+    });
+    renderPage();
+    await userEvent.click(screen.getByText("commissioning.group_by_week"));
+    const ticked = () =>
+      screen.getAllByTestId("ticked").map((node) => node.textContent);
+
+    const [newerWeek, olderWeek] = screen.getAllByText("select-all");
+    await userEvent.click(newerWeek!);
+    expect(ticked()).toEqual(["ord-2", ""]);
+
+    await userEvent.click(olderWeek!);
+    expect(ticked()).toEqual(["ord-2", "ord-1"]);
   });
 });
 

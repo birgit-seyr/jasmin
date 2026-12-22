@@ -20,7 +20,12 @@ import {
   useTimeFormat,
   useVariationLabel,
 } from "@hooks/index";
-import { ExplainerText, PageHeader, StatusTag } from "@shared/ui";
+import {
+  ExplainerText,
+  PageHeader,
+  PastWarningMessage,
+  StatusTag,
+} from "@shared/ui";
 import type { StatusTagState } from "@shared/ui";
 import { ReadOnlyReportTable } from "@shared/tables";
 import { ExternalCodeMappingsModal } from "@features/commissioning/modals";
@@ -35,7 +40,7 @@ import type {
   ShareImportRowError,
   ShareImportUploadRequest,
 } from "@shared/api/generated/models";
-import { notify } from "@shared/utils";
+import { isWeekInPast, notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import { withSizeName } from "@shared/utils/nameColumnWidth";
 
@@ -123,6 +128,7 @@ export default function ImportShares() {
   const [activeBatch, setActiveBatch] = useState<ShareImportBatch | null>(null);
   const [busy, setBusy] = useState(false);
   const [mappingsOpen, setMappingsOpen] = useState(false);
+  const selectedWeekIsPast = isWeekInPast(selectedYear, selectedWeek);
 
   // React Query — failures route through the global queryCache.onError
   // toast. Writes call `fetchBatches()` to invalidate and refetch.
@@ -293,14 +299,15 @@ export default function ImportShares() {
           selectedWeek={selectedWeek}
           setSelectedWeek={setSelectedWeek}
         />
+        {selectedWeekIsPast && (
+          <PastWarningMessage>{t("table.past_week_readonly")}</PastWarningMessage>
+        )}
       </div>
 
       <Upload.Dragger
         accept=".csv,text/csv"
         beforeUpload={(file) => {
-          setFileList([
-            { uid: file.uid, name: file.name, originFileObj: file },
-          ]);
+          setFileList([{ uid: file.uid, name: file.name, originFileObj: file }]);
           return false; // prevent auto-upload
         }}
         fileList={fileList}
@@ -319,7 +326,7 @@ export default function ImportShares() {
         loading={busy}
         onClick={handleUpload}
         className="mt-12"
-        disabled={fileList.length === 0 || !selectedWeek}
+        disabled={fileList.length === 0 || !selectedWeek || selectedWeekIsPast}
       >
         {t("import_shares.upload_btn")}
       </Button>
@@ -360,7 +367,8 @@ export default function ImportShares() {
                 disabled={
                   activeBatch.status === "applied" ||
                   activeBatch.status === "superseded" ||
-                  activeBatch.error_count > 0
+                  activeBatch.error_count > 0 ||
+                  isWeekInPast(activeBatch.year, activeBatch.delivery_week)
                 }
                 loading={busy}
               >

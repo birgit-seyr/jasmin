@@ -471,7 +471,7 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
 
     it("falls back to 14 days when the tenant has not configured a value", () => {
       // ``payment_terms_reseller_in_days`` is optional on TenantPDFSettings;
-      // the generator's ``|| 14`` guard backs it. If a tenant ever ships
+      // the generator's ``?? 14`` guard backs it. If a tenant ever ships
       // without it (anonymous bootstrap, brand-new tenant before the
       // overlay is materialised, …) the invoice must still produce
       // legally sensible terms instead of "payment within undefined days".
@@ -682,11 +682,15 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
     });
 
     it("falls back to 14 days when the tenant has not configured a value", () => {
-      // ``|| 14`` fallback in the generator must also drive BT-9, not
+      // ``?? 14`` fallback in the generator must also drive BT-9, not
       // just the Description text. Otherwise a fresh tenant ships
       // invoices where the human text says "14 days" but BT-9 is
       // missing — DATEV would book it as immediately due.
       expect(dueDate(undefined, "2026-05-20")).toBe("20260603");
+    });
+
+    it("is due on the invoice date with terms of zero days", () => {
+      expect(dueDate(0, "2026-05-20")).toBe("20260520");
     });
 
     it("uses qualifier 102 (CCYYMMDD) like BT-2 IssueDateTime", () => {
@@ -876,5 +880,80 @@ describe("an invoice without an invoice_date", () => {
 
     expect(textOf(doc, "udt:DateTimeString")).toBe("20261016");
     expect(due).toBe("20261030");
+  });
+});
+
+describe("a cancellation of an invoice with returned empties", () => {
+  // The invoice billed 10 kg tomatoes and credited 2 returned crates, so the
+  // storno's records carry -10 kg and +2 crates. The credit note states the
+  // invoice's own signs: 10 kg and -2 crates.
+  const stornoInput = {
+    invoice: {
+      ...sampleInvoice,
+      document_type: "storno",
+      cancels_invoice_number: "RE-2026-41",
+    },
+    lineItems: [
+      {
+        share_article_name: "Tomaten",
+        amount: -10,
+        price_per_unit: 3.5,
+        unit: "KG",
+        size: "M",
+        tax_rate: 10,
+        rabatt: 0,
+        line_netto: -35,
+      },
+    ],
+    crateItems: [
+      {
+        crate_type_name: "Kiste",
+        amount: 2,
+        price_per_unit: 1.5,
+        unit: "PCS",
+        tax_rate: 20,
+        rabatt: 0,
+        line_netto: 3,
+      },
+    ],
+    taxBreakdown: [
+      { rate: 10, netto: -35, tax: -3.5, brutto: -38.5 },
+      { rate: 20, netto: 3, tax: 0.6, brutto: 3.6 },
+    ],
+    totals: { netto: -32, tax: -2.9, brutto: -34.9 },
+  };
+  const doc = parse(
+    generateZUGFeRDXML(stornoInput, sampleBankDetails, sampleTenant, t),
+  );
+  const lines = findAll(doc, "ram:IncludedSupplyChainTradeLineItem");
+  const lineText = (line: Element, tag: string) =>
+    line.getElementsByTagName(tag)[0]?.textContent?.trim();
+
+  it("is a credit note (BT-3 381) pointing at the invoice it reverses", () => {
+    expect(textOf(doc, "ram:TypeCode")).toBe("381");
+    expect(textOf(doc, "ram:IssuerAssignedID")).toBe("RE-2026-41");
+  });
+
+  it("keeps the article line positive and the returned crates negative", () => {
+    expect(lineText(lines[0]!, "ram:BilledQuantity")).toBe("10.000");
+    expect(lineText(lines[0]!, "ram:LineTotalAmount")).toBe("35.00");
+    expect(lineText(lines[1]!, "ram:BilledQuantity")).toBe("-2");
+    expect(lineText(lines[1]!, "ram:LineTotalAmount")).toBe("-3.00");
+  });
+
+  it("states each tax rate and the totals with the invoice's signs", () => {
+    const basis = findAll(doc, "ram:BasisAmount").map((el) => el.textContent);
+    expect(basis).toEqual(["35.00", "-3.00"]);
+    expect(textOf(doc, "ram:TaxBasisTotalAmount")).toBe("32.00");
+    expect(textOf(doc, "ram:GrandTotalAmount")).toBe("34.90");
+    expect(textOf(doc, "ram:DuePayableAmount")).toBe("34.90");
+  });
+
+  it("states that nothing is to be paid, without a due date (BT-9)", () => {
+    const terms = findFirst(doc, "ram:SpecifiedTradePaymentTerms")!;
+    expect(lineText(terms, "ram:Description")).toBe(
+      "commissioning.credit_note_payment_terms_pdf",
+    );
+    expect(terms.getElementsByTagName("ram:DueDateDateTime")).toHaveLength(0);
   });
 });

@@ -160,8 +160,7 @@ export default [
         'error',
         { allowConstantExport: true },
       ],
-      // The codebase intentionally uses untyped record shapes for table rows
-      // and DRF-generated payloads — flag the most useful checks, mute the noise.
+      // `any` is checked in the type-aware block below, over src/ only.
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
@@ -182,8 +181,10 @@ export default [
   // error no code handles), and a switch over a union that misses a member — a
   // generated enum that gained a value on the backend — falls through
   // silently. A `default` branch counts as handling the rest: there the
-  // fallback is the intent. Existing findings are grandfathered in
-  // eslint-suppressions.json.
+  // fallback is the intent. An `any` switches the type checker off for every
+  // value it touches, so it is refused, and so is passing, assigning, calling,
+  // reading from or returning a value typed `any`. eslint-suppressions.json
+  // holds the findings these rules started with and only shrinks.
   {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: {
@@ -206,6 +207,12 @@ export default [
         'error',
         { considerDefaultExhaustiveForUnions: true },
       ],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unsafe-argument': 'error',
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-call': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
     },
   },
   // A route table declares each page as a local `lazy()` component beside the

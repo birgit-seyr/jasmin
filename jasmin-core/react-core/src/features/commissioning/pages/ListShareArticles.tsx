@@ -229,6 +229,7 @@ export default function ListShareArticles() {
       </Flex>
 
       <EditableTable<ShareArticleRow>
+        key={activeFilter}
         columns={columns}
         apiFunctions={list.apiFunctions}
         focusIndex="name"

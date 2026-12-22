@@ -435,6 +435,22 @@ describe("filteredData — only finalized invoices reach the table", () => {
       expect(screen.getByTestId("row-count").textContent).toBe("2"),
     );
   });
+
+  it("leaves a cancelled invoice out of the unpaid rows", async () => {
+    ordersOverviewHookMock.mockReturnValue({
+      data: [
+        makeRow({ id: "ord-1", has_been_paid: false }),
+        makeRow({ id: "ord-2", has_been_paid: false, invoice_cancelled_by: "inv-9" }),
+      ],
+      refetch: vi.fn(),
+    });
+    renderPage();
+    expect(screen.getByTestId("row-count").textContent).toBe("2");
+    await userEvent.click(screen.getByTestId("show-only-not-paid"));
+    await waitFor(() =>
+      expect(screen.getByTestId("row-count").textContent).toBe("1"),
+    );
+  });
 });
 
 // ── Per-row action ──────────────────────────────────────────────────────────
