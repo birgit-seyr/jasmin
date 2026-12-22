@@ -37,6 +37,7 @@ from apps.commissioning.tests.factories import (
     ShareContentFactory,
     StorageFactory,
 )
+from apps.commissioning.utils.iso_week_utils import make_noon_datetime
 
 
 def _theoretical_harvest_movement(article, storage, *, amount, day, size="M"):
@@ -61,7 +62,7 @@ def _theoretical_harvest_movement(article, storage, *, amount, day, size="M"):
         size=size,
         storage=storage,
         amount=Decimal(amount),
-        date=GenericDocumentationService._movement_datetime(2026, 15, day),
+        date=make_noon_datetime(2026, 15, day),
     )
 
 
@@ -140,7 +141,7 @@ class TestDayScopedTheoreticalSum:
         _theoretical_harvest_movement(article, short_term, amount="30", day=1)
         _theoretical_harvest_movement(article, short_term, amount="20", day=3)
 
-        day3 = GenericDocumentationService._movement_datetime(2026, 15, 3)
+        day3 = make_noon_datetime(2026, 15, 3)
         with transaction.atomic():  # _sum_theoretical takes an advisory xact lock
             total = GenericDocumentationService._sum_theoretical(
                 share_article_id=str(article.id),
@@ -153,7 +154,7 @@ class TestDayScopedTheoreticalSum:
         # Only day 3's theoretical (20) — NOT day1 + day3 (50).
         assert total == Decimal("20")
 
-        day1 = GenericDocumentationService._movement_datetime(2026, 15, 1)
+        day1 = make_noon_datetime(2026, 15, 1)
         with transaction.atomic():
             total_day1 = GenericDocumentationService._sum_theoretical(
                 share_article_id=str(article.id),

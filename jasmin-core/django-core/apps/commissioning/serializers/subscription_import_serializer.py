@@ -59,6 +59,7 @@ from ..models import (
     Subscription,
 )
 from ..models.managers import active_on_date_q
+from ..services.trial_policy import assert_share_size_allows_trial
 from .import_natural_keys import resolve_member_by_number
 
 
@@ -219,6 +220,9 @@ class SubscriptionImportSerializer(serializers.Serializer):
         attrs["_payment_cycle"] = self._resolve_payment_cycle(attrs["payment_cycle"])
         attrs["_variation"] = self._resolve_variation(
             attrs["share_type"], attrs["size"], valid_from
+        )
+        assert_share_size_allows_trial(
+            is_trial=attrs["is_trial"], variation=attrs["_variation"]
         )
 
         station = (attrs.get("delivery_station") or "").strip()

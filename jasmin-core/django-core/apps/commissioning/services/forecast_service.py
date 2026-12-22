@@ -32,6 +32,7 @@ from ..utils import (
 from ..utils.iso_week_utils import saturday_of_iso_week
 from .past_days import not_yet_past
 from .recompute import recompute_shares
+from .renewal import resolve_variation_for_term
 from .target_weights import target_weights_in_week
 
 logger = logging.getLogger(__name__)
@@ -406,9 +407,17 @@ class ForecastService:
             "plot": instance.plot,
         }
 
-        # Carry over variation & offer-group flags
-        for v in instance.forecastsharetypevariation_set.all():
-            forecast_data[f"variation_{v.share_type_variation_id}"] = True
+        # Each share size carries over as the size of its share type and size
+        # valid in the new week: itself, or its successor when it ended before.
+        copy_date = saturday_of_iso_week(next_year, next_week)
+        for link in instance.forecastsharetypevariation_set.select_related(
+            "share_type_variation"
+        ):
+            variation = resolve_variation_for_term(
+                link.share_type_variation, copy_date, copy_date
+            )
+            if variation is not None:
+                forecast_data[f"variation_{variation.id}"] = True
         for offer_group in instance.forecastoffergroup_set.all():
             forecast_data[f"offer_group_{offer_group.offer_group_id}"] = True
 
@@ -447,70 +456,55 @@ class ForecastService:
         delivery_week: int = validated_data["delivery_week"]
         active_at_date = saturday_of_iso_week(year, delivery_week)
 
-        collected: dict[str, ShareTypeVariation] = {}
-
-        # "for all" flags → bulk-add all matching active variations. PHYSICAL
-        # only: a virtual variation's demand is already represented by its
-        # physical components, so forecasting it too would double-count, and it
-        # has no content of its own to forecast.
-        physical = ShareTypeVariation.VariationType.PHYSICAL
-        if validated_data.get("for_all_harvest_shares"):
-            for share_type_variation in ShareTypeVariation.current.active_at_date(
-                active_at_date
-            ).filter(
-                share_type__share_option=ShareOptions.HARVEST_SHARE,
-                variation_type=physical,
-            ):
-                collected[str(share_type_variation.id)] = share_type_variation
-
-        if validated_data.get("for_all_harvest_shares_fruit"):
-            for share_type_variation in ShareTypeVariation.current.active_at_date(
-                active_at_date
-            ).filter(
-                share_type__share_option=ShareOptions.HARVEST_SHARE_FRUITS_ONLY,
-                variation_type=physical,
-            ):
-                collected[str(share_type_variation.id)] = share_type_variation
-
-        # Explicit variation_<id> keys (handles individual checkboxes)
+        share_options = [
+            share_option
+            for flag, share_option in (
+                ("for_all_harvest_shares", ShareOptions.HARVEST_SHARE),
+                (
+                    "for_all_harvest_shares_fruit",
+                    ShareOptions.HARVEST_SHARE_FRUITS_ONLY,
+                ),
+            )
+            if validated_data.get(flag)
+        ]
         explicit_ids = [
             key[10:]  # strip "variation_"
-            for key in validated_data
-            if key.startswith("variation_") and validated_data[key]
+            for key, value in validated_data.items()
+            if key.startswith("variation_") and value
         ]
-        # Only fetch IDs not already covered by the "for all" queries
-        missing_ids = [
-            variation_id
-            for variation_id in explicit_ids
-            if variation_id not in collected
-        ]
-        if missing_ids:
-            for share_type_variation in ShareTypeVariation.objects.filter(
-                id__in=missing_ids
-            ):
-                collected[str(share_type_variation.id)] = share_type_variation
-            # Verify all requested IDs were found
-            for variation_id in missing_ids:
-                if variation_id not in collected:
-                    # A JasminError (404), not ValueError: a bare ValueError
-                    # would fall through the exception handler as a generic
-                    # 500 mid-transaction.
-                    raise ShareTypeVariationNotFound(
-                        f"ShareTypeVariation with id {variation_id} does not exist",
-                        field=f"variation_{variation_id}",
-                        details={"variation_id": variation_id},
-                    )
+        known_ids = {
+            str(pk)
+            for pk in ShareTypeVariation.objects.filter(
+                id__in=explicit_ids
+            ).values_list("pk", flat=True)
+        }
+        for variation_id in explicit_ids:
+            if variation_id not in known_ids:
+                # A JasminError (404), not ValueError: a bare ValueError would
+                # fall through the exception handler as a generic 500
+                # mid-transaction.
+                raise ShareTypeVariationNotFound(
+                    f"ShareTypeVariation with id {variation_id} does not exist",
+                    field=f"variation_{variation_id}",
+                    details={"variation_id": variation_id},
+                )
 
-        if not collected:
-            return []
-
-        objs = [
-            ForecastShareTypeVariation(
-                forecast=forecast, share_type_variation=share_type_variation
+        # Only the sizes valid in the week get shares of it, so a size ended
+        # before it is left out. PHYSICAL only: a virtual size's demand is
+        # already represented by its physical components, so forecasting it
+        # too would double-count, and it has no content of its own to forecast.
+        variations = ShareTypeVariation.current.active_at_date(active_at_date).filter(
+            Q(share_type__share_option__in=share_options) | Q(id__in=explicit_ids),
+            variation_type=ShareTypeVariation.VariationType.PHYSICAL,
+        )
+        return list(
+            ForecastShareTypeVariation.objects.bulk_create(
+                ForecastShareTypeVariation(
+                    forecast=forecast, share_type_variation=share_type_variation
+                )
+                for share_type_variation in variations
             )
-            for share_type_variation in collected.values()
-        ]
-        return list(ForecastShareTypeVariation.objects.bulk_create(objs))
+        )
 
     @transaction.atomic
     def _create_offer_groups(

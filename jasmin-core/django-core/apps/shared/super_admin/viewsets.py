@@ -52,6 +52,7 @@ from apps.shared.tenants.errors import SchemaAlreadyExists
 from apps.shared.tenants.models import Domain, RateLimitedAction, Tenant
 from apps.shared.tenants.rate_limits import DEFAULT_ACTION_RATE_LIMITS
 from core.errors import BadRequestError, NotFoundError
+from core.lookup import get_or_404
 from core.serializers import ErrorResponseSerializer
 
 from .errors import (
@@ -97,6 +98,19 @@ from .services.rotation import (
 from .views.authentication import SuperAdminJWTAuthentication
 
 logger = logging.getLogger("super_admin")
+
+
+def _manageable_tenant(pk: str | None) -> Tenant:
+    """The tenant ``pk`` names, or ``TenantNotFound``. The ``public`` schema is
+    the platform, not a tenant: it has no detail page, can't be renamed or
+    deactivated, and gets no users, so it counts as not found."""
+    return get_or_404(
+        Tenant,
+        pk,
+        "Tenant",
+        error_cls=TenantNotFound,
+        queryset=Tenant.objects.exclude(schema_name="public"),
+    )
 
 
 @contextmanager
@@ -377,43 +391,35 @@ class TenantManagementViewSet(ViewSet):
         },
     )
     def retrieve(self, request: Request, pk: str | None = None) -> Response:
-        try:
-            with schema_context("public"):
-                # The ``public`` schema is the platform, not a tenant — it has
-                # no detail page; treat it as not-found here.
-                tenant = Tenant.objects.exclude(schema_name="public").get(id=pk)
-                domains = tenant.domains.all()
+        with schema_context("public"):
+            tenant = _manageable_tenant(pk)
+            domains = tenant.domains.all()
 
-                return Response(
-                    {
-                        "id": tenant.id,
-                        "schema_name": tenant.schema_name,
-                        "name": tenant.name,
-                        "description": tenant.description,
-                        "tenant_language": tenant.tenant_language,
-                        "domains": [
-                            {"domain": d.domain, "is_primary": d.is_primary}
-                            for d in domains
-                        ],
-                        "created_on": tenant.created_at,
-                        "is_active": tenant.is_active,
-                        "action_rate_limit_defaults": [
-                            {
-                                "action": action.value,
-                                "display_name": action.label,
-                                **DEFAULT_ACTION_RATE_LIMITS[action],
-                            }
-                            for action in RateLimitedAction
-                        ],
-                        "action_rate_limit_overrides": (
-                            tenant.action_rate_limit_overrides
-                        ),
-                    },
-                    status=status.HTTP_200_OK,
-                )
-
-        except Tenant.DoesNotExist:
-            raise TenantNotFound("Tenant not found") from None
+            return Response(
+                {
+                    "id": tenant.id,
+                    "schema_name": tenant.schema_name,
+                    "name": tenant.name,
+                    "description": tenant.description,
+                    "tenant_language": tenant.tenant_language,
+                    "domains": [
+                        {"domain": d.domain, "is_primary": d.is_primary}
+                        for d in domains
+                    ],
+                    "created_on": tenant.created_at,
+                    "is_active": tenant.is_active,
+                    "action_rate_limit_defaults": [
+                        {
+                            "action": action.value,
+                            "display_name": action.label,
+                            **DEFAULT_ACTION_RATE_LIMITS[action],
+                        }
+                        for action in RateLimitedAction
+                    ],
+                    "action_rate_limit_overrides": (tenant.action_rate_limit_overrides),
+                },
+                status=status.HTTP_200_OK,
+            )
 
     @extend_schema(
         tags=["super-admin"],
@@ -434,62 +440,56 @@ class TenantManagementViewSet(ViewSet):
         serializer = UpdateTenantRequestSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         validated = serializer.validated_data
-        try:
-            with schema_context("public"):
-                # The ``public`` schema is the platform, not a manageable
-                # tenant — never let it be renamed or (de)activated here.
-                tenant = Tenant.objects.exclude(schema_name="public").get(id=pk)
+        with schema_context("public"):
+            tenant = _manageable_tenant(pk)
 
-                if "name" in validated:
-                    tenant.name = validated["name"]
-                if "description" in validated:
-                    tenant.description = validated["description"]
-                if "is_active" in validated:
-                    tenant.is_active = validated["is_active"]
-                previous_overrides = tenant.action_rate_limit_overrides
-                if "action_rate_limit_overrides" in validated:
-                    tenant.action_rate_limit_overrides = validated[
-                        "action_rate_limit_overrides"
-                    ]
+            if "name" in validated:
+                tenant.name = validated["name"]
+            if "description" in validated:
+                tenant.description = validated["description"]
+            if "is_active" in validated:
+                tenant.is_active = validated["is_active"]
+            previous_overrides = tenant.action_rate_limit_overrides
+            if "action_rate_limit_overrides" in validated:
+                tenant.action_rate_limit_overrides = validated[
+                    "action_rate_limit_overrides"
+                ]
 
-                tenant.save()
+            tenant.save()
 
+            logger.info(
+                "tenant.updated actor=%s schema=%s ip=%s fields=%s",
+                request.user.id,
+                tenant.schema_name,
+                client_ip(request),
+                sorted(
+                    set(validated.keys())
+                    & {
+                        "name",
+                        "description",
+                        "is_active",
+                        "action_rate_limit_overrides",
+                    }
+                ),
+            )
+            if "action_rate_limit_overrides" in validated:
                 logger.info(
-                    "tenant.updated actor=%s schema=%s ip=%s fields=%s",
+                    "tenant.rate_limits_changed actor=%s schema=%s from=%s to=%s",
                     request.user.id,
                     tenant.schema_name,
-                    client_ip(request),
-                    sorted(
-                        set(validated.keys())
-                        & {
-                            "name",
-                            "description",
-                            "is_active",
-                            "action_rate_limit_overrides",
-                        }
-                    ),
-                )
-                if "action_rate_limit_overrides" in validated:
-                    logger.info(
-                        "tenant.rate_limits_changed actor=%s schema=%s from=%s to=%s",
-                        request.user.id,
-                        tenant.schema_name,
-                        json.dumps(previous_overrides, sort_keys=True),
-                        json.dumps(tenant.action_rate_limit_overrides, sort_keys=True),
-                    )
-
-                return Response(
-                    {
-                        "id": tenant.id,
-                        "schema_name": tenant.schema_name,
-                        "name": tenant.name,
-                        "message": "Tenant updated successfully",
-                    },
-                    status=status.HTTP_200_OK,
+                    json.dumps(previous_overrides, sort_keys=True),
+                    json.dumps(tenant.action_rate_limit_overrides, sort_keys=True),
                 )
 
-        except Tenant.DoesNotExist:
-            raise TenantNotFound("Tenant not found") from None
+            return Response(
+                {
+                    "id": tenant.id,
+                    "schema_name": tenant.schema_name,
+                    "name": tenant.name,
+                    "message": "Tenant updated successfully",
+                },
+                status=status.HTTP_200_OK,
+            )
 
     # ── Nested resources ─────────────────────────────────────────────────────
 
@@ -505,49 +505,40 @@ class TenantManagementViewSet(ViewSet):
     )
     @action(detail=True, methods=["get"])
     def users(self, request: Request, pk: str | None = None) -> Response:
-        try:
-            with schema_context("public"):
-                # ``public`` is the platform schema, never a manageable
-                # tenant — don't let a known public id reach the nested
-                # actions (e.g. creating a user in the public schema).
-                tenant = Tenant.objects.exclude(schema_name="public").get(id=pk)
+        with schema_context("public"):
+            tenant = _manageable_tenant(pk)
 
-            with _tenant_schema_or_409(tenant):
-                user_model = get_user_model()
+        with _tenant_schema_or_409(tenant):
+            user_model = get_user_model()
 
-                users = user_model.objects.all().order_by("last_name", "first_name")
+            users = user_model.objects.all().order_by("last_name", "first_name")
 
-                def serialize_user(user: Any) -> dict[str, Any]:
-                    return {
-                        "id": user.id,
-                        "first_name": user.first_name,
-                        "last_name": user.last_name,
-                        "email": user.email,
-                        "roles": user.roles or [],
-                        "is_active": user.is_active,
-                        "account_status": user.account_status,
-                        "date_joined": user.date_joined,
-                        "last_login": user.last_login,
-                    }
+            def serialize_user(user: Any) -> dict[str, Any]:
+                return {
+                    "id": user.id,
+                    "first_name": user.first_name,
+                    "last_name": user.last_name,
+                    "email": user.email,
+                    "roles": user.roles or [],
+                    "is_active": user.is_active,
+                    "account_status": user.account_status,
+                    "date_joined": user.date_joined,
+                    "last_login": user.last_login,
+                }
 
-                admin_users = [
-                    serialize_user(user)
-                    for user in users
-                    if "admin" in (user.roles or [])
-                ]
-                other_users = [
-                    serialize_user(user)
-                    for user in users
-                    if "admin" not in (user.roles or [])
-                ]
+            admin_users = [
+                serialize_user(user) for user in users if "admin" in (user.roles or [])
+            ]
+            other_users = [
+                serialize_user(user)
+                for user in users
+                if "admin" not in (user.roles or [])
+            ]
 
-                return Response(
-                    {"admin_users": admin_users, "other_users": other_users},
-                    status=status.HTTP_200_OK,
-                )
-
-        except Tenant.DoesNotExist:
-            raise TenantNotFound("Tenant not found") from None
+            return Response(
+                {"admin_users": admin_users, "other_users": other_users},
+                status=status.HTTP_200_OK,
+            )
 
     @extend_schema(
         tags=["super-admin"],
@@ -561,40 +552,34 @@ class TenantManagementViewSet(ViewSet):
     )
     @action(detail=True, methods=["get"])
     def resellers(self, request: Request, pk: str | None = None) -> Response:
-        try:
-            with schema_context("public"):
-                # ``public`` is the platform schema, never a manageable
-                # tenant — don't let a known public id reach the nested
-                # actions (e.g. creating a user in the public schema).
-                tenant = Tenant.objects.exclude(schema_name="public").get(id=pk)
+        with schema_context("public"):
+            tenant = _manageable_tenant(pk)
 
-            with _tenant_schema_or_409(tenant):
-                from apps.commissioning.models import Reseller
+        with _tenant_schema_or_409(tenant):
+            from apps.commissioning.models import Reseller
 
-                resellers = Reseller.objects.filter(
-                    is_reseller=True, is_active_reseller=True
-                ).order_by("name_for_member_pages", "customer_number")
-                data = [
-                    {
-                        "id": str(reseller.id),
-                        "customer_number": reseller.customer_number,
-                        "filial_number": reseller.filial_number,
-                        "name_for_member_pages": reseller.name_for_member_pages,
-                        "linked_user_id": (
-                            str(reseller.linked_user_id)
-                            if reseller.linked_user_id
-                            else None
-                        ),
-                        "display": (
-                            reseller.name_for_member_pages
-                            or f"Reseller #{reseller.customer_number or reseller.id}"
-                        ),
-                    }
-                    for reseller in resellers
-                ]
-                return Response(data, status=status.HTTP_200_OK)
-        except Tenant.DoesNotExist:
-            raise TenantNotFound("Tenant not found") from None
+            resellers = Reseller.objects.filter(
+                is_reseller=True, is_active_reseller=True
+            ).order_by("name_for_member_pages", "customer_number")
+            data = [
+                {
+                    "id": str(reseller.id),
+                    "customer_number": reseller.customer_number,
+                    "filial_number": reseller.filial_number,
+                    "name_for_member_pages": reseller.name_for_member_pages,
+                    "linked_user_id": (
+                        str(reseller.linked_user_id)
+                        if reseller.linked_user_id
+                        else None
+                    ),
+                    "display": (
+                        reseller.name_for_member_pages
+                        or f"Reseller #{reseller.customer_number or reseller.id}"
+                    ),
+                }
+                for reseller in resellers
+            ]
+            return Response(data, status=status.HTTP_200_OK)
 
     @extend_schema(
         tags=["super-admin"],
@@ -617,63 +602,56 @@ class TenantManagementViewSet(ViewSet):
         email = serializer.validated_data["email"]
         password = serializer.validated_data["password"]
 
-        try:
-            with schema_context("public"):
-                # ``public`` is the platform schema, never a manageable
-                # tenant — don't let a known public id reach the nested
-                # actions (e.g. creating a user in the public schema).
-                tenant = Tenant.objects.exclude(schema_name="public").get(id=pk)
+        with schema_context("public"):
+            tenant = _manageable_tenant(pk)
 
-            with _tenant_schema_or_409(tenant):
-                user_model = get_user_model()
+        with _tenant_schema_or_409(tenant):
+            user_model = get_user_model()
 
-                # ``iexact``: ``create_user`` derives the unique ``username``
-                # from ``email.lower()``, so a case variant is the same account
-                # and would otherwise slip past this check into the constraint.
-                if user_model.objects.filter(email__iexact=email).exists():
-                    raise UserEmailExists(
-                        f"User with email '{email}' already exists in this tenant"
-                    )
-
-                try:
-                    user = user_model.objects.create_user(
-                        first_name=first_name,
-                        last_name=last_name,
-                        email=email,
-                        password=password,
-                        is_active=True,
-                        account_status="active",
-                        roles=["admin"],
-                    )
-                except IntegrityError as exc:
-                    # TOCTOU: a concurrent create won the race past the .exists()
-                    # pre-check above. The unique email/username constraint is the
-                    # source of truth — map to the precise 400, not a generic 500.
-                    raise UserEmailExists(
-                        f"User with email '{email}' already exists in this tenant"
-                    ) from exc
-
-                logger.info(
-                    "tenant.admin_created actor=%s tenant=%s target_user=%s "
-                    "target_email=%s ip=%s",
-                    request.user.id,
-                    tenant.schema_name,
-                    user.id,
-                    email,
-                    client_ip(request),
+            # ``iexact``: ``create_user`` derives the unique ``username``
+            # from ``email.lower()``, so a case variant is the same account
+            # and would otherwise slip past this check into the constraint.
+            if user_model.objects.filter(email__iexact=email).exists():
+                raise UserEmailExists(
+                    f"User with email '{email}' already exists in this tenant"
                 )
 
-                return Response(
-                    {
-                        "id": user.id,
-                        "email": user.email,
-                        "message": f"Admin user created for tenant '{tenant.name}'",
-                    },
-                    status=status.HTTP_201_CREATED,
+            try:
+                user = user_model.objects.create_user(
+                    first_name=first_name,
+                    last_name=last_name,
+                    email=email,
+                    password=password,
+                    is_active=True,
+                    account_status="active",
+                    roles=["admin"],
                 )
+            except IntegrityError as exc:
+                # TOCTOU: a concurrent create won the race past the .exists()
+                # pre-check above. The unique email/username constraint is the
+                # source of truth — map to the precise 400, not a generic 500.
+                raise UserEmailExists(
+                    f"User with email '{email}' already exists in this tenant"
+                ) from exc
 
-        except Tenant.DoesNotExist:
-            raise TenantNotFound("Tenant not found") from None
+            logger.info(
+                "tenant.admin_created actor=%s tenant=%s target_user=%s "
+                "target_email=%s ip=%s",
+                request.user.id,
+                tenant.schema_name,
+                user.id,
+                email,
+                client_ip(request),
+            )
+
+            return Response(
+                {
+                    "id": user.id,
+                    "email": user.email,
+                    "message": f"Admin user created for tenant '{tenant.name}'",
+                },
+                status=status.HTTP_201_CREATED,
+            )
 
     @extend_schema(
         tags=["super-admin"],
@@ -708,10 +686,7 @@ class TenantManagementViewSet(ViewSet):
 
         try:
             with schema_context("public"):
-                # ``public`` is the platform schema, never a manageable
-                # tenant — don't let a known public id reach the nested
-                # actions (e.g. creating a user in the public schema).
-                tenant = Tenant.objects.exclude(schema_name="public").get(id=pk)
+                tenant = _manageable_tenant(pk)
 
             with _tenant_schema_or_409(tenant):
                 user_model = get_user_model()
@@ -796,8 +771,6 @@ class TenantManagementViewSet(ViewSet):
             raise UserEmailExists(
                 f"User with email '{email}' already exists in this tenant"
             ) from exc
-        except Tenant.DoesNotExist:
-            raise TenantNotFound("Tenant not found") from None
 
     @extend_schema(
         tags=["super-admin"],
@@ -844,10 +817,7 @@ class TenantManagementViewSet(ViewSet):
 
         try:
             with schema_context("public"):
-                # ``public`` is the platform schema, never a manageable
-                # tenant — don't let a known public id reach the nested
-                # actions (e.g. creating a user in the public schema).
-                tenant = Tenant.objects.exclude(schema_name="public").get(id=pk)
+                tenant = _manageable_tenant(pk)
 
             # Atomic so the role change + reseller unlink are all-or-nothing
             # (no role/reseller-link desync on a partial failure).
@@ -908,8 +878,6 @@ class TenantManagementViewSet(ViewSet):
                     status=status.HTTP_200_OK,
                 )
 
-        except Tenant.DoesNotExist:
-            raise TenantNotFound("Tenant not found") from None
         except user_model.DoesNotExist:
             raise TenantUserNotFound("User not found in this tenant") from None
 

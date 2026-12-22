@@ -39,6 +39,8 @@ TODAY = datetime.date(2026, 7, 13)
 HISTORICAL_CONFIRMATION = datetime.date(2019, 4, 1)
 EXIT_DATE = datetime.date(2024, 12, 31)
 RETENTION_MONTHS = 24
+# Only a paid share is due for payback when its member leaves.
+PAID_AT = datetime.datetime(2019, 4, 1, 12, 0, tzinfo=datetime.UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -308,7 +310,8 @@ class TestAdmitAndExit:
     ):
         member = _departed_member()
         shares = [
-            CoopShareFactory(member=member, admin_confirmed=False) for _ in range(2)
+            CoopShareFactory(member=member, admin_confirmed=False, paid_at=PAID_AT)
+            for _ in range(2)
         ]
         exit_stamps = (
             member.cancelled_at,
@@ -530,7 +533,7 @@ class TestCoopShareConfirm:
         member = _departed_member(
             admin_confirmed=True, entry_date=datetime.date(2019, 1, 7)
         )
-        share = CoopShareFactory(member=member, admin_confirmed=False)
+        share = CoopShareFactory(member=member, admin_confirmed=False, paid_at=PAID_AT)
 
         with django_capture_on_commit_callbacks(execute=True):
             resp = api_client.post(

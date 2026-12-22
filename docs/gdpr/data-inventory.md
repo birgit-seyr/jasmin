@@ -136,6 +136,7 @@ tables are append-only by design.
 | `ConsentRecord.member` (FK) | Identification | Link the consent to a person | Contract + Legal obligation | Forever | Even after Member anonymisation; the record itself stays as proof |
 | `ConsentRecord.document` (FK) | Audit | Which version of the policy was shown | Legal obligation | Forever | Backs Art. 7(1) "demonstrate consent" |
 | `ConsentRecord.consented_at`, `revoked_at` | Audit | When | Legal obligation | Forever | |
+| `ConsentRecord.revoked_reason` | Communication | The reason a member may type when withdrawing | Consent | Until the member is anonymised | Cleared then; the marker "superseded" of a record a newer consent replaced stays |
 | `ConsentRecord.ip_address`, `user_agent` | Auth / security | Anti-repudiation: prove it was the member, not staff | Legitimate interest | Forever (paired with the consent) | Optional — staff-recorded paper consents have NULL here |
 | `ConsentDocument.body`, `body_sha256` | Audit | The text the member saw | Legal obligation | Forever | Append-only by convention; SHA-256 detects post-hoc edits |
 

@@ -165,6 +165,15 @@ class TestPain008StructureAndCreditor:
         assert iban is not None
         assert iban.text == "DE89370400440532013000"  # conftest fixture
 
+    def test_a_stored_lower_case_creditor_iban_is_exported_upper_case(
+        self, tenant, tenant_settings, billing_profile, subscription, member
+    ):
+        tenant.iban = "de89 3704\t0044 0532 0130 00"
+        root = _export_and_parse(_run_with_one_charge(member, subscription))
+        iban = _find(root, "CstmrDrctDbtInitn", "PmtInf", "CdtrAcct", "Id", "IBAN")
+        assert iban is not None
+        assert iban.text == "DE89370400440532013000"
+
 
 @pytest.mark.django_db
 class TestPain008AmountAndDebtor:

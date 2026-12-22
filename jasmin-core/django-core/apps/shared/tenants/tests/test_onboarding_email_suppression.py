@@ -41,8 +41,13 @@ from core.tenant_db import connection
 
 # Member lifecycle emails and office notices: blocked in onboarding mode.
 BLOCKED_SLUGS = (
+    "accounts.application_received",
     "accounts.application_approved",
     "accounts.application_rejected",
+    "commissioning.subscription_cancelled",
+    "commissioning.coop_shares_confirmed",
+    "commissioning.coop_shares_repaid",
+    "payments.sepa_mandate_confirmed",
     "commissioning.member_cancelled",
     "commissioning.trial_converted",
     "commissioning.waiting_list_offer",

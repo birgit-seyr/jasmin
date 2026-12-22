@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8" /><title>Zahlung erhalten</title></head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1f1f1f; max-width: 560px; margin: 0 auto; padding: 24px;">
+    <h1 style="font-size: 22px; font-weight: 600;">Hallo {{ reseller.name }},</h1>
+    <p>
+      vielen Dank, die Zahlung für die Rechnung <strong>{{ invoice.number }}</strong>
+      über <strong>{{ invoice.total }}</strong> ist bei uns eingegangen.
+    </p>
+    <p style="color: #666; font-size: 12px; margin-top: 32px;">
+      Falls dir etwas unklar ist, melde dich gerne bei uns.
+    </p>
+    <p style="color: #777; font-size: 13px;">— Das Team von {{ tenant_name }}</p>
+  </body>
+</html>

@@ -159,15 +159,23 @@ class TestInvoiceEmailContextTotal:
 
 @pytest.mark.django_db
 class TestInvoiceEmailContextDueDate:
-    def test_in_the_tenants_date_format(self, tenant, monkeypatch, reseller_with_email):
+    def test_the_stored_due_date_in_the_tenants_date_format(
+        self, tenant, monkeypatch, reseller_with_email
+    ):
+        """The stored due date, which the PDF and the reminders state too, not
+        one recomputed from the reseller's terms today."""
         monkeypatch.setattr(connection.tenant, "date_format", "YYYY-MM-DD")
-        issued = datetime.date(2025, 5, 2)
-        invoice = InvoiceResellerFactory(reseller=reseller_with_email, date=issued)
+        reseller_with_email.payment_terms_in_days = 7
+        reseller_with_email.save(update_fields=["payment_terms_in_days"])
+        invoice = InvoiceResellerFactory(
+            reseller=reseller_with_email,
+            date=datetime.date(2025, 5, 2),
+            due_date=datetime.date(2025, 5, 30),
+        )
 
         ctx = InvoiceService._build_invoice_email_context(invoice)
 
-        terms = datetime.timedelta(days=reseller_with_email.get_payment_terms_days())
-        assert ctx["invoice"]["due_date"] == (issued + terms).isoformat()
+        assert ctx["invoice"]["due_date"] == "2025-05-30"
 
     def test_a_cancellation_has_none(self, tenant, reseller_with_email):
         cancelled = InvoiceResellerFactory(

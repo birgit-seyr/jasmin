@@ -15,12 +15,12 @@ from ..errors import CommissioningError, DocumentDateRequired, FinalizedError
 from .base import JasminModel
 from .choices import DayNumberOptions, DocumentType
 from .fields import delivery_week_field, size_vegetable_field, unit_field
+from .managers import FinalizedProtectedQuerySet
 from .mixin import (
     CreatedMixin,
     DateDocumentMixin,
     FinalizableMixin,
     FinalizedProtectedMixin,
-    FinalizedProtectedQuerySet,
     InclusiveDateRange,
     LinePricingMixin,
     NumberedDocumentMixin,

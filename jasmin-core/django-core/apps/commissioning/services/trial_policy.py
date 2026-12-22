@@ -37,12 +37,13 @@ from core.tenant_db import connection
 
 from ..errors import (
     TrialMembersNotAllowed,
+    TrialNotAllowedForShareSize,
     TrialSubscriptionsNotAllowed,
     TrialSubscriptionsOnlyForFullMembers,
 )
 
 if TYPE_CHECKING:
-    from apps.commissioning.models import Member
+    from apps.commissioning.models import Member, ShareTypeVariation
 
 
 def _settings():
@@ -111,3 +112,23 @@ def assert_subscription_creation_allowed(
         and not overlay.allows_trial_subscriptions_for_trial_members
     ):
         raise TrialSubscriptionsOnlyForFullMembers()
+
+
+def assert_share_size_allows_trial(
+    *, is_trial: bool, variation: ShareTypeVariation | str | None
+) -> None:
+    """Raise ``TrialNotAllowedForShareSize`` when a trial subscription names a
+    share size the office has kept out of trials, given as the row or its id.
+    The pages offer only the allowed sizes; this holds the rule for the API
+    and the import."""
+    if not is_trial or variation is None:
+        return
+    if isinstance(variation, str):
+        from ..models import ShareTypeVariation
+
+        found = ShareTypeVariation.objects.filter(pk=variation).first()
+        if found is None:
+            return
+        variation = found
+    if not variation.allowed_for_trial_subscription:
+        raise TrialNotAllowedForShareSize()

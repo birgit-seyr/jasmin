@@ -11,7 +11,7 @@ from typing import Any
 from django.db import DatabaseError
 
 from .bulk_email_job import emit_progress
-from .send_failures import SendFailure, order_send_failure
+from .send_failures import SendFailure, order_send_failure, send_failure
 
 logger = logging.getLogger(__name__)
 
@@ -127,20 +127,8 @@ def _sendable_document(
     )
     if document is None:
         return None, SendFailure.NO_INVOICE
-    if not document.is_finalized:
-        return None, (
-            SendFailure.INVOICE_NOT_FINALIZED
-            if model == "invoice"
-            else SendFailure.DELIVERY_NOTE_NOT_FINALIZED
-        )
-    if not document.file:
-        return None, SendFailure.PDF_MISSING
-    reseller = order.reseller
-    if not reseller.invoice_email:
-        return None, SendFailure.NO_EMAIL_ADDRESS
-    if model == "invoice" and not reseller.invoice_via_email:
-        return None, SendFailure.PAPER_INVOICES_ONLY
-    return document, None
+    failure = send_failure(document, order.reseller)
+    return (None, failure) if failure is not None else (document, None)
 
 
 def _result(order, document, *, already_sent: bool = False) -> dict[str, Any]:

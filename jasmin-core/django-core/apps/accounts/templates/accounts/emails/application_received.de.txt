@@ -2,8 +2,8 @@ Hallo {{ member.first_name }},
 
 wir haben deinen Mitgliedsantrag{% if tenant_name %} für {{ tenant_name }}{% endif %} erhalten.
 
-Unser Team wird deinen Antrag prüfen und sich bei dir melden. In der
-Zwischenzeit kannst du dich mit dem von dir gewählten Passwort einloggen, um
-den Status deines Antrags zu verfolgen.
+Unser Team wird deinen Antrag prüfen und sich bei dir melden. Den Link, mit
+dem du dein Passwort festlegst, bekommst du in einer eigenen E-Mail. Einloggen
+kannst du dich, sobald dein Antrag bestätigt ist.
 
 Vielen Dank für dein Interesse!

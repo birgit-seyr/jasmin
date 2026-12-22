@@ -13,6 +13,7 @@ from apps.shared.host_capabilities import (
     share_demand_is_imported,
     terms_in_effect,
 )
+from apps.shared.iban_validator import normalized_iban
 from apps.shared.image_upload import normalize_uploaded_picture, strict_image_decoding
 from apps.shared.languages import LanguageChoices
 from apps.shared.outbound_hosts import address_origin, resolves_to_internal_address
@@ -242,6 +243,9 @@ class TenantSerializer(
 
     def get_has_hr_system_api_token(self, obj: Tenant) -> bool:
         return bool(obj.hr_system_api_token)
+
+    def validate_iban(self, value):
+        return normalized_iban(value) if value else value
 
     def validate_hr_system_api_token(self, value):
         if value and not _HR_SYSTEM_TOKEN.fullmatch(value):

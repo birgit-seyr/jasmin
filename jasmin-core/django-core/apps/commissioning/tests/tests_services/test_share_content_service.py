@@ -219,7 +219,7 @@ class TestGetShareArticle:
         assert result == article
 
     def test_raises_for_nonexistent(self, tenant):
-        with pytest.raises(JasminError, match="does not exist"):
+        with pytest.raises(JasminError, match="Share article not found"):
             ShareContentService._get_share_article("999999")
 
 

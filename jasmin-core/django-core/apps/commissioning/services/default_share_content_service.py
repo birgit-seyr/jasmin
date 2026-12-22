@@ -38,6 +38,7 @@ from ..utils.dynamic_keys import (
     extract_amounts_from_keys,
     parse_amount_cell,
 )
+from ..utils.lookup import get_or_404
 from .planning_slots import in_share_option, refuse_variations_outside
 from .planning_subscriber_counts import (
     subscriber_counts_by_variation,
@@ -242,13 +243,12 @@ class DefaultShareContentService:
         Raises ``ShareArticleNotFound`` / ``ResellerNotFound`` for unknown FKs
         and ``CommissioningError`` when any requested variation id is missing.
         """
-        try:
-            share_article = ShareArticle.objects.get(id=validated_data["share_article"])
-        except ShareArticle.DoesNotExist as exc:
-            raise ShareArticleNotFound(
-                f"ShareArticle with id {validated_data['share_article']} does not exist",
-                details={"share_article_id": validated_data["share_article"]},
-            ) from exc
+        share_article = get_or_404(
+            ShareArticle,
+            validated_data["share_article"],
+            "Share article",
+            error_cls=ShareArticleNotFound,
+        )
 
         # Bulk-fetch all share type variations
         variation_ids = list(amounts.keys())
@@ -267,13 +267,9 @@ class DefaultShareContentService:
         seller = None
         seller_id = validated_data.get("seller")
         if seller_id:
-            try:
-                seller = Reseller.objects.get(id=seller_id)
-            except Reseller.DoesNotExist as exc:
-                raise ResellerNotFound(
-                    f"Reseller with id {seller_id} does not exist",
-                    details={"seller_id": seller_id},
-                ) from exc
+            seller = get_or_404(
+                Reseller, seller_id, "Seller", error_cls=ResellerNotFound
+            )
 
         return share_article, share_type_variations, seller
 
@@ -736,13 +732,12 @@ class DefaultShareContentService:
     ) -> list[DefaultShareContent]:
         """Update DefaultShareContent: deletes the slot's rows — only
         ``share_option``'s, when given — and creates new from validated_data."""
-        try:
-            share_article = ShareArticle.objects.get(id=share_article_id)
-        except ShareArticle.DoesNotExist as exc:
-            raise ShareArticleNotFound(
-                f"ShareArticle with id {share_article_id} does not exist",
-                details={"share_article_id": share_article_id},
-            ) from exc
+        share_article = get_or_404(
+            ShareArticle,
+            share_article_id,
+            "Share article",
+            error_cls=ShareArticleNotFound,
+        )
 
         unit = validated_data.get("unit")
         size = validated_data.get("size")

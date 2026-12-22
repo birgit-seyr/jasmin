@@ -10,10 +10,10 @@ from django.utils import timezone
 from sepaxml import SepaDD
 from sepaxml.validation import ValidationError as SepaXmlValidationError
 
+from apps.shared.iban_validator import normalized_iban
 from core.tenant_db import connection
 
 from .errors import SepaExportInvalid
-from .serializers import normalized_iban
 
 if TYPE_CHECKING:
     from apps.shared.tenants.models import Tenant
@@ -231,7 +231,7 @@ def _creditor_config(tenant: Tenant) -> dict[str, object]:
     """
     creditor_name = tenant.sepa_creditor_name.strip()
     creditor_id = tenant.sepa_creditor_id.strip()
-    creditor_iban = (tenant.iban or "").replace(" ", "")
+    creditor_iban = normalized_iban(tenant.iban or "")
     # ``sepaxml`` requires BIC in its config even though
     # pain.008.001.02 marks the field as optional in the actual
     # XML. The library validates the config up-front and won't

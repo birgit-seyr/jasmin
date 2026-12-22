@@ -32,7 +32,7 @@ def test_csv_export_sites_route_through_escape_csv_row() -> None:
             offenders.append(rel)
 
     # Non-vacuity guard: if the scan finds nothing (mis-pathed), don't pass
-    # trivially — there are known export sites (shares_viewsets,
+    # trivially — there are known export sites (share_planning_viewsets,
     # documentation_export_service).
     assert files_with_writerow, (
         "No CSV-writing modules found — the scan is mis-pathed "

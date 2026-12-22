@@ -25,6 +25,10 @@ from ..serializers import (
     CoopShareTransferSerializer,
 )
 from ..services import MemberService
+from ..services.coop_share_emails import (
+    send_coop_shares_confirmed_email,
+    send_coop_shares_repaid_email,
+)
 from ..services.onboarding_policy import confirmation_datetime, onboarding_mode_enabled
 from ..utils.query_params import validate_query_params
 
@@ -96,6 +100,13 @@ class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             )
         return super().destroy(request, *args, **kwargs)
 
+    @staticmethod
+    def _emails_further_shares(member: Member, *, onboarding: bool) -> bool:
+        """Whether confirming a share of this member gets an email of its own,
+        asked before the confirm: an applicant gets the admission email and a
+        trial member the conversion email in the same step."""
+        return not onboarding and member.admin_confirmed and not member.is_trial
+
     def perform_create(self, serializer: Any) -> None:
         # Office-created shares are confirmed by definition — the office IS the
         # authority. (Member self-service shares are created via
@@ -117,10 +128,15 @@ class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             # ``Member._generate_member_number``).
             member = serializer.validated_data["member"]
             acquire_advisory_xact_lock(f"coop_share_bounds:{member.pk}")
-            instance = serializer.save()
             # In onboarding mode the office enters shares a member already
-            # holds, so a trial member's conversion sends no welcome email.
-            instance.confirm(self.request.user, notify=not onboarding_mode_enabled())
+            # holds, so neither the shares nor a trial member's conversion
+            # sends an email.
+            onboarding = onboarding_mode_enabled()
+            emails_shares = self._emails_further_shares(member, onboarding=onboarding)
+            instance = serializer.save()
+            instance.confirm(self.request.user, notify=not onboarding)
+            if emails_shares:
+                send_coop_shares_confirmed_email(instance)
 
     def perform_update(self, serializer: Any) -> None:
         from django.db import transaction
@@ -152,7 +168,10 @@ class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
                 current, serializer.validated_data
             )
             serializer.instance = current
-            serializer.save()
+            was_paid_back = current.paid_back_date is not None
+            coop_share = serializer.save()
+            if coop_share.paid_back_date is not None and not was_paid_back:
+                send_coop_shares_repaid_email(coop_share)
 
     @extend_schema(
         description=(
@@ -226,12 +245,20 @@ class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
                 coop_share.admin_confirmed or coop_share.cancelled_at is not None
             ):
                 raise CoopShareNotPending()
+            emails_shares = (
+                not coop_share.admin_confirmed
+                and self._emails_further_shares(
+                    coop_share.member, onboarding=onboarding
+                )
+            )
             coop_share.confirm(
                 request.user,
                 confirmed_at=confirmed_at,
                 notify=not onboarding,
                 allow_cancelled=onboarding,
             )
+            if emails_shares:
+                send_coop_shares_confirmed_email(coop_share)
 
             member = coop_share.member
             member_admitted = member.admin_confirmed

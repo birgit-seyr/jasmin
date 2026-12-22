@@ -19,6 +19,7 @@ from ..errors import (
 )
 from ..models import Crate, CrateOrderContent, Order
 from ..utils.iso_week_utils import week_day_to_date
+from ..utils.lookup import get_or_404
 from ..utils.tax_rate_utils import effective_crate_tax_rate
 from .crate_content_service import CrateContentService
 from .crate_lines import crate_line_rows, parse_crate_line_id
@@ -335,13 +336,7 @@ class CrateOrderContentService:
         order = Order.objects.select_for_update().get(pk=order.pk)
 
         pricing_date = week_day_to_date(year, delivery_week, day_number)
-        try:
-            crate = Crate.objects.get(id=crate_type_id)
-        except Crate.DoesNotExist as exc:
-            raise CrateNotFound(
-                f"Crate {crate_type_id!r} does not exist",
-                details={"id": str(crate_type_id)},
-            ) from exc
+        crate = get_or_404(Crate, crate_type_id, "Crate", error_cls=CrateNotFound)
         pricing = crate.get_pricing_on_date(pricing_date)
         # Distinguish "not provided" (None) from an explicit 0 — a money
         # field must not treat a legitimate zero-deposit crate as unset. Mirrors

@@ -64,7 +64,7 @@ class ShareContentStock:
         return totals
 
     @staticmethod
-    def _total_quantity_for(
+    def total_quantity_for(
         share_content: ShareContent,
         variation_totals_by_week: dict[tuple[int, int], dict],
     ) -> int:
@@ -116,7 +116,7 @@ class ShareContentStock:
             variation_totals_by_week = self.variation_totals_by_week(share_contents)
 
         def build_source(share_content, short_term, long_term):
-            total_quantity = self._total_quantity_for(
+            total_quantity = self.total_quantity_for(
                 share_content, variation_totals_by_week
             )
 
@@ -151,12 +151,6 @@ class ShareContentStock:
                     if share_content.amount
                     else None
                 ),
-                # A linked Forecast must match the content's size (enforced by
-                # ShareContent._validate_forecast_dimensions), so the harvest is
-                # planned on the content's OWN size — the same dimension the
-                # actual-harvest correction lands on, so the actual offsets the
-                # theoretical instead of double-counting on a separate size.
-                harvest_size=share_content.size,
                 comes_from_long_term_storage=from_long_term,
             )
 
@@ -202,7 +196,7 @@ class ShareContentStock:
             if packing_day is None:
                 packing_day = share_content.share.delivery_day.day_number
 
-            total_quantity = self._total_quantity_for(
+            total_quantity = self.total_quantity_for(
                 share_content, variation_totals_by_week
             )
 

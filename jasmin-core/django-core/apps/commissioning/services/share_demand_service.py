@@ -22,7 +22,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import Protocol
 
-from django.db.models import Sum
+from django.db.models import Q, QuerySet, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -42,6 +42,15 @@ from ..models import (
 DemandByVariation = dict[str, int]  # {variation_id: qty}
 DemandByStation = dict[str, int]  # {delivery_station_id: qty}
 DemandByStationDay = dict[str, int]  # {delivery_station_day_id: qty}
+
+# A station day's capacity is taken by the main share types; an additional
+# share rides along in a member's box.
+_OF_MAIN_SHARE_TYPES = Q(
+    share__share_type_variation__share_type__is_additional_share_type=False
+)
+_EXTERNAL_OF_MAIN_SHARE_TYPES = Q(
+    share_type_variation__share_type__is_additional_share_type=False
+)
 
 
 # --- backends ---------------------------------------------------------------
@@ -108,8 +117,8 @@ class SubscriptionDemandBackend:
 
     def quantity_for_share(self, share: Share) -> int:
         return (
-            ShareDelivery.objects.filter(share=share)
-            .filter(ShareDelivery.delivery_counts_q())
+            ShareDelivery.objects.shippable()
+            .filter(share=share)
             .aggregate(n=Sum("subscription__quantity"))
             .get("n")
             or 0
@@ -117,8 +126,8 @@ class SubscriptionDemandBackend:
 
     def quantity_by_station(self, share: Share) -> DemandByStation:
         rows = (
-            ShareDelivery.objects.filter(share=share)
-            .filter(ShareDelivery.delivery_counts_q())
+            ShareDelivery.objects.shippable()
+            .filter(share=share)
             .values("delivery_station_day__delivery_station_id")
             .annotate(n=Sum("subscription__quantity"))
         )
@@ -132,11 +141,8 @@ class SubscriptionDemandBackend:
 
     def variation_totals(self, year: int, delivery_week: int) -> DemandByVariation:
         rows = (
-            ShareDelivery.objects.filter(
-                share__year=year,
-                share__delivery_week=delivery_week,
-            )
-            .filter(ShareDelivery.delivery_counts_q())
+            ShareDelivery.objects.shippable()
+            .filter(share__year=year, share__delivery_week=delivery_week)
             .values("share__share_type_variation_id")
             .annotate(n=Sum("subscription__quantity"))
         )
@@ -151,13 +157,13 @@ class SubscriptionDemandBackend:
         variation_id: str,
     ) -> int:
         return (
-            ShareDelivery.objects.filter(
+            ShareDelivery.objects.shippable()
+            .filter(
                 delivery_station_day_id=station_day_id,
                 share__year=year,
                 share__delivery_week=delivery_week,
                 share__share_type_variation_id=variation_id,
             )
-            .filter(ShareDelivery.delivery_counts_q())
             .aggregate(n=Sum("subscription__quantity"))
             .get("n")
             or 0
@@ -275,10 +281,10 @@ class SubscriptionDemandBackend:
         # station day must still fit.
         deliveries = (
             ShareDelivery.objects.filter(
+                _OF_MAIN_SHARE_TYPES,
                 delivery_station_day_id=delivery_station_day_id,
                 share__year=year,
                 share__delivery_week=delivery_week,
-                share__share_type_variation__share_type__is_additional_share_type=False,
             ).aggregate(n=Sum(Coalesce("subscription__quantity", 1)))["n"]
             or 0
         )
@@ -313,10 +319,10 @@ class SubscriptionDemandBackend:
         weeks = {week for _, week in wanted}
         rows = (
             ShareDelivery.objects.filter(
+                _OF_MAIN_SHARE_TYPES,
                 delivery_station_day_id__in=ids,
                 share__year__in=years,
                 share__delivery_week__in=weeks,
-                share__share_type_variation__share_type__is_additional_share_type=False,
             )
             # Every subscription holds its slot (see ``capacity_count``).
             .values(
@@ -367,10 +373,10 @@ class SubscriptionDemandBackend:
         )
         delivery_rows = (
             ShareDelivery.objects.filter(
+                _OF_MAIN_SHARE_TYPES,
+                future_deliveries,
                 delivery_station_day_id=delivery_station_day_id,
-                share__share_type_variation__share_type__is_additional_share_type=False,
             )
-            .filter(future_deliveries)
             # Every subscription holds its slot (see ``capacity_count``).
             .values("share__year", "share__delivery_week")
             .annotate(count=Sum(Coalesce("subscription__quantity", 1)))
@@ -405,27 +411,22 @@ class SubscriptionDemandBackend:
 class ExternalDemandBackend:
     """Aggregates over ``ExternalShareDemand`` (CSV-imported)."""
 
-    def quantity_for_share(self, share: Share) -> int:
-        return (
-            ExternalShareDemand.objects.filter(
-                year=share.year,
-                delivery_week=share.delivery_week,
-                share_type_variation_id=share.share_type_variation_id,
-                delivery_station_day__delivery_day_id=share.delivery_day_id,
-            )
-            .aggregate(n=Sum("quantity"))
-            .get("n")
-            or 0
+    @staticmethod
+    def _of_share(share: Share) -> QuerySet[ExternalShareDemand]:
+        """The demand rows a share packs for: its week, size and delivery day."""
+        return ExternalShareDemand.objects.filter(
+            year=share.year,
+            delivery_week=share.delivery_week,
+            share_type_variation_id=share.share_type_variation_id,
+            delivery_station_day__delivery_day_id=share.delivery_day_id,
         )
+
+    def quantity_for_share(self, share: Share) -> int:
+        return self._of_share(share).aggregate(n=Sum("quantity")).get("n") or 0
 
     def quantity_by_station(self, share: Share) -> DemandByStation:
         rows = (
-            ExternalShareDemand.objects.filter(
-                year=share.year,
-                delivery_week=share.delivery_week,
-                share_type_variation_id=share.share_type_variation_id,
-                delivery_station_day__delivery_day_id=share.delivery_day_id,
-            )
+            self._of_share(share)
             .values("delivery_station_day__delivery_station_id")
             .annotate(n=Sum("quantity"))
         )
@@ -539,10 +540,10 @@ class ExternalDemandBackend:
         # quantities of the main (non-additional) share types' variations.
         return (
             ExternalShareDemand.objects.filter(
+                _EXTERNAL_OF_MAIN_SHARE_TYPES,
                 delivery_station_day_id=delivery_station_day_id,
                 year=year,
                 delivery_week=delivery_week,
-                share_type_variation__share_type__is_additional_share_type=False,
             )
             .aggregate(n=Sum("quantity"))
             .get("n")
@@ -566,10 +567,10 @@ class ExternalDemandBackend:
         weeks = {week for _, week in wanted}
         rows = (
             ExternalShareDemand.objects.filter(
+                _EXTERNAL_OF_MAIN_SHARE_TYPES,
                 delivery_station_day_id__in=ids,
                 year__in=years,
                 delivery_week__in=weeks,
-                share_type_variation__share_type__is_additional_share_type=False,
             )
             .values("delivery_station_day_id", "year", "delivery_week")
             .annotate(n=Sum("quantity"))
@@ -593,10 +594,10 @@ class ExternalDemandBackend:
         future = iso_week_bound((from_year, from_week), "gte")
         rows = (
             ExternalShareDemand.objects.filter(
+                _EXTERNAL_OF_MAIN_SHARE_TYPES,
+                future,
                 delivery_station_day_id=delivery_station_day_id,
-                share_type_variation__share_type__is_additional_share_type=False,
             )
-            .filter(future)
             .values("year", "delivery_week")
             .annotate(n=Sum("quantity"))
         )

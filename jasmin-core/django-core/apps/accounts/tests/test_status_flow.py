@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 import pytest
 from django.db import IntegrityError, transaction
+from django.test import TestCase
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -241,6 +242,33 @@ class TestSelfRegistration:
         assert member.admin_confirmed is False
         # Signal: linked Member ⇒ member role
         assert Role.MEMBER in user.roles
+
+    @pytest.mark.parametrize(
+        ("honeypot", "acknowledged"), [("", 1), ("https://spam.example", 0)]
+    )
+    def test_the_application_is_acknowledged_by_email(
+        self, tenant, payload, honeypot, acknowledged
+    ):
+        with (
+            patch(
+                "apps.shared.tenants.email_service.EmailService.send_email",
+                return_value=True,
+            ) as send,
+            TestCase.captureOnCommitCallbacks(execute=True),
+        ):
+            register_public_applicant(
+                data={**payload, "website": honeypot}, tenant=tenant
+            )
+
+        emails = [
+            call.kwargs
+            for call in send.call_args_list
+            if call.kwargs["slug"] == "accounts.application_received"
+        ]
+        assert len(emails) == acknowledged
+        for email in emails:
+            assert email["to_emails"] == ["selma@example.com"]
+            assert email["context"]["member"]["first_name"] == "Selma"
 
     def test_draws_on_its_own_budget_not_the_offices(self, tenant, payload):
         """A registration counts against public registration only."""

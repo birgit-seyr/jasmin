@@ -1,7 +1,8 @@
 """SubscriptionViewSet (office abos) — quantity / price bounds, and the
 solidarity-price floor re-checked on PATCH when the variation, start date or
 trial flag changes without re-sending the price, plus the waiting-list offer
-price, which reaches the endpoint outside any serializer.
+price, which reaches the endpoint outside any serializer, and the share sizes a
+trial may take.
 
 The clock is frozen to 2026-07-20 (a Monday) so ``VALID_FROM`` (2026-09-07)
 stays beyond the subscription lead time forever; the floor itself is resolved at
@@ -66,9 +67,9 @@ def _settings(tenant, **flags):
     )
 
 
-def _variation():
+def _variation(**fields):
     return ShareTypeVariationFactory(
-        share_type=ShareTypeFactory(share_option="HARVEST_SHARE")
+        share_type=ShareTypeFactory(share_option="HARVEST_SHARE"), **fields
     )
 
 
@@ -148,7 +149,12 @@ class TestOfficeSubscriptionBounds:
         _settings(tenant, allows_trial_subscriptions=True)
         resp = api_client.post(
             ABOS_URL,
-            _payload(_variation(), dsd, price_per_delivery="0.00", is_trial=True),
+            _payload(
+                _variation(allowed_for_trial_subscription=True),
+                dsd,
+                price_per_delivery="0.00",
+                is_trial=True,
+            ),
             format="json",
         )
         assert resp.status_code == status.HTTP_201_CREATED, resp.data
@@ -247,7 +253,7 @@ class TestSolidarityFloorOnPatch:
         _settings(
             tenant, allows_solidarity_pricing=True, allows_trial_subscriptions=True
         )
-        variation = _variation()
+        variation = _variation(allowed_for_trial_subscription=True)
         _price_window(
             variation,
             price_per_delivery=Decimal("10.00"),
@@ -381,3 +387,55 @@ class TestOfferSpotPriceBounds:
         assert resp.status_code == status.HTTP_200_OK, resp.data
         pending_entry.refresh_from_db()
         assert pending_entry.price_per_delivery == Decimal("10.00")
+
+
+@pytest.mark.django_db
+class TestTrialShareSizes:
+    """A trial takes only the share sizes open to trials."""
+
+    def _closed_size(self):
+        variation = ShareTypeVariationFactory(
+            share_type=ShareTypeFactory(share_option="HARVEST_SHARE"),
+            allowed_for_trial_subscription=False,
+        )
+        _price_window(variation)
+        return variation
+
+    def test_a_new_trial_on_a_closed_size_is_refused(self, api_client, tenant, dsd):
+        resp = api_client.post(
+            ABOS_URL, _payload(self._closed_size(), dsd, is_trial=True), format="json"
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+        assert resp.data["code"] == "trial.share_size_not_allowed"
+
+    def test_turning_a_draft_on_a_closed_size_into_a_trial_is_refused(
+        self, api_client, tenant, dsd
+    ):
+        draft = _draft(self._closed_size(), dsd, price="10.00")
+
+        resp = api_client.patch(_detail_url(draft), {"is_trial": True}, format="json")
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+        assert resp.data["code"] == "trial.share_size_not_allowed"
+        draft.refresh_from_db()
+        assert draft.is_trial is False
+
+    def test_an_unrelated_edit_of_a_trial_on_a_size_closed_since_passes(
+        self, api_client, tenant, dsd
+    ):
+        draft = _draft(self._closed_size(), dsd, price="10.00")
+        Subscription.objects.filter(pk=draft.pk).update(is_trial=True)
+
+        # The grid re-sends the unchanged flag and size with every edit.
+        resp = api_client.patch(
+            _detail_url(draft),
+            {
+                "quantity": 2,
+                "is_trial": True,
+                "share_type_variation": draft.share_type_variation_id,
+            },
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data

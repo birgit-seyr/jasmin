@@ -720,6 +720,18 @@ class SubscriptionSerializer(
             member = Member.objects.filter(pk=member_id).first() if member_id else None
             assert_subscription_creation_allowed(is_trial=True, member=member)
 
+        # Checked only when the flag or the size changes, so an edit of an older
+        # trial, which re-sends the whole row, isn't refused for a size closed
+        # since.
+        stored_variation = getattr(self.instance, "share_type_variation_id", None)
+        variation = attrs.get("share_type_variation") or stored_variation
+        if is_trial != was_trial or variation != stored_variation:
+            from apps.commissioning.services import trial_policy
+
+            trial_policy.assert_share_size_allows_trial(
+                is_trial=is_trial, variation=variation
+            )
+
         # 3. Start-date lead time.
         #
         # ``valid_from`` can't be earlier than ``now +

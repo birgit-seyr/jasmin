@@ -8,7 +8,13 @@ from django.db import models
 
 from apps.shared.host_capabilities import has_email_records
 
-from ..models import Order
+from ..errors import (
+    DocumentNotFinalized,
+    DocumentPdfMissing,
+    ResellerEmailMissing,
+    ResellerInvoiceEmailDisabled,
+)
+from ..models import DeliveryNoteReseller, InvoiceReseller, Order, Reseller
 
 
 class SendFailure(models.TextChoices):
@@ -63,6 +69,61 @@ class SendFailure(models.TextChoices):
     def row_fields(self) -> dict[str, Any]:
         """What the failure adds to its entry's row in the result."""
         return {"error": self.label, "error_code": self.value, "success": False}
+
+
+def file_failure(
+    document: InvoiceReseller | DeliveryNoteReseller,
+) -> SendFailure | None:
+    """Why ``document`` has nothing to attach: an email carries the finalized
+    PDF."""
+    if not document.is_finalized:
+        return (
+            SendFailure.INVOICE_NOT_FINALIZED
+            if isinstance(document, InvoiceReseller)
+            else SendFailure.DELIVERY_NOTE_NOT_FINALIZED
+        )
+    if not document.file:
+        return SendFailure.PDF_MISSING
+    return None
+
+
+def recipient_failure(
+    document: InvoiceReseller | DeliveryNoteReseller, reseller: Reseller
+) -> SendFailure | None:
+    """Why ``reseller`` doesn't get ``document`` by email. Delivery notes go to
+    the invoice address too; "on paper only" is about invoices."""
+    if not reseller.invoice_email:
+        return SendFailure.NO_EMAIL_ADDRESS
+    if isinstance(document, InvoiceReseller) and not reseller.invoice_via_email:
+        return SendFailure.PAPER_INVOICES_ONLY
+    return None
+
+
+def send_failure(
+    document: InvoiceReseller | DeliveryNoteReseller, reseller: Reseller
+) -> SendFailure | None:
+    """Why ``document`` can't be emailed to ``reseller``, or ``None`` when it
+    can."""
+    return file_failure(document) or recipient_failure(document, reseller)
+
+
+def raise_send_failure(failure: SendFailure | None) -> None:
+    """Refuse the send of a single document for ``failure``, if there is one."""
+    match failure:
+        case SendFailure.INVOICE_NOT_FINALIZED:
+            raise DocumentNotFinalized("Invoice must be finalized before sending.")
+        case SendFailure.DELIVERY_NOTE_NOT_FINALIZED:
+            raise DocumentNotFinalized(
+                "Delivery note must be finalized before sending."
+            )
+        case SendFailure.PDF_MISSING:
+            raise DocumentPdfMissing(
+                "PDF not yet uploaded — finalize and upload first."
+            )
+        case SendFailure.NO_EMAIL_ADDRESS:
+            raise ResellerEmailMissing("Reseller has no invoice_email configured.")
+        case SendFailure.PAPER_INVOICES_ONLY:
+            raise ResellerInvoiceEmailDisabled("Reseller takes invoices on paper only.")
 
 
 def order_send_failure(order: Order, failure: SendFailure) -> dict[str, Any]:

@@ -360,6 +360,38 @@ class TestCascadeFinalize:
         terms = invoice.reseller.get_payment_terms_days()
         assert invoice.due_date == invoice.date + datetime.timedelta(days=terms)
 
+    def test_finalizing_dates_the_due_date_from_the_issued_invoice(self, tenant):
+        """A draft whose date or terms changed after it was made is due by the
+        date and terms it is issued with."""
+        _ensure_settings(connection.tenant)
+        order = _make_order_with_content()
+        dn = DeliveryNoteService.create_from_order(order=order)
+        DeliveryNoteService.finalize_delivery_note(dn)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=dn)
+        invoice.date = invoice.date + datetime.timedelta(days=3)
+        invoice.save(update_fields=["date"])
+        invoice.reseller.payment_terms_in_days = 30
+        invoice.reseller.save(update_fields=["payment_terms_in_days"])
+
+        InvoiceService.finalize_invoice(invoice)
+
+        invoice.refresh_from_db()
+        assert invoice.due_date == invoice.date + datetime.timedelta(days=30)
+
+    def test_a_cancellation_has_no_due_date(self, tenant):
+        _ensure_settings(connection.tenant)
+        order = _make_order_with_content()
+        dn = DeliveryNoteService.create_from_order(order=order)
+        DeliveryNoteService.finalize_delivery_note(dn)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=dn)
+        InvoiceService.finalize_invoice(invoice)
+
+        storno = InvoiceService.create_storno(invoice, reason="wrong amount")
+
+        storno.refresh_from_db()
+        assert storno.is_finalized is True
+        assert storno.due_date is None
+
 
 # ===================================================================
 # Cascade delete + unfinalize

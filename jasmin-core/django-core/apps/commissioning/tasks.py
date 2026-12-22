@@ -364,6 +364,19 @@ def run_bulk_document_send(
             )
 
 
+@db_task(retries=0)
+def run_payment_receipt_send(*, schema_name: str, invoice_ids: list[str]) -> None:
+    """Email the receipts of invoices just marked as paid. Under the real
+    tenant, whose name and settings each email reads."""
+    from django_tenants.utils import get_tenant_model, tenant_context
+
+    from apps.commissioning.services.payment_receipts import send_payment_receipts
+
+    tenant = get_tenant_model().objects.get(schema_name=schema_name)
+    with tenant_context(tenant):
+        send_payment_receipts(invoice_ids)
+
+
 @db_periodic_task(crontab(minute="*/30"), retries=1, retry_delay=120)
 def expire_stale_waiting_list_offers() -> None:
     """Expire spot-available waiting-list offers whose response window lapsed,

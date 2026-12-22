@@ -10,6 +10,7 @@ other is untouched.
 
 from __future__ import annotations
 
+import datetime
 import re
 from decimal import Decimal
 from types import SimpleNamespace
@@ -31,6 +32,7 @@ from apps.commissioning.services.invoice_service import InvoiceService
 from apps.commissioning.services.order_service import OrderService
 from apps.commissioning.tests.factories import (
     CrateFactory,
+    CrateNetPriceFactory,
     DeliveryNoteResellerFactory,
     InvoiceResellerFactory,
     OrderContentFactory,
@@ -260,6 +262,21 @@ class TestDocumentCrateLineIds:
         assert resp.data["amount"] == 0
         assert not document.model.objects.filter(pk=row.pk).exists()
         assert not type(document.parent).objects.filter(pk=document.parent.pk).exists()
+
+    def test_an_emptied_line_shows_the_crates_own_tax_rate(self, api_client, document):
+        """The rate the line takes on its next save, not the tenant's default."""
+        CrateNetPriceFactory(
+            crate=document.crate,
+            valid_from=datetime.date(2000, 1, 3),
+            tax_rate=Decimal("7.00"),
+        )
+        row = _row(document, 3, "2.50")
+
+        resp = _patch(api_client, document, _line_id(document.crate, row), amount=0)
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data["amount"] == 0
+        assert Decimal(str(resp.data["tax_rate"])) == Decimal("7.00")
 
     def test_setting_a_line_to_another_lines_price_merges_them(
         self, api_client, document

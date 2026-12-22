@@ -148,7 +148,9 @@ class TestReusedSharesHeal:
     ``Share.get_or_create_for_delivery`` does."""
 
     def test_a_delivery_moved_to_another_weekday_heals_that_days_share(self, tenant):
-        from apps.commissioning.viewsets.shares_viewsets import ShareDeliveryViewSet
+        from apps.commissioning.viewsets.share_delivery_viewsets import (
+            ShareDeliveryViewSet,
+        )
 
         variation = ShareTypeVariationFactory()
         wednesday = SharesDeliveryDayFactory(day_number=2)

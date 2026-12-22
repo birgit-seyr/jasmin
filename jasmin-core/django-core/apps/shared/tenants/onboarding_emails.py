@@ -67,6 +67,7 @@ RESELLER_AND_CUSTOMER_SLUGS = frozenset(
         "commissioning.invoice",
         "commissioning.delivery_note",
         "commissioning.invoice_reminder",
+        "commissioning.invoice_paid",
     }
 )
 

@@ -61,7 +61,7 @@ class ShareContent(CreatedMixin, FinalizableMixin, ArchivableMixin, JasminModel)
     packing_station_backup = models.PositiveSmallIntegerField(default=1)
 
     # Every content row is scoped to one station: demand is keyed by
-    # (day, variation, station) — see ShareContentService._total_quantity_for.
+    # (day, variation, station) — see ShareContentService.total_quantity_for.
     delivery_station = models.ForeignKey(
         "DeliveryStation",
         on_delete=models.PROTECT,

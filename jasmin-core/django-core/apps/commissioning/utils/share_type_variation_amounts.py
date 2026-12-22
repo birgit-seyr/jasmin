@@ -28,9 +28,9 @@ def _aggregated_rows(
     *,
     year: int | None,
     delivery_week: int | None,
-    delivery_day: SharesDeliveryDay | None,
+    delivery_day: SharesDeliveryDay | str | None,
     tour: int | None,
-    delivery_station: DeliveryStation | None,
+    delivery_station: DeliveryStation | str | None,
     variation_ids: Iterable[str] | None = None,
 ) -> list[dict]:
     """Thin wrapper around :meth:`ShareDemandService.aggregated_rows`.
@@ -61,6 +61,14 @@ def _to_id(obj: Any) -> str | None:
 
 _Part = tuple[ShareTypeVariation, Decimal]
 _Term = tuple[datetime.date, datetime.date | None]
+
+
+def fold_count(total: Decimal) -> int:
+    """A physical size's share count once its virtual sizes are folded in:
+    the fractions summed over the whole group, then rounded half up, so every
+    total, list and grid counts the same boxes. Built-in ``round()`` would
+    round a half to even (2.5 → 2)."""
+    return int(total.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def succession_chains(variation_ids: set[str]) -> dict[str, list[ShareTypeVariation]]:
@@ -252,12 +260,12 @@ def fold_virtual_ids_to_physical(
 
 def get_total_quantity_of_share_type_variations(
     share_option: str | None = None,
-    share_type: ShareType | None = None,
+    share_type: ShareType | str | None = None,
     year: int | None = None,
     delivery_week: int | None = None,
-    delivery_day: SharesDeliveryDay | None = None,
+    delivery_day: SharesDeliveryDay | str | None = None,
     tour: int | None = None,
-    delivery_station: DeliveryStation | None = None,
+    delivery_station: DeliveryStation | str | None = None,
 ) -> list[dict[str, Any]]:
     """Get total quantities grouped by share type variation (S, M, L, ...).
 
@@ -307,13 +315,13 @@ def get_total_quantity_of_share_type_variations(
 
 
 def get_physical_share_type_variation_totals(
-    share_type: ShareType | None = None,
+    share_type: ShareType | str | None = None,
     share_option: str | None = None,
     year: int | None = None,
     delivery_week: int | None = None,
-    delivery_day: SharesDeliveryDay | None = None,
+    delivery_day: SharesDeliveryDay | str | None = None,
     tour: int | None = None,
-    delivery_station: DeliveryStation | None = None,
+    delivery_station: DeliveryStation | str | None = None,
 ) -> list[dict[str, Any]]:
     """
     Get total physical share_type_variations to pack, resolving virtual
@@ -375,7 +383,7 @@ def get_physical_share_type_variation_totals(
             "share__share_type_variation__size_name": physical_variation.size_name,
             # Carries the size code; the row's display name is ``__size_name``.
             "share__share_type_variation__name": physical_variation.size,
-            "total_quantity": round(totals.get(physical_variation.id, Decimal(0))),
+            "total_quantity": fold_count(totals.get(physical_variation.id, Decimal(0))),
         }
         for physical_variation in physical_variations
     ]
@@ -448,16 +456,16 @@ def get_variation_quantities_by_station_day(
         joker=False,
         donation_joker=False,
     )
-    grid: dict[tuple[str, str], int] = defaultdict(int)
+    grid: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
     for row in rows:
         station_day_id = row["station_day_id"]
         variation_id = row["variation_id"]
-        count = row["count"]
+        count = Decimal(row["count"])
         if variation_id in physical_ids:
             grid[(station_day_id, variation_id)] += count
         for physical, quantity in parts_by_virtual.get(variation_id, ()):
-            grid[(station_day_id, physical.id)] += int(count * quantity)
-    return dict(grid)
+            grid[(station_day_id, physical.id)] += count * quantity
+    return {key: fold_count(total) for key, total in grid.items()}
 
 
 def batch_get_physical_variation_totals_for_weeks(
@@ -539,17 +547,11 @@ def batch_get_physical_variation_totals_for_weeks(
                     weighted
                 )
 
-    # ROUND_HALF_UP (deterministic) rather than builtin round()'s banker's
-    # rounding, so a .5 aggregate always rounds up — matches the platform's
-    # rounding convention and keeps demand totals reproducible.
-    def _round_demand(value: Decimal) -> int:
-        return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-
     return {
         week: {
-            "basic": {k: _round_demand(v) for k, v in per_week_basic[week].items()},
-            "tour": {k: _round_demand(v) for k, v in per_week_tour[week].items()},
-            "station": {k: _round_demand(v) for k, v in per_week_station[week].items()},
+            "basic": {k: fold_count(v) for k, v in per_week_basic[week].items()},
+            "tour": {k: fold_count(v) for k, v in per_week_tour[week].items()},
+            "station": {k: fold_count(v) for k, v in per_week_station[week].items()},
         }
         for week in weeks
     }

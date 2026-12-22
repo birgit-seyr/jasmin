@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8" /><title>Dein SEPA-Lastschriftmandat</title></head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1f1f1f; max-width: 560px; margin: 0 auto; padding: 24px;">
+    <h1 style="font-size: 22px; font-weight: 600;">Hallo {{ member.first_name }},</h1>
+    <p>
+      für deine Zahlungen an {{ tenant_name }} ist ein SEPA-Lastschriftmandat hinterlegt.
+    </p>
+    <p>
+      Mandatsreferenz: <strong>{{ mandate_reference }}</strong>
+    </p>
+    {% if creditor_id %}<p>Gläubiger-Identifikationsnummer: <strong>{{ creditor_id }}</strong></p>{% endif %}
+    <p>
+      Konto: <strong>{{ iban_masked }}</strong>
+    </p>
+    <p>
+      Unterschrieben am: <strong>{{ signed_at }}</strong>
+    </p>
+    <p>
+      Stimmt etwas davon nicht oder kennst du das Mandat nicht, melde dich bitte gleich bei uns.
+    </p>
+    <p style="color: #666; font-size: 12px; margin-top: 32px;">
+      Falls dir etwas unklar ist, melde dich gerne bei uns.
+    </p>
+    <p style="color: #777; font-size: 13px;">— Das Team von {{ tenant_name }}</p>
+  </body>
+</html>

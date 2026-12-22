@@ -23,7 +23,7 @@ from collections import defaultdict
 from django.core.management.base import BaseCommand
 from django_tenants.utils import schema_context
 
-from apps.shared.tenants.models import Tenant
+from apps.shared.tenants.sweep import command_tenants
 
 
 class Command(BaseCommand):
@@ -41,15 +41,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        tenant_slug = options.get("tenant")
-        if tenant_slug:
-            tenants = Tenant.objects.filter(schema_name=tenant_slug)
-        else:
-            tenants = Tenant.objects.filter(is_active=True).exclude(
-                schema_name="public"
-            )
-
-        for tenant in tenants:
+        for tenant in command_tenants(options.get("tenant")):
             with schema_context(tenant.schema_name):
                 self._recompute_tenant(tenant.schema_name)
 

@@ -14,6 +14,7 @@ subscription fits both capacity gates; only the offer email is stubbed.
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 from unittest import mock
 
 import pytest
@@ -108,6 +109,7 @@ def _entry(variation, station_day, *, member=None) -> Subscription:
         default_delivery_station_day=station_day,
         valid_from=VALID_FROM,
         valid_until=VALID_UNTIL,
+        price_per_delivery=Decimal("10.00"),
         admin_confirmed=False,
         on_waiting_list=True,
         waiting_list_status=Subscription.WaitingListStatus.PENDING,

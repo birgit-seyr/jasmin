@@ -8,9 +8,15 @@ from unittest import mock
 import pytest
 from django.utils import timezone
 
-from apps.commissioning.models import ForecastOfferGroup, Offer, ShareArticle
+from apps.commissioning.models import (
+    ForecastOfferGroup,
+    Offer,
+    ShareArticle,
+    VirtualVariationComponent,
+)
 from apps.commissioning.services.offer_service import OfferService, offer_period
 from apps.commissioning.tests.factories import (
+    DeliveryStationDayFactory,
     ForecastFactory,
     JasminUserFactory,
     OfferFactory,
@@ -21,6 +27,13 @@ from apps.commissioning.tests.factories import (
     ResellerFactory,
     ShareArticleFactory,
     ShareArticleNetPriceFactory,
+    ShareContentFactory,
+    ShareDeliveryFactory,
+    ShareFactory,
+    SharesDeliveryDayFactory,
+    ShareTypeFactory,
+    ShareTypeVariationFactory,
+    SubscriptionFactory,
 )
 
 
@@ -437,6 +450,66 @@ class TestCreateOffers:
         }
         defaults.update(kwargs)
         return ShareArticleNetPriceFactory(**defaults)
+
+    @mock.patch(
+        "apps.commissioning.services.stock_service.StockService.get_theoretical_current_stock",
+        side_effect=_mock_stock_empty,
+    )
+    def test_a_composed_size_needs_what_its_boxes_hold(
+        self, _mock, tenant, clock_in_factory_week
+    ):
+        """10 small and 20 large shares, a large one packed as two small boxes:
+        50 boxes of 1 kg leave 10 of the 60 kg for the resellers."""
+        article = self._make_article()
+        self._make_pricing(article)
+        OfferGroupFactory()
+        day = SharesDeliveryDayFactory(day_number=2, default_packing_day=2)
+        station_day = DeliveryStationDayFactory(delivery_day=day)
+        share_type = ShareTypeFactory(share_option="HARVEST_SHARE")
+        small = ShareTypeVariationFactory(share_type=share_type, size="S")
+        large = ShareTypeVariationFactory(
+            share_type=share_type, size="L", variation_type="virtual"
+        )
+        VirtualVariationComponent.objects.create(
+            virtual_variation=large, physical_variation=small, quantity=2
+        )
+        for variation, quantity in ((small, 10), (large, 20)):
+            share = ShareFactory(
+                year=2026,
+                delivery_week=15,
+                delivery_day=day,
+                share_type_variation=variation,
+            )
+            ShareDeliveryFactory(
+                share=share,
+                delivery_station_day=station_day,
+                subscription=SubscriptionFactory(
+                    share_type_variation=variation,
+                    quantity=quantity,
+                    default_delivery_station_day=station_day,
+                ),
+            )
+            if variation == small:
+                ShareContentFactory(
+                    share=share,
+                    share_article=article,
+                    delivery_station=station_day.delivery_station,
+                    amount=Decimal("1"),
+                    unit="KG",
+                    size="M",
+                )
+        ForecastFactory(
+            share_article=article,
+            for_all_resellers=True,
+            amount=60,
+            unit="KG",
+            size="M",
+        )
+
+        OfferService.create_offers(2026, 15)
+
+        # 10 kg in packaging units of 5 kg.
+        assert Offer.objects.get().amount == Decimal("2")
 
     # --- basic happy path ---
 

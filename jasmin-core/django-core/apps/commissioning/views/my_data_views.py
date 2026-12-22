@@ -358,17 +358,8 @@ class MyCoopShareSubscribeView(APIView):
                 continue
         if contract_doc is None:
             # Published only under some other locale — still binding.
-            from django.db.models import Q
-            from django.utils import timezone as _timezone
-
-            from ..models import ConsentDocument
-
-            _today = _timezone.localdate()
             contract_doc = (
-                ConsentDocument.objects.filter(
-                    kind=ConsentKind.COOP_CONTRACT, valid_from__lte=_today
-                )
-                .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=_today))
+                ConsentService.documents_in_force(ConsentKind.COOP_CONTRACT)
                 .order_by("-valid_from")
                 .first()
             )

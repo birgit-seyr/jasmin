@@ -39,7 +39,7 @@ from apps.commissioning.tests.factories import (
     ShareTypeVariationFactory,
     SubscriptionFactory,
 )
-from apps.commissioning.viewsets.shares_viewsets import ShareDeliveryViewSet
+from apps.commissioning.viewsets.share_delivery_viewsets import ShareDeliveryViewSet
 
 STATION_DAYS = reverse("delivery_station_day-list")
 

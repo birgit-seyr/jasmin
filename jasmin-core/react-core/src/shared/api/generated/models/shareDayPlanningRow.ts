@@ -9,7 +9,7 @@
 /**
  * Response row of ``ShareViewSet.get_days`` / ``bulk_update``.
  *
- * Mirrors ``_build_day_data`` in ``viewsets/shares_viewsets.py``: one row
+ * Mirrors ``_build_day_data`` in ``viewsets/share_planning_viewsets.py``: one row
  * per delivery day carrying the week's day-level overrides plus a
  * ``*_changed`` flag per field marking deviation from the delivery
  * day's defaults.

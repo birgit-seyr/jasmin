@@ -92,6 +92,17 @@ class TestTenantCreditorStepUp:
         assert resp.status_code == 200, resp.content
         assert _stored(tenant, "iban") == CHANGED_CREDITOR["iban"]
 
+    def test_the_iban_is_stored_without_spaces_in_upper_case(
+        self, admin_step_up_client, tenant
+    ):
+        resp = admin_step_up_client.patch(
+            _detail_url(tenant),
+            {"iban": "de89 3704 0044 0532 0130 00"},
+            format="json",
+        )
+        assert resp.status_code == 200, resp.content
+        assert _stored(tenant, "iban") == CHANGED_CREDITOR["iban"]
+
     def test_non_bank_change_skips_step_up(self, admin_client, tenant):
         resp = admin_client.patch(
             _detail_url(tenant), {"phone_number": "+41 44 000 00 00"}, format="json"

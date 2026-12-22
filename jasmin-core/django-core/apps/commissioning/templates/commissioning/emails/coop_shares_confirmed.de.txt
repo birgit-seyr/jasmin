@@ -1,0 +1,11 @@
+Hallo {{ member.first_name }},
+
+wir haben deine Zeichnung weiterer Geschäftsanteile bei {{ tenant_name }} bestätigt.
+
+Anzahl: {{ amount_of_coop_shares }}
+
+Wert: {{ total_value }}
+
+Falls dir etwas unklar ist, melde dich gerne bei uns.
+
+— Das Team von {{ tenant_name }}

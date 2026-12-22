@@ -1,0 +1,12 @@
+Hi {{ member.first_name }},
+
+Your subscription {{ share_type_name }} at {{ tenant_name }} is canceled.
+Its last day is {{ cancelled_effective_at }}.
+
+{% if ended_with_it %}These end with it: {{ ended_with_it }}.{% endif %}
+
+Until then you get your deliveries as usual.
+
+If anything is unclear, feel free to get in touch with us.
+
+— The {{ tenant_name }} team

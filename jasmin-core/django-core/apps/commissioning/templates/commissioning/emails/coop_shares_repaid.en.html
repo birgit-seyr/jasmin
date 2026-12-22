@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8" /><title>Your cooperative shares are repaid</title></head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1f1f1f; max-width: 560px; margin: 0 auto; padding: 24px;">
+    <h1 style="font-size: 22px; font-weight: 600;">Hi {{ member.first_name }},</h1>
+    <p>
+      We've repaid cooperative shares you held at {{ tenant_name }}.
+    </p>
+    <p>
+      Number: <strong>{{ amount_of_coop_shares }}</strong>
+    </p>
+    <p>
+      Date of the repayment: <strong>{{ paid_back_date }}</strong>
+    </p>
+    <p style="color: #666; font-size: 12px; margin-top: 32px;">
+      If anything is unclear, feel free to get in touch with us.
+    </p>
+    <p style="color: #777; font-size: 13px;">— The {{ tenant_name }} team</p>
+  </body>
+</html>

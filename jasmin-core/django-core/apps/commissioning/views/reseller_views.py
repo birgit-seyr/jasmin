@@ -69,6 +69,7 @@ from ..services.finalization_quota import (
     FinalizationReservation,
     reserve_finalizations,
 )
+from ..services.payment_receipts import queue_payment_receipts
 from ..utils.lookup import get_or_404
 from ..utils.query_params import validate_query_params
 from ..utils.validation_utils import (
@@ -700,6 +701,10 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                 )
                 return
 
+            # Locked and read again: of two requests at once, only the first
+            # marks it paid and sends the receipt.
+            invoice = InvoiceReseller.objects.select_for_update().get(pk=invoice.pk)
+
             # A cancelled (storno'd) invoice is no longer a live payable —
             # refuse to mark it paid. (Undoing an earlier payment is still
             # allowed so a mistaken paid-flag can be cleared.)
@@ -773,6 +778,13 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
 
         results, errors = _run_per_order_bulk(orders, handler)
         _append_missing_order_errors(order_ids, orders, errors)
+        queue_payment_receipts(
+            [
+                invoice_id
+                for invoice_id, outcome in processed_invoices.items()
+                if outcome == "paid"
+            ]
+        )
 
         response_data = {
             "model": model,

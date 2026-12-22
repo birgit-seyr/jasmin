@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from decimal import Decimal
+from typing import TypedDict
 
 from django.db.models import QuerySet
 from drf_spectacular.utils import (
@@ -28,6 +29,24 @@ from ..utils import (
 )
 from ..utils.iso_week_utils import saturday_of_iso_week
 from ..utils.query_params import validate_query_params
+
+
+class _TotalsParams(TypedDict):
+    """The share-size totals' query: ids are the request's strings."""
+
+    share_option: str | None
+    share_type: str | None
+    year: int
+    delivery_week: int
+    delivery_day: str
+    tour: int | None
+    delivery_station: str | None
+
+
+class _PlanningParams(TypedDict):
+    year: int
+    delivery_week: int
+    share_option: str
 
 
 def _amounts(rows: list[dict], stations: set[str]) -> set[Decimal]:
@@ -305,7 +324,7 @@ class ShareTypeVariationsTotalsView(APIViewRolePermissionsMixin, APIView):
         return Response({"variations": variations_data})
 
     @staticmethod
-    def _extract_and_validate_params(request: Request) -> dict[str, object]:
+    def _extract_and_validate_params(request: Request) -> _TotalsParams:
         params = validate_query_params(
             request,
             required=["year", "delivery_week", "delivery_day"],
@@ -395,7 +414,7 @@ class ShareTypeVariationAmountsForPlanningView(APIViewRolePermissionsMixin, APIV
         return Response(result)
 
     @staticmethod
-    def _extract_and_validate_params(request: Request) -> dict[str, object]:
+    def _extract_and_validate_params(request: Request) -> _PlanningParams:
         params = validate_query_params(
             request,
             required=["year", "delivery_week", "share_option"],

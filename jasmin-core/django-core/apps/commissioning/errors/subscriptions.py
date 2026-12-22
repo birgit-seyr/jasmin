@@ -62,6 +62,19 @@ class TrialSubscriptionsOnlyForFullMembers(BadRequestError):
     code = "trial.subscriptions_only_for_full_members"
 
 
+class TrialNotAllowedForShareSize(BadRequestError):
+    """A trial subscription names a share size whose
+    ``allowed_for_trial_subscription`` is off."""
+
+    code = "trial.share_size_not_allowed"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This share size can't be taken for a trial subscription.",
+            field="share_type_variation",
+        )
+
+
 class SubscriptionAlreadyConfirmed(ConflictError):
     """Confirm called on an already-confirmed subscription. Mirrors
     ``MemberAlreadyConfirmed``."""
@@ -389,6 +402,20 @@ class SubscriptionPriceInvalid(BadRequestError):
             f"Invalid price_per_delivery ({value}); it must be a number of at least 0.",
             field="price_per_delivery",
             details={"value": str(value)},
+        )
+
+
+class SubscriptionPriceMissing(BadRequestError):
+    """A subscription without a ``price_per_delivery`` can't be confirmed or
+    offered a spot: its charges would come to nothing. An imported row may
+    leave the price out; the office sets it first."""
+
+    code = "subscription.price_missing"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The subscription has no price per delivery.",
+            field="price_per_delivery",
         )
 
 

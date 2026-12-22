@@ -42,7 +42,7 @@ from apps.commissioning.tests.factories import (
     ShareTypeVariationGrossPriceFactory,
     SubscriptionFactory,
 )
-from apps.commissioning.viewsets.shares_viewsets import (
+from apps.commissioning.viewsets.share_delivery_viewsets import (
     ShareDeliveryOverviewViewSet,
     ShareDeliveryViewSet,
 )
@@ -2680,6 +2680,113 @@ class TestShareDeliveryApplyToFuture:
         assert resp.status_code == status.HTTP_200_OK, resp.data
         later.refresh_from_db()
         assert later.delivery_station_day_id == station_day_to.id
+
+    @pytest.mark.parametrize("apply_to_future", [True, False])
+    def test_only_a_move_of_all_following_weeks_changes_the_default_station(
+        self, api_client, tenant, apply_to_future
+    ):
+        edited, _later, station_day_from, station_day_to = (
+            self._subscription_with_two_deliveries()
+        )
+        resp = api_client.patch(
+            reverse("share_delivery-detail", args=[edited.pk]),
+            {
+                "delivery_station_day": station_day_to.id,
+                "apply_to_future": apply_to_future,
+            },
+            format="json",
+        )
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        edited.subscription.refresh_from_db()
+        expected = station_day_to if apply_to_future else station_day_from
+        assert edited.subscription.default_delivery_station_day_id == expected.id
+
+    def test_a_station_opened_during_the_term_becomes_the_default(
+        self, api_client, tenant
+    ):
+        edited, _later, station_day_from, _to = self._subscription_with_two_deliveries()
+        opened_later = DeliveryStationDayFactory(
+            delivery_day=station_day_from.delivery_day,
+            valid_from=datetime.date(2026, 4, 6),
+        )
+        resp = api_client.patch(
+            reverse("share_delivery-detail", args=[edited.pk]),
+            {"delivery_station_day": opened_later.id, "apply_to_future": True},
+            format="json",
+        )
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        subscription = edited.subscription
+        subscription.refresh_from_db()
+        assert subscription.default_delivery_station_day_id == opened_later.id
+        # A later save of the subscription still goes through.
+        subscription.quantity = 2
+        subscription.save()
+
+    @pytest.mark.parametrize("target_weekday", [4, 1])
+    def test_a_move_reaches_the_weeks_after_a_delivery_day_succession(
+        self, api_client, tenant, target_weekday
+    ):
+        """Friday, and the weekday moved to, each run under one delivery day
+        through week 16 and under its successor from week 17 on."""
+
+        def succession(day_number):
+            return [
+                SharesDeliveryDayFactory(
+                    day_number=day_number, valid_until=datetime.date(2026, 4, 19)
+                ),
+                SharesDeliveryDayFactory(
+                    day_number=day_number, valid_from=datetime.date(2026, 4, 20)
+                ),
+            ]
+
+        def station_days(days, station):
+            return [
+                DeliveryStationDayFactory(
+                    delivery_station=station,
+                    delivery_day=day,
+                    valid_from=day.valid_from,
+                    valid_until=day.valid_until,
+                )
+                for day in days
+            ]
+
+        fridays = succession(4)
+        targets = fridays if target_weekday == 4 else succession(target_weekday)
+        from_days = station_days(fridays, DeliveryStationFactory())
+        to_days = station_days(targets, DeliveryStationFactory())
+        variation = ShareTypeVariationFactory()
+        subscription = SubscriptionFactory(
+            share_type_variation=variation, default_delivery_station_day=from_days[0]
+        )
+        # Which half of each succession a week falls into.
+        half_of_week = {15: 0, 16: 0, 17: 1, 18: 1}
+        deliveries = {
+            week: ShareDeliveryFactory(
+                share=ShareFactory(
+                    year=2026,
+                    delivery_week=week,
+                    delivery_day=fridays[half],
+                    share_type_variation=variation,
+                ),
+                delivery_station_day=from_days[half],
+                subscription=subscription,
+            )
+            for week, half in half_of_week.items()
+        }
+
+        resp = api_client.patch(
+            reverse("share_delivery-detail", args=[deliveries[15].pk]),
+            {"delivery_station_day": to_days[0].id, "apply_to_future": True},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        for week, half in half_of_week.items():
+            delivery = deliveries[week]
+            delivery.refresh_from_db()
+            assert delivery.delivery_station_day_id == to_days[half].id
+            assert delivery.share.delivery_day_id == targets[half].id
+            assert delivery.share.delivery_week == week
 
 
 @pytest.mark.django_db

@@ -38,6 +38,7 @@ from core.pagination import OptionalLimitOffsetPagination
 from core.serializers import ErrorResponseSerializer
 
 from .constants import OPEN_CHARGE_STATUSES, ChargeStatus, PaymentMethodOptions
+from .emails import send_sepa_mandate_email, usable_mandate
 from .models import BillingProfile, BillingRun, ChargeSchedule
 from .serializers import (
     BillingProfileMemberSerializer,
@@ -272,6 +273,16 @@ class BillingProfileViewSet(
         # self-service. ``partial_update`` comes through here too.
         with transaction.atomic():
             return super().update(request, *args, **kwargs)
+
+    def perform_create(self, serializer):
+        send_sepa_mandate_email(serializer.save())
+
+    def perform_update(self, serializer):
+        # Read before the save, which writes into the same instance.
+        mandate_before = usable_mandate(serializer.instance)
+        profile = serializer.save()
+        if usable_mandate(profile) != mandate_before:
+            send_sepa_mandate_email(profile)
 
     @extend_schema(
         summary="Per-member SEPA mandate status (no bank identifiers)",

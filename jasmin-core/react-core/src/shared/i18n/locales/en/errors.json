@@ -57,6 +57,7 @@
     "no_active_price": "This size has no valid price for the chosen start date. Please pick a different start date or size.",
     "solidarity_price_below_minimum": "The chosen price ({{chosen}}) is below the minimum price ({{minimum}}) for this size. Please choose a price of at least {{minimum}}.",
     "invalid_price": "The price per delivery must be a number of at least 0.",
+    "price_missing": "The subscription has no price per delivery. Please enter the price first.",
     "delivery_station_day_out_of_range": "The selected delivery-station day doesn't cover the whole subscription term — it starts after the subscription begins or ends (with no successor day) before the subscription ends. Please choose a delivery-station day that covers the term.",
     "outside_share_type_variation": "The subscription's term must lie within its size's validity: it can't start before the size or end after the size ends.",
     "bulk_renew": {
@@ -591,7 +592,8 @@
   "trial": {
     "members_not_allowed": "Trial members are not allowed for this tenant.",
     "subscriptions_not_allowed": "Trial subscriptions are not allowed for this tenant.",
-    "subscriptions_only_for_full_members": "Trial subscriptions are only allowed for full members for this tenant."
+    "subscriptions_only_for_full_members": "Trial subscriptions are only allowed for full members for this tenant.",
+    "share_size_not_allowed": "This share size isn't open to trial subscriptions."
   },
   "uploaded_document": {
     "invalid": "The uploaded document is invalid — please check the file type and content."

@@ -79,15 +79,19 @@ from .share_content_viewsets import (
     PackingListBulkViewSet,
     PackingListViewSet,
 )
-from .shares_viewsets import (
-    DefaultShareContentViewSet,
-    ShareContentViewSet,
-    ShareDeliveryDetailsViewSet,
+from .share_delivery_details_viewsets import ShareDeliveryDetailsViewSet
+from .share_delivery_viewsets import (
     ShareDeliveryOverviewViewSet,
     ShareDeliveryViewSet,
+)
+from .share_planning_viewsets import (
+    DefaultShareContentViewSet,
+    ShareContentViewSet,
+    ShareViewSet,
+)
+from .shares_viewsets import (
     ShareTypeVariationViewSet,
     ShareTypeViewSet,
-    ShareViewSet,
     VirtualComponentsViewSet,
 )
 from .variation_prices_and_weights_viewsets import (

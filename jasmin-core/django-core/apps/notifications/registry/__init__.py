@@ -32,11 +32,13 @@ from apps.notifications.template_spec import CATEGORY_ORDER, EmailTemplateSpec
 from .accounts import ACCOUNTS_SPECS
 from .commissioning import COMMISSIONING_SPECS
 from .gdpr import GDPR_SPECS
+from .payments import PAYMENTS_SPECS
 from .tenants import TENANTS_SPECS
 
 REGISTRY: dict[str, EmailTemplateSpec] = {
     **ACCOUNTS_SPECS,
     **COMMISSIONING_SPECS,
+    **PAYMENTS_SPECS,
     **GDPR_SPECS,
     **TENANTS_SPECS,
 }

@@ -1,14 +1,11 @@
 from __future__ import annotations
 
-import datetime as _dt
 import logging
 from decimal import Decimal
 from typing import Any, TypeVar
 
 from django.db import models, transaction
 from django.db.models import Q, Sum
-from django.utils import timezone as _tz
-from isoweek import Week
 
 from ..constants import PURCHASE_DAY
 from ..models import (
@@ -22,6 +19,7 @@ from ..utils import (
     clean_storage_fields,
     extract_selected_storage_id,
 )
+from ..utils.iso_week_utils import make_noon_datetime
 from .snapshot_service import SnapshotService
 
 logger = logging.getLogger(__name__)
@@ -156,24 +154,6 @@ class GenericDocumentationService:
             or storage.is_long_term_harvest_storage
         )
 
-    @staticmethod
-    def _movement_datetime(
-        year: int, delivery_week: int, day_number: int | None
-    ) -> _dt.datetime:
-        """Build a datetime from ISO year/week/day_number. Defaults to Monday when *day_number* is ``None``."""
-        week = Week(year, delivery_week)
-        day_methods = [
-            week.monday,
-            week.tuesday,
-            week.wednesday,
-            week.thursday,
-            week.friday,
-            week.saturday,
-            week.sunday,
-        ]
-        movement_date = day_methods[day_number if day_number is not None else 0]()
-        return _tz.make_aware(_dt.datetime.combine(movement_date, _dt.time(12, 0, 0)))
-
     # Types that have theoretical counterparts (Harvest, Purchase).
     # Waste has no theoretical — it's always an absolute outflow.
     _CORRECTION_TYPES: set[str] = {"harvest", "purchase"}
@@ -212,7 +192,7 @@ class GenericDocumentationService:
         )
 
         base = {
-            "date": GenericDocumentationService._movement_datetime(
+            "date": make_noon_datetime(
                 instance.year, instance.delivery_week, day_number
             ),
             "movement_type": mtype,

@@ -24,10 +24,15 @@ import datetime
 
 import pytest
 from axes.models import AccessAttempt, AccessFailureLog, AccessLog
+from django.utils import timezone
 
 from apps.commissioning.models import (
+    ConsentDocument,
+    ConsentRecord,
     UserInvitation,
 )
+from apps.commissioning.models.choices import ConsentKind
+from apps.commissioning.services.consent_service import SUPERSEDED_REASON
 from apps.commissioning.tests.factories import (
     ContactEntityFactory,
     JasminUserFactory,
@@ -107,6 +112,39 @@ class TestBillingProfileAnonymization:
             BillingProfile.objects.filter(sepa_mandate_reference__isnull=True).count()
             == 3
         )
+
+
+@pytest.mark.django_db
+class TestConsentRecordAnonymization:
+    def test_the_withdrawal_reason_goes_and_the_superseded_marker_stays(self, tenant):
+        user = JasminUserFactory()
+        member = MemberFactory(user=user)
+        document = ConsentDocument.objects.create(
+            kind=ConsentKind.PRIVACY,
+            version="2026-05-20",
+            locale="de",
+            title="Datenschutzerklärung",
+            body="Text",
+            valid_from=datetime.date(2026, 5, 18),
+        )
+        revoked_at = timezone.now() + datetime.timedelta(minutes=1)
+        withdrawn, superseded = (
+            ConsentRecord.objects.create(
+                member=member,
+                document=document,
+                revoked_at=revoked_at,
+                revoked_reason=reason,
+            )
+            for reason in ("I am moving to Graz", SUPERSEDED_REASON)
+        )
+
+        GDPRService.anonymize_user(user)
+
+        withdrawn.refresh_from_db()
+        superseded.refresh_from_db()
+        assert withdrawn.revoked_reason == ""
+        assert withdrawn.revoked_at == revoked_at
+        assert superseded.revoked_reason == SUPERSEDED_REASON
 
 
 @pytest.mark.django_db

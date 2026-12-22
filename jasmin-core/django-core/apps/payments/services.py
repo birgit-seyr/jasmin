@@ -27,6 +27,7 @@ from apps.commissioning.models.choices import PaymentCycleOptions
 from apps.commissioning.services.consent_service import ConsentService
 from apps.commissioning.services.subscription_term import effective_term_end
 from apps.commissioning.utils.iso_week_utils import share_delivery_date
+from apps.shared.iban_validator import normalized_iban
 from apps.shared.money import round_money as _money
 from apps.shared.tenants.models import RateLimitedAction, Tenant, TenantSettings
 from apps.shared.tenants.rate_limits import enforce_action_quota
@@ -34,6 +35,7 @@ from core.db_locks import acquire_advisory_xact_lock
 from core.tenant_db import connection
 
 from .constants import BillingRunStatus, ChargeStatus, PaymentMethodOptions
+from .emails import send_sepa_mandate_email
 from .errors import (
     BillingRunChargesBeingReplanned,
     BillingRunHasNoCharges,
@@ -50,7 +52,6 @@ from .errors import (
 )
 from .models import BillingProfile, BillingRun, ChargeSchedule
 from .sepa_export import build_pain008_xml
-from .serializers import normalized_iban
 
 logger = logging.getLogger(__name__)
 
@@ -749,6 +750,7 @@ class BillingProfileService:
         locked.payment_method = PaymentMethodOptions.SEPA_DIRECT_DEBIT
         locked.is_active = True
         locked.save()
+        send_sepa_mandate_email(locked)
         return locked
 
     @staticmethod
@@ -835,6 +837,7 @@ class BillingProfileService:
             ip_address=ip_address,
             user_agent=user_agent,
         )
+        send_sepa_mandate_email(profile)
         return profile, created
 
 

@@ -217,7 +217,11 @@ class TestCancelCoopSharesOfDepartedMember:
             cancelled_effective_at=EXIT_DATE,
             cancelled_by=leaver,
         )
-        open_share = CoopShareFactory(member=member, admin_confirmed=True)
+        open_share = CoopShareFactory(
+            member=member,
+            admin_confirmed=True,
+            paid_at=timezone.make_aware(datetime.datetime(2019, 4, 1, 9, 0)),
+        )
         earlier_cancel = timezone.make_aware(datetime.datetime(2022, 3, 1, 9, 0))
         downsized = CoopShareFactory(
             member=member,

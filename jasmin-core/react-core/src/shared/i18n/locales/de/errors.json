@@ -57,6 +57,7 @@
     "no_active_price": "Für diese $t(terms.share_variation) gibt es zum gewählten Startdatum keinen gültigen Preis. Bitte wähle ein anderes Startdatum oder eine andere $t(terms.share_variation).",
     "solidarity_price_below_minimum": "Der gewählte Preis ({{chosen}}) liegt unter dem Mindestpreis ({{minimum}}) für diese $t(terms.share_variation). Bitte einen Preis von mindestens {{minimum}} wählen.",
     "invalid_price": "Der Preis pro Lieferung muss eine Zahl von mindestens 0 sein.",
+    "price_missing": "Das Abo hat keinen Preis pro Lieferung. Bitte zuerst den Preis eintragen.",
     "delivery_station_day_out_of_range": "Der gewählte Abholtag $t(terms.the_station_genitive) deckt nicht den gesamten Abozeitraum ab — er beginnt nach dem Abostart oder endet (ohne Nachfolgetag) vor dem Aboende. Bitte einen Abholtag wählen, der den gesamten Zeitraum abdeckt.",
     "outside_share_type_variation": "Die Laufzeit des Abos muss innerhalb der Gültigkeit seiner $t(terms.share_size) liegen, also weder vor der $t(terms.share_size) beginnen noch nach ihrem Ende enden.",
     "bulk_renew": {
@@ -591,7 +592,8 @@
   "trial": {
     "members_not_allowed": "Probemitglieder sind bei diesem Mandanten nicht zulässig.",
     "subscriptions_not_allowed": "Probeabos sind bei diesem Mandanten nicht zulässig.",
-    "subscriptions_only_for_full_members": "Probeabos sind bei diesem Mandanten nur für Vollmitglieder zulässig."
+    "subscriptions_only_for_full_members": "Probeabos sind bei diesem Mandanten nur für Vollmitglieder zulässig.",
+    "share_size_not_allowed": "Diese $t(terms.share_size) ist für Probeabos nicht freigegeben."
   },
   "uploaded_document": {
     "invalid": "Das hochgeladene Dokument ist ungültig — bitte Dateityp und Inhalt prüfen."

@@ -1,0 +1,11 @@
+Hi {{ member.first_name }},
+
+We've confirmed your additional cooperative shares at {{ tenant_name }}.
+
+Number: {{ amount_of_coop_shares }}
+
+Value: {{ total_value }}
+
+If anything is unclear, feel free to get in touch with us.
+
+— The {{ tenant_name }} team

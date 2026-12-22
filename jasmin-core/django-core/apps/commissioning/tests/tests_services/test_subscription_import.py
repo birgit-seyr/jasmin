@@ -192,7 +192,7 @@ class TestSubscriptionImportPriceBound:
 
     def _variation_key(self):
         MemberFactory(member_number=4243)
-        variation = ShareTypeVariationFactory()
+        variation = ShareTypeVariationFactory(allowed_for_trial_subscription=True)
         PaymentCycle.objects.get_or_create(choice=PaymentCycleOptions.MONTHLY)
         return variation.share_type.name, variation.size
 
@@ -251,7 +251,7 @@ class TestImportedNextTermContinuesTheTermBefore:
     @pytest.fixture()
     def natural_key(self, tenant):
         MemberFactory(member_number=4242)
-        variation = ShareTypeVariationFactory()
+        variation = ShareTypeVariationFactory(allowed_for_trial_subscription=True)
         PaymentCycle.objects.get_or_create(choice=PaymentCycleOptions.MONTHLY)
         return variation.share_type.name, variation.size
 
@@ -526,6 +526,24 @@ class TestImportRulesCarryTheirCodes:
         row_error = result.errors[0]
         assert row_error["code"] == "subscription.import.station_day_incomplete"
         assert row_error["field"] == "delivery_station"
+
+    def test_a_trial_on_a_size_closed_to_trials(self, tenant):
+        MemberFactory(member_number=4245)
+        variation = ShareTypeVariationFactory(allowed_for_trial_subscription=False)
+        PaymentCycle.objects.get_or_create(choice=PaymentCycleOptions.MONTHLY)
+
+        result = import_rows_from_csv(
+            "subscription",
+            _csv(
+                f"4245,{variation.share_type.name},{variation.size},MONTHLY,"
+                f"{_VALID_FROM},{_VALID_UNTIL},1,true"
+            ),
+        )
+
+        row_error = result.errors[0]
+        assert row_error["code"] == "trial.share_size_not_allowed"
+        assert row_error["field"] == "share_type_variation"
+        assert Subscription.objects.count() == 0
 
     def test_a_subscription_imported_before(self, natural_key):
         share_type, size = natural_key

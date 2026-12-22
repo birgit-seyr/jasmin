@@ -20,7 +20,6 @@ from ..models import (
     OfferSending,
     OrderContent,
     Reseller,
-    Share,
     ShareArticle,
     ShareContent,
 )
@@ -30,7 +29,7 @@ from .bulk_email_job import create_send_record_idempotent, emit_progress
 from .offer_email_list import offer_email_obstacle, offer_list_context
 from .offer_pdf import offer_pdf_attachments, offer_pdfs_by_reseller
 from .send_failures import SendFailure
-from .share_demand_service import ShareDemandService
+from .share_content_stock import ShareContentStock
 
 logger = logging.getLogger(__name__)
 
@@ -689,58 +688,23 @@ class OfferService:
         year: int, delivery_week: int
     ) -> dict[tuple, Decimal]:
         """Calculate how much of each article is needed for shares."""
-        shares = Share.objects.filter(year=year, delivery_week=delivery_week)
-
-        # One aggregated query through the demand service. Switches
-        # automatically between subscription-derived counts and the
-        # CSV-imported ExternalShareDemand depending on tenant settings.
-        rows = ShareDemandService.aggregated_rows(
-            year=year,
-            delivery_week=delivery_week,
+        # The quantities the stock side multiplies the same rows by, so a
+        # composed size counts as the boxes it is packed as.
+        stock = ShareContentStock()
+        share_contents = list(
+            ShareContent.objects.filter(
+                share__year=year,
+                share__delivery_week=delivery_week,
+            ).select_related("share")
         )
+        totals = stock.variation_totals_by_week(share_contents)
 
-        # Build {(day_id, variation_id): {station_id_or_None: qty}}
-        bucket: dict[tuple, dict[str | None, Decimal]] = defaultdict(
-            lambda: defaultdict(lambda: Decimal("0"))
-        )
-        for r in rows:
-            bucket_key = (r["day_id"], r["variation_id"])
-            bucket[bucket_key][r["station_id"]] += Decimal(str(r["count"]))
-
-        # Map back to per-share station quantities. Share is uniquely
-        # identified within a (year, week) by (delivery_day, variation).
-        share_station_quantities: dict[str, dict[str | None, Decimal]] = {}
-        for share in shares:
-            station_quantities = bucket.get(
-                (share.delivery_day_id, share.share_type_variation_id), {}
-            )
-            share_station_quantities[share.id] = dict(station_quantities)
-
-        # Calculate share content amounts
-        share_contents = ShareContent.objects.filter(
-            share__year=year,
-            share__delivery_week=delivery_week,
-        ).select_related(
-            "share",
-            "share_article",
-            "share__share_type_variation",
-        )
-
-        share_content_amounts: dict[tuple, Decimal] = {}
-
+        share_content_amounts: dict[tuple, Decimal] = defaultdict(Decimal)
         for content in share_contents:
             key = (content.share_article_id, content.unit, content.size)
-
-            if key not in share_content_amounts:
-                share_content_amounts[key] = Decimal("0")
-
-            station_quantities = share_station_quantities.get(content.share.id, {})
-            total_quantity = station_quantities.get(
-                content.delivery_station_id, Decimal("0")
-            )
-            amount_needed = Decimal(content.amount or 0) * total_quantity
-
-            share_content_amounts[key] += amount_needed
+            share_content_amounts[key] += Decimal(
+                content.amount or 0
+            ) * stock.total_quantity_for(content, totals)
 
         return share_content_amounts
 

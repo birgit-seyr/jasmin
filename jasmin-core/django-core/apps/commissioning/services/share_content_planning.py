@@ -35,6 +35,7 @@ from ..models import (
 from ..models.choices import VegetableSizeOptions
 from ..utils.dynamic_keys import DAY_VARIATION_RE, parse_amount_cell
 from ..utils.iso_week_utils import saturday_of_iso_week
+from ..utils.lookup import get_or_404
 from .planning_slots import PlanningSlot
 from .share_content_stock import ShareContentStock
 
@@ -755,14 +756,12 @@ class ShareContentPlanning(ShareContentStock):
         backup_share_article_id = data.get("backup_share_article")
         backup_share_article = None
         if backup_share_article_id:
-            try:
-                backup_share_article = ShareArticle.objects.get(
-                    id=backup_share_article_id
-                )
-            except ShareArticle.DoesNotExist as exc:
-                raise ShareArticleNotFound(
-                    f"ShareArticle {backup_share_article_id} not found"
-                ) from exc
+            backup_share_article = get_or_404(
+                ShareArticle,
+                backup_share_article_id,
+                "Share article",
+                error_cls=ShareArticleNotFound,
+            )
 
         backup_unit = data.get("backup_unit") or None
         # The column can't be empty, so a cleared size takes its default.
@@ -955,10 +954,9 @@ class ShareContentPlanning(ShareContentStock):
     @staticmethod
     def _get_share_article(share_article_id: str) -> ShareArticle:
         """Get ShareArticle by ID."""
-        try:
-            return ShareArticle.objects.get(id=share_article_id)
-        except ShareArticle.DoesNotExist as exc:
-            raise ShareArticleNotFound(
-                f"ShareArticle with id {share_article_id} does not exist",
-                details={"share_article_id": share_article_id},
-            ) from exc
+        return get_or_404(
+            ShareArticle,
+            share_article_id,
+            "Share article",
+            error_cls=ShareArticleNotFound,
+        )

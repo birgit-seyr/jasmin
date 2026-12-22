@@ -2,8 +2,8 @@ Hi {{ member.first_name }},
 
 We've received your application to become a member{% if tenant_name %} of {{ tenant_name }}{% endif %}.
 
-Our team will review your application and get back to you. In the meantime,
-you can sign in with the password you chose and track the status of your
-application.
+Our team will review your application and get back to you. The link to set your
+password comes in a separate email. You can sign in once your application is
+confirmed.
 
 Thanks for your interest!

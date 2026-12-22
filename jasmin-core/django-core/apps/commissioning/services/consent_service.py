@@ -89,14 +89,8 @@ class ConsentService:
         """
         as_of = as_of or timezone.localdate()
         doc = (
-            ConsentDocument.objects.filter(
-                kind=kind,
-                locale=locale,
-                valid_from__lte=as_of,
-            )
-            .filter(
-                models.Q(valid_until__isnull=True) | models.Q(valid_until__gte=as_of)
-            )
+            ConsentService.documents_in_force(kind, as_of)
+            .filter(locale=locale)
             .order_by("-valid_from")
             .first()
         )
@@ -112,9 +106,7 @@ class ConsentService:
         """Every document of ``kind`` in force on ``as_of`` (default: today),
         in any locale."""
         as_of = as_of or timezone.localdate()
-        return ConsentDocument.objects.filter(kind=kind, valid_from__lte=as_of).filter(
-            models.Q(valid_until__isnull=True) | models.Q(valid_until__gte=as_of)
-        )
+        return ConsentDocument.current.active_at_date(as_of).filter(kind=kind)
 
     @staticmethod
     def accepted_subscription_contract(

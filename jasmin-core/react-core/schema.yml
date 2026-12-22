@@ -20179,6 +20179,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ShareImportApplyValidationFailedResponse'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '401':
           content:
             application/json:
@@ -38419,6 +38425,7 @@ components:
         due_date:
           type: string
           format: date
+          readOnly: true
           nullable: true
         paid_at:
           type: string
@@ -38536,6 +38543,7 @@ components:
       - date
       - document_hash
       - document_type
+      - due_date
       - file
       - finalized_at
       - finalized_by
@@ -38817,10 +38825,6 @@ components:
         DeliveryNote). Injected via ``get_fields()`` for the same metaclass reason
         as ``LinePricingFieldsMixin``.
       properties:
-        due_date:
-          type: string
-          format: date
-          nullable: true
         paid_at:
           type: string
           format: date-time
@@ -43367,10 +43371,6 @@ components:
         DeliveryNote). Injected via ``get_fields()`` for the same metaclass reason
         as ``LinePricingFieldsMixin``.
       properties:
-        due_date:
-          type: string
-          format: date
-          nullable: true
         paid_at:
           type: string
           format: date-time
@@ -49428,7 +49428,7 @@ components:
       description: |-
         Response row of ``ShareViewSet.get_days`` / ``bulk_update``.
 
-        Mirrors ``_build_day_data`` in ``viewsets/shares_viewsets.py``: one row
+        Mirrors ``_build_day_data`` in ``viewsets/share_planning_viewsets.py``: one row
         per delivery day carrying the week's day-level overrides plus a
         ``*_changed`` flag per field marking deviation from the delivery
         day's defaults.

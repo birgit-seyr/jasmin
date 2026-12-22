@@ -35,6 +35,7 @@ from apps.commissioning.models import (
     UserInvitation,
 )
 from apps.commissioning.models.choices import InvitationStatus
+from apps.commissioning.services.consent_service import SUPERSEDED_REASON
 from apps.notifications.models import EmailLog
 from apps.payments.constants import PaymentMethodOptions
 from apps.payments.models import BillingProfile
@@ -728,10 +729,11 @@ class AnonymizationMixin:
 
     @staticmethod
     def _anonymize_consent_records(member: Member) -> None:
-        """Scrub the IP + user-agent capture on every ConsentRecord
-        the member ever made. The row itself stays (legal audit trail
-        of "consent given on <date> for <document>" + revocation tail);
-        only the forensic-capture columns lose their PII link.
+        """Scrub the IP + user-agent capture and the withdrawal reason on
+        every ConsentRecord the member ever made. The row itself stays (legal
+        audit trail of "consent given on <date> for <document>" + revocation
+        date), and so does the marker of a record that a newer consent
+        superseded, which tells it from a withdrawal.
 
         Bulk ``.update`` keyed by the centralised classification —
         same pattern as ``_anonymize_email_logs``."""
@@ -747,7 +749,10 @@ class AnonymizationMixin:
                     "bulk-update path needs a static value."
                 )
             update_kwargs[field] = replacement
-        ConsentRecord.objects.filter(member=member).update(**update_kwargs)
+        reason = update_kwargs.pop("revoked_reason")
+        records = ConsentRecord.objects.filter(member=member)
+        records.update(**update_kwargs)
+        records.exclude(revoked_reason=SUPERSEDED_REASON).update(revoked_reason=reason)
 
     @staticmethod
     def _anonymize_user_invitations(user: JasminUser) -> None:

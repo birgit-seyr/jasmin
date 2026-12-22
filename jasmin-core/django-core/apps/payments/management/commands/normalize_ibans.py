@@ -24,15 +24,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django.db import transaction
 from django_tenants.utils import schema_context
 
 from apps.payments.errors import SepaFirstUseBeforeSigned, SepaMandateIncomplete
 from apps.payments.models import BillingProfile
-from apps.payments.serializers import normalized_iban
+from apps.shared.iban_validator import normalized_iban
 from apps.shared.iban_validator import validate_iban as validate_iban_format
-from apps.shared.tenants.models import Tenant
+from apps.shared.tenants.sweep import command_tenants
 
 
 @dataclass
@@ -119,18 +119,8 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        tenant_schema = options.get("tenant")
         dry_run = options["dry_run"]
-        if tenant_schema:
-            tenants = Tenant.objects.filter(schema_name=tenant_schema)
-            if not tenants.exists():
-                raise CommandError(f"No tenant with schema '{tenant_schema}'.")
-        else:
-            tenants = Tenant.objects.filter(is_active=True).exclude(
-                schema_name="public"
-            )
-
-        for tenant in tenants:
+        for tenant in command_tenants(options.get("tenant")):
             with schema_context(tenant.schema_name):
                 outcome = _normalise_tenant(dry_run=dry_run)
             self._report(tenant.schema_name, outcome, dry_run=dry_run)

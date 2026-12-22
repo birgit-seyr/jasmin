@@ -38,10 +38,8 @@ def _assert_required_consents(
     a subscription. Each accepted id must resolve to a current document of that
     kind — a forged / stale / kind-mismatched id doesn't count.
     """
-    from django.db.models import Q
-
-    from apps.commissioning.models import ConsentDocument
     from apps.commissioning.models.choices import ConsentKind
+    from apps.commissioning.services.consent_service import ConsentService
 
     required = [ConsentKind.PRIVACY, ConsentKind.WITHDRAWAL]
     if coop_shares_count > 0:
@@ -49,17 +47,13 @@ def _assert_required_consents(
     if wants_subscription:
         required.append(ConsentKind.SUBSCRIPTION_CONTRACT)
 
-    def _current(**kw):
-        return ConsentDocument.objects.filter(valid_from__lte=as_of, **kw).filter(
-            Q(valid_until__isnull=True) | Q(valid_until__gte=as_of)
-        )
-
     missing = []
     for kind in required:
-        if not _current(kind=kind).exists():
+        in_force = ConsentService.documents_in_force(kind, as_of)
+        if not in_force.exists():
             continue  # tenant hasn't published this policy — nothing to accept
         doc_id = accepted.get(kind)
-        if not doc_id or not _current(id=doc_id, kind=kind).exists():
+        if not doc_id or not in_force.filter(id=doc_id).exists():
             missing.append(str(kind.label))
     if missing:
         raise RegistrationError(
@@ -69,12 +63,23 @@ def _assert_required_consents(
         )
 
 
+def _applicant_note(data: dict[str, Any]) -> str | None:
+    """``Member.note``: the applicant's message and the subscription they chose,
+    for the office to see when reviewing. No Subscription is created here: it
+    needs FKs (payment_cycle, default_delivery_station_day) the wizard doesn't
+    gather, so the office completes it on confirm."""
+    parts = [
+        str(data.get("message") or "").strip(),
+        _format_subscription_intent(data),
+    ]
+    return "\n\n".join(part for part in parts if part) or None
+
+
 @transaction.atomic
 def register_public_applicant(
     *, data: dict[str, Any], tenant, ip_address: str | None = None, user_agent: str = ""
 ) -> dict:
     from apps.commissioning.models import (
-        ConsentDocument,
         CoopShare,
         Member,
     )
@@ -170,18 +175,6 @@ def register_public_applicant(
             "Could not register with the provided details."
         ) from exc
 
-    # Build the Member.note from any free-form ``message`` plus a
-    # subscription-intent block so office sees the applicant's wizard
-    # choices when reviewing. We don't create a real Subscription here
-    # because it needs FKs (payment_cycle, default_delivery_station_day)
-    # the wizard doesn't gather — office completes that on confirm.
-    note_parts: list[str] = []
-    if data.get("message"):
-        note_parts.append(str(data["message"]).strip())
-    intent = _format_subscription_intent(data)
-    if intent:
-        note_parts.append(intent)
-
     # Trial (Probe-Abo) registration: a trial member subscribes no cooperative
     # shares (they aren't a Genosse yet); the office converts the trial to a
     # full membership later. ``is_trial`` / ``coop_shares_count`` were computed
@@ -194,7 +187,7 @@ def register_public_applicant(
         zip_code=(data.get("zip_code") or "").strip() or None,
         city=(data.get("city") or "").strip() or None,
         country=(data.get("country") or "").strip() or None,
-        note="\n\n".join(note_parts) or None,
+        note=_applicant_note(data),
         is_trial=is_trial,
         user=user,
         created_by=user,
@@ -243,20 +236,10 @@ def register_public_applicant(
         # denormalized Member consent-cache columns are synced and the
         # forensic ip_address / user_agent are captured — the public web signup
         # is exactly where that provenance matters most.
-        from django.db.models import Q
-        from django.utils import timezone
-
         from apps.commissioning.services.consent_service import ConsentService
 
-        today = timezone.localdate()
         for kind, doc_id in accepted.items():
-            doc = (
-                ConsentDocument.objects.filter(
-                    id=doc_id, kind=kind, valid_from__lte=today
-                )
-                .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today))
-                .first()
-            )
+            doc = ConsentService.documents_in_force(kind).filter(id=doc_id).first()
             if doc is None:
                 continue
             ConsentService.record(
@@ -273,6 +256,8 @@ def register_public_applicant(
     # AFTER the transaction commits, so a rollback doesn't strand the applicant
     # (marker gone yet no account created ⇒ retry would 400 "not verified").
     transaction.on_commit(lambda: email_verification_service.clear_verified(email))
+
+    _send_application_received(member)
 
     logger.info(
         "register.public email=%s member=%s coop_shares=%s consents=%s",
@@ -291,6 +276,27 @@ def register_public_applicant(
         "coop_shares_created": 1 if coop_shares_count > 0 else 0,
         "consent_records_created": consent_records_created,
     }
+
+
+def _send_application_received(member) -> None:
+    """Acknowledge the application to the applicant, on commit."""
+    from apps.commissioning.services.member_email import schedule_member_email
+    from apps.shared.tenant_urls import tenant_name
+
+    # The template offers the applicant under both names.
+    applicant = {"first_name": member.first_name, "email": member.email}
+    schedule_member_email(
+        member,
+        slug="accounts.application_received",
+        context={
+            "tenant_name": tenant_name(),
+            "member": applicant,
+            "applicant": applicant,
+        },
+        logger=logger,
+        log_error_event="registration.received_email_failed",
+        log_not_sent_event="registration.received_email_not_sent",
+    )
 
 
 def _format_subscription_intent(data: dict[str, Any]) -> str:

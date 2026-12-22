@@ -70,3 +70,21 @@ class IBANValidator:
 # validators in ``validators=[...]`` to be callables, and importing a
 # pre-instantiated object keeps the model-field declaration tidy.
 validate_iban = IBANValidator()
+
+
+def normalized_iban(value: str) -> str:
+    """Canonical form of an IBAN: no whitespace, upper-case.
+
+    An IBAN identifies the same account however it is typed. The office pastes
+    them off bank statements, so the same account arrives as ``DE89 3704 ...``
+    on one save and unspaced on the next; comparing the raw strings would read
+    a re-typed identical IBAN as a change of account.
+
+    This is also the form that gets STORED, for the members' accounts and the
+    farm's own, and the SEPA export applies it once more. pain.008.001.02
+    restricts an IBAN to ``[A-Z]{2}[0-9]{2}[a-zA-Z0-9]{1,30}``, so a
+    lower-cased one fails XSD validation — which aborts the whole batch, for
+    every member in the run. Normalising on the way in keeps the comparison
+    form and the stored form the same.
+    """
+    return "".join(value.split()).upper()

@@ -3,10 +3,11 @@ from __future__ import annotations
 import datetime
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from django.db import transaction
 from django.db.models import QuerySet
+from django.utils import timezone
 from drf_spectacular.utils import (
     extend_schema,
     extend_schema_view,
@@ -19,6 +20,7 @@ from rest_framework.response import Response
 from apps.authz.permissions import IsOffice, IsStaff, RolePermissionsMixin
 from apps.shared.request_utils import body
 from core.db_locks import acquire_advisory_xact_lock
+from core.errors import JasminError
 from core.serializers import ErrorResponseSerializer
 
 from ..constants import crates_should_be_on_documents, get_default_tax_rate_crates
@@ -253,40 +255,82 @@ def _delete_crate_line(rows: _DocumentCrateRows, line_id: CrateLineId) -> None:
     rows.model.objects.filter(pk__in=line_pks).delete()
 
 
-# A PATCH runs ``update`` with the same body and answer, so it documents them too.
-@extend_schema_view(
-    partial_update=extend_schema(
-        request=CrateDeliveryNoteContentWriteRequestSerializer,
-        responses={
-            200: CrateItemSummarySerializer,
-            404: ErrorResponseSerializer,
-            409: ErrorResponseSerializer,
-        },
-    ),
-)
-class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
+# The crate lines of one kind of reseller document, read and written as lines
+# named ``{crate type id}_{row id}``. A subclass names the document: its row and
+# document models, the field the rows point at it with (whose ``_id`` is also
+# the request's parameter), its errors, and the date its crate prices and tax
+# rates are read for. A comment, not a docstring: drf-spectacular would publish
+# a class docstring as the description of the subclasses' operations.
+class _DocumentCrateLineViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     read_permission = IsStaff
     write_permission = IsOffice
-    serializer_class = CrateDeliveryNoteContentSerializer
 
-    def get_queryset(self) -> QuerySet[CrateDeliveryNoteContent]:
-        return CrateDeliveryNoteContent.objects.select_related(
-            "crate_type", "delivery_note"
+    row_model: ClassVar[type[CrateDeliveryNoteContent | CrateContentInvoiceReseller]]
+    document_model: ClassVar[type[DeliveryNoteReseller | InvoiceReseller]]
+    document_field: ClassVar[str]
+    document_label: ClassVar[str]
+    document_not_found: ClassVar[type[JasminError]]
+    missing_required: ClassVar[type[JasminError]]
+    write_request_serializer: ClassVar[type[drf_serializers.Serializer]]
+    finalized_code: ClassVar[str]
+
+    def document_extras(self, document: Any) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def document_date(self, document: Any) -> datetime.date:
+        raise NotImplementedError
+
+    @property
+    def document_id_param(self) -> str:
+        return f"{self.document_field}_id"
+
+    def get_queryset(self) -> QuerySet:
+        return self.row_model.objects.select_related("crate_type", self.document_field)
+
+    def _rows(self, document: Any, crate_type: Crate) -> _DocumentCrateRows:
+        return _DocumentCrateRows(
+            self.row_model, self.document_field, document, crate_type
         )
 
+    def _open_document(self, document_id: Any) -> Any:
+        document = get_or_404(
+            self.document_model,
+            document_id,
+            self.document_label,
+            error_cls=self.document_not_found,
+        )
+        document.assert_not_finalized(
+            label=self.document_label,
+            code=self.finalized_code,
+        )
+        return document
+
+    def _write_target(self, request: Request) -> tuple[Any, Crate]:
+        """The open document and the crate type a create or update names.
+
+        An omitted field reports one code for the whole write regardless of
+        the verb; ``get_or_404`` answers only for an id that is present but
+        unknown."""
+        _reject_if_crates_disabled()
+        document_id = body(request).get(self.document_id_param)
+        crate_type_id = body(request).get("crate_type")
+        if not all([document_id, crate_type_id]) or body(request).get("amount") is None:
+            raise self.missing_required(
+                f"{self.document_id_param}, crate_type and amount are required"
+            )
+        document = self._open_document(document_id)
+        crate_type = get_or_404(
+            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
+        )
+        return document, crate_type
+
     def _get_crate_summary(
-        self,
-        delivery_note: DeliveryNoteReseller,
-        crate_type: Crate,
-        row_pk: str,
-        requested_id: str,
+        self, document: Any, crate_type: Crate, row_pk: str, requested_id: str
     ) -> dict[str, Any]:
         """The crate line holding the row ``row_pk``; a zero line under
         ``requested_id`` when there is none."""
-        extras = _delivery_note_extras(delivery_note)
-        rows = CrateDeliveryNoteContent.objects.filter(
-            delivery_note=delivery_note, crate_type=crate_type
-        ).select_related("crate_type")
+        extras = self.document_extras(document)
+        rows = self._rows(document, crate_type).queryset().select_related("crate_type")
         line = summarize_crate_line(rows, row_pk, extras=extras)
         if line is not None:
             return line
@@ -296,98 +340,39 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
             amount=0,
             price=0,
             rabatt=0,
-            tax_rate=_get_tax_rate(crate_type, date_from_order(delivery_note.order)),
+            tax_rate=_get_tax_rate(crate_type, self.document_date(document)),
             extras=extras,
         )
         placeholder["id"] = requested_id
         return placeholder
 
-    @extend_schema(
-        parameters=[catalogue_param("delivery_note_id", required=True)],
-        description=(
-            "List a delivery note's crate lines: one per crate type, price, rabatt "
-            "and tax rate, named `{crate type id}_{row id}`."
-        ),
-        responses={
-            200: CrateItemSummarySerializer(many=True),
-            400: ErrorResponseSerializer,
-            404: ErrorResponseSerializer,
-        },
-    )
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        params = validate_query_params(request, required=["delivery_note_id"])
-        delivery_note = get_or_404(
-            DeliveryNoteReseller,
-            params["delivery_note_id"],
-            "Delivery note",
-            error_cls=DeliveryNoteNotFound,
+        params = validate_query_params(request, required=[self.document_id_param])
+        document = get_or_404(
+            self.document_model,
+            params[self.document_id_param],
+            self.document_label,
+            error_cls=self.document_not_found,
         )
-
-        rows = CrateDeliveryNoteContent.objects.filter(
-            delivery_note=delivery_note
+        rows = self.row_model.objects.filter(
+            **{self.document_field: document}
         ).select_related("crate_type")
-        summary = summarize_crate_items(
-            rows, extras=_delivery_note_extras(delivery_note)
+        return Response(
+            summarize_crate_items(rows, extras=self.document_extras(document))
         )
-        return Response(summary)
 
     @transaction.atomic
-    @extend_schema(
-        description=(
-            "Add a crate row to a delivery note and answer with the crate line "
-            "that holds it."
-        ),
-        request=CrateDeliveryNoteContentWriteRequestSerializer,
-        responses={
-            201: CrateItemSummarySerializer,
-            404: ErrorResponseSerializer,
-            409: ErrorResponseSerializer,
-        },
-    )
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        _reject_if_crates_disabled()
-        delivery_note_id = body(request).get("delivery_note_id")
-        crate_type_id = body(request).get("crate_type")
+        document, crate_type = self._write_target(request)
+        data = _validated_crate_write(self.write_request_serializer, request)
 
-        # The same three-key pre-check ``update`` runs, so an omitted field
-        # reports one code for the whole write regardless of the verb, and
-        # ``get_or_404`` is left to answer only for an id that is present but
-        # unknown.
-        if (
-            not all([delivery_note_id, crate_type_id])
-            or body(request).get("amount") is None
-        ):
-            raise CrateDeliveryNoteContentMissingRequired(
-                "delivery_note_id, crate_type and amount are required"
-            )
-
-        delivery_note = get_or_404(
-            DeliveryNoteReseller,
-            delivery_note_id,
-            "Delivery note",
-            error_cls=DeliveryNoteNotFound,
-        )
-        delivery_note.assert_not_finalized(
-            label="Delivery note", code="delivery_note.already_finalized"
-        )
-
-        crate_type = get_or_404(
-            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
-        )
-        data = _validated_crate_write(
-            CrateDeliveryNoteContentWriteRequestSerializer, request
-        )
-
-        # tax_rate is NOT NULL on the model; resolve it the same way the invoice
-        # crate paths do (caller-supplied → live CrateNetPrice → tenant setting →
-        # crate default) so the INSERT never sends NULL.
+        # tax_rate is NOT NULL: a row the caller didn't pin a rate for takes the
+        # live crate price's rate, then the tenant's, then the crate default.
         requested_tax_rate = data.get("tax_rate")
         if requested_tax_rate is None:
-            requested_tax_rate = _get_tax_rate(
-                crate_type, date_from_order(delivery_note.order)
-            )
-        row = CrateDeliveryNoteContent.objects.create(
-            delivery_note=delivery_note,
+            requested_tax_rate = _get_tax_rate(crate_type, self.document_date(document))
+        row = self.row_model.objects.create(
+            **{self.document_field: document},
             crate_type=crate_type,
             amount=data["amount"],
             price_per_unit=data.get("price_per_unit"),
@@ -395,384 +380,194 @@ class CrateDeliveryNoteContentViewSet(RolePermissionsMixin, viewsets.ModelViewSe
             tax_rate=requested_tax_rate,
             note=data.get("note", ""),
         )
-
         return Response(
-            self._get_crate_summary(
-                delivery_note, crate_type, row.pk, crate_line_id([row])
-            ),
+            self._get_crate_summary(document, crate_type, row.pk, crate_line_id([row])),
             status=status.HTTP_201_CREATED,
         )
 
     @transaction.atomic
-    @extend_schema(
-        description=(
-            "Set the amount, price, rabatt, tax rate and note of one crate line "
-            "of a delivery note, through adjustment entries. The id names the line."
-        ),
-        request=CrateDeliveryNoteContentWriteRequestSerializer,
-        responses={
-            200: CrateItemSummarySerializer,
-            404: ErrorResponseSerializer,
-            409: ErrorResponseSerializer,
-        },
-    )
     def update(
-        self,
-        request: Request,
-        pk: str | None = None,
-        **kwargs: Any,
+        self, request: Request, pk: str | None = None, **kwargs: Any
     ) -> Response:
-        _reject_if_crates_disabled()
-        delivery_note_id = body(request).get("delivery_note_id")
-        crate_type_id = body(request).get("crate_type")
-
-        if (
-            not all([delivery_note_id, crate_type_id])
-            or body(request).get("amount") is None
-        ):
-            raise CrateDeliveryNoteContentMissingRequired(
-                "delivery_note_id, crate_type and amount are required"
-            )
-
-        delivery_note = get_or_404(
-            DeliveryNoteReseller,
-            delivery_note_id,
-            "Delivery note",
-            error_cls=DeliveryNoteNotFound,
-        )
-        delivery_note.assert_not_finalized(
-            label="Delivery note", code="delivery_note.already_finalized"
-        )
-
-        crate_type = get_or_404(
-            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
-        )
+        document, crate_type = self._write_target(request)
         line_id = _crate_line_of_type(pk, crate_type)
-        data = _validated_crate_write(
-            CrateDeliveryNoteContentWriteRequestSerializer, request
-        )
+        data = _validated_crate_write(self.write_request_serializer, request)
 
-        # tax_rate is NOT NULL — an adjustment row created by the service would
-        # otherwise INSERT NULL. Resolve it like create()/the invoice paths.
+        # An adjustment row the service creates needs a tax rate as well.
         fields = _crate_update_fields(
-            data,
-            lambda: _get_tax_rate(crate_type, date_from_order(delivery_note.order)),
+            data, lambda: _get_tax_rate(crate_type, self.document_date(document))
         )
         row_pk = _write_crate_line(
-            _DocumentCrateRows(
-                CrateDeliveryNoteContent, "delivery_note", delivery_note, crate_type
-            ),
-            line_id,
-            data["amount"],
-            fields,
+            self._rows(document, crate_type), line_id, data["amount"], fields
         )
-
         return Response(
-            self._get_crate_summary(delivery_note, crate_type, row_pk, str(pk)),
+            self._get_crate_summary(document, crate_type, row_pk, str(pk)),
             status=status.HTTP_200_OK,
         )
 
     @transaction.atomic
-    @extend_schema(
-        parameters=[
-            catalogue_param("delivery_note_id", required=True),
-            catalogue_param("crate_type", required=True),
-        ],
-        description=(
-            "Delete one crate line of a delivery note. The id names the line."
-        ),
-        responses={
-            204: None,
-            400: ErrorResponseSerializer,
-            409: ErrorResponseSerializer,
-        },
-    )
     def destroy(
-        self,
-        request: Request,
-        pk: str | None = None,
-        **kwargs: Any,
+        self, request: Request, pk: str | None = None, **kwargs: Any
     ) -> Response:
         params = validate_query_params(
-            request, optional=["delivery_note_id", "crate_type"]
+            request, optional=[self.document_id_param, "crate_type"]
         )
-        delivery_note_id = params["delivery_note_id"] or body(request).get(
-            "delivery_note_id"
+        document_id = params[self.document_id_param] or body(request).get(
+            self.document_id_param
         )
         crate_type_id = params["crate_type"] or body(request).get("crate_type")
-
-        if not delivery_note_id or not crate_type_id:
-            raise CrateDeliveryNoteContentMissingRequired(
-                "delivery_note_id and crate_type query parameters are required"
+        if not document_id or not crate_type_id:
+            raise self.missing_required(
+                f"{self.document_id_param} and crate_type query parameters are required"
             )
-
-        delivery_note = get_or_404(
-            DeliveryNoteReseller,
-            delivery_note_id,
-            "Delivery note",
-            error_cls=DeliveryNoteNotFound,
-        )
-        delivery_note.assert_not_finalized(
-            label="Delivery note", code="delivery_note.already_finalized"
-        )
-
+        document = self._open_document(document_id)
         crate_type = get_or_404(
             Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
         )
-
         _delete_crate_line(
-            _DocumentCrateRows(
-                CrateDeliveryNoteContent, "delivery_note", delivery_note, crate_type
-            ),
-            _crate_line_of_type(pk, crate_type),
+            self._rows(document, crate_type), _crate_line_of_type(pk, crate_type)
         )
-
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-# ---------------------------------------------------------------------------
-# CrateContentInvoiceReseller
-# ---------------------------------------------------------------------------
+def _crate_line_schemas(
+    *,
+    document_param: str,
+    write_request: type[drf_serializers.Serializer],
+    descriptions: dict[str, str],
+) -> dict[str, Any]:
+    """The schema of each action of a ``_DocumentCrateLineViewSet``, with the
+    ``descriptions`` of ``list``, ``create``, ``update`` and ``destroy``. A
+    PATCH runs ``update`` with the same body and answer, so it documents them
+    too."""
+    write_responses = {
+        200: CrateItemSummarySerializer,
+        404: ErrorResponseSerializer,
+        409: ErrorResponseSerializer,
+    }
+    return {
+        "list": extend_schema(
+            parameters=[catalogue_param(document_param, required=True)],
+            description=descriptions["list"],
+            responses={
+                200: CrateItemSummarySerializer(many=True),
+                400: ErrorResponseSerializer,
+                404: ErrorResponseSerializer,
+            },
+        ),
+        "create": extend_schema(
+            description=descriptions["create"],
+            request=write_request,
+            responses={
+                201: CrateItemSummarySerializer,
+                404: ErrorResponseSerializer,
+                409: ErrorResponseSerializer,
+            },
+        ),
+        "update": extend_schema(
+            description=descriptions["update"],
+            request=write_request,
+            responses=write_responses,
+        ),
+        "partial_update": extend_schema(
+            request=write_request, responses=write_responses
+        ),
+        "destroy": extend_schema(
+            parameters=[
+                catalogue_param(document_param, required=True),
+                catalogue_param("crate_type", required=True),
+            ],
+            description=descriptions["destroy"],
+            responses={
+                204: None,
+                400: ErrorResponseSerializer,
+                409: ErrorResponseSerializer,
+            },
+        ),
+    }
 
 
-# A PATCH runs ``update`` with the same body and answer, so it documents them too.
 @extend_schema_view(
-    partial_update=extend_schema(
-        request=CrateInvoiceContentWriteRequestSerializer,
-        responses={
-            200: CrateItemSummarySerializer,
-            404: ErrorResponseSerializer,
-            409: ErrorResponseSerializer,
+    **_crate_line_schemas(
+        document_param="delivery_note_id",
+        write_request=CrateDeliveryNoteContentWriteRequestSerializer,
+        descriptions={
+            "list": (
+                "List a delivery note's crate lines: one per crate type, price, "
+                "rabatt and tax rate, named `{crate type id}_{row id}`."
+            ),
+            "create": (
+                "Add a crate row to a delivery note and answer with the crate line "
+                "that holds it."
+            ),
+            "update": (
+                "Set the amount, price, rabatt, tax rate and note of one crate line "
+                "of a delivery note, through adjustment entries. The id names the "
+                "line."
+            ),
+            "destroy": (
+                "Delete one crate line of a delivery note. The id names the line."
+            ),
         },
-    ),
+    )
 )
-class CrateContentInvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
-    read_permission = IsStaff
-    write_permission = IsOffice
+class CrateDeliveryNoteContentViewSet(_DocumentCrateLineViewSet):
+    serializer_class = CrateDeliveryNoteContentSerializer
+    row_model = CrateDeliveryNoteContent
+    document_model = DeliveryNoteReseller
+    document_field = "delivery_note"
+    document_label = "Delivery note"
+    document_not_found = DeliveryNoteNotFound
+    missing_required = CrateDeliveryNoteContentMissingRequired
+    finalized_code = "delivery_note.already_finalized"
+    write_request_serializer = CrateDeliveryNoteContentWriteRequestSerializer
+
+    def document_extras(self, document: DeliveryNoteReseller) -> dict[str, Any]:
+        return _delivery_note_extras(document)
+
+    def document_date(self, document: DeliveryNoteReseller) -> datetime.date:
+        return date_from_order(document.order)
+
+
+@extend_schema_view(
+    **_crate_line_schemas(
+        document_param="invoice_id",
+        write_request=CrateInvoiceContentWriteRequestSerializer,
+        descriptions={
+            "list": (
+                "List an invoice's crate lines: one per crate type, price, rabatt "
+                "and tax rate, named `{crate type id}_{row id}`."
+            ),
+            "create": (
+                "Add a crate row to an invoice and answer with the crate line that "
+                "holds it."
+            ),
+            "update": (
+                "Set the amount, price, rabatt, tax rate and note of one crate line "
+                "of an invoice, through adjustment entries. The id names the line."
+            ),
+            "destroy": "Delete one crate line of an invoice. The id names the line.",
+        },
+    )
+)
+class CrateContentInvoiceResellerViewSet(_DocumentCrateLineViewSet):
     serializer_class = CrateContentInvoiceResellerSerializer
+    row_model = CrateContentInvoiceReseller
+    document_model = InvoiceReseller
+    document_field = "invoice"
+    document_label = "Invoice"
+    document_not_found = InvoiceNotFound
+    missing_required = CrateContentInvoiceMissingRequired
+    finalized_code = "invoice.already_finalized"
+    write_request_serializer = CrateInvoiceContentWriteRequestSerializer
 
-    def get_queryset(self) -> QuerySet[CrateContentInvoiceReseller]:
-        return CrateContentInvoiceReseller.objects.select_related(
-            "crate_type", "invoice"
-        )
+    def document_extras(self, document: InvoiceReseller) -> dict[str, Any]:
+        return _invoice_extras(document)
 
-    def _get_crate_summary(
-        self,
-        invoice: InvoiceReseller,
-        crate_type: Crate,
-        row_pk: str,
-        requested_id: str,
-    ) -> dict[str, Any]:
-        """The crate line holding the row ``row_pk``; a zero line under
-        ``requested_id`` when there is none."""
-        extras = _invoice_extras(invoice)
-        rows = CrateContentInvoiceReseller.objects.filter(
-            invoice=invoice, crate_type=crate_type
-        ).select_related("crate_type")
-        line = summarize_crate_line(rows, row_pk, extras=extras)
-        if line is not None:
-            return line
-        placeholder = build_crate_summary_row(
-            crate_type_id=str(crate_type.id),
-            crate_type_name=crate_type.name,
-            amount=0,
-            price=0,
-            rabatt=0,
-            tax_rate=get_default_tax_rate_crates(),
-            extras=extras,
-        )
-        placeholder["id"] = requested_id
-        return placeholder
-
-    @extend_schema(
-        parameters=[catalogue_param("invoice_id", required=True)],
-        description=(
-            "List an invoice's crate lines: one per crate type, price, rabatt and "
-            "tax rate, named `{crate type id}_{row id}`."
-        ),
-        responses={
-            200: CrateItemSummarySerializer(many=True),
-            400: ErrorResponseSerializer,
-            404: ErrorResponseSerializer,
-        },
-    )
-    def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        params = validate_query_params(request, required=["invoice_id"])
-        invoice = get_or_404(
-            InvoiceReseller,
-            params["invoice_id"],
-            "Invoice",
-            error_cls=InvoiceNotFound,
-        )
-
-        rows = CrateContentInvoiceReseller.objects.filter(
-            invoice=invoice
-        ).select_related("crate_type")
-        summary = summarize_crate_items(rows, extras=_invoice_extras(invoice))
-        return Response(summary)
-
-    @transaction.atomic
-    @extend_schema(
-        description=(
-            "Add a crate row to an invoice and answer with the crate line that "
-            "holds it."
-        ),
-        request=CrateInvoiceContentWriteRequestSerializer,
-        responses={
-            201: CrateItemSummarySerializer,
-            404: ErrorResponseSerializer,
-            409: ErrorResponseSerializer,
-        },
-    )
-    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        _reject_if_crates_disabled()
-        invoice_id = body(request).get("invoice_id")
-        crate_type_id = body(request).get("crate_type")
-
-        # The same three-key pre-check ``update`` runs — see the delivery-note
-        # sibling for the rationale.
-        if not all([invoice_id, crate_type_id]) or body(request).get("amount") is None:
-            raise CrateContentInvoiceMissingRequired(
-                "invoice_id, crate_type and amount are required"
-            )
-
-        invoice = get_or_404(
-            InvoiceReseller, invoice_id, "Invoice", error_cls=InvoiceNotFound
-        )
-        invoice.assert_not_finalized(label="Invoice", code="invoice.already_finalized")
-
-        crate_type = get_or_404(
-            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
-        )
-        data = _validated_crate_write(
-            CrateInvoiceContentWriteRequestSerializer, request
-        )
-
-        # Fall through the canonical resolution chain when the caller
-        # didn't pin a tax_rate: live CrateNetPrice → tenant setting →
-        # hardcoded crate default. See utils/tax_rate_utils.py.
-        requested_tax_rate = data.get("tax_rate")
-        if requested_tax_rate is None:
-            requested_tax_rate = _get_tax_rate(crate_type, invoice.date)
-        row = CrateContentInvoiceReseller.objects.create(
-            invoice=invoice,
-            crate_type=crate_type,
-            amount=data["amount"],
-            price_per_unit=data.get("price_per_unit"),
-            rabatt=data.get("rabatt", 0),
-            tax_rate=requested_tax_rate,
-            note=data.get("note", ""),
-        )
-
-        return Response(
-            self._get_crate_summary(invoice, crate_type, row.pk, crate_line_id([row])),
-            status=status.HTTP_201_CREATED,
-        )
-
-    @transaction.atomic
-    @extend_schema(
-        description=(
-            "Set the amount, price, rabatt, tax rate and note of one crate line "
-            "of an invoice, through adjustment entries. The id names the line."
-        ),
-        request=CrateInvoiceContentWriteRequestSerializer,
-        responses={
-            200: CrateItemSummarySerializer,
-            404: ErrorResponseSerializer,
-            409: ErrorResponseSerializer,
-        },
-    )
-    def update(
-        self,
-        request: Request,
-        pk: str | None = None,
-        **kwargs: Any,
-    ) -> Response:
-        _reject_if_crates_disabled()
-        invoice_id = body(request).get("invoice_id")
-        crate_type_id = body(request).get("crate_type")
-
-        if not all([invoice_id, crate_type_id]) or body(request).get("amount") is None:
-            raise CrateContentInvoiceMissingRequired(
-                "invoice_id, crate_type and amount are required"
-            )
-
-        invoice = get_or_404(
-            InvoiceReseller, invoice_id, "Invoice", error_cls=InvoiceNotFound
-        )
-        invoice.assert_not_finalized(label="Invoice", code="invoice.already_finalized")
-
-        crate_type = get_or_404(
-            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
-        )
-        line_id = _crate_line_of_type(pk, crate_type)
-        data = _validated_crate_write(
-            CrateInvoiceContentWriteRequestSerializer, request
-        )
-
-        # Same canonical resolution as create() above.
-        fields = _crate_update_fields(
-            data, lambda: _get_tax_rate(crate_type, invoice.date)
-        )
-        row_pk = _write_crate_line(
-            _DocumentCrateRows(
-                CrateContentInvoiceReseller, "invoice", invoice, crate_type
-            ),
-            line_id,
-            data["amount"],
-            fields,
-        )
-
-        return Response(
-            self._get_crate_summary(invoice, crate_type, row_pk, str(pk)),
-            status=status.HTTP_200_OK,
-        )
-
-    @transaction.atomic
-    @extend_schema(
-        parameters=[
-            catalogue_param("invoice_id", required=True),
-            catalogue_param("crate_type", required=True),
-        ],
-        description="Delete one crate line of an invoice. The id names the line.",
-        responses={
-            204: None,
-            400: ErrorResponseSerializer,
-            409: ErrorResponseSerializer,
-        },
-    )
-    def destroy(
-        self,
-        request: Request,
-        pk: str | None = None,
-        **kwargs: Any,
-    ) -> Response:
-        params = validate_query_params(request, optional=["invoice_id", "crate_type"])
-        invoice_id = params["invoice_id"] or body(request).get("invoice_id")
-        crate_type_id = params["crate_type"] or body(request).get("crate_type")
-
-        if not invoice_id or not crate_type_id:
-            raise CrateContentInvoiceMissingRequired(
-                "invoice_id and crate_type query parameters are required"
-            )
-
-        invoice = get_or_404(
-            InvoiceReseller, invoice_id, "Invoice", error_cls=InvoiceNotFound
-        )
-        invoice.assert_not_finalized(label="Invoice", code="invoice.already_finalized")
-
-        crate_type = get_or_404(
-            Crate, crate_type_id, "Crate type", error_cls=CrateNotFound
-        )
-
-        _delete_crate_line(
-            _DocumentCrateRows(
-                CrateContentInvoiceReseller, "invoice", invoice, crate_type
-            ),
-            _crate_line_of_type(pk, crate_type),
-        )
-
-        return Response(status=status.HTTP_204_NO_CONTENT)
+    def document_date(self, document: InvoiceReseller) -> datetime.date:
+        # The column is nullable only while an invoice is being built; a
+        # saved one carries its date.
+        return document.date or timezone.localdate()
 
 
 # ---------------------------------------------------------------------------

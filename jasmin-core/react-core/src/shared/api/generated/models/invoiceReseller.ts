@@ -62,7 +62,7 @@ export interface InvoiceReseller {
   readonly cancels_invoice_number: string | null;
   readonly created_at: string;
   /** @nullable */
-  due_date?: string | null;
+  readonly due_date: string | null;
   /** @nullable */
   paid_at?: string | null;
   readonly is_finalized: boolean;

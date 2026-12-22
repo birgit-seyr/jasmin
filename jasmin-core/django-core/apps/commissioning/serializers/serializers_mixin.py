@@ -1,10 +1,11 @@
 import copy
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.utils.serializer_helpers import BindingDict
 
 from core.errors import JasminError
 
@@ -247,7 +248,7 @@ class NameFieldMixin:
     """Mixin to automatically add related name fields."""
 
     # Define which name fields you want (override in subclass if needed)
-    NAME_FIELDS = []  # e.g., [('share_article_name', 'share_article.name')]
+    NAME_FIELDS: ClassVar[list[str | tuple[str, str]]] = []
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -743,6 +744,11 @@ class DynamicContactFieldsMixin:
     """
 
     contact_field_names: tuple[str, ...] = ()
+
+    if TYPE_CHECKING:
+
+        @property
+        def fields(self) -> BindingDict: ...
 
     def _add_contact_fields(self, *, required_from_model: bool) -> None:
         """Add the contact fields, each as required as the model makes it when

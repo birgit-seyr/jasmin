@@ -22,6 +22,11 @@ if TYPE_CHECKING:
     # here needs the concrete class at runtime.
     from apps.accounts.models import JasminUser
 
+    # A plain mixin at runtime, always combined with a model.
+    _ModelMixinBase = models.Model
+else:
+    _ModelMixinBase = object
+
 from .managers import (
     CurrentActiveManager,
     DeliveryWeekActiveOnlyManager,
@@ -267,7 +272,7 @@ class TimeBoundMixin(models.Model):
         _sentinel = datetime.date(9999, 12, 31)
 
         filter_kwargs = {
-            field: getattr(self, field) for field in self.overlap_unique_fields
+            field: getattr(self, field) for field in self.overlap_unique_fields or ()
         }
         siblings = self.__class__.objects.filter(**filter_kwargs).exclude(pk=self.pk)
 
@@ -416,6 +421,9 @@ def validate_nullable_date_order(
 
 class PricingMixin:
     """Mixin for models that have a related 'pricing' queryset with TimeBoundMixin entries."""
+
+    if TYPE_CHECKING:
+        pricing: Any
 
     def get_pricing_on_date(self, date: datetime.date):
         # newest-effective-wins tie-break: the pricing models declare their own
@@ -707,7 +715,7 @@ class FinalizableMixin(models.Model):
             return False
 
         with transaction.atomic():
-            locked = type(self).objects.select_for_update().get(pk=self.pk)
+            locked = type(self)._default_manager.select_for_update().get(pk=self.pk)
             if locked.is_finalized:
                 # Lost the race — another transaction finalized between the
                 # fast-path check and acquiring the lock. Reconcile the
@@ -746,7 +754,7 @@ class FinalizableMixin(models.Model):
         (the trigger whitelists it) and only then null the audit columns.
         """
         with transaction.atomic():
-            locked = type(self).objects.select_for_update().get(pk=self.pk)
+            locked = type(self)._default_manager.select_for_update().get(pk=self.pk)
             if locked.is_finalized:
                 locked.is_finalized = False
                 locked.save(update_fields=["is_finalized"])
@@ -761,67 +769,7 @@ class FinalizableMixin(models.Model):
             self.finalized_by_id = None
 
 
-class FinalizedProtectedQuerySet(models.QuerySet):
-    """QuerySet that protects finalized rows from bulk ``update()`` and
-    ``delete()``.
-
-    Pairs with ``FinalizedProtectedMixin``. Together with the per-table
-    Postgres triggers (installed by migration
-    ``0002_finalized_protection_and_reference_data``; CLAUDE.md lists the
-    later rebuilds of their functions) this gives three layers of defence:
-
-    1. ``FinalizedProtectedMixin`` — per-instance ``save()`` / ``delete()``.
-    2. ``FinalizedProtectedQuerySet`` (this class) — ORM bulk paths
-       (``QuerySet.update()``, ``QuerySet.delete()``, ``bulk_update`` which
-       internally calls ``update()``).
-    3. Postgres triggers — catches raw SQL and any ORM path that bypasses
-       both Python layers.
-    """
-
-    def update(self, **kwargs):
-        # One-way enforcement, mirroring the save() layer: a bulk
-        # ``update(is_finalized=False)`` on a legally-immutable model must be
-        # refused when the queryset touches any finalized row. The generic
-        # whitelist check below subtracts ``is_finalized`` unconditionally, so
-        # without this the unfinalize bulk path would slip past the Python
-        # layer and rely on the Postgres trigger alone.
-        if (
-            getattr(self.model, "IS_FINALIZED_ONE_WAY", False)
-            and kwargs.get("is_finalized") is False
-            and self.filter(is_finalized=True).exists()
-        ):
-            from apps.commissioning.errors import FinalizedError
-
-            raise FinalizedError(
-                f"Cannot bulk-unfinalize {self.model.__name__} — finalized "
-                "documents of this type are legally immutable. To reverse, "
-                "create a storno; to revise, issue a correction document."
-            )
-
-        allowed = set(getattr(self.model, "ALLOWED_FINALIZED_UPDATES", []))
-        disallowed = set(kwargs) - allowed - {"is_finalized"}
-        # Only block when the queryset actually touches finalized rows AND the
-        # caller is updating fields that are not whitelisted.
-        if disallowed and self.filter(is_finalized=True).exists():
-            raise ValidationError(
-                f"Cannot bulk-update {self.model.__name__} — queryset includes "
-                f"finalized rows. Disallowed fields: "
-                f"{', '.join(sorted(disallowed))}. Only these fields can be "
-                f"updated when finalized: "
-                f"{', '.join(sorted(allowed)) or '(none)'}"
-            )
-        return super().update(**kwargs)
-
-    def delete(self):
-        if self.filter(is_finalized=True).exists():
-            raise ValidationError(
-                f"Cannot bulk-delete {self.model.__name__} — queryset includes "
-                f"finalized rows."
-            )
-        return super().delete()
-
-
-class FinalizedProtectedMixin:
+class FinalizedProtectedMixin(_ModelMixinBase):
     """Mixin that prevents modification/deletion when finalized.
 
     Must be used together with ``FinalizableMixin`` on a concrete Model.
@@ -854,6 +802,9 @@ class FinalizedProtectedMixin:
     ``QuerySet.update()`` and raw SQL.
     """
 
+    if TYPE_CHECKING:
+        is_finalized: Any
+
     ALLOWED_FINALIZED_UPDATES: list[str] = []
     #: FK field names whose target object must NOT be finalized at INSERT,
     #: and which may not be re-pointed onto or off a finalized parent.
@@ -868,6 +819,20 @@ class FinalizedProtectedMixin:
     #: UStG §14 "legally immutable once issued" documents. The matching
     #: Postgres trigger refuses the same transition.
     IS_FINALIZED_ONE_WAY: bool = False
+
+    def _updatable_when_finalized(self) -> set[str]:
+        """``ALLOWED_FINALIZED_UPDATES`` with each FK's attname beside its field
+        name: Django accepts either in ``update_fields`` (``cancelled_by_invoice``
+        / ``cancelled_by_invoice_id``), and so does the Postgres trigger."""
+        allowed = set(self.ALLOWED_FINALIZED_UPDATES)
+        for field_name in self.ALLOWED_FINALIZED_UPDATES:
+            try:
+                field = self._meta.get_field(field_name)
+            except FieldDoesNotExist:
+                continue
+            if isinstance(field, models.Field):
+                allowed.add(field.attname)
+        return allowed
 
     def _check_no_finalized_parent_on_insert(self) -> None:
         from apps.commissioning.errors import FinalizedError
@@ -974,7 +939,7 @@ class FinalizedProtectedMixin:
         ):
             was_finalized = (
                 type(self)
-                .objects.filter(pk=self.pk)
+                ._default_manager.filter(pk=self.pk)
                 .values_list("is_finalized", flat=True)
                 .first()
             )
@@ -993,17 +958,7 @@ class FinalizedProtectedMixin:
                 return
 
             if update_fields:
-                # Accept both a FK's field name AND its attname in update_fields
-                # (Django allows either, e.g. ``cancelled_by_invoice`` /
-                # ``cancelled_by_invoice_id``) so a legitimate attname-based save
-                # isn't spuriously rejected while the Postgres trigger allows it.
-                allowed = set(self.ALLOWED_FINALIZED_UPDATES)
-                for field_name in self.ALLOWED_FINALIZED_UPDATES:
-                    try:
-                        allowed.add(self._meta.get_field(field_name).attname)
-                    except FieldDoesNotExist:
-                        pass
-                disallowed = set(update_fields) - allowed
+                disallowed = set(update_fields) - self._updatable_when_finalized()
                 if disallowed:
                     raise FinalizedError(
                         f"Cannot modify {self.__class__.__name__} — it has been finalized. "
@@ -1022,14 +977,14 @@ class FinalizedProtectedMixin:
 
         super().save(*args, **kwargs)
 
-    def delete(self, *args, **kwargs) -> None:
+    def delete(self, *args, **kwargs) -> tuple[int, dict[str, int]]:
         from apps.commissioning.errors import FinalizedError
 
         if self.is_finalized:
             raise FinalizedError(
                 f"Cannot delete {self.__class__.__name__} — it has been finalized"
             )
-        super().delete(*args, **kwargs)
+        return super().delete(*args, **kwargs)
 
 
 def delete_parent_if_childless(parent, child_accessors: list[str]) -> None:
@@ -1058,8 +1013,14 @@ class NumberedDocumentMixin(models.Model):
     Subclasses should define DOCUMENT_TYPE to specify the document type.
     """
 
+    if TYPE_CHECKING:
+        # Columns of the document models.
+        date: Any
+        year: Any
+        is_finalized: Any
+
     # Subclasses must define this
-    DOCUMENT_TYPE = None  # e.g., 'order', 'delivery_note', 'invoice'
+    DOCUMENT_TYPE: str | None = None  # e.g., 'order', 'delivery_note', 'invoice'
 
     # ``prefix`` must NOT be nullable: PostgreSQL treats NULL as distinct
     # in the ``UNIQUE (prefix, number)`` constraints declared on each
@@ -1089,7 +1050,7 @@ class NumberedDocumentMixin(models.Model):
             ),
         }
         try:
-            return mapping[self.DOCUMENT_TYPE]
+            return mapping[self.DOCUMENT_TYPE or ""]
         except KeyError as exc:
             raise ValueError(f"Unknown DOCUMENT_TYPE: {self.DOCUMENT_TYPE}") from exc
 
@@ -1119,7 +1080,7 @@ class NumberedDocumentMixin(models.Model):
         not by row-level FOR UPDATE — which Postgres ignores when the
         query carries aggregates.
         """
-        return self.__class__.objects.all()
+        return self.__class__._default_manager.all()
 
     def _compute_next_number(self, qs: models.QuerySet) -> int:
         """Compute the next sequence number from ``qs`` and update ``self.prefix``.

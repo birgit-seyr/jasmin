@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -9,7 +9,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .base import JasminModel
-from .basics import ShareArticle
+from .basics import ShareArticle, Storage
 from .choices import DayNumberOptions
 from .fields import delivery_week_field, size_vegetable_field, unit_field
 from .managers import before_day_q
@@ -91,6 +91,10 @@ class DocumentationMixin(models.Model):
 
 
 class RequiresShortTermStorageMixin(models.Model):
+    if TYPE_CHECKING:
+        storage: Storage
+        storage_id: str
+
     class Meta:
         abstract = True
 
@@ -121,6 +125,10 @@ class RequiresHarvestStorageMixin(models.Model):
     invariant (unnoticed on ``bulk_create``, which bypasses ``full_clean``, but a
     PATCH via the viewset would raise a 500).
     """
+
+    if TYPE_CHECKING:
+        storage: Storage
+        storage_id: str
 
     class Meta:
         abstract = True

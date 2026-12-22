@@ -22,7 +22,7 @@ Usage:
 
 from __future__ import annotations
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.db.models import Q
 from django_tenants.utils import schema_context
@@ -33,7 +33,7 @@ from apps.commissioning.models import (
     CrateOrderContent,
 )
 from apps.commissioning.services.crate_content_service import CrateContentService
-from apps.shared.tenants.models import Tenant
+from apps.shared.tenants.sweep import command_tenants
 
 LEGACY_NOTE_PATTERN = r"^[+-][1-9][0-9]*$"
 
@@ -84,18 +84,8 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        tenant_slug = options.get("tenant")
-        if tenant_slug:
-            tenants = Tenant.objects.filter(schema_name=tenant_slug)
-            if not tenants.exists():
-                raise CommandError(f"No tenant with schema '{tenant_slug}'.")
-        else:
-            tenants = Tenant.objects.filter(is_active=True).exclude(
-                schema_name="public"
-            )
-
         dry_run = options["dry_run"]
-        for tenant in tenants:
+        for tenant in command_tenants(options.get("tenant")):
             with schema_context(tenant.schema_name):
                 suffix = " (dry run)" if dry_run else ""
                 self.stdout.write(f"Tenant {tenant.schema_name}{suffix}:")

@@ -34,6 +34,7 @@ from ..serializers.imports_serializer import (
 )
 from ..services.share_import_service import ShareImportService
 from ..utils.query_params import validate_query_params
+from ..utils.read_only_week import refuse_read_only_week
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +152,8 @@ class ShareImportBatchViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSe
             # Ingest is idempotent on (year, week, bytes), so the file in force
             # for that week is refused here — with the batch id and status in
             # ``details`` — instead of coming back as a success whose preview
-            # and apply both answer 400.
+            # and apply both answer 400. A read-only week is refused too
+            # (``PastWeekError``).
             409: ErrorResponseSerializer,
         },
     )
@@ -167,6 +169,9 @@ class ShareImportBatchViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSe
         f = serializer.validated_data["file"]
         year = serializer.validated_data["year"]
         week = serializer.validated_data["delivery_week"]
+        # The office imports no week the planning shows read-only. The host's
+        # sync calls the service directly and is never refused.
+        refuse_read_only_week(year, week)
 
         batch = ShareImportService.ingest_upload(
             file_bytes=f.read(),
@@ -246,11 +251,14 @@ class ShareImportBatchViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSe
                     "batch": ShareImportBatchSerializer(),
                 },
             ),
+            # ``PastWeekError``: the batch's week is read-only.
+            409: ErrorResponseSerializer,
         },
     )
     @action(detail=True, methods=["post"], url_path="apply")
     def apply(self, request: Request, pk: str | None = None) -> Response:
         batch = self.get_object()
+        refuse_read_only_week(batch.year, batch.delivery_week)
         outcome = ShareImportService.parse_and_validate(batch)
         if not outcome.is_ok:
             batch.refresh_from_db()

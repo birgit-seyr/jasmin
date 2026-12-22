@@ -13,9 +13,14 @@ import logging
 from unittest import mock
 
 import pytest
+from django.core.management.base import CommandError
 
 from apps.shared.tenants.models import Tenant
-from apps.shared.tenants.sweep import SWEEP_FAILURE_ALERT_SECONDS, for_each_tenant
+from apps.shared.tenants.sweep import (
+    SWEEP_FAILURE_ALERT_SECONDS,
+    command_tenants,
+    for_each_tenant,
+)
 
 
 @pytest.mark.django_db
@@ -125,3 +130,27 @@ def test_a_clean_sweep_alerts_nobody(tenant):
         assert for_each_tenant(lambda _tenant: None, label="test.sweep") == 0
 
     alert.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_a_command_without_tenant_runs_on_every_active_tenant(tenant):
+    schemas = {t.schema_name for t in command_tenants(None)}
+    assert tenant.schema_name in schemas
+    assert "public" not in schemas
+
+    Tenant.objects.filter(pk=tenant.pk).update(is_active=False)
+    assert tenant.schema_name not in {t.schema_name for t in command_tenants(None)}
+
+
+@pytest.mark.django_db
+def test_a_named_tenant_runs_alone_even_when_inactive(tenant):
+    Tenant.objects.filter(pk=tenant.pk).update(is_active=False)
+    assert [t.schema_name for t in command_tenants(tenant.schema_name)] == [
+        tenant.schema_name
+    ]
+
+
+@pytest.mark.django_db
+def test_an_unknown_tenant_stops_the_command(tenant):
+    with pytest.raises(CommandError, match="no_such_schema"):
+        command_tenants("no_such_schema")

@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from django.db import transaction
 from django.db.models import Q
@@ -35,6 +36,9 @@ from ..models.choices import UnitOptions
 from ..utils.iso_week_utils import compute_rolled_back_week, make_noon_datetime
 from .past_days import PastDays
 
+if TYPE_CHECKING:
+    from ..models import Forecast, OrderContent, Reseller, ShareArticle, ShareContent
+
 logger = logging.getLogger(__name__)
 
 _AMOUNT_PER_PU_MAP: dict[str, str] = {
@@ -49,62 +53,38 @@ _AMOUNT_PER_PU_MAP: dict[str, str] = {
 # ──────────────────────────────────────────────────────
 
 
+@dataclass(kw_only=True)
 class TheoreticalSourceData:
-    """Normalised view of a ShareContent or OrderContent for theoretical object creation."""
+    """Normalised view of a ShareContent or OrderContent for theoretical object
+    creation. Exactly one of ``share_content`` and ``order_content`` is set."""
 
-    def __init__(
-        self,
-        *,
-        year: int,
-        delivery_week: int,
-        delivery_day: int,
-        harvesting_day: int | None,
-        washing_day: int | None,
-        cleaning_day: int | None,
-        share_article,
-        amount,
-        unit: str,
-        size: str,
-        note: str | None,
-        washing: bool,
-        cleaning: bool,
-        forecast=None,
-        seller=None,
-        is_purchased: bool = False,
-        # One of these will be set
-        share_content=None,
-        order_content=None,
-        storage: Storage | None = None,
-        # For share_contents: pre-computed total amount (amount * total_quantity)
-        total_amount_for_shares=None,
-        # For share_contents: size from forecast
-        harvest_size: str | None = None,
-        comes_from_long_term_storage: bool = False,
-    ):
-        self.year = year
-        self.delivery_week = delivery_week
-        self.delivery_day = delivery_day
-        self.harvesting_day = harvesting_day
-        self.washing_day = washing_day
-        self.cleaning_day = cleaning_day
-        self.share_article = share_article
-        self.amount = amount
-        self.unit = unit
-        self.size = size
-        self.note = note
-        self.washing = washing
-        self.cleaning = cleaning
-        self.forecast = forecast
-        self.seller = seller
-        self.is_purchased = is_purchased
-        self.share_content = share_content
-        self.order_content = order_content
-        self.storage = storage
-        self.total_amount_for_shares = (
-            total_amount_for_shares if total_amount_for_shares is not None else amount
-        )
-        self.harvest_size = harvest_size if harvest_size is not None else size
-        self.comes_from_long_term_storage = comes_from_long_term_storage
+    year: int
+    delivery_week: int
+    delivery_day: int
+    harvesting_day: int | None
+    washing_day: int | None
+    cleaning_day: int | None
+    share_article: ShareArticle
+    amount: Decimal | None
+    unit: str
+    size: str
+    note: str | None
+    washing: bool
+    cleaning: bool
+    forecast: Forecast | None = None
+    seller: Reseller | None = None
+    is_purchased: bool = False
+    share_content: ShareContent | None = None
+    order_content: OrderContent | None = None
+    storage: Storage | None = None
+    # A share content's amount times the number of shares it fills; ``amount``
+    # when not given.
+    total_amount_for_shares: Decimal | None = None
+    comes_from_long_term_storage: bool = False
+
+    def __post_init__(self) -> None:
+        if self.total_amount_for_shares is None:
+            self.total_amount_for_shares = self.amount
 
     @property
     def has_forecast(self) -> bool:
@@ -147,6 +127,8 @@ class TheoreticalSourceData:
     def source_key(self) -> tuple[str, str]:
         if self.share_content is not None:
             return ("share_content", self.share_content.pk)
+        if self.order_content is None:
+            raise ValueError("A source has a share content or an order content.")
         return ("order_content", self.order_content.pk)
 
 
@@ -175,7 +157,10 @@ def _build_theoretical_harvest(
         share_article=src.share_article,
         amount=src.total_amount_for_shares,
         unit=src.unit,
-        size=src.harvest_size,
+        # A linked forecast has the content's own size, so the harvest is
+        # planned on it: the actual harvest then offsets this one instead of
+        # landing on a separate size.
+        size=src.size,
         forecast=src.forecast,
         note=src.note,
         storage=src.storage,

@@ -1,0 +1,11 @@
+Hallo {{ member.first_name }},
+
+wir haben dir Geschäftsanteile bei {{ tenant_name }} ausgezahlt.
+
+Anzahl: {{ amount_of_coop_shares }}
+
+Datum der Auszahlung: {{ paid_back_date }}
+
+Falls dir etwas unklar ist, melde dich gerne bei uns.
+
+— Das Team von {{ tenant_name }}

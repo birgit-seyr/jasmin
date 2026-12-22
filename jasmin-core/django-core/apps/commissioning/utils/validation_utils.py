@@ -10,7 +10,7 @@ directly — callers don't need any error handling.
 from __future__ import annotations
 
 import datetime
-from typing import Any
+from typing import Any, Literal, overload
 
 from rest_framework.request import Request
 
@@ -74,6 +74,30 @@ def parse_body_int_fields(request: Request, field_names: list[str]) -> list[int]
         )
     refuse_a_week_the_year_does_not_have(parsed, PARAM_CATALOGUE)
     return [parsed[field_name] for field_name in field_names]
+
+
+@overload
+def parse_body_date(
+    request: Request,
+    field: str,
+    *,
+    required: Literal[True] = True,
+    code_prefix: str,
+    required_code: str | None = None,
+    format_code: str | None = None,
+) -> datetime.date: ...
+
+
+@overload
+def parse_body_date(
+    request: Request,
+    field: str,
+    *,
+    required: Literal[False],
+    code_prefix: str,
+    required_code: str | None = None,
+    format_code: str | None = None,
+) -> datetime.date | None: ...
 
 
 def parse_body_date(

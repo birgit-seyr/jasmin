@@ -255,7 +255,9 @@ class TestDeletePathsRecompute:
         # ShareContentViewSet.perform_destroy must capture both halves +
         # recalc. The endpoint's queryset is is_finalized-only, so the override is
         # exercised directly (route wiring verified separately via reverse()).
-        from apps.commissioning.viewsets.shares_viewsets import ShareContentViewSet
+        from apps.commissioning.viewsets.share_planning_viewsets import (
+            ShareContentViewSet,
+        )
 
         _article, _forecast, sc = _build_harvest_share_content()
         assert _has_theoretical_harvest_movement()

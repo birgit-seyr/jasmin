@@ -523,6 +523,43 @@ class TestSummaryInvoiceFromMultipleDeliveryNotes:
         assert len(lines) == 2
         assert {line.rabatt for line in lines} == {0, 10}
 
+    def test_lines_of_different_varieties_are_not_merged(self, tenant):
+        """Two delivery-note lines identical except for the variety stay two
+        lines, each with its own variety."""
+        _ensure_settings(connection.tenant)
+        reseller = ResellerFactory()
+        article = ShareArticleFactory()
+
+        delivery_notes = []
+        for week, sort in ((15, "Roter Kuri"), (16, "Butternut")):
+            order = OrderFactory(
+                reseller=reseller, year=2026, delivery_week=week, day_number=2
+            )
+            OrderContentFactory(
+                order=order,
+                share_article=article,
+                amount=Decimal("2"),
+                price_per_unit=Decimal("3.00"),
+                tax_rate=Decimal("7"),
+                sort=sort,
+                unit="KG",
+                size="M",
+            )
+            dn = DeliveryNoteService.create_from_order(order=order)
+            DeliveryNoteService.finalize_delivery_note(dn)
+            delivery_notes.append(dn)
+
+        invoice = InvoiceService.create_summary_invoice_from_delivery_notes(
+            delivery_notes=delivery_notes
+        )
+        invoice.refresh_from_db()
+
+        lines = list(invoice.items.filter(share_article=article))
+        assert {(line.sort, line.amount) for line in lines} == {
+            ("Roter Kuri", Decimal("2")),
+            ("Butternut", Decimal("2")),
+        }
+
     def test_crate_only_invoice_can_be_finalized(self, tenant):
         """A crate-only (deposit/Pfand) invoice has no article items but
         must still finalize — the empty-guard checks BOTH collections,

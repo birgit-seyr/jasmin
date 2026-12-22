@@ -206,7 +206,9 @@ class TestMemberViewSet:
         member = MemberFactory(
             admin_confirmed=True, entry_date=datetime.date(2026, 1, 5)
         )
-        share = CoopShareFactory(member=member)
+        share = CoopShareFactory(
+            member=member, paid_at=datetime.datetime(2026, 1, 5, tzinfo=datetime.UTC)
+        )
         resp = api_client.post(
             reverse("member-cancel", kwargs={"pk": member.pk}),
             {"effective_at": "2026-06-29", "reason": "moved away"},
@@ -677,6 +679,18 @@ class TestSubscriptionViewSet:
         resp = api_client.post(reverse("abos-confirm", kwargs={"pk": sub.pk}))
         assert resp.status_code == status.HTTP_409_CONFLICT
         assert resp.data["code"] == "member.already_cancelled"
+        sub.refresh_from_db()
+        assert not sub.admin_confirmed
+
+    def test_confirm_without_a_price_is_refused(self, api_client, tenant):
+        """An imported subscription may come without a price; confirmed, it
+        would bill nothing."""
+        sub = SubscriptionFactory(price_per_delivery=None)
+
+        resp = api_client.post(reverse("abos-confirm", kwargs={"pk": sub.pk}))
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "subscription.price_missing"
         sub.refresh_from_db()
         assert not sub.admin_confirmed
 

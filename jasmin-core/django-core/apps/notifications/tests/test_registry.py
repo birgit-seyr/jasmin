@@ -78,6 +78,10 @@ def test_lists_a_categorys_templates_in_the_order_the_emails_go_out():
         "commissioning.trial_subscription_ending",
         "commissioning.trial_converted",
         "commissioning.member_cancelled",
+        "commissioning.subscription_cancelled",
+        "commissioning.coop_shares_confirmed",
+        "commissioning.coop_shares_repaid",
+        "payments.sepa_mandate_confirmed",
     ]
 
 

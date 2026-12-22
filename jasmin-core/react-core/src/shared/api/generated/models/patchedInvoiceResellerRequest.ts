@@ -14,8 +14,6 @@
  */
 export interface PatchedInvoiceResellerRequest {
   /** @nullable */
-  due_date?: string | null;
-  /** @nullable */
   paid_at?: string | null;
   has_been_paid?: boolean;
   items_are_grouped?: boolean;

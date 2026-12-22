@@ -39,14 +39,10 @@ from core.serializers import ErrorResponseSerializer
 
 from ..errors import (
     AccountingEmailMissing,
-    DocumentNotFinalized,
-    DocumentPdfMissing,
     InvoiceEInvoiceFailed,
     InvoiceEInvoiceMissing,
     OfferGroupCannotDeleteDefault,
     OfferGroupInUse,
-    ResellerEmailMissing,
-    ResellerInvoiceEmailDisabled,
 )
 from ..models import (
     CrateContentInvoiceReseller,
@@ -109,6 +105,11 @@ from ..services.facturx_pdfa3 import (
     embed_facturx_or_fallback,
 )
 from ..services.order_content_service import AMOUNT_NOT_SENT
+from ..services.send_failures import (
+    file_failure,
+    raise_send_failure,
+    send_failure,
+)
 from ..services.tier_price import set_customer_line_price
 from ..utils import get_contact_annotations
 from ..utils.query_params import PARAM_CATALOGUE, validate_query_params
@@ -1003,76 +1004,11 @@ class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
                 uploaded_file, uploaded_xml, invoice_pk=invoice.pk
             )
 
-        from django.db import transaction
-        from django.utils import timezone
+        stored = InvoiceService.store_uploaded_pdf(invoice, uploaded_file, uploaded_xml)
 
-        from apps.commissioning.models import InvoiceReseller
-        from apps.commissioning.services.invoice_service import (
-            InvoiceService as _InvoiceServiceForSend,
-        )
-
-        # Lock the invoice row and decide + STAMP the send markers inside
-        # ONE transaction, so two concurrent upload_pdf calls (double-click / retry
-        # storm) can't both observe "not yet sent" and both fire — the second
-        # blocks on the lock, then reads the marker as already set and skips. The
-        # stamp is a claim: only a send that will happen is claimed (there is a
-        # recipient address), and a send that fails or raises releases it, so a
-        # failed send doesn't leave the invoice marked as sent. The office sends
-        # again through ``send_to_reseller`` / ``send_to_accounting``.
-        with transaction.atomic():
-            locked = InvoiceReseller.objects.select_for_update().get(pk=invoice.pk)
-
-            should_send_to_reseller = (
-                not locked.has_been_sent_to_reseller
-                and _InvoiceServiceForSend.reseller_recipient(locked) is not None
-            )
-            should_send_to_accounting = (
-                not locked.has_been_sent_to_accounting
-                and _InvoiceServiceForSend.accounting_recipient() is not None
-            )
-
-            locked.file = uploaded_file
-            update_fields = ["file"]
-            if uploaded_xml:
-                locked.xml_file = uploaded_xml
-                update_fields.append("xml_file")
-
-            claimed_at = timezone.now()
-            if should_send_to_reseller:
-                locked.has_been_sent_to_reseller_at = claimed_at
-                update_fields.append("has_been_sent_to_reseller_at")
-            if should_send_to_accounting:
-                locked.has_been_sent_to_accounting_at = claimed_at
-                update_fields.append("has_been_sent_to_accounting_at")
-            locked.save(update_fields=update_fields)
-
-            # ``on_commit`` so the SMTP send fires only after the save lands.
-            # ``robust``: a failure in one send must neither skip the other nor
-            # turn the committed upload into an error response.
-            if should_send_to_reseller:
-                transaction.on_commit(
-                    lambda inv=locked: _InvoiceServiceForSend.send_claimed(
-                        inv,
-                        _InvoiceServiceForSend.send_to_reseller,
-                        timestamp_field="has_been_sent_to_reseller_at",
-                        claimed_at=claimed_at,
-                    ),
-                    robust=True,
-                )
-            if should_send_to_accounting:
-                transaction.on_commit(
-                    lambda inv=locked: _InvoiceServiceForSend.send_claimed(
-                        inv,
-                        _InvoiceServiceForSend.send_to_accounting,
-                        timestamp_field="has_been_sent_to_accounting_at",
-                        claimed_at=claimed_at,
-                    ),
-                    robust=True,
-                )
-
-        result = {"file": locked.file.url}
-        if locked.xml_file:
-            result["xml_file"] = locked.xml_file.url
+        result = {"file": stored.file.url}
+        if stored.xml_file:
+            result["xml_file"] = stored.xml_file.url
         return Response(result, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -1109,16 +1045,6 @@ class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         response["Content-Disposition"] = 'attachment; filename="e-invoice.pdf"'
         return response
 
-    @staticmethod
-    def _require_sendable(invoice: InvoiceReseller) -> None:
-        """An invoice email carries the finalized PDF, so both must exist."""
-        if not invoice.is_finalized:
-            raise DocumentNotFinalized("Invoice must be finalized before sending.")
-        if not invoice.file:
-            raise DocumentPdfMissing(
-                "PDF not yet uploaded — finalize and upload first."
-            )
-
     @extend_schema(
         request=None,
         responses={
@@ -1138,12 +1064,7 @@ class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         could not be loaded (logged server-side).
         """
         invoice = self.get_object()
-        self._require_sendable(invoice)
-        reseller = invoice.reseller
-        if not reseller.invoice_email:
-            raise ResellerEmailMissing("Reseller has no invoice_email configured.")
-        if not reseller.invoice_via_email:
-            raise ResellerInvoiceEmailDisabled("Reseller takes invoices on paper only.")
+        raise_send_failure(send_failure(invoice, invoice.reseller))
 
         sent = InvoiceService.send_to_reseller(invoice)
         invoice.refresh_from_db(fields=["has_been_sent_to_reseller_at"])
@@ -1175,7 +1096,7 @@ class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         out, for the reasons ``send_to_reseller`` lists.
         """
         invoice = self.get_object()
-        self._require_sendable(invoice)
+        raise_send_failure(file_failure(invoice))
         if InvoiceService.accounting_recipient() is None:
             raise AccountingEmailMissing("No accounting_email configured.")
 
@@ -1345,18 +1266,7 @@ class DeliveryNoteResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
 
         delivery_note = self.get_object()
 
-        if not delivery_note.is_finalized:
-            raise DocumentNotFinalized(
-                "Delivery note must be finalized before sending."
-            )
-        if not delivery_note.file:
-            raise DocumentPdfMissing(
-                "PDF not yet uploaded — finalize and upload first."
-            )
-
-        reseller = delivery_note.order.reseller
-        if not reseller.invoice_email:
-            raise ResellerEmailMissing("Reseller has no invoice_email configured.")
+        raise_send_failure(send_failure(delivery_note, delivery_note.order.reseller))
 
         sent = DeliveryNoteService.send_to_reseller(delivery_note)
         # Refresh from DB to pick up the timestamp if the service

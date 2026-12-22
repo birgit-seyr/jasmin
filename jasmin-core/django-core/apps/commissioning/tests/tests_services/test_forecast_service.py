@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from decimal import Decimal
 
 import pytest
@@ -318,3 +319,37 @@ class TestBulkCopyForecastToNextWeek:
         assert new_forecast is not None
         assert new_forecast.year == 2027
         assert new_forecast.delivery_week == 1
+
+    def test_a_size_ended_before_the_new_week_carries_over_as_its_successor(
+        self, tenant
+    ):
+        ending = ShareTypeVariationFactory(
+            size="M",
+            valid_from=datetime.date(2026, 1, 5),
+            valid_until=datetime.date(2026, 4, 12),  # Sunday of week 15
+        )
+        successor = ShareTypeVariationFactory(
+            share_type=ending.share_type,
+            size="M",
+            valid_from=datetime.date(2026, 4, 13),  # Monday of week 16
+        )
+        forecast = ForecastFactory(
+            year=2026,
+            delivery_week=15,
+            share_article=ShareArticleFactory(),
+            unit="KG",
+            size="M",
+            storage=StorageFactory(is_short_term_harvest_storage=True),
+        )
+        ForecastShareTypeVariationFactory(
+            forecast=forecast, share_type_variation=ending
+        )
+
+        new_forecast = ForecastService().bulk_copy_forecast_to_next_week(forecast)
+
+        assert new_forecast is not None
+        assert set(
+            new_forecast.forecastsharetypevariation_set.values_list(
+                "share_type_variation_id", flat=True
+            )
+        ) == {successor.pk}

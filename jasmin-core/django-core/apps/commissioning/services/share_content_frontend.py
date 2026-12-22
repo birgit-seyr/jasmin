@@ -358,7 +358,7 @@ class ShareContentFrontendData(ShareContentStock):
         amount_str = str(share_content.amount) if share_content.amount else 0
 
         if share_content.amount:
-            total_quantity = self._total_quantity_for(
+            total_quantity = self.total_quantity_for(
                 share_content, variation_totals_by_week
             )
             station_total = share_content.amount * total_quantity
@@ -583,7 +583,7 @@ class ShareContentFrontendData(ShareContentStock):
         for share_content in share_contents:
             if not share_content.amount:
                 continue
-            quantity = self._total_quantity_for(share_content, variation_totals_by_week)
+            quantity = self.total_quantity_for(share_content, variation_totals_by_week)
             if not quantity:
                 continue
             year = share_content.share.year

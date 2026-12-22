@@ -10,6 +10,7 @@ reservation itself is covered by ``test_capacity_reservation.py``.
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 from unittest import mock
 
 import pytest
@@ -75,11 +76,15 @@ def _mock_holds_and_email():
         yield
 
 
-def _pending(variation, dsd, quantity=1):
+_STORED_PRICE = Decimal("10.00")
+
+
+def _pending(variation, dsd, quantity=1, price_per_delivery=_STORED_PRICE):
     return SubscriptionFactory(
         share_type_variation=variation,
         default_delivery_station_day=dsd,
         quantity=quantity,
+        price_per_delivery=price_per_delivery,
         admin_confirmed=False,
         on_waiting_list=True,
         waiting_list_status=Subscription.WaitingListStatus.PENDING,
@@ -314,7 +319,7 @@ class TestWaitingListOfferPriceRules:
 
         sub.refresh_from_db()
         assert sub.waiting_list_status == Subscription.WaitingListStatus.PENDING
-        assert sub.price_per_delivery is None
+        assert sub.price_per_delivery == _STORED_PRICE
 
     def test_offer_keeping_a_stored_price_below_the_floor_is_refused(self, tenant, dsd):
         from decimal import Decimal
@@ -357,7 +362,23 @@ class TestWaitingListOfferPriceRules:
 
         sub.refresh_from_db()
         assert sub.waiting_list_status == Subscription.WaitingListStatus.PENDING
-        assert sub.price_per_delivery is None
+        assert sub.price_per_delivery == _STORED_PRICE
+
+    def test_an_entry_without_a_price_is_refused(self, tenant, dsd):
+        """An imported entry may come without a price; the accepted spot would
+        bill nothing."""
+        from apps.commissioning.errors import SubscriptionPriceMissing
+
+        sub = _pending(
+            ShareTypeVariationFactory(capacity=5), dsd, price_per_delivery=None
+        )
+
+        with pytest.raises(SubscriptionPriceMissing):
+            WaitingListOfferService.offer_spot(sub)
+
+        sub.refresh_from_db()
+        assert sub.waiting_list_status == Subscription.WaitingListStatus.PENDING
+        assert sub.notification_token is None
 
     @pytest.mark.parametrize(
         "price",
@@ -380,7 +401,7 @@ class TestWaitingListOfferPriceRules:
 
         sub.refresh_from_db()
         assert sub.waiting_list_status == Subscription.WaitingListStatus.PENDING
-        assert sub.price_per_delivery is None
+        assert sub.price_per_delivery == _STORED_PRICE
 
     def test_offer_at_the_widest_storable_amount_is_sent(self, tenant, dsd):
         """The bound is the column's, not a stricter one: the largest amount

@@ -1261,7 +1261,9 @@ class TestMyMembershipCancel:
     @time_machine.travel(datetime.date(2026, 6, 1), tick=False)
     def test_self_cancel_without_active_subscriptions(self, member_user, tenant):
         member = MemberFactory(user=member_user, admin_confirmed=True)
-        share = CoopShareFactory(member=member)
+        share = CoopShareFactory(
+            member=member, paid_at=datetime.datetime(2026, 1, 5, tzinfo=datetime.UTC)
+        )
         resp = _client_for(member_user).post(
             URL_MEMBERSHIP_CANCEL,
             {"effective_at": "2026-12-31", "reason": "leaving"},

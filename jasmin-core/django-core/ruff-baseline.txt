@@ -2,12 +2,11 @@
 # Managed by scripts/ruff_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/ruff_baseline.py freeze
-# 169 finding(s).
+# 166 finding(s).
 
 apps/accounts/backends.py: N806 Variable `UserModel` in function should be lowercase
 apps/accounts/models.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
-apps/accounts/services/registration_service.py: C901 `register_public_applicant` is too complex (13 > 10)
-apps/accounts/services/registration_service.py: PLR0915 Too many statements (55 > 50)
+apps/accounts/services/registration_service.py: C901 `register_public_applicant` is too complex (11 > 10)
 apps/accounts/services/user_admin_service.py: C901 `update_user_admin` is too complex (13 > 10)
 apps/accounts/tests/test_onboarding_member_invitations.py: PLR0913 Too many parameters in function definition (7 > 5)
 apps/authz/scoping.py: PLR0913 Too many parameters in function definition (6 > 5)
@@ -25,7 +24,6 @@ apps/commissioning/models/basics.py: N815 Variable `pieces_per_kg_L` in class sc
 apps/commissioning/models/basics.py: N815 Variable `pieces_per_kg_M` in class scope should not be mixedCase
 apps/commissioning/models/basics.py: N815 Variable `pieces_per_kg_S` in class scope should not be mixedCase
 apps/commissioning/models/days.py: PLR0913 Too many parameters in function definition (8 > 5)
-apps/commissioning/models/mixin.py: C901 `save` is too complex (11 > 10)
 apps/commissioning/serializers/documentation_serializer.py: N815 Variable `selectedData` in class scope should not be mixedCase
 apps/commissioning/serializers/documentation_serializer.py: N815 Variable `selectedData` in class scope should not be mixedCase
 apps/commissioning/serializers/shares_serializer.py: N815 Variable `kg_per_bunch_L` in class scope should not be mixedCase
@@ -101,7 +99,6 @@ apps/commissioning/services/snapshot_service.py: PLR0913 Too many parameters in 
 apps/commissioning/services/snapshot_service.py: PLR0913 Too many parameters in function definition (8 > 5)
 apps/commissioning/services/theoretical_objects.py: C901 `_create_theoretical_movements` is too complex (12 > 10)
 apps/commissioning/services/theoretical_objects.py: C901 `create_theoretical_objects` is too complex (17 > 10)
-apps/commissioning/services/theoretical_objects.py: PLR0913 Too many parameters in function definition (22 > 5)
 apps/commissioning/tasks.py: PLR0913 Too many parameters in function definition (7 > 5)
 apps/commissioning/tests/tests_lifecycle/test_lifecycle_multi_dn_invoice.py: N806 Variable `N_ORDERS_PER_RESELLER` in function should be lowercase
 apps/commissioning/tests/tests_lifecycle/test_lifecycle_multi_dn_invoice.py: N806 Variable `N_RESELLERS` in function should be lowercase
@@ -143,8 +140,8 @@ apps/commissioning/views/reseller_views.py: C901 `post` is too complex (12 > 10)
 apps/commissioning/views/stock_views.py: C901 `patch` is too complex (14 > 10)
 apps/commissioning/views/stock_views.py: PLR0915 Too many statements (54 > 50)
 apps/commissioning/viewsets/basics_viewsets.py: C901 `get_queryset` is too complex (11 > 10)
-apps/commissioning/viewsets/shares_viewsets.py: C901 `export_csv` is too complex (12 > 10)
-apps/commissioning/viewsets/shares_viewsets.py: C901 `perform_update` is too complex (11 > 10)
+apps/commissioning/viewsets/share_delivery_viewsets.py: C901 `perform_update` is too complex (11 > 10)
+apps/commissioning/viewsets/share_planning_viewsets.py: C901 `export_csv` is too complex (12 > 10)
 apps/cultivation/models/base.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
 apps/gdpr/models.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
 apps/gdpr/tests/test_field_classification_guard.py: C901 `_gather_pii_field_violations` is too complex (11 > 10)

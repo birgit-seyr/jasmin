@@ -1,0 +1,8 @@
+Hi {{ reseller.name }},
+
+Thank you, we've received the payment for invoice {{ invoice.number }}
+of {{ invoice.total }}.
+
+If anything is unclear, feel free to get in touch with us.
+
+— The {{ tenant_name }} team

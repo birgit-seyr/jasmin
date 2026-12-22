@@ -16,10 +16,12 @@ that the React client actually talks to.
 
 from __future__ import annotations
 
+import datetime
 import logging
 from unittest import mock
 
 import pytest
+import time_machine
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from rest_framework import status
@@ -55,6 +57,14 @@ def _csv(rows: list[str]) -> bytes:
 
 def _uploaded(name: str, content: bytes) -> SimpleUploadedFile:
     return SimpleUploadedFile(name, content, content_type="text/csv")
+
+
+@pytest.fixture(autouse=True)
+def _before_week_15():
+    """The imports name week 15 of 2026, which the office may change only
+    until it lies more than a week back: Monday of week 14."""
+    with time_machine.travel(datetime.datetime(2026, 3, 30, 12, 0), tick=False):
+        yield
 
 
 @pytest.fixture()
@@ -231,6 +241,37 @@ class TestShareImportBatchViewSet:
         # in VALIDATED (preview_ready is reached only after /preview/).
         assert resp.data["status"] == ShareImportBatch.STATUS_VALIDATED
         assert ShareImportBatch.objects.count() == 1
+
+    def test_upload_for_a_read_only_week_is_refused(self, api_client, world):
+        f = _uploaded("old.csv", _csv(["2026,12,STN-1,WED,VEG-M,4"]))
+        resp = api_client.post(
+            self.UPLOAD_URL,
+            {"file": f, "year": 2026, "delivery_week": 12},
+            format="multipart",
+        )
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "commissioning.past_week"
+        assert not ShareImportBatch.objects.exists()
+
+    def test_applying_a_batch_whose_week_turned_read_only_is_refused(
+        self, api_client, world
+    ):
+        f = _uploaded("ok.csv", _csv(["2026,15,STN-1,WED,VEG-M,4"]))
+        batch_id = api_client.post(
+            self.UPLOAD_URL,
+            {"file": f, "year": 2026, "delivery_week": 15},
+            format="multipart",
+        ).data["id"]
+
+        # Monday of week 17: week 15 lies more than a week back.
+        with time_machine.travel(datetime.datetime(2026, 4, 20, 12, 0), tick=False):
+            resp = api_client.post(
+                reverse("share_import_batch-apply", kwargs={"pk": batch_id})
+            )
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "commissioning.past_week"
+        assert not ExternalShareDemand.objects.exists()
 
     def test_list_filtered_by_status(self, api_client, world):
         f = _uploaded("ok.csv", _csv(["2026,15,STN-1,WED,VEG-M,4"]))

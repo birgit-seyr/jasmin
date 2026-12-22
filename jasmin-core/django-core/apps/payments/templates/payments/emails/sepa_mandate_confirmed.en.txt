@@ -1,0 +1,17 @@
+Hi {{ member.first_name }},
+
+A SEPA direct debit mandate is on file for your payments to {{ tenant_name }}.
+
+Mandate reference: {{ mandate_reference }}
+
+{% if creditor_id %}Creditor identifier: {{ creditor_id }}{% endif %}
+
+Account: {{ iban_masked }}
+
+Signed on: {{ signed_at }}
+
+If any of this is wrong or you don't know about this mandate, please contact us right away.
+
+If anything is unclear, feel free to get in touch with us.
+
+— The {{ tenant_name }} team

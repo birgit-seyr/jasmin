@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8" /><title>Your subscription is canceled</title></head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1f1f1f; max-width: 560px; margin: 0 auto; padding: 24px;">
+    <h1 style="font-size: 22px; font-weight: 600;">Hi {{ member.first_name }},</h1>
+    <p>
+      Your subscription <strong>{{ share_type_name }}</strong> at {{ tenant_name }} is canceled.
+      Its last day is <strong>{{ cancelled_effective_at }}</strong>.
+    </p>
+    {% if ended_with_it %}<p>These end with it: {{ ended_with_it }}.</p>{% endif %}
+    <p>
+      Until then you get your deliveries as usual.
+    </p>
+    <p style="color: #666; font-size: 12px; margin-top: 32px;">
+      If anything is unclear, feel free to get in touch with us.
+    </p>
+    <p style="color: #777; font-size: 13px;">— The {{ tenant_name }} team</p>
+  </body>
+</html>

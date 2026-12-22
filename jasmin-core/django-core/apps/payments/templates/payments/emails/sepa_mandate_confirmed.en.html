@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8" /><title>Your SEPA direct debit mandate</title></head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1f1f1f; max-width: 560px; margin: 0 auto; padding: 24px;">
+    <h1 style="font-size: 22px; font-weight: 600;">Hi {{ member.first_name }},</h1>
+    <p>
+      A SEPA direct debit mandate is on file for your payments to {{ tenant_name }}.
+    </p>
+    <p>
+      Mandate reference: <strong>{{ mandate_reference }}</strong>
+    </p>
+    {% if creditor_id %}<p>Creditor identifier: <strong>{{ creditor_id }}</strong></p>{% endif %}
+    <p>
+      Account: <strong>{{ iban_masked }}</strong>
+    </p>
+    <p>
+      Signed on: <strong>{{ signed_at }}</strong>
+    </p>
+    <p>
+      If any of this is wrong or you don't know about this mandate, please contact us right away.
+    </p>
+    <p style="color: #666; font-size: 12px; margin-top: 32px;">
+      If anything is unclear, feel free to get in touch with us.
+    </p>
+    <p style="color: #777; font-size: 13px;">— The {{ tenant_name }} team</p>
+  </body>
+</html>

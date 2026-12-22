@@ -1,0 +1,8 @@
+Hallo {{ reseller.name }},
+
+vielen Dank, die Zahlung für die Rechnung {{ invoice.number }}
+über {{ invoice.total }} ist bei uns eingegangen.
+
+Falls dir etwas unklar ist, melde dich gerne bei uns.
+
+— Das Team von {{ tenant_name }}

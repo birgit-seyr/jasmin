@@ -678,7 +678,7 @@ class InvoiceResellerSerializer(
         # with is_finalized=true and mint a pre-finalized, out-of-sequence,
         # hash-spoofed document on insert (no BEFORE INSERT DB trigger guards
         # that path). Genuinely operational fields (note, has_been_paid,
-        # paid_at, due_date, items_are_grouped) stay writable; the finalized
+        # paid_at, items_are_grouped) stay writable; the finalized
         # protection layer separately bounds which of those a finalized row
         # accepts.
         read_only_fields = [
@@ -694,6 +694,8 @@ class InvoiceResellerSerializer(
             "correction_reason",
             "reseller",
             "date",
+            # Set by the service from the reseller's payment terms.
+            "due_date",
             "file",
             "xml_file",
             "created_by",

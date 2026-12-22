@@ -1,0 +1,17 @@
+Hallo {{ member.first_name }},
+
+für deine Zahlungen an {{ tenant_name }} ist ein SEPA-Lastschriftmandat hinterlegt.
+
+Mandatsreferenz: {{ mandate_reference }}
+
+{% if creditor_id %}Gläubiger-Identifikationsnummer: {{ creditor_id }}{% endif %}
+
+Konto: {{ iban_masked }}
+
+Unterschrieben am: {{ signed_at }}
+
+Stimmt etwas davon nicht oder kennst du das Mandat nicht, melde dich bitte gleich bei uns.
+
+Falls dir etwas unklar ist, melde dich gerne bei uns.
+
+— Das Team von {{ tenant_name }}

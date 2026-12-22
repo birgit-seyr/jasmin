@@ -14,6 +14,7 @@ in-memory backend, below the ``send_email`` mock other suites use.
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 from unittest import mock
 
 import pytest
@@ -320,6 +321,7 @@ class TestOfferSpotEndpoint:
             waiting_list_status=Subscription.WaitingListStatus.PENDING,
             valid_from=datetime.date(2026, 1, 5),  # Monday
             valid_until=datetime.date(2027, 1, 3),  # Sunday
+            price_per_delivery=Decimal("20.00"),
         )
 
     @pytest.fixture()

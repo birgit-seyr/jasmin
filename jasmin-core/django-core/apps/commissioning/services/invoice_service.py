@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import functools
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from django.core.files import File
 from django.db import transaction
 from django.utils import timezone
 
@@ -22,11 +24,13 @@ from ..models import (
     InvoiceReseller,
     InvoiceResellerContent,
 )
+from ..models.choices import CREDIT_NOTE_TYPES
 from ..utils.iso_week_utils import coerce_document_date
 from .delivery_note_invoices import current_invoices_by_delivery_note
 from .email_dispatch import load_pdf_attachments, send_document_email
 from .finalize_utils import finalize_children
 from .invoice_hash import compute_document_hash
+from .send_failures import recipient_failure
 
 logger = logging.getLogger(__name__)
 
@@ -241,9 +245,7 @@ class InvoiceService:
         reseller = delivery_note.order.reseller
         invoice = InvoiceReseller.objects.create(
             date=invoice_date,
-            # Persist the payment due date (issue date + the reseller's payment
-            # terms) so reminders show the real due date + overdue days. due_date
-            # is not in ALLOWED_FINALIZED_UPDATES, so it must be set at creation.
+            # Provisional: finalizing sets it again from the terms at issue.
             due_date=_payment_due_date(invoice_date, reseller),
             reseller=reseller,
             created_by=user,
@@ -353,6 +355,13 @@ class InvoiceService:
         # even if the reseller's billing address was edited in between.
         if invoice.recipient_snapshot is None:
             invoice.recipient_snapshot = invoice._live_recipient()
+        # The one due date the PDF, the e-invoice, the email and the reminders
+        # read, from the terms at issue. A credit note has none.
+        invoice.due_date = (
+            None
+            if invoice.document_type in CREDIT_NOTE_TYPES
+            else _payment_due_date(invoice.date, invoice.reseller)
+        )
         invoice.document_hash = compute_document_hash(invoice)
         invoice.save(
             update_fields=[
@@ -360,6 +369,7 @@ class InvoiceService:
                 "recipient_snapshot",
                 "number",
                 "prefix",
+                "due_date",
             ]
         )
 
@@ -576,7 +586,8 @@ class InvoiceService:
         rates (e.g. a VAT-rate change where the net price is held constant
         across the change date) or different discounts; merging them under
         one rate/discount would misstate the VAT on the issued, finalized
-        invoice.
+        invoice. The variety (``sort``) and the description keep lines apart
+        too, as the merged line takes them from its first one.
         """
         content_groups: dict[tuple, dict] = {}
 
@@ -590,6 +601,8 @@ class InvoiceService:
                     delivery_note_content.share_article_id,
                     delivery_note_content.unit,
                     delivery_note_content.size,
+                    delivery_note_content.sort or "",
+                    delivery_note_content.description or "",
                     delivery_note_content.price_per_unit,
                     resolved_tax_rate,
                     resolved_rabatt,
@@ -748,14 +761,66 @@ class InvoiceService:
     # -------------------------------------------------------------------
 
     @staticmethod
+    @transaction.atomic
+    def store_uploaded_pdf(
+        invoice: InvoiceReseller, pdf: File, xml: File | None
+    ) -> InvoiceReseller:
+        """Store the finalized invoice's PDF (and e-invoice XML) and send it to
+        the reseller and to accounting, each once and only with a recipient.
+
+        The row stays locked while the sends are claimed, so two uploads at
+        once (a double click, a retry) can't both send. The emails go out after
+        the commit, each on its own; ``send_claimed`` releases a failed one's
+        claim so the office can send again."""
+        locked = InvoiceReseller.objects.select_for_update().get(pk=invoice.pk)
+        claims: list[tuple[str, Callable[[InvoiceReseller], bool]]] = []
+        if (
+            not locked.has_been_sent_to_reseller
+            and InvoiceService.reseller_recipient(locked) is not None
+        ):
+            claims.append(
+                ("has_been_sent_to_reseller_at", InvoiceService.send_to_reseller)
+            )
+        if (
+            not locked.has_been_sent_to_accounting
+            and InvoiceService.accounting_recipient() is not None
+        ):
+            claims.append(
+                ("has_been_sent_to_accounting_at", InvoiceService.send_to_accounting)
+            )
+
+        locked.file = pdf
+        update_fields = ["file"]
+        if xml:
+            locked.xml_file = xml
+            update_fields.append("xml_file")
+        claimed_at = timezone.now()
+        for timestamp_field, _send in claims:
+            setattr(locked, timestamp_field, claimed_at)
+            update_fields.append(timestamp_field)
+        locked.save(update_fields=update_fields)
+
+        for timestamp_field, send in claims:
+            transaction.on_commit(
+                functools.partial(
+                    InvoiceService.send_claimed,
+                    locked,
+                    send,
+                    timestamp_field=timestamp_field,
+                    claimed_at=claimed_at,
+                ),
+                robust=True,
+            )
+        return locked
+
+    @staticmethod
     def reseller_recipient(invoice: InvoiceReseller) -> str | None:
         """The address an invoice email to the reseller goes to, or ``None``
         when there is none or the reseller takes invoices on paper only
         (``invoice_via_email`` off)."""
         reseller = invoice.reseller
-        if not reseller.invoice_email or not reseller.invoice_via_email:
-            return None
-        return reseller.invoice_email
+        blocked = recipient_failure(invoice, reseller) is not None
+        return None if blocked else reseller.invoice_email
 
     @staticmethod
     def accounting_recipient() -> str | None:
@@ -825,28 +890,15 @@ class InvoiceService:
         # Invoices are sent from office requests, so the tenant is the real one.
         tenant_context = capture_tenant_email_context()
 
-        try:
-            terms_days = reseller.get_payment_terms_days()
-        except TypeError:
-            # The tenant-settings lookup refuses a connection tenant without a
-            # ``schema_name``; fall back to the default terms.
-            terms_days = 14
-
         formats = DisplayFormats.current()
-        # A storno / correction is a credit note — it has no payment "due
-        # date", so don't render a misleading pay-by date for it.
-        is_storno = invoice.document_type in ("storno", "correction")
-        if invoice.date and not is_storno:
-            due_date_str = formats.format_date(
-                invoice.date + timedelta(days=terms_days)
-            )
-            period_str = invoice.date.strftime("%m/%Y")
-        elif invoice.date:
-            due_date_str = ""
-            period_str = invoice.date.strftime("%m/%Y")
-        else:
-            due_date_str = ""
-            period_str = ""
+        # The stored due date, which the PDF and the e-invoice print too. A
+        # storno / correction is a credit note and has none.
+        due_date_str = (
+            formats.format_date(invoice.due_date)
+            if invoice.due_date and invoice.document_type not in CREDIT_NOTE_TYPES
+            else ""
+        )
+        period_str = invoice.date.strftime("%m/%Y") if invoice.date else ""
 
         total_str = formats.format_money(invoice.sum_brutto)
 

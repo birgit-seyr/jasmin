@@ -1,0 +1,11 @@
+Hi {{ member.first_name }},
+
+We've repaid cooperative shares you held at {{ tenant_name }}.
+
+Number: {{ amount_of_coop_shares }}
+
+Date of the repayment: {{ paid_back_date }}
+
+If anything is unclear, feel free to get in touch with us.
+
+— The {{ tenant_name }} team

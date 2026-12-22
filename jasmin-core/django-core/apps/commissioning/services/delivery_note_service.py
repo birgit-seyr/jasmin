@@ -84,6 +84,8 @@ class DeliveryNoteService:
             unit = offer.unit if offer else order_content.unit
             size = offer.size if offer else order_content.size
 
+            # The line's note is between the customer and the office and
+            # stays on the order.
             DeliveryNoteContent.objects.create(
                 delivery_note=delivery_note,
                 order_content=order_content,

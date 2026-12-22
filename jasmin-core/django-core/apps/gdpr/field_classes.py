@@ -233,11 +233,13 @@ FIELD_CLASSIFICATION: dict[str, dict[str, tuple[FieldClass, Replacement]]] = {
     # commissioning.ConsentRecord — one row per consent act with a
     # forensic IP + user-agent capture. The row STAYS (legal audit trail of
     # "consent given on <date> for <document>" survives), but the
-    # IP + UA are PII linked to the member and get scrubbed.
+    # IP + UA are PII linked to the member and get scrubbed, and so does the
+    # free-text reason of a withdrawal, whose date is proof enough.
     # ----------------------------------------------------------------
     "commissioning.ConsentRecord": {
         "ip_address": (FieldClass.PII_IMMEDIATE, None),
         "user_agent": (FieldClass.PII_IMMEDIATE, ""),
+        "revoked_reason": (FieldClass.PII_IMMEDIATE, ""),
     },
 }
 

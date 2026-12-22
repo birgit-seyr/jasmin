@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.db import transaction
 from django.db.models import (
@@ -58,6 +58,7 @@ from ..errors import (
     SubscriptionAlreadyRejected,
     SubscriptionConfirmedImmutable,
     SubscriptionPriceInvalid,
+    SubscriptionPriceMissing,
     SubscriptionRejectedKept,
 )
 from ..models import (
@@ -93,6 +94,7 @@ from ..services.onboarding_policy import (
     onboarding_mode_enabled,
 )
 from ..services.renewal import term_predecessor
+from ..services.subscription_emails import cancel_and_notify
 from ..services.subscription_rejection import reject_subscription
 from ..services.waiting_list_offer_service import (
     filter_declined_or_expired_offers,
@@ -107,6 +109,10 @@ logger = logging.getLogger(__name__)
 
 
 class RefetchForResponseMixin:
+    if TYPE_CHECKING:
+
+        def get_queryset(self) -> QuerySet: ...
+
     def refetch_for_response(self, instance: Any) -> Any:
         """Reload a mutated instance through ``get_queryset()`` so the
         serialized response carries the annotations / ``select_related`` the
@@ -1232,8 +1238,8 @@ class SubscriptionViewSet(
         request=None,
         responses={
             200: SubscriptionSerializer,
-            # Onboarding mode: ``SubscriptionMemberNotAdmitted`` /
-            # ``SubscriptionEndsAfterMemberExit``.
+            # ``SubscriptionPriceMissing``; in onboarding mode
+            # ``SubscriptionMemberNotAdmitted`` / ``SubscriptionEndsAfterMemberExit``.
             400: ErrorResponseSerializer,
             # ``SubscriptionAlreadyConfirmed`` / ``SubscriptionAlreadyRejected`` /
             # ``MemberAlreadyRejected`` / ``DeliveryStationOverCapacity``.
@@ -1277,6 +1283,10 @@ class SubscriptionViewSet(
                         "Cannot confirm a subscription for a cancelled member."
                     )
                 assert_departed_member_subscription_confirmable(subscription)
+            # An imported subscription may come without a price; confirmed, it
+            # would bill nothing.
+            if subscription.price_per_delivery is None:
+                raise SubscriptionPriceMissing()
 
             subscription.confirm(admin_user=auth_user(request), save=True)
 
@@ -1312,8 +1322,8 @@ class SubscriptionViewSet(
         ),
         responses={
             200: SubscriptionSerializer,
-            # Not a pending waiting-list entry, waiting list off, or an invalid
-            # or below-floor price.
+            # Not a pending waiting-list entry, waiting list off, an invalid or
+            # below-floor price, or no price at all.
             400: ErrorResponseSerializer,
             # Capacity full, ``EmailActionBlockedInOnboardingMode``,
             # ``EmailSendingNotSetUp`` (no SMTP host of the tenant's own),
@@ -1410,7 +1420,7 @@ class SubscriptionViewSet(
             request, "effective_at", code_prefix="subscription.cancel"
         )
 
-        SubscriptionService().cancel_subscription(
+        cancel_and_notify(
             subscription,
             cancelled_by=request.user,
             effective_at=effective_at,

@@ -49,7 +49,7 @@ def _make_purchased_content(
     is_purchased: bool = True,
 ):
     """A station-scoped ShareContent plus the ``(year, week)`` and station
-    demand-lookup keys ``_total_quantity_for`` will resolve it under."""
+    demand-lookup keys ``total_quantity_for`` will resolve it under."""
     variation = ShareTypeVariationFactory()
     delivery_day = SharesDeliveryDayFactory(day_number=2)
     station_day = DeliveryStationDayFactory(delivery_day=delivery_day)

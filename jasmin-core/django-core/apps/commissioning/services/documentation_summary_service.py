@@ -43,7 +43,7 @@ from ..utils import (
     build_storage_fields,
     sort_share_articles,
 )
-from ..utils.iso_week_utils import previous_day_stock_coordinates
+from ..utils.iso_week_utils import make_noon_datetime, previous_day_stock_coordinates
 
 # Type definitions
 ModelType = Literal["harvest", "purchase", "washamount", "cleanamount"]
@@ -831,7 +831,7 @@ class DocumentationSummaryService:
                 long_term = Storage.long_term_harvest()
                 both = long_term is not None and storage is not None
                 legs = [(long_term, -quantity), (storage, quantity)] if both else []
-            date = GenericDocumentationService._movement_datetime(
+            date = make_noon_datetime(
                 common_fields["year"],
                 common_fields["delivery_week"],
                 GenericDocumentationService.movement_day_number(

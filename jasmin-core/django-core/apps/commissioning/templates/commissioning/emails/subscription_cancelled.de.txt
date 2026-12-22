@@ -1,0 +1,12 @@
+Hallo {{ member.first_name }},
+
+dein Abo {{ share_type_name }} bei {{ tenant_name }} ist gekündigt.
+Der letzte Tag ist der {{ cancelled_effective_at }}.
+
+{% if ended_with_it %}Damit enden auch: {{ ended_with_it }}.{% endif %}
+
+Bis dahin bekommst du deine Lieferungen wie gewohnt.
+
+Falls dir etwas unklar ist, melde dich gerne bei uns.
+
+— Das Team von {{ tenant_name }}

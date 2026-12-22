@@ -12,11 +12,11 @@ Usage:
 
 from __future__ import annotations
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django_tenants.utils import schema_context
 
 from apps.payments.services import ChargeScheduleService
-from apps.shared.tenants.models import Tenant
+from apps.shared.tenants.sweep import command_tenants
 
 
 class Command(BaseCommand):
@@ -30,17 +30,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        tenant_slug = options.get("tenant")
-        if tenant_slug:
-            tenants = Tenant.objects.filter(schema_name=tenant_slug)
-            if not tenants.exists():
-                raise CommandError(f"No tenant with schema '{tenant_slug}'.")
-        else:
-            tenants = Tenant.objects.filter(is_active=True).exclude(
-                schema_name="public"
-            )
-
-        for tenant in tenants:
+        for tenant in command_tenants(options.get("tenant")):
             with schema_context(tenant.schema_name):
                 self.stdout.write(f"Tenant {tenant.schema_name}: regenerating...")
                 result = ChargeScheduleService.regenerate_all()

@@ -118,6 +118,9 @@ class DocumentType(models.TextChoices):
     CORRECTION = "correction", "Correction"
 
 
+CREDIT_NOTE_TYPES = (DocumentType.STORNO, DocumentType.CORRECTION)
+
+
 class InvitationStatus(models.TextChoices):
     """Lifecycle status of a ``UserInvitation``. Values match those stored in
     ``UserInvitation.status`` rows. There is deliberately no "pending" status —

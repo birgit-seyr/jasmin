@@ -52,6 +52,7 @@ from apps.shared.money import fits_decimal_column, to_decimal
 
 from ..errors import (
     SubscriptionPriceInvalid,
+    SubscriptionPriceMissing,
     WaitingListOfferEntryClosed,
     WaitingListOfferExpired,
     WaitingListOfferInvalid,
@@ -248,6 +249,10 @@ class WaitingListOfferService:
             # ever sees a finite amount — comparing a NaN raises.
             if not offer_price_fits_column(offered_price) or offered_price < 0:
                 raise SubscriptionPriceInvalid(price_per_delivery)
+        if offered_price is None:
+            # An imported entry may come without a price; the accepted spot
+            # would bill nothing.
+            raise SubscriptionPriceMissing()
 
         # The offered price (new or stored) must clear the solidarity floor —
         # the same rule the subscription serializer applies. The member accepts

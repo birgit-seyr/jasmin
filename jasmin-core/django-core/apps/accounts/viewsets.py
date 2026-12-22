@@ -18,6 +18,7 @@ from rest_framework.viewsets import ViewSet
 
 from apps.authz.permissions import IsAdmin, RolePermissionsMixin
 from apps.shared.request_utils import auth_user
+from core.lookup import get_or_404
 from core.serializers import ErrorResponseSerializer
 
 from .errors import OwnTwoFactorResetRefused, UserNotFound, UserNotPendingInvitation
@@ -145,10 +146,7 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
         },
     )
     def partial_update(self, request: Request, pk: str | None = None) -> Response:
-        try:
-            user = JasminUser.objects.get(id=pk)
-        except JasminUser.DoesNotExist as exc:
-            raise UserNotFound("User not found") from exc
+        user = get_or_404(JasminUser, pk, "User", error_cls=UserNotFound)
         serializer = AdminUserUpdateRequestSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         # validated_data preserves the absent-vs-null membership the service
@@ -191,10 +189,7 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
         from apps.shared.tenants.email_service import assert_tenant_can_send_email
         from apps.shared.tenants.onboarding_emails import EmailCategory
 
-        try:
-            user = JasminUser.objects.get(id=pk)
-        except JasminUser.DoesNotExist as exc:
-            raise UserNotFound("User not found") from exc
+        user = get_or_404(JasminUser, pk, "User", error_cls=UserNotFound)
         if user.account_status != "pending_invitation":
             raise UserNotPendingInvitation("User is not waiting for an invitation.")
         member_portal_login = is_member_portal_login(user.roles)
@@ -235,10 +230,7 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
     def cancel_invitation(self, request: Request, pk: str | None = None) -> Response:
         from apps.shared.invitations import cancel_invitation
 
-        try:
-            user = JasminUser.objects.get(id=pk)
-        except JasminUser.DoesNotExist as exc:
-            raise UserNotFound("User not found") from exc
+        user = get_or_404(JasminUser, pk, "User", error_cls=UserNotFound)
         if user.account_status != "pending_invitation":
             raise UserNotPendingInvitation("User is not waiting for an invitation.")
         cancel_invitation(user=user, cancelled_by=auth_user(request))
@@ -265,10 +257,7 @@ class AdminUserViewSet(RolePermissionsMixin, ViewSet):
     )
     @action(detail=True, methods=["post"], url_path="reset-two-factor")
     def reset_two_factor(self, request: Request, pk: str | None = None) -> Response:
-        try:
-            user = JasminUser.objects.get(id=pk)
-        except JasminUser.DoesNotExist as exc:
-            raise UserNotFound("User not found") from exc
+        user = get_or_404(JasminUser, pk, "User", error_cls=UserNotFound)
         actor = auth_user(request)
         if user.pk == actor.pk:
             raise OwnTwoFactorResetRefused(

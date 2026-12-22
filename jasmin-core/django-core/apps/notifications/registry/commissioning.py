@@ -47,6 +47,12 @@ _TRIAL_SUBSCRIPTION_SAMPLE: dict[str, object] = {
     "portal_url": "https://app.example.org",
 }
 
+_COOP_SHARE_AMOUNT = EmailVariable(
+    name="amount_of_coop_shares",
+    label="Anzahl Anteile",
+    description="Anzahl der Genossenschaftsanteile.",
+)
+
 COMMISSIONING_SPECS: dict[str, EmailTemplateSpec] = {
     "commissioning.waiting_list_offer": EmailTemplateSpec(
         slug="commissioning.waiting_list_offer",
@@ -233,6 +239,105 @@ COMMISSIONING_SPECS: dict[str, EmailTemplateSpec] = {
                 "member_number": "204",
             },
             "cancelled_effective_at": "31.12.2026",
+        },
+    ),
+    "commissioning.subscription_cancelled": EmailTemplateSpec(
+        slug="commissioning.subscription_cancelled",
+        label="Abo gekündigt",
+        description=(
+            "Wird gesendet, wenn das Büro ein Abo kündigt. Nennt den letzten "
+            "Tag und die Zusatzanteile, die mit dem Abo enden. Bei einem "
+            "Austritt geht stattdessen die Austrittsbestätigung raus."
+        ),
+        default_template="commissioning/emails/subscription_cancelled",
+        default_subject="Dein Abo bei {{ tenant_name }} ist gekündigt",
+        default_subject_en="Your subscription at {{ tenant_name }} is canceled",
+        category="members",
+        variables=[
+            TENANT_NAME,
+            MEMBER_FIRST,
+            EmailVariable(
+                name="share_type_name",
+                label="Anteil",
+                description="Name des Anteils, dessen Abo endet.",
+            ),
+            EmailVariable(
+                name="cancelled_effective_at",
+                label="Ende",
+                description="Letzter Tag des Abos.",
+            ),
+            EmailVariable(
+                name="ended_with_it",
+                label="Mit beendete Zusatzanteile",
+                description=(
+                    "Zusatzanteile, die mit dem Abo enden, mit ihrem letzten "
+                    "Tag (leer, wenn es keine gibt)."
+                ),
+            ),
+        ],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "member": {"first_name": "Maria"},
+            "share_type_name": "Gemüse",
+            "cancelled_effective_at": "28.06.2026",
+            "ended_with_it": "Brot (28.06.2026)",
+        },
+    ),
+    "commissioning.coop_shares_confirmed": EmailTemplateSpec(
+        slug="commissioning.coop_shares_confirmed",
+        label="Weitere Genossenschaftsanteile bestätigt",
+        description=(
+            "Wird gesendet, wenn das Büro einem Mitglied weitere "
+            "Genossenschaftsanteile bestätigt. Wer damit erst aufgenommen "
+            "wird, bekommt stattdessen die Aufnahme-E-Mail."
+        ),
+        default_template="commissioning/emails/coop_shares_confirmed",
+        default_subject="Deine Genossenschaftsanteile bei {{ tenant_name }}",
+        default_subject_en="Your cooperative shares at {{ tenant_name }}",
+        category="members",
+        variables=[
+            TENANT_NAME,
+            MEMBER_FIRST,
+            _COOP_SHARE_AMOUNT,
+            EmailVariable(
+                name="total_value",
+                label="Gesamtwert",
+                description="Wert der bestätigten Anteile.",
+            ),
+        ],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "member": {"first_name": "Maria"},
+            "amount_of_coop_shares": "3",
+            "total_value": "300,00 €",
+        },
+    ),
+    "commissioning.coop_shares_repaid": EmailTemplateSpec(
+        slug="commissioning.coop_shares_repaid",
+        label="Genossenschaftsanteile ausgezahlt",
+        description=(
+            "Wird gesendet, wenn das Büro das Auszahlungsdatum von "
+            "Genossenschaftsanteilen zum ersten Mal einträgt."
+        ),
+        default_template="commissioning/emails/coop_shares_repaid",
+        default_subject="Auszahlung deiner Genossenschaftsanteile",
+        default_subject_en="Your cooperative shares have been paid back",
+        category="members",
+        variables=[
+            TENANT_NAME,
+            MEMBER_FIRST,
+            _COOP_SHARE_AMOUNT,
+            EmailVariable(
+                name="paid_back_date",
+                label="Auszahlungsdatum",
+                description="Tag der Auszahlung.",
+            ),
+        ],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "member": {"first_name": "Lukas"},
+            "amount_of_coop_shares": "3",
+            "paid_back_date": "15.06.2027",
         },
     ),
     "commissioning.member_self_cancelled_office": EmailTemplateSpec(
@@ -572,6 +677,24 @@ COMMISSIONING_SPECS: dict[str, EmailTemplateSpec] = {
                 "fällig am 07.06.2026 (2 Tage überfällig)"
             ),
             "tenant": {"bank_details": "DE12 3456 7890 1234 5678 90 — GENODEF1XXX"},
+        },
+    ),
+    "commissioning.invoice_paid": EmailTemplateSpec(
+        slug="commissioning.invoice_paid",
+        label="Zahlung erhalten",
+        description=(
+            "Wird an Wiederverkäufer:innen gesendet, wenn das Büro ihre "
+            "Rechnung als bezahlt markiert — eine E-Mail pro Rechnung."
+        ),
+        default_template="commissioning/emails/invoice_paid",
+        default_subject="Zahlung erhalten: Rechnung {{ invoice.number }}",
+        default_subject_en="Payment received: invoice {{ invoice.number }}",
+        category="resellers",
+        variables=[TENANT_NAME, RESELLER_NAME, INVOICE_NUMBER, INVOICE_TOTAL],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "reseller": {"name": "Bio Laden Müller"},
+            "invoice": {"number": "2026-0042", "total": "1.234,56 €"},
         },
     ),
 }

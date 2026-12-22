@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import TypeVar
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q, QuerySet
 from django.db.models.expressions import Combinable
@@ -42,7 +43,7 @@ def before_day_q(day: date) -> Q:
     )
 
 
-class CurrentActiveManagerMixin:
+class CurrentActiveManagerMixin(models.Manager):
     """Mixin that adds current-active filtering to any Manager."""
 
     def _get_date_range_filter(self, target_date: date) -> Q:
@@ -126,3 +127,63 @@ class DateActiveOnlyManager(_ArchiveCutoffManager):
     def _recent_q(self) -> Q:
         cutoff = timezone.now() - timedelta(days=CUT_OFF_DAYS * self.archive_months)
         return Q(date__gte=cutoff)
+
+
+class FinalizedProtectedQuerySet(models.QuerySet):
+    """QuerySet that protects finalized rows from bulk ``update()`` and
+    ``delete()``.
+
+    Pairs with ``FinalizedProtectedMixin``. Together with the per-table
+    Postgres triggers (installed by migration
+    ``0002_finalized_protection_and_reference_data``; CLAUDE.md lists the
+    later rebuilds of their functions) this gives three layers of defence:
+
+    1. ``FinalizedProtectedMixin`` — per-instance ``save()`` / ``delete()``.
+    2. ``FinalizedProtectedQuerySet`` (this class) — ORM bulk paths
+       (``QuerySet.update()``, ``QuerySet.delete()``, ``bulk_update`` which
+       internally calls ``update()``).
+    3. Postgres triggers — catches raw SQL and any ORM path that bypasses
+       both Python layers.
+    """
+
+    def update(self, **kwargs):
+        # One-way enforcement, mirroring the save() layer: a bulk
+        # ``update(is_finalized=False)`` on a legally-immutable model must be
+        # refused when the queryset touches any finalized row. The generic
+        # whitelist check below subtracts ``is_finalized`` unconditionally, so
+        # without this the unfinalize bulk path would slip past the Python
+        # layer and rely on the Postgres trigger alone.
+        if (
+            getattr(self.model, "IS_FINALIZED_ONE_WAY", False)
+            and kwargs.get("is_finalized") is False
+            and self.filter(is_finalized=True).exists()
+        ):
+            from apps.commissioning.errors import FinalizedError
+
+            raise FinalizedError(
+                f"Cannot bulk-unfinalize {self.model.__name__} — finalized "
+                "documents of this type are legally immutable. To reverse, "
+                "create a storno; to revise, issue a correction document."
+            )
+
+        allowed = set(getattr(self.model, "ALLOWED_FINALIZED_UPDATES", []))
+        disallowed = set(kwargs) - allowed - {"is_finalized"}
+        # Only block when the queryset actually touches finalized rows AND the
+        # caller is updating fields that are not whitelisted.
+        if disallowed and self.filter(is_finalized=True).exists():
+            raise ValidationError(
+                f"Cannot bulk-update {self.model.__name__} — queryset includes "
+                f"finalized rows. Disallowed fields: "
+                f"{', '.join(sorted(disallowed))}. Only these fields can be "
+                f"updated when finalized: "
+                f"{', '.join(sorted(allowed)) or '(none)'}"
+            )
+        return super().update(**kwargs)
+
+    def delete(self):
+        if self.filter(is_finalized=True).exists():
+            raise ValidationError(
+                f"Cannot bulk-delete {self.model.__name__} — queryset includes "
+                f"finalized rows."
+            )
+        return super().delete()

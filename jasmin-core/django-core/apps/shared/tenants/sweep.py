@@ -3,7 +3,8 @@
 Every nightly/weekly housekeeping task repeats the same shape: iterate every
 non-public tenant, enter its schema, do the work, and isolate failures so one
 bad tenant never aborts the sweep across the others. :func:`for_each_tenant`
-captures that loop once.
+captures that loop once; :func:`command_tenants` picks the tenants a
+management command's ``--tenant`` option names.
 """
 
 from __future__ import annotations
@@ -12,6 +13,8 @@ import hashlib
 import logging
 from collections.abc import Callable
 
+from django.core.management.base import CommandError
+from django.db.models import QuerySet
 from django_tenants.utils import schema_context
 
 from apps.shared.ops_alerts import alert_operator
@@ -92,3 +95,17 @@ def for_each_tenant(
             throttle_seconds=SWEEP_FAILURE_ALERT_SECONDS,
         )
     return len(failed)
+
+
+def command_tenants(schema_name: str | None) -> QuerySet[Tenant]:
+    """The tenants a management command's ``--tenant`` option names: that one
+    tenant (inactive ones included, as the operator asked for it), or every
+    active non-public tenant when the option is left out. An unknown schema
+    stops the command, so a typo never runs it on nothing."""
+    qs = Tenant.objects.defer("hr_system_api_token")
+    if not schema_name:
+        return qs.filter(is_active=True).exclude(schema_name="public")
+    qs = qs.filter(schema_name=schema_name)
+    if not qs.exists():
+        raise CommandError(f"No tenant with schema '{schema_name}'.")
+    return qs
