@@ -397,7 +397,7 @@ audit: audit-backend audit-frontend
 
 .PHONY: audit-backend
 audit-backend:
-	$(COMPOSE_DEV) exec -T backend python -m pip_audit --strict --ignore-vuln PYSEC-2025-183
+	$(COMPOSE_DEV) exec -T backend python -m pip_audit --strict --ignore-vuln PYSEC-2025-183 --ignore-vuln CVE-2026-137940
 
 .PHONY: audit-frontend
 audit-frontend:

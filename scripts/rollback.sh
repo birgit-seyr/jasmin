@@ -210,8 +210,11 @@ for image in $IMAGES; do
 done
 log "recreating the containers on ${RELEASE} (up -d waits until the backend is healthy)"
 docker compose up -d --no-build backend huey frontend backup
-# nginx resolves the upstreams once, at startup — see deploy.sh.
-docker compose restart gateway
+# nginx resolves the upstreams once, at startup — see deploy.sh. Recreated, not
+# restarted: a restart renders the checkout's template but keeps the mounts the
+# container was created with, and nginx doesn't start when the template includes
+# a file they lack.
+docker compose up -d --no-build --no-deps --force-recreate gateway
 
 # ── readiness smoke test ─────────────────────────────────────────────────────
 # /health/ready/ answers 200 only while the backend reaches the database and

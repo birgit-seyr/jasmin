@@ -321,10 +321,17 @@ jobs:
         #     No patched release available; suppression is permanent
         #     unless the advisory's scope changes.
         #
+        #   CVE-2026-137940 (pillow) — ImageMath's integer division and
+        #     modulo crash the process on INT32_MIN / -1. Neither the app
+        #     nor any package it installs uses ImageMath, so no uploaded
+        #     image reaches that code. Every release up to 13.0.0 is
+        #     affected and none is fixed: raise pillow and delete this
+        #     entry once a fixed release is out.
+        #
         # Everything else gets FIXED, not suppressed — prefer raising the
         # version floor in pyproject.toml (see the pillow / pyjwt / pypdf
         # pins) over adding an --ignore-vuln here.
-        run: poetry run pip-audit --strict --ignore-vuln PYSEC-2025-183
+        run: poetry run pip-audit --strict --ignore-vuln PYSEC-2025-183 --ignore-vuln CVE-2026-137940
 
   gateway:
     name: Gateway (super-admin allowlist + nginx config)
