@@ -7,6 +7,8 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+## v2026.12.22
+
 ### Before or after deploying
 
 - **This release is deployed in these steps, in this order**, from the repo

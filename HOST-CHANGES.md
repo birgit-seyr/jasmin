@@ -10,6 +10,8 @@ notice is in `CHANGELOG.md`.
 
 ## Unreleased
 
+## v2026.12.22
+
 - Add `nh3 >= 0.3.8` to the dependencies of the package. jasmin cleans the
   HTML of its e-mails to resellers with it, and the e-mail modules don't
   import without it.
