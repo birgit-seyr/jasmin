@@ -136,7 +136,9 @@ describe("TenantProvider after a start without a connection", () => {
   function NameProbe() {
     const context = useContext(TenantContext);
     return (
-      <span data-testid="tenant-name">{context?.tenant?.name ?? "none"}</span>
+      <span data-testid="tenant-name">
+        {context?.tenant?.name ?? context?.error ?? "none"}
+      </span>
     );
   }
 
@@ -159,8 +161,8 @@ describe("TenantProvider after a start without a connection", () => {
         <NameProbe />
       </TenantProvider>,
     );
-    await waitFor(() => expect(api.currentRetrieve).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId("tenant-name")).toHaveTextContent("none");
+    // Only a failed start listens for the connection to return.
+    expect(await screen.findByText("Network Error")).toBeInTheDocument();
 
     act(() => {
       window.dispatchEvent(new Event("online"));

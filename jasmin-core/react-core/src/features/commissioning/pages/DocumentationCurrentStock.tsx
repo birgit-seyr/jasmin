@@ -5,7 +5,7 @@ import type { Key } from "react";
 import { useCallback, useMemo, useState } from "react";
 import { dateForWeekDayNumber, isWeekInPast, toApiDate } from "@shared/utils";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import {
   commissioningCurrentStockBulkFinalizeCreate,
   commissioningCurrentStockBulkSetAsExpectedCreate,

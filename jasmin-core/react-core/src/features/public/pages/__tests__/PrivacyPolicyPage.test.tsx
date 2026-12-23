@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 
 import { makeUseTenantMock } from "@/test/tenantMock";
 
@@ -22,10 +22,10 @@ vi.mock("@hooks/index", () => ({
   useDateFormat: () => ({ formatDate: (value: unknown) => String(value) }),
 }));
 
-vi.mock("react-router-dom", async () => {
+vi.mock("react-router", async () => {
   const actual =
-    await vi.importActual<typeof import("react-router-dom")>(
-      "react-router-dom",
+    await vi.importActual<typeof import("react-router")>(
+      "react-router",
     );
   return { ...actual, useNavigate: () => mocks.navigate };
 });

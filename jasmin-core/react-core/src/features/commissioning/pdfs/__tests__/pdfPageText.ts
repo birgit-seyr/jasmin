@@ -1,5 +1,5 @@
 import layoutDocument from "@react-pdf/layout";
-import { Font, pdf } from "@react-pdf/renderer";
+import { type DocumentProps, Font, pdf } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
 
 /**
@@ -33,7 +33,7 @@ const textsOf = (node: LaidOutNode): LaidOutNode[] =>
 /** Every text of the document in the lines it is printed in, and whether one
  *  of them is wider than the text's box. */
 export async function printedTexts(
-  document: ReactElement,
+  document: ReactElement<DocumentProps>,
 ): Promise<{ lines: string[]; overflows: boolean }[]> {
   const { container } = pdf(document);
   return textsOf(await layOut(container.document, Font)).map(({ lines = [], box }) => ({
@@ -42,7 +42,9 @@ export async function printedTexts(
   }));
 }
 
-export async function pageTexts(document: ReactElement): Promise<string[]> {
+export async function pageTexts(
+  document: ReactElement<DocumentProps>,
+): Promise<string[]> {
   const { container } = pdf(document);
   const laidOut = await layOut(container.document, Font);
   return (laidOut.children ?? []).map((page) =>

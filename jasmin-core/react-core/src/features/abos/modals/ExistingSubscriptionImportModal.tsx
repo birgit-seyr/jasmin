@@ -1,6 +1,6 @@
 import { Alert, Card, Modal, Space, Steps, Typography } from "antd";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import CsvColumnsTable from "@shared/ui/CsvColumnsTable";
 import DownloadCsvTemplateButton from "@shared/ui/DownloadCsvTemplateButton";
 

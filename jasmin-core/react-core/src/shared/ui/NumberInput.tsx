@@ -1,6 +1,6 @@
 import { InputNumber } from "antd";
 import type { GetRef, InputNumberProps } from "antd";
-import { forwardRef, useCallback } from "react";
+import { type Ref, useCallback } from "react";
 
 import { useNumberFormat } from "@hooks/useNumberFormat";
 import { normalizeNumberInputText } from "@shared/utils/numberFormat";
@@ -27,26 +27,25 @@ export type NumberInputProps = Omit<
  * Needs the ``TenantProvider``: the tenant's format comes through
  * ``useTenant``, which throws outside one, and the super-admin app has none.
  */
-const NumberInput = forwardRef<GetRef<typeof InputNumber>, NumberInputProps>(
-  function NumberInput(props, ref) {
-    const { decimalChar } = useNumberFormat().separators;
-    // InputNumber reads what its parser returns as text: "" keeps a cleared
-    // field empty (null) instead of 0, and no digit is lost to a float.
-    const parser = useCallback(
-      (text: string | undefined) =>
-        normalizeNumberInputText(text ?? "", decimalChar) as unknown as number,
-      [decimalChar],
-    );
-    return (
-      <InputNumber<number>
-        inputMode={props.precision === 0 ? "numeric" : "decimal"}
-        {...props}
-        ref={ref}
-        decimalSeparator={decimalChar}
-        parser={parser}
-      />
-    );
-  },
-);
-
-export default NumberInput;
+export default function NumberInput({
+  ref,
+  ...props
+}: NumberInputProps & { ref?: Ref<GetRef<typeof InputNumber>> }) {
+  const { decimalChar } = useNumberFormat().separators;
+  // InputNumber reads what its parser returns as text: "" keeps a cleared
+  // field empty (null) instead of 0, and no digit is lost to a float.
+  const parser = useCallback(
+    (text: string | undefined) =>
+      normalizeNumberInputText(text ?? "", decimalChar) as unknown as number,
+    [decimalChar],
+  );
+  return (
+    <InputNumber<number>
+      inputMode={props.precision === 0 ? "numeric" : "decimal"}
+      {...props}
+      ref={ref}
+      decimalSeparator={decimalChar}
+      parser={parser}
+    />
+  );
+}

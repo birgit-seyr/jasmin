@@ -4,7 +4,7 @@
  * JasminApp has roles to route on instead of rendering an empty redirect.
  */
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import type { LoginUser } from "@shared/api/generated/models";

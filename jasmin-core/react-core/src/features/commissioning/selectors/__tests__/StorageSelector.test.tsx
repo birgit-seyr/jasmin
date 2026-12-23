@@ -231,7 +231,7 @@ describe("StorageSelector picks", () => {
     await page.reload();
 
     await waitFor(() => expect(picked).toBeNull());
-    expect(placeholderShown()).toBe(PLACEHOLDER);
+    await waitFor(() => expect(placeholderShown()).toBe(PLACEHOLDER));
   });
 
   it("without preserving, keeps the picked storage when every storage is gone", async () => {

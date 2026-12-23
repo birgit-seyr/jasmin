@@ -2,7 +2,7 @@ import { Badge, Button, Popconfirm, Space, Typography } from "antd";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { ROLES, type Role } from "@shared/auth/roles";
 import { RoleTags } from "@shared/auth";
 import { AddIcon, EditIcon, SendIcon } from "@shared/icons";

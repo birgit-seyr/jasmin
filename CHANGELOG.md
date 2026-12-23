@@ -7,6 +7,11 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+### Before or after deploying
+
+- The frontend runs on React 19. A fork with pages of its own imports from
+  `react-router` instead of `react-router-dom`, which is no longer installed.
+
 ## v2026.12.23
 
 ### Behaviour changes

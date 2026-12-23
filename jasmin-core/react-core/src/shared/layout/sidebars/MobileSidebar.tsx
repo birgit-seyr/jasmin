@@ -2,7 +2,7 @@ import { useTenant, useWashingCleaningVisibility } from "@hooks/index";
 import { Drawer, Menu } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { MenuIcon } from "@shared/icons";
 import { usePackingListVisibility } from "./usePackingListVisibility";
 

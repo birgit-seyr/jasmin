@@ -6,7 +6,7 @@ import {
 } from "@shared/planning/planningShareOptions";
 import { todayApiDate } from "@shared/utils/apiDate";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 /**
  * The commissioning sidebar's planning links, one set per share option that

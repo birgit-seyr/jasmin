@@ -1,5 +1,5 @@
 import { Layout } from "antd";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { AppRouter } from "@routing/AppRouter";
 import ErrorBoundary from "@shared/ui/ErrorBoundary";
 

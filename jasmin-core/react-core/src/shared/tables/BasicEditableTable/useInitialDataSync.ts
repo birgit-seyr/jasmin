@@ -1,4 +1,4 @@
-import type { Key, MutableRefObject } from "react";
+import type { Key, RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { TableRecord } from "./types";
 import { isNewRow } from "../newRow";
@@ -63,7 +63,7 @@ export function useInitialDataSync<T extends TableRecord>({
   setDataWithTransform: (data: T[] | ((prev: T[]) => T[])) => void;
   recentlyAddedIds: string[];
   recentlyDeletedIds: string[];
-  updatedRowsRef: MutableRefObject<UpdatedRows<T>>;
+  updatedRowsRef: RefObject<UpdatedRows<T>>;
 }): void {
   // Read via ref inside the sync effect so a local ``recentlyAddedIds``
   // update (fired by ``useEditableTable.save`` right after the optimistic

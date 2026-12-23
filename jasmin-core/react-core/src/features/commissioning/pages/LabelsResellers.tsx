@@ -2,7 +2,7 @@ import { Alert, Button } from "antd";
 import type { TableColumnsType } from "antd";
 import { useCallback, useMemo, useState, type Key } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import {
   useCommissioningCommissioningListsResellersList,
   useCommissioningDaysWithOrdersRetrieve,

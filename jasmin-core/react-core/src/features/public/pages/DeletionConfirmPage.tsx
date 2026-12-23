@@ -1,5 +1,5 @@
 import { Button, Result, Typography } from "antd";
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useGdprConfirmDeletionCreate } from "@shared/api/generated/gdpr/gdpr";
 import { getErrorMessage } from "@shared/utils/apiError";

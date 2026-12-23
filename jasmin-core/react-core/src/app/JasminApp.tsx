@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { activateLanguage } from "@shared/i18n";
 import { RequireCapability } from "@shared/auth/RequireCapability";
 import { ROLES } from "@shared/auth/roles";
-import { Navigate, Route, Routes, useMatch } from "react-router-dom";
+import { Navigate, Route, Routes, useMatch } from "react-router";
 import DynamicSidebar from "@shared/layout/DynamicSidebar";
 import Footer from "@shared/layout/Footer";
 import MainContent from "@shared/layout/MainContent";

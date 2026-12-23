@@ -5,7 +5,7 @@
 import type { Editor } from "@tiptap/react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { MutableRefObject } from "react";
+import type { RefObject } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-i18next", () => ({
@@ -21,7 +21,7 @@ vi.mock("react-i18next", () => ({
 import RichTextEditor from "../RichTextEditor";
 import { fromEditorHtml } from "../storedHtml";
 
-type EditorRef = MutableRefObject<Editor | null>;
+type EditorRef = RefObject<Editor | null>;
 
 function renderEditor(
   props: Partial<React.ComponentProps<typeof RichTextEditor>> = {},

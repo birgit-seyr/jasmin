@@ -1,7 +1,7 @@
 import { Divider, Layout, Menu, Space } from "antd";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useRoles, type RoleFlags } from "@shared/auth";
 import { useNavigation } from "@shared/contexts/NavigationContext";
 import { useCapability, useIsMobile, useTenant } from "@hooks/index";
@@ -61,7 +61,7 @@ function PrimaryNavigation() {
             alt={tenantName ?? t("common.logo")}
             width={isMobile ? 160 : 200}
             height={isMobile ? 50 : 75}
-            {...({ fetchpriority: "high" } as Record<string, string>)}
+            fetchPriority="high"
             style={{
               height: isMobile ? "50px" : "75px",
               width: "auto",

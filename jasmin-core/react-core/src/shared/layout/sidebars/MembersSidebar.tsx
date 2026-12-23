@@ -7,7 +7,7 @@ import {
   MembersIcon,
 } from "@shared/icons";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import SidebarShell from "./SidebarShell";
 
 interface MembersSidebarProps {

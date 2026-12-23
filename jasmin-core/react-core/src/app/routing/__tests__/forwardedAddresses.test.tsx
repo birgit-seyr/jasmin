@@ -10,7 +10,7 @@ import {
   Route,
   Routes,
   useLocation,
-} from "react-router-dom";
+} from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-i18next", () => ({

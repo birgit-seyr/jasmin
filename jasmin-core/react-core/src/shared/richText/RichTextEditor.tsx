@@ -3,7 +3,7 @@ import { BackgroundColor, Color, TextStyle } from "@tiptap/extension-text-style"
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
 import DOMPurify from "dompurify";
-import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import RichTextToolbar from "./RichTextToolbar";
 import { fromEditorHtml, isAllowedLink, toEditorHtml } from "./storedHtml";
@@ -110,7 +110,7 @@ interface RichTextEditorProps {
   singleLine?: boolean;
   readOnly?: boolean;
   /** Set to the editor while it is mounted, e.g. to insert at the cursor. */
-  editorRef?: MutableRefObject<Editor | null>;
+  editorRef?: RefObject<Editor | null>;
   className?: string;
 }
 

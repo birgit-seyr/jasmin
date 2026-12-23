@@ -6,7 +6,7 @@ import {
   useMemo,
 } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { useCapability } from "@shared/hooks/configuration/useCapability";
 import { isCommissioningDataPath } from "@shared/layout/sidebars/commissioningDataPaths";
 

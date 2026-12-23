@@ -37,7 +37,7 @@ function resetKeysChanged(
 }
 
 /**
- * Top-level safety net. React 18 unmounts the entire tree if a render throws
+ * Top-level safety net. React unmounts the entire tree if a render throws
  * and there is no boundary; this surfaces as a blank white page with no
  * console error visible to the user.
  *

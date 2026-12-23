@@ -4,7 +4,7 @@
  * sign-in, and jasmin's registration and password pages lead there too.
  */
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-i18next", () => ({

@@ -4,7 +4,7 @@
  * shows the member's self-service view (``useMemberSelfService``).
  */
 import { render, renderHook, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const viewer = vi.hoisted(() => ({

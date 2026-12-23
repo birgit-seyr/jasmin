@@ -49,7 +49,7 @@ export default function MemberContactCard({
     <Card className="section-card" title={t("members.contact")}>
       <dl className="member-contact">
         {rows
-          .filter((row) => row.value)
+          .filter((row) => Boolean(row.value))
           .map((row) => (
             <div key={row.label} className="member-contact__row">
               <dt>{row.label}</dt>

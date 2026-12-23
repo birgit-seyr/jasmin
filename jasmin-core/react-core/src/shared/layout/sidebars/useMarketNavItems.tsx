@@ -2,7 +2,7 @@ import { useTenant } from "@hooks/index";
 import { type RoleGatedItem } from "@shared/auth";
 import { MarketsIcon } from "@shared/icons";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 /**
  * The commissioning sidebar's market section: the weekly market prices, and

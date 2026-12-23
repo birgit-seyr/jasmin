@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { http, HttpResponse } from "msw";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 
 import { axe } from "@/test/axe";
 import { server } from "@/test/msw/server";
@@ -49,22 +49,24 @@ vi.mock("react-i18next", () => ({
 // records when the page asks it for a fresh token.
 const captchaReset = vi.hoisted(() => vi.fn());
 vi.mock("@shared/auth/FriendlyCaptcha", async () => {
-  const { forwardRef, useImperativeHandle } = await import("react");
+  const { useImperativeHandle } = await import("react");
   return {
-    default: forwardRef<{ reset: () => void }, object>(
-      function FriendlyCaptcha(_props, ref) {
-        useImperativeHandle(ref, () => ({ reset: captchaReset }));
-        return null;
-      },
-    ),
+    default: function FriendlyCaptcha({
+      ref,
+    }: {
+      ref?: React.Ref<{ reset: () => void }>;
+    }) {
+      useImperativeHandle(ref, () => ({ reset: captchaReset }));
+      return null;
+    },
   };
 });
 
 const navigateMock = vi.fn();
-vi.mock("react-router-dom", async () => {
+vi.mock("react-router", async () => {
   const actual =
-    await vi.importActual<typeof import("react-router-dom")>(
-      "react-router-dom",
+    await vi.importActual<typeof import("react-router")>(
+      "react-router",
     );
   return { ...actual, useNavigate: () => navigateMock };
 });

@@ -2,7 +2,7 @@ import dayjs from "dayjs";
 import { toApiDate } from "@shared/utils";
 import { todayApiDate } from "@shared/utils/apiDate";
 import { useTranslation } from "react-i18next";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router";
 import { useShareTypes } from "@hooks/index";
 import {
   governingShareType,

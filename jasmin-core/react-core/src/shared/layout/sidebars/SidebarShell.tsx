@@ -1,7 +1,7 @@
 import { isValidElement, useEffect, useMemo } from "react";
 import type { MenuProps } from "antd";
 import { Layout, Menu } from "antd";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { useNavigation } from "@shared/contexts/NavigationContext";
 import "@shared/styles/layout/sidebar.css";
 

@@ -16,7 +16,7 @@
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, matchPath } from "react-router-dom";
+import { MemoryRouter, matchPath } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { routeGroups } from "@app/routing/routeConfig";

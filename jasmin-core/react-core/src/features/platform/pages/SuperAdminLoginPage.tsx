@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import axiosService from "@shared/services/api";
 import { useAuth } from "@shared/contexts/AuthContext";
 import { SUPER_ADMIN_AUTH_ENDPOINTS } from "@shared/services/authEndpoints";

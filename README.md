@@ -56,7 +56,7 @@ forecast, then the per-day × per-share-size quantities that make up each week's
 (15 or later, 18 in the stack; schema-per-tenant via django-tenants), Redis, Huey for background jobs,
 drf-spectacular for OpenAPI, WeasyPrint for PDFs, OR-Tools for the cultivation solver.
 
-**Frontend** — React 18, Vite, TypeScript, TanStack Query, React Router, Ant Design, i18next, Orval-generated API client, @react-pdf/renderer.
+**Frontend** — React 19, Vite, TypeScript, TanStack Query, React Router, Ant Design, i18next, Orval-generated API client, @react-pdf/renderer.
 
 **Infrastructure** — Docker Compose, Gunicorn, nginx, Let's Encrypt via certbot.
 

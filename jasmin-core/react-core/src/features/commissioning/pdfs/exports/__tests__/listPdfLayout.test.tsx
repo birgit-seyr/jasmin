@@ -6,7 +6,7 @@
  * rather than fail or get cut off, and every document must come out as a PDF.
  */
 import { inflateSync } from "node:zlib";
-import { Document, Page, Text, View, pdf } from "@react-pdf/renderer";
+import { Document, type DocumentProps, Page, Text, View, pdf } from "@react-pdf/renderer";
 import type { TFunction } from "i18next";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -40,7 +40,7 @@ import WashingListPDF from "../WashingListPDF";
 
 const t = ((key: string) => key) as unknown as TFunction;
 
-async function layout(document: ReactElement) {
+async function layout(document: ReactElement<DocumentProps>) {
   const blob = await pdf(document).toBlob();
   const text = Buffer.from(await blob.arrayBuffer()).toString("latin1");
   return {
@@ -53,7 +53,7 @@ async function layout(document: ReactElement) {
  *  a deflated stream, and only one that prints text shows a text operator.
  *  Only for documents in the standard fonts, which aren't embedded: an
  *  embedded font's deflated bytes could show the operator too. */
-async function pagesWithText(document: ReactElement) {
+async function pagesWithText(document: ReactElement<DocumentProps>) {
   const blob = await pdf(document).toBlob();
   const bytes = Buffer.from(await blob.arrayBuffer());
   const raw = bytes.toString("latin1");

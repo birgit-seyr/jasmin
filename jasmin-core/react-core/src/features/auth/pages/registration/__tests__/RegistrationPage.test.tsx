@@ -7,8 +7,8 @@
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { forwardRef, useEffect, type ReactNode } from "react";
-import { MemoryRouter } from "react-router-dom";
+import { useEffect, type ReactNode } from "react";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { StepProps } from "../types";
@@ -59,9 +59,7 @@ vi.mock("@shared/api/generated/auth/auth", () => ({
 // The captcha widget renders nothing without a sitekey, and this tenant sets
 // none.
 vi.mock("@shared/auth/FriendlyCaptcha", () => ({
-  default: forwardRef(function FriendlyCaptcha() {
-    return null;
-  }),
+  default: () => null,
 }));
 
 /** The steps before the email check, each only moving on; the details step

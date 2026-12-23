@@ -1078,7 +1078,7 @@ isolation (via django-tenants).
 
 - Backend: Django 5.2, Django REST Framework, PostgreSQL (multi-tenant via
   django-tenants), Redis (cache/Huey broker)
-- Frontend: React 18, Vite, TanStack Query, React Router, Ant Design, Lucide icons
+- Frontend: React 19, Vite, TanStack Query, React Router, Ant Design, Lucide icons
 - Task queue: Huey (with Redis broker)
 - Authentication: JWT (djangorestframework-simplejwt) with tenant-bound tokens
 - Build/deploy: Docker Compose, Gunicorn, Nginx, Poetry (Python), npm (Node)

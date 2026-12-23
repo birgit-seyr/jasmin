@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router";
 // Deep import rather than the ``@features/commissioning/components``
 // barrel: that barrel re-exports OrderInfoPanel, which reaches the pdfs
 // barrel and its static PDF templates, pulling @react-pdf into the app

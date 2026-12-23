@@ -1,6 +1,6 @@
 import { Button } from "antd";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useNavigation } from "@shared/contexts/NavigationContext";
 import { SettingsIcon } from "@shared/icons";
 import { ToolTipIcon } from "../ui";

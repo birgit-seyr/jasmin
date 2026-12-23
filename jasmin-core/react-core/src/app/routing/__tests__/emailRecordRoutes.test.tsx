@@ -3,7 +3,7 @@
  * keeps those records (``email_templates``); elsewhere their API doesn't exist.
  */
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-i18next", () => ({

@@ -20,7 +20,7 @@ const RETRY_DELAY_MS = 15_000;
 
 // Accepted advisories. Keep this short; revisit each on every dependency bump.
 export const ALLOWLIST = {
-  // React Router RSC-mode CSRF bypass. The installed react-router-dom is
+  // React Router RSC-mode CSRF bypass. The installed react-router is
   // inside the advisory range (7.12.0–8.2.0), and npm's only "fix" is a
   // semver-major DOWNGRADE to 7.11.0.
   // Not exploitable here: this is a client-side Vite SPA that never runs React

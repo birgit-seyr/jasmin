@@ -19,7 +19,7 @@ import {
 } from "antd";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { HomeScreenSignInNotice } from "../components/HomeScreenSignInNotice";
 import { SessionNoticeAlert } from "../components/SessionNoticeAlert";
@@ -158,10 +158,7 @@ const LoginPage = () => {
                 alt={tenant?.name ?? t("common.logo")}
                 width={200}
                 height={75}
-                // React 18 doesn't recognise the camelCase `fetchPriority`
-                // prop yet (React 19); lowercase passes through as a plain
-                // HTML attribute.
-                {...({ fetchpriority: "high" } as Record<string, string>)}
+                fetchPriority="high"
                 className="auth-banner-logo"
               />
             ) : (

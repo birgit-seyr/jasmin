@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useRoles } from "@shared/auth";
 import { OpenRecordIcon } from "@shared/icons";
 import { IconActionButton } from "@shared/ui";

@@ -1,5 +1,5 @@
 import { ConfigProvider, theme } from "antd";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router";
 import SuperAdminDashboard from "@features/platform/pages/SuperAdminDashboard";
 import SuperAdminLoginPage from "@features/platform/pages/SuperAdminLoginPage";
 import SuperAdminOpsChecklist from "@features/platform/pages/SuperAdminOpsChecklist";

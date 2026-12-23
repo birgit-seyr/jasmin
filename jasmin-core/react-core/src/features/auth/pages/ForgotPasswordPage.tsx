@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Card, Form, Input, Button, Alert, Typography, Space } from "antd";
 import { useTranslation } from "react-i18next";
 import { authPasswordResetRequestCreate } from "@shared/api/generated/auth/auth";

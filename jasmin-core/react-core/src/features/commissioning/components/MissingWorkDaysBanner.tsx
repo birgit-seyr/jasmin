@@ -1,7 +1,7 @@
 import { Alert } from "antd";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { useCommissioningSharesDeliveryDaysList } from "@shared/api/generated/commissioning/commissioning";
 import { useRoles } from "@shared/auth";

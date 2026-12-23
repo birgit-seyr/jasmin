@@ -220,7 +220,7 @@ describe("SharesDeliveryDaySelector keeping the pick one of the listed days", ()
     page.showWeek(43);
     await waitFor(() => expect(picked).toBeNull());
     // A list that failed to load doesn't claim the week has no delivery days.
-    expect(placeholderShown()).toBe(DAY);
+    await waitFor(() => expect(placeholderShown()).toBe(DAY));
   });
 });
 
@@ -232,7 +232,7 @@ describe("SharesDeliveryDaySelector without delivery days", () => {
     renderPage({ week: 41, initialDay: FRIDAY.id });
 
     await waitFor(() => expect(picked).toBeNull());
-    expect(placeholderShown()).toBe(NO_DAYS);
+    await waitFor(() => expect(placeholderShown()).toBe(NO_DAYS));
     expect(shownDay()).toBe("");
     expect(arrow("common.previous")).toBeDisabled();
     expect(arrow("common.next")).toBeDisabled();
@@ -254,7 +254,7 @@ describe("SharesDeliveryDaySelector without delivery days", () => {
 
     await waitFor(() => expect(api.deliveryDays).toHaveBeenLastCalledWith({ active_at_date: WEEK_41 }));
     await waitFor(() => expect(picked).toBeNull());
-    expect(placeholderShown()).toBe(NO_DAYS);
+    await waitFor(() => expect(placeholderShown()).toBe(NO_DAYS));
   });
 });
 

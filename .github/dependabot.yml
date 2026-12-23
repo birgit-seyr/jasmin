@@ -64,21 +64,6 @@ updates:
       # PR every week. Defer them too until we do the eslint upgrade.
       - dependency-name: "@eslint/*"
         update-types: ["version-update:semver-major"]
-      # React 19 is one migration, not five bumps: react, react-dom and the two
-      # @types packages have to move together (react-dom 19 against react 18 is
-      # an unsatisfiable peer combo), and react-leaflet 5 requires React 19.
-      # Dependabot proposes them individually, so each one lands red on its own.
-      # Defer all five until the React 19 upgrade is done deliberately.
-      - dependency-name: "react"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "react-dom"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/react"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/react-dom"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "react-leaflet"
-        update-types: ["version-update:semver-major"]
       # A major of i18next and one of react-i18next are ONE migration, not two
       # bumps: each react-i18next major peers on the newest i18next one
       # (react-i18next 18 on i18next >= 27.0.1). Translation loading is
@@ -105,6 +90,16 @@ updates:
       # The text editor's five @tiptap packages share one version and peer on
       # each other, so a major is one upgrade that each separate PR fails.
       - dependency-name: "@tiptap/*"
+        update-types: ["version-update:semver-major"]
+      # A React major is one upgrade too: react-dom peers on its own react, and
+      # the type packages follow the same major, so each separate PR fails.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
         update-types: ["version-update:semver-major"]
 
   # The Playwright end-to-end suite's own package (Playwright, TypeScript).

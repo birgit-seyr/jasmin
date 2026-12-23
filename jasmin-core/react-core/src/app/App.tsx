@@ -7,7 +7,7 @@ import {
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Suspense, lazy } from "react";
 import { useTranslation } from "react-i18next";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter } from "react-router";
 import { AuthProvider } from "@shared/contexts/AuthContext";
 import { LocaleProvider } from "@shared/contexts/LocaleContext";
 import { TenantProvider, isPlatformDomain } from "@shared/contexts/TenantContext";

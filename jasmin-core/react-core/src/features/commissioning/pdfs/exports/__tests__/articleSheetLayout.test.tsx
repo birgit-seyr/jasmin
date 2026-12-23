@@ -6,7 +6,7 @@
  * rather than failing or getting cut off. That the column labels repeat on
  * those pages, the DOM tests read off their ``fixed`` flag.
  */
-import { pdf } from "@react-pdf/renderer";
+import { type DocumentProps, pdf } from "@react-pdf/renderer";
 import type { TFunction } from "i18next";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -43,7 +43,7 @@ const DAY = {
   dayName: "TUESDAY",
 };
 
-async function layout(document: ReactElement) {
+async function layout(document: ReactElement<DocumentProps>) {
   const blob = await pdf(document).toBlob();
   const text = Buffer.from(await blob.arrayBuffer()).toString("latin1");
   return {

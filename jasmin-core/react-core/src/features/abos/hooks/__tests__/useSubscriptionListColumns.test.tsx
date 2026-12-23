@@ -13,7 +13,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({

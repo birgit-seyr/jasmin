@@ -15,9 +15,7 @@ export default function DownloadScopeSection({
   title,
   children,
 }: DownloadScopeSectionProps) {
-  // Without React's colons: jsdom's selector engine rejects an id with them
-  // when it matches the section's descendants.
-  const headingId = `download-scope-${useId().replace(/[^\w-]/g, "")}`;
+  const headingId = useId();
   return (
     <section className="download-scope" aria-labelledby={headingId}>
       <h2 id={headingId} className="download-scope__title">

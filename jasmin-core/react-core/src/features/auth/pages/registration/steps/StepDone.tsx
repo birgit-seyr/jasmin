@@ -1,6 +1,6 @@
 import { Button, Result, Typography } from "antd";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { StepProps } from "../types";
 
 const { Paragraph } = Typography;

@@ -31,7 +31,7 @@ import { Button, Col, Result, Row, Typography } from "antd";
 import dayjs from "dayjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 import ActiveSubscriptionsCard from "../components/ActiveSubscriptionsCard";
 import ConsentWithdrawalAlert from "../components/ConsentWithdrawalAlert";
 import CoopSharesCard from "../components/CoopSharesCard";

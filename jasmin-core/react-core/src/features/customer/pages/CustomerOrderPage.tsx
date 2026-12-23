@@ -14,7 +14,7 @@ import { ExplainerText } from "@shared/ui";
 import dayjs from "dayjs";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 import {
   getCommissioningOffersListQueryKey,
   getCommissioningOrderContentsListQueryKey,

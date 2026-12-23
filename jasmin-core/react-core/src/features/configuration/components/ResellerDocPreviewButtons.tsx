@@ -1,4 +1,4 @@
-import { PDFDownloadLink } from "@react-pdf/renderer";
+import { type DocumentProps, PDFDownloadLink } from "@react-pdf/renderer";
 import { Button, Card, Flex, Typography } from "antd";
 import { useMemo, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
@@ -179,7 +179,7 @@ export default function ResellerDocPreviewButtons({
   );
 
   // ---- Per-doc samples + line settings ----
-  const deliveryNoteDoc: ReactElement = useMemo(() => {
+  const deliveryNoteDoc: ReactElement<DocumentProps> = useMemo(() => {
     const data: DeliveryNotePDFData = {
       deliveryNote: {
         prefix: "LS",
@@ -218,7 +218,7 @@ export default function ResellerDocPreviewButtons({
     tenantT,
   ]);
 
-  const invoiceDoc: ReactElement = useMemo(() => {
+  const invoiceDoc: ReactElement<DocumentProps> = useMemo(() => {
     const data: InvoicePDFData = {
       invoice: {
         prefix: "RE",
@@ -284,7 +284,7 @@ export default function ResellerDocPreviewButtons({
     false,
   ) as boolean;
 
-  const offerDoc: ReactElement = useMemo(() => {
+  const offerDoc: ReactElement<DocumentProps> = useMemo(() => {
     const data: OfferPDFData = {
       offers: [
         // Same three-status mix as the delivery-note / invoice

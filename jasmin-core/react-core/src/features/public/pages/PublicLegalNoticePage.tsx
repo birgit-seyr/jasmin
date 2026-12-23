@@ -1,7 +1,7 @@
 import { Button, Card, Divider, Typography } from "antd";
 import DOMPurify from "dompurify";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useTenant } from "@hooks/index";
 import { BackIcon } from "@shared/icons";
 import { organicControlNumberOf } from "@shared/utils/organicControlNumber";

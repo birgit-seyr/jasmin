@@ -199,18 +199,23 @@ vi.mock("@hooks/index", () => ({
 // field. NumberInput hands its ref on, so the number stub takes one.
 vi.mock("antd", async (importOriginal) => {
   const actual = await importOriginal<typeof import("antd")>();
-  const { forwardRef } = await import("react");
-  const StubInputNumber = forwardRef<
-    HTMLInputElement,
-    {
-      value?: number;
-      onChange?: (v: number | null) => void;
-      disabled?: boolean;
-      min?: number;
-      precision?: number;
-      id?: string;
-    }
-  >(({ value, onChange, disabled, min, precision, id }, ref) => (
+  const StubInputNumber = ({
+    value,
+    onChange,
+    disabled,
+    min,
+    precision,
+    id,
+    ref,
+  }: {
+    value?: number;
+    onChange?: (v: number | null) => void;
+    disabled?: boolean;
+    min?: number;
+    precision?: number;
+    id?: string;
+    ref?: React.Ref<HTMLInputElement>;
+  }) => (
     <input
       ref={ref}
       // ``id`` is injected by AntD Form.Item from the field ``name`` — both the
@@ -225,7 +230,7 @@ vi.mock("antd", async (importOriginal) => {
         onChange?.(e.target.value === "" ? null : Number(e.target.value))
       }
     />
-  ));
+  );
   const StubDatePicker = ({
     value,
     onChange,

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { TableColumnsType } from "antd";
 import { ReactNode, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router";
 
 import { ApproveIcon, CloseIcon, LoadingIcon } from "@shared/icons";
 import axiosService from "@shared/services/api";

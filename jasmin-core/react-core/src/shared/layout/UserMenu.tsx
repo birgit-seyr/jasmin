@@ -2,7 +2,7 @@ import { Avatar, Button, Dropdown, Space } from "antd";
 import type { MenuProps } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useCommissioningMembersRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import { useRoles } from "@shared/auth/useRoles";
 import { useAuth } from "@shared/contexts/AuthContext";

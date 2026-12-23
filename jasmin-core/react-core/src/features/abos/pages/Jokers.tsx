@@ -18,7 +18,7 @@ import { ReadOnlyReportTable } from "@shared/tables";
 import type { TableColumnsType } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router-dom";
+import { Navigate } from "react-router";
 
 /**
  * Jokers overview: two whole-week box matrices for the selected week — the

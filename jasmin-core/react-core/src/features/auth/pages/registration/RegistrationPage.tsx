@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Card, Steps, Typography } from "antd";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "@shared/ui";
 import StepCoopShares from "./steps/StepCoopShares";

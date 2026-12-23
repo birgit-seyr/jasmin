@@ -1,7 +1,7 @@
 import { Button, Dropdown } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useAuth } from "@shared/contexts/AuthContext";
 import { useRoles } from "@shared/auth/useRoles";
 import { useIsMobile } from "@hooks/index";

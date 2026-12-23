@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "antd";
-import { useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -69,7 +69,7 @@ export default function DeliveryStationEditModal({
     });
   };
 
-  const actions: { dialog: StationDialog; icon: JSX.Element; label: string }[] =
+  const actions: { dialog: StationDialog; icon: ReactNode; label: string }[] =
     [
       {
         dialog: "days",

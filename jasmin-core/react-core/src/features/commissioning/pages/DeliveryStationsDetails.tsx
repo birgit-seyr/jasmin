@@ -118,7 +118,8 @@ export default function DeliveryStationsDetails() {
       : {},
   );
 
-  const isQueryEnabled = selectedDeliveryDay !== null && isStationOfDay;
+  const isQueryEnabled =
+    !usesExternalDemand && selectedDeliveryDay !== null && isStationOfDay;
 
   // --- Combination matrix (members × box combinations) for the table AND
   // the pickup-list PDFs — both render the same box-combination columns. ---
@@ -159,14 +160,17 @@ export default function DeliveryStationsDetails() {
   // station's own columns + member rows.
   const allStationsDayQueries = useQueries({
     queries:
-      selectedDeliveryDay !== null && deliveryStations.length > 0
+      selectedDeliveryDay !== null
         ? deliveryStations.map((station) =>
-            getCommissioningShareDeliveryDetailsMatrixRetrieveQueryOptions({
-              year: selectedYear,
-              delivery_week: selectedWeek,
-              day_number: selectedDeliveryDay,
-              delivery_station: station.value,
-            }),
+            getCommissioningShareDeliveryDetailsMatrixRetrieveQueryOptions(
+              {
+                year: selectedYear,
+                delivery_week: selectedWeek,
+                day_number: selectedDeliveryDay,
+                delivery_station: station.value,
+              },
+              { query: { enabled: !usesExternalDemand } },
+            ),
           )
         : [],
   });
@@ -177,12 +181,15 @@ export default function DeliveryStationsDetails() {
   // week it serves.
   const allStationsWeekQueries = useQueries({
     queries: weekSlots.map(({ dayNum, station }) =>
-      getCommissioningShareDeliveryDetailsMatrixRetrieveQueryOptions({
-        year: selectedYear,
-        delivery_week: selectedWeek,
-        day_number: dayNum,
-        delivery_station: station.value,
-      }),
+      getCommissioningShareDeliveryDetailsMatrixRetrieveQueryOptions(
+        {
+          year: selectedYear,
+          delivery_week: selectedWeek,
+          day_number: dayNum,
+          delivery_station: station.value,
+        },
+        { query: { enabled: !usesExternalDemand } },
+      ),
     ),
   });
 

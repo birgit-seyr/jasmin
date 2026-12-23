@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { TableColumnsType } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import axiosService from "@shared/services/api";
 import { SUPER_ADMIN_ENDPOINTS } from "@features/platform/services/superAdmin";
 import { useAuth } from "@shared/contexts/AuthContext";

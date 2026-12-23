@@ -1,7 +1,7 @@
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { Button, Tooltip } from "antd";
 import { useTranslation } from "react-i18next";
-import { useHref, useLinkClickHandler } from "react-router-dom";
+import { useHref, useLinkClickHandler } from "react-router";
 import {
   BankDetailsIcon,
   CancelIcon,

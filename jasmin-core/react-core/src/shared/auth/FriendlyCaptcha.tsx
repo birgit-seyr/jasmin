@@ -22,11 +22,11 @@
  *   2. When the token is ready, ``onSolution(token)`` fires; an expiry, an
  *      error, a reset or an unmount clears it with ``onSolution("")``.
  *   3. A token is single-use: the backend's verification spends it, success
- *      or not. The parent calls ``reset()`` on the forwarded ref after every
+ *      or not. The parent calls ``reset()`` on the ref after every
  *      submission, and the widget solves a fresh one.
  */
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { FriendlyCaptchaSDK, type WidgetHandle } from "@friendlycaptcha/sdk";
 
 import { useTenant } from "@hooks/index";
@@ -48,12 +48,13 @@ interface FriendlyCaptchaProps {
    * Parent form should treat any non-empty value as "ready to submit".
    */
   onSolution: (solution: string) => void;
+  ref?: Ref<FriendlyCaptchaHandle>;
 }
 
-const FriendlyCaptcha = forwardRef<
-  FriendlyCaptchaHandle,
-  FriendlyCaptchaProps
->(function FriendlyCaptcha({ onSolution }, ref) {
+export default function FriendlyCaptcha({
+  onSolution,
+  ref,
+}: FriendlyCaptchaProps) {
   const { tenant } = useTenant();
   const sitekey =
     (tenant?.friendly_captcha_sitekey as string | undefined) ?? "";
@@ -108,6 +109,4 @@ const FriendlyCaptcha = forwardRef<
   if (!sitekey) return null;
 
   return <div ref={containerRef} className="frc-captcha-mount" />;
-});
-
-export default FriendlyCaptcha;
+}

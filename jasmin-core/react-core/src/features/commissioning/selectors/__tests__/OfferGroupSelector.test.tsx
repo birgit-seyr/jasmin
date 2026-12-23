@@ -143,7 +143,7 @@ describe("OfferGroupSelector picks", () => {
     await page.reload();
 
     await waitFor(() => expect(picked).toBeNull());
-    expect(placeholderShown()).toBe(PLACEHOLDER);
+    await waitFor(() => expect(placeholderShown()).toBe(PLACEHOLDER));
   });
 
   it("picks nothing while no offer group exists", async () => {

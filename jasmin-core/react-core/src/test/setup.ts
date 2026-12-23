@@ -39,15 +39,6 @@ import { server } from "./msw/server";
 // the SDK; a test that renders the widget mocks the SDK itself.
 vi.mock("@friendlycaptcha/sdk", () => ({}));
 
-// jsdom's selector engine (nwsapi) throws on AntD's `:has(…)` style rules
-// when the element it checks has an id with a colon, and React 18's useId
-// ids are `:r1:`. Tests get the same ids without the colons.
-vi.mock("react", async (importOriginal) => {
-  const react = await importOriginal<typeof import("react")>();
-  const useId = () => react.useId().replaceAll(":", "");
-  return { ...react, default: { ...react, useId }, useId };
-});
-
 // AntD's own components take their ids from @rc-component/util's useId, which
 // answers "test-id" to every caller under NODE_ENV=test. A dialog's
 // aria-labelledby then names the first element in the page with that id, a
@@ -59,7 +50,7 @@ vi.mock("react", async (importOriginal) => {
     "@rc-component/util/lib/hooks/useId",
   ) as { default: (id?: string) => string };
   rcUseIdModule.default = function useId(id?: string) {
-    const reactId = useReactId().replaceAll(":", "");
+    const reactId = useReactId();
     return id || reactId;
   };
 }
