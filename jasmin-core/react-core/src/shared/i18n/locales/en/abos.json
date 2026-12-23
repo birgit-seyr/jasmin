@@ -12,6 +12,7 @@
   "bulk_renew_all_created": "{{created}} subscription(s) renewed.",
   "bulk_renew_failed_heading": "Failed:",
   "bulk_renew_skipped_heading": "Skipped (not renewable):",
+  "bulk_renew_without_slot_heading": "Renewed, but without a place at the delivery station:",
   "renewal_reason": {
     "not_confirmed": "not yet confirmed",
     "trial": "trial subscription",
@@ -23,6 +24,7 @@
     "no_variation": "no matching size covers the new term",
     "no_price": "no price configured for the new term",
     "dsd_coverage": "delivery station/day doesn't reach the new term",
+    "station_full": "delivery station is full in the new term",
     "invalid": "invalid"
   },
   "shares": "Subscriptions",

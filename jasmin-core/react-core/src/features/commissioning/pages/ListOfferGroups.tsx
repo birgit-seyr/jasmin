@@ -1,5 +1,4 @@
-import dayjs from "dayjs";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   commissioningOfferGroupsCreate,
@@ -17,7 +16,6 @@ import {
   permissionsWithDeletable,
 } from "@shared/tables";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
-import { useDateFormat } from "@hooks/index";
 import {
   useNumberColumn,
   useOfferTiers,
@@ -40,7 +38,6 @@ const NEW_ROW_DEFAULTS: Record<string, unknown> = {};
 export default function ListOfferGroups() {
   const { t } = useTranslation();
   const { isOffice } = useRoles();
-  const { formatDateForAPI } = useDateFormat();
   // Same tier source as the offers price columns, so these tier-rabatt columns
   // always match the tiers the tenant actually has.
   const finalTiers = useOfferTiers();
@@ -48,14 +45,6 @@ export default function ListOfferGroups() {
   const permissions = useMemo(
     () => permissionsWithDeletable(isOffice),
     [isOffice],
-  );
-
-  const customSave = useCallback(
-    (transformedData: Record<string, unknown>) => ({
-      ...transformedData,
-      valid_from: formatDateForAPI(dayjs()),
-    }),
-    [formatDateForAPI],
   );
 
   const columns = useMemo<any[]>(
@@ -112,7 +101,6 @@ export default function ListOfferGroups() {
       withHideInactive={false}
       newRowDefaults={NEW_ROW_DEFAULTS}
       columns={columns}
-      customSave={customSave}
       focusIndex="number"
       uniqueCheck={["number"]}
       uniqueCheckMessage={t("validation.unique.number")}

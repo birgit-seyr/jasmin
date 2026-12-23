@@ -286,6 +286,9 @@ vi.mock("@shared/tables", async () => {
             select-first
           </button>
           <span data-testid="row-count">{rows.length}</span>
+          <span data-testid="column-keys">
+            {columns?.map((c) => c.key).join(",")}
+          </span>
           {rows[0] && actionsCol?.render && (
             <div data-testid="row-actions">
               {actionsCol.render(undefined, rows[0])}
@@ -360,6 +363,20 @@ afterEach(() => {
 });
 
 // ── Mount ───────────────────────────────────────────────────────────────────
+
+describe("PaymentsResellers columns", () => {
+  it("names the reseller first", async () => {
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <PaymentsResellers />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByTestId("column-keys")).toHaveTextContent(
+      /^reseller_name,invoice_date,invoice_number,/,
+    );
+  });
+});
 
 describe("PaymentsResellers (render-loop smoke)", () => {
   it("does not re-render in a loop on initial mount (Profiler smoke test)", async () => {

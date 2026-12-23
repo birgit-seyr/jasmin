@@ -252,8 +252,8 @@ export default function Invoices() {
       switch (groupingMode) {
         case GROUPING_MODES.WEEK: {
           const weekDate = dayjs(item.delivery_note_date);
-          groupKey = `${weekDate.year()}-W${String(weekDate.isoWeek()).padStart(2, "0")}`;
-          groupName = `${t("commissioning.week")} ${weekDate.isoWeek()}, ${weekDate.year()}`;
+          groupKey = `${weekDate.isoWeekYear()}-W${String(weekDate.isoWeek()).padStart(2, "0")}`;
+          groupName = `${t("commissioning.week")} ${weekDate.isoWeek()}, ${weekDate.isoWeekYear()}`;
           break;
         }
         case GROUPING_MODES.MONTH: {

@@ -116,6 +116,21 @@ function failedBatchFromError(err: unknown): ShareImportBatch | null {
   return candidate as ShareImportBatch;
 }
 
+interface OpenBatchButtonProps {
+  batch: ShareImportBatch;
+  onOpen: (batch: ShareImportBatch) => void;
+}
+
+/** The file name in the history, which opens the import from the keyboard too. */
+function OpenBatchButton({ batch, onOpen }: OpenBatchButtonProps) {
+  const { t } = useTranslation();
+  return (
+    <Button type="link" size="small" onClick={() => onOpen(batch)}>
+      {batch.original_filename ?? t("import_shares.batch")}
+    </Button>
+  );
+}
+
 export default function ImportShares() {
   const { t } = useTranslation();
   const { formatDateTime } = useTimeFormat();
@@ -479,6 +494,7 @@ export default function ImportShares() {
               {
                 title: t("import_shares.columns.file"),
                 dataIndex: "original_filename",
+                render: (_: unknown, batch) => <OpenBatchButton batch={batch} onOpen={setActiveBatch} />,
               },
               {
                 title: t("import_shares.columns.created"),

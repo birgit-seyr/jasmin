@@ -39,6 +39,10 @@ vi.mock("@features/commissioning/pdfs/forResellers/InvoicePDFButton", () => ({
   ),
 }));
 
+vi.mock("@features/commissioning/components/OpenResellerButton", () => ({
+  default: ({ resellerId }: { resellerId?: string | null }) => <span data-testid="open-reseller">{resellerId}</span>,
+}));
+
 import { useResellerDocumentColumns } from "../useResellerDocumentColumns";
 
 type Row = CombinedOrderOverview & TableRecord;
@@ -62,6 +66,18 @@ describe("useResellerDocumentColumns", () => {
       expect(column).toMatchObject({ width: "12em", align: "left", readOnly: true, sortable: true });
     }
     expect(cellText(invoiceDate, row({ invoice_date: "2026-05-21" }))).toBe("21.05.2026");
+  });
+
+  it("names the reseller beside the button that opens them", () => {
+    const { result } = renderHook(() => useResellerDocumentColumns());
+    const { resellerName } = result.current;
+
+    expect(resellerName).toMatchObject({ width: "15em", align: "left", readOnly: true, sortable: true });
+    render(
+      <>{resellerName.render?.(undefined, row({ reseller_id: "r-1", reseller_name: "Bioladen" }), 0) as ReactNode}</>,
+    );
+    expect(screen.getByText("Bioladen")).toBeInTheDocument();
+    expect(screen.getByTestId("open-reseller")).toHaveTextContent("r-1");
   });
 
   it("tells a finalized number from a provisional one", () => {

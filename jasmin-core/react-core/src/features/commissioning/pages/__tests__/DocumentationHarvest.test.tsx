@@ -459,7 +459,7 @@ describe("DocumentationHarvest harvest rows", () => {
     expect(selectedIn(DAY)).toBe("Tuesday, 10/06/2026");
   });
 
-  it("lists a long-term storage's harvest without an expected amount or bulk actions", async () => {
+  it("lists a long-term storage's harvest without an expected amount, to finalize but not to set as expected", async () => {
     renderPage();
     await screen.findByText("Carrots");
     expect(screen.getByText("commissioning.for_selected")).toBeInTheDocument();
@@ -471,8 +471,25 @@ describe("DocumentationHarvest harvest rows", () => {
     expect(screen.queryByText("Carrots")).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: EXPECTED })).not.toBeInTheDocument();
     expect(cellOf("Potatoes", ACTUAL)).toHaveTextContent(amountText(250));
-    expect(screen.queryByText("commissioning.for_selected")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "commissioning.finalize" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "commissioning.set_as_expected_harvest_for" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(within(rowOf("Potatoes")).getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "commissioning.finalize" }));
+    await waitFor(() => expect(api.finalize).toHaveBeenCalledTimes(1));
+    expect(await within(rowOf("Potatoes")).findByText("commissioning.finalized")).toBeInTheDocument();
+  });
+
+  it("doesn't finalize a harvest ticked in another storage", async () => {
+    renderPage();
+    await screen.findByText("Carrots");
+    await userEvent.click(within(rowOf("Carrots")).getByRole("checkbox"));
+
+    await chooseIn(STORAGE, "Root cellar");
+    await screen.findByText("Potatoes");
+
+    expect(screen.getByRole("button", { name: "commissioning.finalize" })).toBeDisabled();
   });
 
   it("says there is no harvest in a storage nothing was brought to", async () => {

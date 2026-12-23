@@ -103,7 +103,7 @@ export default function DocumentationHarvest() {
     useShareArticles(shareArticleFilters);
 
   const {
-    selectedRowKeys,
+    selectedRowKeys: tickedRowKeys,
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
   } = useTableRowSelection((record: TableRecord) => isNewRow(record));
@@ -147,6 +147,13 @@ export default function DocumentationHarvest() {
     rowHasData,
     amountField: "harvest_amount",
   });
+
+  // A tick outlives a change of day or storage; the buttons act only on the
+  // harvests on screen.
+  const selectedRowKeys = useMemo(
+    () => tickedRowKeys.filter((key) => data.some((row) => row.id === key)),
+    [tickedRowKeys, data],
+  );
 
   const isLongTermStorage = useMemo(() => {
     const storage = storages.find((s) => s.id === selectedStorage);
@@ -243,12 +250,12 @@ export default function DocumentationHarvest() {
           setSelectedStorage={setSelectedStorage}
         />
       </MobileStack>
-      {!isPast && !isMobile && !isLongTermStorage && (
+      {!isPast && !isMobile && (
         <div className="bulk-actions-header">
           <strong>{t("commissioning.for_selected")}</strong>
         </div>
       )}
-      {!isPast && !isMobile && !isLongTermStorage && (
+      {!isPast && !isMobile && (
         <div className="button-row-spaced">
           <BulkActionButton
             selectedIds={selectedRowKeys}
@@ -268,7 +275,8 @@ export default function DocumentationHarvest() {
             title={t("tooltip.finalize")}
             className="tooltip-icon-bulk-action"
           />
-          {selectedStorage && (
+          {/* The long-term storage has no expected amounts to take over. */}
+          {selectedStorage && !isLongTermStorage && (
             <BulkActionButton
               selectedIds={selectedRowKeys}
               apiFunction={(payload) =>

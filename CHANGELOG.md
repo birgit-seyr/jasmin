@@ -7,6 +7,29 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+### Behaviour changes
+
+- The harvest page has the "finalize" button for the long-term storage too. The
+  buttons there act only on the harvests on screen, no longer on ones ticked
+  before switching to another day or storage.
+- The payments page names the reseller of each invoice.
+- The invoices grouped by week keep the days around New Year in one week.
+- An earlier share import opens from the keyboard too, by its file name.
+- Next week's amounts on the purchase list and the names of members with a
+  subscription are readable in dark mode.
+- The office can enter "paid on" for a cooperative share at any time, not only
+  in onboarding mode. Please fill it in for the shares already paid: a later
+  release will plan a payback at a member's exit only for shares that have it.
+  The two entries of a share transfer keep the transfer's date.
+- A member who cancelled keeps their delivery station, its door code and its
+  contact until the cancellation takes effect.
+- Renewing a subscription holds a place at its delivery station right away. When
+  the station is full, the renewal is still created, and the office is told: in
+  the result of "renew" and in the email about renewals to check.
+- A stock count of 10,000,000 or more is refused with a clear message.
+- The super-admin pages give a login the "member" role only when it has a member
+  record, and don't take it away while it has one, as on the office's user page.
+
 ## v2026.12.22
 
 ### Before or after deploying

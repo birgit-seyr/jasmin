@@ -739,7 +739,10 @@ describe("TenantDetail user creation", () => {
     await user.type(fieldIn(dialog, "Email *"), "nina@north.example.org");
     await user.type(fieldIn(dialog, "Password *"), "correct-horse-battery");
     await user.click(within(dialog).getByRole("checkbox", { name: "office" }));
-    await user.click(within(dialog).getByRole("checkbox", { name: "member" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "staff" }));
+    expect(
+      within(dialog).queryByRole("checkbox", { name: "member" }),
+    ).not.toBeInTheDocument();
     backend.users = {
       admin_users: [ADA],
       other_users: [
@@ -756,7 +759,7 @@ describe("TenantDetail user creation", () => {
         last_name: "Novak",
         email: "nina@north.example.org",
         password: "correct-horse-battery",
-        roles: ["office", "member"],
+        roles: ["office", "staff"],
       },
     );
     expect(await within(dialog).findByText("User created.")).toBeInTheDocument();

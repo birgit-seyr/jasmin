@@ -8,6 +8,7 @@ import type {
 } from "@shared/tables/BasicEditableTable/types";
 import { StatusTag, ToolTipIcon } from "@shared/ui";
 import { useCurrency, useDateFormat } from "@hooks/index";
+import OpenResellerButton from "@features/commissioning/components/OpenResellerButton";
 import DeliveryNotePDFButtons from "@features/commissioning/pdfs/forResellers/DeliveryNotePDFButtons";
 import InvoicePDFButton from "@features/commissioning/pdfs/forResellers/InvoicePDFButton";
 
@@ -26,9 +27,9 @@ const DISPLAY_ONLY = { readOnly: true, disabled: true, sortable: true } as const
 
 /**
  * The order overview's columns that the delivery-note, invoice and payment
- * pages share: each document's date and number, the net total, and whether
- * the document went to the reseller or to accounting. A page lists the ones
- * it needs.
+ * pages share: the reseller, each document's date and number, the net total,
+ * and whether the document went to the reseller or to accounting. A page lists
+ * the ones it needs.
  */
 export const useResellerDocumentColumns = ({
   withDeliveryNoteDownload = false,
@@ -109,7 +110,24 @@ export const useResellerDocumentColumns = ({
         formatCurrency(parseFloat(record.sum_netto || "0")),
     };
 
+    const resellerName: DocumentColumn = {
+      title: t("resellers.reseller_name"),
+      dataIndex: "reseller_name",
+      key: "reseller_name",
+      inputType: "text",
+      width: "15em",
+      align: "left",
+      ...DISPLAY_ONLY,
+      render: (_: unknown, record) => (
+        <>
+          {record.reseller_name}
+          <OpenResellerButton resellerId={record.reseller_id} />
+        </>
+      ),
+    };
+
     return {
+      resellerName,
       orderDate: dateColumn("order_date", t("resellers.order_date")),
       orderNumber: numberColumn(
         "order_number",

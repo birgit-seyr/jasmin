@@ -116,10 +116,6 @@ export default function CoopSharesModal({
   const { isOffice } = useRoles();
   const memberCancelled = !!memberCancelledEffectiveAt;
   const { getSetting } = useTenant();
-  // Tenant onboarding mode: ``paid_at`` becomes editable so shares paid in
-  // before Jasmin carry their payment date. Read as a primitive for the
-  // columns memo.
-  const onboardingMode = getSetting("onboarding_mode", false) === true;
 
   // Whole-unit tenant setting (number on the wire). Coerce defensively for
   // the arithmetic below and the numeric create payload. ``undefined`` = the
@@ -318,10 +314,8 @@ export default function CoopSharesModal({
         inputType: "date",
         align: "center",
         required: false,
+        disabled: (record: CoopShareRecord) => !!record.transfer,
         sortable: true,
-        // The server accepts ``paid_at`` from the grid only while the tenant is
-        // in onboarding mode (``CoopShareOnboardingSerializer``).
-        disabled: !onboardingMode,
         render: (value: unknown) => formatDate(value as string | null),
       },
       {
@@ -372,7 +366,6 @@ export default function CoopSharesModal({
       value_one_coop_share,
       noteColumn,
       transferUndoColumn,
-      onboardingMode,
     ],
   );
 

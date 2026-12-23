@@ -104,6 +104,7 @@ export default function PaymentsResellers() {
   const columns = useMemo<EditableColumnConfig<CombinedOrderOverviewRow>[]>(
     () =>
       [
+        documentColumns.resellerName,
         documentColumns.invoiceDate,
         documentColumns.invoiceNumber,
         documentColumns.sumNetto,
@@ -258,7 +259,6 @@ export default function PaymentsResellers() {
         key={`${selectedYear}-${selectedWeek}-${selectedReseller}`}
         columns={columns}
         apiFunctions={apiFunctions}
-        focusIndex="share_article_name"
         initialData={filteredData}
         loading={isFetching}
         permissions={permissions}

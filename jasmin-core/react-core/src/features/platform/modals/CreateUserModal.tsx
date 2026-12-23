@@ -6,6 +6,7 @@ import axiosService from "@shared/services/api";
 import { SUPER_ADMIN_ENDPOINTS } from "@features/platform/services/superAdmin";
 import { getErrorMessage } from "@shared/utils/apiError";
 import RoleChipSelector from "@features/platform/components/RoleChipSelector";
+import { NEW_USER_ROLES } from "@features/platform/userManagement";
 
 interface CreateUserModalProps {
   tenantId: string;
@@ -134,6 +135,7 @@ export default function CreateUserModal({
               <RoleChipSelector
                 selectedRoles={selectedRoles}
                 onToggle={toggleRole}
+                roles={NEW_USER_ROLES}
               />
             </Flex>
           </div>

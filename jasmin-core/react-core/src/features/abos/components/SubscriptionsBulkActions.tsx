@@ -62,13 +62,18 @@ export default function SubscriptionsBulkActions({
       meta: { silent: true },
       onSuccess: (result) => {
         setModalOpen(false);
-        const { skipped, failed } = result;
-        if (skipped.length === 0 && failed.length === 0) {
+        const { skipped, failed, without_slot: withoutSlot = [] } = result;
+        if (
+          skipped.length === 0 &&
+          failed.length === 0 &&
+          withoutSlot.length === 0
+        ) {
           notify.success(
             t("abos.bulk_renew_all_created", { created: result.created }),
           );
         } else {
-          // Some rows didn't renew — show the office exactly which + why.
+          // Some rows didn't renew, or renewed without a place at their
+          // station — show the office exactly which + why.
           Modal.info({
             title: t("abos.bulk_renew_result", {
               created: result.created,
@@ -82,6 +87,12 @@ export default function SubscriptionsBulkActions({
                   <>
                     <div>{t("abos.bulk_renew_failed_heading")}</div>
                     {renderReasons(failed)}
+                  </>
+                )}
+                {withoutSlot.length > 0 && (
+                  <>
+                    <div>{t("abos.bulk_renew_without_slot_heading")}</div>
+                    {renderReasons(withoutSlot)}
                   </>
                 )}
                 {skipped.length > 0 && (

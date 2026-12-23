@@ -344,6 +344,16 @@ describe("ImportShares batch on screen", () => {
     isWeekInPastMock.mockReturnValue(false);
   });
 
+  it("opens an earlier import from the keyboard", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    screen.getByRole("button", { name: "week15.csv" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByText("import_shares.preview_btn")).toBeInTheDocument();
+  });
+
   it("names the batch by its file and week, not its id", async () => {
     const user = userEvent.setup();
     renderPage();

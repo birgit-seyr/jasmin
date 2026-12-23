@@ -562,7 +562,7 @@
    so the office spots subscribed members at a glance. Scoped to the name
    columns (``col-member-name``) within an active-subs row. */
 .member-row--has-active-subs .col-member-name {
-  color: #2e7d32;
+  color: var(--color-share-content);
   font-weight: 600;
 }
 

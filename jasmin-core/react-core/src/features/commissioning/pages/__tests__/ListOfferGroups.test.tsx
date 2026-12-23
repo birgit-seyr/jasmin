@@ -83,7 +83,6 @@ import ListOfferGroups from "../ListOfferGroups";
 type Row = Record<string, unknown>;
 
 const NOW = new Date(2026, 9, 7, 12, 0);
-const TODAY = "2026-10-07";
 
 /** An offer group as the list endpoint carries it. */
 const group = (fields: Partial<OfferGroup> & { id: string; number: number }): OfferGroup => ({
@@ -427,7 +426,7 @@ describe("ListOfferGroups rows", () => {
 // ── New group ───────────────────────────────────────────────────────────────
 
 describe("ListOfferGroups new group", () => {
-  it("adds a group with its number, name and discounts, stamped with today", async () => {
+  it("adds a group with its number, name and discounts", async () => {
     const { user } = await renderLoaded();
 
     await startNewRow(user);
@@ -441,7 +440,7 @@ describe("ListOfferGroups new group", () => {
     expect(api.createGroup.mock.calls[0]![0]).toEqual(
       expect.objectContaining({
         number: "3", name: "Kantinen",
-        rabatt_price_tier_2: "4", rabatt_price_tier_3: "8", valid_from: TODAY,
+        rabatt_price_tier_2: "4", rabatt_price_tier_3: "8",
       }),
     );
     expect(api.createGroup.mock.calls[0]![0]).not.toHaveProperty("is_active");
@@ -532,7 +531,7 @@ describe("ListOfferGroups editing and deleting", () => {
     expect(api.updateGroup.mock.calls[0]![1]).toEqual(
       expect.objectContaining({
         number: "2", name: "Gastro",
-        rabatt_price_tier_2: "7", rabatt_price_tier_3: "10", valid_from: TODAY,
+        rabatt_price_tier_2: "7", rabatt_price_tier_3: "10",
       }),
     );
     expect(api.updateGroup.mock.calls[0]![1]).not.toHaveProperty("is_active");

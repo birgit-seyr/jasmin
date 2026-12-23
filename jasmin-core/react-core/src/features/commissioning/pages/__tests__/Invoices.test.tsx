@@ -468,6 +468,21 @@ describe("grouped by week", () => {
     expect(screen.queryByText("100.00 €")).not.toBeInTheDocument();
   });
 
+  it("keeps the days around New Year in one week", async () => {
+    ordersOverviewHookMock.mockReturnValue({
+      data: [
+        makeRow({ id: "ord-1", delivery_note_date: "2026-12-31" }),
+        makeRow({ id: "ord-2", delivery_note_date: "2027-01-01" }),
+      ],
+      refetch: vi.fn(),
+    });
+    renderPage();
+    await userEvent.click(screen.getByText("commissioning.group_by_week"));
+
+    expect(screen.getAllByText("select-all")).toHaveLength(1);
+    expect(screen.getByText("commissioning.week 53, 2026")).toBeInTheDocument();
+  });
+
   it("keeps the ticks of every week", async () => {
     ordersOverviewHookMock.mockReturnValue({
       data: [

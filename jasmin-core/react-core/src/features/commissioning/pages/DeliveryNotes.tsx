@@ -14,7 +14,6 @@ import type {
   CommissioningOrdersOverviewListParams,
 } from "@shared/api/generated/models";
 import BulkSendDocumentsButton from "@features/commissioning/components/BulkSendDocumentsButton";
-import OpenResellerButton from "@features/commissioning/components/OpenResellerButton";
 import { useResellerDocumentColumns } from "@features/commissioning/hooks/columns/useResellerDocumentColumns";
 import { useDeliveryNoteDocuments } from "@features/commissioning/hooks/useDeliveryNoteDocuments";
 import { DeliveryNoteModal } from "@features/commissioning/modals";
@@ -38,13 +37,6 @@ import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
 
 /** A table row: the generated overview shape + the EditableTable key. */
 type DeliveryNoteOverviewRow = CombinedOrderOverview & TableRecord;
-
-const renderResellerName = (value: unknown, record: TableRecord) => (
-  <>
-    {value as string}
-    <OpenResellerButton resellerId={record.reseller_id as string | null} />
-  </>
-);
 
 export default function DeliveryNotes() {
   const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
@@ -166,18 +158,7 @@ export default function DeliveryNotes() {
     () => [
       documentColumns.orderDate,
       documentColumns.orderNumber,
-      {
-        title: <>{t("resellers.reseller_name")}</>,
-        dataIndex: "reseller_name",
-        key: "reseller_name",
-        inputType: "text",
-        readOnly: true,
-        width: "15em",
-        align: "left",
-        disabled: true,
-        sortable: true,
-        render: renderResellerName,
-      },
+      documentColumns.resellerName,
       documentColumns.deliveryNoteDate,
       documentColumns.deliveryNoteNumber,
       {

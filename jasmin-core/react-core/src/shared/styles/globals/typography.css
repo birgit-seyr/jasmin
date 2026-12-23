@@ -245,7 +245,7 @@ h5 {
 
 /* Purple accent (e.g. PurchaseList "next week" indicator). */
 .text-purple-accent {
-  color: #7b1fa2;
+  color: var(--color-info);
   font-weight: 500;
 }
 

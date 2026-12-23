@@ -26,7 +26,6 @@ vi.mock("react-i18next", () => ({
 }));
 
 const modalState = vi.hoisted(() => ({
-  onboardingMode: false,
   tableProps: null as Record<string, unknown> | null,
   rows: [] as Record<string, unknown>[],
   minShares: undefined as number | undefined,
@@ -101,7 +100,6 @@ vi.mock("@hooks/index", () => {
     useNumberFormat: () => ({ format: (value: number) => String(value) }),
     useTenant: () => ({
       getSetting: (key: string, defaultValue?: unknown) => {
-        if (key === "onboarding_mode") return modalState.onboardingMode;
         if (key === "value_one_coop_share") return 100;
         if (key === "min_number_coop_shares") return modalState.minShares;
         if (key === "max_number_coop_shares") return modalState.maxShares;
@@ -156,7 +154,6 @@ function paidAtColumn(): ColumnConfig {
 }
 
 beforeEach(() => {
-  modalState.onboardingMode = false;
   modalState.tableProps = null;
   modalState.rows = [];
   modalState.minShares = undefined;
@@ -164,22 +161,16 @@ beforeEach(() => {
 });
 
 describe("CoopSharesModal paid_at", () => {
-  it("is disabled while onboarding mode is off", () => {
+  it("is editable except on the rows of a transfer", () => {
     renderModal();
 
     expect(screen.getByTestId("editable-table")).toBeInTheDocument();
-    expect(paidAtColumn().disabled).toBe(true);
-  });
-
-  it("is editable while onboarding mode is on", () => {
-    modalState.onboardingMode = true;
-    renderModal();
-
-    expect(paidAtColumn().disabled).toBe(false);
+    const disabled = paidAtColumn().disabled as (record: object) => boolean;
+    expect(disabled({ key: "share-1", transfer: null })).toBe(false);
+    expect(disabled({ key: "share-2", transfer: "transfer-1" })).toBe(true);
   });
 
   it("starts editing from the display-format day of the stored datetime", () => {
-    modalState.onboardingMode = true;
     renderModal();
 
     const customEdit = modalState.tableProps?.customEdit as CustomEdit;

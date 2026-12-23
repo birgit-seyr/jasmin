@@ -12,6 +12,7 @@
   "bulk_renew_all_created": "{{created}} Abo(s) verlängert.",
   "bulk_renew_failed_heading": "Fehlgeschlagen:",
   "bulk_renew_skipped_heading": "Übersprungen (nicht verlängerbar):",
+  "bulk_renew_without_slot_heading": "Verlängert, aber ohne Platz an $t(terms.the_station_dative):",
   "renewal_reason": {
     "not_confirmed": "noch nicht bestätigt",
     "trial": "Probeabo",
@@ -23,6 +24,7 @@
     "no_variation": "keine passende $t(terms.share_variation) deckt den neuen Zeitraum ab",
     "no_price": "kein Preis für den neuen Zeitraum hinterlegt",
     "dsd_coverage": "$t(terms.station)/Liefertag deckt den neuen Zeitraum nicht ab",
+    "station_full": "$t(terms.station) ist im neuen Zeitraum voll",
     "invalid": "ungültig"
   },
   "shares": "Anteile",

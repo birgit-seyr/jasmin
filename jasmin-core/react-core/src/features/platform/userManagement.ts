@@ -33,3 +33,9 @@ export const ACCOUNT_STATUS_COLORS: {
 export const AVAILABLE_ROLES: string[] = Object.values(ROLES).filter(
   (role) => role !== ROLES.CUSTOMER,
 );
+
+// A new login has no member record yet, and the backend refuses 'member'
+// without one.
+export const NEW_USER_ROLES: string[] = AVAILABLE_ROLES.filter(
+  (role) => role !== ROLES.MEMBER,
+);

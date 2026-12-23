@@ -137,6 +137,7 @@ vi.mock("@features/members/modals", () => ({
 
 // ── Imports under test ───────────────────────────────────────────────────────
 
+import { todayApiDate } from "@shared/utils/apiDate";
 import MemberDetail from "../MemberDetail";
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
@@ -484,13 +485,8 @@ describe("MemberDetail (integration)", () => {
     expect(logoutMock).not.toHaveBeenCalled();
   });
 
-  it("only counts admin_confirmed + currently-valid subscriptions as 'active' (filter contract)", async () => {
-    // We can't observe the filtered list directly (the cards are stubbed),
-    // but we CAN observe that the page renders without crashing and the
-    // ActiveSubscriptionsCard receives the unfiltered subs (it has the 'new'
-    // button). This pins the contract that the page never throws when subs
-    // span past, present, future, unconfirmed.
-    const today = new Date().toISOString().slice(0, 10);
+  it("shows only the deliveries of confirmed subscriptions that haven't ended", async () => {
+    const today = todayApiDate();
     const past = "2020-01-01";
     const future = "2099-01-01";
     server.use(
@@ -498,7 +494,12 @@ describe("MemberDetail (integration)", () => {
         HttpResponse.json(baseMember),
       ),
       http.get("/api/commissioning/share_delivery/", () =>
-        HttpResponse.json([]),
+        HttpResponse.json(
+          ["s1", "s2", "s3", "s4", "s5"].map((subscription) => ({
+            id: `delivery-${subscription}`,
+            subscription,
+          })),
+        ),
       ),
       http.get("/api/commissioning/abos/", () =>
         HttpResponse.json([
@@ -516,6 +517,12 @@ describe("MemberDetail (integration)", () => {
           },
           { id: "s3", admin_confirmed: true, valid_from: future },
           { id: "s4", admin_confirmed: true, valid_from: past },
+          {
+            id: "s5",
+            admin_confirmed: true,
+            valid_from: past,
+            valid_until: "2020-12-27",
+          },
         ]),
       ),
     );
@@ -523,11 +530,15 @@ describe("MemberDetail (integration)", () => {
     renderPage();
     await findName();
 
-    // ActiveSubscriptionsCard (with its "+ new" button) rendered → page
-    // survived the filter.
-    expect(
-      screen.getByTestId("active-subscriptions-new-btn"),
-    ).toBeInTheDocument();
+    // The next year's deliveries are fetched too, so an id can come twice.
+    await waitFor(() => {
+      const shown = deliveriesCard.lastProps?.shareDeliveries as {
+        subscription: string;
+      }[];
+      expect(new Set(shown.map((delivery) => delivery.subscription))).toEqual(
+        new Set(["s1", "s3", "s4"]),
+      );
+    });
   });
 
   it("opens the New Subscription modal from the active-subscriptions card callback", async () => {
