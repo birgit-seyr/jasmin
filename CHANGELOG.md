@@ -7,6 +7,8 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+## v2026.12.23
+
 ### Behaviour changes
 
 - The harvest page has the "finalize" button for the long-term storage too. The
