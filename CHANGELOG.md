@@ -7,6 +7,8 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+## v2026.12.23.2
+
 ### Before or after deploying
 
 - The frontend runs on React 19. A fork with pages of its own imports from
