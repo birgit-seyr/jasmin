@@ -113,12 +113,39 @@ def list_active_users() -> list[dict]:
 # --------------------------------------------------------------------------- #
 
 
-def _ensure_no_member_role(roles: list[str]) -> None:
+def ensure_no_member_role(roles: list[str]) -> None:
     if Role.MEMBER in roles:
         raise AdminUserError(
             "The 'member' role is granted automatically when a Member "
             "record is linked to the user. Use the Members page to add a "
             "person as a member."
+        )
+
+
+def ensure_member_role_matches_record(user: JasminUser, new_roles: list[str]) -> None:
+    """Refuse a change that parts the "member" role from the Member record.
+
+    A list that keeps the user's "member" state passes, so the other roles of
+    an account whose two already disagree can still be changed.
+    """
+    from apps.commissioning.models import Member
+
+    currently_member = Role.MEMBER in (user.roles or [])
+    wants_member = Role.MEMBER in new_roles
+    if wants_member == currently_member:
+        return
+
+    has_member_record = Member.objects.filter(user=user).exists()
+    if wants_member and not has_member_record:
+        raise AdminUserError(
+            "Cannot add 'member' role: this user is not linked to "
+            "a Member record. Create the member from the Members "
+            "page instead."
+        )
+    if not wants_member and has_member_record:
+        raise AdminUserError(
+            "Cannot remove 'member' role while a Member record is "
+            "linked. Delete the member first."
         )
 
 
@@ -179,7 +206,7 @@ def create_user_with_invite(*, data: dict[str, Any], created_by: JasminUser) -> 
             "Select at least one role for the new user.", field="roles"
         )
     _validate_roles(roles)
-    _ensure_no_member_role(roles)
+    ensure_no_member_role(roles)
 
     reseller_id = data.get("reseller_id") or None
     if reseller_id and Role.CUSTOMER not in roles:
@@ -288,27 +315,7 @@ def _apply_role_change(
     new_roles = list(dict.fromkeys(data.get("roles") or []))
     _validate_roles(new_roles)
 
-    currently_member = Role.MEMBER in (user.roles or [])
-    wants_member = Role.MEMBER in new_roles
-
-    if wants_member and not currently_member:
-        # Office can't grant the member role through this surface.
-        from apps.commissioning.models import Member
-
-        if not Member.objects.filter(user=user).exists():
-            raise AdminUserError(
-                "Cannot add 'member' role: this user is not linked to "
-                "a Member record. Create the member from the Members "
-                "page instead."
-            )
-    if not wants_member and currently_member:
-        from apps.commissioning.models import Member
-
-        if Member.objects.filter(user=user).exists():
-            raise AdminUserError(
-                "Cannot remove 'member' role while a Member record is "
-                "linked. Delete the member first."
-            )
+    ensure_member_role_matches_record(user, new_roles)
 
     # Self-demotion counts: the actor may be the last admin themselves.
     removing_admin = Role.ADMIN in (user.roles or []) and Role.ADMIN not in new_roles

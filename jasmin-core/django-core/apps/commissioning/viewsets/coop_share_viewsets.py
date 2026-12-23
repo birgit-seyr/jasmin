@@ -18,7 +18,6 @@ from ..models import CoopShare, Member
 from ..schemas import catalogue_param
 from ..serializers import (
     AdminConfirmationRequestSerializer,
-    CoopShareOnboardingSerializer,
     CoopShareSerializer,
     CoopShareTransferRequestSerializer,
     CoopShareTransferReversalSerializer,
@@ -44,19 +43,6 @@ class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     read_permission = IsOffice
     write_permission = IsOffice
     serializer_class = CoopShareSerializer
-
-    def get_serializer_class(self):
-        # Office writes while the tenant is in onboarding mode may set the
-        # historical ``paid_at``. Writes are office-only via
-        # ``write_permission``. Schema generation (``swagger_fake_view``) has no
-        # tenant and keeps documenting ``CoopShareSerializer``.
-        if (
-            self.action in {"create", "update", "partial_update"}
-            and not getattr(self, "swagger_fake_view", False)
-            and onboarding_mode_enabled()
-        ):
-            return CoopShareOnboardingSerializer
-        return CoopShareSerializer
 
     @extend_schema(
         parameters=[

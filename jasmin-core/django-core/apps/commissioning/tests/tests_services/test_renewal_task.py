@@ -68,7 +68,10 @@ class TestDailyRenewalTaskGate:
     def test_flag_on_runs_renewals_with_configured_notice_period(self, tenant):
         with (
             patch(_GET_SETTINGS, return_value=_settings(auto_renew=True, min_weeks=8)),
-            patch(_RUN_RENEWALS, return_value={"created": 3, "failed": []}) as renew,
+            patch(
+                _RUN_RENEWALS,
+                return_value={"created": 3, "failed": [], "without_slot": []},
+            ) as renew,
             patch(_NOTIFY) as notify,
         ):
             _run_task()
@@ -83,23 +86,33 @@ class TestDailyRenewalTaskGate:
         # No failures → no digest email.
         notify.assert_not_called()
 
-    def test_failures_are_emailed_to_the_office(self, tenant):
+    def test_failures_and_full_stations_are_emailed_to_the_office(self, tenant):
         failed = [{"id": "s1", "label": "1", "reason": "no_variation"}]
+        without_slot = [{"id": "s2", "label": "2", "reason": "station_full"}]
         with (
             patch(_GET_SETTINGS, return_value=_settings(auto_renew=True)),
-            patch(_RUN_RENEWALS, return_value={"created": 0, "failed": failed}),
+            patch(
+                _RUN_RENEWALS,
+                return_value={
+                    "created": 1,
+                    "failed": failed,
+                    "without_slot": without_slot,
+                },
+            ),
             patch(_NOTIFY) as notify,
         ):
             _run_task()
 
         assert notify.called
-        # The failure list is handed to the digest helper verbatim.
-        assert notify.call_args.args[1] == failed
+        assert notify.call_args.args[1] == [*failed, *without_slot]
 
     def test_run_date_is_today(self, tenant):
         with (
             patch(_GET_SETTINGS, return_value=_settings(auto_renew=True)),
-            patch(_RUN_RENEWALS, return_value={"created": 0, "failed": []}) as renew,
+            patch(
+                _RUN_RENEWALS,
+                return_value={"created": 0, "failed": [], "without_slot": []},
+            ) as renew,
             patch(_NOTIFY),
         ):
             from django.utils import timezone

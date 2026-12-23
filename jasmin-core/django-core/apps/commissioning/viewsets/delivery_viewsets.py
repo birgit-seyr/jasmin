@@ -74,6 +74,7 @@ from ..services.station_day_succession import (
     inherited_tour_placement,
     migrate_succession_children,
 )
+from ..services.subscription_term import subscriptions_running_on
 from ..utils import get_contact_annotations
 from ..utils.iso_week_utils import previous_monday, weeks_in_range
 from ..utils.lookup import get_or_404
@@ -111,19 +112,16 @@ def _station_days_running(
 
 def _subscribed_station_ids(member):
     """The stations a member collects from — the default station of every
-    confirmed, uncancelled subscription still running today.
+    subscription still running today, a cancelled one until it ends.
 
     ``default_delivery_station_day`` has ``related_name="+"`` (no reverse
     accessor), so this filters FORWARD from Subscription into a distinct
     station-id subquery rather than reverse-joining, which also keeps a
     caller's queryset free of row multiplication.
     """
-    today = timezone.localdate()
     return (
-        Subscription.objects.filter(member=member, admin_confirmed=True)
-        .filter(cancelled_at__isnull=True)
-        .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today))
-        .filter(default_delivery_station_day__isnull=False)
+        subscriptions_running_on(timezone.localdate())
+        .filter(member=member, default_delivery_station_day__isnull=False)
         .values_list("default_delivery_station_day__delivery_station", flat=True)
         .distinct()
     )
@@ -655,8 +653,8 @@ class DeliveryStationDayViewSet(
         # Scope to the station-days a member is assigned to (their MemberDetail
         # "delivery stations" card lists these station×weekday combos). Two
         # sources, unioned:
-        #   (a) the ``default_delivery_station_day`` of their active/upcoming
-        #       confirmed subscriptions, and
+        #   (a) the ``default_delivery_station_day`` of their running/upcoming
+        #       subscriptions (a cancelled one until it ends), and
         #   (b) any station-day they reassigned on an individual UPCOMING
         #       ShareDelivery (a per-delivery override of the subscription
         #       default — the member changed where one week's box goes).
@@ -664,17 +662,15 @@ class DeliveryStationDayViewSet(
         # accessor), so filter FORWARD from Subscription for (a).
         if member is not None:
             today = timezone.localdate()
-            subscription_station_day_ids = (
-                Subscription.objects.filter(member=member, admin_confirmed=True)
-                .filter(cancelled_at__isnull=True)
-                .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today))
-                .filter(default_delivery_station_day__isnull=False)
-                .values_list("default_delivery_station_day", flat=True)
+            running_subscriptions = subscriptions_running_on(today).filter(
+                member=member
             )
+            subscription_station_day_ids = running_subscriptions.filter(
+                default_delivery_station_day__isnull=False
+            ).values_list("default_delivery_station_day", flat=True)
             current_week = Week.withdate(today)
             delivery_override_station_day_ids = (
-                ShareDelivery.objects.filter(subscription__member=member)
-                .filter(subscription__cancelled_at__isnull=True)
+                ShareDelivery.objects.filter(subscription__in=running_subscriptions)
                 .filter(
                     iso_week_bound(
                         (current_week.year, current_week.week), "gte", prefix="share__"

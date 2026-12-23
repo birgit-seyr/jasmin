@@ -7,31 +7,12 @@
 #   <METHOD> <path> removed the required property `<name>` from the response with the `200` status
 # Delete the lines once the release they compare against carries the change.
 
-# The planned harvest, purchase, wash and clean rows are read-only: their
-# writes saved a row without its stock movement. No frontend ever wrote
-# through them; the pages only list the rows.
-POST /api/commissioning/theoretical_clean_amounts/ API removed without deprecation
-DELETE /api/commissioning/theoretical_clean_amounts/{id}/ API removed without deprecation
-PATCH /api/commissioning/theoretical_clean_amounts/{id}/ API removed without deprecation
-PUT /api/commissioning/theoretical_clean_amounts/{id}/ API removed without deprecation
-POST /api/commissioning/theoretical_harvests/ API removed without deprecation
-DELETE /api/commissioning/theoretical_harvests/{id}/ API removed without deprecation
-PATCH /api/commissioning/theoretical_harvests/{id}/ API removed without deprecation
-PUT /api/commissioning/theoretical_harvests/{id}/ API removed without deprecation
-POST /api/commissioning/theoretical_purchase_amounts/ API removed without deprecation
-DELETE /api/commissioning/theoretical_purchase_amounts/{id}/ API removed without deprecation
-PATCH /api/commissioning/theoretical_purchase_amounts/{id}/ API removed without deprecation
-PUT /api/commissioning/theoretical_purchase_amounts/{id}/ API removed without deprecation
-POST /api/commissioning/theoretical_wash_amounts/ API removed without deprecation
-DELETE /api/commissioning/theoretical_wash_amounts/{id}/ API removed without deprecation
-PATCH /api/commissioning/theoretical_wash_amounts/{id}/ API removed without deprecation
-PUT /api/commissioning/theoretical_wash_amounts/{id}/ API removed without deprecation
-
-# A solver run asks for 1 to 20 candidate plans, the range the solver setting
-# allows. The planner page sends only the year, never a number of plans.
-POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's max was set to `20.00` (media type: application/json)
-POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's max was set to `20.00` (media type: application/x-www-form-urlencoded)
-POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's max was set to `20.00` (media type: multipart/form-data)
-POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's min was set to `1.00` (media type: application/json)
-POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's min was set to `1.00` (media type: application/x-www-form-urlencoded)
-POST /api/cultivation/plan_solutions/run/ the `num_solutions` request property's min was set to `1.00` (media type: multipart/form-data)
+# The office can write a cooperative share's paid_at, and the schema marks a
+# writable field that a request may leave out as optional in the response too.
+# Every response still carries it.
+GET /api/commissioning/coop_shares/ the response property `items/paid_at` became optional for the status `200`
+POST /api/commissioning/coop_shares/ the response property `paid_at` became optional for the status `201`
+GET /api/commissioning/coop_shares/{id}/ the response property `paid_at` became optional for the status `200`
+PATCH /api/commissioning/coop_shares/{id}/ the response property `paid_at` became optional for the status `200`
+PUT /api/commissioning/coop_shares/{id}/ the response property `paid_at` became optional for the status `200`
+POST /api/commissioning/coop_shares/{id}/confirm/ the response property `paid_at` became optional for the status `200`

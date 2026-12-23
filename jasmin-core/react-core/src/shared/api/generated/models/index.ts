@@ -71,6 +71,7 @@ export * from './bulkRenewFailed';
 export * from './bulkRenewRequest';
 export * from './bulkRenewResult';
 export * from './bulkRenewSkipped';
+export * from './bulkRenewWithoutSlot';
 export * from './bulkSendOffersRequest';
 export * from './bulkSetToPaidResponse';
 export * from './bulkSetToPaidResultRow';

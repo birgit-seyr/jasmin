@@ -439,29 +439,30 @@ COMMISSIONING_SPECS: dict[str, EmailTemplateSpec] = {
     ),
     "commissioning.subscription_renewal_failures_office": EmailTemplateSpec(
         slug="commissioning.subscription_renewal_failures_office",
-        label="Automatische Verlängerung: fehlgeschlagene Abos (Büro)",
+        label="Automatische Verlängerung: Abos zum Prüfen (Büro)",
         description=(
             "Wird an das Büro gesendet, wenn beim nächtlichen automatischen "
             "Verlängerungslauf ein oder mehrere Abos NICHT verlängert werden "
             "konnten (z. B. keine passende Größe des Anteils deckt die neue "
             "Laufzeit ab, für sie ist kein Preis hinterlegt, oder der "
-            "Abholtag reicht nicht hinein) — damit das Büro die "
-            "betroffenen Mitglieder prüfen und ggf. manuell verlängern kann."
+            "Abholtag reicht nicht hinein) oder am Abholort für das Folge-Abo "
+            "kein Platz frei ist — damit das Büro die betroffenen Mitglieder "
+            "prüfen und ggf. manuell verlängern kann."
         ),
         default_template="commissioning/emails/subscription_renewal_failures_office",
         default_subject=(
-            "Automatische Verlängerung: {{ failure_count }} Abo(s) nicht verlängert"
+            "Automatische Verlängerung: {{ failure_count }} Abo(s) prüfen"
         ),
         default_subject_en=(
-            "Auto-renewal: {{ failure_count }} subscription(s) could not be renewed"
+            "Auto-renewal: {{ failure_count }} subscription(s) to review"
         ),
         category="office",
         variables=[
             TENANT_NAME,
             EmailVariable(
                 name="failure_count",
-                label="Anzahl fehlgeschlagener Abos",
-                description="Anzahl der Abos, die in diesem Lauf nicht verlängert werden konnten.",
+                label="Anzahl der Abos zum Prüfen",
+                description="Anzahl der Abos, die in diesem Lauf nicht verlängert werden konnten oder deren Folge-Abo keinen Platz am Abholort hat.",
             ),
             EmailVariable(
                 name="run_date",

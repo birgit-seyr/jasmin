@@ -23,12 +23,12 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.commissioning.services.current_balance_service import CurrentBalanceService
+from apps.commissioning.services.inventory_counts import get_or_create_inventory
 from apps.commissioning.services.snapshot_service import SnapshotService
 from apps.commissioning.services.theoretical_objects import (
     recalculate_actual_corrections,
 )
 from apps.commissioning.tests.factories import ShareArticleFactory, StorageFactory
-from apps.commissioning.views.stock_views import _locked_day_inventory
 
 
 def test_acquire_locks_for_entities_sorted_and_deduped():
@@ -163,16 +163,20 @@ def test_a_stock_count_takes_the_stock_lock_before_reading_the_days_count(tenant
     or waits and recomputes this count's correction in its own cascade."""
     share_article = ShareArticleFactory()
     storage = StorageFactory()
-    day_start = datetime.datetime(2026, 4, 6, tzinfo=datetime.UTC)
     patcher, notes, captured = _queries_before_each_lock()
 
     with captured, patcher:
-        _locked_day_inventory(
-            share_article,
-            {"unit": "KG", "size": "M"},
-            storage,
-            day_start,
-            day_start + datetime.timedelta(hours=23, minutes=59),
+        get_or_create_inventory(
+            {
+                "share_article_id": share_article.id,
+                "unit": "KG",
+                "size": "M",
+                "storage_id": storage.id,
+                "year": 2026,
+                "delivery_week": 15,
+                "day_number": 0,
+            },
+            defaults={"amount": 5},
         )
 
-    assert notes == [(f"current_balance:{share_article.id}:KG:M:{storage.id}", 0)]
+    assert notes[0] == (f"current_balance:{share_article.id}:KG:M:{storage.id}", 0)

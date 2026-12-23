@@ -170,14 +170,9 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True  # Only send session cookie over HTTPS
     CSRF_COOKIE_SECURE = True  # Only send CSRF cookie over HTTPS
     SESSION_COOKIE_HTTPONLY = True
-    CSRF_COOKIE_HTTPONLY = (
-        False  # JS needs to read the token; HttpOnly would break the SPA
-    )
     SESSION_COOKIE_SAMESITE = "Lax"
     CSRF_COOKIE_SAMESITE = "Lax"
-    SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
-    SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
     X_FRAME_OPTIONS = "DENY"
 
     # HSTS — nginx also sets this header; Django sets it as a belt & braces.
@@ -1275,10 +1270,6 @@ else:
 # Security Headers
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
-
-# Production settings
-if not DEBUG:
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Local settings override
 if not RUNNING_IN_DOCKER:

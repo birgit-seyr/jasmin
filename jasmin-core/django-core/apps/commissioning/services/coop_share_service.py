@@ -767,8 +767,7 @@ class CoopShareService:
                 cancelled_at__isnull=True,
             )
         )
-        # Transfer rows count from their transfer date, as in the member register;
-        # onboarding mode lets the office edit their paid_at.
+        # Transfer rows count from their transfer date, as in the member register.
         transfer_dates = dict(
             CoopShareTransfer.objects.filter(
                 pk__in={row.transfer_id for row in rows if row.transfer_id}

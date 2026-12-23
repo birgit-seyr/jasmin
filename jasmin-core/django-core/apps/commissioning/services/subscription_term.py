@@ -10,6 +10,7 @@ term's start back by one week.
 
 ``effective_term_end`` is where a term really ends once a cancellation is taken
 into account; deliveries and planned charge amounts stop there.
+``subscriptions_running_on`` is the query for the ones not over by then.
 """
 
 from __future__ import annotations
@@ -17,9 +18,12 @@ from __future__ import annotations
 import datetime
 from typing import TYPE_CHECKING
 
+from django.db.models import F, Q
 from isoweek import Week
 
 if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
     from ..models import Subscription
 
 
@@ -85,6 +89,26 @@ def effective_term_end(subscription: Subscription) -> datetime.date | None:
     leaves no day at all.
     """
     return term_end(subscription.valid_until, subscription.cancelled_effective_at)
+
+
+def subscriptions_running_on(on_date: datetime.date) -> QuerySet[Subscription]:
+    """Confirmed subscriptions whose term isn't over on ``on_date``, those still
+    to start included.
+
+    A cancelled one runs until ``cancelled_effective_at``, which wins over
+    ``valid_until`` because a member exit leaves that at the original end. One
+    cancelled to a day before it starts never runs. A reject unconfirms, so no
+    rejected application is among them.
+    """
+    from ..models import Subscription
+
+    return Subscription.objects.filter(
+        Q(cancelled_effective_at__gte=on_date)
+        & Q(cancelled_effective_at__gte=F("valid_from"))
+        | Q(cancelled_effective_at__isnull=True)
+        & (Q(valid_until__isnull=True) | Q(valid_until__gte=on_date)),
+        admin_confirmed=True,
+    )
 
 
 def term_end(

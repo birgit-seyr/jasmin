@@ -31,7 +31,11 @@ from ..models import MovementShareArticle
 from ..serializers import BulkIdsRequestSerializer
 from ..services import CurrentBalanceService, SnapshotService, StockService
 from ..services.bulk_results import bulk_item_error
-from ..services.inventory_counts import get_or_create_inventory, inventory_datetime
+from ..services.inventory_counts import (
+    get_or_create_inventory,
+    inventory_day_window,
+    record_counted_amount,
+)
 from ..utils import parse_composite_id
 from ..utils.stock_count_input import writable_composite_id
 from ..utils.validation_utils import parse_bulk_ids
@@ -178,51 +182,6 @@ def _refuse_recount(inventory: MovementShareArticle) -> None:
         )
 
 
-def _record_counted_amount(
-    inventory: MovementShareArticle, parsed: dict, counted
-) -> None:
-    """Write an absolute counted value onto an EXISTING INVENTORY row.
-
-    Mirrors the single-entry PATCH: ``amount`` holds the correction delta
-    against the balance BEFORE this row, so this row's own stored correction is
-    taken back out of the running balance before the new delta is derived. The
-    day's snapshot baseline is then rebuilt and the later INVENTORY deltas
-    re-cascaded, or every downstream balance keeps reflecting the old count.
-    """
-    counted = counted if isinstance(counted, Decimal) else Decimal(str(counted))
-
-    inventory_date = inventory_datetime(
-        parsed["year"], parsed["delivery_week"], parsed["day_number"]
-    )
-    day_start = inventory_date.replace(hour=0, minute=0, second=0)
-    day_end = inventory_date.replace(hour=23, minute=59, second=59)
-    storage_str = str(parsed["storage_id"]) if parsed["storage_id"] else None
-
-    running_balance = SnapshotService.compute_balance(
-        str(parsed["share_article_id"]),
-        parsed["unit"],
-        parsed["size"],
-        storage_str,
-        up_to=day_end,
-    )
-    # All Decimal so the value stored back to the DecimalField carries no
-    # binary-fp drift.
-    balance_before = running_balance - inventory.amount
-    inventory.amount = counted - balance_before
-    inventory.counted_amount = counted
-    inventory.save()
-
-    SnapshotService.rebuild_entity_day(
-        str(parsed["share_article_id"]),
-        parsed["unit"],
-        parsed["size"],
-        storage_str,
-        day_start=day_start,
-        day_end=day_end,
-        snapshot_date=inventory_date,
-    )
-
-
 def _stamp_finalized_count(inventory: MovementShareArticle, parsed: dict) -> None:
     """Finalize an EXISTING uncounted INVENTORY row at the stock it reports.
 
@@ -236,10 +195,7 @@ def _stamp_finalized_count(inventory: MovementShareArticle, parsed: dict) -> Non
     A balance below zero is counted as 0 instead, as no storage holds less
     than nothing: that count needs a correction lifting the balance to it.
     """
-    inventory_date = inventory_datetime(
-        parsed["year"], parsed["delivery_week"], parsed["day_number"]
-    )
-    day_end = inventory_date.replace(hour=23, minute=59, second=59)
+    _, day_end = inventory_day_window(parsed)
 
     balance = SnapshotService.compute_balance(
         str(parsed["share_article_id"]),
@@ -249,7 +205,7 @@ def _stamp_finalized_count(inventory: MovementShareArticle, parsed: dict) -> Non
         up_to=day_end,
     )
     if balance < 0:
-        _record_counted_amount(inventory, parsed, Decimal("0"))
+        record_counted_amount(inventory, parsed, Decimal("0"))
     else:
         inventory.counted_amount = balance
     inventory.is_finalized = True
@@ -431,7 +387,7 @@ def bulk_set_as_expected_current_stock(request: Request) -> Response:
         # correction delta and is never NULL, so keying on it skipped every
         # existing row. Confirm the expected amount as this row's count.
         _refuse_recount(inventory)
-        _record_counted_amount(inventory, parsed, counted)
+        record_counted_amount(inventory, parsed, counted)
         return 1, 0
 
     updated, created = _process_grouped_stock_with_theoretical(
@@ -483,7 +439,7 @@ def bulk_set_to_zero_current_stock(request: Request) -> Response:
                     # ``amount``, which is the never-NULL correction delta). The
                     # delta 0 − balance_before is derived in the helper.
                     _refuse_recount(inventory)
-                    _record_counted_amount(inventory, parsed, Decimal("0"))
+                    record_counted_amount(inventory, parsed, Decimal("0"))
                     updated_count += 1
 
         except (

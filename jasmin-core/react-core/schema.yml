@@ -7469,8 +7469,9 @@ paths:
         200 with ``sent: True`` when the send succeeded, 400 with an
         error message on a precondition failure (not finalized, no
         PDF, no reseller email), or 200 with ``sent: False`` when the
-        SMTP layer rejected the message — see the EmailLog row for
-        the actual error string in the latter case.
+        email did not go out: the mail server refused it (its EmailLog
+        row has the error), or the tenant has no SMTP host, or the PDF
+        or template could not be loaded (logged server-side).
       parameters:
       - in: path
         name: id
@@ -32514,11 +32515,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BulkRenewFailed'
+        without_slot:
+          type: array
+          items:
+            $ref: '#/components/schemas/BulkRenewWithoutSlot'
       required:
       - created
       - failed
       - skipped
+      - without_slot
     BulkRenewSkipped:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        reason:
+          type: string
+      required:
+      - id
+      - label
+      - reason
+    BulkRenewWithoutSlot:
       type: object
       properties:
         id:
@@ -33303,7 +33322,6 @@ components:
         paid_at:
           type: string
           format: date-time
-          readOnly: true
           nullable: true
         amount_of_coop_shares:
           type: string
@@ -33365,7 +33383,6 @@ components:
       - id
       - member
       - member_string
-      - paid_at
       - payback_due_date
       - settled_by_transfer
       - transfer
@@ -33385,6 +33402,10 @@ components:
         due_date:
           type: string
           format: date
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
           nullable: true
         amount_of_coop_shares:
           type: string
@@ -42370,6 +42391,10 @@ components:
         due_date:
           type: string
           format: date
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
           nullable: true
         amount_of_coop_shares:
           type: string

@@ -261,12 +261,26 @@ class TestCurrentStockComparisonPatch:
         resp = api_client.patch(url, {"amount": -5}, format="json")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
 
-    @pytest.mark.parametrize("bad_amount", ["NaN", "nan", "Infinity", "-Infinity"])
+    def test_a_count_is_rounded_to_three_decimals_and_answered_as_a_number(
+        self, api_client, tenant
+    ):
+        article, storage, detail_url = _fresh_detail_url()
+
+        resp = api_client.patch(detail_url, {"amount": "1.2346"}, format="json")
+
+        assert resp.status_code == status.HTTP_201_CREATED
+        assert resp.json()["amount"] == 1.235
+        assert _inventory_for(article, storage).counted_amount == Decimal("1.235")
+
+    @pytest.mark.parametrize(
+        "bad_amount",
+        ["NaN", "nan", "Infinity", "-Infinity", "10000000", "9999999.9999"],
+    )
     def test_non_finite_amount_returns_400(self, api_client, tenant, bad_amount):
         """``Decimal("NaN")`` and ``Decimal("Infinity")`` construct without
         raising, so the parse guard passes them through; the ``< 0`` comparison
-        that follows then raises InvalidOperation on a NaN. Both are refused as
-        "not a number", and no movement is written."""
+        that follows then raises InvalidOperation on a NaN. They are refused, as
+        is a count too large for its column, and no movement is written."""
         article = ShareArticleFactory()
         storage = StorageFactory()
         cid = _make_composite_id(article, "KG", "M", storage)

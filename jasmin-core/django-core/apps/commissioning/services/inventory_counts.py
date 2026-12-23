@@ -14,9 +14,12 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.shared.money import to_decimal
+
 from ..models import MovementShareArticle
 from ..models.choices import MovementTypeOptions
-from ..utils.iso_week_utils import week_day_to_date
+from ..utils.iso_week_utils import week_day_to_date, week_day_window
+from .current_balance_service import CurrentBalanceService
 from .snapshot_service import SnapshotService
 
 
@@ -50,17 +53,26 @@ def is_inventory_race(exc: IntegrityError | DjangoValidationError) -> bool:
     )
 
 
-def get_or_create_inventory(
-    parsed: dict, defaults: dict
-) -> tuple[MovementShareArticle, bool]:
-    """Find an existing INVENTORY movement for the day_number or create one."""
-    inventory_date = inventory_datetime(
+def inventory_day_window(parsed: dict) -> tuple[datetime, datetime]:
+    """The first and the last second of the day a parsed composite id names."""
+    return week_day_window(
         parsed["year"], parsed["delivery_week"], parsed["day_number"]
     )
-    inventory_start = inventory_date.replace(hour=0, minute=0, second=0)
-    inventory_end = inventory_date.replace(hour=23, minute=59, second=59)
 
-    existing = (
+
+def _entity(parsed: dict) -> tuple[str, str, str, str | None]:
+    return (
+        str(parsed["share_article_id"]),
+        parsed["unit"],
+        parsed["size"],
+        str(parsed["storage_id"]) if parsed["storage_id"] else None,
+    )
+
+
+def _locked_day_inventory(parsed: dict) -> MovementShareArticle | None:
+    """The item's INVENTORY row of the day, locked."""
+    day_start, day_end = inventory_day_window(parsed)
+    return (
         MovementShareArticle.objects.select_for_update()
         .filter(
             movement_type=MovementTypeOptions.INVENTORY,
@@ -68,117 +80,106 @@ def get_or_create_inventory(
             unit=parsed["unit"],
             size=parsed["size"],
             storage_id=parsed["storage_id"],
-            date__gte=inventory_start,
-            date__lte=inventory_end,
+            date__gte=day_start,
+            date__lte=day_end,
         )
         .order_by("-date")
         .first()
     )
 
+
+def rebuild_inventory_day(parsed: dict) -> None:
+    """Rebuild the day's snapshot baseline and cascade the later counts, after
+    the day's INVENTORY row was written."""
+    day_start, day_end = inventory_day_window(parsed)
+    SnapshotService.rebuild_entity_day(
+        *_entity(parsed),
+        day_start=day_start,
+        day_end=day_end,
+        snapshot_date=inventory_datetime(
+            parsed["year"], parsed["delivery_week"], parsed["day_number"]
+        ),
+    )
+
+
+def record_counted_amount(
+    inventory: MovementShareArticle, parsed: dict, counted: Decimal | float
+) -> None:
+    """Write an absolute counted value onto an EXISTING INVENTORY row and save it.
+
+    ``amount`` holds the correction delta against the balance BEFORE this row,
+    so this row's own stored correction is taken back out of the running balance
+    before the new delta is derived. The day's snapshot baseline is then rebuilt
+    and the later INVENTORY deltas re-cascaded, or every downstream balance
+    keeps reflecting the old count.
+    """
+    counted = to_decimal(counted)
+    _, day_end = inventory_day_window(parsed)
+    running_balance = SnapshotService.compute_balance(*_entity(parsed), up_to=day_end)
+    balance_before = running_balance - inventory.amount
+    inventory.amount = counted - balance_before
+    inventory.counted_amount = counted
+    inventory.save()
+    rebuild_inventory_day(parsed)
+
+
+def get_or_create_inventory(
+    parsed: dict, defaults: dict
+) -> tuple[MovementShareArticle, bool]:
+    """Find the day's INVENTORY movement, locked, or create one.
+
+    ``defaults["amount"]`` is the counted value a new row records. ``None``
+    creates a row nobody has counted yet: ``counted_amount`` stays empty and the
+    correction is 0, so the row carries its flags and note and moves no balance.
+
+    The item's stock lock comes before anything is read: a harvest or purchase
+    saved meanwhile then either lands first and is counted, or waits and
+    recomputes this count's correction in its own cascade.
+    """
+    CurrentBalanceService.acquire_locks_for_entities([_entity(parsed)])
+    existing = _locked_day_inventory(parsed)
     if existing:
         return existing, False
 
-    # Remove stale snapshots before computing balance
-    storage_str = str(parsed["storage_id"]) if parsed["storage_id"] else None
-    SnapshotService.delete_snapshots_for_entity(
-        str(parsed["share_article_id"]),
-        parsed["unit"],
-        parsed["size"],
-        storage_str,
-        date_from=inventory_start,
-        date_to=inventory_end,
-    )
-
-    # Compute correction delta
-    running_balance = SnapshotService.compute_balance(
-        str(parsed["share_article_id"]),
-        parsed["unit"],
-        parsed["size"],
-        storage_str,
-        up_to=inventory_end,
-    )
-    # Defensive coercion: callers may pass int / float / str — go through
-    # ``str()`` to absorb any float input without binary-fp drift.
-    raw_amount = defaults.get("amount", 0) or 0
-    amount = raw_amount if isinstance(raw_amount, Decimal) else Decimal(str(raw_amount))
-    correction = amount - running_balance
+    counted = None if defaults["amount"] is None else to_decimal(defaults["amount"])
+    correction = Decimal("0")
+    if counted is not None:
+        # Remove stale snapshots before computing balance
+        day_start, day_end = inventory_day_window(parsed)
+        SnapshotService.delete_snapshots_for_entity(
+            *_entity(parsed), date_from=day_start, date_to=day_end
+        )
+        correction = counted - SnapshotService.compute_balance(
+            *_entity(parsed), up_to=day_end
+        )
 
     try:
         # Savepoint so a lost race (one_inventory_per_entity_day) rolls
-        # back ONLY this INSERT, not the caller's whole bulk transaction.
+        # back ONLY this INSERT, not the caller's whole transaction.
         with transaction.atomic():
             inventory = MovementShareArticle.objects.create(
-                date=inventory_date,
+                date=inventory_datetime(
+                    parsed["year"], parsed["delivery_week"], parsed["day_number"]
+                ),
                 movement_type=MovementTypeOptions.INVENTORY,
                 share_article_id=parsed["share_article_id"],
                 unit=parsed["unit"],
                 size=parsed["size"],
                 storage_id=parsed["storage_id"],
-                amount=correction,
-                counted_amount=amount,
-                is_finalized=defaults.get("is_finalized", False),
-                **{
-                    k: v
-                    for k, v in defaults.items()
-                    if k not in ("amount", "is_finalized")
-                },
+                counted_amount=counted,
+                **{**defaults, "amount": correction},
             )
     except (IntegrityError, DjangoValidationError) as exc:
-        # Only the one-inventory-per-entity-day UNIQUE race is a "converge to
-        # update" case. It surfaces as a Django ValidationError (full_clean's
-        # validate_constraints saw the committed winner) OR an IntegrityError
-        # (winner committed between validate and INSERT). A different error —
-        # e.g. an FK violation from a stale composite id (bad share_article/
-        # storage), or a genuine clean() failure — must NOT be swallowed as a
-        # lost race, which would hand the caller None. Re-raise anything else.
+        # Only the one-inventory-per-entity-day race converges to an update. Any
+        # other error (an FK violation from a stale composite id, a genuine
+        # clean() failure) must not pass as a lost race.
         if not is_inventory_race(exc):
             raise
-
-        # A concurrent writer inserted this entity-day's INVENTORY first. Re-fetch
-        # the winner and treat it as found, so the caller converges to an update
-        # instead of erroring (and the batch keeps going).
-        existing = (
-            MovementShareArticle.objects.filter(
-                movement_type=MovementTypeOptions.INVENTORY,
-                share_article_id=parsed["share_article_id"],
-                unit=parsed["unit"],
-                size=parsed["size"],
-                storage_id=parsed["storage_id"],
-                date__gte=inventory_start,
-                date__lte=inventory_end,
-            )
-            .order_by("-date")
-            .first()
-        )
+        existing = _locked_day_inventory(parsed)
         if existing is None:
-            # The unique violation fired but no row is visible on re-fetch:
-            # re-raise the original error rather than return None, which the
-            # caller can't use.
+            # The unique violation fired but no row is visible on re-fetch.
             raise
         return existing, False
 
-    SnapshotService.create_snapshot_for_entity(
-        str(parsed["share_article_id"]),
-        parsed["unit"],
-        parsed["size"],
-        storage_str,
-        snapshot_date=inventory_date,
-    )
-
-    # Cascade like the single-entry PATCH path: re-derive every LATER INVENTORY's
-    # stored delta against the new balance_before and refresh the maintained
-    # CurrentStockBalance projection (cascade_future_inventories calls
-    # recompute_for_entity at the end). The bulk callers (finalize /
-    # set-as-expected / set-to-zero) never ran a deferred cascade, so without
-    # this a bulk inventory inserted BEFORE an existing later one left that later
-    # delta — and the projection the office reads — stale until
-    # ``reconcile_current_stock`` ran.
-    SnapshotService.cascade_future_inventories(
-        str(parsed["share_article_id"]),
-        parsed["unit"],
-        parsed["size"],
-        storage_str,
-        after_date=inventory_date,
-    )
-
+    rebuild_inventory_day(parsed)
     return inventory, True

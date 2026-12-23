@@ -144,3 +144,48 @@ class TestDeliveryStationMemberExposure:
         assert mine[0]["access_code"] == ACCESS_CODE
         # …and still no bank details, even on their own station.
         assert IBAN not in str(mine[0])
+
+    @pytest.mark.parametrize(
+        ("term", "effective_at", "still_collects"),
+        [
+            ({}, datetime.date(2026, 6, 28), True),
+            ({}, datetime.date(2026, 6, 1), True),
+            ({}, datetime.date(2026, 5, 31), False),
+            # A term cancelled to a day before it starts never delivers.
+            (
+                {
+                    "valid_from": datetime.date(2026, 7, 6),
+                    "valid_until": datetime.date(2027, 7, 4),
+                },
+                datetime.date(2026, 6, 28),
+                False,
+            ),
+        ],
+    )
+    def test_a_cancelled_subscription_keeps_its_station_until_it_ends(
+        self, tenant, member_user, term, effective_at, still_collects
+    ):
+        own = _station_with_bank_details()
+        station_day = DeliveryStationDayFactory(delivery_station=own)
+        member = MemberFactory(user=member_user)
+        SubscriptionFactory(
+            member=member,
+            admin_confirmed=True,
+            default_delivery_station_day=station_day,
+            cancelled_at=datetime.datetime(2026, 5, 20, 12, 0, tzinfo=datetime.UTC),
+            cancelled_effective_at=effective_at,
+            **term,
+        )
+        client = _client(member_user)
+
+        station = next(
+            row for row in _rows(client.get(self.URL)) if row["id"] == own.id
+        )
+        station_days = _rows(
+            client.get(reverse("delivery_station_day-list"), {"member": member.id})
+        )
+
+        assert bool(station.get("access_code")) is still_collects
+        assert [row["id"] for row in station_days] == (
+            [station_day.id] if still_collects else []
+        )

@@ -128,6 +128,27 @@ def _register_counts(api_client, date_to: datetime.date) -> dict[str, str]:
 
 @pytest.mark.django_db
 class TestCoopShareTransfer:
+    @pytest.mark.parametrize("paid_at", [None, "2026-01-05"])
+    def test_an_edit_keeps_the_payment_day_of_a_transfer_row(
+        self, api_client, tenant, paid_at
+    ):
+        giver, _ = _member_with_shares(5)
+        receiver, _ = _member_with_shares(3)
+        _settings(tenant, min_number_coop_shares=3, max_number_coop_shares=10)
+        transfer_id = _post(api_client, giver, receiver, 2).data["id"]
+        given = CoopShare.objects.get(member=giver, transfer=transfer_id)
+
+        resp = api_client.patch(
+            reverse("coop_shares-detail", kwargs={"pk": given.pk}),
+            {"paid_at": paid_at, "note": "checked"},
+            format="json",
+        )
+
+        assert resp.status_code == 200, resp.data
+        given.refresh_from_db()
+        assert given.note == "checked"
+        assert timezone.localtime(given.paid_at).date() == TODAY
+
     def test_transfer_adds_a_negative_and_a_positive_row(
         self, api_client, tenant, user
     ):

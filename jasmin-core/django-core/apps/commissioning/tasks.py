@@ -74,7 +74,7 @@ def cleanup_expired_capacity_reservations() -> None:
     )
 
 
-# Office-facing text for each renewal FAIL_* reason code. The frontend
+# Office-facing text for each renewal reason code of the digest. The frontend
 # localizes the same codes for the bulk-renew modal; the daily digest email is
 # server-rendered, so it carries its own copy (de + en).
 _RENEWAL_FAIL_REASON_TEXT = {
@@ -85,6 +85,11 @@ _RENEWAL_FAIL_REASON_TEXT = {
             "Größe ab dem neuen Start eintragen und erneut verlängern."
         ),
         "dsd_coverage": "Der Abholtag reicht nicht in die neue Laufzeit.",
+        "station_full": (
+            "Das Folge-Abo ist angelegt, aber am Abholort ist in der neuen "
+            "Laufzeit kein Platz frei: einen anderen Abholort wählen oder Platz "
+            "schaffen, sonst lässt es sich nicht freigeben."
+        ),
         "invalid": "Der Verlängerungs-Entwurf konnte nicht erstellt werden.",
     },
     "en": {
@@ -94,6 +99,11 @@ _RENEWAL_FAIL_REASON_TEXT = {
             "the new start, then renew again."
         ),
         "dsd_coverage": "The delivery station-day does not reach into the new term.",
+        "station_full": (
+            "The follow-up subscription exists, but the delivery station has no "
+            "free slot in the new term: choose another station or make room, or "
+            "it can't be approved."
+        ),
         "invalid": "The renewal draft could not be created.",
     },
 }
@@ -151,7 +161,8 @@ def _office_review_url(tenant, path: str) -> str:
 
 def _notify_office_of_renewal_failures(tenant, failed: list[dict], run_date) -> None:
     """Best-effort office digest of the subscriptions the daily sweep could NOT
-    renew (so the at-risk members aren't buried in a log counter). Goes to the
+    renew, or renewed without a station slot (so the at-risk members aren't
+    buried in a log counter). Goes to the
     tenant office mailbox (``Tenant.email``); a missing address or a failed send
     is logged and swallowed — it must never abort the sweep. Mirrors
     ``_notify_office_of_self_cancel``."""
@@ -207,7 +218,8 @@ def daily_subscription_renewals() -> None:
     term, station-day out of range)
     are captured with a reason code, logged per row (member + reason), and — so
     the at-risk members aren't invisible — emailed to the office as a digest of
-    who could NOT be renewed and why. One bad row never aborts the run.
+    who could NOT be renewed and why. A draft whose station is full is listed
+    there too. One bad row never aborts the run.
     """
 
     def run(tenant):
@@ -224,15 +236,19 @@ def daily_subscription_renewals() -> None:
             run_date, tenant_settings.min_weeks_to_cancel_before_ending
         )
         failed = result["failed"]
+        without_slot = result["without_slot"]
         if result["created"] or failed:
             ops_log.info(
-                "renewal.run tenant=%s created=%s failed=%s",
+                "renewal.run tenant=%s created=%s failed=%s without_slot=%s",
                 tenant.schema_name,
                 result["created"],
                 len(failed),
+                len(without_slot),
             )
-        if failed:
-            _notify_office_of_renewal_failures(tenant, failed, run_date)
+        if failed or without_slot:
+            _notify_office_of_renewal_failures(
+                tenant, [*failed, *without_slot], run_date
+            )
 
     for_each_tenant(run, label="subscription.renewals")
 

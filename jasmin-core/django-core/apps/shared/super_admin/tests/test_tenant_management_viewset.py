@@ -31,7 +31,11 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.accounts.models import JasminUser
 from apps.commissioning.tests.conftest import make_step_up_token
-from apps.commissioning.tests.factories import JasminUserFactory
+from apps.commissioning.tests.factories import (
+    JasminUserFactory,
+    MemberFactory,
+    ResellerFactory,
+)
 from apps.shared.super_admin.models import SuperAdmin
 from apps.shared.super_admin.viewsets import TenantManagementViewSet
 
@@ -865,6 +869,165 @@ class TestUpdateUserRoles:
         assert response.status_code == 200
         admin.refresh_from_db()
         assert "admin" not in admin.roles
+
+
+@pytest.mark.django_db
+class TestMemberRoleFollowsTheMemberRecord:
+    def _set_roles(self, factory, tenant, super_admin, user, roles, **extra):
+        request = factory.patch(
+            f"/tenants/{tenant.id}/users/{user.id}/roles/",
+            {"roles": roles, **extra},
+            format="json",
+        )
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        return _dispatch(
+            {"patch": "update_user_roles"}, request, pk=tenant.id, user_id=user.id
+        )
+
+    def test_a_new_user_cannot_get_the_member_role(self, factory, tenant, super_admin):
+        request = factory.post(
+            f"/tenants/{tenant.id}/create-user/",
+            {
+                "first_name": "No",
+                "last_name": "Member",
+                "email": "no-member@example.com",
+                "password": _STRONG_PW,
+                "roles": ["office", "member"],
+            },
+            format="json",
+        )
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        response = _dispatch({"post": "create_user"}, request, pk=tenant.id)
+
+        assert response.status_code == 400
+        assert response.data["code"] == "admin_user.invalid"
+        assert not JasminUser.objects.filter(email="no-member@example.com").exists()
+
+    @pytest.mark.parametrize("extra", [{}, {"force": True}], ids=["plain", "force"])
+    def test_member_is_not_added_without_a_record(
+        self, factory, tenant, super_admin, extra
+    ):
+        user = JasminUserFactory(roles=["office"])
+        response = self._set_roles(
+            factory, tenant, super_admin, user, ["office", "member"], **extra
+        )
+
+        assert response.status_code == 400
+        assert response.data["code"] == "admin_user.invalid"
+        user.refresh_from_db()
+        assert user.roles == ["office"]
+
+    def test_member_is_added_with_a_record(self, factory, tenant, super_admin):
+        user = JasminUserFactory(roles=["office"])
+        MemberFactory(user=user)
+        JasminUser.objects.filter(pk=user.pk).update(roles=["office"])
+        response = self._set_roles(
+            factory, tenant, super_admin, user, ["office", "member"]
+        )
+
+        assert response.status_code == 200, response.data
+        user.refresh_from_db()
+        assert set(user.roles) == {"office", "member"}
+
+    def test_member_is_not_removed_from_a_linked_user(
+        self, factory, tenant, super_admin
+    ):
+        user = JasminUserFactory(roles=["member"])
+        MemberFactory(user=user)
+        response = self._set_roles(factory, tenant, super_admin, user, ["office"])
+
+        assert response.status_code == 400
+        assert response.data["code"] == "admin_user.invalid"
+        user.refresh_from_db()
+        assert "member" in user.roles
+
+    def test_member_is_removed_without_a_record(self, factory, tenant, super_admin):
+        user = JasminUserFactory(roles=["member"])
+        response = self._set_roles(factory, tenant, super_admin, user, ["office"])
+
+        assert response.status_code == 200, response.data
+        user.refresh_from_db()
+        assert user.roles == ["office"]
+
+
+@pytest.mark.django_db
+class TestResellerLink:
+    EMAIL = "customer-login@example.com"
+
+    def _create_customer(self, factory, tenant, super_admin, reseller_id):
+        request = factory.post(
+            f"/tenants/{tenant.id}/create-user/",
+            {
+                "first_name": "Cust",
+                "last_name": "Omer",
+                "email": self.EMAIL,
+                "password": _STRONG_PW,
+                "roles": ["customer"],
+                "reseller_id": reseller_id,
+            },
+            format="json",
+        )
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        return _dispatch({"post": "create_user"}, request, pk=tenant.id)
+
+    def test_links_the_new_customer_to_the_reseller(self, factory, tenant, super_admin):
+        reseller = ResellerFactory(linked_user=None)
+        response = self._create_customer(factory, tenant, super_admin, reseller.id)
+
+        assert response.status_code == 201, response.data
+        assert response.data["reseller_id"] == reseller.id
+        reseller.refresh_from_db()
+        assert reseller.linked_user_id == response.data["id"]
+
+    def test_unknown_reseller_leaves_no_user_behind(self, factory, tenant, super_admin):
+        response = self._create_customer(factory, tenant, super_admin, "nope")
+
+        assert response.status_code == 400
+        assert "not found" in response.data["message"]
+        assert not JasminUser.objects.filter(email=self.EMAIL).exists()
+
+    def test_linked_reseller_keeps_its_user_and_leaves_no_new_one(
+        self, factory, tenant, super_admin
+    ):
+        owner = JasminUserFactory(roles=["customer"])
+        reseller = ResellerFactory(linked_user=owner)
+        response = self._create_customer(factory, tenant, super_admin, reseller.id)
+
+        assert response.status_code == 400
+        assert response.data["code"] == "super_admin.reseller_already_linked"
+        reseller.refresh_from_db()
+        assert reseller.linked_user_id == owner.id
+        assert not JasminUser.objects.filter(email=self.EMAIL).exists()
+
+    @pytest.mark.parametrize(
+        ("roles", "stays_linked"), [(["office"], False), (["customer"], True)]
+    )
+    def test_the_link_goes_with_the_customer_role(
+        self, factory, tenant, super_admin, roles, stays_linked
+    ):
+        user = JasminUserFactory(roles=["customer"])
+        reseller = ResellerFactory(linked_user=user)
+        request = factory.patch(
+            f"/tenants/{tenant.id}/users/{user.id}/roles/",
+            {"roles": roles},
+            format="json",
+        )
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        response = _dispatch(
+            {"patch": "update_user_roles"}, request, pk=tenant.id, user_id=user.id
+        )
+
+        assert response.status_code == 200, response.data
+        reseller.refresh_from_db()
+        assert (reseller.linked_user_id == user.id) is stays_linked
 
 
 @pytest.mark.django_db

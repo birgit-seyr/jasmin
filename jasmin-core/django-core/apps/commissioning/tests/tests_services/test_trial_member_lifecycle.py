@@ -26,6 +26,8 @@ respects it.
 
 from __future__ import annotations
 
+import datetime
+
 import pytest
 from django.utils import timezone
 
@@ -75,7 +77,7 @@ class TestPostConfirmGuardsMemberNumber:
         """Migrated members whose real Eintrittsdatum predates the
         platform have the office set a historical ``entry_date``.
         Confirming such a member must NOT overwrite it with today."""
-        historical = timezone.localdate().replace(year=2018)
+        historical = datetime.date(2018, 6, 4)
         member = MemberFactory(
             member_number=None, is_trial=False, entry_date=historical
         )
@@ -131,7 +133,7 @@ class TestCoopShareTriggersTrialConversion:
         """Confirming a CoopShare for a member who was never on trial does
         not touch ``trial_converted_at`` and does not overwrite
         ``entry_date``."""
-        historical = timezone.localdate().replace(year=2018)
+        historical = datetime.date(2018, 6, 4)
         member = MemberFactory(is_trial=False, entry_date=historical)
         original_number = member.member_number
 

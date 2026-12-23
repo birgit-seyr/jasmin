@@ -301,8 +301,36 @@ def create_renewal_draft(
     )
 
 
+def _renew_and_hold_slot(
+    subscription: Subscription,
+    new_valid_until: datetime.date | None = None,
+    *,
+    tenant_settings,
+) -> bool:
+    """Create the renewal draft and reserve its station slot, as every other
+    draft does. ``False`` when the station is full in the new term: the draft
+    stays, without a slot, for the office to find another station."""
+    from apps.commissioning.errors import DeliveryStationOverCapacity
+    from apps.commissioning.services.capacity_reservation_service import (
+        CapacityReservationService,
+    )
+
+    with transaction.atomic():
+        draft = create_renewal_draft(
+            subscription,
+            new_valid_until=new_valid_until,
+            tenant_settings=tenant_settings,
+        )
+        try:
+            CapacityReservationService.reserve_for_subscription(draft)
+        except DeliveryStationOverCapacity:
+            return False
+    return True
+
+
 # Reason codes for renewal outcomes. SKIP_* = the subscription is ineligible;
-# FAIL_* = it's eligible but a draft couldn't be created. Both the daily sweep
+# FAIL_* = it's eligible but a draft couldn't be created; STATION_FULL = the
+# draft exists but holds no station slot. Both the daily sweep
 # (rich per-row log + office digest) and the office bulk-renew button use these;
 # the frontend maps each to a localized label so the office sees exactly why a
 # selected row did not renew.
@@ -317,6 +345,7 @@ FAIL_NO_VARIATION = "no_variation"
 FAIL_NO_PRICE = "no_price"
 FAIL_DSD_COVERAGE = "dsd_coverage"
 FAIL_INVALID = "invalid"
+STATION_FULL = "station_full"
 
 
 def _renewal_business_errors() -> tuple[type[Exception], ...]:
@@ -389,7 +418,8 @@ def run_renewals(today: datetime.date, min_weeks_to_cancel: int) -> dict:
     term, the carried-over station-day not reaching into it, …) creates no
     draft, so the source stays renewable and the next run retries.
 
-    Returns ``{"created": int, "failed": [outcome items]}`` where each failed
+    Returns ``{"created": int, "failed": [outcome items], "without_slot":
+    [outcome items]}`` — the last lists created drafts whose station is full. Each
     item is ``{id, label, reason, member_*}`` — the caller (daily task) logs
     each row (member + reason, not just a pk) and emails the office a digest so
     the members who did NOT renew are visible, not buried in a counter. Only the
@@ -401,6 +431,7 @@ def run_renewals(today: datetime.date, min_weeks_to_cancel: int) -> dict:
     """
     created = 0
     failed: list[dict] = []
+    without_slot: list[dict] = []
     # Read the tenant settings ONCE for the whole sweep (same for every row).
     tenant_settings = _current_tenant_settings()
     candidates = find_renewable_subscriptions(today, min_weeks_to_cancel)
@@ -408,10 +439,14 @@ def run_renewals(today: datetime.date, min_weeks_to_cancel: int) -> dict:
         candidates.select_related("member", "share_type_variation")
     ):
         try:
-            # ``create_renewal_draft`` is itself ``@transaction.atomic`` — a
-            # failure rolls back its own writes, leaving no partial renewal.
-            create_renewal_draft(subscription, tenant_settings=tenant_settings)
+            # Atomic per subscription: a failure rolls back its own writes,
+            # leaving no partial renewal.
+            has_slot = _renew_and_hold_slot(
+                subscription, tenant_settings=tenant_settings
+            )
             created += 1
+            if not has_slot:
+                without_slot.append(_outcome_item(subscription, STATION_FULL))
         except _renewal_business_errors() as exc:
             reason = _classify_renewal_failure(exc)
             item = _outcome_item(subscription, reason)
@@ -424,7 +459,7 @@ def run_renewals(today: datetime.date, min_weeks_to_cancel: int) -> dict:
                 reason,
                 exc,
             )
-    return {"created": created, "failed": failed}
+    return {"created": created, "failed": failed, "without_slot": without_slot}
 
 
 def manual_renewal_skip_reason(subscription: Subscription) -> str | None:
@@ -474,8 +509,9 @@ def bulk_renew(
     length. A row whose predecessor ends on/after that date can't renew to it
     (``valid_until`` must exceed ``valid_from``) and is reported as failed.
 
-    Returns ``{"created": int, "skipped": [...], "failed": [...]}`` where each
-    skipped / failed item is ``{"id", "label", "reason", ...}`` — so the office
+    Returns ``{"created": int, "skipped": [...], "failed": [...],
+    "without_slot": [...]}`` — the last lists created drafts whose station is
+    full. Each item is ``{"id", "label", "reason", ...}`` — so the office
     sees exactly which selected subscriptions did NOT renew and why. Ineligible
     rows are skipped (with a reason); an eligible row whose draft can't be
     created (no covering variation, no price for the new term, station-day
@@ -487,6 +523,7 @@ def bulk_renew(
     created = 0
     skipped: list[dict] = []
     failed: list[dict] = []
+    without_slot: list[dict] = []
     # Read the tenant settings ONCE for the whole batch (same for every row).
     tenant_settings = _current_tenant_settings()
     subscriptions = (
@@ -504,12 +541,12 @@ def bulk_renew(
             skipped.append(_outcome_item(subscription, reason))
             continue
         try:
-            create_renewal_draft(
-                subscription,
-                new_valid_until=new_valid_until,
-                tenant_settings=tenant_settings,
+            has_slot = _renew_and_hold_slot(
+                subscription, new_valid_until, tenant_settings=tenant_settings
             )
             created += 1
+            if not has_slot:
+                without_slot.append(_outcome_item(subscription, STATION_FULL))
         except _renewal_business_errors() as exc:
             reason = _classify_renewal_failure(exc)
             if reason == FAIL_INVALID:
@@ -519,4 +556,9 @@ def bulk_renew(
                     exc,
                 )
             failed.append(_outcome_item(subscription, reason))
-    return {"created": created, "skipped": skipped, "failed": failed}
+    return {
+        "created": created,
+        "skipped": skipped,
+        "failed": failed,
+        "without_slot": without_slot,
+    }

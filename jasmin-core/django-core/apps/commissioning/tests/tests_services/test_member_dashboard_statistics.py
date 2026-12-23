@@ -6,6 +6,7 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from dateutil.relativedelta import relativedelta
 from django.utils import timezone
 
 from apps.commissioning.services import calculate_member_dashboard_statistics
@@ -22,7 +23,7 @@ class TestMemberDashboardStatistics:
             admin_confirmed=True,
             is_active=True,
             entry_date=entry,
-            birth_date=today.replace(year=today.year - 30),
+            birth_date=today - relativedelta(years=30),
         )
         MemberFactory(admin_confirmed=False, is_active=True, entry_date=entry)
         MemberFactory(

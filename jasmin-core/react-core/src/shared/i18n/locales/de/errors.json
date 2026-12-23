@@ -20,7 +20,7 @@
   "stock": {
     "insufficient": "Nicht genug Bestand für diese Aktion.",
     "amount_negative": "Die Menge darf nicht negativ sein.",
-    "amount_not_number": "Die Menge muss eine Zahl sein.",
+    "amount_not_number": "Die Menge muss eine Zahl unter 10.000.000 sein.",
     "inventory_finalized": "Dieser Inventureintrag ist finalisiert und kann nicht mehr geändert oder gelöscht werden. Bitte zuerst die Finalisierung aufheben.",
     "inventory_already_counted": "Dieser Inventureintrag ist schon gezählt und blieb unverändert. Zum Überschreiben zuerst die Zählung leeren.",
     "inventory_already_finalized": "Dieser Inventureintrag ist schon finalisiert und blieb unverändert.",

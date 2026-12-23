@@ -10,8 +10,11 @@ from django.db import models
 from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 
-from apps.commissioning.models import CoopShare, InvoiceReseller, Member, Subscription
+from apps.commissioning.models import CoopShare, InvoiceReseller, Member
 from apps.commissioning.models.choices import DocumentType
+from apps.commissioning.services.subscription_term import (
+    subscriptions_running_on,
+)
 from apps.payments.constants import ChargeStatus
 from apps.payments.models import ChargeSchedule
 
@@ -71,20 +74,6 @@ def retention_reasons(blockers: Iterable[RetentionBlocker]) -> list[str]:
         _REASON_TEMPLATES[blocker["code"]].format(count=blocker["count"])
         for blocker in blockers
     ]
-
-
-def _ongoing_subscriptions(today) -> Q:
-    """Subscriptions that are still an ongoing contract: confirmed and running
-    until a day still to come. A reject unconfirms, so a confirmed row is no
-    rejected application.
-    A cancellation ends the term at ``cancelled_effective_at`` (a member exit
-    force-ends it there too) while ``valid_until`` keeps the original end, so
-    that date wins when set."""
-    still_running = Q(cancelled_effective_at__gte=today) | (
-        Q(cancelled_effective_at__isnull=True)
-        & (Q(valid_until__isnull=True) | Q(valid_until__gte=today))
-    )
-    return Q(admin_confirmed=True) & still_running
 
 
 def _owed_charges() -> Q:
@@ -189,9 +178,9 @@ class RetentionChecksMixin:
             coop_count = GDPRService._open_coop_share_counts([member.pk]).get(
                 member.pk, 0
             )
-            active_sub_count = Subscription.objects.filter(
-                _ongoing_subscriptions(today), member=member
-            ).count()
+            active_sub_count = (
+                subscriptions_running_on(today).filter(member=member).count()
+            )
             open_charge_count = ChargeSchedule.objects.filter(
                 _owed_charges(), member=member
             ).count()
@@ -307,9 +296,7 @@ class RetentionChecksMixin:
         if member_ids:
             coop_by_member = GDPRService._open_coop_share_counts(member_ids)
             sub_by_member = _grouped(
-                Subscription.objects.filter(
-                    _ongoing_subscriptions(today), member_id__in=member_ids
-                ),
+                subscriptions_running_on(today).filter(member_id__in=member_ids),
                 "member_id",
             )
             charge_by_member = _grouped(

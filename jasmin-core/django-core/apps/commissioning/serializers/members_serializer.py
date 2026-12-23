@@ -946,17 +946,12 @@ class CoopShareSerializer(
         # / the admin-confirm action) and the GenG §30/§31 audit trail — a generic
         # office PATCH must never set them (would falsify cancelled_by/audit and
         # let admin_confirmed be forged). Mirrors MemberSerializer.read_only_fields.
-        # Annotated as a variable-length tuple so ``CoopShareOnboardingSerializer``
-        # can narrow it with a filtered ``tuple(...)``.
-        read_only_fields: tuple[str, ...] = (
+        read_only_fields = (
             *CANCELLATION_READONLY_FIELDS,
             *ADMIN_CONFIRMATION_READONLY_FIELDS,
-            # Historical payment dates are entered through
-            # ``CoopShareOnboardingSerializer`` (tenant onboarding mode).
-            "paid_at",
-            # Snapshotted server-side at member cancellation. ``paid_back_date``
-            # is intentionally NOT here — the office stamps it when the share is
-            # returned.
+            # Snapshotted server-side at member cancellation. ``paid_at`` and
+            # ``paid_back_date`` are intentionally NOT here — the office enters
+            # them when the share is paid and returned.
             "payback_due_date",
             # Written only by the transfer service.
             "transfer",
@@ -982,6 +977,19 @@ class CoopShareSerializer(
             CoopShareService.assert_valid_amount(value)
         return value
 
+    def validate_paid_at(self, value: datetime | None) -> datetime | None:
+        """The grid sends a calendar day: stored as its local midnight, the
+        same shape the transfer service writes. A transfer's rows keep theirs:
+        without it, given shares would count as available again."""
+        from django.utils import timezone
+
+        if self.instance is not None and self.instance.transfer_id is not None:
+            return self.instance.paid_at
+        if value is None:
+            return None
+        paid_on = timezone.localtime(value).date()
+        return timezone.make_aware(datetime.combine(paid_on, time.min))
+
     def validate(self, attrs):
         from ..services.coop_share_service import CoopShareService
 
@@ -996,34 +1004,6 @@ class CoopShareSerializer(
             # lock.
             CoopShareService.apply_confirmed_share_edit_lock(self.instance, attrs)
         return super().validate(attrs)
-
-
-class CoopShareOnboardingSerializer(CoopShareSerializer):
-    """``CoopShareSerializer`` for office writes while the tenant's onboarding
-    mode is on — ``paid_at`` writable, so shares paid in before Jasmin carry
-    their payment date.
-
-    ``CoopShareViewSet.get_serializer_class`` returns this class for
-    create/update/partial_update only when the flag is on; the schema keeps
-    documenting ``CoopShareSerializer``. ``paid_at`` is a DateTimeField but
-    the grid sends a calendar date: it is stored as local midnight of that day,
-    the same shape the transfer service writes.
-    """
-
-    class Meta(CoopShareSerializer.Meta):
-        read_only_fields = tuple(
-            field_name
-            for field_name in CoopShareSerializer.Meta.read_only_fields
-            if field_name != "paid_at"
-        )
-
-    def validate_paid_at(self, value: datetime | None) -> datetime | None:
-        from django.utils import timezone
-
-        if value is None:
-            return None
-        paid_on = timezone.localtime(value).date()
-        return timezone.make_aware(datetime.combine(paid_on, time.min))
 
 
 class AdminConfirmationRequestSerializer(serializers.Serializer):

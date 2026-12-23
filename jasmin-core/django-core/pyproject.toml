@@ -217,8 +217,9 @@ precision = 1
 
 # Mutation testing of the small cores whose tests must be airtight: the money
 # rounding, the line pricing, the ISO-week arithmetic and the tier-price picker.
-# Run by hand (`make mutation-backend`), not in CI: a surviving mutant is either
-# a missing test or a change no input can observe.
+# Run by hand (`make mutation-backend`) and each quarter by mutation.yml, never on
+# a push: a surviving mutant is either a missing test or a change no input can
+# observe.
 [tool.mutmut]
 source_paths = ["apps/"]
 only_mutate = [

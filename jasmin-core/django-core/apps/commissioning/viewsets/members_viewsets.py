@@ -108,6 +108,18 @@ from .base_viewsets import CanBeDeletedDestroyMixin
 logger = logging.getLogger(__name__)
 
 
+def _renewal_outcomes(name: str) -> drf_serializers.BaseSerializer:
+    return inline_serializer(
+        name=name,
+        many=True,
+        fields={
+            "id": drf_serializers.CharField(),
+            "label": drf_serializers.CharField(),
+            "reason": drf_serializers.CharField(),
+        },
+    )
+
+
 class RefetchForResponseMixin:
     if TYPE_CHECKING:
 
@@ -1463,24 +1475,10 @@ class SubscriptionViewSet(
                     # subscriptions did NOT renew and why. ``reason`` is a code
                     # (e.g. trial / cancelled / open_ended / already_renewed /
                     # no_variation / dsd_coverage) the frontend localizes.
-                    "skipped": inline_serializer(
-                        name="BulkRenewSkipped",
-                        many=True,
-                        fields={
-                            "id": drf_serializers.CharField(),
-                            "label": drf_serializers.CharField(),
-                            "reason": drf_serializers.CharField(),
-                        },
-                    ),
-                    "failed": inline_serializer(
-                        name="BulkRenewFailed",
-                        many=True,
-                        fields={
-                            "id": drf_serializers.CharField(),
-                            "label": drf_serializers.CharField(),
-                            "reason": drf_serializers.CharField(),
-                        },
-                    ),
+                    "skipped": _renewal_outcomes("BulkRenewSkipped"),
+                    "failed": _renewal_outcomes("BulkRenewFailed"),
+                    # Renewed, counted in ``created``, but the station is full.
+                    "without_slot": _renewal_outcomes("BulkRenewWithoutSlot"),
                 },
             ),
             400: ErrorResponseSerializer,

@@ -89,7 +89,6 @@ from .markets_serializer import (
 )
 from .members_serializer import (
     AdminConfirmationRequestSerializer,
-    CoopShareOnboardingSerializer,
     CoopShareSerializer,
     CoopShareTransferRequestSerializer,
     CoopShareTransferReversalSerializer,

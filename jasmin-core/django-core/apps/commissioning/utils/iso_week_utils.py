@@ -25,6 +25,18 @@ def week_day_to_date(year: int, week: int, day_index: int) -> _dt.date:
     return _dt.date.fromisocalendar(year, week, day_index + 1)
 
 
+def week_day_window(
+    year: int, week: int, day_index: int
+) -> tuple[_dt.datetime, _dt.datetime]:
+    """The first and the last second of :func:`week_day_to_date`'s day, in the
+    current time zone."""
+    day = week_day_to_date(year, week, day_index)
+    return (
+        timezone.make_aware(_dt.datetime.combine(day, _dt.time(0, 0, 0))),
+        timezone.make_aware(_dt.datetime.combine(day, _dt.time(23, 59, 59))),
+    )
+
+
 def delivery_date_from_fields(
     year: int,
     delivery_week: int,

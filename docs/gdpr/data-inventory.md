@@ -82,6 +82,7 @@ shares. Most PII concentrates here.
 | `member_number` | Identification | Stable human-readable ID; appears on every invoice | Contract / Legal obligation | Forever (audit trail) | Unique sequence; the same number is referenced from `ChargeSchedule`, `Invoice`, etc. |
 | `company_name`, `first_name`, `last_name` | Identification | Display, invoice header, salutation | Contract | Membership + 10y | Composite index on `(last_name, first_name)` for search |
 | `pickup_name` | Identification (pseudonym) | The name the member is listed under on the pickup list displayed at the delivery station, in place of the real name | Contract | Membership + 10y | Free-text; the UI labels it "Pseudonym - Abholname" |
+| `birth_date` | Identification | Age figures of the office's dashboard, member register | Contract | Membership + 10y | Optional |
 | `address`, `zip_code`, `city`, `country` | Contact | Delivery routing, invoice address | Contract | Membership + 10y | |
 | `email`, `email_2`, `email_3` | Contact | Notifications, invoice delivery | Contract (primary); Consent (secondary) | Membership + 10y | Not unique: two members may share an inbox. Only the office edits them. The Art. 15 export and Art. 17 erasure find email-log and login records by one only while no other record holds it |
 | `iban` | Financial | SEPA Direct Debit | Contract | Membership + 10y | **Encrypted at rest** (Fernet via `django-encrypted-model-fields`) |
@@ -91,6 +92,8 @@ shares. Most PII concentrates here.
 | `number_of_rates` | Membership | Payment frequency preference | Contract | Membership + 10y | |
 | `sepa_consent`, `privacy_consent`, `withdrawal_consent` | Consent record | Denormalised "latest consent" cache | Contract + Consent | Forever | Canonical record lives in `ConsentRecord`; these are the hot-path cache |
 | `note` | Operational | Office-side free-text notes about the member | Legitimate interest | Membership + 10y | Could contain incidental PII — *do not* paste verbatim case notes here for special-category data |
+| `cancellation_reason` (also on `Subscription` and `CoopShare`; `MemberLoan.cancelled_reason`) | Communication | Why a membership, subscription, cooperative share or loan ended | Legitimate interest | Membership + 10y | Free text; cleared on erasure |
+| `admin_rejection_reason` (also on `Subscription`, `CoopShare` and `MemberLoan`) | Communication | Why the office declined an application | Legitimate interest | As long as the record | Free text; an erasure leaves it in place |
 
 ### `commissioning.UserInvitation`
 
@@ -123,6 +126,27 @@ a delivery station.
 | `phone`, `phone_2`, `phone_3`, `fax` | Contact | Telephony, fax | Contract | Same | |
 | `uid` | Identification | VAT number — required on B2B invoices | Legal obligation | 10y from end of fiscal year | Public-ish (printed on every invoice) |
 | `iban` | Financial | Outgoing payments to suppliers, reseller credits | Contract | While business relationship + 10y | **Encrypted at rest** |
+
+### `commissioning.Reseller`
+
+| Field | Category | Purpose | Legal basis | Retention | Notes |
+|---|---|---|---|---|---|
+| `name_for_member_pages` | Identification | Name shown to members | Contract | While business relationship + 10y | |
+| `invoice_name`, `invoice_name2`, `invoice_address`, `invoice_plz`, `invoice_city` | Identification / contact | Recipient on the invoice, when it differs from the contact | Contract / Legal obligation | Same | A finalized invoice keeps its own copy (`recipient_snapshot`), sealed into its hash |
+| `invoice_email` | Contact | Where invoices are sent | Contract | Same | |
+| `note` | Operational | Office-side free text | Legitimate interest | Same | |
+
+### `commissioning.DeliveryStation`
+
+The host of a station can be a private person. Members see the contact, the
+access code and the group link only for the stations of their own running
+subscriptions.
+
+| Field | Category | Purpose | Legal basis | Retention | Notes |
+|---|---|---|---|---|---|
+| `contact_name`, `contact_phone` | Contact | Whom members and drivers reach at the station | Contract | Until the office changes or empties them | No sweep reaches them |
+| `access_code` | Security | Door or lockbox code | Contract | Same | |
+| `info`, `messenger_group_link`, `picture`, `photo_link` | Operational | How to find and use the station | Contract | Same | Can show or name the host |
 
 ---
 
@@ -182,6 +206,24 @@ office or accounting address, or to any other address, carries
 with `provider_message_id` and `error` left blank: the accounting address
 is often a document-upload inbox, and a bounce text can echo the address.
 
+## `notifications.BackgroundJob`
+
+| Field | Category | Purpose | Legal basis | Retention | Notes |
+|---|---|---|---|---|---|
+| `result` (JSON) | Identification | Outcome per reseller of a bulk send, with the reseller's name | Legitimate interest | Same window as `EmailLog` (90 days), pruned daily (02:20) by `prune_old_background_jobs` | The name is blanked when the reseller is erased |
+
+## `support.SupportTicket` / `SupportTicketMessage`
+
+Questions a farm's staff send to the platform's operators. Lives in the
+**public** schema.
+
+| Field | Category | Purpose | Legal basis | Retention | Notes |
+|---|---|---|---|---|---|
+| `creator_id`, `creator_name`, `creator_email`, `creator_roles` | Identification / contact | Who asked | Legitimate interest | Until the tenant is removed (`prune_orphan_support_tickets`) | A copy taken when the ticket is created; an erasure of the login doesn't reach it |
+| `SupportTicketMessage.author_id`, `author_name` | Identification | Who wrote the message | Legitimate interest | Same | Same |
+| `subject`, `SupportTicketMessage.body` | Communication | The question and its answers | Legitimate interest | Same | Free text; can name members |
+| `context` (JSON) | Technical | Page, browser, app version, window size, language | Legitimate interest | Same | Query strings are removed |
+
 ---
 
 ## Per-tenant cross-cutting tables
@@ -196,8 +238,8 @@ registered models — the `auditlog.register(...)` calls in
 |---|---|---|---|---|---|
 | `actor_id` (FK to JasminUser) | Audit | Who made the change | Legitimate interest | Forever | Survives Member deletion via NULLing (the user's display value goes; the change record stays) |
 | `remote_addr` | Auth / security | Forensic value | Legitimate interest | Forever | `GenericIPAddressField` |
-| `changes` (JSON) | Audit | Field-level before/after | Legitimate interest | Forever | Sensitive fields are listed in `mask_fields` on the registration call (e.g. `Member.iban`, `email`, `address` — see `apps/commissioning/apps.py`). `AUDITLOG_MASK_CALLABLE` (`apps.shared.pii_masking.mask_for_audit_log`) replaces each of their values with a fixed placeholder, so neither the value nor its length is stored; only an empty value stays visible as empty. Entries written before were rewritten the same way by the `gdpr` migration `0003_mask_audit_log_values_in_full`, except that, in an update, an empty value of a field whose format isn't checked (a note, an address, a name, a phone number, a postcode) reads as the placeholder too. Other fields keep their values. On erasure, wiped for the erased person's records that still exist; the entries of records deleted earlier, such as cancelled future deliveries, keep theirs |
-| `object_repr` | Identity | Display value of the changed record | Legitimate interest | Forever | `str()` of the record, unmasked: a member's or contact's name, a user's username — by default their email address. On erasure, wiped for the erased person's records that still exist; the entries of records deleted earlier keep it |
+| `changes` (JSON) | Audit | Field-level before/after | Legitimate interest | Forever | Sensitive fields are listed in `mask_fields` on the registration call (e.g. `Member.iban`, `email`, `address` — see `apps/commissioning/apps.py`). `AUDITLOG_MASK_CALLABLE` (`apps.shared.pii_masking.mask_for_audit_log`) replaces each of their values with a fixed placeholder, so neither the value nor its length is stored; only an empty value stays visible as empty. Entries written before were rewritten the same way by the `gdpr` migration `0003_mask_audit_log_values_in_full`, except that, in an update, an empty value of a field whose format isn't checked (a note, an address, a name, a phone number, a postcode) reads as the placeholder too. Other fields keep their values. On erasure, wiped for the erased person's records, those deleted earlier (such as cancelled future deliveries) included |
+| `object_repr` | Identity | Display value of the changed record | Legitimate interest | Forever | `str()` of the record, unmasked: a member's or contact's name, a user's username — by default their email address. On erasure, wiped for the erased person's records, those deleted earlier included |
 | `timestamp` | Audit | When | Legitimate interest | Forever | |
 
 ### `axes.AccessAttempt` (django-axes)

@@ -18,6 +18,8 @@ export interface CoopShareRequest {
   cancellation_reason?: string | null;
   /** @nullable */
   due_date?: string | null;
+  /** @nullable */
+  paid_at?: string | null;
   /** @pattern ^-?\d{0,8}(?:\.\d{0,2})?$ */
   amount_of_coop_shares: string;
   /**

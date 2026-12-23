@@ -7,9 +7,11 @@
  */
 import type { BulkRenewFailed } from './bulkRenewFailed';
 import type { BulkRenewSkipped } from './bulkRenewSkipped';
+import type { BulkRenewWithoutSlot } from './bulkRenewWithoutSlot';
 
 export interface BulkRenewResult {
   created: number;
   skipped: BulkRenewSkipped[];
   failed: BulkRenewFailed[];
+  without_slot: BulkRenewWithoutSlot[];
 }

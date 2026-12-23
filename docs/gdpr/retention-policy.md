@@ -27,7 +27,7 @@ answer to audit questions like:
 | Auth events (`authentication` / `axes` loggers) | **1 year** rolling window | Container logs in the host's systemd journal, age- and size-capped by journald | Industry baseline for security forensics |
 | Security events (`django.security` logger) | **1 year** rolling window | Same | Same |
 | App logs (all other loggers) | **1 year** rolling window | Same — one journal holds every container's log | Operational; kept as long as the auth and security events they sit next to |
-| GDPR deletion stubs (`DeletionLog`) | **Forever** | Default behaviour | Required as the audit trail of erasure requests; contains no personal data itself |
+| GDPR deletion stubs (`DeletionLog`) | **Forever** | Default behaviour | Required as the audit trail of erasure requests, and to repeat them after a backup restore; keeps the person's email address and record ids for that, nothing else about them |
 | pg_dump backups | **Daily snapshots for 30 days, weekly for 12 months, monthly forever (or ≥10y)** | Manual / cron pruning, with the "≥10y monthly" floor as the hard rule | Disaster recovery (recent) + tax retention (long tail) |
 
 ## What blocks accidental deletion

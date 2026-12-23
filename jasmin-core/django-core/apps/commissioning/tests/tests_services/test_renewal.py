@@ -20,13 +20,14 @@ from apps.commissioning.errors import (
     SubscriptionTermAlreadyRenewed,
     SubscriptionTermPredecessorAmbiguous,
 )
-from apps.commissioning.models import Member, Subscription
+from apps.commissioning.models import CapacityReservation, Member, Subscription
 from apps.commissioning.services.renewal import (
     create_renewal_draft,
     resolve_variation_for_term,
     run_renewals,
     term_predecessor,
 )
+from apps.commissioning.services.subscription_service import SubscriptionService
 from apps.commissioning.tests.factories import (
     DeliveryStationDayFactory,
     MemberFactory,
@@ -144,7 +145,7 @@ class TestRunRenewals:
 
         result = run_renewals(_TODAY, _MIN_WEEKS)
 
-        assert result == {"created": 1, "failed": []}
+        assert result == {"created": 1, "failed": [], "without_slot": []}
         renewal = Subscription.objects.get(previous_subscription=sub)
         # An UNCONFIRMED draft — the office confirms it downstream.
         assert renewal.admin_confirmed is False
@@ -166,18 +167,30 @@ class TestRunRenewals:
 
     def test_skips_trial(self, tenant):
         _renewable_sub(is_trial=True)
-        assert run_renewals(_TODAY, _MIN_WEEKS) == {"created": 0, "failed": []}
+        assert run_renewals(_TODAY, _MIN_WEEKS) == {
+            "created": 0,
+            "failed": [],
+            "without_slot": [],
+        }
 
     def test_skips_unconfirmed(self, tenant):
         _renewable_sub(admin_confirmed=False)
-        assert run_renewals(_TODAY, _MIN_WEEKS) == {"created": 0, "failed": []}
+        assert run_renewals(_TODAY, _MIN_WEEKS) == {
+            "created": 0,
+            "failed": [],
+            "without_slot": [],
+        }
 
     def test_skips_cancelled_subscription(self, tenant):
         sub = _renewable_sub()
         Subscription.objects.filter(pk=sub.pk).update(
             cancelled_at=datetime.datetime(2026, 11, 1, tzinfo=datetime.UTC)
         )
-        assert run_renewals(_TODAY, _MIN_WEEKS) == {"created": 0, "failed": []}
+        assert run_renewals(_TODAY, _MIN_WEEKS) == {
+            "created": 0,
+            "failed": [],
+            "without_slot": [],
+        }
 
     def test_skips_cancelled_member(self, tenant):
         member = MemberFactory()
@@ -185,12 +198,20 @@ class TestRunRenewals:
             cancelled_at=datetime.datetime(2026, 11, 1, tzinfo=datetime.UTC)
         )
         _renewable_sub(member=member)
-        assert run_renewals(_TODAY, _MIN_WEEKS) == {"created": 0, "failed": []}
+        assert run_renewals(_TODAY, _MIN_WEEKS) == {
+            "created": 0,
+            "failed": [],
+            "without_slot": [],
+        }
 
     def test_skips_before_deadline(self, tenant):
         # Term ends well beyond ``today + min_weeks`` — deadline not reached.
         _renewable_sub(valid_until=datetime.date(2027, 6, 27))
-        assert run_renewals(_TODAY, _MIN_WEEKS) == {"created": 0, "failed": []}
+        assert run_renewals(_TODAY, _MIN_WEEKS) == {
+            "created": 0,
+            "failed": [],
+            "without_slot": [],
+        }
 
     def test_skips_already_renewed(self, tenant):
         sub = _renewable_sub()
@@ -198,7 +219,7 @@ class TestRunRenewals:
 
         result = run_renewals(_TODAY, _MIN_WEEKS)  # second run is a no-op
 
-        assert result == {"created": 0, "failed": []}
+        assert result == {"created": 0, "failed": [], "without_slot": []}
         assert Subscription.objects.filter(previous_subscription=sub).count() == 1
 
     def test_uses_same_size_successor_when_variation_ended(self, tenant):
@@ -548,7 +569,7 @@ class TestRenewalFailureDigest:
         ]
 
         assert renewal.FAIL_NO_PRICE in reasons
-        for reason in reasons:
+        for reason in [*reasons, renewal.STATION_FULL]:
             assert tasks._renewal_reason_text(reason, language) != generic
 
     def test_digest_skipped_without_office_email(self, monkeypatch):
@@ -590,7 +611,11 @@ class TestRenewalEligibilityGuards:
         member = MemberFactory(is_active=False)
         sub = _renewable_sub(member=member)
 
-        assert run_renewals(_TODAY, _MIN_WEEKS) == {"created": 0, "failed": []}
+        assert run_renewals(_TODAY, _MIN_WEEKS) == {
+            "created": 0,
+            "failed": [],
+            "without_slot": [],
+        }
 
         result = bulk_renew([sub.pk])
         assert result["created"] == 0
@@ -606,7 +631,11 @@ class TestRenewalEligibilityGuards:
             valid_until=datetime.date(2026, 12, 27),  # Sunday — inside window
         )
 
-        assert run_renewals(_TODAY, _MIN_WEEKS) == {"created": 0, "failed": []}
+        assert run_renewals(_TODAY, _MIN_WEEKS) == {
+            "created": 0,
+            "failed": [],
+            "without_slot": [],
+        }
 
         # Once the term has started, the sweep picks it up.
         result = run_renewals(datetime.date(2026, 12, 7), _MIN_WEEKS)
@@ -861,3 +890,48 @@ class TestTermPredecessor:
         with pytest.raises(SubscriptionTermPredecessorAmbiguous):
             self._find(term)
         assert self._find(term, subscription_number=other.subscription_number) == other
+
+
+@pytest.mark.django_db
+class TestRenewalHoldsAStationSlot:
+    @pytest.fixture(autouse=True)
+    def _frozen_clock(self):
+        with time_machine.travel(datetime.datetime(2026, 11, 30, 12, 0), tick=False):
+            yield
+
+    def _sub_at_station_with(self, capacity: int) -> Subscription:
+        return _renewable_sub(
+            default_delivery_station_day=DeliveryStationDayFactory(
+                capacity=capacity, valid_from=_VALID_FROM, valid_until=None
+            )
+        )
+
+    def test_the_draft_reserves_every_week_of_the_new_term(self, tenant):
+        sub = self._sub_at_station_with(capacity=1)
+
+        result = run_renewals(_TODAY, _MIN_WEEKS)
+
+        assert result == {"created": 1, "failed": [], "without_slot": []}
+        draft = Subscription.objects.get(previous_subscription=sub)
+        weeks = SubscriptionService.resolve_station_days_by_week(draft)
+        assert len(weeks) > 1
+        reservations = CapacityReservation.objects.filter(subscription=draft)
+        assert set(
+            reservations.values_list("year", "week", "delivery_station_day")
+        ) == {(year, week, sub.default_delivery_station_day_id) for year, week in weeks}
+
+    @pytest.mark.parametrize("by_button", [False, True])
+    def test_a_full_station_keeps_the_draft_and_reports_it(self, tenant, by_button):
+        from apps.commissioning.services.renewal import bulk_renew
+
+        sub = self._sub_at_station_with(capacity=0)
+
+        result = bulk_renew([sub.pk]) if by_button else run_renewals(_TODAY, _MIN_WEEKS)
+
+        assert result["created"] == 1
+        assert result["failed"] == []
+        assert [(item["id"], item["reason"]) for item in result["without_slot"]] == [
+            (sub.pk, "station_full")
+        ]
+        draft = Subscription.objects.get(previous_subscription=sub)
+        assert not CapacityReservation.objects.filter(subscription=draft).exists()

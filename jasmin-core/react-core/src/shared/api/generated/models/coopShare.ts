@@ -32,7 +32,7 @@ export interface CoopShare {
   /** @nullable */
   due_date?: string | null;
   /** @nullable */
-  readonly paid_at: string | null;
+  paid_at?: string | null;
   /** @pattern ^-?\d{0,8}(?:\.\d{0,2})?$ */
   amount_of_coop_shares: string;
   /**

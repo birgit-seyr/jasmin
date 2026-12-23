@@ -5,8 +5,7 @@ from datetime import date, datetime, timedelta
 from datetime import time as dt_time
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -36,7 +35,12 @@ from ..serializers import (
 )
 from ..services import SnapshotService, StockService
 from ..services.current_balance_service import CurrentBalanceService
-from ..services.inventory_counts import inventory_datetime, is_inventory_race
+from ..services.inventory_counts import (
+    get_or_create_inventory,
+    inventory_day_window,
+    rebuild_inventory_day,
+    record_counted_amount,
+)
 from ..utils import (
     build_composite_id,
 )
@@ -65,40 +69,6 @@ def _validated_inventory_metadata(request: Request) -> dict:
     serializer = InventoryMetadataSerializer(data=body(request))
     serializer.is_valid(raise_exception=True)
     return serializer.validated_data
-
-
-def _locked_day_inventory(
-    share_article, parsed: dict, storage, day_start, day_end
-) -> MovementShareArticle | None:
-    """The item's INVENTORY row of the day, locked, under the item's stock lock.
-
-    The stock lock comes before the balance is read: a harvest or purchase
-    saved meanwhile then either lands first and is counted, or waits and
-    recomputes this count's correction in its own cascade."""
-    CurrentBalanceService.acquire_locks_for_entities(
-        [
-            (
-                str(share_article.id),
-                parsed["unit"],
-                parsed["size"],
-                str(storage.id) if storage else None,
-            )
-        ]
-    )
-    return (
-        MovementShareArticle.objects.select_for_update()
-        .filter(
-            movement_type=MovementTypeOptions.INVENTORY,
-            share_article=share_article,
-            unit=parsed["unit"],
-            size=parsed["size"],
-            storage=storage,
-            date__gte=day_start,
-            date__lte=day_end,
-        )
-        .order_by("-date")
-        .first()
-    )
 
 
 class CurrentStockComparisonView(APIViewRolePermissionsMixin, APIView):
@@ -241,175 +211,64 @@ class CurrentStockComparisonView(APIViewRolePermissionsMixin, APIView):
             error_cls=ShareArticleNotFound,
         )
 
-        storage = None
         if parsed["storage_id"]:
-            storage = get_or_404(
+            get_or_404(
                 Storage, parsed["storage_id"], "Storage", error_cls=StorageNotFound
             )
 
-        # Find existing INVENTORY movement for this entity on this day_number
-        inventory_date = inventory_datetime(
-            parsed["year"], parsed["delivery_week"], parsed["day_number"]
+        inventory, created = get_or_create_inventory(
+            parsed,
+            defaults={
+                "for_shares": True,
+                "for_resellers": False,
+                "for_markets": False,
+                "washed": False,
+                "cleaned": False,
+                "note": "",
+                **metadata,
+                "amount": amount,
+            },
         )
-        inventory_date_start = inventory_date.replace(hour=0, minute=0, second=0)
-        inventory_date_end = inventory_date.replace(hour=23, minute=59, second=59)
 
-        existing = _locked_day_inventory(
-            share_article, parsed, storage, inventory_date_start, inventory_date_end
-        )
-
-        # NOTE: snapshot invalidation happens INSIDE the mutation branches below
-        # (only when something actually changes) — a no-op PATCH (existing row,
-        # no amount + no updatable field) must NOT destroy the day's snapshot
-        # baseline without rebuilding it.
-
-        if not existing:
-            # A metadata-only PATCH (no ``amount``) must NOT write a zeroing
-            # correction against the theoretical balance (``0 − running_balance``,
-            # an INVENTORY delta that cancels the theoretical stock to 0). It
-            # only toggles flags/note, so record a ZERO-delta row with
-            # ``counted_amount = None`` ("not counted yet") — the balance is
-            # preserved and the read path / cascade treat the row as uncounted.
-            # A supplied ``amount`` still nets against the running balance.
-            if amount is None:
-                correction = Decimal("0")
-                counted = None
-            else:
-                running_balance = SnapshotService.compute_balance(
-                    str(share_article.id),
-                    parsed["unit"],
-                    parsed["size"],
-                    str(storage.id) if storage else None,
-                    up_to=inventory_date_end,
-                )
-                # Decimal arithmetic so ``correction`` lands in the
-                # DecimalField without binary-fp drift.
-                correction = amount - running_balance
-                counted = amount
-
-            try:
-                # Savepoint so a lost race (one_inventory_per_entity_day)
-                # rolls back ONLY this INSERT, not the whole PATCH transaction.
-                with transaction.atomic():
-                    inventory = MovementShareArticle.objects.create(
-                        date=inventory_date,
-                        movement_type=MovementTypeOptions.INVENTORY,
-                        share_article=share_article,
-                        unit=parsed["unit"],
-                        size=parsed["size"],
-                        storage=storage,
-                        amount=correction,
-                        counted_amount=counted,
-                        for_shares=metadata.get("for_shares", True),
-                        for_resellers=metadata.get("for_resellers", False),
-                        for_markets=metadata.get("for_markets", False),
-                        washed=metadata.get("washed", False),
-                        cleaned=metadata.get("cleaned", False),
-                        note=metadata.get("note", ""),
-                    )
-            except (IntegrityError, DjangoValidationError) as exc:
-                # A concurrent writer created this entity-day's INVENTORY
-                # between the ``select_for_update().first()`` miss above and this
-                # INSERT. Re-fetch the winner and fall through to the update
-                # branch below — converging to an update (like the bulk path's
-                # ``get_or_create_inventory``) instead of a bare 409 that would
-                # discard the office's count.
-                if not is_inventory_race(exc):
-                    raise
-                existing = _locked_day_inventory(
-                    share_article,
-                    parsed,
-                    storage,
-                    inventory_date_start,
-                    inventory_date_end,
-                )
-                if existing is None:
-                    raise
-            else:
-                # New INVENTORY row → invalidate any stale snapshot baseline for
-                # the day, rebuild it, and cascade future INVENTORY deltas.
-                SnapshotService.rebuild_entity_day(
-                    str(share_article.id),
-                    parsed["unit"],
-                    parsed["size"],
-                    str(storage.id) if storage else None,
-                    day_start=inventory_date_start,
-                    day_end=inventory_date_end,
-                    snapshot_date=inventory_date,
-                )
-                created = True
-
-        if existing:
+        if not created:
             # A finalized count is what the ledger builds on, so it stays put
             # until the entry is unfinalized; the flags and the note describe
             # the same count and remain editable. The stock grid echoes the
             # whole row back on every save, so only an ``amount`` that differs
             # from the stored count is a recount.
             if (
-                existing.is_finalized
+                inventory.is_finalized
                 and amount is not None
-                and amount != existing.counted_amount
+                and amount != inventory.counted_amount
             ):
                 raise InventoryEntryFinalized(
                     "Inventory entry is finalized — unfinalize it before "
                     "changing the count."
                 )
-            updated = _update_inventory_fields(existing, metadata)
-
-            # Recalculate correction delta when counted amount changes
+            metadata_changed = _update_inventory_fields(inventory, metadata)
             if amount is not None:
-                running_balance = SnapshotService.compute_balance(
-                    str(share_article.id),
-                    parsed["unit"],
-                    parsed["size"],
-                    str(storage.id) if storage else None,
-                    up_to=inventory_date_end,
-                )
-                # running_balance includes the old correction; subtract it to
-                # get the balance *before* this INVENTORY movement.
-                # All Decimal so the result stored back to ``DecimalField``
-                # carries no binary-fp drift.
-                old_correction = existing.amount
-                balance_before = running_balance - old_correction
-                existing.amount = amount - balance_before
-                existing.counted_amount = amount
-                updated = True
+                record_counted_amount(inventory, parsed, amount)
+            elif metadata_changed:
+                inventory.save()
+                rebuild_inventory_day(parsed)
 
-            if updated:
-                existing.save()
-                # Invalidate the day's stale snapshot baseline, rebuild it, and
-                # cascade — only now that the row actually changed.
-                SnapshotService.rebuild_entity_day(
-                    str(share_article.id),
-                    parsed["unit"],
-                    parsed["size"],
-                    str(storage.id) if storage else None,
-                    day_start=inventory_date_start,
-                    day_end=inventory_date_end,
-                    snapshot_date=inventory_date,
-                )
-            inventory = existing
-            created = False
-
-        # Compute the absolute counted value for the response.
-        # amount is the user-supplied absolute value; when absent, derive it from
-        # the running balance (which includes the stored correction delta) — but
-        # ONLY for a genuinely counted row. A metadata-only row has
-        # ``counted_amount = None`` and must report no
-        # counted value, not a phantom count equal to the theoretical balance.
+        # The counted value the response reports: the one sent, else the running
+        # balance, which includes the stored correction. A row nobody has
+        # counted reports none, not a count equal to the theoretical balance.
+        response_amount: float | None = None
         if amount is not None:
-            response_amount = amount
+            response_amount = float(amount)
         elif inventory.counted_amount is not None:
-            response_balance = SnapshotService.compute_balance(
-                str(share_article.id),
-                parsed["unit"],
-                parsed["size"],
-                str(storage.id) if storage else None,
-                up_to=inventory_date_end,
+            _, day_end = inventory_day_window(parsed)
+            response_amount = float(
+                SnapshotService.compute_balance(
+                    parsed["share_article_id"],
+                    parsed["unit"],
+                    parsed["size"],
+                    parsed["storage_id"],
+                    up_to=day_end,
+                )
             )
-            response_amount = float(response_balance)
-        else:
-            response_amount = None
 
         return Response(
             {
@@ -447,11 +306,7 @@ class CurrentStockComparisonView(APIViewRolePermissionsMixin, APIView):
     def delete(self, request: Request, composite_id: str) -> Response:
         parsed = writable_composite_id(composite_id)
 
-        inventory_date = inventory_datetime(
-            parsed["year"], parsed["delivery_week"], parsed["day_number"]
-        )
-        inventory_start = inventory_date.replace(hour=0, minute=0, second=0)
-        inventory_end = inventory_date.replace(hour=23, minute=59, second=59)
+        inventory_start, inventory_end = inventory_day_window(parsed)
 
         # The stock lock before the rows, in the order saving a count and the
         # harvest cascade take them; the rows locked before the finalized check,

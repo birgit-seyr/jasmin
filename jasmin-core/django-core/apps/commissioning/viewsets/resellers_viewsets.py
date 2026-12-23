@@ -1257,8 +1257,9 @@ class DeliveryNoteResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         200 with ``sent: True`` when the send succeeded, 400 with an
         error message on a precondition failure (not finalized, no
         PDF, no reseller email), or 200 with ``sent: False`` when the
-        SMTP layer rejected the message — see the EmailLog row for
-        the actual error string in the latter case.
+        email did not go out: the mail server refused it (its EmailLog
+        row has the error), or the tenant has no SMTP host, or the PDF
+        or template could not be loaded (logged server-side).
         """
         from apps.commissioning.services.delivery_note_service import (
             DeliveryNoteService,

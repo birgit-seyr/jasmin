@@ -135,6 +135,7 @@ def _validate_role_selection(roles: list[str]) -> None:
     A role-less account can sign in but reach nothing, and no later permission
     check grants it anything, so at least one role is required.
     """
+    from apps.accounts.services.user_admin_service import ensure_no_member_role
     from apps.authz.roles import validate_role_combination
 
     if not roles:
@@ -142,6 +143,7 @@ def _validate_role_selection(roles: list[str]) -> None:
     combo_err = validate_role_combination(roles)
     if combo_err:
         raise InvalidRoles(combo_err)
+    ensure_no_member_role(roles)
 
 
 class TenantManagementViewSet(ViewSet):
@@ -800,6 +802,9 @@ class TenantManagementViewSet(ViewSet):
         roles = serializer.validated_data["roles"]
         force = serializer.validated_data.get("force", False)
 
+        from apps.accounts.services.user_admin_service import (
+            ensure_member_role_matches_record,
+        )
         from apps.authz.roles import Role, validate_role_combination
         from core.db_locks import acquire_advisory_xact_lock
 
@@ -824,6 +829,7 @@ class TenantManagementViewSet(ViewSet):
             with _tenant_schema_or_409(tenant), transaction.atomic():
                 user = user_model.objects.get(id=user_id)
                 previous_roles = list(user.roles or [])
+                ensure_member_role_matches_record(user, roles)
 
                 # Last-admin protection (mirrors the in-tenant guard): refuse to
                 # demote the tenant's final active admin into an administrator-

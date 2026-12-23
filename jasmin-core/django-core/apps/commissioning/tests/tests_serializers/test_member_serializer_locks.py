@@ -365,7 +365,7 @@ class TestCoopShareSerializerLocksAuditFields:
             "admin_confirmed_by",
             "admin_rejected_at",
             "admin_rejection_reason",
-            "paid_at",
+            "payback_due_date",
         ],
     )
     def test_audit_field_is_read_only(self, tenant, field):

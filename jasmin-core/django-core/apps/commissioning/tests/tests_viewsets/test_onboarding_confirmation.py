@@ -23,16 +23,11 @@ from django.utils import timezone
 from rest_framework import status
 
 from apps.commissioning.models import CoopShare, Member
-from apps.commissioning.serializers import (
-    CoopShareOnboardingSerializer,
-    CoopShareSerializer,
-)
 from apps.commissioning.tests.factories import (
     CoopShareFactory,
     JasminUserFactory,
     MemberFactory,
 )
-from apps.commissioning.viewsets.coop_share_viewsets import CoopShareViewSet
 from apps.shared.tenants.models import TenantSettings
 
 TODAY = datetime.date(2026, 7, 13)
@@ -795,22 +790,8 @@ class TestCoopShareCreateAndPaidAt:
         assert member.is_trial is False
         assert _sent_slugs(send_email_mock) == []
 
-    def test_paid_at_is_dropped_on_create_while_off(
+    def test_paid_at_is_stored_as_local_midnight_on_create(
         self, api_client, onboarding_mode_off
-    ):
-        member = MemberFactory()
-
-        resp = api_client.post(
-            self.URL,
-            self._payload(member, paid_at=HISTORICAL_CONFIRMATION.isoformat()),
-            format="json",
-        )
-
-        assert resp.status_code == status.HTTP_201_CREATED, resp.data
-        assert CoopShare.objects.get(pk=resp.data["id"]).paid_at is None
-
-    def test_paid_at_is_stored_as_local_midnight_on_create_while_on(
-        self, api_client, onboarding_mode
     ):
         member = MemberFactory()
 
@@ -826,25 +807,8 @@ class TestCoopShareCreateAndPaidAt:
             datetime.datetime.combine(HISTORICAL_CONFIRMATION, datetime.time.min)
         )
 
-    def test_paid_at_is_dropped_on_patch_while_off(
+    def test_paid_at_datetime_is_normalised_on_patch(
         self, api_client, onboarding_mode_off
-    ):
-        share = CoopShareFactory(
-            member=MemberFactory(admin_confirmed=True), admin_confirmed=True
-        )
-
-        resp = api_client.patch(
-            reverse("coop_shares-detail", kwargs={"pk": share.pk}),
-            {"paid_at": HISTORICAL_CONFIRMATION.isoformat()},
-            format="json",
-        )
-
-        assert resp.status_code == status.HTTP_200_OK, resp.data
-        share.refresh_from_db()
-        assert share.paid_at is None
-
-    def test_paid_at_datetime_is_normalised_on_patch_while_on(
-        self, api_client, onboarding_mode
     ):
         share = CoopShareFactory(
             member=MemberFactory(admin_confirmed=True), admin_confirmed=True
@@ -859,40 +823,6 @@ class TestCoopShareCreateAndPaidAt:
         assert resp.status_code == status.HTTP_200_OK, resp.data
         share.refresh_from_db()
         assert share.paid_at == timezone.make_aware(datetime.datetime(2020, 2, 3))
-
-
-@pytest.mark.django_db
-class TestCoopShareSerializerSelection:
-    @staticmethod
-    def _view(action: str, *, schema: bool = False) -> CoopShareViewSet:
-        view = CoopShareViewSet()
-        view.action = action
-        view.request = mock.Mock(user=None)
-        if schema:
-            view.swagger_fake_view = True
-        return view
-
-    @pytest.mark.parametrize("action", ["create", "update", "partial_update"])
-    def test_writes_use_onboarding_serializer_when_on(self, onboarding_mode, action):
-        assert (
-            self._view(action).get_serializer_class() is CoopShareOnboardingSerializer
-        )
-
-    @pytest.mark.parametrize("action", ["create", "update", "partial_update"])
-    def test_writes_use_coop_share_serializer_when_off(
-        self, onboarding_mode_off, action
-    ):
-        assert self._view(action).get_serializer_class() is CoopShareSerializer
-
-    @pytest.mark.parametrize("action", ["list", "retrieve", "confirm"])
-    def test_other_actions_keep_coop_share_serializer_when_on(
-        self, onboarding_mode, action
-    ):
-        assert self._view(action).get_serializer_class() is CoopShareSerializer
-
-    def test_schema_generation_keeps_coop_share_serializer(self, onboarding_mode):
-        view = self._view("partial_update", schema=True)
-        assert view.get_serializer_class() is CoopShareSerializer
 
 
 @pytest.mark.django_db

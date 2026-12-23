@@ -2,7 +2,7 @@
 # Managed by scripts/ruff_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/ruff_baseline.py freeze
-# 166 finding(s).
+# 164 finding(s).
 
 apps/accounts/backends.py: N806 Variable `UserModel` in function should be lowercase
 apps/accounts/models.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
@@ -137,8 +137,6 @@ apps/commissioning/views/delivery_views.py: PLR0913 Too many parameters in funct
 apps/commissioning/views/email_distribution_views.py: C901 `subscription_member_emails` is too complex (11 > 10)
 apps/commissioning/views/reseller_views.py: C901 `post` is too complex (11 > 10)
 apps/commissioning/views/reseller_views.py: C901 `post` is too complex (12 > 10)
-apps/commissioning/views/stock_views.py: C901 `patch` is too complex (14 > 10)
-apps/commissioning/views/stock_views.py: PLR0915 Too many statements (54 > 50)
 apps/commissioning/viewsets/basics_viewsets.py: C901 `get_queryset` is too complex (11 > 10)
 apps/commissioning/viewsets/share_delivery_viewsets.py: C901 `perform_update` is too complex (11 > 10)
 apps/commissioning/viewsets/share_planning_viewsets.py: C901 `export_csv` is too complex (12 > 10)

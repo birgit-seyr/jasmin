@@ -1,16 +1,15 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime, time
+from datetime import datetime
 from decimal import Decimal
 
 from django.db.models import Q
 from django.utils import timezone
-from django.utils.timezone import make_aware
 
 from ..models import CurrentStockBalance, MovementShareArticle, StockSnapshot
 from ..models.choices import MovementTypeOptions
-from ..utils.iso_week_utils import week_day_to_date
+from ..utils.iso_week_utils import week_day_window
 
 # A stock query's scope: per entity field, one value or several (the
 # collections ``_build_base_filter`` expands into an ``__in``).
@@ -185,18 +184,6 @@ def _known_balances(
     return balances
 
 
-def _day_window(
-    year: int, delivery_week: int, day_number: int | str
-) -> tuple[datetime, datetime]:
-    """The first and the last second of a delivery day, in the current time
-    zone."""
-    target_date = week_day_to_date(year, delivery_week, int(day_number))
-    return (
-        make_aware(datetime.combine(target_date, time(0, 0, 0))),
-        make_aware(datetime.combine(target_date, time(23, 59, 59))),
-    )
-
-
 class StockService:
     @staticmethod
     def get_theoretical_current_stock(
@@ -225,7 +212,9 @@ class StockService:
         - current_stock_amount: amount of today's INVENTORY movement (or None)
         - is_finalized, washed, cleaned, for_shares, for_resellers, for_markets
         """
-        target_dt_start, target_dt_end = _day_window(year, delivery_week, day_number)
+        target_dt_start, target_dt_end = week_day_window(
+            year, delivery_week, int(day_number)
+        )
         if target_dt_start.date() == timezone.localdate():
             return StockService._current_stock_from_projection(
                 target_dt_start, target_dt_end, storage, entity_filter
@@ -252,7 +241,9 @@ class StockService:
         delta (its ``amount``) still answers the old balance. The count itself
         holds, and the movements after it are read as they are.
         """
-        target_dt_start, target_dt_end = _day_window(year, delivery_week, day_number)
+        target_dt_start, target_dt_end = week_day_window(
+            year, delivery_week, int(day_number)
+        )
         return StockService._current_stock_from_known_balances(
             target_dt_start, target_dt_end, None, entity_filter
         )

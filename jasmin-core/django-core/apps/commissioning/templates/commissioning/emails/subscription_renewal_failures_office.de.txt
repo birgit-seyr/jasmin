@@ -1,6 +1,6 @@
 Hallo {{ tenant_name }}-Team,
 
-beim nächtlichen automatischen Verlängerungslauf am {{ run_date }} konnten {{ failure_count }} Abo(s) NICHT verlängert werden. Diese Mitglieder haben derzeit kein Folge-Abo — bitte prüfen und ggf. manuell verlängern:
+beim nächtlichen automatischen Verlängerungslauf am {{ run_date }} konnten {{ failure_count }} Abo(s) nicht verlängert werden oder haben für das Folge-Abo keinen Platz am Abholort. Bitte prüfen und ggf. manuell verlängern:
 
 {{ renewal_failures_text }}
 

@@ -20,7 +20,7 @@
   "stock": {
     "insufficient": "Not enough stock for this action.",
     "amount_negative": "Amount must not be negative.",
-    "amount_not_number": "Amount must be a number.",
+    "amount_not_number": "Amount must be a number below 10,000,000.",
     "inventory_finalized": "This inventory entry is finalized and can no longer be changed or deleted. Unfinalize it first.",
     "inventory_already_counted": "This inventory entry already has a count and was left unchanged. Clear the count first to overwrite it.",
     "inventory_already_finalized": "This inventory entry is already finalized and was left unchanged.",
