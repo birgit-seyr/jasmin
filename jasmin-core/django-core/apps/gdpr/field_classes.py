@@ -117,18 +117,22 @@ FIELD_CLASSIFICATION: dict[str, dict[str, tuple[FieldClass, Replacement]]] = {
         # (health reasons, complaints, "moved to <address>"). Scrubbed on
         # erasure like ``note``.
         "cancellation_reason": (FieldClass.PII_IMMEDIATE, None),
+        # Free-text "why" of a declined application — same exposure.
+        "admin_rejection_reason": (FieldClass.PII_IMMEDIATE, None),
         "birth_date": (FieldClass.PII_IMMEDIATE, None),
     },
     "commissioning.Subscription": {
-        # Free-text cancellation reason — same PII exposure as
-        # ``Member.cancellation_reason``; applied via ``_anonymize_member``.
+        # Free-text reasons — same PII exposure as the member's own; applied
+        # via ``_anonymize_member``.
         "cancellation_reason": (FieldClass.PII_IMMEDIATE, None),
+        "admin_rejection_reason": (FieldClass.PII_IMMEDIATE, None),
     },
     "commissioning.CoopShare": {
-        # Free-text cancellation reason (CancellableMixin) — same PII exposure
-        # as ``Subscription``; scrubbed via ``_anonymize_member``'s related-row
-        # pass.
+        # Free text — same PII exposure as ``Subscription``; scrubbed via
+        # ``_anonymize_member``'s related-row pass.
         "cancellation_reason": (FieldClass.PII_IMMEDIATE, None),
+        "admin_rejection_reason": (FieldClass.PII_IMMEDIATE, None),
+        "note": (FieldClass.PII_IMMEDIATE, None),
     },
     "commissioning.CoopShareTransfer": {
         # Free text on a transfer between two members; the notes of the coop share
@@ -137,8 +141,9 @@ FIELD_CLASSIFICATION: dict[str, dict[str, tuple[FieldClass, Replacement]]] = {
         "note": (FieldClass.PII_IMMEDIATE, None),
     },
     "commissioning.MemberLoan": {
-        # Free-text cancellation reason (also echoed into the SAR bundle).
+        # Free-text reasons (also echoed into the SAR bundle).
         "cancelled_reason": (FieldClass.PII_IMMEDIATE, None),
+        "admin_rejection_reason": (FieldClass.PII_IMMEDIATE, None),
     },
     # ----------------------------------------------------------------
     # payments.BillingProfile — SEPA mandate. The encrypted fields

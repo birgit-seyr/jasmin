@@ -20,7 +20,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 from django_tenants.utils import schema_context
@@ -198,6 +199,11 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if not settings.DEBUG:
+            raise CommandError(
+                "seed_cultivation_demo is a development helper and refuses to "
+                "run with DEBUG=False."
+            )
         schema = options["schema"]
         clean = options["clean"]
 

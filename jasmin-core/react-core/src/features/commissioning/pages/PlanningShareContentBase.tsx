@@ -813,12 +813,10 @@ export default function PlanningShareContentBase({
     });
 
   // Live still-free indicator: stock + forecast not yet harvested − Σ (planned
-  // per day) − the week's other demand, in the row's unit. Per-day planned is derived from the variation
-  // cells the user is editing right now (`computePlannedAmountForDay`), not
-  // the saved `day_X_planned_amount` snapshot, which lags a save behind.
-  // EditableCell hands `record === liveRecord` to this render while the row
-  // is in edit mode, so the result updates per keystroke. Until the share
-  // counts have loaded, a day counts with the row's saved total.
+  // per day) − the week's other demand, in the row's unit. Per-day planned
+  // comes from the cells being edited (EditableCell hands the live record to
+  // this render), not from the saved `day_X_planned_amount`, a save behind.
+  // Until the share counts have loaded, a day counts with its saved total.
   const plannedAmountForDay = useCallback(
     (record: TableRecord, deliveryDay: DeliveryDay) =>
       shareTypeVariationAmountsSummary
@@ -828,9 +826,10 @@ export default function PlanningShareContentBase({
             shareTypeVariations,
             shareTypeVariationAmountsSummary,
             planningMode,
+            shareDeliveryDays,
           )
         : Number(record[dayPlannedAmountKey(deliveryDay.id!)]) || 0,
-    [shareTypeVariations, shareTypeVariationAmountsSummary, planningMode],
+    [shareDeliveryDays, shareTypeVariations, shareTypeVariationAmountsSummary, planningMode],
   );
 
   const calculateStillFree = useCallback(

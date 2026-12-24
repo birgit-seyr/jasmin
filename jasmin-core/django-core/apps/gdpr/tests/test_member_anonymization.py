@@ -13,13 +13,20 @@ either in this test (✓ classified) or in the
 from __future__ import annotations
 
 import datetime
+import importlib
 
 import pytest
 import time_machine
+from django.apps import apps as django_apps
 from django.db.models import F
 
 from apps.accounts.models import RecoveryCode, TwoFactorDevice
-from apps.commissioning.models import CoopShare, CoopShareTransfer, Member
+from apps.commissioning.models import (
+    CoopShare,
+    CoopShareTransfer,
+    Member,
+    MemberLoan,
+)
 from apps.commissioning.services.member_cancellation import (
     cancel_member_with_coop_shares,
 )
@@ -27,9 +34,18 @@ from apps.commissioning.tests.factories import (
     CoopShareFactory,
     JasminUserFactory,
     MemberFactory,
+    ShareTypeFactory,
+    ShareTypeVariationFactory,
+    SubscriptionFactory,
 )
+from apps.gdpr.models import DeletionLog
 from apps.gdpr.services import GDPRService
 from apps.gdpr.services.subjects import ErasureSubject
+from apps.notifications.models import EmailLog
+
+free_text_migration = importlib.import_module(
+    "apps.gdpr.migrations.0006_clear_free_text_of_erased_members"
+)
 
 
 @pytest.mark.django_db
@@ -340,6 +356,96 @@ class TestMemberAnonymization:
                 "_scrub_auditlog_entries coverage drifted from "
                 "auditlog.register(...) in commissioning/apps.py"
             )
+
+
+def _with_rejection_reasons(member: Member) -> list:
+    """The member and one row of each related model, all with free text."""
+    start = datetime.date(2020, 1, 6)  # Monday
+    subscription = SubscriptionFactory(
+        member=member,
+        share_type_variation=ShareTypeVariationFactory(
+            share_type=ShareTypeFactory(share_option="BREAD_SHARE", valid_from=start),
+            valid_from=start,
+        ),
+        valid_from=start,
+        valid_until=datetime.date(2020, 12, 27),  # Sunday
+        default_delivery_station_day=None,
+        cancelled_at=datetime.datetime(2020, 6, 1, tzinfo=datetime.UTC),
+        cancelled_effective_at=datetime.date(2020, 6, 7),
+    )
+    loan = MemberLoan.objects.create(
+        member=member, amount=100, interest_rate=0, start_date=start
+    )
+    share = CoopShareFactory(member=member, note="paid by their sister")
+    rows = [member, subscription, loan, share]
+    for row in rows:
+        type(row).objects.filter(pk=row.pk).update(
+            admin_rejection_reason="owes the neighbour money"
+        )
+    return rows
+
+
+@pytest.mark.django_db
+class TestRejectionReasonsAndShareNotes:
+    def test_an_erasure_clears_them(self, tenant):
+        user = JasminUserFactory(email="declined@example.com")
+        member = MemberFactory(user=user)
+        rows = _with_rejection_reasons(member)
+        cancel_member_with_coop_shares(member)
+        CoopShare.objects.filter(member=member).update(
+            paid_back_date=F("payback_due_date")
+        )
+
+        GDPRService.anonymize_user(user)
+
+        for row in rows:
+            row.refresh_from_db()
+            assert row.admin_rejection_reason is None
+        assert rows[-1].note is None
+
+    @pytest.mark.parametrize("found_by", ["deletion_log", "placeholder_name"])
+    def test_the_migration_clears_members_already_erased(self, tenant, found_by):
+        erased, other = MemberFactory(), MemberFactory()
+        if found_by == "deletion_log":
+            DeletionLog.objects.create(member_pk=erased.pk)
+        else:
+            Member.objects.filter(pk=erased.pk).update(
+                first_name="Gelöscht", last_name="Gelöscht"
+            )
+        erased_rows = _with_rejection_reasons(erased)
+        CoopShareFactory(member=other, note="paid in cash")
+        Member.objects.filter(pk=other.pk).update(admin_rejection_reason="no space")
+
+        free_text_migration.clear_free_text(django_apps, None)
+
+        for row in erased_rows:
+            row.refresh_from_db()
+            assert row.admin_rejection_reason is None
+        assert erased_rows[-1].note is None
+        other.refresh_from_db()
+        assert other.admin_rejection_reason == "no space"
+        assert CoopShare.objects.get(member=other).note == "paid in cash"
+
+    def test_the_migration_empties_the_address_beside_a_registration_mail(self, tenant):
+        code, invoice = (
+            EmailLog.objects.create(
+                recipient="someone@example.com",
+                subject="Mail",
+                related_object_type=object_type,
+                related_object_id=object_id,
+            )
+            for object_type, object_id in (
+                ("registration", "someone@example.com"),
+                ("invoice", "abc123"),
+            )
+        )
+
+        free_text_migration.clear_free_text(django_apps, None)
+
+        code.refresh_from_db()
+        invoice.refresh_from_db()
+        assert code.related_object_id == ""
+        assert invoice.related_object_id == "abc123"
 
 
 @pytest.mark.django_db

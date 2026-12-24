@@ -93,7 +93,7 @@ shares. Most PII concentrates here.
 | `sepa_consent`, `privacy_consent`, `withdrawal_consent` | Consent record | Denormalised "latest consent" cache | Contract + Consent | Forever | Canonical record lives in `ConsentRecord`; these are the hot-path cache |
 | `note` | Operational | Office-side free-text notes about the member | Legitimate interest | Membership + 10y | Could contain incidental PII — *do not* paste verbatim case notes here for special-category data |
 | `cancellation_reason` (also on `Subscription` and `CoopShare`; `MemberLoan.cancelled_reason`) | Communication | Why a membership, subscription, cooperative share or loan ended | Legitimate interest | Membership + 10y | Free text; cleared on erasure |
-| `admin_rejection_reason` (also on `Subscription`, `CoopShare` and `MemberLoan`) | Communication | Why the office declined an application | Legitimate interest | As long as the record | Free text; an erasure leaves it in place |
+| `admin_rejection_reason` (also on `Subscription`, `CoopShare` and `MemberLoan`) | Communication | Why the office declined an application | Legitimate interest | As long as the record | Free text; cleared on erasure |
 
 ### `commissioning.UserInvitation`
 
@@ -219,10 +219,10 @@ Questions a farm's staff send to the platform's operators. Lives in the
 
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|
-| `creator_id`, `creator_name`, `creator_email`, `creator_roles` | Identification / contact | Who asked | Legitimate interest | Until the tenant is removed (`prune_orphan_support_tickets`) | A copy taken when the ticket is created; an erasure of the login doesn't reach it |
-| `SupportTicketMessage.author_id`, `author_name` | Identification | Who wrote the message | Legitimate interest | Same | Same |
-| `subject`, `SupportTicketMessage.body` | Communication | The question and its answers | Legitimate interest | Same | Free text; can name members |
-| `context` (JSON) | Technical | Page, browser, app version, window size, language | Legitimate interest | Same | Query strings are removed |
+| `creator_id`, `creator_name`, `creator_email`, `creator_roles` | Identification / contact | Who asked | Legitimate interest | 180 days after the last activity in a resolved or closed ticket (`prune_old_support_tickets`, daily 04:50); at the latest until the tenant is removed (`prune_orphan_support_tickets`) | A copy taken when the ticket is created; an erasure of the login clears the name and address |
+| `SupportTicketMessage.author_id`, `author_name` | Identification | Who wrote the message | Legitimate interest | Same | An erasure of the login clears the name |
+| `subject`, `SupportTicketMessage.body` | Communication | The question and its answers | Legitimate interest | Same | Free text; can name members, and an erasure doesn't reach it |
+| `context` (JSON) | Technical | Page, browser, app version, window size, language | Legitimate interest | Same | Query strings are removed; cleared when the login is erased |
 
 ---
 

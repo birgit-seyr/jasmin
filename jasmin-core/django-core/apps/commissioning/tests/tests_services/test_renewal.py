@@ -473,6 +473,7 @@ class TestBulkRenew:
         assert result["skipped"] == []
         assert len(result["failed"]) == 1
         assert result["failed"][0]["reason"] == "no_variation"
+        assert result["failed"][0]["member_name"] == sub.member.display_name
         assert not Subscription.objects.filter(previous_subscription=sub).exists()
 
     def test_endpoint_renews_selected(self, api_client, tenant):
@@ -641,6 +642,26 @@ class TestRenewalEligibilityGuards:
         result = run_renewals(datetime.date(2026, 12, 7), _MIN_WEEKS)
         assert result["created"] == 1
         assert Subscription.objects.filter(previous_subscription=sub).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("names", "shown"),
+    [
+        ({"first_name": None, "last_name": "Müller"}, "Müller"),
+        (
+            {"first_name": None, "last_name": None, "company_name": "Hofladen"},
+            "Hofladen",
+        ),
+    ],
+)
+def test_a_failed_renewal_names_the_member_without_blanks(tenant, names, shown):
+    from apps.commissioning.services.renewal import bulk_renew
+
+    sub = _renewable_sub(is_trial=True)
+    Member.objects.filter(pk=sub.member_id).update(**names)
+
+    assert bulk_renew([sub.pk])["skipped"][0]["member_name"] == shown
 
 
 @pytest.mark.django_db

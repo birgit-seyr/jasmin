@@ -10,7 +10,6 @@ path (list / retrieve / reply) must route through it.
 from __future__ import annotations
 
 from django.conf import settings
-from django.core.mail import mail_admins
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
@@ -19,6 +18,7 @@ from rest_framework.response import Response
 
 from apps.authz.permissions import IsStaff, RolePermissionsMixin, has_any_role
 from apps.authz.roles import Role
+from apps.shared.ops_alerts import alert_operator
 from apps.shared.request_utils import auth_user, request_tenant
 
 from .errors import TicketReplyEmpty
@@ -113,15 +113,15 @@ class SupportTicketViewSet(
     @staticmethod
     def _notify_admin(ticket: SupportTicket, user, schema: str) -> None:
         # Prod only. Under pytest DEBUG defaults True, so this no-ops in tests;
-        # the dedicated email test flips DEBUG=False and mocks mail_admins.
+        # the dedicated email test flips DEBUG=False.
         # Minimal body — NEVER the free-text description (could quote member PII).
         if settings.DEBUG:
             return
         # Collapse internal whitespace/newlines: a subject with a "\n" would make
-        # Django build a multi-line Subject header → BadHeaderError (a ValueError,
-        # NOT swallowed by fail_silently) → 500 after the ticket already committed.
+        # Django build a multi-line Subject header → BadHeaderError, and the alert
+        # would only be logged as failed.
         safe_subject = " ".join(ticket.subject.split())
-        subject = f"[jasmin support] {schema}: {safe_subject}"[:200]
+        subject = f"support {schema}: {safe_subject}"[:200]
         body = (
             f"New support ticket on tenant '{schema}'.\n"
             f"From: {user.name} <{user.email}> "
@@ -129,7 +129,7 @@ class SupportTicketViewSet(
             f"Priority: {ticket.priority}\n"
             f"Open the super-admin support page to read the details."
         )
-        transaction.on_commit(lambda: mail_admins(subject, body, fail_silently=True))
+        alert_operator(subject, body)
 
     @extend_schema(
         request=SupportTicketReplyRequestSerializer,

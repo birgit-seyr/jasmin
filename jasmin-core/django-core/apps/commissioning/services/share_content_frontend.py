@@ -527,7 +527,7 @@ class ShareContentFrontendData(ShareContentStock):
                 )
             )
 
-        add_available_stock(rows)
+        add_available_stock(rows, share_option)
         add_other_demand(rows, share_option)
         leave_the_weeks_earlier_harvest_to_the_forecast(rows)
         return rows
@@ -738,10 +738,10 @@ class ShareContentFrontendData(ShareContentStock):
         frontend_data = self.get_share_content_as_frontend_data(contents)
         if not frontend_data:
             return None
-        add_available_stock(frontend_data)
         share_option = self._prefetch_share_options(contents[:1]).get(
             contents[0].share.share_type_variation_id
         )
+        add_available_stock(frontend_data, share_option)
         add_other_demand(frontend_data, share_option)
         leave_the_weeks_earlier_harvest_to_the_forecast(frontend_data)
         return frontend_data[0]

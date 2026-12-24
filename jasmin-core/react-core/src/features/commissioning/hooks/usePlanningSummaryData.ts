@@ -44,8 +44,9 @@ interface UsePlanningSummaryDataParams {
  * in-edit values from `Form.useWatch` (passed in as `record`), so the
  * display updates as the user types without waiting for save.
  *
- * Handles all three planning modes — basic / tours / stations — by
- * iterating the right subkey shape for each.
+ * Handles basic / tours / stations by iterating the right subkey shape for
+ * each. Per week, every day of `shareDeliveryDays` takes the size's one week
+ * amount (`weekCellKey`), which the other days' cells get only on save.
  */
 export function computePlannedAmountForDay(
   record: Record<string, unknown>,
@@ -53,12 +54,17 @@ export function computePlannedAmountForDay(
   shareTypeVariations: ShareTypeVariationOption[],
   shareTypeVariationAmountsSummary: Record<string, string>,
   planningMode: string,
+  shareDeliveryDays: DeliveryDay[],
 ): number {
   let total = 0;
   for (const variation of shareTypeVariations) {
+    const weekKey =
+      planningMode === WEEK_PLANNING_MODE
+        ? weekCellKey(shareDeliveryDays, variation.id!)
+        : null;
     for (const key of dayCellKeys(deliveryDay, variation.id!, planningMode)) {
       const count = Number(shareTypeVariationAmountsSummary[key]) || 0;
-      const perShare = Number(record[key]) || 0;
+      const perShare = Number(record[weekKey ?? key]) || 0;
       total += count * perShare;
     }
   }

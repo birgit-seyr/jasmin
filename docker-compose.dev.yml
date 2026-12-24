@@ -212,7 +212,9 @@ services:
     #     for the host machine. The ``extra_hosts`` line below adds the
     #     same mapping for native Linux (Docker Desktop already
     #     provides it on macOS / Windows). Safe to keep cross-platform.
-    image: louislam/uptime-kuma:1
+    image: louislam/uptime-kuma:2
+    environment:
+      UPTIME_KUMA_DB_TYPE: sqlite
     # Opt-in: not started by ``make dev-up`` / a bare ``up``. Run the
     # observability extras with ``docker compose --profile observability up``.
     profiles: ["observability"]

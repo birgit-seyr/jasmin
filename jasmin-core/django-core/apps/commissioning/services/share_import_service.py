@@ -62,6 +62,7 @@ from django.utils import timezone
 from isoweek import Week
 
 from apps.shared.iso_week_filters import iso_week_bound
+from core.db_locks import acquire_advisory_xact_lock
 
 from ..errors import (
     CommissioningError,
@@ -222,6 +223,19 @@ class ShareImportService:
         {ShareImportBatch.STATUS_APPLIED, ShareImportBatch.STATUS_SUPERSEDED}
     )
 
+    @staticmethod
+    def _lock_week_and_reread_status(batch: ShareImportBatch) -> None:
+        """Let one stage at a time work on the batch's week, and see the status
+        the stage before it stored: a preview that started before an apply
+        committed would otherwise write its own status over ``applied``."""
+        acquire_advisory_xact_lock(f"share_import:{batch.year}:{batch.delivery_week}")
+        batch.refresh_from_db(fields=["status"])
+
+    @classmethod
+    def _lock_undecided_batch(cls, batch: ShareImportBatch) -> None:
+        cls._lock_week_and_reread_status(batch)
+        cls.assert_batch_not_terminal(batch)
+
     @classmethod
     def assert_batch_not_terminal(cls, batch: ShareImportBatch) -> None:
         """Refuse a stage that would re-decide an already-decided batch."""
@@ -295,12 +309,13 @@ class ShareImportService:
     # ---- 2. parse + validate ---------------------------------------------
 
     @classmethod
+    @transaction.atomic
     def parse_and_validate(cls, batch: ShareImportBatch) -> ValidationOutcome:
         # The stored status decides, before anything re-reads the file: this
         # method overwrites ``status`` with validated/failed, so a terminal batch
         # allowed through here would come out re-appliable and the later
         # ``apply`` guard would see the fresh status instead of the stored one.
-        cls.assert_batch_not_terminal(batch)
+        cls._lock_undecided_batch(batch)
 
         outcome = ValidationOutcome()
 
@@ -470,9 +485,11 @@ class ShareImportService:
     # ---- 3. preview / diff ----------------------------------------------
 
     @classmethod
+    @transaction.atomic
     def build_preview(
         cls, batch: ShareImportBatch, parsed_rows: Iterable[ParsedRow]
     ) -> DiffReport:
+        cls._lock_undecided_batch(batch)
         incoming = {(r.variation_id, r.delivery_station_day_id): r for r in parsed_rows}
 
         existing = {
@@ -561,6 +578,7 @@ class ShareImportService:
         *,
         applied_by,
     ) -> ShareImportBatch:
+        cls._lock_week_and_reread_status(batch)
         if batch.status not in {
             ShareImportBatch.STATUS_PREVIEW_READY,
             ShareImportBatch.STATUS_VALIDATED,

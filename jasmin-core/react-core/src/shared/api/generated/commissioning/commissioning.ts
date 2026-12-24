@@ -138,7 +138,6 @@ import type {
   CommissioningShareArticlesListParams,
   CommissioningShareContentsListParams,
   CommissioningShareDeliveryBoxCombinationMatrixRetrieveParams,
-  CommissioningShareDeliveryDetailsListParams,
   CommissioningShareDeliveryDetailsMatrixRetrieveParams,
   CommissioningShareDeliveryExceptionGapsListParams,
   CommissioningShareDeliveryListParams,
@@ -295,7 +294,6 @@ import type {
   PaginatedResellerList,
   PaginatedShareArticleList,
   PaginatedShareContentList,
-  PaginatedShareDeliveryDetailsRowList,
   PaginatedShareDeliveryList,
   PaginatedSubscriptionList,
   PaginatedTheoreticalCleanAmountList,
@@ -28228,179 +28226,6 @@ export function useCommissioningShareDeliveryPendingOptinList<TData = Awaited<Re
   const queryOptions = getCommissioningShareDeliveryPendingOptinListQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryPendingOptinList>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export const commissioningShareDeliveryDetailsList = (
-    params: CommissioningShareDeliveryDetailsListParams,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<PaginatedShareDeliveryDetailsRowList>(
-      {url: `/api/commissioning/share_delivery_details/`, method: 'GET',
-        params, signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningShareDeliveryDetailsListQueryKey = (params?: CommissioningShareDeliveryDetailsListParams,) => {
-    const queryKey = [
-    `/api/commissioning/share_delivery_details/`, ...(params ? [params] : [])
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, ErrorResponse>;
-    }
-
-
-export const getCommissioningShareDeliveryDetailsListQueryOptions = <TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError = ErrorResponse>(params: CommissioningShareDeliveryDetailsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError, TData>>, }
-) => {
-
-const {query: queryOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getCommissioningShareDeliveryDetailsListQueryKey(params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>> = ({ signal }) => commissioningShareDeliveryDetailsList(params, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError> }
-}
-
-export type CommissioningShareDeliveryDetailsListQueryResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>>
-export type CommissioningShareDeliveryDetailsListQueryError = ErrorResponse
-
-
-export function useCommissioningShareDeliveryDetailsList<TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError = ErrorResponse>(
- params: CommissioningShareDeliveryDetailsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>,
-          TError,
-          Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>
-        > , 'initialData'
-      >, }
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError> }
-export function useCommissioningShareDeliveryDetailsList<TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError = ErrorResponse>(
- params: CommissioningShareDeliveryDetailsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>,
-          TError,
-          Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>
-        > , 'initialData'
-      >, }
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError> }
-export function useCommissioningShareDeliveryDetailsList<TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError = ErrorResponse>(
- params: CommissioningShareDeliveryDetailsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError, TData>>, }
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError> }
-export function useCommissioningShareDeliveryDetailsList<TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError = ErrorResponse>(
- params: CommissioningShareDeliveryDetailsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError, TData>>, }
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError> } {
-
-  const queryOptions = getCommissioningShareDeliveryDetailsListQueryOptions(params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsList>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export const commissioningShareDeliveryDetailsRetrieve = (
-    id: string,
- signal?: AbortSignal
-) => {
-
-
-      return axiosService<ShareDeliveryOverview>(
-      {url: `/api/commissioning/share_delivery_details/${id}/`, method: 'GET', signal
-    },
-      );
-    }
-
-
-
-
-export const getCommissioningShareDeliveryDetailsRetrieveQueryKey = (id: string,) => {
-    const queryKey = [
-    `/api/commissioning/share_delivery_details/${id}/`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, ErrorResponse>;
-    }
-
-
-export const getCommissioningShareDeliveryDetailsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError = ErrorResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError, TData>>, }
-) => {
-
-const {query: queryOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getCommissioningShareDeliveryDetailsRetrieveQueryKey(id);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>> = ({ signal }) => commissioningShareDeliveryDetailsRetrieve(id, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError> }
-}
-
-export type CommissioningShareDeliveryDetailsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>>
-export type CommissioningShareDeliveryDetailsRetrieveQueryError = ErrorResponse
-
-
-export function useCommissioningShareDeliveryDetailsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError = ErrorResponse>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>,
-          TError,
-          Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>
-        > , 'initialData'
-      >, }
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError> }
-export function useCommissioningShareDeliveryDetailsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError = ErrorResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>,
-          TError,
-          Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>
-        > , 'initialData'
-      >, }
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError> }
-export function useCommissioningShareDeliveryDetailsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError = ErrorResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError, TData>>, }
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError> }
-export function useCommissioningShareDeliveryDetailsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError = ErrorResponse>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError, TData>>, }
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError> } {
-
-  const queryOptions = getCommissioningShareDeliveryDetailsRetrieveQueryOptions(id,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryDetailsRetrieve>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

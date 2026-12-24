@@ -231,7 +231,7 @@ def test_ops_alert_fires_once_as_weekly_volume_crosses_80_percent(
     tenant, django_capture_on_commit_callbacks
 ):
     _set_override(tenant, weekly=5, per_minute=100)  # 80% of 5 == 4
-    with patch("apps.shared.tenants.rate_limits.mail_admins") as mailer:
+    with patch("apps.shared.ops_alerts.mail_admins") as mailer:
         for _ in range(3):  # totals 1,2,3 — below the threshold
             with django_capture_on_commit_callbacks(execute=True):
                 enforce_action_quota(INV, tenant=tenant)
@@ -251,7 +251,7 @@ def test_ops_alert_fires_even_for_a_cap_of_one(
 ):
     # int(1 * 0.8) == 0 would floor the threshold to 0 and never alert.
     _set_override(tenant, weekly=1, per_minute=100)
-    with patch("apps.shared.tenants.rate_limits.mail_admins") as mailer:
+    with patch("apps.shared.ops_alerts.mail_admins") as mailer:
         with django_capture_on_commit_callbacks(execute=True):
             enforce_action_quota(INV, tenant=tenant)  # the single allowed action
         assert mailer.call_count == 1
@@ -261,7 +261,7 @@ def test_ops_alert_fires_once_as_a_batch_crosses_80_percent(
     tenant, django_capture_on_commit_callbacks
 ):
     _set_override(tenant, weekly=10, per_minute=1)  # 80% of 10 == 8
-    with patch("apps.shared.tenants.rate_limits.mail_admins") as mailer:
+    with patch("apps.shared.ops_alerts.mail_admins") as mailer:
         with django_capture_on_commit_callbacks(execute=True):
             enforce_action_quota_batch(INV, count=5, tenant=tenant)  # 0 -> 5
         assert mailer.call_count == 0
@@ -269,7 +269,7 @@ def test_ops_alert_fires_once_as_a_batch_crosses_80_percent(
         with django_capture_on_commit_callbacks(execute=True):
             enforce_action_quota_batch(INV, count=4, tenant=tenant)  # 5 -> 9
         assert mailer.call_count == 1
-        assert "9/10" in mailer.call_args.args[0]
+        assert "9/10" in mailer.call_args.kwargs["subject"]
 
         with django_capture_on_commit_callbacks(execute=True):
             enforce_action_quota_batch(INV, count=1, tenant=tenant)  # 9 -> 10

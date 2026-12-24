@@ -8,8 +8,10 @@ membership changes actually happened, so they are the audit trail.
 from __future__ import annotations
 
 import datetime
+from unittest import mock
 
 import pytest
+from django.core.files.base import ContentFile
 from django.utils import timezone
 
 from apps.commissioning.models import ShareImportBatch
@@ -47,6 +49,49 @@ class TestCleanupStaleImportBatches:
             ShareImportBatch.objects.values_list("file_checksum", flat=True)
         )
         assert survivors == {"c" * 64, "d" * 64}
+
+    def test_the_uploaded_file_goes_with_its_row(self, tenant, settings, tmp_path):
+        settings.MEDIA_ROOT = str(tmp_path)
+        pruned = _batch(ShareImportBatch.STATUS_FAILED, checksum="a", age_days=_STALE)
+        kept = _batch(ShareImportBatch.STATUS_APPLIED, checksum="b", age_days=_STALE)
+        for batch in (pruned, kept):
+            batch.file.save("shares.csv", ContentFile(b"year"))
+        storage = pruned.file.storage
+
+        prune_stale_import_batches()
+
+        assert not storage.exists(pruned.file.name)
+        assert storage.exists(kept.file.name)
+
+    def test_a_batch_applied_during_the_sweep_survives(
+        self, tenant, settings, tmp_path
+    ):
+        settings.MEDIA_ROOT = str(tmp_path)
+        for checksum in "ab":
+            _batch(
+                ShareImportBatch.STATUS_PREVIEW_READY,
+                checksum=checksum,
+                age_days=_STALE,
+            ).file.save("shares.csv", ContentFile(b"year"))
+        delete = ShareImportBatch.delete
+
+        def delete_while_the_office_applies_the_other(batch, *args, **kwargs):
+            ShareImportBatch.objects.exclude(pk=batch.pk).update(
+                status=ShareImportBatch.STATUS_APPLIED
+            )
+            return delete(batch, *args, **kwargs)
+
+        with mock.patch.object(
+            ShareImportBatch,
+            "delete",
+            autospec=True,
+            side_effect=delete_while_the_office_applies_the_other,
+        ):
+            prune_stale_import_batches()
+
+        survivor = ShareImportBatch.objects.get()
+        assert survivor.status == ShareImportBatch.STATUS_APPLIED
+        assert survivor.file.storage.exists(survivor.file.name)
 
     def test_an_applied_batch_survives_however_old(self, tenant):
         _batch(

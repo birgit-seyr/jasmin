@@ -20,13 +20,12 @@ from collections import Counter
 from typing import Any
 
 from django.conf import settings
-from django.core.mail import mail_admins
 from django.core.management import call_command
 from django.utils import timezone
 from huey import crontab
 from huey.contrib.djhuey import db_periodic_task, db_task
 
-from apps.shared.ops_alerts import first_alert_in_window
+from apps.shared.ops_alerts import alert_operator, first_alert_in_window
 from apps.shared.tenants.sweep import for_each_tenant
 
 log = logging.getLogger("django.security")
@@ -114,12 +113,11 @@ def alert_on_axes_bursts() -> None:
 def _send_ops_alert(bursts: list[tuple[str, int]], threshold: int) -> None:
     """Email ``settings.ADMINS`` about the bursts.
 
-    Uses ``mail_admins`` (Django built-in) rather than the per-tenant
-    ``EmailService`` because this is platform-ops mail, not customer
-    correspondence, and ``ADMINS`` is already configured for exactly
-    this use case.
+    Uses ``alert_operator`` rather than the per-tenant ``EmailService``
+    because this is platform-ops mail, not customer correspondence, and
+    ``ADMINS`` is already configured for exactly this use case.
     """
-    subject = f"[Jasmin] {len(bursts)} brute-force burst(s) detected"
+    subject = f"{len(bursts)} brute-force burst(s) detected"
     body_lines = [
         f"Window: last {int(BURST_WINDOW.total_seconds() // 3600)}h, "
         f"threshold >={threshold} failed-login attempts per IP "
@@ -137,10 +135,7 @@ def _send_ops_alert(bursts: list[tuple[str, int]], threshold: int) -> None:
             "log lines (one per IP).",
         ]
     )
-    # fail_silently=True so a broken email backend doesn't crash the
-    # scheduled task; the structured log line already captured the
-    # signal regardless.
-    mail_admins(subject, "\n".join(body_lines), fail_silently=True)
+    alert_operator(subject, "\n".join(body_lines))
 
 
 @db_periodic_task(crontab(hour="2", minute="30"), retries=2, retry_delay=300)

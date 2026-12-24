@@ -117,24 +117,24 @@ class TestReconcileAlertsAdmins:
 
         _job(status=BackgroundJob.STATUS_RUNNING, heartbeat_age=STALE)
 
-        with patch.object(notification_tasks, "mail_admins") as mock_mail:
+        with patch.object(notification_tasks, "alert_operator") as mock_alert:
             notification_tasks.reconcile_stale_background_jobs.call_local()
 
-        mock_mail.assert_called_once()
+        mock_alert.assert_called_once()
         # Subject names the count; body carries the per-tenant breakdown.
-        kwargs = mock_mail.call_args.kwargs
-        assert "background job" in kwargs["subject"].lower()
-        assert "test_pytest" in kwargs["message"]
+        subject, message = mock_alert.call_args.args
+        assert "background job" in subject
+        assert "test_pytest" in message
 
     def test_no_alert_when_nothing_reconciled(self, tenant):
         from unittest.mock import patch
 
         _job(status=BackgroundJob.STATUS_RUNNING, heartbeat_age=FRESH)
 
-        with patch.object(notification_tasks, "mail_admins") as mock_mail:
+        with patch.object(notification_tasks, "alert_operator") as mock_alert:
             notification_tasks.reconcile_stale_background_jobs.call_local()
 
-        mock_mail.assert_not_called()
+        mock_alert.assert_not_called()
 
 
 @pytest.mark.django_db

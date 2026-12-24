@@ -13,11 +13,12 @@ on:
     - cron: "30 2 * * *"
   workflow_dispatch:
 
-# A newer run on main cancels the one still running: pushes in quick
-# succession leave only the newest commit's run, which release.sh then waits
-# for.
+# A newer push to main cancels the run of the one before, so pushes in quick
+# succession leave only the newest commit's. The nightly and manual runs have
+# groups of their own: scripts/update.sh deploys a commit only once its push
+# run is green, so they must not cancel that one.
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

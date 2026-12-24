@@ -597,10 +597,9 @@ class SubscriptionSerializer(
     # column doesn't redo dayjs parse + subtract per row per render.
     # Returns ISO ``YYYY-MM-DD`` for the frontend's ``formatDate`` to
     # consume; ``None`` when the column should render blank (trial
-    # subscription, missing ``valid_until``, deadline before
-    # ``valid_from``, or the tenant has ``subscriptions_are_auto_renewed``
-    # off — though in the off case the column itself is hidden, so the
-    # field is a no-op).
+    # subscription, missing ``valid_until``, or the tenant has
+    # ``subscriptions_are_auto_renewed`` off — though in the off case the
+    # column itself is hidden, so the field is a no-op).
     #
     # ``min_weeks_to_cancel_before_ending`` is fetched once per response
     # via the serializer context (see
@@ -856,7 +855,9 @@ class SubscriptionSerializer(
         return data
 
     def get_automatically_renewed_at(self, obj) -> str | None:
-        """Cancellation deadline = valid_until - N weeks. None when blank.
+        """Cancellation deadline = valid_until - N weeks, but never before
+        valid_from: a term shorter than the notice period renews on its first
+        day (see ``find_renewable_subscriptions``). None when blank.
 
         Computed server-side so Subscriptions.tsx doesn't compute it per row per render
         and the "when does this column light up" rule lives in one place.
@@ -864,9 +865,6 @@ class SubscriptionSerializer(
         Skip cases (return None):
           * ``is_trial`` — trial subs don't auto-renew (see TrialPolicy).
           * No ``valid_until`` — open-ended subs have no deadline.
-          * The deadline would fall before ``valid_from`` — short terms
-            (4-week trials, half-season subs) shouldn't surface a
-            deadline that pre-dates the subscription itself.
         Pass-through cases:
           * ``min_weeks_to_cancel_before_ending`` unset / 0 → return
             ``valid_until`` itself; the column means "you must cancel
@@ -889,9 +887,7 @@ class SubscriptionSerializer(
             return obj.valid_until.isoformat()
 
         deadline = obj.valid_until - timedelta(weeks=weeks)
-        if deadline < obj.valid_from:
-            return None
-        return deadline.isoformat()
+        return max(deadline, obj.valid_from).isoformat()
 
     def get_can_be_deleted(self, obj) -> bool:
         # Any admin-confirmed subscription is immutable on the delete

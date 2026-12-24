@@ -32,9 +32,12 @@ def overdue_item(_tenant_schema):
 @pytest.mark.django_db
 class TestOverdueDigest:
     def test_carries_the_whole_runbook_of_an_overdue_item(
-        self, overdue_item, mailoutbox
+        self, overdue_item, mailoutbox, django_capture_on_commit_callbacks
     ):
-        with schema_context("public"):
+        with (
+            schema_context("public"),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
             email_overdue_ops_items.call_local()
 
         assert len(mailoutbox) == 1

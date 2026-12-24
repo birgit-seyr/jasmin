@@ -130,10 +130,10 @@ def _failures(email: str = EMAIL, ip: str | None = None) -> int:
 
 
 def _run_burst_alert() -> MagicMock:
-    """Run the burst alert once; return the ``mail_admins`` it would call."""
-    with patch.object(axes_tasks, "mail_admins") as mail_admins:
+    """Run the burst alert once; return the ``alert_operator`` it would call."""
+    with patch.object(axes_tasks, "alert_operator") as alert_operator:
         axes_tasks.alert_on_axes_bursts.call_local()
-    return mail_admins
+    return alert_operator
 
 
 def _current_code(device: TwoFactorDevice) -> str:
@@ -495,9 +495,9 @@ class TestSwitchedOff:
         assert _reset_password(client, user).status_code == 200
 
         assert _failures(ip=OWN_IP) == 6
-        mail_admins = _run_burst_alert()
-        mail_admins.assert_called_once()
-        assert OWN_IP in mail_admins.call_args.args[1]
+        alert_operator = _run_burst_alert()
+        alert_operator.assert_called_once()
+        assert OWN_IP in alert_operator.call_args.args[1]
 
     @override_settings(AXES_ENABLED=False, AXES_LOCK_OUT_AT_FAILURE=True)
     def test_with_axes_off_nothing_is_recorded_or_locked(self, tenant):

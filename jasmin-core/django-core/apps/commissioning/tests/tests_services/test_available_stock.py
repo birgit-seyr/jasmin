@@ -9,7 +9,8 @@ storage's count, else its calculated stock, nothing below 0. Every row gets it f
 every delivery day running in its week whose day before packing is today or
 past, from the planning list and from a saved row alike; before that day it
 would rest on plans alone. Once an article's harvest of the packing day itself
-is entered, that day's harvest movements are added to its storages.
+is entered, that day's harvest movements are added to its storages. What else
+is packed on the packing day comes off.
 
 The planning's stock at the start of a week that isn't past takes in the
 harvests, purchases and waste entered for the week, and an article harvested
@@ -117,7 +118,7 @@ def _row(article, unit="KG", size="M"):
 def _available(day, article, stock_by_day):
     row = _row(article)
     with _stock_on(stock_by_day):
-        add_available_stock([row])
+        add_available_stock([row], "HARVEST_SHARE")
     return row[available_stock_key(day.id)]
 
 
@@ -261,7 +262,7 @@ class TestWhenTheStockIsShown:
 
         # Wednesday: Friday's shares are read on Thursday, still to come.
         with _on(11), _stock_on({}) as stock_service:
-            add_available_stock([row])
+            add_available_stock([row], "HARVEST_SHARE")
 
         assert available_stock_key(friday.id) not in row
         stock_service.assert_not_called()
@@ -286,7 +287,7 @@ class TestWhenTheStockIsShown:
         row = _row(article)
 
         with _on(11), _stock_on({(2026, WEEK, TUESDAY): _in_stock(article, "20")}):
-            add_available_stock([row])
+            add_available_stock([row], "HARVEST_SHARE")
 
         assert row[available_stock_key(wednesday.id)] == 20.0
         assert available_stock_key(friday.id) not in row
@@ -351,7 +352,7 @@ class TestTheStockOfARow:
                 (2026, WEEK, THURSDAY): _in_stock(article, "6"),
             }
         ):
-            add_available_stock([row])
+            add_available_stock([row], "HARVEST_SHARE")
 
         available = {key: value for key, value in row.items() if "available" in key}
         assert available == {
@@ -365,7 +366,7 @@ class TestTheStockOfARow:
         SharesDeliveryDayFactory(day_number=FRIDAY, default_packing_day=WEDNESDAY)
 
         with _stock_on({}) as stock_service:
-            add_available_stock([_row(article)])
+            add_available_stock([_row(article)], "HARVEST_SHARE")
 
         stock_service.assert_called_once_with(
             year=2026,
@@ -379,7 +380,9 @@ class TestTheStockOfARow:
         SharesDeliveryDayFactory(day_number=FRIDAY, default_packing_day=FRIDAY)
 
         with _stock_on({}) as stock_service:
-            add_available_stock([_row(carrots), _row(beets), _row(carrots)])
+            add_available_stock(
+                [_row(carrots), _row(beets), _row(carrots)], "HARVEST_SHARE"
+            )
 
         assert stock_service.call_args.kwargs["entity_filter"] == {
             "share_article_id": sorted([carrots.id, beets.id])
@@ -452,7 +455,7 @@ class TestTheHarvestOfThePackingDay:
         row = _row(beets)
 
         with _stock_on({(2026, WEEK, THURSDAY): _in_stock(beets, "2")}):
-            add_available_stock([_row(carrots), row])
+            add_available_stock([_row(carrots), row], "HARVEST_SHARE")
 
         assert row[available_stock_key(friday.id)] == 2.0
 
@@ -836,6 +839,66 @@ def _friday_line(article, share_option="HARVEST_SHARE"):
         unit="KG",
         size="M",
     )
+
+
+@pytest.mark.django_db
+class TestWhatElseIsPackedOnThePackingDay:
+    """Orders, the other delivery days and the other share options packed on the
+    same date leave less for the day's own shares, which stay out of the
+    figure."""
+
+    def _available(self, article, day):
+        row = _row(article)
+        with _stock_on({(2026, WEEK, THURSDAY): _in_stock(article, "30")}):
+            add_available_stock([row], "HARVEST_SHARE")
+        return row[available_stock_key(day.id)]
+
+    def test_orders_and_other_share_options_come_off(self, tenant):
+        carrots = ShareArticleFactory()
+        own = _friday_line(carrots)
+        fruit = _friday_line(carrots, share_option="HARVEST_SHARE_FRUIT")
+        _packing(carrots, 13, "20", share_content=own)
+        _packing(carrots, 13, "4", share_content=fruit)
+        _packing(carrots, 13, "7.5")
+
+        assert self._available(carrots, own.share.delivery_day) == 18.5
+
+    def test_two_delivery_days_packed_together_leave_each_other_less(self, tenant):
+        carrots = ShareArticleFactory()
+        friday_line = _friday_line(carrots)
+        saturday = SharesDeliveryDayFactory(
+            day_number=SATURDAY, default_packing_day=FRIDAY
+        )
+        share = ShareFactory(
+            year=2026,
+            delivery_week=WEEK,
+            delivery_day=saturday,
+            share_type_variation=friday_line.share.share_type_variation,
+        )
+        Share.objects.filter(pk=share.pk).update(packing_day=FRIDAY)
+        saturday_line = ShareContentFactory(
+            share=share, share_article=carrots, unit="KG", size="M"
+        )
+        _packing(carrots, 13, "20", share_content=friday_line)
+        _packing(carrots, 13, "18", share_content=saturday_line)
+
+        assert self._available(carrots, friday_line.share.delivery_day) == 12.0
+        assert self._available(carrots, saturday) == 10.0
+
+    def test_packing_of_another_date_is_left_to_the_reading(self, tenant):
+        carrots = ShareArticleFactory()
+        own = _friday_line(carrots)
+        _packing(carrots, 12, "5")
+        _packing(carrots, 14, "6")
+
+        assert self._available(carrots, own.share.delivery_day) == 30.0
+
+    def test_it_never_goes_below_zero(self, tenant):
+        carrots = ShareArticleFactory()
+        own = _friday_line(carrots)
+        _packing(carrots, 13, "50")
+
+        assert self._available(carrots, own.share.delivery_day) == 0.0
 
 
 THE_SATURDAY_BEFORE = 7

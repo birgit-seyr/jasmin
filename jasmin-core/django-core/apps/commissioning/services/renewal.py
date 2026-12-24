@@ -406,7 +406,7 @@ def _outcome_item(subscription: Subscription, reason: str) -> dict:
         "label": subscription.renewal_display_id,
         "reason": reason,
         "member_id": str(member.id),
-        "member_name": f"{member.first_name} {member.last_name}".strip(),
+        "member_name": member.display_name,
         "member_number": member.member_number,
     }
 

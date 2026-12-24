@@ -9,6 +9,46 @@ refactors, tests and tooling stay in the commit log.
 
 ### Before or after deploying
 
+- Uptime Kuma moves to version 2; the deploy pulls it. An instance that already
+  watches something converts its data on the first start, which can take a
+  while: back up its volume first, as going back to version 1 needs it, and
+  don't restart it before its log says "Listening on" for the server.
+- A migration clears the rejection reasons and cooperative-share notes of
+  members already erased, and the second copy of the address in the email log
+  of registration codes. It can't be reversed.
+
+### Behaviour changes
+
+- Erasing a member also clears why an application of theirs was declined, and
+  the notes on their cooperative shares.
+- A member who accepts a waiting-list offer keeps their station place for the
+  full reservation time from that moment, so the office has time to confirm.
+  An open offer holds the place at least as long as it can be accepted.
+- The subscription list shows a cancellation deadline for a term shorter than
+  the notice period too: its first day, when it renews.
+- The renewal email shows a company's name, and no "None" for a missing first
+  name.
+- Opening the preview of a share import while it is being applied can no longer
+  mark it as not applied.
+- The weekly cleanup of abandoned share imports deletes their files too.
+- An operator email that can't be sent is logged as an error. The subjects of
+  all of them start with "[jasmin]"; adjust mail filters on "[Jasmin]",
+  "[Jasmin ops]" or "[jasmin support]".
+- The available amount on the planning page's packing days no longer includes
+  what else is packed that day: orders, other delivery days and share types.
+- When planning by week, "still free" and the purchase costs follow the amounts
+  while they are being typed.
+- Erasing a login clears its name and email address in the farm's support
+  tickets.
+- A resolved or closed support ticket is deleted 180 days after the last
+  activity in it, the first time in the night after the deploy.
+- `deploy.sh` stops when the database isn't running although its data exists,
+  instead of deploying without a backup.
+
+## v2026.12.23.2
+
+### Before or after deploying
+
 - The frontend runs on React 19. A fork with pages of its own imports from
   `react-router` instead of `react-router-dom`, which is no longer installed.
 

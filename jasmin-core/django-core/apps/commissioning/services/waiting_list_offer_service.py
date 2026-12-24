@@ -276,6 +276,10 @@ class WaitingListOfferService:
         # itself counts toward the variation cap (status-counted hold), so no
         # concurrent subscribe can take the slot during the window.
         subscription.notify_spot_available(expiry_days=expiry_days)
+        # A tenant's reservation TTL may be shorter than the response window.
+        CapacityReservationService.extend_for_subscription(
+            subscription, until=subscription.notification_expires_at
+        )
 
         cls._send_offer_email(subscription)
         logger.info(
@@ -313,8 +317,8 @@ class WaitingListOfferService:
     def accept_offer(cls, token) -> Subscription:
         """The member accepts: leave the waiting list as a normal,
         not-yet-admin-confirmed draft (``confirm_spot``). The variation hold
-        continues via the accepted-pending occupancy clause and the station-day
-        reservation persists until the office admin-confirms.
+        continues via the accepted-pending occupancy clause, and the station-day
+        reservation gets a fresh TTL for the office to admin-confirm in.
 
         Raises :class:`WaitingListOfferInvalid` for an unknown/consumed token and
         for a closed entry (see :func:`waiting_list_entry_closed`), whose offer
@@ -339,6 +343,7 @@ class WaitingListOfferService:
                 CapacityReservationService.release_for_subscription(subscription)
             else:
                 subscription.confirm_spot()
+                CapacityReservationService.extend_for_subscription(subscription)
         if closed:
             # The answer an unknown or used link gets, so the link tells its
             # holder nothing about why the entry closed.
