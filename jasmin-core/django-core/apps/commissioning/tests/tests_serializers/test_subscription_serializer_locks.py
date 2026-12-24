@@ -35,6 +35,42 @@ _LOCKED_FIELDS = ("cancelled_at", "cancelled_effective_at", "cancelled_by")
 
 
 @pytest.mark.django_db
+class TestCancellationDeadline:
+    @pytest.mark.parametrize(
+        ("valid_until", "weeks", "deadline"),
+        [
+            (datetime.date(2026, 12, 27), 6, "2026-11-15"),
+            # Shorter than the notice period: it renews on its first day.
+            (datetime.date(2026, 2, 1), 6, "2026-01-05"),
+            (datetime.date(2026, 2, 1), None, "2026-02-01"),
+        ],
+    )
+    def test_the_deadline_is_the_day_the_term_renews(
+        self, tenant, valid_until, weeks, deadline
+    ):
+        subscription = SubscriptionFactory(
+            valid_from=datetime.date(2026, 1, 5), valid_until=valid_until
+        )
+        serializer = SubscriptionSerializer(
+            context={"min_weeks_to_cancel_before_ending": weeks}
+        )
+
+        assert serializer.get_automatically_renewed_at(subscription) == deadline
+
+    def test_a_trial_has_none(self, tenant):
+        subscription = SubscriptionFactory(
+            valid_from=datetime.date(2026, 1, 5),
+            valid_until=datetime.date(2026, 2, 1),
+            is_trial=True,
+        )
+        serializer = SubscriptionSerializer(
+            context={"min_weeks_to_cancel_before_ending": 6}
+        )
+
+        assert serializer.get_automatically_renewed_at(subscription) is None
+
+
+@pytest.mark.django_db
 class TestCancellationFieldsAreReadOnly:
     """PATCH cannot mutate the cancellation triplet directly — the
     only legitimate writer is ``SubscriptionService.cancel_subscription``.

@@ -60,7 +60,7 @@ class TestAlertOnAxesBursts:
     def test_no_alert_below_threshold(self, tenant):
         _attempt("1.2.3.4", failures=axes_tasks.burst_threshold() - 1)
 
-        with patch.object(axes_tasks, "mail_admins") as mock_mail:
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
             axes_tasks.alert_on_axes_bursts.call_local()
 
         mock_mail.assert_not_called()
@@ -70,7 +70,7 @@ class TestAlertOnAxesBursts:
         settings.AXES_FAILURE_LIMIT = 2
         _attempt("1.2.3.4", failures=2)
 
-        with patch.object(axes_tasks, "mail_admins") as mock_mail:
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
             axes_tasks.alert_on_axes_bursts.call_local()
 
         mock_mail.assert_called_once()
@@ -78,7 +78,7 @@ class TestAlertOnAxesBursts:
     def test_alerts_at_threshold(self, tenant):
         _attempt("1.2.3.4", failures=axes_tasks.burst_threshold())
 
-        with patch.object(axes_tasks, "mail_admins") as mock_mail:
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
             axes_tasks.alert_on_axes_bursts.call_local()
 
         mock_mail.assert_called_once()
@@ -104,7 +104,7 @@ class TestAlertOnAxesBursts:
             age=axes_tasks.BURST_WINDOW + datetime.timedelta(minutes=5),
         )
 
-        with patch.object(axes_tasks, "mail_admins") as mock_mail:
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
             axes_tasks.alert_on_axes_bursts.call_local()
 
         mock_mail.assert_not_called()
@@ -112,7 +112,7 @@ class TestAlertOnAxesBursts:
     def test_cooldown_suppresses_second_alert(self, tenant):
         _attempt("1.2.3.4", failures=axes_tasks.burst_threshold())
 
-        with patch.object(axes_tasks, "mail_admins") as mock_mail:
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
             axes_tasks.alert_on_axes_bursts.call_local()
             axes_tasks.alert_on_axes_bursts.call_local()
 
@@ -124,7 +124,7 @@ class TestAlertOnAxesBursts:
         _attempt("1.2.3.4", failures=axes_tasks.burst_threshold())
         _attempt("5.6.7.8", failures=axes_tasks.burst_threshold())
 
-        with patch.object(axes_tasks, "mail_admins") as mock_mail:
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
             axes_tasks.alert_on_axes_bursts.call_local()
 
         # One email per task run, listing both bursts inside it.

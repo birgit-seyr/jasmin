@@ -56,12 +56,13 @@ PII_SUBSTRING_TOKENS = (
     "city",
     "zip_code",
     "country",
-    # Free-text cancellation reasons routinely hold PII — force every
-    # ``cancellation_reason`` / ``cancelled_reason`` column to be classified or
+    # Free-text reasons of a cancellation or rejection routinely hold PII —
+    # force every such column to be classified or
     # explicitly ignored. Exact-ish names, not a broad "reason", so
     # unrelated ``revoked_reason`` / ``correction_reason`` aren't dragged in.
     "cancellation_reason",
     "cancelled_reason",
+    "rejection_reason",
     "acronym",
     "coords_lat",
     "coords_lon",

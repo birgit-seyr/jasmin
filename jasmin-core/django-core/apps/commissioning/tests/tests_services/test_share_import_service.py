@@ -1674,6 +1674,28 @@ class TestTerminalBatchStatus:
 
         assert exc_info.value.details["status"] == ShareImportBatch.STATUS_SUPERSEDED
 
+    @pytest.mark.parametrize("stage", ["validate", "preview", "apply"])
+    def test_a_stage_that_loaded_the_batch_before_the_apply_is_refused(
+        self, import_world, stage
+    ):
+        user = JasminUserFactory(roles=["office"])
+        batch = self._batch(user, quantity=4, filename="first.csv")
+        outcome = ShareImportService.parse_and_validate(batch)
+        loaded_before = ShareImportBatch.objects.get(pk=batch.pk)
+        ShareImportService.apply(batch, outcome.rows, applied_by=user)
+        assert loaded_before.status == ShareImportBatch.STATUS_VALIDATED
+
+        with pytest.raises(JasminError):
+            if stage == "validate":
+                ShareImportService.parse_and_validate(loaded_before)
+            elif stage == "preview":
+                ShareImportService.build_preview(loaded_before, outcome.rows)
+            else:
+                ShareImportService.apply(loaded_before, outcome.rows, applied_by=user)
+
+        batch.refresh_from_db()
+        assert batch.status == ShareImportBatch.STATUS_APPLIED
+
     def test_the_weeks_demand_survives_a_refused_reapply(self, import_world):
         user = JasminUserFactory(roles=["office"])
         batch = self._applied(user, quantity=4, filename="first.csv")

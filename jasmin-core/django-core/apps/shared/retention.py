@@ -44,3 +44,7 @@ NOTIFICATION_LOG_RETENTION_DAYS = 90
 # still be looking into it, but nothing ever marks one resolved: after a year
 # its recipient and subject go too.
 UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS = 365
+
+# Resolved and closed support tickets, half a year after the last activity:
+# their free text can name members, and an erasure doesn't reach it.
+SUPPORT_TICKET_RETENTION_DAYS = 180

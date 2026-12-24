@@ -35,10 +35,9 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from django.core.mail import mail_admins
-from django.db import transaction
 from django.utils import timezone
 
+from apps.shared.ops_alerts import alert_operator
 from apps.shared.tenants.errors import (
     ActionRateLimitExceeded,
     TenantRateLimitsInvalid,
@@ -339,12 +338,10 @@ def _notify_ops_approaching_cap(
 ) -> None:
     """Best-effort ops heads-up; never let an alert failure break the action.
 
-    Deferred to ``transaction.on_commit`` so the (synchronous SMTP) send happens
-    AFTER the caller's transaction commits — it never blocks inside an open
-    transaction, and it does NOT fire for an attempt that later rolls back (e.g. a
-    finalize that hits a downstream error). Outside a transaction, on_commit runs
-    the callback immediately."""
-    subject = f"[jasmin] {tenant.name}: '{action}' at {current}/{cap} this week"
+    ``alert_operator`` sends on commit, so the (synchronous SMTP) send never
+    blocks inside an open transaction, and it does NOT fire for an attempt that
+    later rolls back (e.g. a finalize that hits a downstream error)."""
+    subject = f"{tenant.name}: '{action}' at {current}/{cap} this week"
     body = (
         f"Tenant '{tenant.name}' (schema {tenant.schema_name}) has reached "
         f"{current} '{action}' actions in the last 7 days, which is 80% of the "
@@ -354,7 +351,7 @@ def _notify_ops_approaching_cap(
         "action_rate_limit_overrides. If it is unexpected, the office account "
         "may be compromised — investigate the ActionRateLog for this tenant."
     )
-    transaction.on_commit(lambda: mail_admins(subject, body, fail_silently=True))
+    alert_operator(subject, body)
 
 
 # Keep the rate-limit ledger well beyond the widest guard window (7 days) so a

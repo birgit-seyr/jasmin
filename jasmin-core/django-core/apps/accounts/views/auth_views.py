@@ -659,7 +659,6 @@ def register_send_code_view(request):
                 "code": code,
             },
             related_object_type="registration",
-            related_object_id=email,
             # The worker's tenant carries no language of its own.
             language=tenant.tenant_language or None,
             log_ref=f"email={email}",

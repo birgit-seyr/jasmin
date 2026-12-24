@@ -23,6 +23,7 @@ from django.utils import timezone
 from apps.commissioning.errors import DeliveryStationOverCapacity
 from apps.commissioning.models import CapacityReservation, ShareDelivery
 from apps.commissioning.services.capacity_reservation_service import (
+    RESERVATION_TTL_DAYS,
     CapacityReservationService,
 )
 from apps.commissioning.services.share_demand_service import ShareDemandService
@@ -130,6 +131,51 @@ def _period_weeks(sub):
         sub.valid_until,
         sub.default_delivery_station_day.delivery_day.day_number,
     )
+
+
+@pytest.mark.django_db
+class TestExtendForSubscription:
+    @staticmethod
+    def _hold(expires_at) -> CapacityReservation:
+        dsd = _make_dsd()
+        return CapacityReservation.objects.create(
+            subscription=_make_subscription(dsd=dsd),
+            delivery_station_day=dsd,
+            year=2026,
+            week=2,
+            expires_at=expires_at,
+        )
+
+    def test_an_active_hold_gets_a_fresh_ttl(self, tenant):
+        hold = self._hold(_future())
+
+        CapacityReservationService.extend_for_subscription(hold.subscription)
+
+        hold.refresh_from_db()
+        assert hold.expires_at == timezone.now() + datetime.timedelta(
+            days=RESERVATION_TTL_DAYS
+        )
+
+    def test_a_hold_lasts_until_the_given_time_but_is_never_shortened(self, tenant):
+        hold = self._hold(_future())
+        later = timezone.now() + datetime.timedelta(days=30)
+
+        CapacityReservationService.extend_for_subscription(
+            hold.subscription, until=later
+        )
+        CapacityReservationService.extend_for_subscription(hold.subscription)
+
+        hold.refresh_from_db()
+        assert hold.expires_at == later
+
+    def test_a_lapsed_hold_stays_lapsed(self, tenant):
+        lapsed = _past()
+        hold = self._hold(lapsed)
+
+        CapacityReservationService.extend_for_subscription(hold.subscription)
+
+        hold.refresh_from_db()
+        assert hold.expires_at == lapsed
 
 
 # --------------------------------------------------------------------------- #

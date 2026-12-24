@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime
 import logging
 
+from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
@@ -77,7 +78,7 @@ def check_all_invoice_hashes() -> list[str]:
 
 
 def prune_stale_import_batches() -> int:
-    """Prune abandoned ``ShareImportBatch`` rows, weekly.
+    """Prune abandoned ``ShareImportBatch`` rows and their files, weekly.
 
     Upload + preview cycles leave behind rows in ``FAILED`` or
     ``PREVIEW_READY`` status. Delete those older than
@@ -98,10 +99,22 @@ def prune_stale_import_batches() -> int:
     counters = {"deleted": 0}
 
     def prune(tenant):
-        deleted, _ = ShareImportBatch.objects.filter(
+        deleted = 0
+        stale = ShareImportBatch.objects.filter(
             created_at__lt=cutoff,
             status__in=deletable_statuses,
-        ).delete()
+        )
+        for batch_id in list(stale.values_list("pk", flat=True)):
+            with transaction.atomic():
+                # Read again under a lock: the office may have applied the
+                # batch since the list was made.
+                batch = stale.select_for_update().filter(pk=batch_id).first()
+                if batch is None:
+                    continue
+                # The file first: should it fail, the row is still there to retry.
+                batch.file.delete(save=False)
+                batch.delete()
+            deleted += 1
         counters["deleted"] += deleted
         if deleted:
             ops_log.info(

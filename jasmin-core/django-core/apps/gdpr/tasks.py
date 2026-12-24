@@ -45,7 +45,6 @@ from collections.abc import Callable
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
-from django.core.mail import mail_admins
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from huey import crontab
@@ -636,11 +635,9 @@ def _send_mass_delete_ops_alert(
 ) -> None:
     """Email ``settings.ADMINS`` about the bursts.
 
-    Uses ``mail_admins`` (Django built-in) so the same SMTP path the
-    platform's transactional mail uses also carries this — no extra
-    config. The email is short on purpose and names nobody: each burst
-    comes with the query that lists its deletions in the tenant schema's
-    audit log (Django admin isn't installed, so there is no admin page). The
+    The email is short on purpose and names nobody: each burst comes with the
+    query that lists its deletions in the tenant schema's audit log (Django
+    admin isn't installed, so there is no admin page). The
     schema and the actor come from rows the app writes, so the query quotes
     them, and the operator runs it as the app's database role.
     """
@@ -676,10 +673,9 @@ def _send_mass_delete_ops_alert(
             '\'psql -U "${APP_DB_USER:-$POSTGRES_USER}" -d "$POSTGRES_DB"\'',
         ]
     )
-    mail_admins(
-        subject=f"[jasmin] mass-delete burst ({len(bursts)} actor(s))",
+    alert_operator(
+        subject=f"mass-delete burst ({len(bursts)} actor(s))",
         message="\n".join(lines),
-        fail_silently=True,
     )
 
 
@@ -878,8 +874,7 @@ def _send_deletion_burst_ops_alert(
     )
 
     total_bursts = len(lodge_bursts) + len(confirm_bursts)
-    mail_admins(
-        subject=f"[jasmin] deletion-endpoint burst ({total_bursts} signal(s))",
+    alert_operator(
+        subject=f"deletion-endpoint burst ({total_bursts} signal(s))",
         message="\n".join(lines),
-        fail_silently=True,
     )

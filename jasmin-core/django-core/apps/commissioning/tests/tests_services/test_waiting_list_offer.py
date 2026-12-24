@@ -23,7 +23,15 @@ from apps.commissioning.errors import (
     WaitingListOfferMemberHasNoEmail,
     WaitingListOfferNotAvailable,
 )
-from apps.commissioning.models import DeliveryStationDay, Member, Subscription
+from apps.commissioning.models import (
+    CapacityReservation,
+    DeliveryStationDay,
+    Member,
+    Subscription,
+)
+from apps.commissioning.services.capacity_reservation_service import (
+    RESERVATION_TTL_DAYS,
+)
 from apps.commissioning.services.variation_capacity_service import (
     VariationCapacityService,
 )
@@ -166,6 +174,33 @@ class TestWaitingListOffer:
         assert sub.on_waiting_list is False
         assert sub.admin_confirmed is False  # still needs office admin-confirm
         assert sub.notification_token is None  # link consumed
+
+    def test_the_station_place_is_held_through_the_offer_and_the_confirm(
+        self, tenant, dsd
+    ):
+        sub = _pending(ShareTypeVariationFactory(capacity=5), dsd)
+        # Stands for the row the stubbed reservation would have made.
+        hold = CapacityReservation.objects.create(
+            subscription=sub,
+            delivery_station_day=dsd,
+            year=2026,
+            week=31,
+            expires_at=timezone.now() + datetime.timedelta(days=1),
+        )
+
+        WaitingListOfferService.offer_spot(sub, expiry_days=20)
+        sub.refresh_from_db()
+        hold.refresh_from_db()
+        assert hold.expires_at == sub.notification_expires_at
+
+        # Accepted on the 19th day: the office gets a full TTL from there.
+        accepted_at = _NOW + datetime.timedelta(days=19)
+        with time_machine.travel(accepted_at, tick=False):
+            WaitingListOfferService.accept_offer(sub.notification_token)
+            hold.refresh_from_db()
+            assert hold.expires_at == timezone.now() + datetime.timedelta(
+                days=RESERVATION_TTL_DAYS
+            )
 
     def test_accepted_pending_still_holds_the_slot(self, tenant, dsd):
         variation = ShareTypeVariationFactory(capacity=1)

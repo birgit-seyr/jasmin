@@ -157,6 +157,20 @@ class CapacityReservationService:
             len(distinct_ids),
         )
 
+    @staticmethod
+    def extend_for_subscription(
+        subscription, *, until: datetime.datetime | None = None
+    ) -> None:
+        """Keep the slots this subscription still holds until ``until``, by
+        default for a fresh TTL. Never shortens a hold, and leaves a lapsed one
+        lapsed: someone else may have taken that slot."""
+        now = timezone.now()
+        if until is None:
+            until = now + datetime.timedelta(days=_reservation_ttl_days())
+        CapacityReservation.objects.filter(
+            subscription=subscription, expires_at__gt=now, expires_at__lt=until
+        ).update(expires_at=until)
+
     @classmethod
     @transaction.atomic
     def assert_capacity_available_for_confirm(cls, subscription) -> None:

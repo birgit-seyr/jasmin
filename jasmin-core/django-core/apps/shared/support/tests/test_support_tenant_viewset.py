@@ -191,19 +191,21 @@ class TestReply:
 
 @pytest.mark.django_db
 class TestAdminEmail:
-    def test_no_email_under_debug(self, api_client):
-        # pytest runs with DEBUG=True → the prod-only alert must NOT fire.
-        with mock.patch("apps.shared.support.viewsets.mail_admins") as m:
-            api_client.post(
-                LIST_URL, {"subject": "s", "description": "d"}, format="json"
-            )
+    @override_settings(DEBUG=True)
+    def test_no_email_under_debug(self, api_client, django_capture_on_commit_callbacks):
+        with mock.patch("apps.shared.ops_alerts.mail_admins") as m:
+            with django_capture_on_commit_callbacks(execute=True):
+                resp = api_client.post(
+                    LIST_URL, {"subject": "s", "description": "d"}, format="json"
+                )
+        assert resp.status_code == 201
         m.assert_not_called()
 
     @override_settings(DEBUG=False)
     def test_email_sent_when_not_debug(
         self, api_client, user, django_capture_on_commit_callbacks
     ):
-        with mock.patch("apps.shared.support.viewsets.mail_admins") as m:
+        with mock.patch("apps.shared.ops_alerts.mail_admins") as m:
             with django_capture_on_commit_callbacks(execute=True):
                 api_client.post(
                     LIST_URL,
@@ -212,7 +214,7 @@ class TestAdminEmail:
                 )
         m.assert_called_once()
         # Minimal body — the free-text description must NOT leak into the alert.
-        _subject, body = m.call_args.args[:2]
+        body = m.call_args.kwargs["message"]
         assert "PII in body" not in body
 
 

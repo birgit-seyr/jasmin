@@ -79,15 +79,13 @@ def weekly_tenant_health_report() -> None:
         return
 
     today = timezone.localdate().isoformat()
-    subject = f"[Jasmin] weekly health digest — {today}"
+    subject = f"weekly health digest — {today}"
     body = (
         f"Weekly row-count snapshot across {len(sections)} tenant(s).\n"
         f"Use this to spot table-growth anomalies week-over-week.\n\n"
         + "\n\n".join(sections)
     )
-    # fail_silently=True so a broken email backend doesn't crash the
-    # scheduled task; the structured log lines already captured the data.
-    mail_admins(subject, body, fail_silently=True)
+    alert_operator(subject, body)
 
 
 def _count_per_table(schema_name: str) -> dict[str, int]:
@@ -422,7 +420,7 @@ def alert_on_stale_backups() -> dict[str, int]:
         # silently disable the very alert that is supposed to notice silence.
         log.error("backup.freshness.no_dir dir=%s", backup_dir, exc_info=True)
         sent = _mail_admins_safely(
-            subject="[Jasmin] backup freshness UNKNOWN — cannot read the backup directory",
+            subject="[jasmin] backup freshness UNKNOWN — cannot read the backup directory",
             message=(
                 f"The backup-freshness check could not read {backup_dir}.\n\n"
                 "Backup artifacts cannot be checked at all, so a stopped "
@@ -464,7 +462,7 @@ def alert_on_stale_backups() -> dict[str, int]:
     )
     labels = ", ".join(BACKUP_KINDS.get(kind, kind) for kind in sorted(problems))
     sent = _mail_admins_safely(
-        subject=f"[Jasmin] backup freshness alert — {labels}",
+        subject=f"[jasmin] backup freshness alert — {labels}",
         message=(
             f"No fresh backup artifact within {max_age} for:\n\n{detail}\n\n"
             f"Directory checked: {backup_dir} (local copy only — the off-host "
@@ -634,7 +632,7 @@ def _mail_disk_space_alert(
     detail = "\n".join(_describe_disk_reading(reading) for reading in low)
     return _mail_admins_safely(
         subject=(
-            f"[Jasmin] low disk space ({worst.level}) — "
+            f"[jasmin] low disk space ({worst.level}) — "
             f"{worst.free_percent:.1f}% free on {worst.directory}"
         ),
         message=(

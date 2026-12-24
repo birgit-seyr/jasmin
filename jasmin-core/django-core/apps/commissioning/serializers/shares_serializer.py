@@ -1059,18 +1059,6 @@ class StationMemberMatrixSerializer(serializers.Serializer):
     rows = StationMemberMatrixRowSerializer(many=True)
 
 
-class ShareDeliveryDetailsRowSerializer(serializers.Serializer):
-    """Stable fields of a ``ShareDeliveryDetailsViewSet.list`` row — one object
-    per member.
-
-    Dynamic ``variation_<share_type_variation_id>`` integer quantity keys are
-    read by iteration on the frontend and are left OUT here.
-    """
-
-    id = serializers.CharField()
-    name = serializers.CharField()
-
-
 class ShareTypeVariationTotalRowSerializer(serializers.Serializer):
     """One share_type_variation total row of ``ShareTypeVariationsTotalsView``.
 

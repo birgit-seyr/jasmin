@@ -65,7 +65,9 @@ export interface Subscription {
   readonly donation_jokers_taken: number;
   readonly amount_of_donation_jokers: number;
   /**
-     * Cancellation deadline = valid_until - N weeks. None when blank.
+     * Cancellation deadline = valid_until - N weeks, but never before
+     * valid_from: a term shorter than the notice period renews on its first
+     * day (see ``find_renewable_subscriptions``). None when blank.
      *
      * Computed server-side so Subscriptions.tsx doesn't compute it per row per render
      * and the "when does this column light up" rule lives in one place.
@@ -73,9 +75,6 @@ export interface Subscription {
      * Skip cases (return None):
      *   * ``is_trial`` — trial subs don't auto-renew (see TrialPolicy).
      *   * No ``valid_until`` — open-ended subs have no deadline.
-     *   * The deadline would fall before ``valid_from`` — short terms
-     *     (4-week trials, half-season subs) shouldn't surface a
-     *     deadline that pre-dates the subscription itself.
      * Pass-through cases:
      *   * ``min_weeks_to_cancel_before_ending`` unset / 0 → return
      *     ``valid_until`` itself; the column means "you must cancel

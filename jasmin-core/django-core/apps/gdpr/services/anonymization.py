@@ -39,6 +39,12 @@ from apps.commissioning.services.consent_service import SUPERSEDED_REASON
 from apps.notifications.models import EmailLog
 from apps.payments.constants import PaymentMethodOptions
 from apps.payments.models import BillingProfile
+from apps.shared.support.models import (
+    AuthorKind,
+    SupportTicket,
+    SupportTicketMessage,
+)
+from core.tenant_db import connection
 
 from ..errors import RetentionPeriodActive
 from ..field_classes import FieldClass, get_classification, resolve_replacement
@@ -189,6 +195,7 @@ class AnonymizationMixin:
             GDPRService._anonymize_reseller(reseller)
         if user is not None:
             GDPRService._anonymize_user_invitations(user)
+            GDPRService._anonymize_support_tickets(user)
 
         # Phase 4: side-channel scrubs.
         GDPRService._anonymize_email_logs(email_keys)
@@ -300,22 +307,24 @@ class AnonymizationMixin:
         if member.cancelled_at is None:
             cancel_member_with_coop_shares(member)
 
-        # Scrub the free-text cancellation reasons on the member's related rows
-        # (Subscription / MemberLoan) — same PII exposure as the Member's own,
-        # but those models have no per-instance anonymization pass. Done LAST so
-        # any reason the cancel cascade wrote is cleared too. ``.update`` avoids
+        # Scrub the free text on the member's related rows — same PII exposure
+        # as the Member's own, but those models have no per-instance
+        # anonymization pass, so every replacement classified for them is static
+        # and goes in one UPDATE per model. Done LAST so any reason the cancel
+        # cascade wrote is cleared too. ``.update`` avoids
         # re-running save()/clean() on rows tied to a now-scrubbed member and
         # emits no fresh auditlog diff (historical diffs are handled by
         # ``_scrub_auditlog_entries``).
-        Subscription.objects.filter(member=member).exclude(
-            cancellation_reason__isnull=True
-        ).update(cancellation_reason=None)
-        CoopShare.objects.filter(member=member).exclude(
-            cancellation_reason__isnull=True
-        ).update(cancellation_reason=None)
-        MemberLoan.objects.filter(member=member).exclude(
-            cancelled_reason__isnull=True
-        ).update(cancelled_reason=None)
+        for model in (Subscription, CoopShare, MemberLoan):
+            model.objects.filter(member=member).update(
+                **{
+                    field_name: replacement
+                    for field_name, (field_class, replacement) in get_classification(
+                        model._meta.label
+                    ).items()
+                    if field_class in (FieldClass.PII_IMMEDIATE, FieldClass.TOMBSTONE)
+                }
+            )
 
         # Coop share transfers keep amounts and dates (GenG equity history), but
         # their notes name both members: the transfer's own note and the notes of
@@ -767,6 +776,21 @@ class AnonymizationMixin:
         for invitation in UserInvitation.objects.filter(user=user):
             _apply_classification(invitation, "commissioning.UserInvitation")
             invitation.save()
+
+    @staticmethod
+    def _anonymize_support_tickets(user: JasminUser) -> None:
+        """Clear the copies of the login's name, address and browser that its
+        support tickets keep in the public schema. The questions and answers
+        stay for the operators; the rows keep the login's id, whose own row is
+        anonymised."""
+        SupportTicket.objects.filter(
+            tenant_schema=connection.schema_name, creator_id=str(user.pk)
+        ).update(creator_name="", creator_email="", context={})
+        SupportTicketMessage.objects.filter(
+            ticket__tenant_schema=connection.schema_name,
+            author_kind=AuthorKind.STAFF,
+            author_id=str(user.pk),
+        ).update(author_name="")
 
     @staticmethod
     def _anonymize_email_logs(email_keys: SubjectEmailKeys) -> None:

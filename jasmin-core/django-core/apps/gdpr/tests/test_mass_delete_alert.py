@@ -84,7 +84,7 @@ class TestMassDeleteAlerts:
         for i in range(gdpr_tasks.mass_delete_threshold() - 1):
             _log_delete(actor=actor, model=Member, object_pk=f"m{i}")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_mass_deletes.call_local()
 
         mock_mail.assert_not_called()
@@ -96,7 +96,7 @@ class TestMassDeleteAlerts:
         for i in range(2):
             _log_delete(actor=actor, model=Member, object_pk=f"m{i}")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_mass_deletes.call_local()
 
         mock_mail.assert_called_once()
@@ -107,7 +107,7 @@ class TestMassDeleteAlerts:
         for i in range(gdpr_tasks.mass_delete_threshold()):
             _log_delete(actor=actor, model=Member, object_pk=f"m{i}")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_mass_deletes.call_local()
 
         mock_mail.assert_called_once()
@@ -135,7 +135,7 @@ class TestMassDeleteAlerts:
             _log_delete(actor=actor, model=Member, object_pk=f"m{i}")
             _log_delete(actor=actor, model=BillingProfile, object_pk=f"b{i}")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_mass_deletes.call_local()
 
         mock_mail.assert_called_once()
@@ -151,7 +151,7 @@ class TestTriageQuery:
         # into psql.
         bursts = [(('farm"x', "o'id"), Counter({"commissioning.Member": 30}), 30)]
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks._send_mass_delete_ops_alert(bursts, threshold=5)
 
         body = mock_mail.call_args.kwargs["message"]
@@ -182,7 +182,7 @@ class TestNonSensitiveIgnored:
                 actor=actor,
             )
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_mass_deletes.call_local()
 
         mock_mail.assert_not_called()
@@ -197,7 +197,7 @@ class TestAnonymousActor:
         for i in range(gdpr_tasks.mass_delete_threshold() * 2):
             _log_delete(actor=None, model=Member, object_pk=f"m{i}")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_mass_deletes.call_local()
 
         mock_mail.assert_not_called()
@@ -215,7 +215,7 @@ class TestWindowAndCooldown:
                 age=gdpr_tasks.MASS_DELETE_WINDOW + datetime.timedelta(minutes=10),
             )
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_mass_deletes.call_local()
 
         mock_mail.assert_not_called()
@@ -225,11 +225,11 @@ class TestWindowAndCooldown:
         for i in range(gdpr_tasks.mass_delete_threshold()):
             _log_delete(actor=actor, model=Member, object_pk=f"m{i}")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_mass_deletes.call_local()
         mock_mail.assert_called_once()
 
         # Second run within cooldown — same burst, no fresh alert.
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_mass_deletes.call_local()
         mock_mail.assert_not_called()

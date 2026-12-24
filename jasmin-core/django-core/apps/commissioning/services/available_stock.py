@@ -11,8 +11,11 @@ alone, so it is left out until then.
 An article harvested on the packing day itself, before the packing, has that
 day's harvest added storage by storage, once the harvest into that storage is
 entered: its harvest movements of the day, planned and entered, net to what was
-entered. A plan for a storage without an entry stays out, and so do the packing
-day's other movements, its packing above all.
+entered. A plan for a storage without an entry stays out.
+
+What else is packed on the packing day comes off: reseller orders, the other
+delivery days' shares and the other share options. Each row then shows what is
+left for its own shares, which the page compares it with.
 
 The planning's stock at the start of a week that isn't past takes in the
 harvests, purchases and waste entered for the week, so a harvest brought in on
@@ -58,17 +61,21 @@ def available_stock_key(delivery_day_id: str) -> str:
     return f"day_{delivery_day_id}_available_stock"
 
 
-def add_available_stock(rows: list[dict[str, Any]]) -> None:
-    """Give each row, for every delivery day of its week whose day before
-    packing is today or past, its article's stock in the row's unit and size
-    before the day's shares are packed, summed over the storages as the
-    packing allocation draws on them (``allocatable_amount``)."""
+def add_available_stock(rows: list[dict[str, Any]], share_option: str | None) -> None:
+    """Give each ``share_option`` planning row, for every delivery day of its
+    week whose day before packing is today or past, its article's stock in the
+    row's unit and size before the day's shares are packed, summed over the
+    storages as the packing allocation draws on them (``allocatable_amount``),
+    less what else is packed that day."""
     for year, week in {(row["year"], row["delivery_week"]) for row in rows}:
         week_rows = [
             row for row in rows if (row["year"], row["delivery_week"]) == (year, week)
         ]
         stock_by_day = _stock_before_packing(
-            year, week, sorted({str(row["share_article"]) for row in week_rows})
+            year,
+            week,
+            share_option,
+            sorted({str(row["share_article"]) for row in week_rows}),
         )
         for row in week_rows:
             article = (str(row["share_article"]), row["unit"], row["size"])
@@ -79,10 +86,11 @@ def add_available_stock(rows: list[dict[str, Any]]) -> None:
 
 
 def _stock_before_packing(
-    year: int, week: int, article_ids: list[str]
+    year: int, week: int, share_option: str | None, article_ids: list[str]
 ) -> dict[str, StockByArticle]:
-    """The stock of ``article_ids`` before packing of each delivery day running
-    in the week whose day before packing has come, by the day's id."""
+    """The stock of ``article_ids`` left for the ``share_option`` shares of each
+    delivery day running in the week whose day before packing has come, by the
+    day's id."""
     today = timezone.localdate()
     days = list(
         SharesDeliveryDay.objects.filter(
@@ -120,12 +128,79 @@ def _stock_before_packing(
         article_ids,
         MovementTypeOptions.HARVEST,
     )
+    packed_beside = _packed_beside_the_days_shares(
+        {day_id: packing_date for day_id, (packing_date, _) in readings.items()},
+        year,
+        week,
+        share_option,
+        article_ids,
+    )
     return {
-        day_id: _stock_by_article(
-            stock_by_date[before_packing], harvests_by_date.get(packing_date, {})
-        )
+        day_id: {
+            article: max(
+                amount - packed_beside[day_id].get(article, Decimal("0")),
+                Decimal("0"),
+            )
+            for article, amount in _stock_by_article(
+                stock_by_date[before_packing],
+                harvests_by_date.get(packing_date, {}),
+            ).items()
+        }
         for day_id, (packing_date, before_packing) in readings.items()
     }
+
+
+def _packed_beside_the_days_shares(
+    packing_dates: dict[str, date],
+    year: int,
+    week: int,
+    share_option: str | None,
+    article_ids: list[str],
+) -> dict[str, StockByArticle]:
+    """By delivery day, what its packing date in ``packing_dates`` takes from
+    each (article, unit, size) of ``article_ids`` besides the day's own
+    ``share_option`` shares of the week: reseller orders, other delivery days,
+    other share options and other weeks."""
+    if not packing_dates:
+        return {}
+    first, last = min(packing_dates.values()), max(packing_dates.values())
+    beside: dict[str, defaultdict[tuple[str, str | None, str | None], Decimal]] = {
+        day_id: defaultdict(Decimal) for day_id in packing_dates
+    }
+    for (
+        moment,
+        article_id,
+        unit,
+        size,
+        amount,
+        *share,
+    ) in MovementShareArticle.objects.filter(
+        share_article_id__in=article_ids,
+        movement_type__in=(
+            MovementTypeOptions.SHARE,
+            MovementTypeOptions.ORDERCONTENT,
+        ),
+        date__gte=timezone.make_aware(datetime.combine(first, time.min)),
+        date__lt=timezone.make_aware(
+            datetime.combine(last + timedelta(days=1), time.min)
+        ),
+    ).values_list(
+        "date",
+        "share_article_id",
+        "unit",
+        "size",
+        "amount",
+        "share_content__share__year",
+        "share_content__share__delivery_week",
+        "share_content__share__share_type_variation__share_type__share_option",
+        "share_content__share__delivery_day_id",
+    ):
+        packed_on = timezone.localtime(moment).date()
+        for day_id, packing_date in packing_dates.items():
+            own = share == [year, week, share_option, day_id]
+            if packed_on == packing_date and not own:
+                beside[day_id][(str(article_id), unit, size)] -= amount
+    return {day_id: dict(amounts) for day_id, amounts in beside.items()}
 
 
 def with_entered_movements_of_the_week(

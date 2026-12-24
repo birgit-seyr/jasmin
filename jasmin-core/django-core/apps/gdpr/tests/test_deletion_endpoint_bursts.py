@@ -3,7 +3,7 @@
 Two signals: lodge bursts (one IP across users) and confirm sprays
 (one IP confirming multiple unrelated tokens). The shape mirrors the
 ``alert_on_mass_deletes`` tests — the alert windows in the cache, an autouse
-clear fixture, ``call_local()`` driver, ``mail_admins`` patched.
+clear fixture, ``call_local()`` driver, ``alert_operator`` patched.
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ class TestLodgeBurst:
         for _ in range(gdpr_tasks.DELETION_LODGE_BURST_THRESHOLD - 1):
             _make_lodge(user=JasminUserFactory(), ip="9.9.9.9")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
         mock_mail.assert_not_called()
 
@@ -99,7 +99,7 @@ class TestLodgeBurst:
         for _ in range(gdpr_tasks.DELETION_LODGE_BURST_THRESHOLD):
             _make_lodge(user=JasminUserFactory(), ip="9.9.9.9")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
 
         mock_mail.assert_called_once()
@@ -116,7 +116,7 @@ class TestLodgeBurst:
         for _ in range(gdpr_tasks.DELETION_LODGE_BURST_THRESHOLD * 2):
             _make_lodge(user=JasminUserFactory(), ip=None)
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
         mock_mail.assert_not_called()
 
@@ -127,7 +127,7 @@ class TestConfirmBurst:
         for _ in range(gdpr_tasks.DELETION_CONFIRM_BURST_THRESHOLD):
             _make_confirm(user=JasminUserFactory(), confirm_ip="42.42.42.42")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
 
         mock_mail.assert_called_once()
@@ -142,7 +142,7 @@ class TestConfirmBurst:
         for _ in range(gdpr_tasks.DELETION_CONFIRM_BURST_THRESHOLD - 1):
             _make_confirm(user=JasminUserFactory(), confirm_ip="42.42.42.42")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
         mock_mail.assert_not_called()
 
@@ -156,7 +156,7 @@ class TestConfirmBurst:
         for _ in range(gdpr_tasks.DELETION_CONFIRM_BURST_THRESHOLD):
             _make_confirm(user=JasminUserFactory(), confirm_ip=ip)
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
 
         # Single email summarising both bursts.
@@ -179,7 +179,7 @@ class TestWindowAndCooldown:
                 age=gdpr_tasks.DELETION_BURST_WINDOW + datetime.timedelta(minutes=10),
             )
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
         mock_mail.assert_not_called()
 
@@ -187,10 +187,10 @@ class TestWindowAndCooldown:
         for _ in range(gdpr_tasks.DELETION_LODGE_BURST_THRESHOLD):
             _make_lodge(user=JasminUserFactory(), ip="9.9.9.9")
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
         mock_mail.assert_called_once()
 
-        with patch.object(gdpr_tasks, "mail_admins") as mock_mail:
+        with patch.object(gdpr_tasks, "alert_operator") as mock_mail:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
         mock_mail.assert_not_called()

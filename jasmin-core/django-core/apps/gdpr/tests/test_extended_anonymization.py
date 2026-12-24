@@ -43,6 +43,12 @@ from apps.gdpr.services import GDPRService
 from apps.notifications.models import EmailLog
 from apps.payments.constants import PaymentMethodOptions
 from apps.payments.models import BillingProfile
+from apps.shared.support.models import (
+    AuthorKind,
+    SupportTicket,
+    SupportTicketMessage,
+)
+from core.tenant_db import connection
 
 
 @pytest.mark.django_db
@@ -468,6 +474,62 @@ class TestEmailLogAnonymization:
         # Unrelated Bob row is intact, subject included.
         bob_row = EmailLog.objects.get(recipient="bob@example.com")
         assert bob_row.subject == "Hi Bob"
+
+
+@pytest.mark.django_db
+class TestSupportTicketAnonymization:
+    def _ticket(self, creator, tenant_schema, answered_by=None):
+        ticket = SupportTicket.objects.create(
+            tenant_schema=tenant_schema,
+            subject="Question",
+            creator_id=str(creator.pk),
+            creator_name="Alice Example",
+            creator_email="alice@example.com",
+            context={"user_agent": "Firefox"},
+        )
+        message = SupportTicketMessage.objects.create(
+            ticket=ticket,
+            author_kind=AuthorKind.STAFF,
+            author_id=str((answered_by or creator).pk),
+            author_name="Alice Example",
+            body="How does this work?",
+        )
+        return ticket, message
+
+    def test_the_writers_copies_go_and_the_question_stays(self, tenant):
+        alice = JasminUserFactory()
+        ticket, message = self._ticket(alice, connection.schema_name)
+
+        GDPRService.anonymize_user(alice)
+
+        ticket.refresh_from_db()
+        message.refresh_from_db()
+        assert (ticket.creator_name, ticket.creator_email) == ("", "")
+        assert ticket.context == {}
+        assert message.author_name == ""
+        assert (ticket.subject, message.body) == ("Question", "How does this work?")
+
+    def test_a_reply_in_someone_elses_ticket_loses_its_name(self, tenant):
+        alice, bob = JasminUserFactory(), JasminUserFactory()
+        ticket, message = self._ticket(bob, connection.schema_name, answered_by=alice)
+
+        GDPRService.anonymize_user(alice)
+
+        ticket.refresh_from_db()
+        message.refresh_from_db()
+        assert message.author_name == ""
+        assert ticket.creator_name == "Alice Example"
+
+    def test_another_tenants_ticket_with_the_same_id_is_untouched(self, tenant):
+        alice = JasminUserFactory()
+        ticket, message = self._ticket(alice, "another_farm")
+
+        GDPRService.anonymize_user(alice)
+
+        ticket.refresh_from_db()
+        message.refresh_from_db()
+        assert ticket.creator_email == "alice@example.com"
+        assert message.author_name == "Alice Example"
 
 
 @pytest.mark.django_db

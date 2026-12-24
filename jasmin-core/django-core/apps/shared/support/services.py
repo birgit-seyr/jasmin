@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
+
+from django.utils import timezone
+
+from apps.shared.retention import SUPPORT_TICKET_RETENTION_DAYS
 
 log = logging.getLogger("tasks")
 
@@ -31,4 +36,22 @@ def prune_orphan_support_tickets() -> int:
     _, deleted_per_model = orphans.delete()
     deleted = deleted_per_model.get(SupportTicket._meta.label, 0)
     log.info("support_ticket.prune_orphans.done deleted=%s", deleted)
+    return deleted
+
+
+def prune_old_support_tickets() -> int:
+    """Delete resolved and closed tickets past their retention window.
+
+    The window counts from the last activity, as a reply doesn't reopen a
+    ticket. An open ticket is kept. Returns the number of tickets removed.
+    """
+    from .models import SupportTicket, TicketStatus
+
+    cutoff = timezone.now() - timedelta(days=SUPPORT_TICKET_RETENTION_DAYS)
+    _, deleted_per_model = SupportTicket.objects.filter(
+        status__in=[TicketStatus.RESOLVED, TicketStatus.CLOSED],
+        updated_at__lt=cutoff,
+    ).delete()
+    deleted = deleted_per_model.get(SupportTicket._meta.label, 0)
+    log.info("support_ticket.prune_old.done deleted=%s", deleted)
     return deleted

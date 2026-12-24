@@ -379,8 +379,7 @@ CREW_MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/share_delivery_overview/", "post", "gardener", "deny"),
     ("/api/commissioning/share_delivery_overview/", "post", "office", "4xx"),
     # ------- Share delivery details (Staff read; reads only) -------
-    (f"/api/commissioning/share_delivery_details/?{DAY}", "get", "staff", "ok"),
-    (f"/api/commissioning/share_delivery_details/?{DAY}", "get", "gardener", "ok"),
+    ("/api/commissioning/share_delivery_details/matrix/", "get", "gardener", "4xx"),
     # ------- Default share contents (Staff read, Office write) -------
     (
         f"/api/commissioning/default_share_contents/bulk_list/?{YEAR}&{HARVEST}",

@@ -21,12 +21,12 @@ import time
 import urllib.parse
 import urllib.request
 
-from django.core.mail import mail_admins
 from django.db.models import Q
 from django.utils import timezone
 from huey import crontab
 from huey.contrib.djhuey import db_periodic_task, periodic_task
 
+from apps.shared.ops_alerts import alert_operator
 from apps.shared.retention import (
     NOTIFICATION_LOG_RETENTION_DAYS,
     UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS,
@@ -161,26 +161,20 @@ def reconcile_stale_background_jobs() -> None:
     # consumer, or a queued row whose dispatch never landed). Alert admins so a
     # silently-dead consumer surfaces without someone watching logs. No spam:
     # each stranded row is flipped to failed exactly once, so it's only counted
-    # in the run that first detects it. Mirrors the mail_admins alert pattern in
-    # gdpr/accounts tasks; a mail failure must not fail the sweep.
+    # in the run that first detects it.
     if reconciled_by_tenant:
         detail = "\n".join(
             f"  {schema}: {count}" for schema, count in reconciled_by_tenant
         )
-        try:
-            mail_admins(
-                subject=f"[Jasmin] {total_reconciled} background job(s) marked worker-lost",
-                message=(
-                    "The background-job watchdog marked these queued/running "
-                    "BackgroundJob rows failed after "
-                    f"{STALE_JOB_TIMEOUT} without a heartbeat — the Huey consumer "
-                    "likely crashed, was OOM-killed, or wedged.\n\n"
-                    f"Per tenant:\n{detail}\n\n"
-                    "Check the huey container and logs/app.log."
-                ),
-            )
-        except Exception:
-            log.exception("housekeeping.background_job_reconciled.alert_failed")
+        alert_operator(
+            f"{total_reconciled} background job(s) marked worker-lost",
+            "The background-job watchdog marked these queued/running "
+            "BackgroundJob rows failed after "
+            f"{STALE_JOB_TIMEOUT} without a heartbeat — the Huey consumer "
+            "likely crashed, was OOM-killed, or wedged.\n\n"
+            f"Per tenant:\n{detail}\n\n"
+            "Check the huey container and logs/app.log.",
+        )
 
 
 @db_periodic_task(crontab(hour="2", minute="20"), retries=2, retry_delay=300)

@@ -6,9 +6,10 @@ from __future__ import annotations
 import logging
 import textwrap
 
-from django.core.mail import mail_admins
 from huey import crontab
 from huey.contrib.djhuey import db_periodic_task
+
+from apps.shared.ops_alerts import alert_operator
 
 log = logging.getLogger("tasks")
 
@@ -20,9 +21,8 @@ def email_overdue_ops_items() -> None:
     """Weekly Monday-09:00 digest of overdue ops checklist items.
 
     Quiet when nothing's overdue — no email goes out unless there's
-    actually something for you to do. ``fail_silently=True`` so a
-    broken email backend doesn't crash the scheduled task; the
-    structured log lines below still capture the data.
+    actually something for you to do. The structured log lines below
+    capture the data as well.
     """
     # Lazy import — keeps the module importable in environments where
     # the migrations haven't run yet (e.g. fresh test DB).
@@ -59,8 +59,6 @@ def email_overdue_ops_items() -> None:
     body_lines.append("")
     body_lines.append("Mark items done in the SuperAdmin → Ops Checklist UI.")
 
-    mail_admins(
-        f"[Jasmin ops] {len(overdue)} checklist item(s) overdue",
-        "\n".join(body_lines),
-        fail_silently=True,
+    alert_operator(
+        f"{len(overdue)} ops checklist item(s) overdue", "\n".join(body_lines)
     )
