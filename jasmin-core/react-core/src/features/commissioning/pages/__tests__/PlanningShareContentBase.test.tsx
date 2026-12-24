@@ -97,6 +97,7 @@ const SELLERS = [{ id: "seller-orchard", company_name: "Orchard Co" }];
 const SUBSCRIBER_COUNTS = {
   "day_dtue_variation_vsmall": 10,
   "day_dtue_variation_vlarge": 4,
+  "day_dfri_variation_vsmall": 3,
 };
 // Per-share amounts. 10 * 0.5 kg + 4 * 1 kg = 9 kg of bought-in apples.
 const PLANNING_ROWS = [
@@ -923,6 +924,31 @@ describe("PlanningShareContentBase week planning", () => {
   beforeEach(() => {
     week.sameEveryDay = true;
     tenantSettings.values = { default_planning_granularity: "weeks" };
+  });
+
+  it("takes the week's amount off what is free for every day while it is typed", () => {
+    renderPage();
+
+    const column = grid().columns.find((c) => c.key === "still_free")!;
+    const { container } = render(
+      <>
+        {column.render!(
+          undefined,
+          {
+            key: "row-carrot",
+            unit: "KG",
+            current_stock_begin_of_week: 12.5,
+            "day_dtue_variation_vsmall": 0.5,
+            // Friday's own cell still holds what was saved before.
+            "day_dfri_variation_vsmall": 0.1,
+          },
+          0,
+        )}
+      </>,
+    );
+
+    // 12.5 kg − (10 + 3) × 0.5 kg
+    expect(container).toHaveTextContent("6,00");
   });
 
   it("saves each size's week amount as the whole-day amount of every day", () => {

@@ -76,6 +76,18 @@ beforeAll(() =>
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
+// React's scheduler queues the work after a commit with setImmediate, one turn
+// after the other when it is slow, and reads `window` in it. Let what the last
+// test queued run before vitest removes jsdom, or the run fails with "window is
+// not defined" although every test passed. Taken at load time, so a test's fake
+// timers can't hold it back.
+const queueImmediate = globalThis.setImmediate;
+afterAll(async () => {
+  for (let turn = 0; turn < 20; turn += 1) {
+    await new Promise<void>((resolve) => queueImmediate(() => resolve()));
+  }
+});
+
 // Reset DOM between tests so RTL components don't leak state.
 // In a node-environment test file (e.g. PDF generation), window/localStorage
 // don't exist, so guard each side-effect.

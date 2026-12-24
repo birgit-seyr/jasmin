@@ -27,7 +27,6 @@ import {
   dayCellTier,
   dayPlannedAmountKey,
   dayVariationKey,
-  spreadWeekAmounts,
   variationColumnKey,
   WEEK_PLANNING_MODE,
 } from "./columnKeys";
@@ -245,13 +244,12 @@ export function useDeliveryDayColumns({
     ) =>
       shareTypeVariationAmountsSummary
         ? computePlannedAmountForDay(
-            weekMode
-              ? spreadWeekAmounts(record, shareDeliveryDays, shareTypeVariations)
-              : (record as Record<string, unknown>),
+            record as Record<string, unknown>,
             deliveryDay,
             shareTypeVariations,
             shareTypeVariationAmountsSummary,
             planningMode,
+            shareDeliveryDays,
           )
         : Number(savedTotal) || 0;
 
