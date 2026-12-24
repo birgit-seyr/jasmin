@@ -81,8 +81,19 @@ afterAll(() => server.close());
 // test queued run before vitest removes jsdom, or the run fails with "window is
 // not defined" although every test passed. Taken at load time, so a test's fake
 // timers can't hold it back.
+// Animation frames stop first: a toast the last test opened renders only after
+// the cleanup below and then sets state on every frame, without end.
+let testsFinished = false;
+if (typeof window !== "undefined") {
+  const requestFrame = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) =>
+    requestFrame((time) => {
+      if (!testsFinished) callback(time);
+    });
+}
 const queueImmediate = globalThis.setImmediate;
 afterAll(async () => {
+  testsFinished = true;
   for (let turn = 0; turn < 20; turn += 1) {
     await new Promise<void>((resolve) => queueImmediate(() => resolve()));
   }

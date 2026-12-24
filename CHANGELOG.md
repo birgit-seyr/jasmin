@@ -16,6 +16,9 @@ refactors, tests and tooling stay in the commit log.
 - A migration clears the rejection reasons and cooperative-share notes of
   members already erased, and the second copy of the address in the email log
   of registration codes. It can't be reversed.
+- The frontend runs on React Router 8. A fork's own pages that use only `Routes`,
+  `Link` and the hooks stay as they are; one with a data router (loaders,
+  actions) checks React Router's changelog for version 8 first.
 
 ### Behaviour changes
 
