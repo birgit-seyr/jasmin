@@ -50,18 +50,17 @@ updates:
     groups:
       patch-and-minor:
         update-types: ["minor", "patch"]
-    # Defer MAJOR bumps of dev-tooling we upgrade deliberately — each needs a
-    # migration (eslint flat-config, MUI core 9). This stops
+    # Majors we upgrade deliberately, each for the reason beside it. This stops
     # Dependabot re-opening the same red major PR every week; minor/patch for
     # these still flow through the group above. Remove an entry when you're
     # ready to do that upgrade.
     ignore:
+      # ESLint 10: eslint-plugin-jsx-a11y doesn't accept it as a peer yet (its
+      # range stops at 9), so `npm ci` fails.
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
-      # Scoped eslint packages (@eslint/js, @eslint/eslintrc, …) share the flat-
-      # config migration with `eslint` above, but the unscoped entry does NOT
-      # match a scoped name — so their majors slipped through and reopened a red
-      # PR every week. Defer them too until we do the eslint upgrade.
+      # @eslint/js follows eslint's major, and the entry above doesn't match a
+      # scoped name.
       - dependency-name: "@eslint/*"
         update-types: ["version-update:semver-major"]
       # A major of i18next and one of react-i18next are ONE migration, not two

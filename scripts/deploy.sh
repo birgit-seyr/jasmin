@@ -155,6 +155,14 @@ log "domain=$DOMAIN project=$PROJECT"
 # data over.
 ./scripts/upgrade_postgres.sh --check || die "not deploying."
 
+# 1e. Step 4 skips the snapshot and the migration trial while postgres isn't
+# running, as on a first deploy, which has no data volume yet. With one, a
+# stopped postgres holds data this deploy would migrate without either.
+if [ -z "$(docker compose ps -q --status running postgres)" ] && \
+   [ -n "$(docker volume ls -q --filter "name=${PROJECT}_postgres_data")" ]; then
+    die "postgres isn't running, but its data volume exists — not deploying without a snapshot of it. Start it with: docker compose up -d --wait postgres (docker compose logs postgres says why it stopped), then deploy again."
+fi
+
 # Container logs go to the systemd journal (docker-compose.yml); without the
 # retention drop-in from bootstrap-server.sh journald keeps its own defaults.
 [ -f /etc/systemd/journald.conf.d/90-jasmin.conf ] || \

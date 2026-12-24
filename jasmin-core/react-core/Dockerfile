@@ -21,7 +21,10 @@ WORKDIR /app
 RUN apk add --no-cache python3 make g++ libc6-compat
 
 COPY package.json package-lock.json* .npmrc ./
-RUN npm ci
+# npm skips an optional package it can't download without failing, and the
+# platform's rolldown binding is one: loading it here fails the layer, which
+# would otherwise be cached without it and break every later build.
+RUN npm ci && node -e "import('rolldown')"
 
 
 # -----------------------------------------------------------------------------

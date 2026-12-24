@@ -541,13 +541,16 @@ services:
     # (KUMA_PUSH_BACKUP_URL, KUMA_PUSH_HUEY_URL). Kuma runs on the same VM,
     # so it cannot report the whole host going down — that needs one check
     # from another machine.
-    image: louislam/uptime-kuma:1
+    image: louislam/uptime-kuma:2
+    environment:
+      # Kuma's own file database, not the MariaDB the image also carries.
+      UPTIME_KUMA_DB_TYPE: sqlite
     restart: unless-stopped
     logging: *default-logging
     security_opt: *no-new-privileges
     # Non-critical observability — capped (incl. CPU) so it can never starve
-    # postgres/backend.
-    mem_limit: 256m
+    # postgres/backend. It takes about 190 MB before it watches anything.
+    mem_limit: 384m
     pids_limit: 128
     cpus: 0.5
     ports:

@@ -50,6 +50,11 @@
 #   6. docker compose up -d --no-deps --force-recreate gateway, since that
 #      release's rollback.sh only restarts the gateway, which then lacks the
 #      allowlist mount of its checkout.
+# The old volume also brings back the people erased since the upgrade. So
+# before step 1, while the new version still runs, write their erasures to the
+# ledger: docker compose run --rm --no-deps -T backup ledger --strict
+# and right after step 5 erase them again, with the command in the header of
+# apps/gdpr/management/commands/replay_gdpr_deletions.py.
 # Once confirmed, remove the old volume (the script prints its name): it holds
 # personal data that later erasures no longer reach.
 #
@@ -336,11 +341,15 @@ log "comparing the two servers"
 [ "$(new_psql postgres <<< "$DATABASES_SQL")" = "$DATABASES" ] \
     || die "the new server doesn't hold the same databases as the old one."
 for database in $DATABASES; do
-    if ! diff <(old_psql "$database" <<< "$ROW_COUNTS_SQL") \
-              <(new_psql "$database" <<< "$ROW_COUNTS_SQL") > /dev/null; then
-        die "the row counts of ${database} differ between the two servers."
-    fi
-    log "  ${database}: $(old_psql "$database" <<< "$ROW_COUNTS_SQL" | wc -l | tr -d ' ') tables, every row count the same"
+    # Read before they are compared: two queries that both fail would leave two
+    # empty lists, which are the same.
+    old_counts="$(old_psql "$database" <<< "$ROW_COUNTS_SQL")" \
+        || die "couldn't count the rows of ${database} on Postgres ${CURRENT}."
+    new_counts="$(new_psql "$database" <<< "$ROW_COUNTS_SQL")" \
+        || die "couldn't count the rows of ${database} on Postgres ${TARGET}."
+    [ "$old_counts" = "$new_counts" ] \
+        || die "the row counts of ${database} differ between the two servers."
+    log "  ${database}: $(grep -c . <<< "$old_counts" || true) tables, every row count the same"
 done
 
 docker exec "$ONE_OFF" touch "/var/lib/postgresql/${MARKER}"

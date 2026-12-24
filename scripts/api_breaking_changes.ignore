@@ -7,12 +7,7 @@
 #   <METHOD> <path> removed the required property `<name>` from the response with the `200` status
 # Delete the lines once the release they compare against carries the change.
 
-# The office can write a cooperative share's paid_at, and the schema marks a
-# writable field that a request may leave out as optional in the response too.
-# Every response still carries it.
-GET /api/commissioning/coop_shares/ the response property `items/paid_at` became optional for the status `200`
-POST /api/commissioning/coop_shares/ the response property `paid_at` became optional for the status `201`
-GET /api/commissioning/coop_shares/{id}/ the response property `paid_at` became optional for the status `200`
-PATCH /api/commissioning/coop_shares/{id}/ the response property `paid_at` became optional for the status `200`
-PUT /api/commissioning/coop_shares/{id}/ the response property `paid_at` became optional for the status `200`
-POST /api/commissioning/coop_shares/{id}/confirm/ the response property `paid_at` became optional for the status `200`
+# The station's pickup sheet reads share_delivery_details/matrix/; no page of an
+# earlier release calls the plain list or a single row of it.
+GET /api/commissioning/share_delivery_details/ API path removed without deprecation
+GET /api/commissioning/share_delivery_details/{id}/ API path removed without deprecation
