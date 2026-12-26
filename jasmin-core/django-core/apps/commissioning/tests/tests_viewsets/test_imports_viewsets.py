@@ -23,8 +23,11 @@ from unittest import mock
 import pytest
 import time_machine
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.test import APIClient
 
 from apps.commissioning.models import (
     ExternalCodeMapping,
@@ -579,6 +582,45 @@ class TestShareImportBatchViewSet:
         assert resp.status_code == status.HTTP_200_OK
         assert len(resp.data) == 1
         assert resp.data[0]["delivery_week"] == 16
+
+    def test_the_overview_lists_every_batch_without_its_reports(
+        self, api_client, world
+    ):
+        uploads = [
+            api_client.post(
+                self.UPLOAD_URL,
+                {
+                    "file": _uploaded(
+                        f"w{week}.csv", _csv([f"2026,{week},{station},WED,VEG-M,1"])
+                    ),
+                    "year": 2026,
+                    "delivery_week": week,
+                },
+                format="multipart",
+            )
+            for week, station in ((15, "STN-1"), (16, "STN-NOPE"))
+        ]
+
+        with CaptureQueriesContext(connection) as queries:
+            resp = api_client.get(reverse("share_import_batch-overview"))
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert {row["id"] for row in resp.data} == {u.data["id"] for u in uploads}
+        # The reports stay in the database too.
+        assert not any("_report" in query["sql"] for query in queries)
+        failed = next(row for row in resp.data if row["delivery_week"] == 16)
+        assert failed["error_count"] == 1
+        assert not {"validation_report", "validation_errors", "diff_report"} & set(
+            failed
+        )
+
+    def test_the_overview_is_the_offices_only(self, member_user, tenant):
+        client = APIClient()
+        client.force_authenticate(user=member_user)
+
+        resp = client.get(reverse("share_import_batch-overview"))
+
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
 
 
 # ---------------------------------------------------------------------------

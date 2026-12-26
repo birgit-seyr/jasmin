@@ -6,6 +6,7 @@ from typing import Any
 from django.contrib.postgres.aggregates import StringAgg
 from django.db.models import Count, F, Prefetch, QuerySet
 from django.db.models.expressions import Exists, OuterRef
+from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -413,7 +414,7 @@ class ResellerViewSet(PIIReadLoggingMixin, RolePermissionsMixin, viewsets.ModelV
                 has_orders=Exists(
                     OrderContent.objects.filter(
                         order__reseller=OuterRef("pk"), **order_scope
-                    )
+                    ).exclude(amount=0)
                 ),
             )
 
@@ -1357,9 +1358,14 @@ class CommissioningListResellersViewSet(RolePermissionsMixin, viewsets.ViewSet):
             .prefetch_related(
                 Prefetch(
                     "ordercontent_set",
-                    queryset=OrderContent.objects.select_related(
-                        "share_article", "offer__share_article"
-                    ).order_by("share_article__name"),
+                    # A line set back to 0 has nothing to pack.
+                    queryset=OrderContent.objects.exclude(amount=0)
+                    .select_related("share_article", "offer__share_article")
+                    .order_by(
+                        Coalesce("offer__share_article__name", "share_article__name"),
+                        "size",
+                        "id",
+                    ),
                 )
             )
         )

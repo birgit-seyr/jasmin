@@ -3,6 +3,7 @@ from datetime import date
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
+from apps.authz.permissions import IsStaff, has_any_role
 from apps.shared.query_params import IsoWeekBodyMixin
 
 from ..errors import OrderableItemReferenceInvalid, ResellerFieldLocked
@@ -260,6 +261,12 @@ class ResellerSerializer(
         # Derived flag for the frontend checkbox. The reverse one-to-one raises
         # RelatedObjectDoesNotExist, an AttributeError, when no station is linked.
         data["is_also_delivery_station"] = hasattr(instance, "linked_delivery_station")
+
+        # The office's own note about the reseller, who reads this row on their
+        # order page.
+        request = self.context.get("request")
+        if request is None or not has_any_role(request, *IsStaff.required_roles):
+            data["note"] = ""
 
         return data
 

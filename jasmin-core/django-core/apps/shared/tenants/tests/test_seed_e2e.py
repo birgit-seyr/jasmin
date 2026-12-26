@@ -100,6 +100,8 @@ def test_seeds_mail_csv_format_member_plan_and_super_admin(debug_on):
     first, other = E2E_TENANTS
     tenant = Tenant.objects.get(schema_name=first.schema)
     assert tenant.csv_format == "de"
+    assert tenant.sepa_creditor_id
+    tenant.clean_fields()
     config = TenantEmailConfig.get_active_for_schema(first.schema)
     assert config is not None
     assert config.has_smtp_configured

@@ -436,6 +436,9 @@ class ShareDeliveryViewSet(
                 raise ForbiddenError("You may only request your own delivery gaps.")
 
         gaps = member_exception_gaps(member_id, years={year, year + 1})
+        if not privileged:
+            # The note is the office's own, as in DeliveryExceptionPeriodSerializer.
+            gaps = [{**gap, "note": ""} for gap in gaps]
         return Response(
             DeliveryExceptionGapSerializer(gaps, many=True).data,
             status=status.HTTP_200_OK,

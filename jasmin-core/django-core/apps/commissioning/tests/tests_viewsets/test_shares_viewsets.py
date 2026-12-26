@@ -2883,14 +2883,25 @@ class TestShareDeliveryExceptionGaps:
         point of the self-scoping. exception_gaps must be in the viewset's
         ``read_actions``, else the member is 403'd by write_permission=IsOffice
         before the self-check runs."""
+        from isoweek import Week
+
         member = MemberFactory(user=member_user)
         variation = ShareTypeVariationFactory()
         self._confirmed_subscription(member, variation)
+        pause = Week(2026, 40)
+        DeliveryExceptionPeriod.objects.create(
+            share_type_variation=variation,
+            valid_from=pause.monday(),
+            valid_until=pause.sunday(),
+            note="Betriebsprüfung",
+        )
 
         client = APIClient()
         client.force_authenticate(user=member_user)
         resp = client.get(self.URL, {"member": str(member.id), "year": 2026})
         assert resp.status_code == status.HTTP_200_OK, resp.data
+        # The paused week, without the office's note on it.
+        assert [(gap["delivery_week"], gap["note"]) for gap in resp.data] == [(40, "")]
 
     def test_member_may_not_fetch_another_members_gaps(self, member_user, tenant):
         """Self-scoping still bites: a member asking for someone else's gaps

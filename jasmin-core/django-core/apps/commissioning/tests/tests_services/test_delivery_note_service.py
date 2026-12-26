@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 
-from apps.commissioning.models import Offer
+from apps.commissioning.models import CrateOrderContent, Offer
 from apps.commissioning.services.delivery_note_service import DeliveryNoteService
 from apps.commissioning.tests.factories import (
     CrateFactory,
@@ -72,6 +73,49 @@ class TestCreateFromOrder:
         dn = DeliveryNoteService.create_from_order(order)
 
         assert dn.crate_items.count() == 1
+
+    def test_leaves_out_a_line_set_back_to_zero(self, tenant):
+        order = OrderFactory()
+        ordered = OrderContentFactory(order=order, amount=Decimal("5.000"))
+        OrderContentFactory(order=order, amount=Decimal("0"))
+
+        dn = DeliveryNoteService.create_from_order(order)
+
+        assert dn.items.get().order_content == ordered
+
+    def test_refuses_an_order_of_nothing_but_zeros(self, tenant):
+        order = OrderFactory()
+        OrderContentFactory(order=order, amount=Decimal("0"))
+
+        with pytest.raises(JasminError) as refused:
+            DeliveryNoteService.create_from_order(order)
+
+        assert refused.value.code == "delivery_note.nothing_ordered"
+        order.refresh_from_db()
+        assert order.is_finalized is False
+
+    def test_crates_kept_off_documents_do_not_make_up_for_the_zeros(self, tenant):
+        order = OrderFactory()
+        OrderContentFactory(order=order, amount=Decimal("0"))
+        CrateOrderContent.objects.create(
+            order=order,
+            crate_type=CrateFactory(),
+            amount=2,
+            price_per_unit=Decimal("1.00"),
+            tax_rate=Decimal("19.00"),
+        )
+
+        with (
+            patch(
+                "apps.commissioning.services.delivery_note_service."
+                "crates_should_be_on_documents",
+                return_value=False,
+            ),
+            pytest.raises(JasminError) as refused,
+        ):
+            DeliveryNoteService.create_from_order(order)
+
+        assert refused.value.code == "delivery_note.nothing_ordered"
 
     def test_finalizes_order_on_creation(self, tenant):
         order = OrderFactory()

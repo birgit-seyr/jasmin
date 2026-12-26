@@ -17,6 +17,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
+from django.db.models import Q
 
 from apps.commissioning.models import (
     ConsentRecord,
@@ -32,7 +33,7 @@ from apps.notifications.models import EmailLog
 from apps.payments.models import BillingProfile
 
 from ..field_classes import FieldClass, get_classification
-from .retention import retention_reasons
+from .retention import retention_reasons, unfunded_coop_shares
 from .subject_emails import SubjectEmailKeys, subject_email_keys
 from .subjects import ErasureSubject
 
@@ -187,7 +188,8 @@ class PreviewMixin:
 
         ``row_count`` is the number of rows that would actually change; for the
         Subscription / CoopShare / MemberLoan reasons the executor's bulk
-        ``.update`` skips null reasons, so only rows carrying a reason count. For
+        ``.update`` skips null reasons, so only rows carrying a reason count, plus
+        the coop share requests that came to nothing, which are deleted. For
         CoopShareTransfer it counts the transfers with a note plus the coop share
         rows those transfers created with a note, the other member's rows included.
         """
@@ -206,8 +208,14 @@ class PreviewMixin:
             presence["commissioning.Subscription"] = presence_and_row_count(
                 Subscription, member=member, cancellation_reason__isnull=False
             )
-            presence["commissioning.CoopShare"] = presence_and_row_count(
-                CoopShare, member=member, cancellation_reason__isnull=False
+            # Those with a reason to clear and the requests deleted altogether.
+            coop_share_rows = CoopShare.objects.filter(
+                Q(cancellation_reason__isnull=False) | unfunded_coop_shares(),
+                member=member,
+            ).count()
+            presence["commissioning.CoopShare"] = (
+                coop_share_rows > 0,
+                coop_share_rows,
             )
             presence["commissioning.MemberLoan"] = presence_and_row_count(
                 MemberLoan, member=member, cancelled_reason__isnull=False

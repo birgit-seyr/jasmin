@@ -262,7 +262,11 @@ def calculate_member_dashboard_statistics() -> dict:
     pending_members = members.filter(
         admin_confirmed=False, cancelled_at__isnull=True
     ).count()
-    cancelled_members = members.filter(cancelled_at__isnull=False).count()
+    # Memberships that ended: the erasure of a rejected applicant or a trial
+    # member who never joined stamps a cancellation too.
+    cancelled_members = members.filter(
+        cancelled_at__isnull=False, admin_confirmed=True, is_trial=False
+    ).count()
 
     # Average age of current (non-cancelled) members with a known birth date.
     today = timezone.localdate()

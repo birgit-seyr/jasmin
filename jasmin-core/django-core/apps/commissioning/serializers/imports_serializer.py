@@ -123,6 +123,24 @@ class ShareImportBatchSerializer(serializers.ModelSerializer):
         return stored_row_errors(batch.validation_report)
 
 
+class ShareImportBatchOverviewSerializer(serializers.ModelSerializer):
+    """A batch without its two reports, which can hold thousands of rows each."""
+
+    class Meta:
+        model = ShareImportBatch
+        fields = [
+            "id",
+            "original_filename",
+            "year",
+            "delivery_week",
+            "status",
+            "row_count",
+            "error_count",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
 class ShareImportUploadSerializer(IsoWeekBodyMixin):
     file = serializers.FileField(
         validators=[FileExtensionValidator(allowed_extensions=["csv"])],

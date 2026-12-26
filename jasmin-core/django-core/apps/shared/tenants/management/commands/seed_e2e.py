@@ -15,8 +15,9 @@ writes the ``test`` tenant a developer works in:
 Each gets an admin ``admin@<domain>`` and the ``seed_test_users`` personas
 (password ``Test-Test-2026``), all in English and without two-factor devices,
 so a login through the UI never stops at a code prompt. ``e2e`` also sends its
-mail to the dev stack's MailHog and keeps the ``de`` CSV format (``;`` as the
-delimiter, ``dd.mm.yyyy`` dates) under its English UI.
+mail to the dev stack's MailHog, keeps the ``de`` CSV format (``;`` as the
+delimiter, ``dd.mm.yyyy`` dates) under its English UI, and has the bank details
+a SEPA export needs.
 
 The platform gets a super-admin ``e2e-superadmin@example.com`` with the same
 password, for the super-admin flow on ``marillen.localhost``.
@@ -48,6 +49,13 @@ E2E_LANGUAGE = "en"
 E2E_SMTP_HOST = "mailhog"
 E2E_SMTP_PORT = 1025
 E2E_CSV_FORMAT = "de"
+# The published test values: a valid IBAN and creditor id of nobody's.
+E2E_SEPA_CREDITOR = {
+    "iban": "DE89370400440532013000",
+    "sepa_creditor_name": "E2E Farm",
+    "sepa_creditor_id": "DE98ZZZ09999999999",
+    "sepa_creditor_bic": "COBADEFFXXX",
+}
 E2E_SUPER_ADMIN_EMAIL = "e2e-superadmin@example.com"
 E2E_PASSWORD = "Test-Test-2026"  # noqa: S105 - the documented dev persona password
 
@@ -119,6 +127,7 @@ class Command(BaseCommand):
             self._remove_two_factor(e2e_tenant.schema)
             if e2e_tenant.commissioning_data:
                 self._mail_to_mailhog_and_csv_format(e2e_tenant.schema)
+                self._sepa_creditor(e2e_tenant.schema)
                 with schema_context(e2e_tenant.schema):
                     call_command("seed_e2e_commissioning", stdout=self.stdout)
 
@@ -166,6 +175,11 @@ class Command(BaseCommand):
             if tenant.csv_format != E2E_CSV_FORMAT:
                 tenant.csv_format = E2E_CSV_FORMAT
                 tenant.save(update_fields=["csv_format"])
+
+    def _sepa_creditor(self, schema: str) -> None:
+        # Without them the export of a billing run is refused.
+        with schema_context(get_public_schema_name()):
+            Tenant.objects.filter(schema_name=schema).update(**E2E_SEPA_CREDITOR)
 
     def _remove_two_factor(self, schema: str) -> None:
         # A persona someone enrolled by hand would stop the suite's UI login at

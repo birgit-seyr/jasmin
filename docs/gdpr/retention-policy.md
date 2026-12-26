@@ -22,6 +22,7 @@ answer to audit questions like:
 | Offer PDFs sent to resellers (`OfferPdf`) | **6 years** from the end of the calendar year they were sent in; one that was never sent, **7 days**, until the next weekly run | `cleanup_offer_pdfs` (`apps/commissioning/tasks.py`, Huey periodic task, Sundays 02:50) deletes row and file; an erasure of the reseller doesn't | Sent commercial letters: HGB §257, GoBD §147 AO (DE) |
 | Member master data — active members | **For the duration of membership** + 10 years from last payment | DB row + backups; no automatic deletion | Tax law (joint liability for membership fees, SEPA mandate records) |
 | Ex-member personal data | **10 years** from last payment, then **anonymise** (replace PII with NULL while keeping aggregate/sequence integrity) | Anonymisation cron (see ACTION below) | DSGVO Art. 5(1)(e) "storage limitation"; balanced against tax-law obligation |
+| Rejected applicants, and trial members who never join (`Member`, its login) | **6 months** after the rejection or the end of the trial, then **anonymise**; **10 years** if they were charged for anything, paid for a cooperative share or had a regular subscription. A trial member without a subscription counts from their admission, and nobody before 6 months have passed since they or their last subscription were entered. An undecided application, an applicant invited again, a trial member on the waiting list or with cooperative shares requested, and a lender are kept | The same anonymisation cron, except while the tenant is in onboarding mode (`apps/gdpr/services/lapsed_applicants.py`) | DSGVO Art. 5(1)(e): no contract, or one that is over; charges are accounting records (GoBD §147 AO) |
 | Reseller personal data (`Reseller`, its `ContactEntity` and login) | **10 years** from the end of the calendar year of the reseller's last order, delivery note or invoice, then **anonymise**; a reseller with none of them is kept, and so is one that still supplies the farm (an active seller or supplier, or bought from within the period) | The same anonymisation cron, unless an invoice is still owed; a login that is also a member's or staff's stays, released from the reseller | HGB §257, GoBD §147 AO (DE); DSGVO Art. 5(1)(e) |
 | Support tickets (`SupportTicket`, `SupportTicketMessage`) | **180 days** after the last activity in a resolved or closed ticket; an open one is kept | `prune_old_support_tickets` (`apps/shared/support/tasks.py`, Huey periodic task, daily 04:50) deletes the ticket and its messages | DSGVO Art. 5(1)(e); the free text can name members |
 | Change history (`auditlog_logentry`) | **Forever** | Default django-auditlog behaviour (no pruning) | Small row size, high audit value; documents survive even after their source row is deleted (generic FK) |
@@ -68,7 +69,9 @@ aren't part of the document hash.
   (Huey periodic task, daily 03:00) walks every tenant and
   anonymises Members whose `cancelled_effective_at` is more than
   10 years ago, honouring `check_retention_blocks` for ex-members
-  with open CoopShares / open invoices.
+  with open CoopShares / open invoices. Rejected applicants and
+  trial members who never joined go the same way after 6 months or 10 years
+  (table above).
 - [x] **Backup pruning script** — DONE 2026-06-03.
   `prune_old_backups` in `apps/shared/tenants/tasks.py` (Huey
   periodic task, daily 05:00) enforces the retention window above

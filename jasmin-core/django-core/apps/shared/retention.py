@@ -14,6 +14,11 @@ it applies.
 # ``GDPRService.check_retention_blocks``).
 EX_MEMBER_RETENTION_YEARS = 10
 
+# Rejected applicants, and trial members who never joined, once their trial is
+# over: long enough for a question about the decision. Whoever was charged for
+# something keeps the ten years above.
+APPLICANT_RETENTION_MONTHS = 6
+
 # HGB §257 (1, 4) / AO §147 (1, 3) — invoices and the records behind them:
 # ten years from the end of the calendar year of a reseller's last order,
 # delivery note or invoice. After that the reseller's personal data goes.

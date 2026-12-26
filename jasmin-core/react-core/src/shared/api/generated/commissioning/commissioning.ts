@@ -144,6 +144,7 @@ import type {
   CommissioningShareDeliveryOverviewListParams,
   CommissioningShareDeliveryPendingOptinListParams,
   CommissioningShareImportBatchesListParams,
+  CommissioningShareImportBatchesOverviewListParams,
   CommissioningShareTypeVariationAmountsForPlanningRetrieve200,
   CommissioningShareTypeVariationAmountsForPlanningRetrieveParams,
   CommissioningShareTypeVariationPriceListParams,
@@ -388,6 +389,7 @@ import type {
   ShareDeliveryRequest,
   ShareImportApplyValidationFailedResponse,
   ShareImportBatch,
+  ShareImportBatchOverview,
   ShareImportUploadRequest,
   ShareOptionItem,
   ShareRequest,
@@ -29212,6 +29214,100 @@ export const useCommissioningShareImportBatchesPreviewCreate = <TError = ShareIm
       return useMutation(getCommissioningShareImportBatchesPreviewCreateMutationOptions(options), queryClient);
     }
     /**
+ * The past import batches without their reports.
+ */
+export const commissioningShareImportBatchesOverviewList = (
+    params?: CommissioningShareImportBatchesOverviewListParams,
+ signal?: AbortSignal
+) => {
+
+
+      return axiosService<ShareImportBatchOverview[]>(
+      {url: `/api/commissioning/share_import_batches/overview/`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getCommissioningShareImportBatchesOverviewListQueryKey = (params?: CommissioningShareImportBatchesOverviewListParams,) => {
+    const queryKey = [
+    `/api/commissioning/share_import_batches/overview/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, ErrorResponse>;
+    }
+
+
+export const getCommissioningShareImportBatchesOverviewListQueryOptions = <TData = Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError = ErrorResponse>(params?: CommissioningShareImportBatchesOverviewListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCommissioningShareImportBatchesOverviewListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>> = ({ signal }) => commissioningShareImportBatchesOverviewList(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError> }
+}
+
+export type CommissioningShareImportBatchesOverviewListQueryResult = NonNullable<Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>>
+export type CommissioningShareImportBatchesOverviewListQueryError = ErrorResponse
+
+
+/** The past import batches without their reports. */
+export function useCommissioningShareImportBatchesOverviewList<TData = Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError = ErrorResponse>(
+ params: undefined |  CommissioningShareImportBatchesOverviewListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>,
+          TError,
+          Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError> }
+/** The past import batches without their reports. */
+export function useCommissioningShareImportBatchesOverviewList<TData = Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError = ErrorResponse>(
+ params?: CommissioningShareImportBatchesOverviewListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>,
+          TError,
+          Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError> }
+/** The past import batches without their reports. */
+export function useCommissioningShareImportBatchesOverviewList<TData = Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError = ErrorResponse>(
+ params?: CommissioningShareImportBatchesOverviewListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError> }
+/** The past import batches without their reports. */
+export function useCommissioningShareImportBatchesOverviewList<TData = Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError = ErrorResponse>(
+ params?: CommissioningShareImportBatchesOverviewListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError> } {
+
+  const queryOptions = getCommissioningShareImportBatchesOverviewListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareImportBatchesOverviewList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * Read-only listing/detail for past import batches.
  *
  * Mutations (upload, validate, preview, apply) live on dedicated

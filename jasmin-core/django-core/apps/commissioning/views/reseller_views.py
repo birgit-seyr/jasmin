@@ -272,6 +272,7 @@ class DaysWithOrdersView(APIViewRolePermissionsMixin, APIView):
             OrderContent.objects.filter(
                 order__year=year, order__delivery_week=delivery_week
             )
+            .exclude(amount=0)
             .values_list("order__day_number", flat=True)
             .distinct()
         )

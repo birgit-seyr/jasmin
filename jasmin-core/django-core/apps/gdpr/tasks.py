@@ -5,7 +5,8 @@ Three tasks live here:
   * ``anonymise_long_cancelled_members`` — enforces the 10-year retention
     clock that the published retention policy advertises. Without this
     task, ``Member.objects.filter(cancelled_effective_at__lt=ten_years_ago)``
-    would find PII the policy claims is erased. It erases the resellers past
+    would find PII the policy claims is erased. It erases rejected applicants
+    and trial members who never joined after months, and the resellers past
     their own retention the same way, and deletes the files an earlier
     erasure had to keep until their own retention window closed.
 
@@ -45,6 +46,7 @@ from collections.abc import Callable
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from huey import crontab
@@ -58,8 +60,11 @@ from apps.commissioning.models import (
     Purchase,
     Reseller,
 )
+from apps.commissioning.services.member_cancellation import lock_open_subscriptions
+from apps.commissioning.services.onboarding_policy import onboarding_mode_enabled
 from apps.gdpr.errors import RetentionPeriodActive
 from apps.gdpr.services import GDPRService
+from apps.gdpr.services.lapsed_applicants import lapsed_applicants
 from apps.gdpr.services.subjects import (
     ErasureSubject,
     anonymized_member_q,
@@ -173,7 +178,7 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
         the member and without the member role
         (``ErasureSubject.of_ex_member``).
       * ``gdpr.ex_member_blocked`` (WARNING) — retention block fired
-        despite 10y+ elapsed. Usually means open CoopShares, open
+        although the retention is over. Usually means open CoopShares, open
         invoices, or active subscriptions that should have been
         closed at member exit. Office needs to clean those up; the
         member will keep showing up here until they do. The operator gets
@@ -181,6 +186,11 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
       * ``gdpr.ex_member_anonymisation_failed`` (ERROR, with traceback) — the
         erasure raised. The operator gets an email per tenant listing those
         members, at most once a day; the sweep tries them again every night.
+
+    Rejected applicants and trial members who never joined go the same way
+    (:func:`lapsed_applicants`), under the same events and counted with the
+    ex-members, except in onboarding mode: the office is then still entering
+    old records, and a trial from years ago may be about to get its shares.
 
     Resellers go the same way once their last order, delivery note or invoice
     is past their retention (``_resellers_past_retention``), logged as
@@ -227,8 +237,8 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
             alert_operator(
                 f"{tenant.name}: {len(failed_member_ids)} ex-member erasure(s) failed",
                 f"Tenant '{tenant.name}' (schema {tenant.schema_name}): the "
-                f"erasure of these ex-members past the {EX_MEMBER_RETENTION_YEARS}-"
-                f"year retention raised an error: {', '.join(failed_member_ids)}. "
+                "erasure of these ex-members, applicants or trial members past "
+                f"their retention raised an error: {', '.join(failed_member_ids)}. "
                 "The huey container's log (docker compose logs huey) holds each "
                 "traceback as gdpr.ex_member_anonymisation_failed; the sweep tries "
                 "them again every night.",
@@ -239,7 +249,7 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
             alert_operator(
                 f"{tenant.name}: {blocked} ex-member erasure(s) blocked",
                 f"Tenant '{tenant.name}' (schema {tenant.schema_name}) has "
-                f"{blocked} ex-member(s) past the {EX_MEMBER_RETENTION_YEARS}-year "
+                f"{blocked} ex-member(s), applicant(s) or trial member(s) past their "
                 "retention whose erasure is blocked by open records (coop shares, "
                 "invoices, subscriptions or charges). The office has to close "
                 "them; the backend log lists each as gdpr.ex_member_blocked.",
@@ -292,15 +302,22 @@ def _run_for_current_schema(
 
     today = timezone.localdate()
 
-    for member in _candidates_for_anonymisation(cutoff).iterator():
-        days_since = (today - member.cancelled_effective_at).days
-        # ``GDPRService.anonymize_subject`` is already
-        # ``@transaction.atomic``; a failure rolls back the per-member
-        # scrub. The outer loop is intentionally NOT wrapped, so one
-        # failing member doesn't poison the rest of the run.
+    due = _candidates_for_anonymisation(cutoff)
+    to_erase = [(member, due) for member in due]
+    if not onboarding_mode_enabled():
+        due = lapsed_applicants(today).exclude(cancelled_effective_at__lte=cutoff)
+        to_erase += [(member, due) for member in due]
+
+    for member, still_due in to_erase:
+        days_since = (
+            (today - member.cancelled_effective_at).days
+            if member.cancelled_effective_at
+            else None
+        )
+        # One transaction per member: a failure rolls back that member's scrub
+        # and doesn't poison the rest of the run.
         try:
-            subject = ErasureSubject.of_ex_member(member)
-            GDPRService.anonymize_subject(subject)
+            subject = _erase_if_still_due(member, still_due)
         except RetentionPeriodActive as exc:
             reasons = exc.details.get("reasons", [])
             log.warning(
@@ -319,6 +336,8 @@ def _run_for_current_schema(
             if failed_member_ids is not None:
                 failed_member_ids.append(member.pk)
         else:
+            if subject is None:
+                continue
             log.info(
                 "gdpr.ex_member_anonymised member_id=%s days_since_cancellation=%s",
                 member.pk,
@@ -333,6 +352,24 @@ def _run_for_current_schema(
             anonymised += 1
 
     return anonymised, blocked
+
+
+@transaction.atomic
+def _erase_if_still_due(
+    member: Member, still_due: QuerySet[Member]
+) -> ErasureSubject | None:
+    """Erase ``member`` and return the erased subject, or None when the office
+    has changed the record since it was picked (an application re-opened, say).
+
+    Asked again under the locks the erasure takes itself, in its order.
+    """
+    lock_open_subscriptions(member.pk)
+    member = Member.objects.select_for_update().get(pk=member.pk)
+    if not still_due.filter(pk=member.pk).exists():
+        return None
+    subject = ErasureSubject.of_ex_member(member)
+    GDPRService.anonymize_subject(subject)
+    return subject
 
 
 def _sweep_resellers(tenant, cutoff: datetime.date, counters: dict[str, int]) -> None:

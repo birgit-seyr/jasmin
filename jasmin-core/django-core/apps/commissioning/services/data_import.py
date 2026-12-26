@@ -32,7 +32,9 @@ import csv
 import datetime
 import io
 import logging
+import re
 from dataclasses import dataclass, field
+from itertools import islice
 from typing import Any
 
 from django.core.exceptions import NON_FIELD_ERRORS
@@ -206,14 +208,19 @@ def _row_to_payload(
     return payload
 
 
+def _fields_of(
+    serializer_cls: type[drf_serializers.BaseSerializer],
+) -> dict[str, drf_serializers.Field]:
+    return dict(serializer_cls().fields)
+
+
 def _collect_bool_fields(
     serializer_cls: type[drf_serializers.BaseSerializer],
 ) -> set[str]:
     """Field names typed as ``BooleanField`` on the serializer."""
-    instance = serializer_cls()
     return {
         name
-        for name, field_obj in instance.fields.items()
+        for name, field_obj in _fields_of(serializer_cls).items()
         if isinstance(field_obj, drf_serializers.BooleanField)
     }
 
@@ -401,6 +408,50 @@ def _split_template_rows(
     return headers, data_lines, first_data_row_number
 
 
+_GERMAN_DATE = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
+_GERMAN_DECIMAL = re.compile(r"-?[\d.]*\d,\d+")
+
+
+def _read_german_cells(
+    serializer_cls: type[drf_serializers.BaseSerializer],
+    headers: list[str],
+    lines: list[_CsvLine],
+) -> None:
+    """Rewrite the dates and decimals of a semicolon file as the serializers read
+    them: the German spreadsheet that chose the semicolon also writes
+    ``31.12.2026`` and ``1.250,50``. Only in date and number fields; in a text
+    field either may be meant as it stands."""
+    fields = _fields_of(serializer_cls)
+    for line in lines:
+        for index, (header, raw) in enumerate(zip(headers, line.cells, strict=False)):
+            cell, field_obj = raw.strip(), fields.get(header)
+            if isinstance(field_obj, drf_serializers.DateField):
+                if date := _GERMAN_DATE.fullmatch(cell):
+                    day, month, year = date.groups()
+                    line.cells[index] = f"{year}-{month:0>2}-{day:0>2}"
+            elif isinstance(
+                field_obj, (drf_serializers.DecimalField, drf_serializers.FloatField)
+            ) and _GERMAN_DECIMAL.fullmatch(cell):
+                line.cells[index] = cell.replace(".", "").replace(",", ".")
+
+
+def _delimiter_of(text: str) -> str:
+    """The delimiter of an upload: a semicolon, which a spreadsheet saves in
+    German, when its schema row is field names between semicolons, else a comma.
+
+    The schema row is the second line at the latest. Its field names hold
+    neither character, while titles and values may.
+    """
+
+    def is_semicolon_schema_row(line: str) -> bool:
+        return ";" in line and all(
+            re.fullmatch(r"\w*", cell.strip(' \t"')) for cell in line.split(";")
+        )
+
+    lines = (line for line in text.splitlines() if line.strip(" \t,;"))
+    return ";" if any(map(is_semicolon_schema_row, islice(lines, 2))) else ","
+
+
 def _read_csv_rows(file_bytes: bytes, *, max_lines: int) -> list[_CsvLine]:
     """Decode the upload and return its lines, dropping blank ones.
 
@@ -409,7 +460,8 @@ def _read_csv_rows(file_bytes: bytes, *, max_lines: int) -> list[_CsvLine]:
     byte cap the view applies before calling in — the decode here materialises
     whatever bytes it is handed.
     """
-    reader = csv.reader(io.StringIO(_decode_csv(file_bytes)))
+    text = _decode_csv(file_bytes)
+    reader = csv.reader(io.StringIO(text), delimiter=_delimiter_of(text))
     lines: list[_CsvLine] = []
     while len(lines) < max_lines:
         try:
@@ -621,6 +673,30 @@ def _rows_in_import_order(
     return rows
 
 
+def _upload_rows(
+    model_name: str,
+    serializer_cls: type[drf_serializers.BaseSerializer],
+    file_bytes: bytes,
+) -> tuple[list[str], list[_CsvLine], int]:
+    """The upload's field names, its data lines and the number of the first one,
+    refusing a file without any or with too many."""
+    # One line past what a full-size upload needs (the three template rows plus
+    # the cap): enough to tell "at the cap" from "over it", and it keeps the
+    # parse off the rest of a runaway file (whose bytes the view caps first).
+    all_lines = _read_csv_rows(file_bytes, max_lines=_MAX_IMPORT_ROWS + 4)
+    if len(all_lines) < 2:
+        raise DataImportInvalid(
+            "CSV must contain at least a header row and one data row."
+        )
+
+    headers, data_lines, first_data_row_number = _split_template_rows(all_lines)
+    if len(data_lines) > _MAX_IMPORT_ROWS:
+        raise _too_many_rows(model_name)
+    if _delimiter_of(_decode_csv(file_bytes)) == ";":
+        _read_german_cells(serializer_cls, headers, data_lines)
+    return headers, data_lines, first_data_row_number
+
+
 def import_rows_from_csv(
     model_name: str,
     file_bytes: bytes,
@@ -650,18 +726,9 @@ def import_rows_from_csv(
     serializer_cls = get_serializer_for_model(model_name)
     options = options or ImportOptions()
     check_fixed_values(serializer_cls, options.fixed_values)
-    # One line past what a full-size upload needs (the three template rows plus
-    # the cap): enough to tell "at the cap" from "over it", and it keeps the
-    # parse off the rest of a runaway file (whose bytes the view caps first).
-    all_lines = _read_csv_rows(file_bytes, max_lines=_MAX_IMPORT_ROWS + 4)
-    if len(all_lines) < 2:
-        raise DataImportInvalid(
-            "CSV must contain at least a header row and one data row."
-        )
-
-    headers, data_lines, first_data_row_number = _split_template_rows(all_lines)
-    if len(data_lines) > _MAX_IMPORT_ROWS:
-        raise _too_many_rows(model_name)
+    headers, data_lines, first_data_row_number = _upload_rows(
+        model_name, serializer_cls, file_bytes
+    )
     reserved_member_quota_ids: list[str] = []
     if model_name == "member" and not dry_run:
         # The interactive create path (MemberViewSet.create) is volume-capped, so

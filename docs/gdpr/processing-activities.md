@@ -75,7 +75,7 @@ implements all of them — paths refer to `apps/` packages.
 | Source                      | Self-submitted via the public registration wizard                                                                                  |
 | Recipients                  | Office staff (role `office`); admin users (role `admin`)                                                                           |
 | Third-country transfers     | None                                                                                                                               |
-| Retention                   | Active membership + 10 years post-cancellation (GenG §31); then anonymisation                                                      |
+| Retention                   | Active membership + 10 years post-cancellation (GenG §31); rejected applicants and trial members who never join: 6 months after the rejection or the end of the trial, 10 years if they were charged, paid for a cooperative share or had a regular subscription; then anonymisation |
 | Security measures           | Field-level encryption for IBAN; TLS in transit; per-tenant schema isolation; role-based access; auditlog on writes; rate-limiting |
 | Code locations              | `apps/accounts/`, `apps/commissioning/`, `apps/authz/`                                                                             |
 

@@ -139,6 +139,9 @@ ACTIVITIES: list[Activity] = [
         third_country_transfers="None",
         retention=(
             "Active membership + 10 years post-cancellation (GenG §31); "
+            "rejected applicants and trial members who never join: 6 months "
+            "after the rejection or the end of the trial, 10 years if they were "
+            "charged, paid for a cooperative share or had a regular subscription; "
             "then anonymisation"
         ),
         security_measures=(

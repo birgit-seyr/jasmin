@@ -312,16 +312,16 @@ class OfferService:
                     }
                 )
 
+            OfferService._assign_stock_and_share_needs(
+                group_items, stock_amounts, share_content_amounts
+            )
             for item_data in group_items.values():
                 share_article = item_data["share_article"]
                 forecast_size = item_data["size"]
 
                 # Compute the offer's unit + PU amount, or a skip reason.
                 offer_unit, amount_pu, skip_reason = OfferService._evaluate_offer_item(
-                    item_data,
-                    stock_amounts,
-                    share_content_amounts,
-                    offer_group,
+                    item_data, offer_group
                 )
                 if skip_reason is not None:
                     skipped_count += 1
@@ -417,80 +417,22 @@ class OfferService:
 
     @staticmethod
     def _evaluate_offer_item(
-        item_data: dict,
-        stock_amounts: dict[tuple, Decimal],
-        share_content_amounts: dict[tuple, Decimal],
-        offer_group: OfferGroup,
+        item_data: dict, offer_group: OfferGroup
     ) -> tuple[str | None, Decimal | None, dict | None]:
-        """Decide the offer unit + PU amount for one forecast item, or produce a
-        skip reason.
+        """Decide the PU amount for one offer item, or produce a skip reason.
 
         Returns ``(offer_unit, amount_pu, None)`` when an offer should be built,
         or ``(None, None, skip_reason)`` when the item is skipped (no available
-        amount / missing PU conversion / amount below one PU). This covers the
-        unit resolution, stock+share netting and PU conversion — everything
-        BEFORE the existing-offer dedup check and the create, which stay in the
-        orchestrator (they mutate the run-wide idempotency set and hit the DB).
+        amount / missing PU conversion / amount below one PU). The
+        existing-offer dedup check and the create stay in the orchestrator (they
+        mutate the run-wide idempotency set and hit the DB).
         """
         share_article = item_data["share_article"]
-        forecast_unit = item_data["unit"]
+        offer_unit = item_data["unit"]
         forecast_size = item_data["size"]
-        forecast_amount = item_data["forecast_amount"]
-
-        commissioning_unit = share_article.default_commissioning_unit or forecast_unit
-
-        # Convert the forecast to the article's commissioning unit. If the
-        # per-size conversion factor is missing, fall back to the ORIGINAL
-        # forecast unit/amount rather than skipping the offer — the offer
-        # is still useful in its source unit. Everything below (stock/share
-        # netting, PU, pricing, amount_per_pu) then keys off ``offer_unit``.
-        if forecast_unit != commissioning_unit:
-            converted = OfferService._convert_amount(
-                forecast_amount,
-                forecast_unit,
-                commissioning_unit,
-                forecast_size,
-                share_article,
-            )
-            if converted:
-                offer_amount = converted
-                offer_unit = commissioning_unit
-            else:
-                offer_amount = forecast_amount
-                offer_unit = forecast_unit
-        else:
-            offer_amount = forecast_amount
-            offer_unit = forecast_unit
-
-        # Convert stock and share needs to the CHOSEN offer unit (= the
-        # commissioning unit normally, or the original forecast unit when
-        # the conversion factor was missing) so offer_amount + stock −
-        # needed below all share one unit.
-        stock_amount = sum(
-            OfferService._convert_amount(
-                val,
-                stock_key[1],
-                offer_unit,
-                forecast_size,
-                share_article,
-            )
-            or Decimal("0")
-            for stock_key, val in stock_amounts.items()
-            if stock_key[0] == share_article.id and stock_key[2] == forecast_size
-        )
-
-        share_needed = sum(
-            OfferService._convert_amount(
-                val,
-                stock_key[1],
-                offer_unit,
-                forecast_size,
-                share_article,
-            )
-            or Decimal("0")
-            for stock_key, val in share_content_amounts.items()
-            if stock_key[0] == share_article.id and stock_key[2] == forecast_size
-        )
+        offer_amount = item_data["forecast_amount"]
+        stock_amount = item_data["stock_amount"]
+        share_needed = item_data["share_needed"]
 
         total_available = offer_amount + stock_amount - share_needed
         if total_available <= 0:
@@ -610,7 +552,8 @@ class OfferService:
         """The week's forecast amounts per offer group, for the whole
         offer-group set in two queries.
 
-        Returns ``{offer_group_id_str: {(share_article_id, unit, size): {...}}}``.
+        Returns ``{offer_group_id_str: {(share_article_id, unit, size): {...}}}``,
+        the unit being the one the article is offered in (``_in_offer_unit``).
         A forecast is included in a group iff it is ``for_all_resellers`` OR
         linked to that group through ForecastOfferGroup, and counted once even
         when both hold.
@@ -638,17 +581,90 @@ class OfferService:
                     or offer_group.id in group_ids_by_forecast.get(forecast.id, set())
                 ):
                     continue
-                key = (forecast.share_article_id, forecast.unit, forecast.size)
+                offer_unit, amount = OfferService._in_offer_unit(forecast)
+                key = (forecast.share_article_id, offer_unit, forecast.size)
                 if key not in group_items:
                     group_items[key] = {
                         "share_article": forecast.share_article,
-                        "unit": forecast.unit,
+                        "unit": offer_unit,
                         "size": forecast.size,
                         "forecast_amount": Decimal("0"),
                     }
-                group_items[key]["forecast_amount"] += Decimal(forecast.amount or 0)
+                group_items[key]["forecast_amount"] += amount
             result[str(offer_group.id)] = group_items
         return result
+
+    @staticmethod
+    def _in_offer_unit(forecast: Forecast) -> tuple[str, Decimal]:
+        """The forecast's amount in the article's default unit for offers, or in
+        its own unit when the article has none or no weight to convert with."""
+        amount = Decimal(forecast.amount or 0)
+        offer_unit = forecast.share_article.default_commissioning_unit
+        if offer_unit:
+            converted = OfferService._convert_amount(
+                amount, forecast.unit, offer_unit, forecast.size, forecast.share_article
+            )
+            if converted is not None:
+                return offer_unit, converted
+        return forecast.unit, amount
+
+    @staticmethod
+    def _assign_stock_and_share_needs(
+        group_items: dict[tuple, dict],
+        stock_amounts: dict[tuple, Decimal],
+        share_content_amounts: dict[tuple, Decimal],
+    ) -> None:
+        """Give each offer item its ``stock_amount`` and ``share_needed``.
+
+        Every amount counts once, also for an article offered in several units:
+        for the item in its own unit, else for the first it converts to.
+        """
+        items_by_entity: dict[tuple, list[dict]] = defaultdict(list)
+        for item in group_items.values():
+            item["stock_amount"] = item["share_needed"] = Decimal("0")
+            items_by_entity[(item["share_article"].id, item["size"])].append(item)
+
+        for field, amounts in (
+            ("stock_amount", stock_amounts),
+            ("share_needed", share_content_amounts),
+        ):
+            for (share_article_id, unit, size), amount in amounts.items():
+                items = items_by_entity.get((share_article_id, size), [])
+                for item in sorted(items, key=lambda item: item["unit"] != unit):
+                    converted = OfferService._convert_amount(
+                        amount, unit, item["unit"], size, item["share_article"]
+                    )
+                    if converted is not None:
+                        item[field] += converted
+                        break
+
+        for items in items_by_entity.values():
+            OfferService._pass_on_unmet_share_needs(items)
+
+    @staticmethod
+    def _pass_on_unmet_share_needs(items: list[dict]) -> None:
+        """Take what the shares need beyond one unit's amount from the same
+        article's other units, so the resellers aren't offered it."""
+
+        def available(item: dict) -> Decimal:
+            return item["forecast_amount"] + item["stock_amount"] - item["share_needed"]
+
+        for short in items:
+            for other in items:
+                missing, spare = -available(short), available(other)
+                if missing <= 0 or spare <= 0:
+                    continue
+                converted = OfferService._convert_amount(
+                    missing,
+                    short["unit"],
+                    other["unit"],
+                    short["size"],
+                    short["share_article"],
+                )
+                if converted:
+                    taken = min(converted, spare)
+                    other["share_needed"] += taken
+                    short["share_needed"] -= missing * taken / converted
 
     @staticmethod
     def _convert_amount(
@@ -676,7 +692,7 @@ class OfferService:
             amount_in_kg = OfferService._convert_amount(
                 amount, from_unit, UnitOptions.KG, size, share_article
             )
-            if amount_in_kg:
+            if amount_in_kg is not None:
                 return OfferService._convert_amount(
                     amount_in_kg, UnitOptions.KG, to_unit, size, share_article
                 )

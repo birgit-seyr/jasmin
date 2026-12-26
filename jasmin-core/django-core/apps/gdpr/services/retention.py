@@ -6,6 +6,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, TypedDict
 
+from dateutil.relativedelta import relativedelta
 from django.db import models
 from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
@@ -17,6 +18,7 @@ from apps.commissioning.services.subscription_term import (
 )
 from apps.payments.constants import ChargeStatus
 from apps.payments.models import ChargeSchedule
+from apps.shared.retention import APPLICANT_RETENTION_MONTHS
 
 from .subjects import ErasureSubject
 
@@ -76,13 +78,24 @@ def retention_reasons(blockers: Iterable[RetentionBlocker]) -> list[str]:
     ]
 
 
+def bills_through_jasmin() -> bool:
+    """Whether the farm has ever collected or settled a charge here. Charges are
+    planned for every farm, also for one that collects its money elsewhere."""
+    return ChargeSchedule.objects.filter(
+        ~Q(status=ChargeStatus.PLANNED) | Q(billing_run__isnull=False)
+    ).exists()
+
+
 def _owed_charges() -> Q:
     """Charges that still owe something. The planner writes a PLANNED row for
     every unlocked period, at 0.00 where nothing is owed (a period without
     deliveries, every period after a force-ended term), and nothing ever
     settles those; a planned period that starts after the subscription's
     effective end owes nothing either. Positive conditions only: a negated one
-    on the mostly-NULL ``cancelled_effective_at`` would drop rows in SQL."""
+    on the mostly-NULL ``cancelled_effective_at`` would drop rows in SQL.
+
+    At a farm that collects outside jasmin nothing ever settles a planned row,
+    so there one stops counting some months after its period began."""
     planned_and_owed = (
         Q(status=ChargeStatus.PLANNED)
         & Q(expected_amount__gt=0)
@@ -91,6 +104,11 @@ def _owed_charges() -> Q:
             | Q(period_start__lte=F("subscription__cancelled_effective_at"))
         )
     )
+    if not bills_through_jasmin():
+        planned_and_owed &= Q(
+            period_start__gt=timezone.localdate()
+            - relativedelta(months=APPLICANT_RETENTION_MONTHS)
+        )
     return Q(status__in=[ChargeStatus.ISSUED, ChargeStatus.PARTIAL]) | planned_and_owed
 
 
@@ -106,6 +124,28 @@ def _owed_invoices() -> Q:
         document_type=DocumentType.INVOICE,
         cancelled_by_invoice__isnull=True,
     )
+
+
+def unfunded_coop_shares() -> Q:
+    """Coop share requests that came to nothing: never confirmed, never paid,
+    and rejected (on their own or with the member's application) or cancelled.
+    Nothing is owed on them."""
+    return Q(
+        admin_confirmed=False,
+        paid_at__isnull=True,
+        paid_back_date__isnull=True,
+        transfer__isnull=True,
+    ) & (
+        Q(cancelled_at__isnull=False)
+        | Q(admin_rejected_at__isnull=False)
+        | Q(member__admin_rejected_at__isnull=False)
+    )
+
+
+def refunded_coop_shares() -> Q:
+    """Coop share requests never confirmed whose money the farm has given back.
+    Nothing is owed on them, but the row is the record of the payment."""
+    return Q(admin_confirmed=False, paid_back_date__isnull=False)
 
 
 class RetentionChecksMixin:
@@ -139,8 +179,9 @@ class RetentionChecksMixin:
 
         Refusal grounds (German law applied):
 
-        - **GenG §5 / §15** — any ``CoopShare`` row attached to the
-          subject's Member blocks anonymization (registry obligation
+        - **GenG §5 / §15** — a ``CoopShare`` attached to the
+          subject's Member blocks anonymization, unless it was requested and
+          came to nothing (registry obligation
           while shares are held). Future: also block for 10 years
           after the last share is paid back (handled by a
           retention cron once it's wired).
@@ -207,14 +248,18 @@ class RetentionChecksMixin:
         Live (uncancelled) equity blocks. Cancelled rows block while their equity
         isn't paid back: rows without ``paid_back_date`` that no transfer settled
         count as long as their amounts sum above zero, because a negative
-        transfer row nets against the rows its shares came from.
+        transfer row nets against the rows its shares came from. A request that
+        came to nothing, or whose money was given back, doesn't block.
         """
         if not member_ids:
             return {}
         counts: dict[Any, int] = defaultdict(int)
         live = (
             CoopShare.objects.filter(
-                member_id__in=member_ids, cancelled_at__isnull=True
+                ~unfunded_coop_shares(),
+                ~refunded_coop_shares(),
+                member_id__in=member_ids,
+                cancelled_at__isnull=True,
             )
             .values("member_id")
             .annotate(rows=Count("id"))
@@ -223,6 +268,7 @@ class RetentionChecksMixin:
             counts[row["member_id"]] += row["rows"]
         not_paid_back = (
             CoopShare.objects.filter(
+                ~unfunded_coop_shares(),
                 member_id__in=member_ids,
                 cancelled_at__isnull=False,
                 paid_back_date__isnull=True,

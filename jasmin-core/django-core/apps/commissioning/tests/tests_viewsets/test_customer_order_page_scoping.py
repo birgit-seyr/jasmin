@@ -113,6 +113,20 @@ class TestCustomerOrderPage_ResellerScoping:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data["id"] == my_reseller.id
 
+    def test_the_office_note_stays_with_the_office(
+        self, customer_caller_client, customer_caller, api_client
+    ):
+        _u, my_reseller, _g = customer_caller
+        type(my_reseller).objects.filter(pk=my_reseller.pk).update(note="Pays late")
+        url = f"/api/commissioning/resellers/{my_reseller.id}/"
+
+        assert customer_caller_client.get(url).data["note"] == ""
+        changed = customer_caller_client.patch(
+            url, {"name_for_member_pages": "My Shop"}, format="json"
+        )
+        assert changed.data["note"] == ""
+        assert api_client.get(url).data["note"] == "Pays late"
+
     def test_retrieve_other_404(self, customer_caller_client, other_reseller):
         resp = customer_caller_client.get(
             f"/api/commissioning/resellers/{other_reseller.id}/"

@@ -20134,6 +20134,71 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
+  /api/commissioning/share_import_batches/overview/:
+    get:
+      operationId: commissioning_share_import_batches_overview_list
+      description: The past import batches without their reports.
+      parameters:
+      - in: query
+        name: delivery_week
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 53
+        description: ISO week number (1-53). Week 53 is accepted only for a year that
+          has one; sent with a 52-week year it is refused.
+        examples:
+          Week1:
+            value: 1
+            summary: Week 1
+          Week26:
+            value: 26
+            summary: Week 26
+          Week52:
+            value: 52
+            summary: Week 52
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - applied
+          - failed
+          - preview_ready
+          - superseded
+          - uploaded
+          - validated
+      - in: query
+        name: year
+        schema:
+          type: integer
+          minimum: 1900
+          maximum: 2100
+        description: Year (YYYY format)
+        examples:
+          '2024':
+            value: 2024
+          '2025':
+            value: 2025
+      tags:
+      - commissioning
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShareImportBatchOverview'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
   /api/commissioning/share_import_batches/upload/:
     post:
       operationId: commissioning_share_import_batches_upload_create
@@ -49733,6 +49798,47 @@ components:
       - status
       - validation_errors
       - validation_report
+      - year
+    ShareImportBatchOverview:
+      type: object
+      description: A batch without its two reports, which can hold thousands of rows
+        each.
+      properties:
+        id:
+          type: string
+          readOnly: true
+        original_filename:
+          type: string
+          readOnly: true
+          nullable: true
+        year:
+          type: integer
+          readOnly: true
+        delivery_week:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ShareImportBatchStatusEnum'
+          readOnly: true
+        row_count:
+          type: integer
+          readOnly: true
+        error_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - delivery_week
+      - error_count
+      - id
+      - original_filename
+      - row_count
+      - status
       - year
     ShareImportBatchStatusEnum:
       enum:

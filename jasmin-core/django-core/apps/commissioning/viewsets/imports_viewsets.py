@@ -29,6 +29,7 @@ from ..schemas import catalogue_param
 from ..serializers.imports_serializer import (
     ExternalCodeMappingSerializer,
     ExternalShareDemandSerializer,
+    ShareImportBatchOverviewSerializer,
     ShareImportBatchSerializer,
     ShareImportUploadSerializer,
 )
@@ -142,6 +143,20 @@ class ShareImportBatchViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSe
         if status_value := params["import_batch_status"]:
             qs = qs.filter(status=status_value)
         return qs
+
+    @extend_schema(
+        parameters=[
+            catalogue_param("year", required=False),
+            catalogue_param("delivery_week", required=False),
+            catalogue_param("import_batch_status", required=False),
+        ],
+        responses={200: ShareImportBatchOverviewSerializer(many=True)},
+    )
+    @action(detail=False, methods=["get"], url_path="overview")
+    def overview(self, request: Request) -> Response:
+        """The past import batches without their reports."""
+        batches = self.get_queryset().defer("validation_report", "diff_report")
+        return Response(ShareImportBatchOverviewSerializer(batches, many=True).data)
 
     # ---- 1. upload + parse + validate -----------------------------------
 

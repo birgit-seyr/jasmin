@@ -43,8 +43,10 @@ from apps.commissioning.services.data_import import (
     _normalize_cell,
     _parse_bool_cell,
     _read_csv_rows,
+    _read_german_cells,
     _row_to_payload,
     _split_template_rows,
+    bank_data_columns_in_csv,
     get_serializer_for_model,
     import_rows_from_csv,
 )
@@ -947,6 +949,54 @@ class TestReadCsvRows:
     def test_blank_lines_are_dropped(self):
         lines = _read_csv_rows(b"a,b\n \n,\nc,d\n", max_lines=10)
         assert [line.cells for line in lines] == [["a", "b"], ["c", "d"]]
+
+    @pytest.mark.parametrize(
+        ("file_bytes", "schema"),
+        [
+            (b"name;number\nBox, small;1\n", ["name", "number"]),
+            (b'"name";"number"\r\nBox;1\r\n', ["name", "number"]),
+            (b'"Name, short";Number\nname;number\ntext;int\n', ["name", "number"]),
+            (b"name,number\nBox; small,1\n", ["name", "number"]),
+            (b"Name; short,Number\nname,number\ntext,int\n", ["name", "number"]),
+        ],
+        ids=[
+            "semicolons",
+            "quoted",
+            "semicolon-template",
+            "commas",
+            "comma-template",
+        ],
+    )
+    def test_the_schema_row_tells_the_delimiter(self, file_bytes, schema):
+        lines = _read_csv_rows(file_bytes, max_lines=10)
+
+        assert schema in [line.cells for line in lines]
+        assert {len(line.cells) for line in lines} == {2}
+
+    def test_german_dates_and_decimals_are_read_in_their_fields_only(self):
+        headers = ["name", "kg_per_piece_M", "tax_rate"]
+        line = _CsvLine(cells=["Mix 31.12.2026", " 1.250,50 ", "7.5"])
+
+        _read_german_cells(ShareArticleSerializer, headers, [line])
+
+        assert line.cells == ["Mix 31.12.2026", "1250.50", "7.5"]
+
+    @pytest.mark.django_db
+    def test_a_german_spreadsheets_file_is_imported(self, tenant):
+        result = import_rows_from_csv(
+            "member",
+            b"first_name;last_name;email;birth_date\n"
+            b"Ada;Lovelace;ada@example.org;1.12.1990\n",
+        )
+
+        assert result.errors == []
+        assert Member.objects.get(email="ada@example.org").birth_date == datetime.date(
+            1990, 12, 1
+        )
+
+    def test_bank_columns_are_found_between_semicolons(self):
+        """They ask for a fresh sign-in before the import."""
+        assert bank_data_columns_in_csv(b"company_name;iban\nShop;DE1\n") == {"iban"}
 
     def test_unreadable_line_is_kept_with_its_reason(self):
         lines = _read_csv_rows(

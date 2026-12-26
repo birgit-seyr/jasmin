@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Model, Q, QuerySet
+from django.db.models import F, Model, Q, QuerySet
+from django.utils import timezone
 
 from apps.accounts.services.two_factor_service import remove_all_devices
 from apps.commissioning.models import (
@@ -49,7 +50,11 @@ from core.tenant_db import connection
 from ..errors import RetentionPeriodActive
 from ..field_classes import FieldClass, get_classification, resolve_replacement
 from ..models import DeletionLog
-from .retention import retention_reasons
+from .retention import (
+    refunded_coop_shares,
+    retention_reasons,
+    unfunded_coop_shares,
+)
 from .subject_emails import SubjectEmailKeys, subject_email_keys
 from .subjects import ErasureSubject
 
@@ -203,11 +208,11 @@ class AnonymizationMixin:
 
         # Phase 4.6: purge the plaintext SEPA export. pain.008 files embed the
         # debtor name + IBAN in cleartext (the encrypted DB columns are scrubbed
-        # above, but the on-disk file is not). By the time a member is anonymised
-        # (10y after exit) every billing run that debited them predates the exit
-        # and is therefore itself past the 10y GoBD/UStG retention, so the file
-        # may be erased (Art. 17). The BillingRun row — the financial record —
-        # is kept; only the plaintext file is removed.
+        # above, but the on-disk file is not). Whoever was ever debited is
+        # anonymised ten years after they left, so every billing run that debited
+        # them is itself past the 10y GoBD/UStG retention, and the file may be
+        # erased (Art. 17). The BillingRun row — the financial record — is kept;
+        # only the plaintext file is removed.
         if member is not None:
             GDPRService._purge_member_sepa_exports(member)
 
@@ -301,6 +306,13 @@ class AnonymizationMixin:
         member.is_active = False
 
         member.save()
+        # The cascade below would give a share nobody paid for a payback date, and
+        # one already paid back a payback date after the payback.
+        shares = CoopShare.objects.filter(member=member)
+        shares.filter(unfunded_coop_shares()).delete()
+        shares.filter(refunded_coop_shares(), cancelled_at__isnull=True).update(
+            cancelled_at=timezone.now(), cancelled_effective_at=F("paid_back_date")
+        )
         # Anonymisation implies the member is gone — set the
         # cancellation timestamps and cascade to open CoopShares so the
         # equity history reflects the exit date.

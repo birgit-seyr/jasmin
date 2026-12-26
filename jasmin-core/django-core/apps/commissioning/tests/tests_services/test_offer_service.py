@@ -616,6 +616,88 @@ class TestCreateOffers:
         assert offer.unit == "PCS"  # original forecast unit — NOT skipped
         assert offer.amount == Decimal(100) / Decimal("10.000")
 
+    # --- one article forecast in two units ---
+
+    def _offers_from_50_kg_and_100_pieces(
+        self, *, offer_unit, needed_kg="0", stock_kg="0", kg_per_piece="0.5"
+    ) -> dict[str, Decimal]:
+        """The offered packaging units per unit: 5 kg or 10 pieces each."""
+        article = self._make_article(
+            default_commissioning_unit=offer_unit,
+            default_pieces_per_pu_reseller=Decimal("10.000"),
+            kg_per_piece_M=kg_per_piece and Decimal(kg_per_piece),
+            pieces_per_kg_M=None,
+        )
+        self._make_pricing(article)
+        OfferGroupFactory()
+        for amount, unit in ((50, "KG"), (100, "PCS")):
+            ForecastFactory(
+                share_article=article,
+                for_all_resellers=True,
+                amount=amount,
+                unit=unit,
+                size="M",
+            )
+        key = (article.id, "KG", "M")
+        with (
+            mock.patch(
+                "apps.commissioning.services.stock_service.StockService.get_theoretical_current_stock",
+                side_effect=_make_stock_mock({key: Decimal(stock_kg)}),
+            ),
+            mock.patch.object(
+                OfferService,
+                "_calculate_share_content_amounts",
+                return_value={key: Decimal(needed_kg)},
+            ),
+        ):
+            OfferService.create_offers(2026, 15)
+        return dict(Offer.objects.values_list("unit", "amount"))
+
+    @pytest.mark.parametrize(
+        ("needed_kg", "stock_kg", "packaging_units"),
+        [
+            ("0", "0", "20"),
+            # More than either forecast alone, less than both together.
+            ("60", "0", "8"),
+            ("60", "10", "10"),
+        ],
+    )
+    def test_the_default_offer_unit_adds_the_forecasts_up(
+        self, tenant, needed_kg, stock_kg, packaging_units
+    ):
+        offers = self._offers_from_50_kg_and_100_pieces(
+            offer_unit="KG", needed_kg=needed_kg, stock_kg=stock_kg
+        )
+
+        assert offers == {"KG": Decimal(packaging_units)}
+
+    @pytest.mark.parametrize(
+        ("needed_kg", "stock_kg", "expected"),
+        [
+            ("0", "0", {"KG": "10", "PCS": "10"}),
+            # Stock and need count once, for the offer in their own unit.
+            ("20", "10", {"KG": "8", "PCS": "10"}),
+            # 10 kg more than the kilos hold are 20 of the 100 pieces.
+            ("60", "0", {"PCS": "8"}),
+            ("100", "0", {}),
+        ],
+    )
+    def test_without_a_default_offer_unit_each_unit_gets_an_offer(
+        self, tenant, needed_kg, stock_kg, expected
+    ):
+        offers = self._offers_from_50_kg_and_100_pieces(
+            offer_unit=None, needed_kg=needed_kg, stock_kg=stock_kg
+        )
+
+        assert offers == {unit: Decimal(amount) for unit, amount in expected.items()}
+
+    def test_a_forecast_without_a_weight_keeps_an_offer_of_its_own(self, tenant):
+        offers = self._offers_from_50_kg_and_100_pieces(
+            offer_unit="KG", needed_kg="20", kg_per_piece=None
+        )
+
+        assert offers == {"KG": Decimal("6"), "PCS": Decimal("10")}
+
     # --- query-count lock ---
 
     @mock.patch(

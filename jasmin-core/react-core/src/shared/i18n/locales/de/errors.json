@@ -240,7 +240,8 @@
     "not_found": "Lieferschein nicht gefunden.",
     "already_exists": "Für diese Bestellung existiert bereits ein Lieferschein.",
     "already_finalized": "Dieser Lieferschein ist bereits finalisiert und kann nicht mehr geändert werden.",
-    "empty": "Der Lieferschein kann nicht finalisiert werden, da er keine Positionen enthält."
+    "empty": "Der Lieferschein kann nicht finalisiert werden, da er keine Positionen enthält.",
+    "nothing_ordered": "In dieser Bestellung stehen alle Mengen auf 0, daher gibt es nichts zu liefern."
   },
   "delivery_day": {
     "not_found": "Liefertag nicht gefunden.",

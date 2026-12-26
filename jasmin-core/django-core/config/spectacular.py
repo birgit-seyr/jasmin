@@ -34,6 +34,8 @@ SPECTACULAR_SETTINGS = {
         "OpsChecklistKindEnum": "apps.shared.super_admin.models.OpsChecklistItem.KIND_CHOICES",
         "ExternalCodeMappingKindEnum": "apps.commissioning.models.imports.ExternalCodeMapping.KIND_CHOICES",
         "ConsentKindEnum": "apps.commissioning.models.choices.ConsentKind",
+        # The batch and its overview share it.
+        "ShareImportBatchStatusEnum": "apps.commissioning.models.imports.ShareImportBatch.STATUS_CHOICES",
         "TicketStatusEnum": "apps.shared.support.models.TicketStatus",
         "TicketPriorityEnum": "apps.shared.support.models.TicketPriority",
         "AuthorKindEnum": "apps.shared.support.models.AuthorKind",

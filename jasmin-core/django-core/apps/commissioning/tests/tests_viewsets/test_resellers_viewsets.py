@@ -1141,6 +1141,38 @@ class TestCommissioningListResellersViewSet:
         assert resp.status_code == status.HTTP_200_OK
         assert [entry["name"] for entry in resp.data] == [name]
 
+    def test_sorts_ordered_offers_among_the_articles(self, api_client, tenant):
+        order = OrderFactory(year=2026, delivery_week=20, day_number=3)
+        for name in ("Carrots", "Apples"):
+            OrderContentFactory(
+                order=order,
+                offer=OfferFactory(share_article=ShareArticleFactory(name=name)),
+                share_article=None,
+            )
+        OrderContentFactory(
+            order=order, share_article=ShareArticleFactory(name="Beetroot")
+        )
+
+        resp = api_client.get(
+            self.URL, {"year": 2026, "delivery_week": 20, "day_number": 3}
+        )
+
+        [entry] = resp.data
+        assert [line["share_article_name"] for line in entry["order"]["contents"]] == [
+            "Apples",
+            "Beetroot",
+            "Carrots",
+        ]
+
+    def test_leaves_out_a_line_set_back_to_zero(self, api_client, tenant):
+        order = OrderFactory(year=2026, delivery_week=20, day_number=3)
+        OrderContentFactory(order=order, amount=0)
+        week = {"year": 2026, "delivery_week": 20}
+
+        [entry] = api_client.get(self.URL, {**week, "day_number": 3}).data
+        assert entry["order"]["contents"] == []
+        assert api_client.get(reverse("days_with_orders"), week).data["days"] == []
+
     def test_carries_what_a_label_prints(self, api_client, tenant):
         reseller = ResellerFactory(contact__zip_code="77933", contact__city="Lahr")
         order = OrderFactory(

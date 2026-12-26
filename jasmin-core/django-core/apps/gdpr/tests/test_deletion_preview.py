@@ -12,6 +12,7 @@ import datetime
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.commissioning.models import CoopShareTransfer
@@ -119,6 +120,20 @@ class TestPreviewDeletionShape:
 
         assert entry["row_count"] == 3
         assert [field["field"] for field in entry["scrubbed_fields"]] == ["note"]
+
+    def test_member_preview_counts_the_share_requests_it_deletes(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        CoopShareFactory(
+            member=MemberFactory(user=user),
+            admin_confirmed=False,
+            admin_rejected_at=timezone.now(),
+        )
+
+        entry = _models_by_label(GDPRService.preview_deletion(user))[
+            "commissioning.CoopShare"
+        ]
+
+        assert entry["row_count"] == 1
 
     def test_customer_preview_includes_reseller_model(self, tenant):
         user = JasminUserFactory(roles=["member"])

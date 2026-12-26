@@ -117,6 +117,17 @@ class TestMemberDashboardStatistics:
         assert stats["payback_due_coop_shares"] == 2.0
         assert stats["payback_due_coop_shares_value"] == Decimal("240.00")
 
+    def test_only_memberships_count_as_cancelled(self, tenant):
+        """Not an applicant or a trial member whose erasure stamped one."""
+        cancelled = {
+            "cancelled_at": timezone.now(),
+            "cancelled_effective_at": timezone.localdate(),
+        }
+        MemberFactory(admin_confirmed=False, **cancelled)
+        MemberFactory(admin_confirmed=True, is_trial=True, **cancelled)
+
+        assert calculate_member_dashboard_statistics()["cancelled_members"] == 0
+
     def test_empty_tenant_is_zeroed(self, tenant):
         stats = calculate_member_dashboard_statistics()
         assert stats["total_members"] == 0

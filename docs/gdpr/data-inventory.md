@@ -77,6 +77,11 @@ the authenticator app's secret and up to ten one-time recovery codes.
 The CSA-membership record. One per natural-or-legal person who buys
 shares. Most PII concentrates here.
 
+"Membership + 10y" is 6 months after the rejection or the end of the trial for a
+rejected applicant or a trial member who never joins, unless they were charged,
+paid for a cooperative share or had a regular subscription (see
+`retention-policy.md`). The same goes for their login and billing profile.
+
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|
 | `member_number` | Identification | Stable human-readable ID; appears on every invoice | Contract / Legal obligation | Forever (audit trail) | Unique sequence; the same number is referenced from `ChargeSchedule`, `Invoice`, etc. |
@@ -297,7 +302,7 @@ Consequence the inventory has to acknowledge: encrypted columns
 |---|---|
 | **Art. 15 — Access** | `GET /api/gdpr/my-data/` (`gdpr_my_data_view`, `apps/gdpr/views.py`). Member portal also exposes `MemberConsentsCard` for the consent subset. |
 | **Art. 16 — Rectification** | Member can edit their own profile (`PATCH /api/commissioning/members/{self}/`); office staff can edit any. |
-| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, resellers ten years after the end of the calendar year of their last order, delivery note or invoice. |
+| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, rejected applicants and trial members who never joined as `retention-policy.md` says, resellers ten years after the end of the calendar year of their last order, delivery note or invoice. |
 | **Art. 7(3) — Withdraw consent** | `POST /api/commissioning/consents/{id}/revoke/` (and `MemberConsentsCard` in the UI). |
 | **Art. 20 — Portability** | Same as Art. 15 access — `my-data/` returns the full JSON. |
 

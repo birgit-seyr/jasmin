@@ -49,6 +49,20 @@ def _sunday_offset(weeks: int) -> datetime.date:
     return base_sunday + datetime.timedelta(weeks=weeks)
 
 
+def _collected_charge(subscription) -> None:
+    """A settled charge: the farm collects its money through jasmin, so a planned
+    charge is owed however old it is."""
+    ChargeSchedule.objects.create(
+        member=subscription.member,
+        subscription=subscription,
+        period_start=datetime.date(2025, 12, 1),
+        period_end=datetime.date(2025, 12, 31),
+        due_date=datetime.date(2025, 12, 31),
+        expected_amount=Decimal("25.00"),
+        status=ChargeStatus.PAID,
+    )
+
+
 @pytest.mark.django_db
 class TestCheckRetentionBlocks:
     def test_clean_staff_user_has_no_blocks(self, tenant):
@@ -81,7 +95,10 @@ class TestCheckRetentionBlocks:
         user = JasminUserFactory()
         member = MemberFactory(user=user)
         CoopShareFactory(
-            member=member, cancelled_at=timezone.now(), paid_back_date=None
+            member=member,
+            admin_confirmed=True,
+            cancelled_at=timezone.now(),
+            paid_back_date=None,
         )
 
         reasons = GDPRService.check_retention_blocks(user)
@@ -152,6 +169,7 @@ class TestCheckRetentionBlocks:
         user = JasminUserFactory()
         member = MemberFactory(user=user)
         subscription = SubscriptionFactory(member=member)
+        _collected_charge(subscription)
         ChargeSchedule.objects.create(
             member=member,
             subscription=subscription,
@@ -264,6 +282,7 @@ class TestCheckRetentionBlocks:
             admin_confirmed=True,
             cancelled_effective_at=datetime.date(2026, 1, 25),
         )
+        _collected_charge(subscription)
         ChargeSchedule.objects.create(
             member=member,
             subscription=subscription,
@@ -554,9 +573,9 @@ class TestCheckRetentionBlocksBulk:
         # Constant query count — no per-user N+1 (one grouped COUNT per
         # obligation regardless of user count).
         assert len(small_selects) == len(large_selects)
-        # member lookup + one grouped COUNT per obligation (coop / subscription
-        # / charge / invoice) = 5 queries, independent of the user count.
-        assert len(large_selects) <= 6
+        # Member lookup, two for the coop shares, one each for subscriptions, for
+        # whether the farm bills here, for charges and for invoices.
+        assert len(large_selects) <= 7
 
     def test_bulk_agrees_with_single_user_on_what_no_longer_blocks(self, tenant):
         rejected = JasminUserFactory()

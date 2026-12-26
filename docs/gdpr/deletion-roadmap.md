@@ -68,6 +68,8 @@ reseller, or any combination of them:
   still inside the window stay. The offer PDFs sent to a reseller stay as well:
   `cleanup_offer_pdfs` deletes them after six full calendar years, with or
   without an erasure.
+- A cooperative share that was requested but never confirmed or paid, and then
+  rejected or cancelled, is deleted.
 - A `DeletionLog` row records the erasure.
 
 `anonymise_long_cancelled_members` (daily, 03:00) erases ex-members ten years
@@ -76,6 +78,11 @@ after their exit, with a login or without one, tenant by tenant through
 customer role outlives its member: the sweep erases the member alone and
 releases the login, which keeps its account and loses only the member role
 (`ErasureSubject.of_ex_member`).
+
+It also erases rejected applicants and trial members who never joined
+(`lapsed_applicants`): six months after the rejection or the end of the trial,
+ten years if they were charged, paid for a cooperative share or had a regular
+subscription. It leaves them alone while the farm is in onboarding mode.
 
 The same task erases a reseller ten years after the end of the calendar year
 of its last order, delivery note or invoice; a reseller with none of them is

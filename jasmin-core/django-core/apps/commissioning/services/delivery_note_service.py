@@ -68,13 +68,30 @@ class DeliveryNoteService:
         # been deleted without also deleting the order). Refuse loudly
         # rather than silently re-issuing a number for an immutable order.
 
+        crate_lines = CrateOrderContent.objects.filter(
+            models.Q(order=order) | models.Q(order_content__order=order)
+        )
+        crates_on_documents = crates_should_be_on_documents()
+        # A line set back to 0 delivers nothing. An order of only such lines gets
+        # no document, which would also close the order for good.
+        lines = order.ordercontent_set.exclude(amount=0)
+        if (
+            order.ordercontent_set.exists()
+            and not lines.exists()
+            and not (crates_on_documents and crate_lines.exclude(amount=0).exists())
+        ):
+            raise CommissioningError(
+                "Every line of this order has the amount 0.",
+                code="delivery_note.nothing_ordered",
+            )
+
         delivery_note = DeliveryNoteReseller.objects.create(
             date=coerce_document_date(date, fallback_order=order),
             order=order,
             created_by=user,
         )
 
-        for order_content in order.ordercontent_set.select_related(
+        for order_content in lines.select_related(
             "offer", "offer__share_article", "share_article"
         ):
             offer = order_content.offer
@@ -111,16 +128,8 @@ class DeliveryNoteService:
         # Defence-in-depth: skip entirely when the tenant keeps crates OFF
         # documents, so even pre-existing CrateOrderContent (from before the
         # setting was turned off) never lands — priced — on a new delivery note.
-        if crates_should_be_on_documents():
-            all_crate_contents = (
-                CrateOrderContent.objects.filter(
-                    models.Q(order=order) | models.Q(order_content__order=order)
-                )
-                .select_related("crate_type")
-                .distinct()
-            )
-
-            for crate_content in all_crate_contents:
+        if crates_on_documents:
+            for crate_content in crate_lines.select_related("crate_type").distinct():
                 CrateDeliveryNoteContent.objects.create(
                     delivery_note=delivery_note,
                     crate_type=crate_content.crate_type,
