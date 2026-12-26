@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Flex } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -106,27 +105,6 @@ export default function ListMarketArticles() {
         : list.filteredData,
     [list.filteredData, productGroup],
   );
-  // A save doesn't refetch the list, but the group filter reads it: a new PLU
-  // is fetched into it and an updated one written into it, so each shows
-  // under its own group only.
-  const queryClient = useQueryClient();
-  const { onSaveSuccess, invalidate } = list;
-  const handleSaveSuccess = useCallback(
-    (saved: MarketArticleRow, action: "create" | "update") => {
-      if (action === "create") {
-        invalidate();
-      } else {
-        queryClient.setQueriesData<MarketArticle[]>(
-          { queryKey: getCommissioningMarketArticlesListQueryKey() },
-          (cached) =>
-            cached?.map((plu) => (plu.id === saved.id ? { ...plu, ...saved } : plu)),
-        );
-      }
-      onSaveSuccess?.(saved, action);
-    },
-    [queryClient, invalidate, onSaveSuccess],
-  );
-
   // A PLU carries its scale VAT code's id only; the table shows the code's
   // label, so the export gets it the same way.
   const withScaleTaxCodeLabels = useCallback(
@@ -271,7 +249,7 @@ export default function ListMarketArticles() {
         apiFunctions={list.apiFunctions}
         initialData={rows}
         loading={list.isLoading}
-        onSaveSuccess={handleSaveSuccess}
+        onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}
         customEdit={list.customEdit}
         permissions={list.permissions}

@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
-import { isWeekInPast } from "@shared/utils";
 import { useTranslation } from "react-i18next";
 import {
   commissioningBulkSendInvoiceRemindersViaEmailCreate,
@@ -47,10 +46,6 @@ export default function PaymentsResellers() {
   const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
     useYearWeekState({ allWeeks: true });
   const [selectedReseller, setSelectedReseller] = useState<string | null>(null);
-  const isPast = useMemo(
-    () => isWeekInPast(selectedYear, selectedWeek),
-    [selectedYear, selectedWeek],
-  );
   const [showOnlyNotPaid, setShowOnlyNotPaid] = useState(false);
   const queryClient = useQueryClient();
 
@@ -204,56 +199,52 @@ export default function PaymentsResellers() {
           withEyeIcons
         />
       </div>
-      {!isPast && (
-        <div className="bulk-actions-header">
-          <strong>{t("commissioning.for_selected")}</strong>
-        </div>
-      )}
-      {!isPast && (
-        <div className="button-row">
-          <BulkActionButton
-            selectedIds={selectedRowKeys}
-            apiFunction={(payload) =>
-              commissioningBulkSetToPaidDocumentsCreate(payload)
-            }
-            buttonText={t("commissioning.set_to_paid_bulk")}
-            buttonProps={{ type: "primary" }}
-            disabled={
-              selectedRows.length === 0 ||
-              selectedRows.every((item) => item.has_been_paid)
-            }
-            onSuccess={invalidateData}
-            payload={{ model: "invoice" }}
-          />
-          <BulkActionButton
-            selectedIds={selectedRowKeys}
-            apiFunction={(payload) =>
-              commissioningBulkSetToPaidDocumentsCreate(
-                payload,
-                { undo: true },
-              )
-            }
-            buttonText={t("commissioning.set_to_unpaid_bulk")}
-            buttonProps={{ type: "primary" }}
-            disabled={
-              selectedRows.length === 0 ||
-              selectedRows.every((item) => !item.has_been_paid)
-            }
-            onSuccess={invalidateData}
-            payload={{ model: "invoice" }}
-          />
-          <BulkActionButton
-            selectedIds={selectedRowKeys}
-            apiFunction={(payload) => sendReminders(payload.ids)}
-            buttonText={t("commissioning.send_reminders_bulk_via_email")}
-            buttonProps={{ type: "primary" }}
-            disabled={
-              selectedRows.length === 0 ||
-              selectedRows.some((item) => item.has_been_paid)
-            }
-          />
-        </div>
-      )}
+      <div className="bulk-actions-header">
+        <strong>{t("commissioning.for_selected")}</strong>
+      </div>
+      <div className="button-row">
+        <BulkActionButton
+          selectedIds={selectedRowKeys}
+          apiFunction={(payload) =>
+            commissioningBulkSetToPaidDocumentsCreate(payload)
+          }
+          buttonText={t("commissioning.set_to_paid_bulk")}
+          buttonProps={{ type: "primary" }}
+          disabled={
+            selectedRows.length === 0 ||
+            selectedRows.every((item) => item.has_been_paid)
+          }
+          onSuccess={invalidateData}
+          payload={{ model: "invoice" }}
+        />
+        <BulkActionButton
+          selectedIds={selectedRowKeys}
+          apiFunction={(payload) =>
+            commissioningBulkSetToPaidDocumentsCreate(
+              payload,
+              { undo: true },
+            )
+          }
+          buttonText={t("commissioning.set_to_unpaid_bulk")}
+          buttonProps={{ type: "primary" }}
+          disabled={
+            selectedRows.length === 0 ||
+            selectedRows.every((item) => !item.has_been_paid)
+          }
+          onSuccess={invalidateData}
+          payload={{ model: "invoice" }}
+        />
+        <BulkActionButton
+          selectedIds={selectedRowKeys}
+          apiFunction={(payload) => sendReminders(payload.ids)}
+          buttonText={t("commissioning.send_reminders_bulk_via_email")}
+          buttonProps={{ type: "primary" }}
+          disabled={
+            selectedRows.length === 0 ||
+            selectedRows.some((item) => item.has_been_paid)
+          }
+        />
+      </div>
 
       <EditableTable
         key={`${selectedYear}-${selectedWeek}-${selectedReseller}`}

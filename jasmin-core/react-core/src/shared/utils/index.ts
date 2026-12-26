@@ -21,6 +21,7 @@ export {
 
 export {
   amountCellText,
+  formatPuCount,
   decimalsForUnit,
   formatAmountForUnit,
   formatMemberAmount,

@@ -15,6 +15,7 @@ import {
   createNumberSorter,
   createStringSorter,
 } from "@shared/utils";
+import { nodeText } from "@shared/utils/nodeText";
 import {
   Alert,
   Button,
@@ -145,6 +146,7 @@ function enhanceCheckboxColumns<T extends TableRecord>(
                 )}
                 disabled
                 className="green-checkbox"
+                aria-label={col.ariaLabel || nodeText(col.title) || col.dataIndex}
               />
             );
           }),
@@ -190,6 +192,15 @@ function SummaryRowLabel({ row }: { row: SummaryRow }) {
       )}
     </>
   );
+}
+
+/** While a row saves: a save takes the values as they were when it started, so
+ *  what is typed into the row or its dialog meanwhile would be lost without a
+ *  word. */
+function holdKeys(event: React.KeyboardEvent) {
+  if (event.key === "Tab") return;
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 const EditableTable = <T extends TableRecord = TableRecord>({
@@ -893,7 +904,9 @@ const EditableTable = <T extends TableRecord = TableRecord>({
           <MobileCardList
             data={filteredData}
             columns={columns}
-            loading={tableLoading}
+            // Not while saving: the spinner replaces the cards, and the page
+            // would jump to the top.
+            loading={loadingProp}
             permissions={permissions}
             onEdit={handleModalEdit}
             onAdd={handleModalAdd}
@@ -923,48 +936,52 @@ const EditableTable = <T extends TableRecord = TableRecord>({
             </div>
           </div>
 
-          <Form form={form} component={false}>
-            <Table
-              components={{
-                body: {
-                  cell: EditableCell,
-                },
-              }}
-              columns={enhancedColumns as TableColumnsType<T>}
-              dataSource={filteredData}
-              loading={tableLoading}
-              size={size}
-              pagination={paginationConfig}
-              rowSelection={tableRowSelection}
-              summary={tableSummary}
-              locale={{
-                emptyText: <EmptyHint>{t("table.no_data")}</EmptyHint>,
-              }}
-              scroll={{ x: computedScrollX }}
-              // AntD renders a summary above the rows only under a sticky or
-              // fixed header; without one, ``fixed="top"`` lands at the bottom.
-              sticky={summaryPosition === "top" && summaryRows.length > 0}
-              className={className}
-              {...otherTableProps}
-            />
-          </Form>
+          <div onKeyDownCapture={loading ? holdKeys : undefined}>
+            <Form form={form} component={false}>
+              <Table
+                components={{
+                  body: {
+                    cell: EditableCell,
+                  },
+                }}
+                columns={enhancedColumns as TableColumnsType<T>}
+                dataSource={filteredData}
+                loading={tableLoading}
+                size={size}
+                pagination={paginationConfig}
+                rowSelection={tableRowSelection}
+                summary={tableSummary}
+                locale={{
+                  emptyText: <EmptyHint>{t("table.no_data")}</EmptyHint>,
+                }}
+                scroll={{ x: computedScrollX }}
+                // AntD renders a summary above the rows only under a sticky or
+                // fixed header; without one, ``fixed="top"`` lands at the bottom.
+                sticky={summaryPosition === "top" && summaryRows.length > 0}
+                className={className}
+                {...otherTableProps}
+              />
+            </Form>
+          </div>
         </>
       )}
 
-      <EditableModal
-        visible={isModalVisible}
-        onCancel={handleModalCancel}
-        onSave={handleModalSave}
-        record={modalRecord}
-        columns={columns}
-        loading={loading}
-        errorMessage={saveErrorMessage}
-        customEdit={customEdit}
-        focusIndex={focusIndex}
-        uniqueCheck={uniqueCheck}
-        uniqueCheckMessage={uniqueCheckMessage}
-        data={data}
-      />
+      <div onKeyDownCapture={loading ? holdKeys : undefined}>
+        <EditableModal
+          visible={isModalVisible}
+          onCancel={handleModalCancel}
+          onSave={handleModalSave}
+          record={modalRecord}
+          columns={columns}
+          loading={loading}
+          errorMessage={saveErrorMessage}
+          customEdit={customEdit}
+          focusIndex={focusIndex}
+          uniqueCheck={uniqueCheck}
+          uniqueCheckMessage={uniqueCheckMessage}
+          data={data}
+        />
+      </div>
     </div>
   );
 };

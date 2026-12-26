@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { confirmStepUp, expect, test } from "../support/auth";
 import { expectNoAccessibilityViolations } from "../support/axe";
@@ -42,9 +43,11 @@ async function sharesNextWeek(page: Page, week: number): Promise<number> {
   return Number(await deliveryDayRow.getByRole("cell").nth(1).innerText());
 }
 
-test("office creates a member with a subscription from next week, and the share is counted in that week", async ({
+test("office books a member a subscription from next week, collects its charges by direct debit and cancels it", async ({
   page,
 }) => {
+  // One journey over five pages.
+  test.slow();
   const lastName = `Run${Date.now()}`;
   const startMonday = nextMonday();
   const week = isoWeek(startMonday);
@@ -135,4 +138,78 @@ test("office creates a member with a subscription from next week, and the share 
   expect((await confirmed).status()).toBe(200);
 
   expect(await sharesNextWeek(page, week)).toBe(sharesBefore + 1);
+
+  // The direct-debit run for the month the first charge is due in. It takes
+  // every open charge of the month, those of earlier runs' members too.
+  await page.goto("/abos/debits-abos");
+  const year = String(startMonday.getFullYear());
+  const yearSelect = page.getByRole("combobox", { name: t("common.year") });
+  await yearSelect.click();
+  await page.getByTitle(year, { exact: true }).last().click();
+  await page.getByRole("button", { name: t("abos.debits_create_run") }).first().click();
+  const createRun = page.getByRole("dialog", { name: t("abos.debits_create_run") });
+  const month = createRun.getByRole("textbox", { name: t("abos.debits_period_month") });
+  await month.fill(`${t(`common.months.${startMonday.getMonth() + 1}`)} ${year}`);
+  await month.press("Enter");
+  await expectNoAccessibilityViolations(page, "the direct-debit run form");
+  const runCreated = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/payments/billing_runs/") &&
+      response.request().method() === "POST",
+  );
+  await createRun.getByRole("button", { name: t("common.create"), exact: true }).click();
+  const createdRun = await runCreated;
+  expect(createdRun.status()).toBe(201);
+  const { id: runId } = (await createdRun.json()) as { id: string };
+  await expect(createRun).toBeHidden();
+
+  // This run's own row: a failed attempt before may have left a draft of its own.
+  const run = page.locator(`tr[data-row-key="${runId}"]`);
+  const draftStatus = t("abos.run_status.DRAFT");
+  await expect(run).toContainText(draftStatus);
+  await run.getByRole("button", { name: t("abos.debits_export"), exact: true }).click();
+  const runExported = page.waitForResponse((response) =>
+    response.url().endsWith("/export/"),
+  );
+  await page.getByRole("button", { name: t("common.yes"), exact: true }).click();
+  expect((await runExported).status()).toBe(200);
+  await expect(run).not.toContainText(draftStatus);
+  await expectNoAccessibilityViolations(page, "the direct-debit runs");
+  const download = page.waitForEvent("download");
+  await run.getByRole("link", { name: "pain.008 XML" }).click();
+  const sepaFile = await readFile(await (await download).path(), "utf8");
+  expect(sepaFile).toContain("pain.008.001.02");
+  expect(sepaFile).toContain(`E2E ${lastName}`);
+
+  // The cancellation, to the end of the first delivery week.
+  const lastDay = new Date(startMonday);
+  lastDay.setDate(lastDay.getDate() + 6);
+  await page.goto("/abos/abos");
+  await page
+    .getByRole("searchbox", { name: t("table.search_placeholder") })
+    .fill(lastName);
+  await subscriptionRow
+    .getByRole("button", { name: t("members.cancel_abo_button_tooltip") })
+    .click();
+  const cancellation = page.getByRole("dialog", {
+    name: t("members.cancel_abo_modal_title"),
+  });
+  const effectiveAt = cancellation.getByRole("textbox", {
+    name: t("members.cancel_abo_effective_at"),
+  });
+  await effectiveAt.fill(formatTenantDate(lastDay));
+  await effectiveAt.press("Enter");
+  await expectNoAccessibilityViolations(page, "the cancellation form");
+  const cancelled = page.waitForResponse((response) =>
+    response.url().endsWith("/cancel/"),
+  );
+  await cancellation
+    .getByRole("button", { name: t("members.cancel_abo_primary") })
+    .click();
+  expect((await cancelled).status()).toBe(200);
+  await expect(cancellation).toBeHidden();
+  await expect(subscriptionRow).toContainText(formatTenantDate(lastDay));
+  await expect(
+    subscriptionRow.getByRole("button", { name: t("members.cancel_abo_button_tooltip") }),
+  ).toHaveCount(0);
 });

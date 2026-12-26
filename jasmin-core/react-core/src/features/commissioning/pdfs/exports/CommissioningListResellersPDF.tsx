@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import type { CommissioningListResellersEntry } from "@shared/api/generated/models";
 import { getVegetableSizeLabelPure } from "@hooks/useVegetableSizeOptions";
 import { getUnitLabelPure } from "@hooks/useUnitOptions";
+import { formatAmountForUnit, formatPuCount } from "@shared/utils/amountFormat";
 import { formatNumber } from "@shared/utils/numberFormat";
 import { orderLineArticleLabel } from "@features/commissioning/utils/orderLineLabel";
 import {
@@ -132,11 +133,13 @@ function OrderRow({
   const { row, figures, figure, missing, note } = articleSheetStyles;
   const amount = Number(item.amount);
   const amountPerPu = Number(item.amount_per_pu);
+  const format = (value: number, decimals: number) =>
+    formatNumber(value, decimals, locale);
   const puCount =
     !isNaN(amount) && !isNaN(amountPerPu) && amountPerPu !== 0
-      ? formatNumber(amount / amountPerPu, 1, locale)
+      ? formatPuCount(amount / amountPerPu, format)
       : "";
-  const formattedAmount = !isNaN(amount) ? formatNumber(amount, 1, locale) : "-";
+  const formattedAmount = !isNaN(amount) ? formatAmountForUnit(amount, item.unit, format) : "-";
   const puLabel = t("commissioning.pu");
   return (
     <View

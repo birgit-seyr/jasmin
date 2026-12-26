@@ -666,7 +666,7 @@ describe("ListResellers new reseller", () => {
 describe("ListResellers editing and deleting", () => {
   it("saves a changed reseller under its id and keeps it in view without reloading", async () => {
     const { user } = await renderLoaded();
-
+    await user.click(screen.getByText("commissioning.hide_inactive"));
     await editRow(user, "Biomarkt Sonnenschein");
     await typeInto(user, "resellers.email", "bestellung@biomarkt.example");
     await user.click(editCheckbox("commissioning.is_active")!);
@@ -711,7 +711,7 @@ describe("ListResellers editing and deleting", () => {
 
     await editRow(user, "Biomarkt Sonnenschein");
 
-    expect(editCheckbox("resellers.is_also_delivery_station")).not.toBeInTheDocument();
+    expect(editCheckbox("resellers.is_also_delivery_station")).toBeDisabled();
     expect(flag(editingRow(), "resellers.is_also_delivery_station")).toBeChecked();
     await saveRow(user);
     await waitFor(() => expect(api.updateReseller).toHaveBeenCalledTimes(1));

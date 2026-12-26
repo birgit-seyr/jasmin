@@ -106,6 +106,10 @@ jobs:
     name: Backend (pytest, ruff, mypy)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      # The API check asks for the newest commit on main whose CI passed.
+      actions: read
     defaults:
       run:
         working-directory: jasmin-core/django-core
@@ -291,21 +295,31 @@ jobs:
           poetry run python manage.py spectacular --file ../react-core/schema.yml
           git diff --exit-code ../react-core/schema.yml
 
-      - name: No breaking API change against the newest release
+      - name: No breaking API change against the newest release and main
         # The step above proves schema.yml is current, not that it stays
         # compatible: after a deploy, tabs still open on an earlier release's
         # frontend call the new backend. scripts/api_breaking_changes.sh fails
         # on a removed endpoint or response field, a narrowed enum or a newly
         # required request field against the newest v* tag's schema. A
         # deliberate break goes into scripts/api_breaking_changes.ignore with
-        # its reason. The checkout holds one commit and no tags, so only the
-        # tag's commit is fetched; the repository is public, so the fetch
-        # needs no credentials.
+        # its reason. Production also deploys main between two releases, but
+        # only commits whose CI passed, so the newest of those is compared too:
+        # a field added after the tag may already be in use. A repository
+        # without such a commit (a new fork) compares with the tag alone. The
+        # checkout holds one commit and no tags, so only the commits compared
+        # are fetched; the repository is public, so the fetch needs no
+        # credentials.
         working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag=$(git ls-remote --tags --refs --sort=-v:refname origin 'v*' | awk 'NR == 1 { sub("refs/tags/", "", $2); print $2 }')
           git fetch --no-tags --depth=1 origin "refs/tags/$tag:refs/tags/$tag"
-          ./scripts/api_breaking_changes.sh
+          deployable=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          if [ -n "$deployable" ]; then
+            git fetch --no-tags --depth=1 origin "$deployable"
+          fi
+          ./scripts/api_breaking_changes.sh ${deployable:+"$deployable"}
 
       - name: Security audit
         # Suppressed advisories — each one MUST carry its rationale HERE,

@@ -1389,7 +1389,8 @@ secrets, lint-shell, format, ruff, import-contracts, module-length, vulture,
 mypy, migrations-check, schema-check, api-breaking-changes, type-check, lint,
 lint-pins, knip, audit, test-local, test-frontend, size.
 `api-breaking-changes` (`scripts/api_breaking_changes.sh`) runs oasdiff between
-`schema.yml` and the one of the newest release tag, and fails on a change that
+`schema.yml` and the one of the newest release tag, and the one of `origin/main`
+(in CI the newest main commit whose CI passed), and fails on a change that
 would break a bundle a live tab still runs (a removed endpoint or response
 field, a narrowed enum, a newly required request field); a deliberate break
 goes into `scripts/api_breaking_changes.ignore` with its reason. `lint-shell`

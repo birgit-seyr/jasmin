@@ -555,20 +555,20 @@ describe("CommissioningListResellers cards", () => {
       "commissioning.per_pu",
       "commissioning.note",
     ]);
-    // PU counts and amounts to one decimal, amounts per PU to two, in the
+    // PU counts to one decimal (two where it counts), kilograms and amounts per PU to two, in the
     // farm's default German format; the medium size goes without a label.
     expect(rowsOf("Green Grocer")).toEqual([
-      [`4,8 ${PU} (12,0 ${KG})`, `Carrots Nantaise, ${LARGE}`, `(2,50 ${KG}/${PU})`, WASH],
+      [`4,8 ${PU} (12,00 ${KG})`, `Carrots Nantaise, ${LARGE}`, `(2,50 ${KG}/${PU})`, WASH],
       [`2,5 ${PU} (30,0 ${PIECES})`, "Lettuce", `(12,00 ${PIECES}/${PU})`, ""],
     ]);
     expect(rowsOf("Corner Café")).toEqual([
       [
-        `3,3 ${PU} (10,0 ${BUNCHES})`,
+        `3,33 ${PU} (10,0 ${BUNCHES})`,
         `Radishes Cherry Belle, ${SMALL}`,
         `(3,00 ${BUNCHES}/${PU})`,
         "",
       ],
-      [`100,0 ${PU} (1.250,0 ${KG})`, "Potatoes", `(12,50 ${KG}/${PU})`, ""],
+      [`100,0 ${PU} (1.250,00 ${KG})`, "Potatoes", `(12,50 ${KG}/${PU})`, ""],
     ]);
   });
 
@@ -578,13 +578,13 @@ describe("CommissioningListResellers cards", () => {
     await screen.findByText("Green Grocer");
 
     expect(rowsOf("Green Grocer")[0]).toEqual([
-      `4.8 ${PU} (12.0 ${KG})`,
+      `4.8 ${PU} (12.00 ${KG})`,
       `Carrots Nantaise, ${LARGE}`,
       `(2.50 ${KG}/${PU})`,
       WASH,
     ]);
     expect(rowsOf("Corner Café")[1]).toEqual([
-      `100.0 ${PU} (1,250.0 ${KG})`,
+      `100.0 ${PU} (1,250.00 ${KG})`,
       "Potatoes",
       `(12.50 ${KG}/${PU})`,
       "",
@@ -607,7 +607,7 @@ describe("CommissioningListResellers cards", () => {
     await waitFor(() => expect(rowsOf("Farm Shop")).toHaveLength(2));
     expect(rowsOf("Farm Shop").map(([amount]) => amount)).toEqual([
       `2,0 ${PU} (10,0 ${BUNCHES})`,
-      `2,0 ${PU} (20,0 ${KG})`,
+      `2,0 ${PU} (20,00 ${KG})`,
     ]);
   });
 
@@ -823,7 +823,7 @@ describe("CommissioningListResellers on a phone", () => {
     // Named like the table names it: the sort after the name, then the size.
     const carrots = blockOf(`Carrots Nantaise, ${LARGE}`);
     expect(figuresOf(carrots)).toEqual({
-      "commissioning.amount": `12,0 ${KG}`,
+      "commissioning.amount": `12,00 ${KG}`,
       [PU]: `4,8 (2,50 ${KG}/${PU})`,
     });
     expect(within(carrots).getByText(WASH)).toBeInTheDocument();
@@ -837,7 +837,7 @@ describe("CommissioningListResellers on a phone", () => {
     });
 
     expect(figuresOf(blockOf("Potatoes"))).toEqual({
-      "commissioning.amount": `1.250,0 ${KG}`,
+      "commissioning.amount": `1.250,00 ${KG}`,
       [PU]: `100,0 (12,50 ${KG}/${PU})`,
     });
   });
@@ -853,7 +853,7 @@ describe("CommissioningListResellers on a phone", () => {
     await waitFor(() => expect(blocks()).toHaveLength(2));
     expect(blocks().map((block) => figuresOf(block)["commissioning.amount"])).toEqual([
       `10,0 ${BUNCHES}`,
-      `20,0 ${KG}`,
+      `20,00 ${KG}`,
     ]);
   });
 

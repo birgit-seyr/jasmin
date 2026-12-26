@@ -19,11 +19,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type {
-  Reseller,
-  ShareArticle,
-  Storage,
-} from "@shared/api/generated/models";
+import type { Reseller, ShareArticle, Storage } from "@shared/api/generated/models";
 import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 
 const NOW = vi.hoisted(() => {
@@ -834,6 +830,8 @@ describe("DocumentationPurchase editing a supplier", () => {
     await userEvent.click(within(rowOf("Carrots")).getByRole("button", { name: "commissioning.edit_seller" }));
     const dialog = await screen.findByRole("dialog");
     expect(screen.queryByRole("combobox", { name: SELLER })).not.toBeInTheDocument();
+    // The form moves the focus to its first field shortly after opening.
+    await waitFor(() => expect(dialog.querySelector("input:focus")).not.toBeNull());
     const city = within(dialog).getByDisplayValue("Greenville");
     await userEvent.clear(city);
     await userEvent.type(city, "Hilltown");

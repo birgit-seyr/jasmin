@@ -7,7 +7,10 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MarketArticle } from "@shared/api/generated/models";
+import type {
+  CommissioningMarketArticlesListParams,
+  MarketArticle,
+} from "@shared/api/generated/models";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -53,9 +56,11 @@ vi.mock(
     const { useQuery } = await import("@tanstack/react-query");
     return {
       ...actual,
-      useCommissioningMarketArticlesList: (params?: unknown) =>
-        useQuery({
-          queryKey: ["/api/commissioning/market_articles/", params],
+      useCommissioningMarketArticlesList: (
+        params?: CommissioningMarketArticlesListParams,
+      ) =>
+        useQuery<MarketArticle[]>({
+          queryKey: actual.getCommissioningMarketArticlesListQueryKey(params),
           queryFn: (): Promise<MarketArticle[]> => api.list(params),
         }),
       useCommissioningShareArticlesList: () => ({
@@ -300,19 +305,12 @@ describe("ListMarketArticles", () => {
   });
 
   it("files a new PLU under the picked product group, and shows it there only", async () => {
-    // The server lists what was saved.
-    const saved: MarketArticle[] = [];
-    api.list.mockImplementation(async () => [ELSTAR, TOPAZ, HONEY, ...saved]);
-    api.create.mockImplementation(async (payload: MarketArticle) => {
-      const created = {
-        ...plu({ id: "plu-new", plu_number: 103, name: "" }),
-        ...payload,
-        id: "plu-new",
-        product_group_name: "Apples",
-      };
-      saved.push(created);
-      return created;
-    });
+    api.create.mockImplementation(async (payload: MarketArticle) => ({
+      ...plu({ id: "plu-new", plu_number: 103, name: "" }),
+      ...payload,
+      id: "plu-new",
+      product_group_name: "Apples",
+    }));
     const { user } = renderList();
     await screen.findByText("Topaz apple");
     const groupFilter = screen.getByRole("combobox", {
@@ -341,7 +339,6 @@ describe("ListMarketArticles", () => {
 
     await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
     expect(api.create.mock.calls[0]![0]).toMatchObject({ product_group: "pg-apples" });
-    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
 
     await user.click(groupFilter);
     await pickOpenOption(user, "5 Pears");

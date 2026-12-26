@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMemberAmount } from "../amountFormat";
+import { formatMemberAmount, formatPuCount } from "../amountFormat";
 import { formatNumber } from "../numberFormat";
 
 const format = (value: number, decimals: number) =>
@@ -21,5 +21,17 @@ describe("formatMemberAmount", () => {
       amount,
       unit: shownUnit,
     });
+  });
+});
+
+describe("formatPuCount", () => {
+  it.each([
+    [2, "2,0"],
+    [2.5, "2,5"],
+    [1.25, "1,25"],
+    [1 / 3, "0,33"],
+    [2.999, "3,0"],
+  ])("reads %s as %s", (count, shown) => {
+    expect(formatPuCount(count, format)).toBe(shown);
   });
 });

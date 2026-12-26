@@ -384,11 +384,11 @@ schema-check:
 	  || { echo "✗ schema.yml is out of date. Run: make generate-api"; exit 1; }
 
 # CI's oasdiff check: fails when schema.yml breaks the API of the newest v* tag
-# for the open tabs of an earlier release. A deliberate break goes into
+# or of origin/main for the tabs still open on them. A deliberate break goes into
 # scripts/api_breaking_changes.ignore with its reason.
 .PHONY: api-breaking-changes
 api-breaking-changes:
-	./scripts/api_breaking_changes.sh
+	./scripts/api_breaking_changes.sh origin/main
 
 # The same advisory gates as CI's two "Security audit" steps; each ignored
 # advisory carries its reason there and in scripts/check-prod-audit.mjs.

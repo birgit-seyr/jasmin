@@ -684,7 +684,7 @@ describe("ListDeliveryStations editing and deleting", () => {
     for (const label of [SHORT_NAME, contact("address"), contact("zip_code"), contact("city")]) {
       expect(within(editingRow()).queryByLabelText(label)).not.toBeInTheDocument();
     }
-    expect(editCheckbox(RESELLER)).not.toBeInTheDocument();
+    expect(editCheckbox(RESELLER)).toBeDisabled();
     expect(flag(editingRow(), RESELLER)).toBeChecked();
     await typeInto(user, contact("email"), "laden@hofladen.example");
     await saveRow(user);

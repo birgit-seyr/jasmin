@@ -182,6 +182,28 @@ describe("useStorageDocumentationPage", () => {
     expect(result.current.tableKey).toBe("2026-42-2-cellar");
   });
 
+  it("puts a saved row into the loaded ones, and reads them again without its id", () => {
+    const { result } = renderHook(
+      () => useStorageDocumentationPage({ model: "harvest", rowHasData: hasAmount }),
+      { wrapper },
+    );
+    const queryKey = ["summary", result.current.listParams];
+    const loaded = () => queryClient.getQueryData(queryKey);
+    queryClient.setQueryData(queryKey, [{ id: "a", expected: 10, amount: null }]);
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    act(() => result.current.onSaveSuccess({ key: "a", id: "a", amount: 8 }));
+    act(() => result.current.onSaveSuccess({ key: "b", id: "b", amount: 3 }));
+    expect(loaded()).toMatchObject([
+      { id: "a", expected: 10, amount: 8 },
+      { id: "b", amount: 3 },
+    ]);
+    expect(invalidate).not.toHaveBeenCalled();
+
+    act(() => result.current.onSaveSuccess({ key: "" }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey });
+  });
+
   it("stamps the storage and the week on a save", () => {
     const { result } = renderHook(
       () => useStorageDocumentationPage({ model: "harvest", rowHasData: hasAmount }),

@@ -1,5 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CrudResource } from "../useCrudListPage";
@@ -117,6 +121,39 @@ describe("CrudListPage", () => {
     expect(typeof api.update).toBe("function");
     expect(typeof api.delete).toBe("function");
     expect(api.list).toBeUndefined();
+  });
+
+  it("carries a saved row into the list, so the filter and an export see it", async () => {
+    const cachedList: CrudResource<Row> = {
+      ...resource,
+      useList: () =>
+        useQuery({
+          queryKey: ["storages", "scoped"],
+          queryFn: () => Promise.resolve(ROWS),
+          staleTime: Infinity,
+        }),
+      getListQueryKey: (params?: string) =>
+        params ? ["storages", params] : ["storages"],
+    };
+    renderPage({ resource: cachedList, listParams: "scoped" });
+    const names = () => (tableProps().initialData as Row[]).map((r) => r.name);
+    const save = (row: Row, action: "create" | "update") =>
+      act(() =>
+        (tableProps().onSaveSuccess as (saved: Row, action: string) => void)(
+          row,
+          action,
+        ),
+      );
+    await waitFor(() => expect(names()).toEqual(["Active"]));
+
+    save({ key: "3", id: "3", name: "New", is_active: true }, "create");
+    await waitFor(() => expect(names()).toEqual(["New", "Active"]));
+
+    save({ key: "1", id: "1", name: "Retired", is_active: false }, "update");
+    await waitFor(() => expect(names()).toEqual(["New"]));
+
+    fireEvent.click(screen.getByTestId("hide-inactive"));
+    expect(names()).toEqual(["New", "Retired", "Inactive"]);
   });
 
   it("customEdit stamps the new-row defaults on the key === -1 draft only", () => {

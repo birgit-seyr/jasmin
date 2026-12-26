@@ -10,6 +10,7 @@ import type {
   TablePermissions,
   TableRecord,
 } from "./BasicEditableTable/types";
+import { writeIntoQuery } from "@shared/utils/writeIntoQuery";
 import { wrapApiFunctions } from "./BasicEditableTable/wrapApiFunctions";
 import { withNewRowDefaults } from "./newRowDefaults";
 
@@ -99,8 +100,9 @@ const NEW_ROW_DEFAULTS: Record<string, unknown> = { is_active: true };
 
 /**
  * Owns the boilerplate every commissioning `List*` page repeats verbatim:
- * page-owned data (list hook → `initialData`), the `is_active` hide-inactive filter, cache invalidation on
- * mutation, `wrapApiFunctions` CRUD, and the `customEdit` new-row defaults.
+ * page-owned data (list hook → `initialData`), the `is_active` hide-inactive
+ * filter, the cached list kept current after a save or delete,
+ * `wrapApiFunctions` CRUD, and the `customEdit` new-row defaults.
  * Returns everything the page hands to `EditableTable`; the page keeps only its
  * columns and any page-specific extras (modals, CSV, header actions).
  *
@@ -144,8 +146,24 @@ export function useCrudListPage<
     // sibling scope on the same endpoint is refreshed too rather than left stale.
     void queryClient.invalidateQueries({ queryKey: resource.getListQueryKey() });
   }, [queryClient, resource]);
-  const { onSaveSuccess, onDeleteSuccess } =
-    useInvalidateAfterTableMutation(invalidate);
+  const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidate);
+  // A save doesn't refetch the list, but the filters and the CSV export read
+  // it, so the saved row is written into it.
+  const onSaveSuccess = useCallback(
+    (saved: TRow, action: "create" | "update") => {
+      writeIntoQuery<TRow[]>(
+        queryClient,
+        resource.getListQueryKey(listParams),
+        (cached) =>
+          action === "create"
+            ? cached && [saved, ...cached]
+            : cached?.map((row) =>
+                row.id === saved.id ? { ...row, ...saved } : row,
+              ),
+      );
+    },
+    [queryClient, resource, listParams],
+  );
 
   const apiFunctions = useMemo<ApiFunctions>(
     () =>

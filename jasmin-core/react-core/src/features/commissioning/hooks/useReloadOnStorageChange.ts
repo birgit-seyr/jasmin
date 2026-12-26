@@ -1,10 +1,9 @@
 import { useCallback, useRef } from "react";
 
 /**
- * For a page whose one list serves every storage: a save leaves the list as it
- * was (the table holds the saved row), so after a save, picking another storage
- * reads the list again. Otherwise a row saved under the first storage shows its
- * old values when the office comes back to it.
+ * For a page whose one list serves every storage: a save changes only the saved
+ * row there, so after a save, picking another storage reads the list again for
+ * what the server derives from it.
  */
 export function useReloadOnStorageChange(
   invalidateData: () => void,

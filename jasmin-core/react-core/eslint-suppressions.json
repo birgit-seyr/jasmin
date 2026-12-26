@@ -347,9 +347,6 @@
   "src/features/commissioning/pages/__tests__/ImportShares.test.tsx": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 3
     }
   },
   "src/features/commissioning/pages/__tests__/Invoices.test.tsx": {

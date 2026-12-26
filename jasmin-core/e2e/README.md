@@ -44,7 +44,8 @@ delivery day, the share article `E2E carrots` the reseller flow orders, and a
 confirmed weekly subscription for the member persona, so the member sees their
 member page and a payment plan (a new one starts whenever fewer than four weeks
 are left). `e2e` sends its mail through the dev stack's MailHog (`mailhog:1025`)
-and keeps the `de` CSV format under its English UI.
+and keeps the `de` CSV format under its English UI, and has the bank details a
+SEPA export needs.
 
 The platform gets a super-admin `e2e-superadmin@example.com` (same password),
 for the flow on `marillen.localhost:3000`.
@@ -61,6 +62,9 @@ docker compose -f docker-compose.dev.yml exec backend python manage.py seed_e2e 
 resolves to loopback in Chromium; Node's resolver (the tests' API requests)
 needs `e2e.localhost`, `e2e-other.localhost` and `marillen.localhost` in
 `/etc/hosts` where the system doesn't map them.
+
+Each run creates a direct-debit run, and a tenant may create 50 a week: more
+runs than that need a `--reset` first.
 
 The member persona's contact details are rewritten by the self-service flow
 on every run; nothing else depends on them.
@@ -161,7 +165,7 @@ down: no flow waits on it (the invitation mail goes out in the request).
 | `login-reload` | office logs in, survives a hard reload, logs out |
 | `tenant-binding` | a session from `e2e` is refused on `e2e_other` |
 | `role-gating` | member, office and admin see and reach only their areas |
-| `member-subscription` | office books a member a subscription from next week; the share is counted |
+| `member-subscription` | office books a member a subscription from next week; the share is counted, the charge goes into a direct-debit run and its SEPA file, the subscription is canceled |
 | `reseller-documents` | order → delivery note → invoice, finalized, cancelled; no second invoice |
 | `phone-drawer` | at 390×844 the drawer lists the field jobs only |
 | `member-self-service` | member edits their contact details, sees their payment plan, not another member's data |

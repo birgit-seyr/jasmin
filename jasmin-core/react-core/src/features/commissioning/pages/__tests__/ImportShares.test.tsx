@@ -18,7 +18,11 @@
 
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import i18n from "@shared/i18n";
@@ -104,9 +108,10 @@ vi.mock("@features/commissioning/modals", () => ({
   ExternalCodeMappingsModal: () => <div data-testid="mappings-modal" />,
 }));
 
-const previewMock = vi.fn();
-const applyMock = vi.fn();
-const uploadMock = vi.fn();
+const previewMock = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const applyMock = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const uploadMock = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const retrieveMock = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 
 const LIST_QUERY_KEY = ["share-import-batches"];
 
@@ -117,11 +122,26 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     applyMock(...args),
   commissioningShareImportBatchesUploadCreate: (...args: unknown[]) =>
     uploadMock(...args),
-  getCommissioningShareImportBatchesListQueryKey: () => ["share-import-batches"],
-  useCommissioningShareImportBatchesList: () => ({
-    data: [selectableBatch],
+  getCommissioningShareImportBatchesOverviewListQueryKey: () => [
+    "share-import-batches",
+  ],
+  useCommissioningShareImportBatchesOverviewList: () => ({
+    data: [historyRow],
     isFetching: false,
   }),
+  getCommissioningShareImportBatchesRetrieveQueryKey: (id: string) => [
+    "share-import-batch",
+    id,
+  ],
+  useCommissioningShareImportBatchesRetrieve: (
+    id: string,
+    options: { query: { enabled: boolean } },
+  ) =>
+    useQuery({
+      queryKey: ["share-import-batch", id],
+      queryFn: () => retrieveMock(id),
+      enabled: options.query.enabled,
+    }),
 }));
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -140,6 +160,18 @@ const selectableBatch = {
   diff_report: {},
   created_at: "2026-04-01T09:00:00Z",
   applied_at: null,
+};
+
+// The history lists a batch without its reports.
+const historyRow = {
+  id: selectableBatch.id,
+  original_filename: selectableBatch.original_filename,
+  year: selectableBatch.year,
+  delivery_week: selectableBatch.delivery_week,
+  status: selectableBatch.status,
+  row_count: selectableBatch.row_count,
+  error_count: selectableBatch.error_count,
+  created_at: selectableBatch.created_at,
 };
 
 const ROW_ERROR_MESSAGE = "unknown delivery_station_code: 'STN-NOPE'";
@@ -208,6 +240,7 @@ async function selectBatch(user: ReturnType<typeof userEvent.setup>) {
 describe("ImportShares validation-failed handling", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    retrieveMock.mockResolvedValue(selectableBatch);
     isWeekInPastMock.mockReturnValue(false);
   });
 
@@ -341,7 +374,20 @@ describe("ImportShares validation-failed handling", () => {
 describe("ImportShares batch on screen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    retrieveMock.mockResolvedValue(selectableBatch);
     isWeekInPastMock.mockReturnValue(false);
+  });
+
+  it("loads an earlier import's report when it is opened", async () => {
+    retrieveMock.mockResolvedValue(failedBatch);
+    const user = userEvent.setup();
+    renderPage();
+    expect(retrieveMock).not.toHaveBeenCalled();
+
+    await selectBatch(user);
+
+    expect(await screen.findByText(ROW_ERROR)).toBeInTheDocument();
+    expect(retrieveMock).toHaveBeenCalledWith("batch-1");
   });
 
   it("opens an earlier import from the keyboard", async () => {
@@ -410,6 +456,7 @@ describe("ImportShares batch on screen", () => {
 describe("ImportShares in a read-only week", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    retrieveMock.mockResolvedValue(selectableBatch);
     isWeekInPastMock.mockReturnValue(true);
   });
 

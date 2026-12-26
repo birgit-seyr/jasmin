@@ -82,7 +82,7 @@ describe("ResellerOrderMobileCards", () => {
     render(<ResellerOrderMobileCards lines={[orderLine({ amount: 1234.5, amount_per_pu: 2.5 })]} />);
 
     expect(metrics(cards()[0]!)).toEqual([
-      ["commissioning.amount", "1.234,5", KG],
+      ["commissioning.amount", "1.234,50", KG],
       [PU, "493,8", `(2,50 ${KG}/${PU})`],
     ]);
   });
@@ -92,7 +92,7 @@ describe("ResellerOrderMobileCards", () => {
     render(<ResellerOrderMobileCards lines={[orderLine({ amount: 1234.5, amount_per_pu: 2.5 })]} />);
 
     expect(metrics(cards()[0]!)).toEqual([
-      ["commissioning.amount", "1,234.5", KG],
+      ["commissioning.amount", "1,234.50", KG],
       [PU, "493.8", `(2.50 ${KG}/${PU})`],
     ]);
   });
@@ -115,7 +115,7 @@ describe("ResellerOrderMobileCards", () => {
     );
 
     for (const card of cards()) {
-      expect(metrics(card)).toEqual([["commissioning.amount", "12,5", KG]]);
+      expect(metrics(card)).toEqual([["commissioning.amount", "12,50", KG]]);
     }
   });
 

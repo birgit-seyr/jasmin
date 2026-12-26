@@ -32,7 +32,9 @@ import {
 } from "@hooks/index";
 import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
 import {
+  formatAmountForUnit,
   formatDayLabel,
+  formatPuCount,
   formatWeekLabel,
   generatePdfFilename,
   getDayName,
@@ -130,8 +132,8 @@ export default function CommissioningListResellers() {
             return "-";
           }
 
-          const puCount = format(amount / amountPerPu, 1);
-          const formattedAmount = format(amount, 1);
+          const puCount = formatPuCount(amount / amountPerPu, format);
+          const formattedAmount = formatAmountForUnit(amount, record.unit, format);
 
           return (
             <>

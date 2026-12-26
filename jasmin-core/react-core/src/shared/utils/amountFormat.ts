@@ -72,3 +72,12 @@ export const formatMemberAmount = (
   }
   return { amount: format(shown, decimals), unit: shownUnit };
 };
+
+/**
+ * How many packaging units an amount fills: one decimal, or two where the second
+ * one counts, so 1.25 does not read as 1.3.
+ */
+export const formatPuCount = (count: number, format: NumberFormatter): string => {
+  const tenths = Math.round(count * 100) / 10;
+  return format(count, Number.isInteger(tenths) ? 1 : 2);
+};

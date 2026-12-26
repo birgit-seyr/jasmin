@@ -42,11 +42,8 @@ vi.mock("react-i18next", () => ({
 
 // notify must come from vi.hoisted — the factory references it as a
 // direct property value inside the BulkActionButton stub below.
-const { notifyMock, isPastFlag } = vi.hoisted(() => ({
+const { notifyMock } = vi.hoisted(() => ({
   notifyMock: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
-  // The page derives ``isPast`` from ``isWeekInPast(year, week)``. Drive it
-  // via this flag.
-  isPastFlag: { value: false },
 }));
 vi.mock("@shared/utils", () => ({
   notify: notifyMock,
@@ -54,7 +51,6 @@ vi.mock("@shared/utils", () => ({
     const e = err as { response?: { data?: { message?: string } } };
     return e?.response?.data?.message ?? fallback ?? "Action failed";
   },
-  isWeekInPast: () => isPastFlag.value,
 }));
 
 vi.mock("@shared/services/api", () => ({ default: vi.fn() }));
@@ -128,26 +124,20 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 
 // ── Sub-component stubs ─────────────────────────────────────────────────────
 
-// The page derives ``isPast`` from ``isWeekInPast(year, week)``. The stub flips
-// the ``isPastFlag`` and changes the selected week so the page's ``isWeekInPast``
-// useMemo (deps: year/week) recomputes — exercising the past-week behaviour.
 vi.mock("@shared/selectors", () => ({
   WeekSelector: ({
-    selectedWeek,
-    setSelectedWeek,
+    selectedYear,
+    setSelectedYear,
   }: {
-    selectedWeek?: number | null;
-    setSelectedWeek?: (value: number | null) => void;
+    selectedYear?: number;
+    setSelectedYear?: (value: number) => void;
   }) => (
     <div data-testid="week-selector">
       <button
-        data-testid="mark-as-past"
-        onClick={() => {
-          isPastFlag.value = true;
-          setSelectedWeek?.((selectedWeek ?? 1) === 1 ? 2 : 1);
-        }}
+        data-testid="previous-year"
+        onClick={() => setSelectedYear?.((selectedYear ?? 0) - 1)}
       >
-        mark-past
+        previous-year
       </button>
     </div>
   ),
@@ -343,7 +333,6 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  isPastFlag.value = false;
   ordersOverviewHookMock.mockReset().mockReturnValue({
     data: [makeRow()],
     refetch: vi.fn(),
@@ -533,18 +522,13 @@ describe("bulk action bar", () => {
   const SEND_REMINDERS_TESTID =
     "bulk-commissioning.send_reminders_bulk_via_email";
 
-  it("hides the bulk action bar when the selected week is in the past", async () => {
+  it("keeps the bulk actions for a past week, whose invoices are paid late", async () => {
     renderPage();
-    // Before: the bulk-action bar is mounted and all three buttons render.
-    expect(screen.getByTestId(SET_PAID_TESTID)).toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("mark-as-past"));
-    await waitFor(() =>
-      expect(screen.queryByTestId(SET_PAID_TESTID)).not.toBeInTheDocument(),
-    );
-    expect(screen.queryByTestId(SET_UNPAID_TESTID)).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId(SEND_REMINDERS_TESTID),
-    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("previous-year"));
+    await userEvent.click(screen.getByTestId("select-all"));
+    expect(screen.getByTestId(SET_PAID_TESTID)).toBeEnabled();
+    expect(screen.getByTestId(SEND_REMINDERS_TESTID)).toBeEnabled();
+    expect(screen.getByTestId(SET_UNPAID_TESTID)).toBeInTheDocument();
   });
 
   it("disables all three bulk buttons until at least one row is selected", () => {

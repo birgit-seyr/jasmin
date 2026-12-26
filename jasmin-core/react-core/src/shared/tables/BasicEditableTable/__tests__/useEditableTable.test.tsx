@@ -177,6 +177,54 @@ describe("useEditableTable", () => {
     expect(onDataChange).toHaveBeenCalled();
   });
 
+  it("add() saves the open row first and keeps its new values beside the draft", async () => {
+    const updated: Row = { ...sampleRow, name: "Beets" };
+    const { result } = renderHook(() =>
+      useEditableTable<Row>({
+        columns: baseColumns,
+        apiFunctions: { update: vi.fn().mockResolvedValue({ data: updated }) },
+      }),
+    );
+    act(() => result.current.setDataWithTransform([sampleRow]));
+    act(() => result.current.edit(sampleRow));
+
+    await act(async () => {
+      await result.current.add();
+    });
+
+    expect(result.current.data.map((row) => [row.key, row.name])).toEqual([
+      [-1, undefined],
+      ["r1", "Beets"],
+    ]);
+  });
+
+  it("save() sends a row once while its first save is still running", async () => {
+    let answer: (response: { data: Row }) => void = () => {};
+    const create = vi.fn(
+      () => new Promise<{ data: Row }>((resolve) => (answer = resolve)),
+    );
+    const { result } = renderHook(() =>
+      useEditableTable<Row>({ columns: baseColumns, apiFunctions: { create } }),
+    );
+    act(() =>
+      result.current.setDataWithTransform([{ key: -1 } as unknown as Row]),
+    );
+
+    let saves: Promise<boolean>[] = [];
+    await act(async () => {
+      saves = [1, 2].map(() => result.current.save(-1, { name: "Kale" }));
+      await Promise.resolve();
+    });
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => {
+      answer({ data: { ...sampleRow, id: "new1" } });
+      expect(await Promise.all(saves)).toEqual([true, true]);
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(result.current.loading).toBe(false);
+  });
+
   it("save() POSTs via apiFunctions.create when the row is the (key=-1) draft", async () => {
     const created: Row = { id: "new1", key: "new1", name: "Kale", amount: 3 };
     const apiFunctions = {

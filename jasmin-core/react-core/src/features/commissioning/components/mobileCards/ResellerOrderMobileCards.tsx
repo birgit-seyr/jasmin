@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { CommissioningListResellersOrderContent } from "@shared/api/generated/models";
 import { useNumberFormat, useUnitOptions, useVegetableSizeOptions } from "@hooks/index";
+import { formatAmountForUnit, formatPuCount } from "@shared/utils";
 import { orderLineArticleLabel } from "../../utils/orderLineLabel";
 import {
   MobileCard,
@@ -38,7 +39,7 @@ function ResellerOrderLineMobileCard({ line }: { line: OrderLine }) {
   const amountPerPu = Number(line.amount_per_pu);
   const puCount =
     !isNaN(amount) && !isNaN(amountPerPu) && amountPerPu > 0
-      ? format(amount / amountPerPu, 1)
+      ? formatPuCount(amount / amountPerPu, format)
       : null;
   const unitLabel = getUnitLabel(line.unit);
 
@@ -49,7 +50,7 @@ function ResellerOrderLineMobileCard({ line }: { line: OrderLine }) {
         <MobileCardMetricsRow>
           <MobileCardMetric
             label={t("commissioning.amount")}
-            value={!isNaN(amount) ? format(amount, 1) : "-"}
+            value={!isNaN(amount) ? formatAmountForUnit(amount, line.unit, format) : "-"}
             unit={unitLabel}
           />
           {puCount && (

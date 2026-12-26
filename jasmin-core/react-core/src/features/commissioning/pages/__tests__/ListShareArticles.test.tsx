@@ -708,7 +708,7 @@ describe("ListShareArticles editing and deleting", () => {
     await editRow(user, "Carrots");
     expect(within(editingRow()).queryByLabelText(NAME)).not.toBeInTheDocument();
     expect(within(editingRow()).queryByRole("combobox", { name: UNIT })).not.toBeInTheDocument();
-    expect(editCheckbox(PURCHASED)).not.toBeInTheDocument();
+    expect(editCheckbox(PURCHASED)).toBeDisabled();
     await typeInto(user, DESCRIPTION, "Washed, without greens");
     await saveRow(user);
 

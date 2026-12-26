@@ -17,10 +17,12 @@
  * from.
  */
 
+import { useQueryClient } from "@tanstack/react-query";
 import type { FormInstance } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import { withNewRowDefaults } from "@shared/tables/newRowDefaults";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
+import { writeIntoQuery } from "@shared/utils/writeIntoQuery";
 
 import {
   type DocumentationListQuery,
@@ -98,12 +100,39 @@ export function useStorageDocumentationPage<
     queryEnabled: !!selectedStorage,
   });
 
-  const { rawData, selectedYear, selectedWeek, selectedDay, invalidateData } =
-    page;
-
-  const { onSaveSuccess, selectStorage } = useReloadOnStorageChange(
+  const {
+    rawData,
+    listParams,
+    selectedYear,
+    selectedWeek,
+    selectedDay,
     invalidateData,
-    setSelectedStorage,
+  } = page;
+  const queryClient = useQueryClient();
+
+  const { onSaveSuccess: reloadOnNextStorage, selectStorage } =
+    useReloadOnStorageChange(invalidateData, setSelectedStorage);
+
+  // The saved amount goes into the loaded rows, which the bulk buttons read: a
+  // row with an amount is not offered to "set as expected", which would
+  // overwrite it.
+  const { getQueryKey } = listQuery ?? documentationSummaryQuery;
+  const onSaveSuccess = useCallback(
+    (saved: TableRecord) => {
+      reloadOnNextStorage();
+      const queryKey = getQueryKey(listParams);
+      const rows = queryClient.getQueryData<TableRecord[]>(queryKey);
+      if (!saved.id || !Array.isArray(rows)) {
+        invalidateData();
+        return;
+      }
+      writeIntoQuery<TableRecord[]>(queryClient, queryKey, () =>
+        rows.some((row) => row.id === saved.id)
+          ? rows.map((row) => (row.id === saved.id ? { ...row, ...saved } : row))
+          : [...rows, saved],
+      );
+    },
+    [reloadOnNextStorage, getQueryKey, listParams, queryClient, invalidateData],
   );
 
   const data = useMemo<TRow[]>(() => {

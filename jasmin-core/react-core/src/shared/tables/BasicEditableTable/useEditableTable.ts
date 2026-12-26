@@ -2,7 +2,7 @@ import { Form } from "antd";
 import dayjs from "dayjs";
 import { toApiDate } from "@shared/utils/apiDate";
 import type { Key } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDateFormat } from "@hooks/configuration/useDateFormat";
 import { getErrorMessage } from "@shared/utils/apiError";
@@ -119,6 +119,29 @@ const placeSavedRow = <T extends TableRecord>({
   const updated = { ...current, ...fromApi([saved])[0], key } as T;
   return { rows: rows.map((row) => (row.key === key ? updated : row)), updated };
 };
+
+type SaveRow = (key: Key, formValues?: Record<string, unknown>) => Promise<boolean>;
+
+/** One save at a time: a second click on the same row waits for the first
+ *  instead of creating the record twice. */
+function useOneSaveAtATime(persistRow: SaveRow): SaveRow {
+  const runningSave = useRef<{ key: Key; saved: Promise<boolean> } | null>(null);
+  return useCallback(
+    async (key, formValues) => {
+      if (runningSave.current) {
+        return runningSave.current.key === key ? runningSave.current.saved : false;
+      }
+      const saved = persistRow(key, formValues);
+      runningSave.current = { key, saved };
+      try {
+        return await saved;
+      } finally {
+        runningSave.current = null;
+      }
+    },
+    [persistRow],
+  );
+}
 
 export const useEditableTable = <T extends TableRecord = TableRecord>({
   apiFunctions,
@@ -401,7 +424,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
     setSaveErrorMessage(null);
   }, []);
 
-  const save = useCallback(
+  const persistRow = useCallback(
     async (key: Key, formValues?: Record<string, unknown>): Promise<boolean> => {
       if (!key) return true;
 
@@ -491,6 +514,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
             // path as the per-row delete control.
             if (result.__deleteOnSave === true) {
               if (key !== NEW_ROW_KEY && apiFunctions?.delete) {
+                setLoading(true);
                 await apiFunctions.delete(String(key));
                 const remaining = data.filter((item) => item.key !== key);
                 setData(remaining);
@@ -535,6 +559,7 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
         }
 
         // API call
+        setLoading(true);
         let savedRecord: unknown;
 
         if (customUpdate) {
@@ -580,6 +605,8 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
         setFormErrors(failure.fieldErrors);
         setSaveErrorMessage(failure.message);
         return false;
+      } finally {
+        setLoading(false);
       }
     },
     [
@@ -605,6 +632,8 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
     ],
   );
 
+  const save = useOneSaveAtATime(persistRow);
+
   const add = useCallback(async (): Promise<T | undefined> => {
     const draftRowIndex = data.findIndex((item) => isNewRow(item));
     if (draftRowIndex > -1) return data[draftRowIndex];
@@ -613,10 +642,10 @@ export const useEditableTable = <T extends TableRecord = TableRecord>({
     if (!(await save(editingKey))) return undefined;
 
     const newEntry = { key: -1 } as T;
-    const newData = [newEntry, ...data];
     form.resetFields();
     setFormErrors({});
-    setData(newData);
+    // On top of the rows as the save above left them.
+    setData((rows) => (rows.some(isNewRow) ? rows : [newEntry, ...rows]));
     edit(newEntry);
 
     return newEntry;

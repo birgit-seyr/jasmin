@@ -58,9 +58,9 @@ export const functionLengthPins = {
   "src/features/commissioning/pages/PurchaseList.tsx": 472,
   "src/features/members/modals/CoopSharesModal.tsx": 437,
   "src/features/members/pages/Members.tsx": 749,
-  "src/shared/tables/BasicEditableTable/EditableTable.tsx": 693,
+  "src/shared/tables/BasicEditableTable/EditableTable.tsx": 697,
   "src/shared/tables/BasicEditableTable/FormInput.tsx": 410,
-  "src/shared/tables/BasicEditableTable/useEditableTable.ts": 460,
+  "src/shared/tables/BasicEditableTable/useEditableTable.ts": 464,
 };
 
 // Total file length, blank lines and comments INCLUDED — a file you have to

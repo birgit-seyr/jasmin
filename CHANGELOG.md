@@ -16,6 +16,12 @@ refactors, tests and tooling stay in the commit log.
 - A migration clears the rejection reasons and cooperative-share notes of
   members already erased, and the second copy of the address in the email log
   of registration codes. It can't be reversed.
+- The first night after the deploy erases the applicants rejected more than six
+  months ago, and the trial members whose trial ended more than six months ago
+  without them joining (below). It can't be reversed. Whoever should stay
+  needs something open before the deploy: a rejected applicant a re-opened
+  application, a trial member a place on the waiting list, a request for
+  cooperative shares or a fresh invitation.
 - The frontend runs on React Router 8. A fork's own pages that use only `Routes`,
   `Link` and the hooks stay as they are; one with a data router (loaders,
   actions) checks React Router's changelog for version 8 first.
@@ -24,9 +30,44 @@ refactors, tests and tooling stay in the commit log.
 
 - Erasing a member also clears why an application of theirs was declined, and
   the notes on their cooperative shares.
+- The personal data of rejected applicants, and of trial members who never
+  join, is erased six months after the rejection or the end of the trial, and
+  after ten years if they were charged for anything, paid for a cooperative share
+  or had a regular subscription. A trial member without a subscription counts
+  from their admission, and nobody earlier than six months after they or their
+  last subscription were entered. Undecided applications, applicants invited again, trial members on
+  the waiting list or with cooperative shares requested, and lenders stay, and
+  nobody is erased this way in onboarding mode.
+- A cooperative share that was requested but never confirmed or paid no longer
+  blocks erasing a person once it, or their application, was rejected or
+  cancelled; the erasure deletes it. One whose money was paid back doesn't block
+  either.
+- At a farm that has never collected a charge through jasmin, a planned charge
+  stops blocking an erasure six months after its period began.
+- "Canceled" in the member statistics counts memberships only, no longer trials
+  and applications.
+- Members no longer see the office's note on a delivery pause, and resellers no
+  longer the office's note about them.
+- An amount entered on the harvest, purchase or waste page is kept when "set as
+  expected" is used right after it.
+- Clicking "+" in a table while a row is being edited saves that row and shows
+  its new values.
+- A double click on "Save" in a table no longer creates the record twice.
+- Order lines set back to 0 are left out of the pick list and of new delivery
+  notes, and an order of nothing but zeros gets no delivery note.
+- The payments page has its buttons for selected invoices for past weeks too.
+- The reseller pick list shows kilograms with two decimals, and packaging units
+  too where the second one counts (1.25 instead of 1.3). Articles ordered from
+  an offer are sorted among the others.
+- The CSV import reads files separated by semicolons, as a German Excel saves
+  them, with their dates (31.12.2026) and decimal commas.
 - A member who accepts a waiting-list offer keeps their station place for the
   full reservation time from that moment, so the office has time to confirm.
   An open offer holds the place at least as long as it can be accepted.
+- In the lists under "Daten", a row saved a moment ago is in the CSV export, and
+  one set to inactive disappears while inactive rows are hidden.
+- The share import page opens faster: an import's report loads when it is opened.
+- The cancellation window says that the member gets an email about it.
 - The subscription list shows a cancellation deadline for a term shorter than
   the notice period too: its first day, when it renews.
 - The renewal email shows a company's name, and no "None" for a missing first
@@ -37,6 +78,9 @@ refactors, tests and tooling stay in the commit log.
 - An operator email that can't be sent is logged as an error. The subjects of
   all of them start with "[jasmin]"; adjust mail filters on "[Jasmin]",
   "[Jasmin ops]" or "[jasmin support]".
+- An article forecast in two units gets one offer over both amounts, in its
+  default unit for offers. Without that unit, or without a weight to convert
+  with, it gets one offer per unit; stock and what the shares need count once.
 - The available amount on the planning page's packing days no longer includes
   what else is packed that day: orders, other delivery days and share types.
 - When planning by week, "still free" and the purchase costs follow the amounts

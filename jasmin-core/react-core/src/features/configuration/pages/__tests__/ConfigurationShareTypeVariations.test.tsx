@@ -400,10 +400,11 @@ describe("ConfigurationShareTypeVariations where the farm keeps its share types"
 
       await userEvent.click(within(row).getByRole("button", { name: "table.edit" }));
       const editing = screen.getByRole("button", { name: "table.save" }).closest("tr")!;
-      // A locked cell shows its value, not a checkbox.
-      const flag = within(editing).queryByLabelText("commissioning.is_additional_share_type");
+      const flag = within(editing).getByRole<HTMLInputElement>("checkbox", {
+        name: "commissioning.is_additional_share_type",
+      });
 
-      expect(flag !== null).toBe(editable);
+      expect(flag.disabled).toBe(!editable);
     },
   );
 

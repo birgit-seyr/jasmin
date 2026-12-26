@@ -33,24 +33,22 @@ import {
   commissioningShareImportBatchesApplyCreate,
   commissioningShareImportBatchesPreviewCreate,
   commissioningShareImportBatchesUploadCreate,
-  getCommissioningShareImportBatchesListQueryKey,
-  useCommissioningShareImportBatchesList,
+  getCommissioningShareImportBatchesOverviewListQueryKey,
+  getCommissioningShareImportBatchesRetrieveQueryKey,
+  useCommissioningShareImportBatchesOverviewList,
+  useCommissioningShareImportBatchesRetrieve,
 } from "@shared/api/generated/commissioning/commissioning";
 import type {
+  ShareImportBatch,
+  ShareImportBatchOverview,
+  ShareImportBatchStatusEnum,
   ShareImportRowError,
   ShareImportUploadRequest,
 } from "@shared/api/generated/models";
 import { isWeekInPast, notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import { withSizeName } from "@shared/utils/nameColumnWidth";
-
-type ImportBatchStatus =
-  | "uploaded"
-  | "validated"
-  | "preview_ready"
-  | "applied"
-  | "failed"
-  | "superseded";
+import { writeIntoQuery } from "@shared/utils/writeIntoQuery";
 
 /** A diff row as the batch stores it. The rows of older batches carry only
  *  the ids, without the labels. */
@@ -72,21 +70,11 @@ interface DiffReport {
   totals?: { added: number; updated: number; removed: number };
 }
 
-interface ShareImportBatch {
-  id: string;
-  original_filename: string | null;
-  year: number;
-  delivery_week: number;
-  status: ImportBatchStatus;
-  row_count: number;
-  error_count: number;
-  validation_errors: Record<string, ShareImportRowError[]>;
+type OpenedBatch = Omit<ShareImportBatch, "diff_report"> & {
   diff_report: DiffReport;
-  created_at: string;
-  applied_at: string | null;
-}
+};
 
-const BATCH_STATE: Record<ImportBatchStatus, StatusTagState> = {
+const BATCH_STATE: Record<ShareImportBatchStatusEnum, StatusTagState> = {
   uploaded: "neutral",
   validated: "pending",
   preview_ready: "pending",
@@ -117,30 +105,89 @@ function failedBatchFromError(err: unknown): ShareImportBatch | null {
 }
 
 interface OpenBatchButtonProps {
-  batch: ShareImportBatch;
-  onOpen: (batch: ShareImportBatch) => void;
+  batch: ShareImportBatchOverview;
+  onOpen: (batchId: string) => void;
 }
 
 /** The file name in the history, which opens the import from the keyboard too. */
 function OpenBatchButton({ batch, onOpen }: OpenBatchButtonProps) {
   const { t } = useTranslation();
   return (
-    <Button type="link" size="small" onClick={() => onOpen(batch)}>
+    <Button type="link" size="small" onClick={() => onOpen(batch.id)}>
       {batch.original_filename ?? t("import_shares.batch")}
     </Button>
+  );
+}
+
+interface DiffSectionProps {
+  title: string;
+  rows: DiffRow[] | undefined;
+}
+
+/** One kind of change an import makes; nothing when it makes none. */
+function DiffSection({ title, rows }: DiffSectionProps) {
+  const { t } = useTranslation();
+  const variationLabel = useVariationLabel();
+  const firstRow = rows?.[0];
+  if (!rows || !firstRow) return null;
+  const cols = [
+    {
+      title: t("import_shares.columns.variation"),
+      key: "variation",
+      className: withSizeName(rows.map((row) => row.variation_label)).length
+        ? "text-nowrap" : undefined,
+      render: (_: unknown, row: DiffRow) =>
+        row.variation_label ? variationLabel(row.variation_label) : row.variation_id,
+    },
+    {
+      title: t("import_shares.columns.station_day"),
+      key: "station_day",
+      render: (_: unknown, row: DiffRow) =>
+        row.station_name != null && row.delivery_day_number != null
+          ? `${deliveryDayLabel(t, row.delivery_day_number)} - ${row.station_name}`
+          : row.delivery_station_day_id,
+    },
+    ...(firstRow.quantity !== undefined
+      ? [{ title: t("import_shares.columns.qty"), dataIndex: "quantity" }]
+      : []),
+    ...(firstRow.old_quantity !== undefined
+      ? [
+          {
+            title: t("import_shares.columns.old"),
+            dataIndex: "old_quantity",
+          },
+          {
+            title: t("import_shares.columns.new"),
+            dataIndex: "new_quantity",
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Card
+      size="small"
+      title={`${title} (${rows.length})`}
+      className="mt-12"
+    >
+      <ReadOnlyReportTable
+        rowKey={(r) => `${r.variation_id}|${r.delivery_station_day_id}`}
+        columns={cols}
+        dataSource={rows}
+        pagination={{ pageSize: 10 }}
+      />
+    </Card>
   );
 }
 
 export default function ImportShares() {
   const { t } = useTranslation();
   const { formatDateTime } = useTimeFormat();
-  const variationLabel = useVariationLabel();
 
   const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
     useYearWeekState();
 
   const [fileList, setFileList] = useState<UploadFile[]>([]);
-  const [activeBatch, setActiveBatch] = useState<ShareImportBatch | null>(null);
+  const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [mappingsOpen, setMappingsOpen] = useState(false);
   const selectedWeekIsPast = isWeekInPast(selectedYear, selectedWeek);
@@ -148,17 +195,29 @@ export default function ImportShares() {
   // React Query — failures route through the global queryCache.onError
   // toast. Writes call `fetchBatches()` to invalidate and refetch.
   const queryClient = useQueryClient();
-  const { data: rawBatches, isFetching: loading } =
-    useCommissioningShareImportBatchesList();
-  const batches = useMemo<ShareImportBatch[]>(
-    () => (rawBatches ?? []) as unknown as ShareImportBatch[],
-    [rawBatches],
-  );
+  const { data: batches = [], isFetching: loading } =
+    useCommissioningShareImportBatchesOverviewList();
   const fetchBatches = useCallback(async () => {
     await queryClient.invalidateQueries({
-      queryKey: getCommissioningShareImportBatchesListQueryKey(),
+      queryKey: getCommissioningShareImportBatchesOverviewListQueryKey(),
     });
   }, [queryClient]);
+  // The history lists the batches without their reports; the open one is
+  // loaded with them.
+  const { data: rawActiveBatch, isLoading: activeBatchLoading } =
+    useCommissioningShareImportBatchesRetrieve(activeBatchId ?? "", {
+      query: { enabled: activeBatchId !== null },
+    });
+  const activeBatch = rawActiveBatch as OpenedBatch | undefined;
+  /** Shows a batch as an upload, preview or apply answered it. */
+  const showBatch = (batch: ShareImportBatch) => {
+    writeIntoQuery<ShareImportBatch>(
+      queryClient,
+      getCommissioningShareImportBatchesRetrieveQueryKey(batch.id),
+      () => batch,
+    );
+    setActiveBatchId(batch.id);
+  };
 
   const handleUpload = async () => {
     if (!selectedWeek) {
@@ -178,7 +237,7 @@ export default function ImportShares() {
         delivery_week: selectedWeek,
       };
       const data = await commissioningShareImportBatchesUploadCreate(upload);
-      setActiveBatch(data as unknown as ShareImportBatch);
+      showBatch(data);
       setFileList([]);
       await fetchBatches();
       notify.success(
@@ -203,7 +262,7 @@ export default function ImportShares() {
         action === "preview"
           ? await commissioningShareImportBatchesPreviewCreate(batchId)
           : await commissioningShareImportBatchesApplyCreate(batchId);
-      setActiveBatch(data as unknown as ShareImportBatch);
+      showBatch(data);
       await fetchBatches();
       notify.success(
         action === "preview"
@@ -216,11 +275,10 @@ export default function ImportShares() {
       // batch from the last successful action would otherwise stay on screen.
       // The backend persists that failure before answering, so the history
       // list is refreshed too — its cached row would otherwise keep the
-      // pre-failure status, and re-selecting it would swap the report on
-      // screen for the stale row's empty one.
+      // pre-failure status.
       const failedBatch = failedBatchFromError(err);
       if (failedBatch) {
-        setActiveBatch(failedBatch);
+        showBatch(failedBatch);
         await fetchBatches();
       }
       notify.error(getErrorMessage(err, t("import_shares.action_failed")));
@@ -247,58 +305,6 @@ export default function ImportShares() {
       }),
     );
   }, [activeBatch, t]);
-
-  const diffSection = (title: string, rows: DiffRow[] | undefined) => {
-    const firstRow = rows?.[0];
-    if (!rows || !firstRow) return null;
-    const cols = [
-      {
-        title: t("import_shares.columns.variation"),
-        key: "variation",
-        className: withSizeName(rows.map((row) => row.variation_label)).length
-          ? "text-nowrap" : undefined,
-        render: (_: unknown, row: DiffRow) =>
-          row.variation_label ? variationLabel(row.variation_label) : row.variation_id,
-      },
-      {
-        title: t("import_shares.columns.station_day"),
-        key: "station_day",
-        render: (_: unknown, row: DiffRow) =>
-          row.station_name != null && row.delivery_day_number != null
-            ? `${deliveryDayLabel(t, row.delivery_day_number)} - ${row.station_name}`
-            : row.delivery_station_day_id,
-      },
-      ...(firstRow.quantity !== undefined
-        ? [{ title: t("import_shares.columns.qty"), dataIndex: "quantity" }]
-        : []),
-      ...(firstRow.old_quantity !== undefined
-        ? [
-            {
-              title: t("import_shares.columns.old"),
-              dataIndex: "old_quantity",
-            },
-            {
-              title: t("import_shares.columns.new"),
-              dataIndex: "new_quantity",
-            },
-          ]
-        : []),
-    ];
-    return (
-      <Card
-        size="small"
-        title={`${title} (${rows.length})`}
-        className="mt-12"
-      >
-        <ReadOnlyReportTable
-          rowKey={(r) => `${r.variation_id}|${r.delivery_station_day_id}`}
-          columns={cols}
-          dataSource={rows}
-          pagination={{ pageSize: 10 }}
-        />
-      </Card>
-    );
-  };
 
   return (
     <div>
@@ -346,6 +352,7 @@ export default function ImportShares() {
         {t("import_shares.upload_btn")}
       </Button>
 
+      {activeBatchLoading && <Card loading className="mt-16" />}
       {activeBatch && (
         <Card
           title={
@@ -436,18 +443,18 @@ export default function ImportShares() {
               className="mt-12"
             />
           )}
-          {diffSection(
-            t("import_shares.added"),
-            activeBatch.diff_report.added,
-          )}
-          {diffSection(
-            t("import_shares.updated"),
-            activeBatch.diff_report.updated,
-          )}
-          {diffSection(
-            t("import_shares.removed"),
-            activeBatch.diff_report.removed,
-          )}
+          <DiffSection
+            title={t("import_shares.added")}
+            rows={activeBatch.diff_report.added}
+          />
+          <DiffSection
+            title={t("import_shares.updated")}
+            rows={activeBatch.diff_report.updated}
+          />
+          <DiffSection
+            title={t("import_shares.removed")}
+            rows={activeBatch.diff_report.removed}
+          />
         </Card>
       )}
 
@@ -457,7 +464,7 @@ export default function ImportShares() {
             rowKey="id"
             dataSource={batches}
             onRow={(record) => ({
-              onClick: () => setActiveBatch(record),
+              onClick: () => setActiveBatchId(record.id),
               style: { cursor: "pointer" },
             })}
             columns={[
@@ -475,7 +482,7 @@ export default function ImportShares() {
                 title: t("import_shares.columns.status"),
                 dataIndex: "status",
                 width: 130,
-                render: (s: ImportBatchStatus) => (
+                render: (s: ShareImportBatchStatusEnum) => (
                   <StatusTag state={BATCH_STATE[s]}>
                     {t(`import_shares.status.${s}`)}
                   </StatusTag>
@@ -494,7 +501,7 @@ export default function ImportShares() {
               {
                 title: t("import_shares.columns.file"),
                 dataIndex: "original_filename",
-                render: (_: unknown, batch) => <OpenBatchButton batch={batch} onOpen={setActiveBatch} />,
+                render: (_: unknown, batch) => <OpenBatchButton batch={batch} onOpen={setActiveBatchId} />,
               },
               {
                 title: t("import_shares.columns.created"),

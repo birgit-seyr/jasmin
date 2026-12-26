@@ -626,6 +626,8 @@ describe("ListSellers editing and deleting", () => {
 
   it("saves a changed seller under its id, keeping its seller role, without reloading", async () => {
     const { user } = await renderLoaded();
+    // With the filter on, a deactivated seller leaves the list at once.
+    await showInactive(user);
 
     await editRow(user, "Hofkäserei Berger");
     await typeInto(user, "resellers.email", "kaese@berger.example");
