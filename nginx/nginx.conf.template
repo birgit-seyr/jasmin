@@ -35,11 +35,40 @@ http {
 
     client_max_body_size 50M;
 
+    # A mailed link (an invitation, a password reset, a waiting-list offer, a
+    # deletion confirmation) carries its token in the URL path: of the page it
+    # opens, of the API calls that page makes, and so of every referrer the page
+    # sends. Written out, each line would be a usable link for whoever reads the
+    # log, so the formats below log both with the token masked. The paths are
+    # those of core/sentry_scrub.py; the invitation's ``accept/`` takes its token
+    # in the body. The email log's filter sends an address as ``?recipient=``.
+    map $request $request_without_token {
+        default $request;
+        "~^(?<token_request_head>\S+ \S*?/(?:set-password|gdpr/confirm-deletion|waiting-list-offer|api/auth/invitations|api/commissioning/waiting_list_offers)/)(?!accept/)[^/?# ]+(?<token_request_tail>.*)$"
+            "$token_request_head<token>$token_request_tail";
+        "~^(?<reset_request_head>\S+ \S*?/reset-password/)[^/?# ]+/[^/?# ]+(?<reset_request_tail>.*)$"
+            "$reset_request_head<token>$reset_request_tail";
+    }
+
+    map $request_without_token $logged_request {
+        default $request_without_token;
+        "~^(?<recipient_head>[^?]*\?(?:[^ ]*&)?recipient=)[^& ]+(?<recipient_tail>.*)$"
+            "$recipient_head<email>$recipient_tail";
+    }
+
+    map $http_referer $logged_referer {
+        default $http_referer;
+        "~^(?<token_referer_head>\S*?/(?:set-password|gdpr/confirm-deletion|waiting-list-offer)/)[^/?# ]+(?<token_referer_tail>.*)$"
+            "$token_referer_head<token>$token_referer_tail";
+        "~^(?<reset_referer_head>\S*?/reset-password/)[^/?# ]+/[^/?# ]+(?<reset_referer_tail>.*)$"
+            "$reset_referer_head<token>$reset_referer_tail";
+    }
+
     # ``peer`` is the connecting address. It differs from the first field only
     # on the tenant hosts with the origin gate on, where the first is the client
     # Bunny forwarded — what a request that is then refused claims to be.
-    log_format main '$remote_addr - $remote_user [$time_local] "$request" '
-                    '$status $body_bytes_sent "$http_referer" "$http_user_agent" '
+    log_format main '$remote_addr - $remote_user [$time_local] "$logged_request" '
+                    '$status $body_bytes_sent "$logged_referer" "$http_user_agent" '
                     'host="$host" rt=$request_time ut=$upstream_response_time '
                     'peer=$realip_remote_addr';
 
@@ -53,7 +82,7 @@ http {
     # /_protected_media/ log nothing at all.
     log_format media '$remote_addr - $remote_user [$time_local] '
                      '"$request_method $uri $server_protocol" '
-                     '$status $body_bytes_sent "$http_referer" "$http_user_agent" '
+                     '$status $body_bytes_sent "$logged_referer" "$http_user_agent" '
                      'host="$host" rt=$request_time ut=$upstream_response_time '
                      'peer=$realip_remote_addr';
     access_log /var/log/nginx/access.log main;
@@ -78,9 +107,12 @@ http {
     # `api_zone`    - generic per-IP cap on the API surface. Burst absorbs
     #                 short page-load spikes; rate keeps a single IP from
     #                 saturating the backend.
+    # `csp_report_zone` - the anonymous CSP report endpoint, whose every report
+    #                 becomes a line in the security log. A page sends a few.
     # 429 responses are returned when limits are exceeded (instead of 503).
     limit_req_zone $binary_remote_addr zone=login_zone:10m rate=10r/m;
     limit_req_zone $binary_remote_addr zone=api_zone:10m   rate=60r/s;
+    limit_req_zone $binary_remote_addr zone=csp_report_zone:10m rate=1r/s;
     limit_req_status 429;
     limit_conn_zone $binary_remote_addr zone=conn_per_ip:10m;
 
@@ -124,7 +156,8 @@ http {
     # render_config.sh writes the secrets Bunny may present and, while the gate
     # is on, the check and the real_ip settings the tenant server block
     # includes; its header explains the gate. A request without an accepted
-    # secret is refused unless it asks for /health/. Every location of the
+    # secret is refused unless it asks for one of the two health probes,
+    # /health/ and /health/ready/, and nothing below them. Every location of the
     # tenant block that proxies drops the header first
     # (``proxy_set_header X-Origin-Secret ""``), so the backend never sees it.
     map $http_x_origin_secret $origin_secret_ok {
@@ -135,7 +168,7 @@ http {
     map "$origin_secret_ok:$uri" $origin_gate_deny {
         default                             1;
         ~^1:                                0;
-        ~^0:/health/                        0;
+        ~^0:/health/(?:ready/)?$            0;
     }
 
     # ---- HTTP -> HTTPS + ACME --------------------------------------------
@@ -172,7 +205,7 @@ http {
     # otherwise serve an empty shell of the SPA. Everything 404s except the
     # /health/ probes, which the deploy and rollback smoke tests and the
     # uptime monitors hit here — /health/ and /health/ready/, both through the
-    # prefix location below. This block is load-bearing, not cosmetic: with
+    # location below. This block is load-bearing, not cosmetic: with
     # the apex merely REMOVED from the wildcard block below, nginx's
     # default-server fallback would route apex requests straight back into
     # that block.
@@ -199,7 +232,9 @@ http {
         # backend worker answers /health/ready/ from a verdict at most
         # READY_VERDICT_SECONDS old (core/middleware.py), so a flood reaches
         # the database and Redis at most once per worker per window.
-        location /health/ {
+        # The two probe paths only: any other path under /health/ would reach
+        # Django's routing unthrottled and unlogged.
+        location ~ ^/health/(?:ready/)?$ {
             proxy_pass http://jasmin_backend;
             access_log off;
         }
@@ -320,6 +355,20 @@ http {
             return 404;
         }
 
+        # ------- CSP reports -------------------------------------------------
+        # The body limit is the one the view reads up to (_MAX_REPORT_BYTES in
+        # apps/shared/csp_report.py).
+        location = /api/csp-report/ {
+            limit_req zone=csp_report_zone burst=10 nodelay;
+            client_max_body_size 64k;
+            proxy_pass http://jasmin_backend;
+            proxy_set_header Host              $host;
+            proxy_set_header X-Real-IP         $remote_addr;
+            proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Origin-Secret   "";
+        }
+
         # ------- Backend ----------------------------------------------------
         location /api/ {
             limit_req zone=api_zone burst=120 nodelay;
@@ -335,7 +384,7 @@ http {
             proxy_connect_timeout 60s;
         }
 
-        location /health/ {
+        location ~ ^/health/(?:ready/)?$ {
             proxy_pass http://jasmin_backend;
             proxy_set_header X-Origin-Secret   "";
             access_log off;
@@ -473,6 +522,17 @@ http {
             proxy_set_header X-Forwarded-Proto $scheme;
         }
 
+        # ------- CSP reports -------------------------------------------------
+        location = /api/csp-report/ {
+            limit_req zone=csp_report_zone burst=10 nodelay;
+            client_max_body_size 64k;
+            proxy_pass http://jasmin_backend;
+            proxy_set_header Host              $host;
+            proxy_set_header X-Real-IP         $remote_addr;
+            proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
         # ------- Backend ----------------------------------------------------
         location /api/ {
             limit_req zone=api_zone burst=120 nodelay;
@@ -487,7 +547,7 @@ http {
             proxy_connect_timeout 60s;
         }
 
-        location /health/ {
+        location ~ ^/health/(?:ready/)?$ {
             proxy_pass http://jasmin_backend;
             access_log off;
         }

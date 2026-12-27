@@ -106,7 +106,16 @@ class TestDenyMap:
         assert self._deny("1", uri) == "0"
 
     @pytest.mark.parametrize(
-        "uri", ["/", "/api/", "/media/a.pdf", "/healthz", "/x/health/"]
+        "uri",
+        [
+            "/",
+            "/api/",
+            "/media/a.pdf",
+            "/healthz",
+            "/x/health/",
+            "/health/anything",
+            "/health/ready/more",
+        ],
     )
     def test_a_request_without_one_is_refused(self, uri):
         assert self._deny("0", uri) == "1"

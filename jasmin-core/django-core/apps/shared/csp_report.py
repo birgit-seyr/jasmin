@@ -20,6 +20,8 @@ from django.http import HttpRequest, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from core.sentry_scrub import scrub_secret_paths
+
 logger = logging.getLogger("django.security")
 
 # Cap on body size we're willing to read into memory (defence against junk
@@ -51,11 +53,12 @@ def _bounded(value: object) -> object:
 
     ``None`` passes through unchanged so the log line reads ``doc=None`` rather
     than a quoted ``'None'`` that is indistinguishable from a page literally
-    named that.
+    named that. A URL loses the token of a mailed link: the page such a link
+    opens reports its own address as the document.
     """
     if value is None:
         return None
-    return str(value)[:_MAX_LOGGED_FIELD_CHARS]
+    return scrub_secret_paths(str(value))[:_MAX_LOGGED_FIELD_CHARS]
 
 
 @csrf_exempt

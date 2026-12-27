@@ -39,7 +39,9 @@ fi
 # Wait for Redis (optional)
 # -----------------------------------------------------------------------------
 if [[ -n "${REDIS_URL:-}" ]]; then
-    echo "Waiting for Redis at ${REDIS_URL} ..."
+    # Host and database only: the part before the "@" is the password, and
+    # this line lands in the journal.
+    echo "Waiting for Redis at ${REDIS_URL##*@} ..."
     until python -c "import redis,os; redis.from_url(os.environ['REDIS_URL']).ping()" >/dev/null 2>&1; do
         sleep 1
     done
@@ -151,6 +153,9 @@ case "$cmd" in
         # gunicornc tool, which nothing here uses) would go under $HOME, and the
         # runtime image's non-root user has no writable home, so every boot
         # would log a permission error.
+        # No access log: the gateway logs every request with its timing and
+        # the client's address, and keeps the ?st= token of a media URL out of
+        # its line. gunicorn's own line would write that token to the journal.
         exec gunicorn config.wsgi:application \
             --no-control-socket \
             --bind 0.0.0.0:8000 \
@@ -158,7 +163,6 @@ case "$cmd" in
             --threads "${GUNICORN_THREADS:-2}" \
             --worker-class gthread \
             --worker-tmp-dir /dev/shm \
-            --access-logfile - \
             --error-logfile - \
             --log-level "${GUNICORN_LOG_LEVEL:-info}" \
             --timeout "${GUNICORN_TIMEOUT:-120}" \

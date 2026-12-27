@@ -154,6 +154,24 @@ class TestDocumentIsRecorded:
         assert report_logger.warning.call_count == 1
         assert "doc=None" in _rendered(report_logger)
 
+    def test_the_token_of_a_mailed_link_is_masked(self, tenant, report_logger):
+        resp = _post(
+            {
+                "csp-report": {
+                    "document-uri": "https://tenant.example/set-password/s3cretT0ken",
+                    "violated-directive": "img-src",
+                    "blocked-uri": "https://tenant.example/reset-password/MQ/abc-123",
+                }
+            }
+        )
+
+        assert resp.status_code == 204
+        line = _rendered(report_logger)
+        assert "https://tenant.example/set-password/<token>" in line
+        assert "https://tenant.example/reset-password/<token>" in line
+        assert "s3cretT0ken" not in line
+        assert "abc-123" not in line
+
 
 class TestFloodProtection:
     """One anonymous POST must not be able to write an unbounded number of log

@@ -10,8 +10,9 @@
 #
 # It renders the config through nginx/render_config.sh, as the gateway does,
 # with the origin gate off and on, runs `nginx -t` on each, and serves both:
-# which tenant requests get through, which client IP the backend sees, and
-# that the origin secret never reaches it. A throwaway self-signed certificate
+# which tenant requests get through, which client IP the backend sees, that
+# the origin secret never reaches it, and that the access log masks the token
+# of a mailed link. A throwaway self-signed certificate
 # satisfies the ssl_certificate paths, and the hosts entry lets nginx resolve
 # the upstream names.
 # =============================================================================
@@ -31,6 +32,9 @@ cp /work/super_admin_allowlist/super_admin_allowed_ips.conf /etc/nginx/super_adm
 cp /work/security_headers.conf /etc/nginx/security_headers.conf
 cp /work/security_headers_admin.conf /etc/nginx/security_headers_admin.conf
 cp /work/nginx.conf.template /etc/nginx/templates/nginx.conf.template
+# The image links the access log to stdout; a file can be read back.
+access_log=/var/log/nginx/access.log
+rm -f $access_log
 check_config() {
   out=$(nginx -t 2>&1) || { echo "$out"; exit 1; }
   echo "$out"
@@ -78,7 +82,27 @@ upstream_headers -H 'X-Origin-Secret: anything' > /tmp/off
 grep -qx 'X-Real-IP: 127.0.0.1' /tmp/off || { echo "FAIL: with the gate off the client IP came from X-Forwarded-For"; cat /tmp/off; exit 1; }
 grep -qE '^X-Forwarded-For: .*, 127\.0\.0\.1$' /tmp/off || { echo "FAIL: with the gate off X-Forwarded-For doesn't end with the peer"; cat /tmp/off; exit 1; }
 echo "ok: gate off keeps the peer's address"
+# The access log masks the token of a mailed link, in the request line and in
+# the referrer, and an address searched for in the email log.
+code $tenant /set-password/s3cretT0ken >/dev/null
+code $tenant /reset-password/MQ/s3cretT0ken >/dev/null
+code $tenant /api/auth/invitations/s3cretT0ken/ -H "Referer: https://$tenant/waiting-list-offer/s3cretT0ken" >/dev/null
+code $tenant /api/auth/invitations/accept/ >/dev/null
+code $tenant "/api/?page=2&recipient=someone@example.test&status=sent" >/dev/null
 nginx -s stop; sleep 0.5
+logged() {
+  grep -qF -- "$1" $access_log || { echo "FAIL: the access log lacks $1"; cat $access_log; exit 1; }
+}
+if grep -q -e s3cretT0ken -e someone@example.test $access_log; then
+  echo "FAIL: the access log holds a mailed link's token or a searched address"; cat $access_log; exit 1
+fi
+logged '"GET /set-password/<token> HTTP/'
+logged '"GET /reset-password/<token> HTTP/'
+logged '"GET /api/auth/invitations/<token>/ HTTP/'
+logged "\"https://$tenant/waiting-list-offer/<token>\""
+logged '"GET /api/auth/invitations/accept/ HTTP/'
+logged '"GET /api/?page=2&recipient=<email>&status=sent HTTP/'
+echo "ok: the access log masks tokens and the searched address"
 # On, with both secrets and a stand-in edge list. A secret nginx could
 # misread is refused before anything is written.
 for bad in 'abc"; return 200; #0123456789abcdef0123456789' short; do
@@ -100,6 +124,8 @@ expect closed "$(code $tenant /api/ -H 'X-Origin-Secret: ')" "tenant with an emp
 expect served "$(code $tenant /api/ -H "X-Origin-Secret: $current")" "tenant with the secret"
 expect served "$(code $tenant / -H "X-Origin-Secret: $next")" "tenant with the next secret"
 expect served "$(code $tenant /health/)" "tenant /health/ without a secret"
+expect served "$(code $tenant /health/ready/)" "tenant /health/ready/ without a secret"
+expect closed "$(code $tenant /health/anything)" "tenant /health/anything without a secret"
 expect served "$(code $FRONTEND_DOMAIN /health/)" "apex /health/ without a secret"
 # Through the gate, the client is X-Forwarded-For's last address and the
 # secret never reaches the backend.
