@@ -120,10 +120,6 @@ from .viewsets import (
     TheoreticalHarvestViewSet,
     TheoreticalPurchaseViewSet,
     TheoreticalWashAmountViewSet,
-    UnconfirmedCoopSharesViewSet,
-    UnconfirmedMembersViewSet,
-    UnconfirmedSubscriptionsViewSet,
-    UnconfirmedTrialSubscriptionsViewSet,
     VirtualComponentsViewSet,
     WasteViewSet,
 )
@@ -237,25 +233,7 @@ router.register(
 )
 router.register(r"share_contents", ShareContentViewSet, basename="share_contents")
 router.register(r"order_contents", OrderContentViewSet, basename="order_contents")
-router.register(
-    r"unconfirmed_subscriptions",
-    UnconfirmedSubscriptionsViewSet,
-    basename="unconfirmed_subscriptions",
-)
-router.register(
-    r"unconfirmed_trial_subscriptions",
-    UnconfirmedTrialSubscriptionsViewSet,
-    basename="unconfirmed_trial_subscriptions",
-)
 router.register(r"offer_groups", OfferGroupViewSet, basename="offer_group")
-router.register(
-    r"unconfirmed_members", UnconfirmedMembersViewSet, basename="unconfirmed_members"
-)
-router.register(
-    r"unconfirmed_coop_shares",
-    UnconfirmedCoopSharesViewSet,
-    basename="unconfirmed_coop_shares",
-)
 router.register(
     r"commissioning_lists_resellers",
     CommissioningListResellersViewSet,

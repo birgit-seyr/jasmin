@@ -7,7 +7,6 @@
     "documentation_purchase": "Entry in the purchase documentation must be unique.",
     "purchase_list": "This combination of article, unit, size and supplier is already on the list — change its line instead.",
     "invoice_modal_crate": "This crate type is already on the invoice — change its line instead.",
-    "member_share_type_variation_valid_from": "Only one identical share type may run per member from the same date.",
     "members_member_number_must_be_unique": "Member number must be unique.",
     "name": "Name must be unique.",
     "number": "Number must be unique.",

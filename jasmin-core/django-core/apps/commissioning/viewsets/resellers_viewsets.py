@@ -6,7 +6,6 @@ from typing import Any
 from django.contrib.postgres.aggregates import StringAgg
 from django.db.models import Count, F, Prefetch, QuerySet
 from django.db.models.expressions import Exists, OuterRef
-from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
@@ -69,7 +68,6 @@ from ..scoping import (
     scope_to_reseller,
 )
 from ..serializers import (
-    CommissioningListResellersEntry,
     CrateOrderContentCreateRequestSerializer,
     CrateOrderContentSerializer,
     CrateOrderContentUpdateRequestSerializer,
@@ -95,6 +93,7 @@ from ..services import (
 )
 from ..services.customer_order_policy import (
     assert_customer_line_write_allowed,
+    hide_office_order_note,
     restrict_customer_line_change,
     restrict_customer_line_delete,
     restrict_customer_new_line,
@@ -114,7 +113,11 @@ from ..services.send_failures import (
 from ..services.tier_price import set_customer_line_price
 from ..utils import get_contact_annotations
 from ..utils.query_params import PARAM_CATALOGUE, validate_query_params
-from .base_viewsets import CanBeDeletedDestroyMixin
+from .base_viewsets import (
+    CanBeDeletedDestroyMixin,
+    OpenDocumentDestroyMixin,
+    OpenDocumentLinesMixin,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -566,6 +569,7 @@ class OrderContentViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         result = OrderContentService.get_offers_and_order_content(
             reseller, year, delivery_week, day_number
         )
+        hide_office_order_note(request, result["order"], *result["items"])
 
         return Response(result)
 
@@ -628,6 +632,7 @@ class OrderContentViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             created_by=auth_user(request),
             **serializer.validated_data,
         )
+        hide_office_order_note(request, result)
         return Response(result)
 
     @extend_schema(
@@ -657,6 +662,7 @@ class OrderContentViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             amount=validated_data.get("amount", AMOUNT_NOT_SENT),
             **{k: v for k, v in validated_data.items() if k != "amount"},
         )
+        hide_office_order_note(request, result)
         return Response(result)
 
     @staticmethod
@@ -906,7 +912,9 @@ class CrateOrderContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
         )
 
 
-class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
+class InvoiceResellerViewSet(
+    OpenDocumentDestroyMixin, RolePermissionsMixin, viewsets.ModelViewSet
+):
     read_permission = IsOfficeOrCustomer
     write_permission = IsOffice
     pagination_class = OptionalLimitOffsetPagination
@@ -1137,10 +1145,13 @@ class InvoiceResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         )
 
 
-class InvoiceResellerContentViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
+class InvoiceResellerContentViewSet(
+    OpenDocumentLinesMixin, RolePermissionsMixin, viewsets.ModelViewSet
+):
     read_permission = IsOfficeOrCustomer
     write_permission = IsOffice
     serializer_class = InvoiceResellerContentSerializer
+    document_field = "invoice"
 
     @extend_schema(parameters=[catalogue_param("invoice_id", required=True)])
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
@@ -1174,7 +1185,9 @@ class InvoiceResellerContentViewSet(RolePermissionsMixin, viewsets.ModelViewSet)
         return scope_to_finalized(own, self.request, path="invoice__is_finalized")
 
 
-class DeliveryNoteResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
+class DeliveryNoteResellerViewSet(
+    OpenDocumentDestroyMixin, RolePermissionsMixin, viewsets.ModelViewSet
+):
     read_permission = IsOfficeOrCustomer
     write_permission = IsOffice
     # N+1 lock: every join below is consumed by the serializer.
@@ -1287,10 +1300,13 @@ class DeliveryNoteResellerViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         )
 
 
-class DeliveryNoteResellerContentViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
+class DeliveryNoteResellerContentViewSet(
+    OpenDocumentLinesMixin, RolePermissionsMixin, viewsets.ModelViewSet
+):
     read_permission = IsOfficeOrCustomer
     write_permission = IsOffice
     serializer_class = DeliveryNoteResellerContentSerializer
+    document_field = "delivery_note"
 
     @extend_schema(parameters=[catalogue_param("delivery_note_id", required=True)])
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
@@ -1321,100 +1337,3 @@ class DeliveryNoteResellerContentViewSet(RolePermissionsMixin, viewsets.ModelVie
             queryset, self.request, path="delivery_note__order__reseller"
         )
         return scope_to_finalized(own, self.request, path="delivery_note__is_finalized")
-
-
-class CommissioningListResellersViewSet(RolePermissionsMixin, viewsets.ViewSet):
-    """ViewSet for the RESELLER commissioning list (pick list grouped by
-    reseller) — distinct from the commissioning-list PACKING view."""
-
-    read_permission = IsStaff
-    write_permission = IsOffice
-
-    @extend_schema(
-        parameters=[
-            catalogue_param("year", required=True),
-            catalogue_param("delivery_week", required=True),
-            catalogue_param("day_number", required=True),
-        ],
-        description="Get commissioning list grouped by reseller for a given week and day_number.",
-        responses={200: CommissioningListResellersEntry(many=True)},
-    )
-    def list(self, request: Request) -> Response:
-        params = validate_query_params(
-            request,
-            required=["year", "delivery_week", "day_number"],
-        )
-        year = params["year"]
-        delivery_week = params["delivery_week"]
-        day_number = params["day_number"]
-
-        orders = (
-            Order.objects.filter(
-                year=year,
-                delivery_week=delivery_week,
-                day_number=day_number,
-            )
-            .select_related("reseller__contact")
-            .prefetch_related(
-                Prefetch(
-                    "ordercontent_set",
-                    # A line set back to 0 has nothing to pack.
-                    queryset=OrderContent.objects.exclude(amount=0)
-                    .select_related("share_article", "offer__share_article")
-                    .order_by(
-                        Coalesce("offer__share_article__name", "share_article__name"),
-                        "size",
-                        "id",
-                    ),
-                )
-            )
-        )
-
-        result = [_build_commissioning_resellers_entry(order) for order in orders]
-        return Response(result)
-
-
-def _build_commissioning_resellers_entry(order: Order) -> dict[str, Any]:
-    """Build a single commissioning list entry from an order."""
-    contact = order.reseller.contact
-    return {
-        "id": str(order.reseller.id),
-        # The company, or the person a reseller without one is registered as.
-        "name": contact.name or "",
-        "address": contact.address,
-        "zip_code": contact.zip_code,
-        "city": contact.city,
-        "order": {
-            "id": str(order.id),
-            "number": order.display_number,
-            "note": order.note or "",
-            "contents": [
-                _build_content_entry(content)
-                for content in order.ordercontent_set.all()
-            ],
-        },
-    }
-
-
-def _build_content_entry(content: OrderContent) -> dict[str, Any]:
-    """Build a single order content entry for the commissioning list.
-
-    ``share_article`` and ``amount_per_pu`` are delegated to
-    ``OrderContent.resolve_*`` so this endpoint and every other reader
-    (line pricing, serializers, snapshot/movement creation) agree on the
-    fallback chain. ``unit`` and ``size`` are read directly off the row
-    — they are required OrderContent columns, not derived.
-    """
-    share_article = content.resolve_share_article()
-    return {
-        "id": str(content.id),
-        "share_article_id": str(share_article.id) if share_article else None,
-        "share_article_name": share_article.name if share_article else "",
-        "organic_status": share_article.organic_status if share_article else None,
-        "amount": float(content.amount) if content.amount else 0,
-        "amount_per_pu": float(content.resolve_amount_per_pu()),
-        "size": content.size,
-        "unit": content.unit,
-        "sort": content.sort,
-        "note": content.note or "",
-    }

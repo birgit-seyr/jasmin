@@ -22,6 +22,7 @@ from apps.commissioning.tests.factories import (
     OfferPdfFactory,
     ResellerFactory,
 )
+from apps.shared.tenants.models import Tenant
 
 pytestmark = pytest.mark.django_db
 
@@ -328,6 +329,16 @@ class TestPruning:
         prune_offer_pdfs()
 
         assert list(OfferPdf.objects.filter(pk__in=[abandoned.pk, fresh.pk])) == [fresh]
+
+    def test_a_deactivated_tenants_ones_go_too(self, offer_group, tenant):
+        abandoned = self._pdf(
+            offer_group, timezone.now() - datetime.timedelta(days=8), sent=False
+        )
+        Tenant.objects.filter(pk=tenant.pk).update(is_active=False)
+
+        prune_offer_pdfs()
+
+        assert not OfferPdf.objects.filter(pk=abandoned.pk).exists()
 
     def test_one_a_newer_one_was_sent_instead_of_goes_too(self, offer_group):
         last_week = timezone.now() - datetime.timedelta(days=8)

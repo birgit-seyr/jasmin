@@ -8,7 +8,7 @@ the right HTTP status. The shared sub-apps (``tenants``, ``super_admin``,
 
 from __future__ import annotations
 
-from core.errors import ConflictError, ForbiddenError
+from core.errors import BadRequestError, ConflictError, ForbiddenError
 
 
 class CrossOriginRequestRefused(ForbiddenError):
@@ -29,4 +29,18 @@ class JobAlreadyRunning(ConflictError):
     code = "background_job.already_running"
 
 
-__all__ = ["CrossOriginRequestRefused", "JobAlreadyRunning"]
+class InvitationNotAcceptable(BadRequestError):
+    """The invitation can't be accepted: unknown, used, expired or cancelled.
+
+    Shares its code with the 404 of the endpoint that looks an invitation up,
+    since the invitee is told the same.
+    """
+
+    code = "invitation.invalid"
+
+
+__all__ = [
+    "CrossOriginRequestRefused",
+    "InvitationNotAcceptable",
+    "JobAlreadyRunning",
+]

@@ -16,7 +16,6 @@
 
 export interface AuthEndpoints {
   login: string;
-  register: string;
   logout: string;
   refresh: string;
   /** ``null`` where the flow doesn't exist (super-admin has no 2FA verify). */
@@ -25,7 +24,6 @@ export interface AuthEndpoints {
 
 export const TENANT_AUTH_ENDPOINTS: AuthEndpoints = {
   login: "/api/auth/login/",
-  register: "/api/auth/register/",
   logout: "/api/auth/logout/",
   refresh: "/api/auth/refresh/",
   verify2fa: "/api/auth/two-factor/verify/",
@@ -33,7 +31,6 @@ export const TENANT_AUTH_ENDPOINTS: AuthEndpoints = {
 
 export const SUPER_ADMIN_AUTH_ENDPOINTS: AuthEndpoints = {
   login: "/api/super-admin/auth/login/",
-  register: "/api/super-admin/auth/register/",
   logout: "/api/super-admin/auth/logout/",
   refresh: "/api/super-admin/auth/refresh/",
   verify2fa: null,

@@ -80,7 +80,14 @@ def cleanup_stale_email_logs() -> None:
                 deleted,
             )
 
-    for_each_tenant(prune, label="housekeeping.email_log_pruned", logger=log)
+    # ``include_inactive=True``: the retention period also ends for a tenant
+    # that is deactivated but kept.
+    for_each_tenant(
+        prune,
+        label="housekeeping.email_log_pruned",
+        logger=log,
+        include_inactive=True,
+    )
 
     log.info(
         "housekeeping.email_log_pruned total_deleted=%s retention_days=%s",
@@ -208,7 +215,13 @@ def prune_old_background_jobs() -> None:
                 deleted,
             )
 
-    for_each_tenant(prune, label="housekeeping.background_job_pruned", logger=log)
+    # ``include_inactive=True``: as in ``cleanup_stale_email_logs``.
+    for_each_tenant(
+        prune,
+        label="housekeeping.background_job_pruned",
+        logger=log,
+        include_inactive=True,
+    )
 
     log.info(
         "housekeeping.background_job_pruned total_deleted=%s retention_days=%s",

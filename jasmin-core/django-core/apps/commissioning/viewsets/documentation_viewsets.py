@@ -391,9 +391,14 @@ class ForecastViewSet(BaseArchivableViewSet):
 
         super().perform_destroy(instance)
 
+        # The theoretical_sum locks before the current_balance ones, as in every
+        # other path, and one cascade over everything.
         if affected_movements:
-            SnapshotService.cascade_for_movements(affected_movements)
-            recalculate_actual_corrections(affected_movements)
+            deferred_movements = list(affected_movements)
+            recalculate_actual_corrections(
+                affected_movements, collect_movements=deferred_movements
+            )
+            SnapshotService.cascade_for_movements(deferred_movements)
 
     def scope_queryset(self, queryset: QuerySet[Forecast]) -> QuerySet[Forecast]:
         # Joins only, no filters: ``list`` below answers from the service and

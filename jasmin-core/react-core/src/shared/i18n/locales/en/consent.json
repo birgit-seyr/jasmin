@@ -9,7 +9,7 @@
   "download": "PDF",
   "revoke_title": "Revoke consent",
   "revoke_warning": "Revoking this consent stops the processing that relies on it. Some features may stop working immediately.",
-  "revoke_reason_placeholder": "Optional reason (logged in the audit trail)",
+  "revoke_reason_placeholder": "Optional reason (stored with the consent)",
   "kind": {
     "privacy": "Privacy policy",
     "sepa": "SEPA mandate",

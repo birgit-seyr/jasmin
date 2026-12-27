@@ -12844,8 +12844,7 @@ paths:
         Create a Member. If the supplied email matches an existing JasminUser, the new Member is linked to that user (instead of rejecting with a uniqueness error). The behaviour depends on the user's account status:
           * ``active``              → link, and confirm the member when its coop shares already fit the tenant's window (a trial member, or a tenant without a minimum), sending a 'you are now a member' email if ``notify_user=true``. Otherwise the member stays pending until the office confirms it. In onboarding mode the member is only linked.
           * ``pending_invitation``  → link only; accepting an invitation sent through this member's ``send_invitation`` confirms it.
-          * ``pending_approval``    → 409 conflict; the user already has a pending member application.
-          * ``inactive``            → 409 conflict.
+          * ``pending_approval``, ``inactive`` → 409 conflict.
 
         A user with a staff or customer role is linked only by an admin, after step-up (403 ``auth.step_up_required`` without it); anyone else gets a 409 conflict.
       tags:
@@ -23373,94 +23372,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
-  /api/commissioning/unconfirmed_coop_shares/unconfirmed_count/:
-    get:
-      operationId: commissioning_unconfirmed_coop_shares_unconfirmed_count_retrieve
-      description: How many rows still wait for the office's confirmation (the menu
-        badge).
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UnconfirmedCountResponse'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-  /api/commissioning/unconfirmed_members/unconfirmed_count/:
-    get:
-      operationId: commissioning_unconfirmed_members_unconfirmed_count_retrieve
-      description: How many rows still wait for the office's confirmation (the menu
-        badge).
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UnconfirmedCountResponse'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-  /api/commissioning/unconfirmed_subscriptions/unconfirmed_count/:
-    get:
-      operationId: commissioning_unconfirmed_subscriptions_unconfirmed_count_retrieve
-      description: How many rows still wait for the office's confirmation (the menu
-        badge).
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UnconfirmedCountResponse'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-  /api/commissioning/unconfirmed_trial_subscriptions/unconfirmed_count/:
-    get:
-      operationId: commissioning_unconfirmed_trial_subscriptions_unconfirmed_count_retrieve
-      description: How many rows still wait for the office's confirmation (the menu
-        badge).
-      tags:
-      - commissioning
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UnconfirmedCountResponse'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
   /api/commissioning/upload_offer_pdf/:
     post:
       operationId: commissioning_upload_offer_pdf_create
@@ -31381,6 +31292,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SarSubscription'
+        share_deliveries:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarShareDelivery'
         member_loans:
           type: array
           items:
@@ -31423,6 +31338,7 @@ components:
       - reseller
       - reseller_invoices
       - reseller_orders
+      - share_deliveries
       - subject
       - subscriptions
       - user_invitations
@@ -46704,12 +46620,14 @@ components:
     RetentionBlockerCodeEnum:
       enum:
       - open_coop_shares
+      - open_loans
       - active_subscriptions
       - open_charges
       - unpaid_invoices
       type: string
       description: |-
         * `open_coop_shares` - Open coop shares
+        * `open_loans` - Open loans
         * `active_subscriptions` - Active subscriptions
         * `open_charges` - Open charges
         * `unpaid_invoices` - Unpaid invoices
@@ -47793,6 +47711,47 @@ components:
       - organic_control_number
       - payment_terms_in_days
       - reseller_id
+    SarShareDelivery:
+      type: object
+      description: |-
+        ``ShareDelivery`` row: one box in one week. ``is_opted_in`` counts only
+        for sizes that are ordered week by week.
+      properties:
+        id:
+          type: string
+        year:
+          type: integer
+        delivery_week:
+          type: integer
+        share_type_variation:
+          type: string
+        delivery_station:
+          type: string
+          nullable: true
+        joker_taken:
+          type: boolean
+        donation_joker_taken:
+          type: boolean
+        is_opted_in:
+          type: boolean
+        optin_decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        note:
+          type: string
+          nullable: true
+      required:
+      - delivery_station
+      - delivery_week
+      - donation_joker_taken
+      - id
+      - is_opted_in
+      - joker_taken
+      - note
+      - optin_decided_at
+      - share_type_variation
+      - year
     SarSubject:
       type: object
       description: |-
@@ -51531,6 +51490,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SarSubscription'
+        share_deliveries:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarShareDelivery'
         member_loans:
           type: array
           items:
@@ -51573,6 +51536,7 @@ components:
       - reseller
       - reseller_invoices
       - reseller_orders
+      - share_deliveries
       - subject
       - subscriptions
       - user_invitations
@@ -54052,13 +54016,6 @@ components:
       required:
       - challenge_token
       - code
-    UnconfirmedCountResponse:
-      type: object
-      properties:
-        count:
-          type: integer
-      required:
-      - count
     UnitEnum:
       enum:
       - KG
@@ -54842,6 +54799,9 @@ components:
           type: integer
         week:
           type: integer
+        revision:
+          type: string
+          description: Changes whenever the week's rows do; a save names it.
         categories:
           type: array
           items:
@@ -54863,6 +54823,7 @@ components:
       - employees
       - not_restored
       - restored
+      - revision
       - week
       - year
     WeeklyPlanEmployee:
@@ -54908,6 +54869,9 @@ components:
           type: integer
         week:
           type: integer
+        revision:
+          type: string
+          description: Changes whenever the week's rows do; a save names it.
         categories:
           type: array
           items:
@@ -54919,6 +54883,7 @@ components:
       required:
       - categories
       - employees
+      - revision
       - week
       - year
     WeeklyPlanNotRestoredCell:
@@ -54950,6 +54915,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WeeklyPlanAssignmentRequest'
+        base_revision:
+          type: string
+          minLength: 1
+          description: The ``revision`` of the grid the assignments were built on.
+            The save is refused with ``staff.weekly_plan_changed_meanwhile`` when
+            the week holds other rows by now; left out, it overwrites them.
       required:
       - assignments
       - week

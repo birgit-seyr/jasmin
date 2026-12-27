@@ -46,6 +46,13 @@ const deliveriesText = (subscription: SubscriptionRecord) => {
   return `${deliveries ?? "-"}x`;
 };
 
+/** Which email the confirm sends about the subscription. Onboarding mode holds
+ * back every email to members. */
+const emailNoteKey = (subscription: SubscriptionRecord, onboardingMode: boolean) =>
+  subscription.is_trial && subscription.email && !onboardingMode
+    ? "members.confirm_abo_trial_email"
+    : "members.confirm_abo_no_email";
+
 export const AdminConfirmationModalSubscriptions: FC<
   AdminConfirmationModalSubscriptionsProps
 > = ({ isOpen, onClose, subscription, onConfirm, onReject, loading = false }) => {
@@ -128,7 +135,10 @@ export const AdminConfirmationModalSubscriptions: FC<
           />
         )}
         {!isTerminal && (
-          <p className="modal-intro">{t("members.confirm_abo_intro")}</p>
+          <p className="modal-intro">
+            {t("members.confirm_abo_intro")}{" "}
+            {t(emailNoteKey(subscription, onboardingMode))}
+          </p>
         )}
         {/* The subscription confirm admits a not-yet-confirmed member with
             today's date; only the member confirm takes a manual date. */}

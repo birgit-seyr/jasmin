@@ -295,13 +295,13 @@ class TestFilesKeptByErasure:
         run.refresh_from_db()
         assert run.sepa_xml_export  # inside the window: kept by the erasure
 
-        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 0
+        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 0
         _back_date_run(run, _retention_cutoff() - relativedelta(days=1))
 
-        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 1
+        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 1
         run.refresh_from_db()
         assert not run.sepa_xml_export
-        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 0
+        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 0
 
     def test_a_member_who_is_not_anonymised_keeps_the_file(self, tenant):
         member = MemberFactory(user=None)
@@ -309,7 +309,7 @@ class TestFilesKeptByErasure:
             member, created_on=_retention_cutoff() - relativedelta(days=1)
         )
 
-        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 0
+        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 0
         run.refresh_from_db()
         assert run.sepa_xml_export
 
@@ -332,6 +332,6 @@ class TestFilesKeptByErasure:
         InvoiceReseller.objects.filter(pk=invoice.pk).update(
             date=_retention_cutoff() - relativedelta(days=1)
         )
-        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 1
+        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 1
         invoice.refresh_from_db()
         assert not invoice.file

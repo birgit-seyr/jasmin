@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from apps.notifications import tasks as notification_tasks
 from apps.notifications.models import BackgroundJob
+from apps.shared.tenants.models import Tenant
 
 # Comfortably past / short of the 1h timeout so the tests are boundary-agnostic.
 STALE = notification_tasks.STALE_JOB_TIMEOUT + datetime.timedelta(hours=1)
@@ -166,6 +167,14 @@ class TestPruneOldBackgroundJobs:
         assert recent_done.pk in surviving
         assert old_queued.pk in surviving
         assert old_running.pk in surviving
+
+    def test_a_deactivated_tenants_jobs_are_pruned_too(self, tenant):
+        old_done = _job(status=BackgroundJob.STATUS_DONE, created_age=self.OLD)
+        Tenant.objects.filter(pk=tenant.pk).update(is_active=False)
+
+        notification_tasks.prune_old_background_jobs.call_local()
+
+        assert not BackgroundJob.objects.filter(pk=old_done.pk).exists()
 
 
 @pytest.mark.django_db

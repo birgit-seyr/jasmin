@@ -185,9 +185,9 @@ export default function CoopSharesModal({
   );
 
   // How many of this member's coop shares still await office confirmation —
-  // surfaced as a banner so the sidebar's pending count is obviously anchored
-  // here (mirrors the badge_viewsets "pending" filter: unconfirmed, not
-  // rejected, not cancelled).
+  // surfaced as a banner so the member list's pending count is obviously
+  // anchored here (the same rule as its `coop_shares_pending_count`:
+  // unconfirmed, not rejected, not cancelled).
   const pendingConfirmationCount = useMemo(
     () =>
       data.filter(

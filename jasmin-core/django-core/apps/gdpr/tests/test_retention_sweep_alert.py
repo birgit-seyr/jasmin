@@ -4,12 +4,21 @@ raises through ``for_each_tenant``."""
 
 from __future__ import annotations
 
+import datetime
 from unittest import mock
 
 import pytest
 from django.core.cache import cache
 
-from apps.gdpr.tasks import anonymise_long_cancelled_members
+from apps.commissioning.models import OrganicCertificate
+from apps.commissioning.tests.factories import PurchaseFactory, ResellerFactory
+from apps.gdpr.services import GDPRService
+from apps.gdpr.services.subjects import ErasureSubject
+from apps.gdpr.tasks import (
+    _purge_files_kept_by_erasure,
+    _retention_cutoff,
+    anonymise_long_cancelled_members,
+)
 
 RUN_FOR_SCHEMA = "apps.gdpr.tasks._run_for_current_schema"
 
@@ -67,6 +76,34 @@ class TestRetentionSweepAlert:
         assert failed_mails
         assert "member-a, member-b" in failed_mails[0].body
         assert result["failed"] == 2 * len(failed_mails)
+
+    def test_files_that_could_not_be_deleted_alert_once_a_day(
+        self, tenant, mailoutbox, django_capture_on_commit_callbacks
+    ):
+        reseller = ResellerFactory(linked_user=None, is_seller=True)
+        GDPRService.anonymize_subject(ErasureSubject.of_reseller(reseller))
+        OrganicCertificate.objects.create(
+            reseller=reseller,
+            certificate_number="C-1",
+            valid_from=datetime.date(2010, 1, 4),
+        )
+        PurchaseFactory(seller=reseller, year=2010, delivery_week=3)
+
+        with mock.patch.object(
+            GDPRService,
+            "_delete_organic_certificates",
+            side_effect=OSError("storage down"),
+        ):
+            for _ in range(2):
+                with django_capture_on_commit_callbacks(execute=True):
+                    purged_for = _purge_files_kept_by_erasure(
+                        tenant, _retention_cutoff()
+                    )
+                assert purged_for == 0
+
+        [mail] = mailoutbox
+        assert "files of 1 erased record(s) not deleted" in mail.subject
+        assert f"reseller {reseller.pk}" in mail.body
 
     def test_a_purge_crash_keeps_the_blocked_alert_and_counts_the_tenant_as_failed(
         self, tenant, mailoutbox, django_capture_on_commit_callbacks

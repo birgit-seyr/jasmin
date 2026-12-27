@@ -17,6 +17,7 @@ import type {
 } from "@shared/api/generated/models";
 import { MemberSelector, WeekSelector } from "@shared/selectors";
 import { MAX_VARIATION_WIDTH } from "@features/abos/hooks/columns/useSharedSubscriptionColumns";
+import { useRefreshCapacity } from "@features/abos/hooks/useRefreshCapacity";
 import OpenDeliveryStationButton from "@features/commissioning/components/OpenDeliveryStationButton";
 import { DeliveryStationSelector } from "@features/commissioning/selectors";
 import {
@@ -36,7 +37,6 @@ import { widthForNames, withSizeName } from "@shared/utils/nameColumnWidth";
 import {
   useDateFormat,
   useDeliveryStationDays,
-  useInvalidateAfterTableMutation,
   useNoteColumn,
   useTableRowSelection,
   useTenant,
@@ -45,17 +45,28 @@ import {
 import type { ShareDeliveryRecord } from "./types";
 
 /**
- * The table's `onSaveSuccess`. The joker counts are taken from the cached
- * list, so a saved delivery goes into it: a new one through a refetch, an
- * edited one written in place.
+ * The table's `onSaveSuccess` and `onDeleteSuccess`. The joker counts are taken
+ * from the cached list, so a saved delivery goes into it: a new one through a
+ * refetch, an edited one written in place. Every change can free or take a
+ * place at a station.
  */
-function useSavedDeliveryInList(
+function useDeliveryListCache(
   listParams: CommissioningShareDeliveryOverviewListParams,
-  invalidateData: () => void,
 ) {
   const queryClient = useQueryClient();
-  return useCallback(
+  const refreshCapacity = useRefreshCapacity();
+  const invalidateData = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: getCommissioningShareDeliveryOverviewListQueryKey(listParams),
+    });
+  }, [queryClient, listParams]);
+  const onDeleteSuccess = useCallback(() => {
+    refreshCapacity();
+    invalidateData();
+  }, [refreshCapacity, invalidateData]);
+  const onSaveSuccess = useCallback(
     (saved: TableRecord, action: "create" | "update") => {
+      refreshCapacity();
       if (action === "create") {
         invalidateData();
         return;
@@ -70,8 +81,9 @@ function useSavedDeliveryInList(
           ),
       );
     },
-    [invalidateData, queryClient, listParams],
+    [invalidateData, refreshCapacity, queryClient, listParams],
   );
+  return { onSaveSuccess, onDeleteSuccess };
 }
 
 export default function ShareDeliveries() {
@@ -97,7 +109,6 @@ export default function ShareDeliveries() {
     }),
     [isOffice],
   );
-  const queryClient = useQueryClient();
   const { getSetting } = useTenant();
 
   const uses_jokers = getSetting("uses_jokers", true);
@@ -286,13 +297,7 @@ export default function ShareDeliveries() {
     [t],
   );
 
-  const invalidateData = useCallback(() => {
-    void queryClient.invalidateQueries({
-      queryKey: getCommissioningShareDeliveryOverviewListQueryKey(listParams),
-    });
-  }, [queryClient, listParams]);
-  const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);
-  const onSaveSuccess = useSavedDeliveryInList(listParams, invalidateData);
+  const { onSaveSuccess, onDeleteSuccess } = useDeliveryListCache(listParams);
 
   const apiFunctions = useMemo<ApiFunctions>(
     () =>

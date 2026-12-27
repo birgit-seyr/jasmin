@@ -8,7 +8,7 @@ import {
 } from "@shared/api/generated/auth/auth";
 import type { InvitationVerifyResponse } from "@shared/api/generated/models";
 import { PasswordIcon } from "@shared/icons";
-import { getErrorMessage } from "@shared/utils/apiError";
+import { getErrorCode, getErrorMessage } from "@shared/utils/apiError";
 import { PasswordStrengthMeter } from "../components/PasswordStrengthMeter";
 import { passwordConfirmValidator } from "../utils/password";
 import { LanguageSwitcher, LoadingState } from "@shared/ui";
@@ -75,7 +75,14 @@ export default function SetPasswordPage() {
       });
       setSuccess(true);
     } catch (err: unknown) {
-      setError(getErrorMessage(err, t("auth.set_password.error")));
+      if (getErrorCode(err) === "invitation.invalid") {
+        // Expired, cancelled or sent again since the page was opened: no
+        // password can be set with this link any more.
+        setInvitation(null);
+        setError(t("auth.set_password.invalid_link"));
+      } else {
+        setError(getErrorMessage(err, t("auth.set_password.error")));
+      }
     } finally {
       setSubmitting(false);
     }

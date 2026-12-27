@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
@@ -11,6 +11,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import BaseSerializer
 
 from apps.authz.permissions import IsStaff, RolePermissionsMixin
 from core.errors import ConflictError
@@ -19,6 +20,7 @@ from core.serializers import ErrorResponseSerializer
 
 from ..schemas import catalogue_param
 from ..serializers.serializers_mixin import InUseMixin
+from ..services.finalize_utils import lock_open_document
 from ..utils.deletion_utils import can_delete_instance
 from ..utils.query_params import validate_query_params
 
@@ -97,6 +99,39 @@ class CanBeDeletedDestroyMixin(mixins.DestroyModelMixin, _DestroyBase):
                 f"{type(instance).__name__} is still in use and cannot be deleted.",
                 details={"id": str(instance.pk)},
             )
+
+
+# Deletes a draft delivery note or invoice under its row lock: the cascade takes
+# the lines first, a line write the document first, so without it the two could
+# wait for each other. List it BEFORE ``ModelViewSet``.
+class OpenDocumentDestroyMixin:
+    @transaction.atomic
+    def perform_destroy(self, instance: Any) -> None:
+        lock_open_document(instance)
+        instance.delete()
+
+
+# Writes the article lines of a delivery note or an invoice under the document's
+# row lock (``lock_open_document``). ``document_field`` names the line's foreign
+# key to it, which the serializer keeps read-only on update. List it BEFORE
+# ``ModelViewSet``. A comment, not a docstring, as above.
+class OpenDocumentLinesMixin:
+    document_field: ClassVar[str]
+
+    @transaction.atomic
+    def perform_create(self, serializer: BaseSerializer[Any]) -> None:
+        lock_open_document(serializer.validated_data[self.document_field])
+        serializer.save()
+
+    @transaction.atomic
+    def perform_update(self, serializer: BaseSerializer[Any]) -> None:
+        lock_open_document(getattr(serializer.instance, self.document_field))
+        serializer.save()
+
+    @transaction.atomic
+    def perform_destroy(self, instance: Any) -> None:
+        lock_open_document(getattr(instance, self.document_field))
+        instance.delete()
 
 
 def serializer_model(serializer_class: Any) -> type[Any]:

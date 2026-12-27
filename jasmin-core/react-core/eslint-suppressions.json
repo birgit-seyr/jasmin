@@ -753,17 +753,6 @@
       "count": 2
     }
   },
-  "src/features/members/pages/Members.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 2
-    }
-  },
   "src/features/members/pages/__tests__/EmailLog.test.tsx": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 2

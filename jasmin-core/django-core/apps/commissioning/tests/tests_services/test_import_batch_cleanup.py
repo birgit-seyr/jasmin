@@ -17,6 +17,7 @@ from django.utils import timezone
 from apps.commissioning.models import ShareImportBatch
 from apps.commissioning.services.scheduled_upkeep import prune_stale_import_batches
 from apps.shared.retention import IMPORT_BATCH_RETENTION_DAYS
+from apps.shared.tenants.models import Tenant
 
 # The sweep measures its cutoff against the real clock, so the fixtures are
 # positioned relative to it rather than at a fixed date.
@@ -49,6 +50,14 @@ class TestCleanupStaleImportBatches:
             ShareImportBatch.objects.values_list("file_checksum", flat=True)
         )
         assert survivors == {"c" * 64, "d" * 64}
+
+    def test_a_deactivated_tenants_batches_are_pruned_too(self, tenant):
+        _batch(ShareImportBatch.STATUS_FAILED, checksum="a", age_days=_STALE)
+        Tenant.objects.filter(pk=tenant.pk).update(is_active=False)
+
+        prune_stale_import_batches()
+
+        assert not ShareImportBatch.objects.exists()
 
     def test_the_uploaded_file_goes_with_its_row(self, tenant, settings, tmp_path):
         settings.MEDIA_ROOT = str(tmp_path)

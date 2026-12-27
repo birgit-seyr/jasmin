@@ -64,6 +64,7 @@ import CoopShareImportModal from "@features/members/modals/CoopShareImportModal"
 import MemberAttentionChips from "@features/members/components/MemberAttentionChips";
 import MemberStatsCards from "@features/members/components/MemberStatsCards";
 import { useMemberAttentionFilter } from "@features/members/hooks/useMemberAttentionFilter";
+import { useMemberListCache } from "@features/members/hooks/useMemberListCache";
 import {
   OnboardingModeBanner,
   OnboardingModeSwitch,
@@ -668,30 +669,11 @@ export default function Members() {
     });
   }, [queryClient]);
 
-  // Stop reorder-on-save — see ``useInvalidateAfterTableMutation``
-  // docstring. ``invalidateMembersList`` stays the CSV upload's
-  // ``onUploadSuccess``, where a refetch IS wanted; this hook only swaps it
-  // out for the inline-edit save path.
-  const { onSaveSuccess, onDeleteSuccess } =
+  // Only a delete or an import refetches the list; a save or a status action
+  // writes its row into the cached one.
+  const { onDeleteSuccess } =
     useInvalidateAfterTableMutation(invalidateMembersList);
-
-  // Patch a single row in the cached list. Avoids re-fetching (which
-  // would re-sort/re-page the table). ``patch`` is shallow-merged into
-  // the matching row.
-  const patchRowById = useCallback(
-    (id: unknown, patch: Record<string, unknown>) => {
-      queryClient.setQueriesData<unknown>(
-        { queryKey: getCommissioningMembersListQueryKey() },
-        (old: unknown) => {
-          if (!Array.isArray(old)) return old;
-          return old.map((row: any) =>
-            row && row.id === id ? { ...row, ...patch } : row,
-          );
-        },
-      );
-    },
-    [queryClient],
-  );
+  const { writeSavedMember, patchRowById } = useMemberListCache();
 
   // ---- Activate / deactivate the linked user account -------------------
   // Structural param: covers both the member row and the record shape the
@@ -760,7 +742,7 @@ export default function Members() {
         focusIndex="first_name"
         initialData={attention.rows}
         loading={isLoading}
-        onSaveSuccess={onSaveSuccess}
+        onSaveSuccess={writeSavedMember}
         onDeleteSuccess={onDeleteSuccess}
         customEdit={customEdit}
         uniqueCheck={["member_number"]}

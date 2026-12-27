@@ -25,12 +25,39 @@ refactors, tests and tooling stay in the commit log.
   needs something open before the deploy: a rejected applicant a re-opened
   application, a trial member a place on the waiting list, a request for
   cooperative shares or a fresh invitation.
+- The cleanups of the email log, finished background jobs, abandoned share
+  imports and offer PDFs now cover deactivated tenants too. Their first runs
+  after the deploy delete what is past its retention period there. It can't be
+  reversed.
+- The backend and the worker no longer print the Redis password when they
+  start. Until this release it went into the server's journal at every start:
+  set a new `REDIS_PASSWORD` in `.env` once this release runs, and deploy again.
+- The backend writes no access log any more. Every request is in the gateway's
+  log (`docker compose logs gateway`), with its duration and the client's
+  address. That log now writes `<token>` in place of the token of a mailed link
+  (invitation, password reset, waiting-list offer, deletion confirmation) and
+  `<email>` for an address searched in the email log, and the frontend
+  container no longer logs page requests. Lines written before this release
+  still hold usable links until the journal drops them; nginx's error log keeps
+  the full request line of a request that failed.
+- The gateway answers only `/health/` and `/health/ready/` as health probes. A
+  monitor that calls another path below `/health/` has to move to one of the
+  two.
+- A login with the management role gets everything the office has from this
+  release on (below): members and their bank details, payments, invoices,
+  statistics. Before deploying, check under Configuration → Users who holds the
+  role, and take it from whoever shouldn't.
 - The frontend runs on React Router 8. A fork's own pages that use only `Routes`,
   `Link` and the hooks stay as they are; one with a data router (loaders,
   actions) checks React Router's changelog for version 8 first.
 
 ### Behaviour changes
 
+- The management role (a cooperative's board) includes the office: it opens and
+  edits every page the office does, the cultivation pages too, and keeps the
+  economics pages to itself. Until now it could read the crew's pages without
+  edit buttons. The users, the configuration and erasure requests stay with the
+  admin.
 - Erasing a member also clears why an application of theirs was declined, and
   the notes on their cooperative shares.
 - The personal data of rejected applicants, and of trial members who never
@@ -51,6 +78,43 @@ refactors, tests and tooling stay in the commit log.
   and applications.
 - Members no longer see the office's note on a delivery pause, and resellers no
   longer the office's note about them.
+- A member's login reads less of a delivery station from the API: its name,
+  address, map position, info, picture and whether it is self-service, and for
+  the stations the member collects from also the access code, the contact's name
+  and phone and the messenger link. The host's e-mail addresses, phone numbers
+  and VAT ID and the fees the farm pays the station stay with the staff.
+- A reseller's login no longer receives the office's note on an order or an
+  invoice, nor the name of the staff member who created an invoice or a delivery
+  note. A member who also packs or gardens no longer gets the office's notes on
+  their own payment details.
+- The public list of share sizes no longer says how a size is packed, what its
+  articles add up to or how long its subscriptions run, and the API no longer
+  returns the link token of a waiting-list offer.
+- A forced membership exit also ends a subscription that was already cancelled
+  to a later date, on the exit's date. Cancelling a base share ends an additional
+  share that was under notice to a later date with it.
+- Shortening the week range of a long-term plan row clears the planning of the
+  weeks it drops, except this week and the next. Until now those weeks kept
+  their amounts, planned harvest and stock movements.
+- A new forecast no longer takes its amount per share from a long-term plan row
+  of another unit or size.
+- The harvesting list shows a forecast's bed number and note when the forecast
+  has no plot.
+- In the weekly staff plan, a deactivated employee gets no new shifts: copying
+  a week leaves their cells out, and a save refuses a new cell for them. The
+  shifts a week already holds stay until someone removes them.
+- A change in the weekly staff plan is refused when someone else changed that
+  week in the meantime, a Saturday shift included: the page says so and loads
+  the week again. Until now the later save deleted the other change unseen. A
+  tab left open through the deploy keeps saving the old way until it reloads.
+- The API refuses a JSON request over 5 MB with status 413, where it used to
+  accept 50 MB and parse it in memory. No page sends that much; file uploads
+  keep their 50 MB.
+- Erasing a member also clears the office's notes on their deliveries. A
+  migration clears them for the members erased before.
+- A member whose confirmed loan isn't paid back yet can't be erased, on request
+  or by the nightly sweep: the farm repays it to their name and account. The
+  erasure dialogs name the loan as the reason.
 - Erasing a reseller also removes their organic control number, and their organic
   certificates once ten years have passed since the end of the year the farm
   last bought from them. A reseller's data export now holds both, with their
@@ -129,6 +193,32 @@ refactors, tests and tooling stay in the commit log.
   copy it tries the migrations on (`ALLOW_LOW_DISK=1` goes on), and keeps the
   release that ran last, so failed builds no longer push it out of reach of
   `rollback.sh`.
+- An invitation that expires or is cancelled while its set-password page is open
+  gets the page's "invalid or expired" message instead of "Validation failed".
+  Other refusals tied to one field show their reason too.
+- The approval window of a trial subscription says that the member gets an
+  email that it starts.
+- The long-term average "kg/share" per tour counts a delivery station on the
+  tour it is on in the planned week, also when its tour changed or is about to.
+- Joker tags, the rows of cancelled members and subscriptions, and the colored
+  buttons of the super-admin pages are easier to read in light mode.
+- The end date proposed for a trial subscription follows the size picked in the
+  row: a fortnightly size gets as many deliveries as a weekly one.
+- A member added and then confirmed on the members page shows as confirmed at
+  once.
+- A station's free places are up to date right after a delivery is moved or
+  deleted, or a waiting-list offer is sent.
+- A member's data export lists their deliveries: week, station, size, jokers and
+  the note.
+- The audit log no longer keeps the text of notes and reasons on members,
+  cooperative shares and their transfers, subscriptions, deliveries, bank details
+  and withdrawn consents. Entries written before stay as they are.
+- A line can no longer slip into an invoice or delivery note while it is being
+  finalized: it is refused, as on a finalized one. One emptied at that moment is
+  no longer finalized without lines.
+- The operator gets an email when the files of an erased person can't be deleted
+  at the end of their retention period, and an alert that couldn't be sent is
+  tried again the next time instead of a day later.
 
 ## v2026.12.23.2
 

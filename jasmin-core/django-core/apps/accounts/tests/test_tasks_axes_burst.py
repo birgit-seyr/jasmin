@@ -120,6 +120,23 @@ class TestAlertOnAxesBursts:
         # cooldown — only one email goes out.
         assert mock_mail.call_count == 1
 
+    def test_a_failed_mail_leaves_the_burst_to_the_next_run(
+        self, tenant, django_capture_on_commit_callbacks
+    ):
+        _attempt("1.2.3.4", failures=axes_tasks.burst_threshold())
+
+        with (
+            patch(
+                "apps.shared.ops_alerts.mail_admins",
+                side_effect=ConnectionError("smtp down"),
+            ) as mail,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            axes_tasks.alert_on_axes_bursts.call_local()
+
+        mail.assert_called_once()
+        assert not _alerted("1.2.3.4")
+
     def test_separate_ips_each_alert_independently(self, tenant):
         _attempt("1.2.3.4", failures=axes_tasks.burst_threshold())
         _attempt("5.6.7.8", failures=axes_tasks.burst_threshold())

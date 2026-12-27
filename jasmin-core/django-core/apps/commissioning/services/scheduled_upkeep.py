@@ -123,7 +123,11 @@ def prune_stale_import_batches() -> int:
                 deleted,
             )
 
-    for_each_tenant(prune, label="housekeeping.import_batch_pruned")
+    # ``include_inactive=True``: the retention period also ends for a tenant
+    # that is deactivated but kept.
+    for_each_tenant(
+        prune, label="housekeeping.import_batch_pruned", include_inactive=True
+    )
 
     ops_log.info(
         "housekeeping.import_batch_pruned total_deleted=%s retention_days=%s",
@@ -172,5 +176,8 @@ def prune_offer_pdfs() -> int:
                 deleted,
             )
 
-    for_each_tenant(prune, label="housekeeping.offer_pdfs_pruned")
+    # ``include_inactive=True``: as in ``prune_stale_import_batches``.
+    for_each_tenant(
+        prune, label="housekeeping.offer_pdfs_pruned", include_inactive=True
+    )
     return counters["deleted"]

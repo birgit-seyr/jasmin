@@ -90,6 +90,25 @@ class TestMassDeleteAlerts:
         mock_mail.assert_not_called()
         assert not _alerted(tenant.schema_name, str(actor.pk))
 
+    def test_a_failed_mail_leaves_the_burst_to_the_next_run(
+        self, tenant, django_capture_on_commit_callbacks
+    ):
+        actor = JasminUserFactory()
+        for i in range(gdpr_tasks.mass_delete_threshold()):
+            _log_delete(actor=actor, model=Member, object_pk=f"m{i}")
+
+        with (
+            patch(
+                "apps.shared.ops_alerts.mail_admins",
+                side_effect=ConnectionError("smtp down"),
+            ) as mail,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            gdpr_tasks.alert_on_mass_deletes.call_local()
+
+        mail.assert_called_once()
+        assert not _alerted(tenant.schema_name, str(actor.pk))
+
     def test_a_changed_setting_moves_the_threshold(self, tenant, settings):
         settings.MASS_DELETE_THRESHOLD = 2
         actor = JasminUserFactory()

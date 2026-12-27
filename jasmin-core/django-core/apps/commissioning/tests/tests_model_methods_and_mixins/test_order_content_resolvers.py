@@ -257,7 +257,7 @@ class TestLineNettoIsUnitBased:
 @pytest.mark.django_db
 class TestCommissioningListUsesResolver:
     def test_no_offer_ad_hoc_line_uses_article_defaults(self, tenant):
-        from apps.commissioning.viewsets.resellers_viewsets import (
+        from apps.commissioning.viewsets.reseller_packing_list_viewsets import (
             _build_content_entry,
         )
 
@@ -281,7 +281,7 @@ class TestCommissioningListUsesResolver:
         assert entry["share_article_id"] == str(article.id)
 
     def test_offer_bound_line_uses_offer_values(self, tenant):
-        from apps.commissioning.viewsets.resellers_viewsets import (
+        from apps.commissioning.viewsets.reseller_packing_list_viewsets import (
             _build_content_entry,
         )
 

@@ -15,8 +15,8 @@
   padding: 32px 16px;
 }
 
-/* For longer forms (RegisterPage), align to top so the form doesn't jump
-   when fields expand validation errors. */
+/* For longer forms (the registration wizard), align to top so the form
+   doesn't jump when fields expand validation errors. */
 .auth-page--top {
   align-items: flex-start;
   padding: 16px;
@@ -30,12 +30,6 @@
 .auth-card--narrow {
   width: 400px;
   max-width: 100%;
-}
-
-.auth-card--wide {
-  width: 560px;
-  max-width: 100%;
-  margin: 32px 0;
 }
 
 .auth-card--shadow {

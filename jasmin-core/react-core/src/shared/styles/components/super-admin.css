@@ -232,11 +232,11 @@
 }
 
 .sa-btn--info {
-  background: #2196f3;
+  background: #1565c0;
 }
 
 .sa-btn--danger {
-  background: #f44336;
+  background: #c62828;
 }
 
 .sa-btn--header {
@@ -402,7 +402,7 @@
 
 .sa-domain-primary {
   padding: 2px 8px;
-  background: #2196f3;
+  background: #1565c0;
   color: var(--color-text-on-solid);
   border-radius: 4px;
   font-size: 12px;
@@ -461,7 +461,7 @@
 }
 
 .sa-role-chip--selected {
-  background: #667eea;
+  background: #4f5bd5;
   color: var(--color-text-on-solid);
 }
 
@@ -480,12 +480,12 @@
 }
 
 .sa-icon-btn--save {
-  background: #4caf50;
+  background: #107518;
   margin-left: 4px;
 }
 
 .sa-icon-btn--cancel {
-  background: #f44336;
+  background: #c62828;
 }
 
 .sa-status-pill {

@@ -52,14 +52,16 @@ class PaymentsConfig(AppConfig):
         # JSON, bypassing the encryption-at-rest design and writing PII
         # into ``auditlog_logentry``. ``sepa_mandate_reference`` isn't
         # encrypted at rest but is bank-mandate-identifier material that
-        # doesn't belong in plaintext audit rows either. Same masking
-        # bias as ``Member`` in commissioning/apps.py.
+        # doesn't belong in plaintext audit rows either, and ``notes`` is the
+        # office's free text about a member. Same masking bias as ``Member``
+        # in commissioning/apps.py.
         auditlog.register(
             BillingProfile,
             mask_fields=[
                 "iban",
                 "account_holder",
                 "sepa_mandate_reference",
+                "notes",
             ],
         )
         auditlog.register(ChargeSchedule)

@@ -28,8 +28,6 @@ import type {
   LoginRequest,
   LoginResponse,
   LoginUser,
-  PublicRegisterRequest,
-  PublicRegisterResponse,
 } from "@shared/api/generated/models";
 import {
   clearAccessToken,
@@ -102,7 +100,6 @@ interface AuthContextValue {
     challenge_token: string;
     code: string;
   }) => Promise<LoginResponse>;
-  register: (data: PublicRegisterRequest) => Promise<PublicRegisterResponse>;
   logout: () => Promise<void>;
   /** Allows external pages (e.g. SuperAdminLoginPage) to seed the context
    *  after performing the login call themselves. */
@@ -169,8 +166,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     getStoredAccessToken(),
   );
   const [loading, setLoading] = useState(true);
-  // ``loading`` doubles as the per-action spinner (login / verifyTwoFactor /
-  // register all toggle it), so it flips on every auth action. ``bootstrapping``
+  // ``loading`` doubles as the per-action spinner (login and verifyTwoFactor
+  // both toggle it), so it flips on every auth action. ``bootstrapping``
   // is true ONLY during the initial silent-refresh boot. The full-screen app
   // gate must use THIS — gating on ``loading`` unmounts the login page on every
   // submit, which drops the 2FA step state (the credentials form reappears
@@ -422,30 +419,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [_completePostLoginSuccess],
   );
 
-  const register = useCallback(
-    async (data: PublicRegisterRequest): Promise<PublicRegisterResponse> => {
-      try {
-        setLoading(true);
-        setError(null);
-        const endpoints = getEndpoints();
-        const response = await axiosInstance.post<PublicRegisterResponse>(
-          endpoints.register,
-          data,
-        );
-        // Registration creates a pending member application — the
-        // response carries no tokens (the applicant can't log in until
-        // approved), so there is no session to seed here.
-        return response.data;
-      } catch (err) {
-        setError(getErrorMessage(err, i18n.t("auth.apply.error")));
-        throw err;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
-
   const logout = useCallback(async () => {
     try {
       const endpoints = getEndpoints();
@@ -484,7 +457,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isSuperAdminHost(window.location.hostname) && isAuthenticated,
       login,
       verifyTwoFactor,
-      register,
       logout,
       setSession,
       updateUser,
@@ -499,7 +471,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated,
       login,
       verifyTwoFactor,
-      register,
       logout,
       setSession,
       updateUser,

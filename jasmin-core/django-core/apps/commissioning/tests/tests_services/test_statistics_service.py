@@ -7,7 +7,11 @@ from decimal import Decimal
 
 import pytest
 
-from apps.commissioning.models import Share, ShareTypeVariationTargetWeight
+from apps.commissioning.models import (
+    DeliveryStationDay,
+    Share,
+    ShareTypeVariationTargetWeight,
+)
 from apps.commissioning.services.statistics import (
     calculate_historical_share_type_variation_averages,
     calculate_target_weight_share_type_variation_averages,
@@ -106,6 +110,54 @@ class TestHistoricalAveragesFigures:
             f"{prefix}_tour_2": 10.0,
             # Station D counts in the day, though in no tour.
             prefix: 4.32,
+        }
+
+    @pytest.mark.parametrize(("delivery_week", "tour_number"), [(15, 1), (16, 2)])
+    def test_a_station_counts_on_the_tour_of_the_planned_week(
+        self, tenant, delivery_week, tour_number
+    ):
+        """The tour edit applies from week 16 on: week 15 keeps the old tour."""
+        day = SharesDeliveryDayFactory(day_number=2)
+        station = DeliveryStationFactory()
+        # The later row first, so that the order the rows are read in decides
+        # nothing.
+        DeliveryStationDayFactory(
+            delivery_station=station,
+            delivery_day=day,
+            tour_number=2,
+            valid_from=datetime.date(2026, 4, 13),
+        )
+        DeliveryStationDay.objects.bulk_create(
+            [
+                DeliveryStationDayFactory.build(
+                    delivery_station=station,
+                    delivery_day=day,
+                    tour_number=1,
+                    valid_until=datetime.date(2026, 4, 12),
+                )
+            ]
+        )
+        variation = ShareTypeVariationFactory()
+        ShareContentFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=10,
+                delivery_day=day,
+                share_type_variation=variation,
+            ),
+            delivery_station=station,
+            amount=Decimal("4"),
+            unit="KG",
+            size="M",
+        )
+
+        result = calculate_historical_share_type_variation_averages(
+            [variation.pk], 2026, delivery_week
+        )
+
+        prefix = f"day_{day.pk}_variation_{variation.pk}"
+        assert {key for key in result if "_tour_" in key} == {
+            f"{prefix}_tour_{tour_number}"
         }
 
     def test_a_row_keeps_the_piece_weight_it_was_planned_with(self, tenant):

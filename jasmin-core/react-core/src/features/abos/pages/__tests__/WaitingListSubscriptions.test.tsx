@@ -38,7 +38,6 @@ vi.mock("@shared/contexts/ModalContext", () => ({
 vi.mock("@hooks/index", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@hooks/index")>()),
   useMembers: () => ({ members: [] }),
-  usePaymentCycles: () => ({ paymentCycles: [] }),
   useShareTypes: () => ({ shareTypes: [] }),
   useAllShareTypeVariations: () => ({ shareTypeVariations: [] }),
   useDeliveryStationDays: () => ({ deliveryStationDays: [] }),
@@ -62,8 +61,6 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     mutate: vi.fn(),
     isPending: false,
   }),
-  commissioningAbosCreate: vi.fn(),
-  commissioningAbosPartialUpdate: vi.fn(),
   commissioningAbosDestroy: vi.fn(),
 }));
 
@@ -96,20 +93,8 @@ vi.mock("@features/abos/hooks/columns/useSharedSubscriptionColumns", () => ({
   }),
 }));
 
-vi.mock("@features/abos/hooks/modals/useAdminConfirmationModalSubscriptions", () => ({
-  useAdminConfirmationModalSubscriptions: () => ({
-    isAdminConfirmationModalOpen: false,
-    selectedSubscriptionForConfirmation: null,
-    loading: false,
-    handleCloseAdminConfirmationModal: vi.fn(),
-    confirmSubscription: vi.fn(),
-  }),
-}));
 vi.mock("@features/abos/components/CapacityOverview", () => ({
   CapacityOverview: () => null,
-}));
-vi.mock("@features/abos/modals/AdminConfirmationModalSubscriptions", () => ({
-  AdminConfirmationModalSubscriptions: () => null,
 }));
 vi.mock("@features/abos/modals/OfferSpotModal", () => ({
   OfferSpotModal: () => null,

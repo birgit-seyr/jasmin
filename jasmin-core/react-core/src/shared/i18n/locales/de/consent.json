@@ -9,7 +9,7 @@
   "download": "PDF",
   "revoke_title": "Einwilligung widerrufen",
   "revoke_warning": "Mit dem Widerruf endet die zugrundeliegende Verarbeitung. Manche Funktionen können sofort eingeschränkt sein.",
-  "revoke_reason_placeholder": "Optionaler Grund (wird im Audit-Log gespeichert)",
+  "revoke_reason_placeholder": "Optionaler Grund (wird bei der Einwilligung gespeichert)",
   "kind": {
     "privacy": "Datenschutz",
     "sepa": "SEPA-Mandat",

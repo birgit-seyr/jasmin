@@ -25,12 +25,28 @@ from django.apps import apps as django_apps
 from django.contrib.contenttypes.models import ContentType
 
 from apps.accounts.models import JasminUser
-from apps.commissioning.models import ContactEntity, CoopShare, Member, Reseller
+from apps.commissioning.models import (
+    ConsentDocument,
+    ConsentRecord,
+    ContactEntity,
+    CoopShare,
+    CoopShareTransfer,
+    Member,
+    Reseller,
+    ShareDelivery,
+    Subscription,
+)
+from apps.commissioning.models.choices import ConsentKind
 from apps.commissioning.tests.factories import (
     ContactEntityFactory,
+    CoopShareFactory,
+    DeliveryStationDayFactory,
     JasminUserFactory,
     MemberFactory,
     ResellerFactory,
+    ShareDeliveryFactory,
+    ShareFactory,
+    SubscriptionFactory,
 )
 from apps.payments.models import BillingProfile, PaymentMethodOptions
 from apps.shared.pii_masking import AUDIT_LOG_MASK
@@ -55,8 +71,22 @@ NEW_VALUES = {
         "account_owner": "Anna Maskiert",
         "note": "Calls only in the evening",
         "cancellation_reason": "Moving to Maskenstadt",
+        "admin_rejection_reason": "Lives too far from Maskenstadt",
+        "pickup_name": "Tina Maskiert",
         "birth_date": datetime.date(1985, 3, 14),
     },
+    CoopShare: {
+        "note": "Paid by a masked aunt",
+        "cancellation_reason": "Needs the money for a masked move",
+        "admin_rejection_reason": "No masked transfer arrived",
+    },
+    CoopShareTransfer: {"note": "Given to a masked sister"},
+    Subscription: {
+        "cancellation_reason": "Moved into masked care",
+        "admin_rejection_reason": "Owes a masked amount",
+    },
+    ShareDelivery: {"note": "In hospital, the masked neighbour collects"},
+    ConsentRecord: {"revoked_reason": "Trusts no masked post"},
     ContactEntity: {
         "iban": "DE89370400440532013000",
         "email": "masked.contact@example.com",
@@ -81,6 +111,7 @@ NEW_VALUES = {
         "iban": "AT611904300234573201",
         "account_holder": "Bea Maskiert",
         "sepa_mandate_reference": "MND-MASKED-0001",
+        "notes": "The account is the masked mother's",
     },
     JasminUser: {
         "email": "masked.user@example.com",
@@ -110,6 +141,32 @@ def _create(model):
             sepa_mandate_signed_at=datetime.date(2026, 1, 1),
             is_active=True,
         )
+    if model is CoopShare:
+        return CoopShareFactory()
+    if model is CoopShareTransfer:
+        return CoopShareTransfer.objects.create(
+            from_member=MemberFactory(),
+            to_member=MemberFactory(),
+            amount_of_coop_shares=1,
+            transfer_date=datetime.date(2026, 1, 5),
+        )
+    if model is Subscription:
+        return SubscriptionFactory()
+    if model is ShareDelivery:
+        station_day = DeliveryStationDayFactory()
+        return ShareDeliveryFactory(
+            share=ShareFactory(delivery_day=station_day.delivery_day),
+            delivery_station_day=station_day,
+        )
+    if model is ConsentRecord:
+        document = ConsentDocument.objects.create(
+            kind=ConsentKind.PRIVACY,
+            version="2026-01-05",
+            locale="de",
+            body="Text",
+            valid_from=datetime.date(2026, 1, 5),
+        )
+        return ConsentRecord.objects.create(member=MemberFactory(), document=document)
     return JasminUserFactory()
 
 
@@ -287,7 +344,8 @@ class TestMaskInFullMigration:
         assert deleted.changes == {"phone_2": [mask, "None"]}
 
     def test_masks_by_the_fields_of_the_entry_s_own_model(self, tenant):
-        """``note`` is masked on a Reseller but plain audit data on a CoopShare."""
+        """The migration's own field list has ``note`` for a Reseller and not for
+        a CoopShare."""
         reseller_entry = self._entry(Reseller, "r-1", {"note": ["old", "new"]})
         coop_share_entry = self._entry(CoopShare, "c-1", {"note": ["old", "new"]})
         reseller_entry.save()

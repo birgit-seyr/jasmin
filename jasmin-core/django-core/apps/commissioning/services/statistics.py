@@ -13,7 +13,6 @@ from apps.shared.iso_week_filters import iso_week_bound, iso_week_window_for_dat
 from apps.shared.money import round_money
 
 from ..models import (
-    DeliveryStationDay,
     Member,
     Share,
     ShareContent,
@@ -23,6 +22,7 @@ from ..models.choices import UnitOptions, VegetableSizeOptions
 from ..utils.iso_week_utils import week_day_to_date
 from ..utils.sort_order import share_type_ranks, size_order_annotation
 from ..utils.weight import mean_weight, quantize_weight, taken_weights
+from .delivery_tours import tour_numbers_by_week
 from .target_weights import TargetWeights, target_weights_for
 
 # The ShareArticle factor that turns a piece or a bunch of each size into kg,
@@ -95,20 +95,6 @@ def _mean(values: Sequence[Decimal]) -> Decimal:
     return sum(values, Decimal("0")) / len(values)
 
 
-def _tour_numbers(stations) -> dict[tuple[str, str], int]:
-    """The tour of each (delivery station, delivery day) of ``stations``, in one
-    query."""
-    station_days = {(station_id, day_id) for day_id, _, station_id in stations}
-    rows = DeliveryStationDay.objects.filter(
-        delivery_station_id__in=[station_id for station_id, _ in station_days],
-        delivery_day_id__in=[day_id for _, day_id in station_days],
-    ).values("delivery_station_id", "delivery_day_id", "tour_number")
-    return {
-        (row["delivery_station_id"], row["delivery_day_id"]): row["tour_number"]
-        for row in rows
-    }
-
-
 def _compute_variation_averages(
     share_type_variation_ids, year, delivery_week, years_back=2
 ):
@@ -145,15 +131,20 @@ def _compute_variation_averages(
         share__share_type_variation_id__in=share_type_variation_ids,
         share__year__gte=year - years_back,
     ).values(*_AVERAGE_FIELDS)
-    return _averages_by_key(records)
+    return _averages_by_key(records, year, delivery_week)
 
 
-def _averages_by_key(records) -> dict[str, float]:
+def _averages_by_key(records, year: int, delivery_week: int) -> dict[str, float]:
     """The station, tour and day averages of ``records``, ShareContent rows
     with the ``_AVERAGE_FIELDS``, under the keys
-    ``_compute_variation_averages`` describes."""
+    ``_compute_variation_averages`` describes. A station counts on the tour it
+    is on in the planned week, ``delivery_week`` of ``year``, whatever tour it
+    was on before."""
     station_weeks = _station_weeks(records)
-    tours = _tour_numbers(station_weeks)
+    tours = tour_numbers_by_week(
+        (station_id, day_id, year, delivery_week)
+        for day_id, _, station_id in station_weeks
+    )
 
     # Per result key and week, the kilos of each station that counts there.
     kilos: dict[str, dict[_Week, list[Decimal]]] = defaultdict(
@@ -162,8 +153,9 @@ def _averages_by_key(records) -> dict[str, float]:
     for (day_id, variation_id, station_id), weeks in station_weeks.items():
         day_key = f"day_{day_id}_variation_{variation_id}"
         keys = [day_key, f"{day_key}_station_{station_id}"]
-        if (station_id, day_id) in tours:
-            keys.append(f"{day_key}_tour_{tours[(station_id, day_id)]}")
+        tour_number = tours[(station_id, day_id, year, delivery_week)]
+        if tour_number is not None:
+            keys.append(f"{day_key}_tour_{tour_number}")
         for key in keys:
             for week, amount in weeks.items():
                 kilos[key][week].append(amount)
@@ -237,7 +229,7 @@ def calculate_target_weight_share_type_variation_averages(
             (record["share__year"], record["share__delivery_week"])
         )
     return {
-        "averages": _averages_by_key(records),
+        "averages": _averages_by_key(records, year, delivery_week),
         "periods": [
             {
                 "share_type_variation": variation_id,

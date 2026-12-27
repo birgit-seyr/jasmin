@@ -15,3 +15,18 @@ export function writeIntoQuery<TData>(
     void queryClient.invalidateQueries({ queryKey, exact: true });
   }
 }
+
+/** Writes a row a table saved into the cached list: a new one first, an edited
+ *  one in its place. */
+export function writeSavedRowIntoQuery<TRow extends { id?: unknown }>(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  saved: TRow,
+  action: "create" | "update",
+): void {
+  writeIntoQuery<TRow[]>(queryClient, queryKey, (cached) =>
+    action === "create"
+      ? cached && [saved, ...cached]
+      : cached?.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)),
+  );
+}

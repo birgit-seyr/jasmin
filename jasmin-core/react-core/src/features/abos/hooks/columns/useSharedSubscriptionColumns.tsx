@@ -47,7 +47,7 @@ function stationDayLabel(
 }
 
 interface SharedSubscriptionColumnOptions {
-  /** Per-row lock rule — Subscriptions: admin-confirmed; waiting list: term started. */
+  /** Per-row lock rule — Subscriptions: admin-confirmed; the waiting list is read-only. */
   disabled: SubscriptionColumn["disabled"];
   memberOptions: SubscriptionColumn["options"];
   memberWidth: string;
@@ -60,7 +60,7 @@ interface SharedSubscriptionColumnOptions {
     ShareTypeVariationOption,
     "label" | "size_name" | "capacity"
   >[];
-  onShareTypeVariationChange: SubscriptionColumn["onFieldChange"];
+  onShareTypeVariationChange?: SubscriptionColumn["onFieldChange"];
   /** Optional custom cell renderer (Subscriptions chips on-off variations). */
   shareTypeVariationRender?: SubscriptionColumn["render"];
   deliveryStationDayOptions: SubscriptionColumn["options"];

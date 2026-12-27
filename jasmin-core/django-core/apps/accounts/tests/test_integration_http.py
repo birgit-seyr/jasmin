@@ -412,6 +412,8 @@ class TestInvitationAccept:
             format="json",
         )
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "invitation.invalid"
+        assert resp.data["field"] == "token"
 
     def test_missing_token_returns_validation_error(self, tenant):
         resp = APIClient().post(

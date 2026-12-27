@@ -11,13 +11,13 @@ from __future__ import annotations
 from unittest import mock
 
 import pytest
-from django.core.exceptions import ValidationError
 
 from apps.authz.roles import Role
 from apps.commissioning.models.choices import InvitationStatus
 from apps.commissioning.services.member_service import MemberService
 from apps.commissioning.tests.factories import JasminUserFactory, MemberFactory
 from apps.shared import invitations
+from apps.shared.errors import InvitationNotAcceptable
 from apps.shared.invitations import accept_invitation, create_user_with_invitation
 
 PASSWORD = "N3wPass!Long123"
@@ -51,7 +51,7 @@ class TestAcceptingAfterTheMemberWasRejected:
         with mock.patch.object(
             invitations, "get_invitation", return_value=read_before_the_reject
         ):
-            with pytest.raises(ValidationError):
+            with pytest.raises(InvitationNotAcceptable):
                 accept_invitation(token=str(invitation.token), password=PASSWORD)
 
         member.refresh_from_db()

@@ -16,10 +16,9 @@ import { parseDateLoose } from "@shared/utils/endOfTerm";
 import { useCallback, useMemo, useState, type Key } from "react";
 import {
   getCommissioningAbosListQueryKey,
-  getCommissioningDeliveryStationsDaysListQueryKey,
-  getCommissioningShareTypeVariationsListQueryKey,
   useCommissioningAbosList,
 } from "@shared/api/generated/commissioning/commissioning";
+import { useRefreshCapacity } from "./useRefreshCapacity";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import {
@@ -117,14 +116,7 @@ export function useSubscriptionListData() {
 
   // A subscription takes or frees a slot, so the occupancy in the station-day
   // and size labels ("(peak/total)") changes with every save.
-  const refreshCapacity = useCallback(() => {
-    void queryClient.invalidateQueries({
-      queryKey: getCommissioningDeliveryStationsDaysListQueryKey(),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: getCommissioningShareTypeVariationsListQueryKey(),
-    });
-  }, [queryClient]);
+  const refreshCapacity = useRefreshCapacity();
   const invalidateData = useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: getCommissioningAbosListQueryKey(),

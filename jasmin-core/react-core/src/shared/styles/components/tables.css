@@ -554,9 +554,6 @@
   text-decoration: line-through;
   color: var(--color-text-muted);
 }
-.member-row--cancelled {
-  opacity: 0.75;
-}
 
 /* Members holding active subscriptions: tint first/last name cells dark green
    so the office spots subscribed members at a glance. Scoped to the name
@@ -574,9 +571,6 @@
 .abo-row--cancelled td {
   text-decoration: line-through;
   color: var(--color-text-muted);
-}
-.abo-row--cancelled {
-  opacity: 0.75;
 }
 
 /* SEPA-mandate overview square (Subscriptions page). A clickable status dot mirroring

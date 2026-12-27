@@ -1,9 +1,3 @@
-from .badge_viewsets import (
-    UnconfirmedCoopSharesViewSet,
-    UnconfirmedMembersViewSet,
-    UnconfirmedSubscriptionsViewSet,
-    UnconfirmedTrialSubscriptionsViewSet,
-)
 from .basics_viewsets import (
     CrateViewSet,
     DefaultShareArticleInShareViewSet,
@@ -63,8 +57,8 @@ from .member_loans_viewsets import MemberLoanViewSet
 from .members_viewsets import MemberViewSet, SubscriptionViewSet
 from .offers_viewsets import OfferViewSet
 from .organic_certificates_viewsets import OrganicCertificateViewSet
+from .reseller_packing_list_viewsets import CommissioningListResellersViewSet
 from .resellers_viewsets import (
-    CommissioningListResellersViewSet,
     CrateOrderContentViewSet,
     DeliveryNoteResellerContentViewSet,
     DeliveryNoteResellerViewSet,

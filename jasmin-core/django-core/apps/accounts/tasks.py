@@ -42,6 +42,10 @@ def burst_threshold() -> int:
 BURST_WINDOW = datetime.timedelta(hours=1)
 
 
+def _burst_key(ip: str) -> str:
+    return f"axes.burst:{ip}"
+
+
 @db_periodic_task(crontab(minute="*/15"), retries=2, retry_delay=300)
 def alert_on_axes_bursts() -> None:
     """Surface brute-force fingerprints from django-axes.
@@ -94,7 +98,7 @@ def alert_on_axes_bursts() -> None:
         (ip, count)
         for ip, count in by_ip.items()
         if count >= threshold
-        and first_alert_in_window(f"axes.burst:{ip}", int(BURST_WINDOW.total_seconds()))
+        and first_alert_in_window(_burst_key(ip), int(BURST_WINDOW.total_seconds()))
     ]
 
     for ip, count in fresh_bursts:
@@ -135,7 +139,11 @@ def _send_ops_alert(bursts: list[tuple[str, int]], threshold: int) -> None:
             "log lines (one per IP).",
         ]
     )
-    alert_operator(subject, "\n".join(body_lines))
+    alert_operator(
+        subject,
+        "\n".join(body_lines),
+        claimed_keys=[_burst_key(ip) for ip, _count in bursts],
+    )
 
 
 @db_periodic_task(crontab(hour="2", minute="30"), retries=2, retry_delay=300)

@@ -183,6 +183,28 @@ class TestWindowAndCooldown:
             gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
         mock_mail.assert_not_called()
 
+    def test_a_failed_mail_leaves_both_bursts_to_the_next_run(
+        self, tenant, django_capture_on_commit_callbacks
+    ):
+        ip = "9.9.9.9"
+        for _ in range(gdpr_tasks.DELETION_LODGE_BURST_THRESHOLD):
+            _make_lodge(user=JasminUserFactory(), ip=ip)
+        for _ in range(gdpr_tasks.DELETION_CONFIRM_BURST_THRESHOLD):
+            _make_confirm(user=JasminUserFactory(), confirm_ip=ip)
+
+        with (
+            patch(
+                "apps.shared.ops_alerts.mail_admins",
+                side_effect=ConnectionError("smtp down"),
+            ) as mail,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            gdpr_tasks.alert_on_deletion_endpoint_bursts.call_local()
+
+        mail.assert_called_once()
+        assert not _alerted("gdpr.deletion_lodge_burst", tenant.schema_name, ip)
+        assert not _alerted("gdpr.deletion_confirm_burst", tenant.schema_name, ip)
+
     def test_cooldown_suppresses_second_alert(self, tenant):
         for _ in range(gdpr_tasks.DELETION_LODGE_BURST_THRESHOLD):
             _make_lodge(user=JasminUserFactory(), ip="9.9.9.9")

@@ -47,6 +47,8 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     "share-delivery-overview",
     params,
   ],
+  getCommissioningDeliveryStationsDaysListQueryKey: () => ["station-days"],
+  getCommissioningShareTypeVariationsListQueryKey: () => ["variations"],
   useCommissioningShareDeliveryOverviewList: () => ({
     data: [],
     isFetching: false,
@@ -69,14 +71,31 @@ vi.mock("@features/commissioning/selectors", () => ({
   DeliveryStationSelector: () => null,
 }));
 
+const table = vi.hoisted(() => ({
+  onSaveSuccess: undefined as
+    | ((saved: { key: string; id: string }, action: "create" | "update") => void)
+    | undefined,
+  onDeleteSuccess: undefined as (() => void) | undefined,
+}));
+vi.mock("@shared/tables", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/tables")>()),
+  EditableTable: (props: typeof table) => {
+    table.onSaveSuccess = props.onSaveSuccess;
+    table.onDeleteSuccess = props.onDeleteSuccess;
+    return null;
+  },
+}));
+
 import ShareDeliveries from "../ShareDeliveries";
 
 function renderPage() {
+  const queryClient = new QueryClient();
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <ShareDeliveries />
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 describe("ShareDeliveries", () => {
@@ -104,5 +123,19 @@ describe("ShareDeliveries", () => {
       delivery_week: 1,
       num_weeks: 52,
     });
+  });
+
+  it.each([
+    [
+      "changed",
+      () => table.onSaveSuccess!({ key: "d-1", id: "d-1" }, "update"),
+    ],
+    ["deleted", () => table.onDeleteSuccess!()],
+  ])("refetches the stations' free places after a delivery was %s", (_, act) => {
+    const invalidate = vi.spyOn(renderPage(), "invalidateQueries");
+
+    act();
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["station-days"] });
   });
 });

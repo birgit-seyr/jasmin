@@ -126,11 +126,11 @@ class JasminModel(models.Model):
 # =========================================================================== #
 # Account-status state machine                                                 #
 #                                                                              #
-# - "pending_invitation": user provisioned by an admin invitation; password    #
-#   not set yet. Cannot log in until they accept and set a password.           #
-# - "pending_approval":   user self-registered (always with a Member row);     #
-#   password is set but admin has not yet confirmed the linked Member. Cannot  #
-#   log in until office confirms the member.                                   #
+# - "pending_invitation": user provisioned by an invitation — the office's or  #
+#   the public registration's; password not set yet. Cannot log in until they  #
+#   accept and set a password.                                                 #
+# - "pending_approval":   cannot log in until the office confirms the linked   #
+#   Member. No flow sets it; a stored row in this status is still honoured.    #
 # - "active":             allowed to log in.                                   #
 # - "inactive":           blocked. Reachable only via admin action.            #
 #                                                                              #

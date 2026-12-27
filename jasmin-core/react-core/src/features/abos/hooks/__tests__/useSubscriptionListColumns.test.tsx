@@ -28,6 +28,10 @@ vi.mock("react-i18next", () => ({
 const hookState = vi.hoisted(() => ({
   onboardingMode: false,
   termOptions: undefined as { allowPastStart?: boolean } | undefined,
+  computeValidUntil: (() => null) as (
+    validFrom: Dayjs,
+    options: { cycle?: string | null },
+  ) => Dayjs | null,
 }));
 
 // The size's price windows: 20.00 from 5 January 2026, 22.00 (15.00 for a
@@ -66,8 +70,8 @@ vi.mock("@hooks/useSubscriptionTerm", () => ({
   useSubscriptionTerm: (options?: { allowPastStart?: boolean }) => {
     hookState.termOptions = options;
     return {
-      allowsTrial: false,
-      computeValidUntil: () => null,
+      allowsTrial: true,
+      computeValidUntil: hookState.computeValidUntil,
       disabledValidFromDate: () => false,
     };
   },
@@ -113,6 +117,7 @@ function renderColumns(
   allShareTypeVariations: Record<string, unknown>[] = [
     { value: "var-m", active_price_per_delivery: "20.00" },
   ],
+  variationDeliveryCycleById = new Map<string, string>(),
 ) {
   return renderHook(() =>
     useSubscriptionListColumns({
@@ -120,7 +125,7 @@ function renderColumns(
       members: [],
       paymentCycles,
       allShareTypeVariations,
-      variationDeliveryCycleById: new Map(),
+      variationDeliveryCycleById,
       getDeliveryStationDaysForRow: () => [],
       getShareTypeVariationsForRow: () => [],
       getAdminStatus: () => ({ variant: "adminPending", key: "admin_pending" }),
@@ -138,6 +143,7 @@ function renderColumns(
 beforeEach(() => {
   hookState.onboardingMode = false;
   hookState.termOptions = undefined;
+  hookState.computeValidUntil = () => null;
 });
 
 describe("useSubscriptionListColumns start-date rule", () => {
@@ -252,6 +258,46 @@ describe("useSubscriptionListColumns member link", () => {
     await user.click(link);
 
     expect(screen.queryByText("Member page")).not.toBeInTheDocument();
+  });
+});
+
+describe("useSubscriptionListColumns trial term", () => {
+  it.each([
+    ["the size just picked in a new row", { key: -1 }, "01.03.2026"],
+    [
+      "the size changed on a draft",
+      { key: "abo-1", share_type_variation: "var-weekly" },
+      "01.03.2026",
+    ],
+  ])("follows the cycle of %s", (_case, record, validUntil) => {
+    hookState.computeValidUntil = (validFrom, { cycle }) =>
+      validFrom.add(cycle === "EVEN_WEEKS" ? 8 : 4, "week").subtract(1, "day");
+    const column = renderColumns(
+      [],
+      [{ value: "var-fortnightly" }, { value: "var-weekly" }],
+      new Map([
+        ["var-fortnightly", "EVEN_WEEKS"],
+        ["var-weekly", "WEEKLY"],
+      ]),
+    ).result.current.columns.find(
+      (candidate: { key?: unknown }) => candidate.key === "is_trial",
+    );
+    const values: Record<string, unknown> = {
+      share_type_variation_string: "var-fortnightly",
+      valid_from: "05.01.2026",
+    };
+
+    const patch = column?.onFieldChange?.(
+      true,
+      record,
+      {
+        setFieldsValue: vi.fn(),
+        getFieldValue: (name: string) => values[name],
+      } as unknown as Parameters<NonNullable<typeof column.onFieldChange>>[2],
+      "is_trial",
+    );
+
+    expect(patch).toMatchObject({ valid_until: validUntil });
   });
 });
 

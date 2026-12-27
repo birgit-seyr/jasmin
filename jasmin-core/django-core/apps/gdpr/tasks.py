@@ -201,8 +201,8 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
     ``_anonymisation_failed``, with one operator email per tenant for the
     failed and the blocked ones.
 
-    A tenant whose sweep raises outside a member's erasure (the file purge,
-    say) is not counted as scanned, and ``for_each_tenant`` emails the
+    A tenant whose sweep raises outside a single record's erasure or file
+    purge is not counted as scanned, and ``for_each_tenant`` emails the
     operator about it.
     """
     cutoff = _retention_cutoff()
@@ -260,7 +260,7 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
                 throttle_seconds=7 * 24 * 3600,
             )
         _sweep_resellers(tenant, reseller_cutoff, counters)
-        counters["files_purged_for"] += _purge_files_kept_by_erasure(cutoff)
+        counters["files_purged_for"] += _purge_files_kept_by_erasure(tenant, cutoff)
         _clear_control_numbers_of_erased_resellers()
         counters["tenants_scanned"] += 1
 
@@ -448,7 +448,7 @@ def _run_resellers_for_current_schema(
     return anonymised, blocked
 
 
-def _purge_files_kept_by_erasure(cutoff: datetime.date) -> int:
+def _purge_files_kept_by_erasure(tenant, cutoff: datetime.date) -> int:
     """Delete the files an erasure kept because they were still inside their
     retention window, now that they are past it: the SEPA export files of
     anonymised members' billing runs, and anonymised resellers' invoice and
@@ -460,7 +460,8 @@ def _purge_files_kept_by_erasure(cutoff: datetime.date) -> int:
     The erasure's own purge helpers do the deleting, with their retention
     gate; this only finds the subjects that still have such a file or
     certificate. Returns how many subjects it purged them for. A failure is
-    logged per subject and doesn't stop the others.
+    logged per subject and doesn't stop the others; the operator gets one email
+    listing them, at most once a day.
     """
     from apps.payments.models import BillingRun
 
@@ -494,13 +495,34 @@ def _purge_files_kept_by_erasure(cutoff: datetime.date) -> int:
         pk__in=OrganicCertificate.objects.values("reseller"),
     ).exclude(ACTIVE_SUPPLIER | Exists(recent_purchases))
 
-    return (
-        _purge_files_of("member", members, GDPRService._purge_member_sepa_exports)
-        + _purge_files_of("reseller", resellers, GDPRService._purge_reseller_documents)
+    failed: list[str] = []
+    purged_for = (
+        _purge_files_of(
+            "member", members, GDPRService._purge_member_sepa_exports, failed
+        )
         + _purge_files_of(
-            "reseller", certificate_holders, GDPRService._delete_organic_certificates
+            "reseller", resellers, GDPRService._purge_reseller_documents, failed
+        )
+        + _purge_files_of(
+            "reseller",
+            certificate_holders,
+            GDPRService._delete_organic_certificates,
+            failed,
         )
     )
+    if failed:
+        alert_operator(
+            f"{tenant.name}: files of {len(failed)} erased record(s) not deleted",
+            f"Tenant '{tenant.name}' (schema {tenant.schema_name}): deleting the "
+            "files or certificates of these erased people past their retention "
+            f"raised an error: {', '.join(failed)}. The huey container's log "
+            "(docker compose logs huey) holds each traceback as "
+            "gdpr.retained_files_purge_failed; the sweep tries them again every "
+            "night.",
+            throttle_key=f"gdpr.retained_files_failed:{tenant.schema_name}",
+            throttle_seconds=20 * 3600,
+        )
+    return purged_for
 
 
 def _clear_control_numbers_of_erased_resellers() -> None:
@@ -522,9 +544,10 @@ def _purge_files_of[SubjectT: (Member, Reseller)](
     subject_kind: str,
     subjects: QuerySet[SubjectT],
     purge: Callable[[SubjectT], None],
+    failed: list[str],
 ) -> int:
-    """Run ``purge`` on each of ``subjects``, logging each outcome; returns
-    how many succeeded."""
+    """Run ``purge`` on each of ``subjects``, logging each outcome and adding
+    those it raised for to ``failed``; returns how many succeeded."""
     purged_for = 0
     for subject in subjects.iterator():
         try:
@@ -533,6 +556,7 @@ def _purge_files_of[SubjectT: (Member, Reseller)](
             log.exception(
                 "gdpr.retained_files_purge_failed %s_id=%s", subject_kind, subject.pk
             )
+            failed.append(f"{subject_kind} {subject.pk}")
         else:
             log.info("gdpr.retained_files_purged %s_id=%s", subject_kind, subject.pk)
             purged_for += 1
@@ -586,6 +610,11 @@ def mass_delete_threshold() -> int:
 
 
 MASS_DELETE_WINDOW = datetime.timedelta(hours=1)
+
+
+def _burst_key(signal: str, tenant_schema: str, source: str) -> str:
+    """The alert window of a burst; ``source`` is its actor or IP address."""
+    return f"{signal}:{tenant_schema}:{source}"
 
 
 @db_periodic_task(crontab(minute="*/15"), retries=2, retry_delay=300)
@@ -658,7 +687,7 @@ def alert_on_mass_deletes() -> dict[str, int]:
     for (tenant_schema, actor_id), counter in by_actor.items():
         total = sum(counter.values())
         if total >= threshold and first_alert_in_window(
-            f"audit.mass_delete:{tenant_schema}:{actor_id}",
+            _burst_key("audit.mass_delete", tenant_schema, actor_id),
             int(MASS_DELETE_WINDOW.total_seconds()),
         ):
             fresh_bursts.append(((tenant_schema, actor_id), counter, total))
@@ -745,6 +774,9 @@ def _send_mass_delete_ops_alert(
     alert_operator(
         subject=f"mass-delete burst ({len(bursts)} actor(s))",
         message="\n".join(lines),
+        claimed_keys=[
+            _burst_key("audit.mass_delete", *who) for who, _counter, _total in bursts
+        ],
     )
 
 
@@ -901,7 +933,7 @@ def _fresh_bursts(
         for (tenant_schema, ip), count in counts.items()
         if count >= threshold
         and first_alert_in_window(
-            f"{signal}:{tenant_schema}:{ip}",
+            _burst_key(signal, tenant_schema, ip),
             int(DELETION_BURST_WINDOW.total_seconds()),
         )
     ]
@@ -946,4 +978,11 @@ def _send_deletion_burst_ops_alert(
     alert_operator(
         subject=f"deletion-endpoint burst ({total_bursts} signal(s))",
         message="\n".join(lines),
+        claimed_keys=[
+            *(_burst_key("gdpr.deletion_lodge_burst", *who) for who, _ in lodge_bursts),
+            *(
+                _burst_key("gdpr.deletion_confirm_burst", *who)
+                for who, _ in confirm_bursts
+            ),
+        ],
     )

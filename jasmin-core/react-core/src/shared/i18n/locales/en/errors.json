@@ -445,6 +445,9 @@
   "query": {
     "invalid_param": "Invalid request parameter — please check your input and try again."
   },
+  "request": {
+    "body_too_large": "Too much data in a single request — please save in smaller steps."
+  },
   "data": {
     "value_invalid": "A value is too long, out of range or in the wrong format — please check your input.",
     "value_taken": "Another entry already has this value; it must be unique."
@@ -716,6 +719,7 @@
     "absences_from_hr_system": "This staff member's absences come from the external time-tracking system and are entered there.",
     "employee_absent": "This staff member is absent that day and can't be planned there.",
     "employee_inactive": "This staff member is deactivated and can't be given a new shift.",
+    "weekly_plan_changed_meanwhile": "This week was changed somewhere else in the meantime. The change wasn't saved; the week is being reloaded.",
     "saturday_shift_no_place": "The weekly plan has no free row left on that Saturday. Give a category another row, or take someone out on that Saturday.",
     "hr_system_not_set_up": "The sync with the external time-tracking system isn't set up. Switch it on and store its address and API token under Configuration → App → External time-tracking system.",
     "hr_system_token_rejected": "The external time-tracking system doesn't accept the stored API token. Enter a valid token under Configuration → App → External time-tracking system.",

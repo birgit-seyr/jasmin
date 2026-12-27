@@ -16,6 +16,9 @@ from rest_framework.test import APIRequestFactory
 
 from apps.commissioning.errors import ShareTypeVariationOverCapacity
 from apps.commissioning.models import Subscription
+from apps.commissioning.serializers.share_sizes_serializer import (
+    SHARE_SIZE_INTERNAL_FIELDS,
+)
 from apps.commissioning.serializers.shares_serializer import (
     ShareTypeVariationSerializer,
 )
@@ -300,6 +303,22 @@ class TestVariationCapacity:
         assert by_week["2026-1"]["free"] == 99
         # Raw cap is never exposed anonymously.
         assert data["capacity"] is None
+
+    def test_anonymous_readers_get_no_planning_or_packing_fields(
+        self, tenant, user, dsd
+    ):
+        variation = ShareTypeVariationFactory(capacity=5)
+        hidden = set(SHARE_SIZE_INTERNAL_FIELDS)
+
+        for_anonymous = self._serialize_with_window(variation)
+        for_office = self._serialize_with_window(variation, user=user)
+
+        assert hidden.isdisjoint(for_anonymous)
+        assert hidden <= set(for_office)
+        # What the registration wizard shows and prices a size by stays.
+        assert {"id", "size", "share_type", "active_price_per_delivery"} <= set(
+            for_anonymous
+        )
 
     def test_waiting_list_reason_variation_full(self, tenant, dsd):
         variation = ShareTypeVariationFactory(capacity=1)

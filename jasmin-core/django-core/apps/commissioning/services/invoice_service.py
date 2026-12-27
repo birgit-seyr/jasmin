@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.shared.display_formats import DisplayFormats
 from apps.shared.tenants.models import RateLimitedAction
 from apps.shared.tenants.rate_limits import enforce_action_quota
+from core.db_locks import acquire_advisory_xact_lock
 from core.errors import ConflictError
 
 from ..constants import crates_should_be_on_documents
@@ -28,7 +29,7 @@ from ..models.choices import CREDIT_NOTE_TYPES
 from ..utils.iso_week_utils import coerce_document_date
 from .delivery_note_invoices import current_invoices_by_delivery_note
 from .email_dispatch import load_pdf_attachments, send_document_email
-from .finalize_utils import finalize_children
+from .finalize_utils import finalize_children, lock_invoice_numbers, lock_open_document
 from .invoice_hash import compute_document_hash
 from .send_failures import recipient_failure
 
@@ -212,11 +213,15 @@ class InvoiceService:
         Raises:
             ValidationError: If invoice already exists or delivery note is invalid
         """
-        # Lock the delivery note row so two concurrent create-invoice
-        # requests for the same DN serialize: the second blocks here until
-        # the first commits, then sees the existing invoice-content link and
-        # raises ConflictError instead of duplicate-billing the DN.
-        DeliveryNoteReseller.objects.select_for_update().get(pk=delivery_note.pk)
+        # Lock the delivery note row, after the sequences this takes below: a
+        # second request for the same DN waits here, then finds the first one's
+        # invoice instead of billing the DN twice, and no line of the DN changes
+        # between the copy and its finalization.
+        lock_invoice_numbers()
+        acquire_advisory_xact_lock(delivery_note._advisory_lock_key())
+        locked = DeliveryNoteReseller.objects.select_for_update().get(
+            pk=delivery_note.pk
+        )
 
         # Matches via BOTH the article-line and crate-line provenance links, so
         # a crate-only DN can't be double-billed. A cancelled invoice counts
@@ -257,12 +262,8 @@ class InvoiceService:
             InvoiceService._create_invoice_article_content(
                 invoice,
                 delivery_note_content,
-                # ``InvoiceResellerContent.amount`` is NOT NULL while the upstream
-                # ``DeliveryNoteContent.amount`` is nullable, so an uncoerced None
-                # would abort the whole atomic invoice creation with an IntegrityError.
-                # The SUMMARY invoice path coerces the same value (``amount or 0``
-                # when accumulating ``total_amount``), so both paths accept the same
-                # data. ``rabatt`` below is coerced too.
+                # A delivery note line's amount may be NULL, an invoice line's
+                # may not. The summary invoice coerces both values the same way.
                 InvoiceLinePricing(
                     amount=delivery_note_content.amount or 0,
                     tax_rate=delivery_note_content.tax_rate,
@@ -296,7 +297,7 @@ class InvoiceService:
 
         # Cascade-up finalize: creating an invoice locks in the upstream DN
         # (and transitively the order). Mirrors create_from_order → finalize_order.
-        if not delivery_note.is_finalized:
+        if not locked.is_finalized:
             from .delivery_note_service import DeliveryNoteService
 
             DeliveryNoteService.finalize_delivery_note(delivery_note, user=user)
@@ -321,6 +322,8 @@ class InvoiceService:
         finalize doesn't trip the per-minute burst cap mid-batch.
         """
         invoice.assert_not_finalized(label="Invoice", code="invoice.already_finalized")
+        acquire_advisory_xact_lock(invoice._advisory_lock_key())
+        lock_open_document(invoice)
 
         # A crate-only invoice (e.g. a deposit/Pfand-only document) is a
         # legitimate finalizable invoice — guard on BOTH line collections so
@@ -444,14 +447,10 @@ class InvoiceService:
         Create a storno (cancellation) document for a finalized invoice.
         Copies all line items with negated amounts and auto-finalizes.
         """
-        # Serialize concurrent storno attempts on the same invoice: lock the
-        # original row, then re-read its cancellation state under the lock.
-        # Without this, two concurrent requests both pass
-        # ``can_be_cancelled()`` (each reads its own snapshot where
-        # ``cancelled_by_invoice`` is still NULL) and both mint an immutable
-        # storno — a double VAT reversal. The lock makes the second
-        # transaction block until the first commits its
-        # ``cancelled_by_invoice`` link, after which the re-check fails.
+        # Read the cancellation state under the original's row lock: of two
+        # requests at once, the second waits for the first one's
+        # ``cancelled_by_invoice`` link and is refused. Without the lock both
+        # would mint an immutable storno, a double VAT reversal.
         invoice = InvoiceReseller.objects.select_for_update().get(pk=invoice.pk)
 
         if not invoice.can_be_cancelled():
@@ -553,10 +552,11 @@ class InvoiceService:
     def _lock_and_assert_not_invoiced(
         delivery_notes: list[DeliveryNoteReseller],
     ) -> None:
-        """Lock the source delivery notes (deterministic pk order to avoid
-        deadlocks) so concurrent summary-invoice runs over the same DNs
+        """Lock the source delivery notes (after the invoice sequence, in pk
+        order, to avoid deadlocks) so concurrent runs over the same DNs
         serialize, then refuse to bill a DN any invoice already holds, a
         cancelled one included — together this prevents double-billing."""
+        lock_invoice_numbers()
         delivery_note_pks = [delivery_note.pk for delivery_note in delivery_notes]
         list(
             DeliveryNoteReseller.objects.select_for_update()

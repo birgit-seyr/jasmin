@@ -1,7 +1,7 @@
 /**
- * The onboarding hint in ``AdminConfirmationModalSubscriptions``: while the tenant's
- * onboarding mode is on, a pending subscription's confirm modal says that the
- * subscription confirm admits a not-yet-confirmed member with today's date.
+ * What ``AdminConfirmationModalSubscriptions`` tells the office before it
+ * confirms: in onboarding mode, that a not-yet-confirmed member is admitted
+ * with today's date; which email goes out; and the deliveries of the term.
  *
  * Boundary mocked: react-i18next, the date / time / currency / tenant hooks,
  * the paper-received toggle and the generated billing profile API. The real
@@ -138,6 +138,24 @@ describe("AdminConfirmationModalSubscriptions onboarding hint", () => {
     renderModal(pendingSubscription({ admin_rejected_at: "2026-07-01T09:00:00Z" }));
 
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+  });
+});
+
+describe("AdminConfirmationModalSubscriptions email note", () => {
+  const trial = { is_trial: true, email: "ada@example.org" };
+
+  it.each([
+    ["a trial subscription", trial, false, "members.confirm_abo_trial_email"],
+    ["a regular one", { ...trial, is_trial: false }, false, "members.confirm_abo_no_email"],
+    ["a member without an address", { ...trial, email: "" }, false, "members.confirm_abo_no_email"],
+    ["onboarding mode", trial, true, "members.confirm_abo_no_email"],
+  ])("says which email goes out: %s", (_case, overrides, onboardingMode, note) => {
+    tenantState.onboardingMode = onboardingMode;
+    renderModal(pendingSubscription(overrides));
+
+    expect(screen.getByText(/confirm_abo_intro/)).toHaveTextContent(
+      `members.confirm_abo_intro ${note}`,
+    );
   });
 });
 

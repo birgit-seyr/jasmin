@@ -3,14 +3,11 @@ import dayjs from "dayjs";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  commissioningAbosCreate,
   commissioningAbosDestroy,
-  commissioningAbosPartialUpdate,
   useCommissioningAbosOfferSpotCreate,
 } from "@shared/api/generated/commissioning/commissioning";
 import type { Subscription } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
-import { AdminConfirmationModalSubscriptions } from "@features/abos/modals/AdminConfirmationModalSubscriptions";
 import { CapacityOverview } from "@features/abos/components/CapacityOverview";
 import { OfferSpotModal } from "@features/abos/modals/OfferSpotModal";
 import { WaitingListOfferButton } from "@features/abos/components/WaitingListOfferButton";
@@ -20,7 +17,7 @@ import {
 } from "@features/abos/utils/stationCapacity";
 import { termWeekKeys } from "@shared/utils/weekRange";
 import { offerErrorMessage } from "@features/abos/utils/offerErrorMessage";
-import { EditableTable, wrapApiFunctions, isNewRow } from "@shared/tables";
+import { EditableTable, wrapApiFunctions } from "@shared/tables";
 import type {
   ApiFunctions,
   EditableColumnConfig,
@@ -38,12 +35,10 @@ import {
   useDeliveryStationDays,
   useInvalidateAfterTableMutation,
   useMembers,
-  usePaymentCycles,
   useShareTypes,
   useTableRowSelection,
   useTenant,
 } from "@hooks/index";
-import { useAdminConfirmationModalSubscriptions } from "@features/abos/hooks/modals/useAdminConfirmationModalSubscriptions";
 import { useWaitingListEntries } from "@features/abos/hooks/useWaitingListEntries";
 import { useSharedSubscriptionColumns } from "@features/abos/hooks/columns/useSharedSubscriptionColumns";
 import { notify, toApiDate } from "@shared/utils";
@@ -77,15 +72,13 @@ export default function WaitingListSubscriptions() {
 
   const { members } = useMembers();
 
-  const { paymentCycles } = usePaymentCycles();
-
   const shareTypeParams = useMemo(
     () => ({ active_at_date: toApiDate(dayjs())! }),
     [],
   );
-  // Share types + their variations include current AND upcoming ones so the
-  // picker can offer not-yet-started options; delivery-station-days keep the
-  // active-only window (include_future only applies to the share-type endpoints).
+  // Share types + their variations include current AND upcoming ones, so an
+  // entry queued for a size that hasn't started yet shows its name and
+  // capacity (include_future only applies to the share-type endpoints).
   const shareParamsWithFuture = useMemo(
     () => ({ ...shareTypeParams, include_future: true }),
     [shareTypeParams],
@@ -125,152 +118,10 @@ export default function WaitingListSubscriptions() {
     selectedRowKeys,
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
-  } = useTableRowSelection((record: TableRecord) => isNewRow(record));
-
-  const validateCancelledDate = useCallback(
-    (record: SubscriptionRecord) => {
-      if (!record.cancelled_effective_at) {
-        return { isValid: true };
-      }
-
-      if (!record.valid_from || !record.valid_until) {
-        return {
-          isValid: false,
-          message: t("validation.valid_dates_required_for_cancellation"),
-        };
-      }
-
-      try {
-        const cancelledDate = parseDateLoose(
-          record.cancelled_effective_at,
-          dateFormat,
-        );
-        const validFromDate = parseDateLoose(record.valid_from, dateFormat);
-        const validUntilDate = parseDateLoose(record.valid_until, dateFormat);
-
-        if (!cancelledDate || !validFromDate || !validUntilDate) {
-          return {
-            isValid: false,
-            message: t("validation.invalid_date_format"),
-          };
-        }
-
-        if (
-          cancelledDate.isSameOrAfter(validFromDate, "day") &&
-          cancelledDate.isSameOrBefore(validUntilDate, "day")
-        ) {
-          return { isValid: true };
-        } else {
-          return {
-            isValid: false,
-            message: t(
-              "validation.cancelled_date_must_be_between_valid_dates",
-              {
-                validFrom: validFromDate.format(dateFormat),
-                validUntil: validUntilDate.format(dateFormat),
-              },
-            ),
-          };
-        }
-      } catch {
-        return {
-          isValid: false,
-          message: t("validation.date_validation_error"),
-        };
-      }
-    },
-    [dateFormat, t],
-  );
-
-  const customEdit = useCallback(
-    (
-      record: TableRecord,
-      form: { setFieldsValue: (v: Record<string, unknown>) => void },
-    ) => {
-      if (isNewRow(record)) {
-        const defaultValues = {
-          is_trial: false,
-          quantity: 1,
-          payment_cycle: paymentCycles[0]?.value || null,
-        };
-        form.setFieldsValue(defaultValues);
-        return { ...record, ...defaultValues };
-      }
-      return record;
-    },
-    [paymentCycles],
-  );
-
-  const customSave = useCallback(
-    (transformedData: Record<string, unknown>) => {
-      const validation = validateCancelledDate(transformedData as SubscriptionRecord);
-      if (!validation.isValid) {
-        notify.validationError(
-          validation.message ?? t("common.validation_error"),
-        );
-        throw new Error(validation.message);
-      }
-
-      return {
-        ...transformedData,
-        is_trial: transformedData.is_trial ?? false,
-        // Rows created on this page ARE waiting-list entries — without the
-        // flag the backend would create a normal draft (reserving capacity,
-        // 409 on a full station) that immediately vanishes from this
-        // on_waiting_list=true filtered list.
-        on_waiting_list: true,
-      };
-    },
-    [validateCancelledDate, t],
-  );
-
-  const {
-    isAdminConfirmationModalOpen,
-    selectedSubscriptionForConfirmation,
-    loading: adminModalLoading,
-    handleCloseAdminConfirmationModal,
-    confirmSubscription,
-  } = useAdminConfirmationModalSubscriptions();
+  } = useTableRowSelection();
 
   const { data, isLoading, invalidateData } = useWaitingListEntries();
-  const { onSaveSuccess, onDeleteSuccess } =
-    useInvalidateAfterTableMutation(invalidateData);
-
-  const subscriptionHasStarted = useCallback((record: SubscriptionRecord) => {
-    if (isNewRow(record)) return false;
-    if (record.valid_from) {
-      const validFromDate = dayjs(record.valid_from);
-      const today = dayjs().startOf("day");
-      if (validFromDate.isBefore(today)) return true;
-    }
-    return false;
-  }, []);
-
-  const handleShareTypeVariationChange = useCallback(
-    (
-      value: unknown,
-      _record: SubscriptionRecord,
-      form: { setFieldsValue: (v: Record<string, unknown>) => void },
-    ) => {
-      if (!value) return {};
-
-      const selectedVariation = allShareTypeVariations.find(
-        (variation) => variation.value === value,
-      );
-
-      if (selectedVariation && selectedVariation.active_price_per_delivery) {
-        form.setFieldsValue({
-          price_per_delivery: selectedVariation.active_price_per_delivery,
-        });
-        return {
-          price_per_delivery: selectedVariation.active_price_per_delivery,
-        };
-      }
-
-      return {};
-    },
-    [allShareTypeVariations],
-  );
+  const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);
 
   // ── Waiting-list offer: "is this row claimable now?" + the Notify button ──
   // A row is claimable when BOTH its variation (production cap) and its
@@ -372,14 +223,13 @@ export default function WaitingListSubscriptions() {
     quantityColumn,
     deliveryStationDayColumn,
   } = useSharedSubscriptionColumns({
-    disabled: subscriptionHasStarted,
+    disabled: true,
     memberOptions: members,
     memberWidth: "18em",
     shareTypeVariationOptions: allShareTypeVariations,
     shareTypeVariationWidth: "14em",
     subscriptions: data,
     shareTypeVariations: allShareTypeVariations,
-    onShareTypeVariationChange: handleShareTypeVariationChange,
     deliveryStationDayOptions: deliveryStationDays,
     deliveryStationDayAlign: "center",
   });
@@ -443,7 +293,6 @@ export default function WaitingListSubscriptions() {
         align: "left",
         width: "24em",
         render: (_value: unknown, record: SubscriptionRecord) => {
-          if (isNewRow(record)) return null;
           if (offerDeclinedOrExpired(record)) {
             return (
               <StatusTag state="cancelled">
@@ -496,7 +345,7 @@ export default function WaitingListSubscriptions() {
         required: true,
         align: "center",
         width: "8em",
-        disabled: subscriptionHasStarted,
+        disabled: true,
         render: (value: unknown) => formatDate(value as string),
       },
       memberColumn,
@@ -506,7 +355,6 @@ export default function WaitingListSubscriptions() {
     ],
     [
       t,
-      subscriptionHasStarted,
       formatDate,
       memberColumn,
       shareTypeVariationColumn,
@@ -518,13 +366,10 @@ export default function WaitingListSubscriptions() {
     ],
   );
 
-  // Mutations refresh through the ``onSaveSuccess``/``onDeleteSuccess``
-  // invalidation.
+  // A removed entry refreshes the list through ``onDeleteSuccess``.
   const apiFunctions = useMemo<ApiFunctions>(
     () =>
       wrapApiFunctions<Subscription & TableRecord>({
-        create: (data) => commissioningAbosCreate(data),
-        update: (id, data) => commissioningAbosPartialUpdate(id, data),
         delete: (id) => commissioningAbosDestroy(id),
       }),
     [],
@@ -542,17 +387,9 @@ export default function WaitingListSubscriptions() {
       <EditableTable
         columns={columns}
         apiFunctions={apiFunctions}
-        focusIndex="member_string"
         initialData={data}
         loading={isLoading}
-        onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
-        customSave={customSave}
-        customEdit={customEdit}
-        uniqueCheck={["member", "share_type_variation", "valid_from"]}
-        uniqueCheckMessage={t(
-          "validation.unique.member_share_type_variation_valid_from",
-        )}
         permissions={permissions}
         pagination={true}
         showSearchBar={true}
@@ -565,14 +402,6 @@ export default function WaitingListSubscriptions() {
       <ExplainerText title={t("common.info")}>
         {t("explainers.waiting_list")}
       </ExplainerText>
-
-      <AdminConfirmationModalSubscriptions
-        isOpen={isAdminConfirmationModalOpen}
-        onClose={handleCloseAdminConfirmationModal}
-        subscription={selectedSubscriptionForConfirmation}
-        onConfirm={confirmSubscription}
-        loading={adminModalLoading}
-      />
 
       <OfferSpotModal
         open={offerRecord !== null}

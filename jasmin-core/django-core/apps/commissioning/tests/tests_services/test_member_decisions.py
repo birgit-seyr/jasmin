@@ -37,6 +37,7 @@ from apps.commissioning.tests.factories import (
 )
 from apps.gdpr.services import GDPRService
 from apps.gdpr.services.subjects import ErasureSubject
+from apps.shared.pii_masking import AUDIT_LOG_MASK
 
 
 @pytest.fixture(autouse=True)
@@ -107,10 +108,11 @@ class TestARejectOnAClosedStationDay:
 
         subscription.refresh_from_db()
         assert subscription.admin_rejected_at is not None
+        assert subscription.admin_rejection_reason == "Station closed"
         entry = LogEntry.objects.get_for_object(subscription).get(
             action=LogEntry.Action.UPDATE
         )
-        assert entry.changes_dict["admin_rejection_reason"][1] == "Station closed"
+        assert entry.changes_dict["admin_rejection_reason"][1] == AUDIT_LOG_MASK
 
 
 @pytest.mark.django_db

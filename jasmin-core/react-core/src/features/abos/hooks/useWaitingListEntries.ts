@@ -6,6 +6,7 @@ import {
 } from "@shared/api/generated/commissioning/commissioning";
 import type { CommissioningAbosListParams } from "@shared/api/generated/models";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
+import { useRefreshCapacity } from "./useRefreshCapacity";
 
 const QUEUED_PARAMS: CommissioningAbosListParams = { on_waiting_list: true };
 // An offer the member declined or let expire takes its draft off the list;
@@ -20,6 +21,7 @@ const DECLINED_OR_EXPIRED_PARAMS: CommissioningAbosListParams = {
  */
 export function useWaitingListEntries() {
   const queryClient = useQueryClient();
+  const refreshCapacity = useRefreshCapacity();
   const queued = useCommissioningAbosList(QUEUED_PARAMS);
   const declinedOrExpired = useCommissioningAbosList(DECLINED_OR_EXPIRED_PARAMS);
 
@@ -38,7 +40,9 @@ export function useWaitingListEntries() {
         queryKey: getCommissioningAbosListQueryKey(params),
       });
     }
-  }, [queryClient]);
+    // An offer holds a place, a confirm takes it and a deletion can free it.
+    refreshCapacity();
+  }, [queryClient, refreshCapacity]);
 
   return {
     data,

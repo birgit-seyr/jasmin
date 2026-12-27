@@ -334,6 +334,13 @@
   line-height: 1.2;
 }
 
+/* A skipped or donated delivery. AntD's own orange tags are too pale to read. */
+.joker-tag.ant-tag {
+  border-color: transparent;
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
 /* The other weeks, under this week's delivery when there is one. */
 .current-week + .upcoming-deliveries {
   margin-top: 16px;

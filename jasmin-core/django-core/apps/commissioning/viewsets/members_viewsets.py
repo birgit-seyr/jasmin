@@ -102,7 +102,6 @@ from ..services.waiting_list_offer_service import (
 )
 from ..utils.query_params import validate_query_params
 from ..utils.validation_utils import parse_body_date, parse_bulk_ids
-from .badge_viewsets import pending_admin_confirmation_q
 from .base_viewsets import CanBeDeletedDestroyMixin
 
 logger = logging.getLogger(__name__)
@@ -255,17 +254,16 @@ def _build_member_queryset(request: Request, *, filtered: bool) -> QuerySet[Memb
         .values("latest")
     )
     # Count of the member's coop shares still awaiting office confirmation
-    # (unconfirmed, not rejected, not cancelled). Reuses the badge_viewsets
-    # ``pending_admin_confirmation_q()`` predicate so it can't drift from the
-    # counters (a hand-rolled ``admin_confirmed=False`` would drop the
-    # ``admin_confirmed__isnull=True`` branch). Drives the gold "needs
+    # (unconfirmed, not rejected, not cancelled), the queryset form of
+    # ``AdminConfirmableMixin.is_pending``. Drives the gold "needs
     # confirmation" badge on the Members table's coop-shares button + the
     # member-detail card. Subquery so it doesn't fan out / clash with the other
     # coop-share aggregates.
     coop_shares_pending_count_sq = (
         CoopShare.objects.filter(
-            pending_admin_confirmation_q(),
             member=OuterRef("pk"),
+            admin_confirmed=False,
+            admin_rejected_at__isnull=True,
             cancelled_at__isnull=True,
         )
         .order_by()
@@ -457,9 +455,7 @@ class MemberViewSet(
             "only linked.\n"
             "  * ``pending_invitation``  → link only; accepting an invitation "
             "sent through this member's ``send_invitation`` confirms it.\n"
-            "  * ``pending_approval``    → 409 conflict; the user already "
-            "has a pending member application.\n"
-            "  * ``inactive``            → 409 conflict.\n\n"
+            "  * ``pending_approval``, ``inactive`` → 409 conflict.\n\n"
             "A user with a staff or customer role is linked only by an admin, "
             "after step-up (403 ``auth.step_up_required`` without it); anyone "
             "else gets a 409 conflict.\n"

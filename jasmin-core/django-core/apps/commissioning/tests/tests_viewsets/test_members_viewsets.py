@@ -47,6 +47,26 @@ class TestMemberViewSet:
         row = next(r for r in resp.data if r["id"] == str(member.id))
         assert row["payback_due_date"] == "2027-06-01"
 
+    def test_coop_shares_pending_count_leaves_out_handled_shares(
+        self, api_client, tenant
+    ):
+        """Only a coop share still waiting for the office counts: not a
+        confirmed, a rejected or a cancelled one."""
+        from django.utils import timezone
+
+        member = MemberFactory()
+        CoopShareFactory(member=member, admin_confirmed=False)
+        CoopShareFactory(member=member, admin_confirmed=True)
+        CoopShareFactory(
+            member=member, admin_confirmed=False, admin_rejected_at=timezone.now()
+        )
+        CoopShareFactory(
+            member=member, admin_confirmed=False, cancelled_at=timezone.now()
+        )
+        resp = api_client.get(self.URL)
+        row = next(m for m in resp.data if m["id"] == str(member.id))
+        assert row["coop_shares_pending_count"] == 1
+
     def test_coop_shares_total_excludes_cancelled(self, api_client, tenant):
         # coop_shares_total must count only LIVE shares (cancelled /
         # divested = 0 equity), matching the enforced min-equity invariant.

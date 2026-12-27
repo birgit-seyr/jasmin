@@ -1,9 +1,9 @@
 """Public self-registration service.
 
-Self-registered users always create a Member row and start in
-``account_status="pending_approval"``. Office must confirm the Member
-before they can log in. The Member.confirm() override flips the user
-to ``active`` (see commissioning/models/members.py).
+A registration creates a login without a password and a pending Member row,
+and mails a set-password link. The login is ``pending_invitation`` until the
+applicant follows the link and can sign in from then on, before the office has
+confirmed the member.
 """
 
 from __future__ import annotations

@@ -23,6 +23,7 @@ from apps.notifications.tasks import (
     UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS,
     cleanup_stale_email_logs,
 )
+from apps.shared.tenants.models import Tenant
 
 
 def _log(status_value: str, *, recipient: str) -> EmailLog:
@@ -77,6 +78,18 @@ class TestCleanup:
         assert list(EmailLog.objects.values_list("recipient", flat=True)) == [
             "recent-held-back@example.org"
         ]
+
+    def test_a_deactivated_tenants_rows_are_pruned_too(self, tenant):
+        old_sent = _log("sent", recipient="old-sent@example.org")
+        EmailLog.objects.filter(pk=old_sent.pk).update(
+            created_at=timezone.now()
+            - datetime.timedelta(days=NOTIFICATION_LOG_RETENTION_DAYS + 1)
+        )
+        Tenant.objects.filter(pk=tenant.pk).update(is_active=False)
+
+        cleanup_stale_email_logs.call_local()
+
+        assert not EmailLog.objects.filter(pk=old_sent.pk).exists()
 
     def test_failed_and_pending_rows_go_after_a_year(self, tenant):
         year_old_failed = _log("failed", recipient="year-old-failed@example.org")

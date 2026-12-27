@@ -243,6 +243,50 @@ describe("SetPasswordPage (integration)", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the invalid-link error and closes the form when the invitation ended while the page was open", async () => {
+    server.use(
+      http.get(`/api/auth/invitations/${TOKEN}/`, () =>
+        HttpResponse.json(validInvitation),
+      ),
+      http.post("/api/auth/invitations/accept/", () =>
+        HttpResponse.json(
+          {
+            code: "invitation.invalid",
+            message: "This invitation link is invalid or expired.",
+            field: "token",
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+
+    renderPage();
+    await screen.findByText("Willkommen, Alice!");
+
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByLabelText("Passwort wählen"),
+      "S3cret-passphrase!",
+    );
+    await user.type(
+      screen.getByLabelText("Passwort bestätigen"),
+      "S3cret-passphrase!",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Passwort setzen und fortfahren" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Dieser Einladungslink ist ungültig oder abgelaufen. Bitte fordere bei einem Administrator einen neuen an.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Passwort setzen und fortfahren" }),
+    ).not.toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
   it("blocks submit when the two passwords don't match (no accept call)", async () => {
     let acceptHit = false;
     server.use(

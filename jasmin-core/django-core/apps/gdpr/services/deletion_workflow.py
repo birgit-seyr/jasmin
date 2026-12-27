@@ -347,11 +347,11 @@ class DeletionWorkflowMixin:
         deletion_request.admin_confirmed_at = timezone.now()
         deletion_request.state = DeletionRequestState.REJECTED
         deletion_request.save(update_fields=["admin_confirmed_at", "state"])
+        # The reason is free text about the person: it stays on the row.
         logger.warning(
-            "gdpr.deletion_rejected request_id=%s by=%s reason=%s",
+            "gdpr.deletion_rejected request_id=%s by=%s",
             deletion_request.pk,
             admin_user.email,
-            reason,
         )
         return deletion_request
 

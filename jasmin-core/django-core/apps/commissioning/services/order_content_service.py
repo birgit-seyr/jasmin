@@ -632,12 +632,17 @@ class OrderContentService:
         order_pk = order_content.order_id
         order_content.delete()
 
-        # Cascade future inventories for all affected entities + re-derive the
-        # actual harvest/purchase corrections for the now-removed theoretical
-        # dimensions (their theoretical_sum just dropped).
+        # Re-derive the actual harvest/purchase corrections for the now-removed
+        # theoretical dimensions (their theoretical_sum just dropped), then
+        # cascade future inventories for all affected entities once: the
+        # theoretical_sum locks come before the current_balance ones, as in
+        # every other path.
         if affected_movements:
-            SnapshotService.cascade_for_movements(affected_movements)
-            recalculate_actual_corrections(affected_movements)
+            deferred_movements = list(affected_movements)
+            recalculate_actual_corrections(
+                affected_movements, collect_movements=deferred_movements
+            )
+            SnapshotService.cascade_for_movements(deferred_movements)
 
         # ``OrderContent.delete()`` (model-level) already auto-deletes the
         # order when it was the last child — see TestEmptyParentAutoCleanup.

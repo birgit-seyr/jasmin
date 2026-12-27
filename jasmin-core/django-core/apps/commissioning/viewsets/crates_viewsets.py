@@ -64,6 +64,7 @@ from ..services.crate_summary import (
     summarize_crate_items,
     summarize_crate_line,
 )
+from ..services.finalize_utils import lock_open_document
 from ..utils.iso_week_utils import date_from_order
 from ..utils.lookup import get_or_404
 from ..utils.query_params import validate_query_params
@@ -272,7 +273,6 @@ class _DocumentCrateLineViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     document_not_found: ClassVar[type[JasminError]]
     missing_required: ClassVar[type[JasminError]]
     write_request_serializer: ClassVar[type[drf_serializers.Serializer]]
-    finalized_code: ClassVar[str]
 
     def document_extras(self, document: Any) -> dict[str, Any]:
         raise NotImplementedError
@@ -299,10 +299,7 @@ class _DocumentCrateLineViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             self.document_label,
             error_cls=self.document_not_found,
         )
-        document.assert_not_finalized(
-            label=self.document_label,
-            code=self.finalized_code,
-        )
+        lock_open_document(document)
         return document
 
     def _write_target(self, request: Request) -> tuple[Any, Crate]:
@@ -519,7 +516,6 @@ class CrateDeliveryNoteContentViewSet(_DocumentCrateLineViewSet):
     document_label = "Delivery note"
     document_not_found = DeliveryNoteNotFound
     missing_required = CrateDeliveryNoteContentMissingRequired
-    finalized_code = "delivery_note.already_finalized"
     write_request_serializer = CrateDeliveryNoteContentWriteRequestSerializer
 
     def document_extras(self, document: DeliveryNoteReseller) -> dict[str, Any]:
@@ -558,7 +554,6 @@ class CrateContentInvoiceResellerViewSet(_DocumentCrateLineViewSet):
     document_label = "Invoice"
     document_not_found = InvoiceNotFound
     missing_required = CrateContentInvoiceMissingRequired
-    finalized_code = "invoice.already_finalized"
     write_request_serializer = CrateInvoiceContentWriteRequestSerializer
 
     def document_extras(self, document: InvoiceReseller) -> dict[str, Any]:

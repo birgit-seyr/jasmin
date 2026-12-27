@@ -27,6 +27,7 @@ from apps.commissioning.tests.factories import (
     MemberFactory,
     SubscriptionFactory,
 )
+from apps.shared.pii_masking import AUDIT_LOG_MASK
 
 
 def _changes(subscription: Subscription) -> dict:
@@ -64,7 +65,7 @@ class TestUpdatesReachTheAuditLog:
 
         changes = _changes(subscription)
         assert "admin_rejected_at" in changes
-        assert changes["admin_rejection_reason"][1] == "No room"
+        assert changes["admin_rejection_reason"][1] == AUDIT_LOG_MASK
 
     def test_an_exit_logs_the_drafts_it_cancels(self, tenant):
         member = MemberFactory()

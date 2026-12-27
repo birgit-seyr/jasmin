@@ -10,7 +10,7 @@ import type {
   TablePermissions,
   TableRecord,
 } from "./BasicEditableTable/types";
-import { writeIntoQuery } from "@shared/utils/writeIntoQuery";
+import { writeSavedRowIntoQuery } from "@shared/utils/writeIntoQuery";
 import { wrapApiFunctions } from "./BasicEditableTable/wrapApiFunctions";
 import { withNewRowDefaults } from "./newRowDefaults";
 
@@ -160,18 +160,13 @@ export function useCrudListPage<
   // A save doesn't refetch the list, but the filters and the CSV export read
   // it, so the saved row is written into it.
   const onSaveSuccess = useCallback(
-    (saved: TRow, action: "create" | "update") => {
-      writeIntoQuery<TRow[]>(
+    (saved: TRow, action: "create" | "update") =>
+      writeSavedRowIntoQuery(
         queryClient,
         resource.getListQueryKey(listParams),
-        (cached) =>
-          action === "create"
-            ? cached && [saved, ...cached]
-            : cached?.map((row) =>
-                row.id === saved.id ? { ...row, ...saved } : row,
-              ),
-      );
-    },
+        saved,
+        action,
+      ),
     [queryClient, resource, listParams],
   );
 

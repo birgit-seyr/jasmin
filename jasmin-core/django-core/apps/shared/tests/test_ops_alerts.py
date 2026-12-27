@@ -7,8 +7,9 @@ from unittest import mock
 
 import pytest
 from django.core.cache import cache
+from django.db import transaction
 
-from apps.shared.ops_alerts import alert_operator
+from apps.shared.ops_alerts import alert_operator, first_alert_in_window
 
 
 @pytest.fixture(autouse=True)
@@ -51,6 +52,52 @@ class TestAlertOperator:
             django_capture_on_commit_callbacks(execute=True),
         ):
             alert_operator("Subject", "Body")
+
+    def test_a_failed_send_leaves_the_window_to_the_next_alert(
+        self, mailoutbox, django_capture_on_commit_callbacks
+    ):
+        def alert() -> None:
+            with django_capture_on_commit_callbacks(execute=True):
+                alert_operator("Subject", "Body", throttle_key="k", throttle_seconds=60)
+
+        with mock.patch(
+            "apps.shared.ops_alerts.mail_admins",
+            side_effect=ConnectionError("smtp down"),
+        ):
+            alert()
+        alert()
+        alert()
+
+        assert len(mailoutbox) == 1
+
+    def test_a_failed_send_reopens_the_windows_the_caller_claimed(
+        self, django_capture_on_commit_callbacks
+    ):
+        assert first_alert_in_window("a", 60)
+        assert first_alert_in_window("b", 60)
+
+        with (
+            mock.patch(
+                "apps.shared.ops_alerts.mail_admins",
+                side_effect=ConnectionError("smtp down"),
+            ),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            alert_operator("Subject", "Body", claimed_keys=["a"])
+
+        assert first_alert_in_window("a", 60)
+        assert not first_alert_in_window("b", 60)
+
+    def test_a_rolled_back_alert_leaves_the_window_to_the_next(
+        self, mailoutbox, django_capture_on_commit_callbacks
+    ):
+        with django_capture_on_commit_callbacks(execute=True):
+            with transaction.atomic():
+                alert_operator("Lost", "Body", throttle_key="k", throttle_seconds=60)
+                transaction.set_rollback(True)
+            alert_operator("Sent", "Body", throttle_key="k", throttle_seconds=60)
+
+        assert [mail.subject.endswith("Sent") for mail in mailoutbox] == [True]
 
     def test_a_cache_error_on_the_throttle_still_sends(
         self, mailoutbox, django_capture_on_commit_callbacks

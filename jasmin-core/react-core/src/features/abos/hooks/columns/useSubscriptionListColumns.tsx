@@ -94,6 +94,24 @@ function pricesEqual(a: unknown, b: unknown): boolean {
   );
 }
 
+/** The size the row has now: the one just picked, else the one in the edit form,
+ *  else the saved one. The select keeps the picked id under the column's
+ *  dataIndex (``share_type_variation_string``), not under
+ *  ``share_type_variation``. */
+function currentVariationId(
+  record: SubscriptionRecord,
+  form: RowForm,
+  justPicked?: string,
+): string | undefined {
+  return (
+    justPicked ??
+    (form.getFieldValue?.("share_type_variation_string") as
+      | string
+      | undefined) ??
+    (record.share_type_variation as string | undefined)
+  );
+}
+
 /**
  * The payment-cycle column's ``disabled``: read-only on a confirmed abo, and on
  * a saved one when only one cycle is allowed — there is nothing to choose, so
@@ -317,10 +335,7 @@ export function useSubscriptionListColumns({
       // when its own callback fires, so it passes the post-pick id
       // explicitly. Unknown variation → ``weeksPerDelivery``
       // defaults to 1 (WEEKLY).
-      const variationId =
-        overrideVariationId ??
-        (form.getFieldValue?.("share_type_variation") as string | undefined) ??
-        (record.share_type_variation as string | undefined);
+      const variationId = currentVariationId(record, form, overrideVariationId);
       const cycle =
         variationId != null
           ? variationDeliveryCycleById.get(String(variationId))
@@ -388,16 +403,7 @@ export function useSubscriptionListColumns({
       overrideIsTrial?: boolean,
       overrideValidFrom?: unknown,
     ): Record<string, unknown> | undefined => {
-      const variationId =
-        overrideVariationId ??
-        // The FK-select stores the selected id under the column's dataIndex
-        // (``share_type_variation_string``), NOT under the valueField — reading
-        // ``share_type_variation`` returns undefined and drops new-row edits.
-        (form.getFieldValue?.("share_type_variation_string") as
-          | string
-          | undefined) ??
-        (form.getFieldValue?.("share_type_variation") as string | undefined) ??
-        (record.share_type_variation as string | undefined);
+      const variationId = currentVariationId(record, form, overrideVariationId);
       if (!variationId) return undefined;
 
       const variation = allShareTypeVariations.find(

@@ -445,6 +445,9 @@
   "query": {
     "invalid_param": "Ungültiger Anfrageparameter — bitte Eingabe prüfen und erneut versuchen."
   },
+  "request": {
+    "body_too_large": "Zu viele Daten in einer Anfrage — bitte in kleineren Schritten speichern."
+  },
   "data": {
     "value_invalid": "Ein Wert ist zu lang, außerhalb des zulässigen Bereichs oder hat das falsche Format — bitte Eingaben prüfen.",
     "value_taken": "Diesen Wert hat schon ein anderer Eintrag; er muss eindeutig sein."
@@ -716,6 +719,7 @@
     "absences_from_hr_system": "Die Abwesenheiten dieser MitarbeiterIn kommen aus dem externen Zeiterfassungssystem und werden dort eingetragen.",
     "employee_absent": "Diese MitarbeiterIn ist an dem Tag abwesend und kann dort nicht eingeplant werden.",
     "employee_inactive": "Diese MitarbeiterIn ist deaktiviert und kann nicht neu eingeplant werden.",
+    "weekly_plan_changed_meanwhile": "Diese Woche wurde inzwischen an anderer Stelle geändert. Die Änderung wurde nicht gespeichert; die Woche wird neu geladen.",
     "saturday_shift_no_place": "Am Samstag dieser Woche ist im Wochenplan keine Zeile mehr frei. Bitte einer Kategorie eine Zeile mehr geben oder am Samstag jemanden herausnehmen.",
     "hr_system_not_set_up": "Der Abgleich mit dem externen Zeiterfassungssystem ist nicht eingerichtet. Bitte unter Konfiguration → App → Externes Zeiterfassungssystem einschalten und Adresse und API-Token hinterlegen.",
     "hr_system_token_rejected": "Das externe Zeiterfassungssystem nimmt das hinterlegte API-Token nicht an. Bitte ein gültiges Token unter Konfiguration → App → Externes Zeiterfassungssystem eintragen.",

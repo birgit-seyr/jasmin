@@ -53,10 +53,13 @@ class CommissioningConfig(AppConfig):
                 "zip_code",
                 "city",
                 "account_owner",
+                "pickup_name",
                 "note",
-                # Free-text cancellation reason — routinely holds PII; mask so
-                # the raw value never lands in the forever-retained audit diffs.
+                # Free-text reasons routinely hold PII; mask them here and on
+                # the member's records below, so the raw value never lands in
+                # the forever-retained audit diffs.
                 "cancellation_reason",
+                "admin_rejection_reason",
                 # Statutory date-of-birth (GenG §30): PII erased on deletion,
                 # special-category-adjacent. Masked like iban/email so the raw
                 # DoB never lands in the forever-retained auditlog change diffs.
@@ -97,10 +100,20 @@ class CommissioningConfig(AppConfig):
             ],
         )
 
-        auditlog.register(CoopShare)
-        auditlog.register(CoopShareTransfer)
-        auditlog.register(Subscription)
-        auditlog.register(ShareDelivery)  # joker_taken changes etc.
+        auditlog.register(
+            CoopShare,
+            mask_fields=["note", "cancellation_reason", "admin_rejection_reason"],
+        )
+        auditlog.register(CoopShareTransfer, mask_fields=["note"])
+        # ``notification_token`` is the credential of an open waiting-list
+        # offer; the status and timestamps beside it record the offer.
+        auditlog.register(
+            Subscription,
+            mask_fields=["cancellation_reason", "admin_rejection_reason"],
+            exclude_fields=["notification_token"],
+        )
+        # joker_taken changes etc.
+        auditlog.register(ShareDelivery, mask_fields=["note"])
         auditlog.register(PaymentCycle)
         # A size's capacity, packing, validity and prices decide what members
         # get, pay and the farm packs, so who changed them is worth keeping.
@@ -128,7 +141,7 @@ class CommissioningConfig(AppConfig):
         # captured. ``body_sha256`` is excluded — it's derived from
         # ``body`` and would just duplicate the diff line.
         auditlog.register(ConsentDocument, exclude_fields=["body_sha256"])
-        auditlog.register(ConsentRecord)
+        auditlog.register(ConsentRecord, mask_fields=["revoked_reason"])
 
         # The tenant payload reports the packing mode the share sizes are
         # packed in, and the tenant settings refuse a stored pure mode that a

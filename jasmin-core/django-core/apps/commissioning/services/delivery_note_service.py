@@ -22,7 +22,7 @@ from ..models import (
 )
 from ..utils.iso_week_utils import coerce_document_date
 from .email_dispatch import load_pdf_attachments, send_document_email
-from .finalize_utils import finalize_children
+from .finalize_utils import finalize_children, lock_open_document
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +166,8 @@ class DeliveryNoteService:
         delivery_note.assert_not_finalized(
             label="Delivery note", code="delivery_note.already_finalized"
         )
+        acquire_advisory_xact_lock(delivery_note._advisory_lock_key())
+        lock_open_document(delivery_note)
 
         has_items = delivery_note.items.exists() or delivery_note.crate_items.exists()
         if not has_items:

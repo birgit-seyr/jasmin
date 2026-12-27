@@ -27,6 +27,7 @@ from django.utils.crypto import get_random_string
 
 from apps.authz.roles import VALID_ROLES, Role
 from apps.shared.display_formats import DisplayFormats
+from apps.shared.errors import InvitationNotAcceptable
 from apps.shared.languages import DEFAULT_LANGUAGE_CODE, SUPPORTED_LANGUAGE_CODES
 from apps.shared.tenant_urls import frontend_base_url, tenant_name
 from apps.shared.tenants.onboarding_emails import EmailCategory
@@ -356,18 +357,22 @@ def get_invitation(token: str):
 def accept_invitation(*, token: str, password: str) -> JasminUser:
     """Validate the token + password, set password, activate the user.
 
-    Raises ``ValidationError`` (DRF will translate to 400) on:
-      * invalid/expired/used token
-      * password failing the project validators
+    Raises, both a 400 to the client:
+      * ``InvitationNotAcceptable`` for an invalid/expired/used token
+      * ``ValidationError`` for a password failing the project validators
     """
     from apps.commissioning.models.choices import InvitationStatus
 
     invitation = get_invitation(token)
     if invitation is None:
-        raise ValidationError({"token": "This invitation link is invalid or expired."})
+        raise InvitationNotAcceptable(
+            "This invitation link is invalid or expired.", field="token"
+        )
     user = invitation.user
     if user is None:
-        raise ValidationError({"token": "This invitation is no longer valid."})
+        raise InvitationNotAcceptable(
+            "This invitation is no longer valid.", field="token"
+        )
 
     # Enforce password rules (incl. zxcvbn entropy ≥ 3 from settings).
     password_validation.validate_password(password, user=user)
@@ -386,7 +391,9 @@ def accept_invitation(*, token: str, password: str) -> JasminUser:
     user = get_user_model().objects.select_for_update().get(pk=user.pk)
     invitation = UserInvitation.objects.select_for_update().get(pk=invitation.pk)
     if invitation.status != InvitationStatus.SENT or invitation.is_expired:
-        raise ValidationError({"token": "This invitation link is invalid or expired."})
+        raise InvitationNotAcceptable(
+            "This invitation link is invalid or expired.", field="token"
+        )
 
     user.set_password(password)
     user.account_status = "active"
@@ -412,7 +419,9 @@ def accept_invitation(*, token: str, password: str) -> JasminUser:
             member.admin_rejected_at is not None
             and invitation.created_at <= member.admin_rejected_at
         ):
-            raise ValidationError({"token": "This invitation is no longer valid."})
+            raise InvitationNotAcceptable(
+                "This invitation is no longer valid.", field="token"
+            )
         from apps.commissioning.errors import MemberCoopSharesOutOfRange
 
         try:

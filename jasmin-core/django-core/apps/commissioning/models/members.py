@@ -65,11 +65,9 @@ class Member(
     # OR "no email could be sent" (member.email empty, GDPR-
     # anonymised path, transport failure).
     cancellation_email_sent_at = models.DateTimeField(blank=True, null=True)
-    # Collected for statutory reasons (cooperative member-registry
-    # documentation) — intentionally unused by application logic.
-    # Do not remove as "dead data"; it is classified PII and handled
-    # by the GDPR export/anonymisation machinery like every other
-    # Member field.
+    # For the cooperative's member register and the age figures of the
+    # office's dashboard. Classified PII, handled by the GDPR
+    # export/anonymisation machinery like every other Member field.
     birth_date = models.DateField(blank=True, null=True)
 
     user = models.OneToOneField(
@@ -419,9 +417,9 @@ class Member(
                 updated_fields.append("entry_date")
             if updated_fields:
                 self.save(update_fields=updated_fields)
-        # Self-registered users wait in pending_approval until a member is
-        # confirmed. Invitation-flow users stay in pending_invitation until
-        # they accept the invite.
+        # A stored login in pending_approval is released here; no flow sets
+        # that status. An invited login, a registered applicant's included,
+        # stays in pending_invitation until the invitation is accepted.
         if (
             self.user_id
             and self.cancelled_at is None

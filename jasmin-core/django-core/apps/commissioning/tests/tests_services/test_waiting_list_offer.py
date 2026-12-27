@@ -15,6 +15,8 @@ from unittest import mock
 
 import pytest
 import time_machine
+from auditlog.models import LogEntry
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.commissioning.errors import (
@@ -137,6 +139,23 @@ class TestWaitingListOffer:
         assert sub.on_waiting_list is True
         assert sub.notification_token is not None
         assert sub.notification_expires_at is not None
+
+    def test_the_token_stays_out_of_the_api_and_the_audit_log(
+        self, tenant, dsd, api_client
+    ):
+        variation = ShareTypeVariationFactory(capacity=5)
+        sub = _pending(variation, dsd)
+        WaitingListOfferService.offer_spot(sub)
+        token = str(Subscription.objects.get(pk=sub.pk).notification_token)
+
+        response = api_client.get(reverse("abos-detail", kwargs={"pk": sub.pk}))
+
+        assert response.status_code == 200
+        assert response.data["notification_token"] is None
+        assert response.data["waiting_list_status"] == "spot_available"
+        logged = LogEntry.objects.get_for_object(sub).values_list("changes", flat=True)
+        assert logged, "the offer wrote no audit entry to check"
+        assert token not in str(list(logged))
 
     def test_offer_holds_the_variation_slot(self, tenant, dsd):
         # cap 1, nothing confirmed → free. Offering the last slot must HOLD it,

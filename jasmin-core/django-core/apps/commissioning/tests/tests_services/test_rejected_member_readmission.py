@@ -19,7 +19,6 @@ from unittest import mock
 
 import pytest
 from django.apps import apps as django_apps
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -36,6 +35,7 @@ from apps.commissioning.tests.factories import (
     MemberFactory,
     SubscriptionFactory,
 )
+from apps.shared.errors import InvitationNotAcceptable
 from apps.shared.invitations import (
     accept_invitation,
     create_user_with_invitation,
@@ -224,7 +224,7 @@ class TestReInvitingARejectedMember:
             status=InvitationStatus.SENT
         )
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(InvitationNotAcceptable):
             accept_invitation(token=str(invitation.token), password=PASSWORD)
 
         member.refresh_from_db()

@@ -32,7 +32,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import NON_FIELD_ERRORS, ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import DataError, IntegrityError
 from rest_framework.response import Response
@@ -197,14 +197,24 @@ def _respond(
 
 
 def _django_validation_payload(exc: DjangoValidationError) -> dict[str, Any]:
+    field = None
     if hasattr(exc, "message_dict"):
+        # As for a serializer's field errors: the first message, and ``field``
+        # when exactly one field is refused.
         details = dict(exc.message_dict)
-        message = "Validation failed"
+        message = _first_message(details)
+        if len(details) == 1 and NON_FIELD_ERRORS not in details:
+            field = next(iter(details))
     else:
         messages = list(exc.messages)
         details = {"_errors": messages}
-        message = messages[0] if messages else "Validation failed"
-    return BadRequestError(message, code="validation_error", details=details).to_dict()
+        message = messages[0] if messages else None
+    return BadRequestError(
+        message or "Validation failed",
+        code="validation_error",
+        field=field,
+        details=details,
+    ).to_dict()
 
 
 def _normalise_drf_payload(

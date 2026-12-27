@@ -167,13 +167,13 @@ class TestResellerRetentionSweep:
         purchase = PurchaseFactory(seller=reseller, year=2016, delivery_week=3)
 
         GDPRService.anonymize_subject(ErasureSubject.of_reseller(reseller))
-        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 0
+        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 0
         reseller.refresh_from_db()
         assert reseller.organic_control_number is None
         assert reseller.organic_certificates.count() == 1
 
         Purchase.objects.filter(pk=purchase.pk).update(year=2015)
-        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 1
+        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 1
         assert not reseller.organic_certificates.exists()
         assert still_in_use.organic_certificates.count() == 1
 
@@ -193,7 +193,7 @@ class TestResellerRetentionSweep:
             valid_from=datetime.date(2026, 1, 5),
         )
 
-        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 0
+        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 0
         _clear_control_numbers_of_erased_resellers()
 
         reseller.refresh_from_db()

@@ -114,8 +114,9 @@ def lapsed_applicants(today: datetime.date | None = None) -> QuerySet[Member]:
     Whoever was charged for something or paid for a cooperative share keeps the
     longer retention: the payment is an accounting record, and it needs the
     person it came from. So does whoever had a regular subscription, a customer
-    also at a farm that collects its money outside jasmin. A lender stays, as
-    nothing else holds a loan against an erasure.
+    also at a farm that collects its money outside jasmin. A lender stays: the
+    loan is an accounting record too, and only one not yet paid back blocks an
+    erasure by itself.
     """
     today = today or timezone.localdate()
     regular_subscriptions = Subscription.objects.filter(

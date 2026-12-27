@@ -11,3 +11,17 @@
 # earlier release calls the plain list or a single row of it.
 GET /api/commissioning/share_delivery_details/ API path removed without deprecation
 GET /api/commissioning/share_delivery_details/{id}/ API path removed without deprecation
+
+# The office pages count what waits for confirmation from their own lists; no
+# page of an earlier release calls these four counters.
+GET /api/commissioning/unconfirmed_coop_shares/unconfirmed_count/ API path removed without deprecation
+GET /api/commissioning/unconfirmed_members/unconfirmed_count/ API path removed without deprecation
+GET /api/commissioning/unconfirmed_subscriptions/unconfirmed_count/ API path removed without deprecation
+GET /api/commissioning/unconfirmed_trial_subscriptions/unconfirmed_count/ API path removed without deprecation
+
+# An unpaid member loan now blocks an erasure. A tab of an earlier release shows
+# that one blocker as its untranslated key in the office's erasure dialogs until
+# it reloads; the server refuses the erasure either way.
+GET /api/gdpr/admin/pending-deletions/ added the new `open_loans` enum value to the `pending/items/blocker_codes/items/code` response property for the response status `200`
+GET /api/gdpr/admin/pending-deletions/{request_id}/preview/ added the new `open_loans` enum value to the `retention_block_codes/items/code` response property for the response status `200`
+GET /api/gdpr/admin/preview-deletion/{user_id}/ added the new `open_loans` enum value to the `retention_block_codes/items/code` response property for the response status `200`

@@ -354,6 +354,24 @@ class TestAdminRejectDeletion:
         user.refresh_from_db()
         assert user.email == "alice@example.com"
 
+    def test_the_reason_stays_out_of_the_log(self, tenant):
+        admin = JasminUserFactory(roles=["admin"])
+        deletion_request = GDPRService.request_deletion(
+            JasminUserFactory(roles=["member"])
+        )
+        deletion_request = GDPRService.confirm_deletion_token(
+            str(deletion_request.token)
+        )
+
+        with mock.patch("apps.gdpr.services.deletion_workflow.logger") as logger:
+            GDPRService.admin_reject_deletion(
+                deletion_request, admin_user=admin, reason="Owes us money."
+            )
+
+        logged = [str(call) for call in logger.mock_calls]
+        assert any("gdpr.deletion_rejected" in line for line in logged)
+        assert not any("Owes us money." in line for line in logged)
+
     def test_reject_rejects_when_not_pending_admin(self, tenant):
         user = JasminUserFactory(roles=["member"])
         admin = JasminUserFactory(roles=["admin"])

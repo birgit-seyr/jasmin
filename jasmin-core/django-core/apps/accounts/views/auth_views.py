@@ -429,8 +429,7 @@ def invitation_accept_view(request):
 
     serializer = InvitationAcceptRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    # Django's ValidationError raised by accept_invitation() is translated
-    # to a 400 by core.exception_handler.
+    # core.exception_handler turns what accept_invitation() raises into a 400.
     accept_invitation(
         token=serializer.validated_data["token"],
         password=serializer.validated_data["password"],
