@@ -118,7 +118,9 @@ def ensure_no_member_role(roles: list[str]) -> None:
         raise AdminUserError(
             "The 'member' role is granted automatically when a Member "
             "record is linked to the user. Use the Members page to add a "
-            "person as a member."
+            "person as a member.",
+            code="admin_user.member_role_needs_record",
+            field="roles",
         )
 
 
@@ -140,12 +142,16 @@ def ensure_member_role_matches_record(user: JasminUser, new_roles: list[str]) ->
         raise AdminUserError(
             "Cannot add 'member' role: this user is not linked to "
             "a Member record. Create the member from the Members "
-            "page instead."
+            "page instead.",
+            code="admin_user.member_role_needs_record",
+            field="roles",
         )
     if not wants_member and has_member_record:
         raise AdminUserError(
             "Cannot remove 'member' role while a Member record is "
-            "linked. Delete the member first."
+            "linked. Delete the member first.",
+            code="admin_user.member_role_linked",
+            field="roles",
         )
 
 
@@ -157,7 +163,9 @@ def _validate_roles(roles: list[str]) -> None:
         raise AdminUserError(f"Invalid roles: {', '.join(sorted(set(invalid)))}")
     combo_err = validate_role_combination(roles)
     if combo_err:
-        raise AdminUserError(combo_err)
+        raise AdminUserError(
+            combo_err, code="admin_user.role_combination", field="roles"
+        )
 
 
 def _link_reseller(user: JasminUser, reseller_id: str) -> None:
@@ -228,8 +236,15 @@ def create_user_with_invite(*, data: dict[str, Any], created_by: JasminUser) -> 
             created_by=created_by,
         )
     except ValidationError as exc:
-        msg = getattr(exc, "message_dict", None) or {"error": exc.messages}
-        raise AdminUserError(str(msg)) from exc
+        # Wrapped in a list, an error with fields gives up its errors as one list.
+        errors = ValidationError([exc]).error_list
+        if any(error.code == "email_taken" for error in errors):
+            raise AdminUserError(
+                "A user with this email already exists.",
+                code="admin_user.email_taken",
+                field="email",
+            ) from exc
+        raise AdminUserError("; ".join(exc.messages)) from exc
 
     if reseller_id:
         _link_reseller(user, reseller_id)
@@ -266,7 +281,8 @@ def _refuse_if_last_active_admin(*, user: JasminUser, attempted: str) -> None:
     if not another_active_admin_exists:
         raise AdminUserError(
             f"Cannot {attempted} the last active admin — the tenant would be "
-            "left without an administrator."
+            "left without an administrator.",
+            code="admin_user.last_active_admin",
         )
 
 
@@ -354,7 +370,9 @@ def update_user_admin(
         if user.account_status in {"pending_invitation", "pending_approval"}:
             raise AdminUserError(
                 f"Cannot change account_status while user is in "
-                f"'{user.account_status}'."
+                f"'{user.account_status}'.",
+                code="admin_user.status_pending",
+                field="account_status",
             )
         # Deactivating reaches zero admins just as demotion does.
         deactivating_admin = (
@@ -390,7 +408,8 @@ def update_user_admin(
         new_reseller_id = data.get("reseller_id") or None
         if new_reseller_id and not customer_in_roles:
             raise AdminUserError(
-                "reseller_id can only be set when 'customer' is in roles"
+                "reseller_id can only be set when 'customer' is in roles",
+                code="reseller.customer_role_required",
             )
         _unlink_reseller(user)
         if new_reseller_id:

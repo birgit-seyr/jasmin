@@ -230,6 +230,7 @@ export const usePaymentsBillingRunsCreate = <TError = ErrorResponse,
     /**
  * Office-only. Manages SEPA export batches.
  * @summary Retrieve a single billing run
+ * @param id Ein eindeutiger Wert, der billing run identifiziert.
  */
 export const paymentsBillingRunsRetrieve = (
     id: string,
@@ -279,6 +280,7 @@ export type PaymentsBillingRunsRetrieveQueryError = ErrorResponse
 /**
  * Office-only. Manages SEPA export batches.
  * @summary Retrieve a single billing run
+ * @param id Ein eindeutiger Wert, der billing run identifiziert.
  */
 export function usePaymentsBillingRunsRetrieve<TData = Awaited<ReturnType<typeof paymentsBillingRunsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsBillingRunsRetrieve>>, TError, TData>> & Pick<
@@ -293,6 +295,7 @@ export function usePaymentsBillingRunsRetrieve<TData = Awaited<ReturnType<typeof
 /**
  * Office-only. Manages SEPA export batches.
  * @summary Retrieve a single billing run
+ * @param id Ein eindeutiger Wert, der billing run identifiziert.
  */
 export function usePaymentsBillingRunsRetrieve<TData = Awaited<ReturnType<typeof paymentsBillingRunsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsBillingRunsRetrieve>>, TError, TData>> & Pick<
@@ -307,6 +310,7 @@ export function usePaymentsBillingRunsRetrieve<TData = Awaited<ReturnType<typeof
 /**
  * Office-only. Manages SEPA export batches.
  * @summary Retrieve a single billing run
+ * @param id Ein eindeutiger Wert, der billing run identifiziert.
  */
 export function usePaymentsBillingRunsRetrieve<TData = Awaited<ReturnType<typeof paymentsBillingRunsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsBillingRunsRetrieve>>, TError, TData>>, }
@@ -315,6 +319,7 @@ export function usePaymentsBillingRunsRetrieve<TData = Awaited<ReturnType<typeof
 /**
  * Office-only. Manages SEPA export batches.
  * @summary Retrieve a single billing run
+ * @param id Ein eindeutiger Wert, der billing run identifiziert.
  */
 export function usePaymentsBillingRunsRetrieve<TData = Awaited<ReturnType<typeof paymentsBillingRunsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsBillingRunsRetrieve>>, TError, TData>>, }
@@ -336,6 +341,7 @@ export function usePaymentsBillingRunsRetrieve<TData = Awaited<ReturnType<typeof
 /**
  * Office-only. Manages SEPA export batches.
  * @summary Delete a DRAFT billing run (Office only)
+ * @param id Ein eindeutiger Wert, der billing run identifiziert.
  */
 export const paymentsBillingRunsDestroy = (
     id: string,
@@ -384,7 +390,9 @@ const {mutation: mutationOptions} = options ?
     export type PaymentsBillingRunsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof paymentsBillingRunsDestroy>>>
 
     export type PaymentsBillingRunsDestroyMutationError = ErrorResponse
-    export type PaymentsBillingRunsDestroyMutationVariables = {id: string}
+    export type PaymentsBillingRunsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der billing run identifiziert. */
+id: string}
 
     /**
  * Office-only. Manages SEPA export batches.
@@ -403,6 +411,7 @@ export const usePaymentsBillingRunsDestroy = <TError = ErrorResponse,
     /**
  * Exports a DRAFT run: flips its charges to ISSUED and marks the run EXPORTED. SEPA Direct Debit runs also get a pain.008.001.02 XML attached; Bank Transfer runs produce no direct-debit file (those charges are settled manually).
  * @summary Export a billing run (Office only)
+ * @param id Ein eindeutiger Wert, der billing run identifiziert.
  */
 export const paymentsBillingRunsExportCreate = (
     id: string,
@@ -451,7 +460,9 @@ const {mutation: mutationOptions} = options ?
     export type PaymentsBillingRunsExportCreateMutationResult = NonNullable<Awaited<ReturnType<typeof paymentsBillingRunsExportCreate>>>
 
     export type PaymentsBillingRunsExportCreateMutationError = ErrorResponse
-    export type PaymentsBillingRunsExportCreateMutationVariables = {id: string}
+    export type PaymentsBillingRunsExportCreateMutationVariables = {
+/** Ein eindeutiger Wert, der billing run identifiziert. */
+id: string}
 
     /**
  * Exports a DRAFT run: flips its charges to ISSUED and marks the run EXPORTED. SEPA Direct Debit runs also get a pain.008.001.02 XML attached; Bank Transfer runs produce no direct-debit file (those charges are settled manually).

@@ -444,6 +444,19 @@ class SubjectAccessMixin:
             "invoice_plz": reseller.invoice_plz,
             "invoice_city": reseller.invoice_city,
             "invoice_email": reseller.invoice_email,
+            "payment_terms_in_days": reseller.payment_terms_in_days,
+            "early_payment_discount_percent": reseller.early_payment_discount_percent,
+            "early_payment_discount_days": reseller.early_payment_discount_days,
+            "organic_control_number": reseller.organic_control_number,
+            "organic_certificates": [
+                {
+                    "certificate_number": certificate.certificate_number,
+                    "link": certificate.link,
+                    "valid_from": certificate.valid_from,
+                    "valid_until": certificate.valid_until,
+                }
+                for certificate in reseller.organic_certificates.order_by("valid_from")
+            ],
             "note": reseller.note,
             # Nested contact block — full field-by-field mirror,
             # see ``_sar_contact_entity``.

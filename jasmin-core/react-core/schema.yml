@@ -47648,6 +47648,28 @@ components:
       - packing_day
       - washing_day
       - year
+    SarOrganicCertificate:
+      type: object
+      properties:
+        certificate_number:
+          type: string
+          nullable: true
+        link:
+          type: string
+          nullable: true
+        valid_from:
+          type: string
+          format: date
+          nullable: true
+        valid_until:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - certificate_number
+      - link
+      - valid_from
+      - valid_until
     SarReseller:
       type: object
       description: |-
@@ -47717,6 +47739,24 @@ components:
         invoice_email:
           type: string
           nullable: true
+        payment_terms_in_days:
+          type: integer
+          nullable: true
+        early_payment_discount_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        early_payment_discount_days:
+          type: integer
+          nullable: true
+        organic_control_number:
+          type: string
+          nullable: true
+        organic_certificates:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarOrganicCertificate'
         note:
           type: string
           nullable: true
@@ -47726,6 +47766,8 @@ components:
       - contact
       - customer_number
       - delivery_note_via_email
+      - early_payment_discount_days
+      - early_payment_discount_percent
       - filial_number
       - invoice_address
       - invoice_city
@@ -47747,6 +47789,9 @@ components:
       - offer_group
       - offer_via_email
       - order_via_email
+      - organic_certificates
+      - organic_control_number
+      - payment_terms_in_days
       - reseller_id
     SarSubject:
       type: object
@@ -51643,6 +51688,10 @@ components:
         deliveries_count:
           type: integer
           readOnly: true
+        expected_deliveries_count:
+          type: integer
+          nullable: true
+          readOnly: true
         jokers_taken:
           type: integer
           readOnly: true
@@ -51813,6 +51862,7 @@ components:
       - display_id
       - donation_jokers_taken
       - email
+      - expected_deliveries_count
       - id
       - is_trial
       - jokers_taken

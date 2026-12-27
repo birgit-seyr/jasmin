@@ -214,6 +214,7 @@ export function useNotificationsEmailLogsList<TData = Awaited<ReturnType<typeof 
  *     others (e.g. ``invoice:reseller``, ``test:smtp``); ``purposes/`` lists
  *     those the log holds
  *   * ``status``    — exact status choice (sent, failed, suppressed, …)
+ * @param id Ein eindeutiger Ganzzahl-Wert, der email log identifiziert.
  */
 export const notificationsEmailLogsRetrieve = (
     id: number,
@@ -270,6 +271,7 @@ export type NotificationsEmailLogsRetrieveQueryError = ErrorResponse
  *     others (e.g. ``invoice:reseller``, ``test:smtp``); ``purposes/`` lists
  *     those the log holds
  *   * ``status``    — exact status choice (sent, failed, suppressed, …)
+ * @param id Ein eindeutiger Ganzzahl-Wert, der email log identifiziert.
  */
 export function useNotificationsEmailLogsRetrieve<TData = Awaited<ReturnType<typeof notificationsEmailLogsRetrieve>>, TError = ErrorResponse>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsEmailLogsRetrieve>>, TError, TData>> & Pick<
@@ -291,6 +293,7 @@ export function useNotificationsEmailLogsRetrieve<TData = Awaited<ReturnType<typ
  *     others (e.g. ``invoice:reseller``, ``test:smtp``); ``purposes/`` lists
  *     those the log holds
  *   * ``status``    — exact status choice (sent, failed, suppressed, …)
+ * @param id Ein eindeutiger Ganzzahl-Wert, der email log identifiziert.
  */
 export function useNotificationsEmailLogsRetrieve<TData = Awaited<ReturnType<typeof notificationsEmailLogsRetrieve>>, TError = ErrorResponse>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsEmailLogsRetrieve>>, TError, TData>> & Pick<
@@ -312,6 +315,7 @@ export function useNotificationsEmailLogsRetrieve<TData = Awaited<ReturnType<typ
  *     others (e.g. ``invoice:reseller``, ``test:smtp``); ``purposes/`` lists
  *     those the log holds
  *   * ``status``    — exact status choice (sent, failed, suppressed, …)
+ * @param id Ein eindeutiger Ganzzahl-Wert, der email log identifiziert.
  */
 export function useNotificationsEmailLogsRetrieve<TData = Awaited<ReturnType<typeof notificationsEmailLogsRetrieve>>, TError = ErrorResponse>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsEmailLogsRetrieve>>, TError, TData>>, }
@@ -327,6 +331,7 @@ export function useNotificationsEmailLogsRetrieve<TData = Awaited<ReturnType<typ
  *     others (e.g. ``invoice:reseller``, ``test:smtp``); ``purposes/`` lists
  *     those the log holds
  *   * ``status``    — exact status choice (sent, failed, suppressed, …)
+ * @param id Ein eindeutiger Ganzzahl-Wert, der email log identifiziert.
  */
 export function useNotificationsEmailLogsRetrieve<TData = Awaited<ReturnType<typeof notificationsEmailLogsRetrieve>>, TError = ErrorResponse>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsEmailLogsRetrieve>>, TError, TData>>, }

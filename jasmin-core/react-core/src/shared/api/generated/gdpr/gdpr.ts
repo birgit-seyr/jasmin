@@ -656,6 +656,7 @@ export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
  * @summary Admin: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for admin approval.
  */
 export const gdprAdminPendingDeletionsPreviewRetrieve = (
     requestId: string,
@@ -708,6 +709,7 @@ export type GdprAdminPendingDeletionsPreviewRetrieveQueryError = ErrorResponse
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
  * @summary Admin: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for admin approval.
  */
 export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError = ErrorResponse>(
  requestId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError, TData>> & Pick<
@@ -725,6 +727,7 @@ export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<Retu
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
  * @summary Admin: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for admin approval.
  */
 export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError = ErrorResponse>(
  requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError, TData>> & Pick<
@@ -742,6 +745,7 @@ export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<Retu
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
  * @summary Admin: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for admin approval.
  */
 export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError = ErrorResponse>(
  requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError, TData>>, }
@@ -753,6 +757,7 @@ export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<Retu
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
  * @summary Admin: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for admin approval.
  */
 export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError = ErrorResponse>(
  requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError, TData>>, }
@@ -781,6 +786,7 @@ export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<Retu
  * person?" before committing. See
  * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
  * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export const gdprAdminPreviewDeletionRetrieve = (
     userId: string,
@@ -837,6 +843,7 @@ export type GdprAdminPreviewDeletionRetrieveQueryError = ErrorResponse
  * person?" before committing. See
  * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
  * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError = ErrorResponse>(
  userId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError, TData>> & Pick<
@@ -858,6 +865,7 @@ export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<t
  * person?" before committing. See
  * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
  * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError = ErrorResponse>(
  userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError, TData>> & Pick<
@@ -879,6 +887,7 @@ export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<t
  * person?" before committing. See
  * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
  * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError = ErrorResponse>(
  userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError, TData>>, }
@@ -894,6 +903,7 @@ export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<t
  * person?" before committing. See
  * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
  * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError = ErrorResponse>(
  userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError, TData>>, }
@@ -1173,6 +1183,7 @@ export function useGdprAdminResellersSubjectAccessRetrieve<TData = Awaited<Retur
  * reviews and completes the deletion. Confirmation never anonymizes
  * synchronously.
  * @summary Confirm a deletion request via the emailed token — step 2
+ * @param token UUID token from the deletion-confirmation email.
  */
 export const gdprConfirmDeletionCreate = (
     token: string,
@@ -1221,7 +1232,9 @@ const {mutation: mutationOptions} = options ?
     export type GdprConfirmDeletionCreateMutationResult = NonNullable<Awaited<ReturnType<typeof gdprConfirmDeletionCreate>>>
 
     export type GdprConfirmDeletionCreateMutationError = ErrorResponse
-    export type GdprConfirmDeletionCreateMutationVariables = {token: string}
+    export type GdprConfirmDeletionCreateMutationVariables = {
+/** UUID token from the deletion-confirmation email. */
+token: string}
 
     /**
  * Confirm a pending deletion request.

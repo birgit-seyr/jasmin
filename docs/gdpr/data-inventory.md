@@ -139,6 +139,8 @@ a delivery station.
 | `name_for_member_pages` | Identification | Name shown to members | Contract | While business relationship + 10y | |
 | `invoice_name`, `invoice_name2`, `invoice_address`, `invoice_plz`, `invoice_city` | Identification / contact | Recipient on the invoice, when it differs from the contact | Contract / Legal obligation | Same | A finalized invoice keeps its own copy (`recipient_snapshot`), sealed into its hash |
 | `invoice_email` | Contact | Where invoices are sent | Contract | Same | |
+| `payment_terms_in_days`, `early_payment_discount_percent`, `early_payment_discount_days` | Financial | Due date and discount on invoices | Contract | Same | Kept on the anonymised row, where they identify nobody |
+| `organic_control_number`; `OrganicCertificate`: `certificate_number`, `link`, validity | Identification | Proof that bought produce is organic | Legal obligation | Same | Named in public organic registers. Erasing the reseller clears the control number; the certificates prove the purchases and stay until 10y after the end of the year of the last one |
 | `note` | Operational | Office-side free text | Legitimate interest | Same | |
 
 ### `commissioning.DeliveryStation`

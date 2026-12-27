@@ -28,6 +28,7 @@ from apps.commissioning.models import (
     ConsentRecord,
     CoopShareTransfer,
     MemberLoan,
+    OrganicCertificate,
     UserInvitation,
 )
 from apps.commissioning.models.choices import ConsentKind
@@ -41,7 +42,10 @@ from apps.commissioning.tests.factories import (
     ResellerFactory,
     SubscriptionFactory,
 )
-from apps.gdpr.serializers import SubjectAccessBundleSerializer
+from apps.gdpr.serializers import (
+    SarResellerSerializer,
+    SubjectAccessBundleSerializer,
+)
 from apps.gdpr.services import GDPRService
 from apps.notifications.models import EmailLog
 from apps.payments.constants import ChargeStatus
@@ -194,6 +198,39 @@ class TestResellerSection:
         assert c["email"] == "orders@biomueller.example"
         assert c["phone"] == "+49 30 12345"
         assert c["city"] == "Berlin"
+
+    def test_reseller_block_holds_payment_terms_and_organic_certificates(self, tenant):
+        user = JasminUserFactory(roles=["customer"])
+        reseller = ResellerFactory(
+            linked_user=user,
+            payment_terms_in_days=21,
+            early_payment_discount_percent=Decimal("2.50"),
+            early_payment_discount_days=7,
+            organic_control_number="DE-ÖKO-006-12345",
+        )
+        OrganicCertificate.objects.create(
+            reseller=reseller,
+            certificate_number="C-1",
+            link="https://certificates.example/c-1",
+            valid_from=datetime.date(2024, 1, 1),
+        )
+
+        block = SarResellerSerializer(
+            GDPRService.get_subject_access_bundle(user)["reseller"]
+        ).data
+
+        assert block["payment_terms_in_days"] == 21
+        assert block["early_payment_discount_percent"] == "2.50"
+        assert block["early_payment_discount_days"] == 7
+        assert block["organic_control_number"] == "DE-ÖKO-006-12345"
+        assert [dict(row) for row in block["organic_certificates"]] == [
+            {
+                "certificate_number": "C-1",
+                "link": "https://certificates.example/c-1",
+                "valid_from": "2024-01-01",
+                "valid_until": None,
+            }
+        ]
 
     def test_reseller_block_is_none_when_no_reseller_link(self, tenant):
         user = JasminUserFactory(roles=["member"])

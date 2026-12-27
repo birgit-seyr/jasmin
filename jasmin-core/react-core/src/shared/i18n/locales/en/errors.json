@@ -383,6 +383,12 @@
   "admin_user": {
     "not_found": "Admin user not found.",
     "invalid": "Invalid admin user input.",
+    "email_taken": "A login with this email address already exists.",
+    "last_active_admin": "This is the last active admin. At least one active admin has to remain.",
+    "status_pending": "The status can only be changed once the invitation is accepted or the login is approved.",
+    "role_combination": "The \"Customer\" role can only be combined with the \"Member\" role.",
+    "member_role_needs_record": "The \"Member\" role comes with the member. Create the person on the members page.",
+    "member_role_linked": "The \"Member\" role stays as long as a member belongs to this login.",
     "not_pending_invitation": "No pending invitation exists for this user.",
     "roles_required": "Select at least one role for the new user.",
     "own_two_factor_reset": "Disable your own two-factor authentication in your profile."

@@ -609,6 +609,7 @@ export * from './sarInvoiceReseller';
 export * from './sarMember';
 export * from './sarMemberLoan';
 export * from './sarOrder';
+export * from './sarOrganicCertificate';
 export * from './sarReseller';
 export * from './sarSubject';
 export * from './sarSubscription';

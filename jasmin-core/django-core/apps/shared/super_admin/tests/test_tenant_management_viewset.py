@@ -904,7 +904,7 @@ class TestMemberRoleFollowsTheMemberRecord:
         response = _dispatch({"post": "create_user"}, request, pk=tenant.id)
 
         assert response.status_code == 400
-        assert response.data["code"] == "admin_user.invalid"
+        assert response.data["code"] == "admin_user.member_role_needs_record"
         assert not JasminUser.objects.filter(email="no-member@example.com").exists()
 
     @pytest.mark.parametrize("extra", [{}, {"force": True}], ids=["plain", "force"])
@@ -917,7 +917,7 @@ class TestMemberRoleFollowsTheMemberRecord:
         )
 
         assert response.status_code == 400
-        assert response.data["code"] == "admin_user.invalid"
+        assert response.data["code"] == "admin_user.member_role_needs_record"
         user.refresh_from_db()
         assert user.roles == ["office"]
 
@@ -941,7 +941,7 @@ class TestMemberRoleFollowsTheMemberRecord:
         response = self._set_roles(factory, tenant, super_admin, user, ["office"])
 
         assert response.status_code == 400
-        assert response.data["code"] == "admin_user.invalid"
+        assert response.data["code"] == "admin_user.member_role_linked"
         user.refresh_from_db()
         assert "member" in user.roles
 

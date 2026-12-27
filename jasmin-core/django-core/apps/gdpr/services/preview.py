@@ -313,4 +313,13 @@ class PreviewMixin:
                     ),
                 }
             )
+            channels.append(
+                {
+                    "target": "organic_certificates",
+                    "description": (
+                        "The reseller's organic certificates are deleted once the "
+                        "retention period of the purchases from them has ended."
+                    ),
+                }
+            )
         return channels

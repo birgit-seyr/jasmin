@@ -611,6 +611,59 @@ class TestSubscriptionViewSet:
         assert resp.status_code == status.HTTP_200_OK
         assert len(resp.data) >= 1
 
+    @pytest.mark.parametrize(("cycle", "expected"), [("WEEKLY", 4), ("ODD_WEEKS", 2)])
+    def test_a_draft_names_the_deliveries_its_term_would_bring(
+        self, api_client, tenant, cycle, expected
+    ):
+        """By the share type's cycle, the term's last day included."""
+        import datetime
+
+        # ISO weeks 41 to 44, delivered on Sundays.
+        sub = SubscriptionFactory(
+            valid_from=datetime.date(2026, 10, 5),
+            valid_until=datetime.date(2026, 11, 1),
+            share_type_variation__share_type__delivery_cycle=cycle,
+            default_delivery_station_day__delivery_day__day_number=6,
+        )
+
+        resp = api_client.get(self.URL, {"member": str(sub.member_id)})
+
+        row = next(r for r in resp.data if r["id"] == str(sub.id))
+        assert row["expected_deliveries_count"] == expected
+        assert row["deliveries_count"] == 0
+
+    def test_staff_names_and_the_offices_reasons_stay_with_staff(
+        self, api_client, member_user, user, tenant
+    ):
+        from django.utils import timezone
+        from rest_framework.test import APIClient
+
+        sub = SubscriptionFactory(member=MemberFactory(user=member_user))
+        Subscription.objects.filter(pk=sub.pk).update(
+            created_by=user,
+            cancelled_by=user,
+            admin_confirmed_by=user,
+            admin_rejected_at=timezone.now(),
+            admin_rejection_reason="No room",
+            cancellation_reason="Three months unpaid",
+        )
+        member_client = APIClient()
+        member_client.force_authenticate(user=member_user)
+        fields = (
+            "created_by_name",
+            "cancelled_by_name",
+            "admin_confirmed_by_name",
+            "admin_rejection_reason",
+            "cancellation_reason",
+        )
+        url = reverse("abos-detail", kwargs={"pk": sub.pk})
+
+        own = member_client.get(url)
+        assert own.status_code == status.HTTP_200_OK, own.data
+        assert [own.data[field] for field in fields] == [None] * len(fields)
+        office = api_client.get(url)
+        assert all(office.data[field] for field in fields)
+
     def test_joker_fields_taken_and_allowance(self, api_client, tenant):
         """``jokers_taken`` counts the subscription's joker_taken ShareDeliveries
         and ``amount_of_jokers`` is the share type's allowance (per-share-type

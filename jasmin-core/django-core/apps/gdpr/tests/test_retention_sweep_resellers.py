@@ -13,7 +13,12 @@ import pytest
 import time_machine
 
 from apps.authz.roles import Role
-from apps.commissioning.models import InvoiceReseller
+from apps.commissioning.models import (
+    InvoiceReseller,
+    OrganicCertificate,
+    Purchase,
+    Reseller,
+)
 from apps.commissioning.tests.factories import (
     DeliveryNoteResellerFactory,
     InvoiceResellerFactory,
@@ -24,9 +29,13 @@ from apps.commissioning.tests.factories import (
     ResellerFactory,
 )
 from apps.gdpr.models import DeletionLog
-from apps.gdpr.services.subjects import ANONYMIZED_EMAIL_SUFFIX
+from apps.gdpr.services import GDPRService
+from apps.gdpr.services.subjects import ANONYMIZED_EMAIL_SUFFIX, ErasureSubject
 from apps.gdpr.tasks import (
+    _clear_control_numbers_of_erased_resellers,
+    _purge_files_kept_by_erasure,
     _reseller_retention_cutoff,
+    _retention_cutoff,
     _run_resellers_for_current_schema,
 )
 
@@ -141,6 +150,72 @@ class TestResellerRetentionSweep:
         login.refresh_from_db()
         assert _is_erased(reseller)
         assert login.email.endswith(ANONYMIZED_EMAIL_SUFFIX)
+
+    def test_certificates_go_ten_years_after_the_last_purchase(self, tenant):
+        """An erasure on request keeps the certificates that prove a recent
+        purchase was organic; the sweep deletes them once its period has ended."""
+        reseller = ResellerFactory(
+            linked_user=None, is_seller=True, organic_control_number="DE-ÖKO-006-1"
+        )
+        still_in_use = ResellerFactory(linked_user=None, is_seller=True)
+        for holder in (reseller, still_in_use):
+            OrganicCertificate.objects.create(
+                reseller=holder,
+                certificate_number="C-1",
+                valid_from=datetime.date(2015, 1, 5),
+            )
+        purchase = PurchaseFactory(seller=reseller, year=2016, delivery_week=3)
+
+        GDPRService.anonymize_subject(ErasureSubject.of_reseller(reseller))
+        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 0
+        reseller.refresh_from_db()
+        assert reseller.organic_control_number is None
+        assert reseller.organic_certificates.count() == 1
+
+        Purchase.objects.filter(pk=purchase.pk).update(year=2015)
+        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 1
+        assert not reseller.organic_certificates.exists()
+        assert still_in_use.organic_certificates.count() == 1
+
+    def test_an_erased_supplier_put_back_into_use_keeps_its_new_certification(
+        self, tenant
+    ):
+        """The row still carries the placeholder name, and nothing has been
+        bought from it again yet."""
+        reseller = ResellerFactory(linked_user=None, is_seller=True)
+        GDPRService.anonymize_subject(ErasureSubject.of_reseller(reseller))
+        Reseller.objects.filter(pk=reseller.pk).update(
+            is_active_seller=True, organic_control_number="DE-ÖKO-006-1"
+        )
+        OrganicCertificate.objects.create(
+            reseller=reseller,
+            certificate_number="C-1",
+            valid_from=datetime.date(2026, 1, 5),
+        )
+
+        assert _purge_files_kept_by_erasure(_retention_cutoff()) == 0
+        _clear_control_numbers_of_erased_resellers()
+
+        reseller.refresh_from_db()
+        assert reseller.organic_certificates.count() == 1
+        assert reseller.organic_control_number == "DE-ÖKO-006-1"
+
+    def test_a_control_number_left_by_an_earlier_erasure_is_cleared(self, tenant):
+        erased, other = (
+            ResellerFactory(linked_user=None, organic_control_number="DE-ÖKO-006-1")
+            for _ in range(2)
+        )
+        GDPRService.anonymize_subject(ErasureSubject.of_reseller(erased))
+        Reseller.objects.filter(pk=erased.pk).update(
+            organic_control_number="DE-ÖKO-006-1"
+        )
+
+        _clear_control_numbers_of_erased_resellers()
+
+        erased.refresh_from_db()
+        other.refresh_from_db()
+        assert erased.organic_control_number is None
+        assert other.organic_control_number == "DE-ÖKO-006-1"
 
     @pytest.mark.parametrize("roles", [[Role.MEMBER], [Role.OFFICE]])
     def test_a_members_or_staff_login_stays(self, tenant, roles):

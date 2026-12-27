@@ -144,6 +144,8 @@ class TestPreviewDeletionShape:
         assert preview["persona"] == "customer"
         assert preview["has_reseller"] is True
         assert "commissioning.Reseller" in _models_by_label(preview)
+        targets = {channel["target"] for channel in preview["side_channels"]}
+        assert {"reseller_documents", "organic_certificates"} <= targets
 
     def test_side_channels_present(self, tenant):
         user = JasminUserFactory(roles=["office"])

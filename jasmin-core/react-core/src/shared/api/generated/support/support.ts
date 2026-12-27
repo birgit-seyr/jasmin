@@ -199,7 +199,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getSupportTicketsCreateMutationOptions(options), queryClient);
     }
-    export const supportTicketsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der support ticket identifiziert.
+ */
+export const supportTicketsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -244,6 +247,7 @@ export type SupportTicketsRetrieveQueryResult = NonNullable<Awaited<ReturnType<t
 export type SupportTicketsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der support ticket identifiziert. */
 export function useSupportTicketsRetrieve<TData = Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -254,6 +258,7 @@ export function useSupportTicketsRetrieve<TData = Awaited<ReturnType<typeof supp
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der support ticket identifiziert. */
 export function useSupportTicketsRetrieve<TData = Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -264,10 +269,12 @@ export function useSupportTicketsRetrieve<TData = Awaited<ReturnType<typeof supp
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der support ticket identifiziert. */
 export function useSupportTicketsRetrieve<TData = Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der support ticket identifiziert. */
 export function useSupportTicketsRetrieve<TData = Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof supportTicketsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -285,6 +292,9 @@ export function useSupportTicketsRetrieve<TData = Awaited<ReturnType<typeof supp
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der support ticket identifiziert.
+ */
 export const supportTicketsReplyCreate = (
     id: string,
     supportTicketReplyRequest: SupportTicketReplyRequest,
@@ -335,7 +345,9 @@ const {mutation: mutationOptions} = options ?
     export type SupportTicketsReplyCreateMutationResult = NonNullable<Awaited<ReturnType<typeof supportTicketsReplyCreate>>>
     export type SupportTicketsReplyCreateMutationBody = SupportTicketReplyRequest
     export type SupportTicketsReplyCreateMutationError = ErrorResponse
-    export type SupportTicketsReplyCreateMutationVariables = {id: string;data: SupportTicketReplyRequest}
+    export type SupportTicketsReplyCreateMutationVariables = {
+/** Ein eindeutiger Wert, der support ticket identifiziert. */
+id: string;data: SupportTicketReplyRequest}
 
     export const useSupportTicketsReplyCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof supportTicketsReplyCreate>>, TError,SupportTicketsReplyCreateMutationVariables, TContext>, }

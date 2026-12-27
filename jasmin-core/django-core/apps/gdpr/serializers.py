@@ -204,6 +204,13 @@ class SarContactEntitySerializer(serializers.Serializer):
     iban = serializers.CharField(allow_blank=True, allow_null=True)
 
 
+class SarOrganicCertificateSerializer(serializers.Serializer):
+    certificate_number = serializers.CharField(allow_blank=True, allow_null=True)
+    link = serializers.CharField(allow_blank=True, allow_null=True)
+    valid_from = serializers.DateField(allow_null=True)
+    valid_until = serializers.DateField(allow_null=True)
+
+
 class SarResellerSerializer(serializers.Serializer):
     """Full ``apps.commissioning.models.Reseller`` row + nested
     ContactEntity. Skips raw FK ids (``linked_user``, ``contact``,
@@ -242,6 +249,18 @@ class SarResellerSerializer(serializers.Serializer):
     invoice_plz = serializers.CharField(allow_blank=True, allow_null=True)
     invoice_city = serializers.CharField(allow_blank=True, allow_null=True)
     invoice_email = serializers.CharField(allow_blank=True, allow_null=True)
+
+    # Payment terms
+    payment_terms_in_days = serializers.IntegerField(allow_null=True)
+    early_payment_discount_percent = serializers.DecimalField(
+        max_digits=5, decimal_places=2, allow_null=True
+    )
+    early_payment_discount_days = serializers.IntegerField(allow_null=True)
+
+    # Organic certification
+    organic_control_number = serializers.CharField(allow_blank=True, allow_null=True)
+    organic_certificates = SarOrganicCertificateSerializer(many=True)
+
     note = serializers.CharField(allow_blank=True, allow_null=True)
 
     contact = SarContactEntitySerializer()

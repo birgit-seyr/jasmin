@@ -60,6 +60,8 @@ export interface Subscription {
   valid_until?: string | null;
   readonly can_be_deleted: boolean;
   readonly deliveries_count: number;
+  /** @nullable */
+  readonly expected_deliveries_count: number | null;
   readonly jokers_taken: number;
   readonly amount_of_jokers: number;
   readonly donation_jokers_taken: number;

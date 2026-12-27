@@ -48,10 +48,10 @@ class TestCalculateHistoricalAveragesMultiple:
 @pytest.mark.django_db
 class TestHistoricalAveragesFigures:
     """The averages at their three levels: per station the mean over the weeks
-    it received the variation of that week's kilos, per tour and per day the
-    sum of their stations' means."""
+    it received the variation of that week's kilos, per tour and per day each
+    week's mean over the stations that received it, averaged over the weeks."""
 
-    def test_averages_each_station_then_adds_up_tours_and_the_day(self, tenant):
+    def test_averages_the_stations_of_a_tour_and_of_the_day(self, tenant):
         day = SharesDeliveryDayFactory(day_number=2)
         station_a = DeliveryStationDayFactory(delivery_day=day, tour_number=1)
         station_b = DeliveryStationDayFactory(delivery_day=day, tour_number=1)
@@ -102,10 +102,10 @@ class TestHistoricalAveragesFigures:
             f"{prefix}_station_{station_b.delivery_station_id}": 0.6,
             f"{prefix}_station_{station_c.delivery_station_id}": 10.0,
             f"{prefix}_station_{station_d.pk}": 2.0,
-            f"{prefix}_tour_1": 5.6,
+            f"{prefix}_tour_1": 3.65,
             f"{prefix}_tour_2": 10.0,
             # Station D counts in the day, though in no tour.
-            prefix: 17.6,
+            prefix: 4.32,
         }
 
     def test_a_row_keeps_the_piece_weight_it_was_planned_with(self, tenant):

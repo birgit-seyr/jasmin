@@ -167,6 +167,7 @@ export function usePaymentsChargeSchedulesList<TData = Awaited<ReturnType<typeof
  * Members see only their own rows; office, admin and management see all.
  * Mutations only happen via the regenerator service or BillingRunService.
  * @summary Retrieve a single charge
+ * @param id Ein eindeutiger Wert, der charge schedule identifiziert.
  */
 export const paymentsChargeSchedulesRetrieve = (
     id: string,
@@ -219,6 +220,7 @@ export type PaymentsChargeSchedulesRetrieveQueryError = ErrorResponse
  * Members see only their own rows; office, admin and management see all.
  * Mutations only happen via the regenerator service or BillingRunService.
  * @summary Retrieve a single charge
+ * @param id Ein eindeutiger Wert, der charge schedule identifiziert.
  */
 export function usePaymentsChargeSchedulesRetrieve<TData = Awaited<ReturnType<typeof paymentsChargeSchedulesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsChargeSchedulesRetrieve>>, TError, TData>> & Pick<
@@ -236,6 +238,7 @@ export function usePaymentsChargeSchedulesRetrieve<TData = Awaited<ReturnType<ty
  * Members see only their own rows; office, admin and management see all.
  * Mutations only happen via the regenerator service or BillingRunService.
  * @summary Retrieve a single charge
+ * @param id Ein eindeutiger Wert, der charge schedule identifiziert.
  */
 export function usePaymentsChargeSchedulesRetrieve<TData = Awaited<ReturnType<typeof paymentsChargeSchedulesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsChargeSchedulesRetrieve>>, TError, TData>> & Pick<
@@ -253,6 +256,7 @@ export function usePaymentsChargeSchedulesRetrieve<TData = Awaited<ReturnType<ty
  * Members see only their own rows; office, admin and management see all.
  * Mutations only happen via the regenerator service or BillingRunService.
  * @summary Retrieve a single charge
+ * @param id Ein eindeutiger Wert, der charge schedule identifiziert.
  */
 export function usePaymentsChargeSchedulesRetrieve<TData = Awaited<ReturnType<typeof paymentsChargeSchedulesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsChargeSchedulesRetrieve>>, TError, TData>>, }
@@ -264,6 +268,7 @@ export function usePaymentsChargeSchedulesRetrieve<TData = Awaited<ReturnType<ty
  * Members see only their own rows; office, admin and management see all.
  * Mutations only happen via the regenerator service or BillingRunService.
  * @summary Retrieve a single charge
+ * @param id Ein eindeutiger Wert, der charge schedule identifiziert.
  */
 export function usePaymentsChargeSchedulesRetrieve<TData = Awaited<ReturnType<typeof paymentsChargeSchedulesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsChargeSchedulesRetrieve>>, TError, TData>>, }

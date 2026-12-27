@@ -98,12 +98,19 @@ class ResellerAndDeliveryStationService:
         instance.save()
 
         if is_also_delivery_station is True:
-            delivery_station, _ = DeliveryStation.objects.get_or_create(
-                contact=instance.contact
-            )
-            delivery_station.is_active = True
-            delivery_station.is_also_reseller = True
-            delivery_station.linked_reseller = instance
+            # The lists send the flag with every save of a linked row, so only a
+            # new link switches the station on.
+            delivery_station = DeliveryStation.objects.filter(
+                linked_reseller=instance
+            ).first()
+            if delivery_station is None:
+                delivery_station, _ = DeliveryStation.objects.get_or_create(
+                    contact=instance.contact
+                )
+                delivery_station.is_active = True
+                delivery_station.linked_reseller = instance
+            delivery_station.is_also_reseller = instance.is_reseller
+            delivery_station.is_also_seller = instance.is_seller
             delivery_station.save()
         elif is_also_delivery_station is False:
             try:

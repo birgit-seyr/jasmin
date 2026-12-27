@@ -30,6 +30,7 @@ from apps.commissioning.models import (
     MemberLoan,
     Order,
     OrderContent,
+    Purchase,
     Reseller,
     ShareDelivery,
     Subscription,
@@ -427,6 +428,19 @@ class AnonymizationMixin:
                 note.save(update_fields=["file"])
 
     @staticmethod
+    def _delete_organic_certificates(reseller: Reseller) -> None:
+        """Delete the reseller's organic certificates, whose number and link
+        name their holder. While a purchase from the reseller lies inside the
+        retention period they stay, as the proof that it was organic; the
+        nightly sweep deletes them once that period has ended."""
+        from ..tasks import _reseller_retention_cutoff
+
+        if not Purchase.objects.filter(
+            seller=reseller, year__gt=_reseller_retention_cutoff().year
+        ).exists():
+            reseller.organic_certificates.all().delete()
+
+    @staticmethod
     def _anonymize_reseller(reseller: Reseller) -> None:
         """Scrub the Reseller + its ContactEntity.
 
@@ -446,6 +460,7 @@ class AnonymizationMixin:
         reseller.is_active_supplier = False
         reseller.linked_user = None  # release the OneToOne
         reseller.save()
+        GDPRService._delete_organic_certificates(reseller)
 
         # The reseller's contact name is copied into every offer bulk-send
         # ``BackgroundJob.result`` payload and outlives Huey's TTL there, beyond

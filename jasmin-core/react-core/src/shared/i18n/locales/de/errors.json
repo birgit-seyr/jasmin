@@ -383,6 +383,12 @@
   "admin_user": {
     "not_found": "Admin-User nicht gefunden.",
     "invalid": "Admin-User-Eingabe ungültig.",
+    "email_taken": "Mit dieser E-Mail-Adresse gibt es bereits einen Login.",
+    "last_active_admin": "Das ist der letzte aktive Admin. Mindestens ein aktiver Admin muss bleiben.",
+    "status_pending": "Der Status lässt sich erst ändern, wenn die Einladung angenommen oder der Login freigegeben ist.",
+    "role_combination": "Die Rolle „KundIn“ lässt sich nur mit der Rolle „Mitglied“ kombinieren.",
+    "member_role_needs_record": "Die Rolle „Mitglied“ entsteht mit dem Mitglied. Bitte die Person auf der Mitgliederseite anlegen.",
+    "member_role_linked": "Die Rolle „Mitglied“ bleibt, solange zu diesem Login ein Mitglied gehört.",
     "not_pending_invitation": "Für diesen User gibt es keine ausstehende Einladung.",
     "roles_required": "Bitte mindestens eine Rolle für den neuen User auswählen.",
     "own_two_factor_reset": "Die eigene Zwei-Faktor-Authentifizierung wird im Profil deaktiviert."

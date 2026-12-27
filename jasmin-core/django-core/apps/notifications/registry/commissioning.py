@@ -551,7 +551,7 @@ COMMISSIONING_SPECS: dict[str, EmailTemplateSpec] = {
             "wenn der Lieferschein als PDF vorab oder zur Abgleichung "
             "gewünscht ist. Der gedruckte Lieferschein begleitet die "
             "Ware in der Lieferkiste — die E-Mail ist optional und "
-            "wird per Bestellzeile aus DeliveryNotes.tsx ausgelöst."
+            "wird mit dem Senden-Knopf auf der Lieferscheinseite verschickt."
         ),
         default_template="commissioning/emails/delivery_note",
         default_subject="Lieferschein {{ delivery_note.number }} — {{ tenant_name }}",

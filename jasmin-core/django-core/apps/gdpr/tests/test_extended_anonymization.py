@@ -186,6 +186,33 @@ class TestResellerAnonymization:
         # never re-associated to this stale Reseller.
         assert reseller.linked_user_id is None
 
+    def test_organic_certification_removed(self, tenant):
+        import datetime
+
+        from apps.commissioning.models import OrganicCertificate
+
+        user = JasminUserFactory()
+        reseller = ResellerFactory(
+            linked_user=user, organic_control_number="DE-ÖKO-006-12345"
+        )
+        other = ResellerFactory(organic_control_number="DE-ÖKO-006-99999")
+        for holder in (reseller, other):
+            OrganicCertificate.objects.create(
+                reseller=holder,
+                certificate_number="C-1",
+                link="https://certificates.example/c-1",
+                valid_from=datetime.date(2024, 1, 1),
+            )
+
+        GDPRService.anonymize_user(user)
+
+        reseller.refresh_from_db()
+        other.refresh_from_db()
+        assert reseller.organic_control_number is None
+        assert not reseller.organic_certificates.exists()
+        assert other.organic_control_number == "DE-ÖKO-006-99999"
+        assert other.organic_certificates.count() == 1
+
     def test_reseller_documents_purged_on_anonymize(self, tenant):
         # A sole-trader reseller's rendered invoice / delivery-note PDFs (+ the
         # ZUGFeRD XML) embed their name + address in cleartext. Art. 17 erasure

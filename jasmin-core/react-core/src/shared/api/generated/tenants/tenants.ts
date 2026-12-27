@@ -1143,6 +1143,7 @@ export function useTenantsTenantsList<TData = Awaited<ReturnType<typeof tenantsT
  *
  *   * Only ``GET`` / ``PUT`` / ``PATCH`` are allowed
  *     (``http_method_names`` below).
+ * @param id Ein eindeutiger Wert, der tenant identifiziert.
  */
 export const tenantsTenantsRetrieve = (
     id: string,
@@ -1232,6 +1233,7 @@ export type TenantsTenantsRetrieveQueryError = ErrorResponse
  *
  *   * Only ``GET`` / ``PUT`` / ``PATCH`` are allowed
  *     (``http_method_names`` below).
+ * @param id Ein eindeutiger Wert, der tenant identifiziert.
  */
 export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tenantsTenantsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof tenantsTenantsRetrieve>>, TError, TData>> & Pick<
@@ -1286,6 +1288,7 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *
  *   * Only ``GET`` / ``PUT`` / ``PATCH`` are allowed
  *     (``http_method_names`` below).
+ * @param id Ein eindeutiger Wert, der tenant identifiziert.
  */
 export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tenantsTenantsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tenantsTenantsRetrieve>>, TError, TData>> & Pick<
@@ -1340,6 +1343,7 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *
  *   * Only ``GET`` / ``PUT`` / ``PATCH`` are allowed
  *     (``http_method_names`` below).
+ * @param id Ein eindeutiger Wert, der tenant identifiziert.
  */
 export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tenantsTenantsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tenantsTenantsRetrieve>>, TError, TData>>, }
@@ -1388,6 +1392,7 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *
  *   * Only ``GET`` / ``PUT`` / ``PATCH`` are allowed
  *     (``http_method_names`` below).
+ * @param id Ein eindeutiger Wert, der tenant identifiziert.
  */
 export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tenantsTenantsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tenantsTenantsRetrieve>>, TError, TData>>, }
@@ -1449,6 +1454,7 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *
  *   * Only ``GET`` / ``PUT`` / ``PATCH`` are allowed
  *     (``http_method_names`` below).
+ * @param id Ein eindeutiger Wert, der tenant identifiziert.
  */
 export const tenantsTenantsUpdate = (
     id: string,
@@ -1500,7 +1506,9 @@ const {mutation: mutationOptions} = options ?
     export type TenantsTenantsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof tenantsTenantsUpdate>>>
     export type TenantsTenantsUpdateMutationBody = TenantRequest
     export type TenantsTenantsUpdateMutationError = ErrorResponse
-    export type TenantsTenantsUpdateMutationVariables = {id: string;data: TenantRequest}
+    export type TenantsTenantsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der tenant identifiziert. */
+id: string;data: TenantRequest}
 
     /**
  * Per-tenant configuration endpoint.
@@ -1599,6 +1607,7 @@ export const useTenantsTenantsUpdate = <TError = ErrorResponse,
  *
  *   * Only ``GET`` / ``PUT`` / ``PATCH`` are allowed
  *     (``http_method_names`` below).
+ * @param id Ein eindeutiger Wert, der tenant identifiziert.
  */
 export const tenantsTenantsPartialUpdate = (
     id: string,
@@ -1650,7 +1659,9 @@ const {mutation: mutationOptions} = options ?
     export type TenantsTenantsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof tenantsTenantsPartialUpdate>>>
     export type TenantsTenantsPartialUpdateMutationBody = PatchedTenantRequest | undefined
     export type TenantsTenantsPartialUpdateMutationError = ErrorResponse
-    export type TenantsTenantsPartialUpdateMutationVariables = {id: string;data?: PatchedTenantRequest}
+    export type TenantsTenantsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der tenant identifiziert. */
+id: string;data?: PatchedTenantRequest}
 
     /**
  * Per-tenant configuration endpoint.

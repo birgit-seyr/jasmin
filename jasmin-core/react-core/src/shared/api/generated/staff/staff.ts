@@ -222,7 +222,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getStaffAbsenceCategoriesCreateMutationOptions(options), queryClient);
     }
-    export const staffAbsenceCategoriesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der absence category identifiziert.
+ */
+export const staffAbsenceCategoriesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -267,6 +270,7 @@ export type StaffAbsenceCategoriesRetrieveQueryResult = NonNullable<Awaited<Retu
 export type StaffAbsenceCategoriesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der absence category identifiziert. */
 export function useStaffAbsenceCategoriesRetrieve<TData = Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -277,6 +281,7 @@ export function useStaffAbsenceCategoriesRetrieve<TData = Awaited<ReturnType<typ
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der absence category identifiziert. */
 export function useStaffAbsenceCategoriesRetrieve<TData = Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -287,10 +292,12 @@ export function useStaffAbsenceCategoriesRetrieve<TData = Awaited<ReturnType<typ
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der absence category identifiziert. */
 export function useStaffAbsenceCategoriesRetrieve<TData = Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der absence category identifiziert. */
 export function useStaffAbsenceCategoriesRetrieve<TData = Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffAbsenceCategoriesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -308,6 +315,9 @@ export function useStaffAbsenceCategoriesRetrieve<TData = Awaited<ReturnType<typ
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der absence category identifiziert.
+ */
 export const staffAbsenceCategoriesUpdate = (
     id: string,
     absenceCategoryRequest: AbsenceCategoryRequest,
@@ -358,7 +368,9 @@ const {mutation: mutationOptions} = options ?
     export type StaffAbsenceCategoriesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof staffAbsenceCategoriesUpdate>>>
     export type StaffAbsenceCategoriesUpdateMutationBody = AbsenceCategoryRequest
     export type StaffAbsenceCategoriesUpdateMutationError = ErrorResponse
-    export type StaffAbsenceCategoriesUpdateMutationVariables = {id: string;data: AbsenceCategoryRequest}
+    export type StaffAbsenceCategoriesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der absence category identifiziert. */
+id: string;data: AbsenceCategoryRequest}
 
     export const useStaffAbsenceCategoriesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof staffAbsenceCategoriesUpdate>>, TError,StaffAbsenceCategoriesUpdateMutationVariables, TContext>, }
@@ -370,7 +382,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getStaffAbsenceCategoriesUpdateMutationOptions(options), queryClient);
     }
-    export const staffAbsenceCategoriesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der absence category identifiziert.
+ */
+export const staffAbsenceCategoriesPartialUpdate = (
     id: string,
     patchedAbsenceCategoryRequest?: PatchedAbsenceCategoryRequest,
  signal?: AbortSignal
@@ -420,7 +435,9 @@ const {mutation: mutationOptions} = options ?
     export type StaffAbsenceCategoriesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof staffAbsenceCategoriesPartialUpdate>>>
     export type StaffAbsenceCategoriesPartialUpdateMutationBody = PatchedAbsenceCategoryRequest | undefined
     export type StaffAbsenceCategoriesPartialUpdateMutationError = ErrorResponse
-    export type StaffAbsenceCategoriesPartialUpdateMutationVariables = {id: string;data?: PatchedAbsenceCategoryRequest}
+    export type StaffAbsenceCategoriesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der absence category identifiziert. */
+id: string;data?: PatchedAbsenceCategoryRequest}
 
     export const useStaffAbsenceCategoriesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof staffAbsenceCategoriesPartialUpdate>>, TError,StaffAbsenceCategoriesPartialUpdateMutationVariables, TContext>, }
@@ -432,7 +449,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getStaffAbsenceCategoriesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const staffAbsenceCategoriesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der absence category identifiziert.
+ */
+export const staffAbsenceCategoriesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -479,7 +499,9 @@ const {mutation: mutationOptions} = options ?
     export type StaffAbsenceCategoriesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof staffAbsenceCategoriesDestroy>>>
 
     export type StaffAbsenceCategoriesDestroyMutationError = ErrorResponse
-    export type StaffAbsenceCategoriesDestroyMutationVariables = {id: string}
+    export type StaffAbsenceCategoriesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der absence category identifiziert. */
+id: string}
 
     export const useStaffAbsenceCategoriesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof staffAbsenceCategoriesDestroy>>, TError,StaffAbsenceCategoriesDestroyMutationVariables, TContext>, }
@@ -893,7 +915,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getStaffEmployeesCreateMutationOptions(options), queryClient);
     }
-    export const staffEmployeesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der employee identifiziert.
+ */
+export const staffEmployeesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -938,6 +963,7 @@ export type StaffEmployeesRetrieveQueryResult = NonNullable<Awaited<ReturnType<t
 export type StaffEmployeesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der employee identifiziert. */
 export function useStaffEmployeesRetrieve<TData = Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -948,6 +974,7 @@ export function useStaffEmployeesRetrieve<TData = Awaited<ReturnType<typeof staf
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der employee identifiziert. */
 export function useStaffEmployeesRetrieve<TData = Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -958,10 +985,12 @@ export function useStaffEmployeesRetrieve<TData = Awaited<ReturnType<typeof staf
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der employee identifiziert. */
 export function useStaffEmployeesRetrieve<TData = Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der employee identifiziert. */
 export function useStaffEmployeesRetrieve<TData = Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffEmployeesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -979,6 +1008,9 @@ export function useStaffEmployeesRetrieve<TData = Awaited<ReturnType<typeof staf
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der employee identifiziert.
+ */
 export const staffEmployeesUpdate = (
     id: string,
     employeeRequest: EmployeeRequest,
@@ -1029,7 +1061,9 @@ const {mutation: mutationOptions} = options ?
     export type StaffEmployeesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof staffEmployeesUpdate>>>
     export type StaffEmployeesUpdateMutationBody = EmployeeRequest
     export type StaffEmployeesUpdateMutationError = ErrorResponse
-    export type StaffEmployeesUpdateMutationVariables = {id: string;data: EmployeeRequest}
+    export type StaffEmployeesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der employee identifiziert. */
+id: string;data: EmployeeRequest}
 
     export const useStaffEmployeesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof staffEmployeesUpdate>>, TError,StaffEmployeesUpdateMutationVariables, TContext>, }
@@ -1041,7 +1075,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getStaffEmployeesUpdateMutationOptions(options), queryClient);
     }
-    export const staffEmployeesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der employee identifiziert.
+ */
+export const staffEmployeesPartialUpdate = (
     id: string,
     patchedEmployeeRequest?: PatchedEmployeeRequest,
  signal?: AbortSignal
@@ -1091,7 +1128,9 @@ const {mutation: mutationOptions} = options ?
     export type StaffEmployeesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof staffEmployeesPartialUpdate>>>
     export type StaffEmployeesPartialUpdateMutationBody = PatchedEmployeeRequest | undefined
     export type StaffEmployeesPartialUpdateMutationError = ErrorResponse
-    export type StaffEmployeesPartialUpdateMutationVariables = {id: string;data?: PatchedEmployeeRequest}
+    export type StaffEmployeesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der employee identifiziert. */
+id: string;data?: PatchedEmployeeRequest}
 
     export const useStaffEmployeesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof staffEmployeesPartialUpdate>>, TError,StaffEmployeesPartialUpdateMutationVariables, TContext>, }
@@ -1103,7 +1142,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getStaffEmployeesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const staffEmployeesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der employee identifiziert.
+ */
+export const staffEmployeesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -1150,7 +1192,9 @@ const {mutation: mutationOptions} = options ?
     export type StaffEmployeesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof staffEmployeesDestroy>>>
 
     export type StaffEmployeesDestroyMutationError = ErrorResponse
-    export type StaffEmployeesDestroyMutationVariables = {id: string}
+    export type StaffEmployeesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der employee identifiziert. */
+id: string}
 
     export const useStaffEmployeesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof staffEmployeesDestroy>>, TError,StaffEmployeesDestroyMutationVariables, TContext>, }
@@ -1810,7 +1854,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getStaffWeeklyPlanCategoriesCreateMutationOptions(options), queryClient);
     }
-    export const staffWeeklyPlanCategoriesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der weekly plan category identifiziert.
+ */
+export const staffWeeklyPlanCategoriesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -1855,6 +1902,7 @@ export type StaffWeeklyPlanCategoriesRetrieveQueryResult = NonNullable<Awaited<R
 export type StaffWeeklyPlanCategoriesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der weekly plan category identifiziert. */
 export function useStaffWeeklyPlanCategoriesRetrieve<TData = Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1865,6 +1913,7 @@ export function useStaffWeeklyPlanCategoriesRetrieve<TData = Awaited<ReturnType<
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der weekly plan category identifiziert. */
 export function useStaffWeeklyPlanCategoriesRetrieve<TData = Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1875,10 +1924,12 @@ export function useStaffWeeklyPlanCategoriesRetrieve<TData = Awaited<ReturnType<
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der weekly plan category identifiziert. */
 export function useStaffWeeklyPlanCategoriesRetrieve<TData = Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der weekly plan category identifiziert. */
 export function useStaffWeeklyPlanCategoriesRetrieve<TData = Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -1896,6 +1947,9 @@ export function useStaffWeeklyPlanCategoriesRetrieve<TData = Awaited<ReturnType<
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der weekly plan category identifiziert.
+ */
 export const staffWeeklyPlanCategoriesUpdate = (
     id: string,
     weeklyPlanCategoryRequest: WeeklyPlanCategoryRequest,
@@ -1946,7 +2000,9 @@ const {mutation: mutationOptions} = options ?
     export type StaffWeeklyPlanCategoriesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesUpdate>>>
     export type StaffWeeklyPlanCategoriesUpdateMutationBody = WeeklyPlanCategoryRequest
     export type StaffWeeklyPlanCategoriesUpdateMutationError = ErrorResponse
-    export type StaffWeeklyPlanCategoriesUpdateMutationVariables = {id: string;data: WeeklyPlanCategoryRequest}
+    export type StaffWeeklyPlanCategoriesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der weekly plan category identifiziert. */
+id: string;data: WeeklyPlanCategoryRequest}
 
     export const useStaffWeeklyPlanCategoriesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesUpdate>>, TError,StaffWeeklyPlanCategoriesUpdateMutationVariables, TContext>, }
@@ -1958,7 +2014,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getStaffWeeklyPlanCategoriesUpdateMutationOptions(options), queryClient);
     }
-    export const staffWeeklyPlanCategoriesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der weekly plan category identifiziert.
+ */
+export const staffWeeklyPlanCategoriesPartialUpdate = (
     id: string,
     patchedWeeklyPlanCategoryRequest?: PatchedWeeklyPlanCategoryRequest,
  signal?: AbortSignal
@@ -2008,7 +2067,9 @@ const {mutation: mutationOptions} = options ?
     export type StaffWeeklyPlanCategoriesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesPartialUpdate>>>
     export type StaffWeeklyPlanCategoriesPartialUpdateMutationBody = PatchedWeeklyPlanCategoryRequest | undefined
     export type StaffWeeklyPlanCategoriesPartialUpdateMutationError = ErrorResponse
-    export type StaffWeeklyPlanCategoriesPartialUpdateMutationVariables = {id: string;data?: PatchedWeeklyPlanCategoryRequest}
+    export type StaffWeeklyPlanCategoriesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der weekly plan category identifiziert. */
+id: string;data?: PatchedWeeklyPlanCategoryRequest}
 
     export const useStaffWeeklyPlanCategoriesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesPartialUpdate>>, TError,StaffWeeklyPlanCategoriesPartialUpdateMutationVariables, TContext>, }
@@ -2020,7 +2081,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getStaffWeeklyPlanCategoriesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const staffWeeklyPlanCategoriesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der weekly plan category identifiziert.
+ */
+export const staffWeeklyPlanCategoriesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -2067,7 +2131,9 @@ const {mutation: mutationOptions} = options ?
     export type StaffWeeklyPlanCategoriesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesDestroy>>>
 
     export type StaffWeeklyPlanCategoriesDestroyMutationError = ErrorResponse
-    export type StaffWeeklyPlanCategoriesDestroyMutationVariables = {id: string}
+    export type StaffWeeklyPlanCategoriesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der weekly plan category identifiziert. */
+id: string}
 
     export const useStaffWeeklyPlanCategoriesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof staffWeeklyPlanCategoriesDestroy>>, TError,StaffWeeklyPlanCategoriesDestroyMutationVariables, TContext>, }

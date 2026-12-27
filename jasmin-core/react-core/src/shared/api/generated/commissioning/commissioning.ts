@@ -607,7 +607,10 @@ export const useCommissioningAbosCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningAbosCreateMutationOptions(options), queryClient);
     }
-    export const commissioningAbosRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der subscription identifiziert.
+ */
+export const commissioningAbosRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -652,6 +655,7 @@ export type CommissioningAbosRetrieveQueryResult = NonNullable<Awaited<ReturnTyp
 export type CommissioningAbosRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der subscription identifiziert. */
 export function useCommissioningAbosRetrieve<TData = Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -662,6 +666,7 @@ export function useCommissioningAbosRetrieve<TData = Awaited<ReturnType<typeof c
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der subscription identifiziert. */
 export function useCommissioningAbosRetrieve<TData = Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -672,10 +677,12 @@ export function useCommissioningAbosRetrieve<TData = Awaited<ReturnType<typeof c
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der subscription identifiziert. */
 export function useCommissioningAbosRetrieve<TData = Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der subscription identifiziert. */
 export function useCommissioningAbosRetrieve<TData = Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningAbosRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -695,6 +702,7 @@ export function useCommissioningAbosRetrieve<TData = Awaited<ReturnType<typeof c
 
 /**
  * Update a subscription. Only allowed while the subscription is still a draft (admin_confirmed=False). To end a confirmed subscription early, use the `cancel` action.
+ * @param id Ein eindeutiger Wert, der subscription identifiziert.
  */
 export const commissioningAbosUpdate = (
     id: string,
@@ -746,7 +754,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningAbosUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningAbosUpdate>>>
     export type CommissioningAbosUpdateMutationBody = SubscriptionRequest
     export type CommissioningAbosUpdateMutationError = ErrorResponse
-    export type CommissioningAbosUpdateMutationVariables = {id: string;data: SubscriptionRequest}
+    export type CommissioningAbosUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der subscription identifiziert. */
+id: string;data: SubscriptionRequest}
 
     /** Update a subscription. Only allowed while the subscription is still a draft (admin_confirmed=False). To end a confirmed subscription early, use the `cancel` action. */
 export const useCommissioningAbosUpdate = <TError = ErrorResponse,
@@ -761,6 +771,7 @@ export const useCommissioningAbosUpdate = <TError = ErrorResponse,
     }
     /**
  * Partially update a subscription. Only allowed while the subscription is still a draft (admin_confirmed=False).
+ * @param id Ein eindeutiger Wert, der subscription identifiziert.
  */
 export const commissioningAbosPartialUpdate = (
     id: string,
@@ -812,7 +823,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningAbosPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningAbosPartialUpdate>>>
     export type CommissioningAbosPartialUpdateMutationBody = PatchedSubscriptionRequest | undefined
     export type CommissioningAbosPartialUpdateMutationError = ErrorResponse
-    export type CommissioningAbosPartialUpdateMutationVariables = {id: string;data?: PatchedSubscriptionRequest}
+    export type CommissioningAbosPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der subscription identifiziert. */
+id: string;data?: PatchedSubscriptionRequest}
 
     /** Partially update a subscription. Only allowed while the subscription is still a draft (admin_confirmed=False). */
 export const useCommissioningAbosPartialUpdate = <TError = ErrorResponse,
@@ -825,7 +838,10 @@ export const useCommissioningAbosPartialUpdate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningAbosPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningAbosDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der subscription identifiziert.
+ */
+export const commissioningAbosDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -872,7 +888,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningAbosDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningAbosDestroy>>>
 
     export type CommissioningAbosDestroyMutationError = ErrorResponse
-    export type CommissioningAbosDestroyMutationVariables = {id: string}
+    export type CommissioningAbosDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der subscription identifiziert. */
+id: string}
 
     export const useCommissioningAbosDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningAbosDestroy>>, TError,CommissioningAbosDestroyMutationVariables, TContext>, }
@@ -886,6 +904,7 @@ const {mutation: mutationOptions} = options ?
     }
     /**
  * Cancel a confirmed subscription with effect from `effective_at` (YYYY-MM-DD). Truncates the term, deletes future ShareDeliveries, drops PLANNED charges past the new end and re-plans the rest. ISSUED/PAID/FAILED/WAIVED charges are never touched.
+ * @param id Ein eindeutiger Wert, der subscription identifiziert.
  */
 export const commissioningAbosCancelCreate = (
     id: string,
@@ -937,7 +956,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningAbosCancelCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningAbosCancelCreate>>>
     export type CommissioningAbosCancelCreateMutationBody = CommissioningAbosCancelCreateBody | undefined
     export type CommissioningAbosCancelCreateMutationError = ErrorResponse
-    export type CommissioningAbosCancelCreateMutationVariables = {id: string;data?: CommissioningAbosCancelCreateBody}
+    export type CommissioningAbosCancelCreateMutationVariables = {
+/** Ein eindeutiger Wert, der subscription identifiziert. */
+id: string;data?: CommissioningAbosCancelCreateBody}
 
     /** Cancel a confirmed subscription with effect from `effective_at` (YYYY-MM-DD). Truncates the term, deletes future ShareDeliveries, drops PLANNED charges past the new end and re-plans the rest. ISSUED/PAID/FAILED/WAIVED charges are never touched. */
 export const useCommissioningAbosCancelCreate = <TError = ErrorResponse,
@@ -952,6 +973,7 @@ export const useCommissioningAbosCancelCreate = <TError = ErrorResponse,
     }
     /**
  * Admin-confirm a subscription. Materialises Shares, ShareDeliveries and the PLANNED ChargeSchedule for the term. Idempotent: re-running only fills missing rows; ISSUED/PAID/FAILED/WAIVED charges are never touched. A subscription of a member who has left is refused; in onboarding mode it is confirmed when the member is already confirmed and the subscription ends by the exit date.
+ * @param id Ein eindeutiger Wert, der subscription identifiziert.
  */
 export const commissioningAbosConfirmCreate = (
     id: string,
@@ -1000,7 +1022,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningAbosConfirmCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningAbosConfirmCreate>>>
 
     export type CommissioningAbosConfirmCreateMutationError = ErrorResponse
-    export type CommissioningAbosConfirmCreateMutationVariables = {id: string}
+    export type CommissioningAbosConfirmCreateMutationVariables = {
+/** Ein eindeutiger Wert, der subscription identifiziert. */
+id: string}
 
     /** Admin-confirm a subscription. Materialises Shares, ShareDeliveries and the PLANNED ChargeSchedule for the term. Idempotent: re-running only fills missing rows; ISSUED/PAID/FAILED/WAIVED charges are never touched. A subscription of a member who has left is refused; in onboarding mode it is confirmed when the member is already confirmed and the subscription ends by the exit date. */
 export const useCommissioningAbosConfirmCreate = <TError = ErrorResponse,
@@ -1015,6 +1039,7 @@ export const useCommissioningAbosConfirmCreate = <TError = ErrorResponse,
     }
     /**
  * Offer a freed spot to a queued waiting-list member: holds both capacity axes (station-day reservation + status-counted variation hold) for the response window and emails the member a magic link to accept/decline without logging in. Optional ``price_per_delivery`` lets the office set the price at offer time (a waiting_list entry may be a year old). Only a PENDING waiting-list entry can be offered; a capacity 409 means the slot filled up between the office's view and the click. Refused with 409 while the tenant's onboarding mode is on, because no member emails are sent then: no capacity is held and no magic link is minted. Refused with 409 for a member without an email address, whom the offer would never reach.
+ * @param id Ein eindeutiger Wert, der subscription identifiziert.
  */
 export const commissioningAbosOfferSpotCreate = (
     id: string,
@@ -1066,7 +1091,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningAbosOfferSpotCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningAbosOfferSpotCreate>>>
     export type CommissioningAbosOfferSpotCreateMutationBody = OfferSpotRequest | undefined
     export type CommissioningAbosOfferSpotCreateMutationError = ErrorResponse
-    export type CommissioningAbosOfferSpotCreateMutationVariables = {id: string;data?: OfferSpotRequest}
+    export type CommissioningAbosOfferSpotCreateMutationVariables = {
+/** Ein eindeutiger Wert, der subscription identifiziert. */
+id: string;data?: OfferSpotRequest}
 
     /** Offer a freed spot to a queued waiting-list member: holds both capacity axes (station-day reservation + status-counted variation hold) for the response window and emails the member a magic link to accept/decline without logging in. Optional ``price_per_delivery`` lets the office set the price at offer time (a waiting_list entry may be a year old). Only a PENDING waiting-list entry can be offered; a capacity 409 means the slot filled up between the office's view and the click. Refused with 409 while the tenant's onboarding mode is on, because no member emails are sent then: no capacity is held and no magic link is minted. Refused with 409 for a member without an email address, whom the offer would never reach. */
 export const useCommissioningAbosOfferSpotCreate = <TError = ErrorResponse,
@@ -1081,6 +1108,7 @@ export const useCommissioningAbosOfferSpotCreate = <TError = ErrorResponse,
     }
     /**
  * Reject a pending subscription application. Stamps ``admin_rejected_at`` + ``admin_rejection_reason`` so the office UI surfaces the decision; ``admin_confirmed`` stays False, no shares / deliveries / charges are materialised. Idempotent on already-rejected rows.
+ * @param id Ein eindeutiger Wert, der subscription identifiziert.
  */
 export const commissioningAbosRejectCreate = (
     id: string,
@@ -1132,7 +1160,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningAbosRejectCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningAbosRejectCreate>>>
     export type CommissioningAbosRejectCreateMutationBody = CommissioningAbosRejectCreateBody | undefined
     export type CommissioningAbosRejectCreateMutationError = ErrorResponse
-    export type CommissioningAbosRejectCreateMutationVariables = {id: string;data?: CommissioningAbosRejectCreateBody}
+    export type CommissioningAbosRejectCreateMutationVariables = {
+/** Ein eindeutiger Wert, der subscription identifiziert. */
+id: string;data?: CommissioningAbosRejectCreateBody}
 
     /** Reject a pending subscription application. Stamps ``admin_rejected_at`` + ``admin_rejection_reason`` so the office UI surfaces the decision; ``admin_confirmed`` stays False, no shares / deliveries / charges are materialised. Idempotent on already-rejected rows. */
 export const useCommissioningAbosRejectCreate = <TError = ErrorResponse,
@@ -2597,6 +2627,7 @@ export const useCommissioningConsentDocumentsCreate = <TError = ErrorResponse,
  * ``list`` / ``retrieve`` because the mixin only treats those two as
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export const commissioningConsentDocumentsRetrieve = (
     id: string,
@@ -2653,6 +2684,7 @@ export type CommissioningConsentDocumentsRetrieveQueryError = ErrorResponse
  * ``list`` / ``retrieve`` because the mixin only treats those two as
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export function useCommissioningConsentDocumentsRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentDocumentsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentDocumentsRetrieve>>, TError, TData>> & Pick<
@@ -2674,6 +2706,7 @@ export function useCommissioningConsentDocumentsRetrieve<TData = Awaited<ReturnT
  * ``list`` / ``retrieve`` because the mixin only treats those two as
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export function useCommissioningConsentDocumentsRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentDocumentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentDocumentsRetrieve>>, TError, TData>> & Pick<
@@ -2695,6 +2728,7 @@ export function useCommissioningConsentDocumentsRetrieve<TData = Awaited<ReturnT
  * ``list`` / ``retrieve`` because the mixin only treats those two as
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export function useCommissioningConsentDocumentsRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentDocumentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentDocumentsRetrieve>>, TError, TData>>, }
@@ -2710,6 +2744,7 @@ export function useCommissioningConsentDocumentsRetrieve<TData = Awaited<ReturnT
  * ``list`` / ``retrieve`` because the mixin only treats those two as
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export function useCommissioningConsentDocumentsRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentDocumentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentDocumentsRetrieve>>, TError, TData>>, }
@@ -2738,6 +2773,7 @@ export function useCommissioningConsentDocumentsRetrieve<TData = Awaited<ReturnT
  * ``list`` / ``retrieve`` because the mixin only treats those two as
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export const commissioningConsentDocumentsUpdate = (
     id: string,
@@ -2789,7 +2825,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningConsentDocumentsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningConsentDocumentsUpdate>>>
     export type CommissioningConsentDocumentsUpdateMutationBody = ConsentDocumentRequest
     export type CommissioningConsentDocumentsUpdateMutationError = ErrorResponse
-    export type CommissioningConsentDocumentsUpdateMutationVariables = {id: string;data: ConsentDocumentRequest}
+    export type CommissioningConsentDocumentsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der consent document identifiziert. */
+id: string;data: ConsentDocumentRequest}
 
     /**
  * CRUD over consent documents. Reads are PUBLIC — the registration
@@ -2822,6 +2860,7 @@ export const useCommissioningConsentDocumentsUpdate = <TError = ErrorResponse,
  * ``list`` / ``retrieve`` because the mixin only treats those two as
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export const commissioningConsentDocumentsPartialUpdate = (
     id: string,
@@ -2873,7 +2912,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningConsentDocumentsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningConsentDocumentsPartialUpdate>>>
     export type CommissioningConsentDocumentsPartialUpdateMutationBody = PatchedConsentDocumentRequest | undefined
     export type CommissioningConsentDocumentsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningConsentDocumentsPartialUpdateMutationVariables = {id: string;data?: PatchedConsentDocumentRequest}
+    export type CommissioningConsentDocumentsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der consent document identifiziert. */
+id: string;data?: PatchedConsentDocumentRequest}
 
     /**
  * CRUD over consent documents. Reads are PUBLIC — the registration
@@ -2903,6 +2944,7 @@ export const useCommissioningConsentDocumentsPartialUpdate = <TError = ErrorResp
  * ``can_be_deleted`` field tells the UI not to offer the
  * delete button in the first place — this catch is the
  * belt-and-suspenders server-side enforcement.
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export const commissioningConsentDocumentsDestroy = (
     id: string,
@@ -2951,7 +2993,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningConsentDocumentsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningConsentDocumentsDestroy>>>
 
     export type CommissioningConsentDocumentsDestroyMutationError = ErrorResponse
-    export type CommissioningConsentDocumentsDestroyMutationVariables = {id: string}
+    export type CommissioningConsentDocumentsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der consent document identifiziert. */
+id: string}
 
     /**
  * Translate ``ProtectedError`` (raised by Django when a row
@@ -2982,6 +3026,7 @@ export const useCommissioningConsentDocumentsDestroy = <TError = ErrorResponse,
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
  * @summary Download the rendered PDF of this consent document version
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export const commissioningConsentDocumentsDownloadPdfRetrieve = (
     id: string,
@@ -3040,6 +3085,7 @@ export type CommissioningConsentDocumentsDownloadPdfRetrieveQueryError = ErrorRe
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
  * @summary Download the rendered PDF of this consent document version
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export function useCommissioningConsentDocumentsDownloadPdfRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentDocumentsDownloadPdfRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentDocumentsDownloadPdfRetrieve>>, TError, TData>> & Pick<
@@ -3062,6 +3108,7 @@ export function useCommissioningConsentDocumentsDownloadPdfRetrieve<TData = Awai
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
  * @summary Download the rendered PDF of this consent document version
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export function useCommissioningConsentDocumentsDownloadPdfRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentDocumentsDownloadPdfRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentDocumentsDownloadPdfRetrieve>>, TError, TData>> & Pick<
@@ -3084,6 +3131,7 @@ export function useCommissioningConsentDocumentsDownloadPdfRetrieve<TData = Awai
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
  * @summary Download the rendered PDF of this consent document version
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export function useCommissioningConsentDocumentsDownloadPdfRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentDocumentsDownloadPdfRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentDocumentsDownloadPdfRetrieve>>, TError, TData>>, }
@@ -3100,6 +3148,7 @@ export function useCommissioningConsentDocumentsDownloadPdfRetrieve<TData = Awai
  * reads — without listing ``current`` the wizard would still 403 on
  * the document fetch.
  * @summary Download the rendered PDF of this consent document version
+ * @param id Ein eindeutiger Wert, der consent document identifiziert.
  */
 export function useCommissioningConsentDocumentsDownloadPdfRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentDocumentsDownloadPdfRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentDocumentsDownloadPdfRetrieve>>, TError, TData>>, }
@@ -3496,6 +3545,7 @@ export const useCommissioningConsentsCreate = <TError = ErrorResponse,
  * The records are an append-only proof of consent: nobody edits or deletes
  * one through the API, the office included. A consent ends by ``revoke``,
  * which keeps the row, or by a new signature superseding it.
+ * @param id Ein eindeutiger Wert, der consent record identifiziert.
  */
 export const commissioningConsentsRetrieve = (
     id: string,
@@ -3554,6 +3604,7 @@ export type CommissioningConsentsRetrieveQueryError = ErrorResponse
  * The records are an append-only proof of consent: nobody edits or deletes
  * one through the API, the office included. A consent ends by ``revoke``,
  * which keeps the row, or by a new signature superseding it.
+ * @param id Ein eindeutiger Wert, der consent record identifiziert.
  */
 export function useCommissioningConsentsRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentsRetrieve>>, TError, TData>> & Pick<
@@ -3577,6 +3628,7 @@ export function useCommissioningConsentsRetrieve<TData = Awaited<ReturnType<type
  * The records are an append-only proof of consent: nobody edits or deletes
  * one through the API, the office included. A consent ends by ``revoke``,
  * which keeps the row, or by a new signature superseding it.
+ * @param id Ein eindeutiger Wert, der consent record identifiziert.
  */
 export function useCommissioningConsentsRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentsRetrieve>>, TError, TData>> & Pick<
@@ -3600,6 +3652,7 @@ export function useCommissioningConsentsRetrieve<TData = Awaited<ReturnType<type
  * The records are an append-only proof of consent: nobody edits or deletes
  * one through the API, the office included. A consent ends by ``revoke``,
  * which keeps the row, or by a new signature superseding it.
+ * @param id Ein eindeutiger Wert, der consent record identifiziert.
  */
 export function useCommissioningConsentsRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentsRetrieve>>, TError, TData>>, }
@@ -3617,6 +3670,7 @@ export function useCommissioningConsentsRetrieve<TData = Awaited<ReturnType<type
  * The records are an append-only proof of consent: nobody edits or deletes
  * one through the API, the office included. A consent ends by ``revoke``,
  * which keeps the row, or by a new signature superseding it.
+ * @param id Ein eindeutiger Wert, der consent record identifiziert.
  */
 export function useCommissioningConsentsRetrieve<TData = Awaited<ReturnType<typeof commissioningConsentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningConsentsRetrieve>>, TError, TData>>, }
@@ -3637,6 +3691,7 @@ export function useCommissioningConsentsRetrieve<TData = Awaited<ReturnType<type
 
 /**
  * Withdraw a previously-given consent (DSGVO Art. 7(3)).
+ * @param id Ein eindeutiger Wert, der consent record identifiziert.
  */
 export const commissioningConsentsRevokeCreate = (
     id: string,
@@ -3688,7 +3743,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningConsentsRevokeCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningConsentsRevokeCreate>>>
     export type CommissioningConsentsRevokeCreateMutationBody = ConsentRecordRevokeRequest | undefined
     export type CommissioningConsentsRevokeCreateMutationError = ErrorResponse
-    export type CommissioningConsentsRevokeCreateMutationVariables = {id: string;data?: ConsentRecordRevokeRequest}
+    export type CommissioningConsentsRevokeCreateMutationVariables = {
+/** Ein eindeutiger Wert, der consent record identifiziert. */
+id: string;data?: ConsentRecordRevokeRequest}
 
     /** Withdraw a previously-given consent (DSGVO Art. 7(3)). */
 export const useCommissioningConsentsRevokeCreate = <TError = ErrorResponse,
@@ -3849,7 +3906,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningCoopSharesCreateMutationOptions(options), queryClient);
     }
-    export const commissioningCoopSharesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der coop share identifiziert.
+ */
+export const commissioningCoopSharesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -3894,6 +3954,7 @@ export type CommissioningCoopSharesRetrieveQueryResult = NonNullable<Awaited<Ret
 export type CommissioningCoopSharesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der coop share identifiziert. */
 export function useCommissioningCoopSharesRetrieve<TData = Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3904,6 +3965,7 @@ export function useCommissioningCoopSharesRetrieve<TData = Awaited<ReturnType<ty
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der coop share identifiziert. */
 export function useCommissioningCoopSharesRetrieve<TData = Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3914,10 +3976,12 @@ export function useCommissioningCoopSharesRetrieve<TData = Awaited<ReturnType<ty
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der coop share identifiziert. */
 export function useCommissioningCoopSharesRetrieve<TData = Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der coop share identifiziert. */
 export function useCommissioningCoopSharesRetrieve<TData = Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCoopSharesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -3935,6 +3999,9 @@ export function useCommissioningCoopSharesRetrieve<TData = Awaited<ReturnType<ty
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der coop share identifiziert.
+ */
 export const commissioningCoopSharesUpdate = (
     id: string,
     coopShareRequest: CoopShareRequest,
@@ -3985,7 +4052,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCoopSharesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCoopSharesUpdate>>>
     export type CommissioningCoopSharesUpdateMutationBody = CoopShareRequest
     export type CommissioningCoopSharesUpdateMutationError = ErrorResponse
-    export type CommissioningCoopSharesUpdateMutationVariables = {id: string;data: CoopShareRequest}
+    export type CommissioningCoopSharesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der coop share identifiziert. */
+id: string;data: CoopShareRequest}
 
     export const useCommissioningCoopSharesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningCoopSharesUpdate>>, TError,CommissioningCoopSharesUpdateMutationVariables, TContext>, }
@@ -3997,7 +4066,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningCoopSharesUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningCoopSharesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der coop share identifiziert.
+ */
+export const commissioningCoopSharesPartialUpdate = (
     id: string,
     patchedCoopShareRequest?: PatchedCoopShareRequest,
  signal?: AbortSignal
@@ -4047,7 +4119,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCoopSharesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCoopSharesPartialUpdate>>>
     export type CommissioningCoopSharesPartialUpdateMutationBody = PatchedCoopShareRequest | undefined
     export type CommissioningCoopSharesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningCoopSharesPartialUpdateMutationVariables = {id: string;data?: PatchedCoopShareRequest}
+    export type CommissioningCoopSharesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der coop share identifiziert. */
+id: string;data?: PatchedCoopShareRequest}
 
     export const useCommissioningCoopSharesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningCoopSharesPartialUpdate>>, TError,CommissioningCoopSharesPartialUpdateMutationVariables, TContext>, }
@@ -4059,7 +4133,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningCoopSharesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningCoopSharesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der coop share identifiziert.
+ */
+export const commissioningCoopSharesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -4106,7 +4183,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCoopSharesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCoopSharesDestroy>>>
 
     export type CommissioningCoopSharesDestroyMutationError = ErrorResponse
-    export type CommissioningCoopSharesDestroyMutationVariables = {id: string}
+    export type CommissioningCoopSharesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der coop share identifiziert. */
+id: string}
 
     export const useCommissioningCoopSharesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningCoopSharesDestroy>>, TError,CommissioningCoopSharesDestroyMutationVariables, TContext>, }
@@ -4120,6 +4199,7 @@ const {mutation: mutationOptions} = options ?
     }
     /**
  * Office-confirm a pending coop share. The body is optional. While the tenant's onboarding mode is on, ``confirmed_at`` (YYYY-MM-DD, not in the future) dates the confirmation; no email is sent; and a share of a member who has already left can be confirmed on a day up to the exit date, after which it is cancelled with that exit date. In onboarding mode only a pending share can be confirmed, and a departed member's share is refused when the member can't be admitted (coop shares out of range). Sending ``confirmed_at`` while the mode is off is refused (400).
+ * @param id Ein eindeutiger Wert, der coop share identifiziert.
  */
 export const commissioningCoopSharesConfirmCreate = (
     id: string,
@@ -4171,7 +4251,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCoopSharesConfirmCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCoopSharesConfirmCreate>>>
     export type CommissioningCoopSharesConfirmCreateMutationBody = AdminConfirmationRequest | undefined
     export type CommissioningCoopSharesConfirmCreateMutationError = ErrorResponse
-    export type CommissioningCoopSharesConfirmCreateMutationVariables = {id: string;data?: AdminConfirmationRequest}
+    export type CommissioningCoopSharesConfirmCreateMutationVariables = {
+/** Ein eindeutiger Wert, der coop share identifiziert. */
+id: string;data?: AdminConfirmationRequest}
 
     /** Office-confirm a pending coop share. The body is optional. While the tenant's onboarding mode is on, ``confirmed_at`` (YYYY-MM-DD, not in the future) dates the confirmation; no email is sent; and a share of a member who has already left can be confirmed on a day up to the exit date, after which it is cancelled with that exit date. In onboarding mode only a pending share can be confirmed, and a departed member's share is refused when the member can't be admitted (coop shares out of range). Sending ``confirmed_at`` while the mode is off is refused (400). */
 export const useCommissioningCoopSharesConfirmCreate = <TError = ErrorResponse,
@@ -4192,6 +4274,7 @@ export const useCommissioningCoopSharesConfirmCreate = <TError = ErrorResponse,
  * builds on it (``coop_share_transfer.reversal_blocked``), when a member
  * has left since (``coop_share_transfer.reversal_after_exit``), and when
  * the result leaves a member outside the share window.
+ * @param id Ein eindeutiger Wert, der coop share identifiziert.
  */
 export const commissioningCoopSharesReverseTransferCreate = (
     id: string,
@@ -4240,7 +4323,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCoopSharesReverseTransferCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCoopSharesReverseTransferCreate>>>
 
     export type CommissioningCoopSharesReverseTransferCreateMutationError = ErrorResponse
-    export type CommissioningCoopSharesReverseTransferCreateMutationVariables = {id: string}
+    export type CommissioningCoopSharesReverseTransferCreateMutationVariables = {
+/** Ein eindeutiger Wert, der coop share identifiziert. */
+id: string}
 
     /**
  * Undo the coop share transfer that created this row, when it was
@@ -4799,7 +4884,10 @@ export const useCommissioningCrateContentsDeliveryNoteCreate = <TError = ErrorRe
       > => {
       return useMutation(getCommissioningCrateContentsDeliveryNoteCreateMutationOptions(options), queryClient);
     }
-    export const commissioningCrateContentsDeliveryNoteRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der crate delivery note content identifiziert.
+ */
+export const commissioningCrateContentsDeliveryNoteRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -4844,6 +4932,7 @@ export type CommissioningCrateContentsDeliveryNoteRetrieveQueryResult = NonNulla
 export type CommissioningCrateContentsDeliveryNoteRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der crate delivery note content identifiziert. */
 export function useCommissioningCrateContentsDeliveryNoteRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -4854,6 +4943,7 @@ export function useCommissioningCrateContentsDeliveryNoteRetrieve<TData = Awaite
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der crate delivery note content identifiziert. */
 export function useCommissioningCrateContentsDeliveryNoteRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -4864,10 +4954,12 @@ export function useCommissioningCrateContentsDeliveryNoteRetrieve<TData = Awaite
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der crate delivery note content identifiziert. */
 export function useCommissioningCrateContentsDeliveryNoteRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der crate delivery note content identifiziert. */
 export function useCommissioningCrateContentsDeliveryNoteRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -4887,6 +4979,7 @@ export function useCommissioningCrateContentsDeliveryNoteRetrieve<TData = Awaite
 
 /**
  * Set the amount, price, rabatt, tax rate and note of one crate line of a delivery note, through adjustment entries. The id names the line.
+ * @param id Ein eindeutiger Wert, der crate delivery note content identifiziert.
  */
 export const commissioningCrateContentsDeliveryNoteUpdate = (
     id: string,
@@ -4938,7 +5031,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCrateContentsDeliveryNoteUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteUpdate>>>
     export type CommissioningCrateContentsDeliveryNoteUpdateMutationBody = CrateDeliveryNoteContentWriteRequest
     export type CommissioningCrateContentsDeliveryNoteUpdateMutationError = ErrorResponse
-    export type CommissioningCrateContentsDeliveryNoteUpdateMutationVariables = {id: string;data: CrateDeliveryNoteContentWriteRequest}
+    export type CommissioningCrateContentsDeliveryNoteUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der crate delivery note content identifiziert. */
+id: string;data: CrateDeliveryNoteContentWriteRequest}
 
     /** Set the amount, price, rabatt, tax rate and note of one crate line of a delivery note, through adjustment entries. The id names the line. */
 export const useCommissioningCrateContentsDeliveryNoteUpdate = <TError = ErrorResponse,
@@ -4951,7 +5046,10 @@ export const useCommissioningCrateContentsDeliveryNoteUpdate = <TError = ErrorRe
       > => {
       return useMutation(getCommissioningCrateContentsDeliveryNoteUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningCrateContentsDeliveryNotePartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der crate delivery note content identifiziert.
+ */
+export const commissioningCrateContentsDeliveryNotePartialUpdate = (
     id: string,
     patchedCrateDeliveryNoteContentWriteRequest?: PatchedCrateDeliveryNoteContentWriteRequest,
  signal?: AbortSignal
@@ -5001,7 +5099,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCrateContentsDeliveryNotePartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNotePartialUpdate>>>
     export type CommissioningCrateContentsDeliveryNotePartialUpdateMutationBody = PatchedCrateDeliveryNoteContentWriteRequest | undefined
     export type CommissioningCrateContentsDeliveryNotePartialUpdateMutationError = ErrorResponse
-    export type CommissioningCrateContentsDeliveryNotePartialUpdateMutationVariables = {id: string;data?: PatchedCrateDeliveryNoteContentWriteRequest}
+    export type CommissioningCrateContentsDeliveryNotePartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der crate delivery note content identifiziert. */
+id: string;data?: PatchedCrateDeliveryNoteContentWriteRequest}
 
     export const useCommissioningCrateContentsDeliveryNotePartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNotePartialUpdate>>, TError,CommissioningCrateContentsDeliveryNotePartialUpdateMutationVariables, TContext>, }
@@ -5015,6 +5115,7 @@ const {mutation: mutationOptions} = options ?
     }
     /**
  * Delete one crate line of a delivery note. The id names the line.
+ * @param id Ein eindeutiger Wert, der crate delivery note content identifiziert.
  */
 export const commissioningCrateContentsDeliveryNoteDestroy = (
     id: string,
@@ -5065,7 +5166,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCrateContentsDeliveryNoteDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCrateContentsDeliveryNoteDestroy>>>
 
     export type CommissioningCrateContentsDeliveryNoteDestroyMutationError = ErrorResponse
-    export type CommissioningCrateContentsDeliveryNoteDestroyMutationVariables = {id: string;params: CommissioningCrateContentsDeliveryNoteDestroyParams}
+    export type CommissioningCrateContentsDeliveryNoteDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der crate delivery note content identifiziert. */
+id: string;params: CommissioningCrateContentsDeliveryNoteDestroyParams}
 
     /** Delete one crate line of a delivery note. The id names the line. */
 export const useCommissioningCrateContentsDeliveryNoteDestroy = <TError = ErrorResponse,
@@ -5237,7 +5340,10 @@ export const useCommissioningCrateContentsInvoiceCreate = <TError = ErrorRespons
       > => {
       return useMutation(getCommissioningCrateContentsInvoiceCreateMutationOptions(options), queryClient);
     }
-    export const commissioningCrateContentsInvoiceRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der crate content invoice reseller identifiziert.
+ */
+export const commissioningCrateContentsInvoiceRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -5282,6 +5388,7 @@ export type CommissioningCrateContentsInvoiceRetrieveQueryResult = NonNullable<A
 export type CommissioningCrateContentsInvoiceRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der crate content invoice reseller identifiziert. */
 export function useCommissioningCrateContentsInvoiceRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -5292,6 +5399,7 @@ export function useCommissioningCrateContentsInvoiceRetrieve<TData = Awaited<Ret
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der crate content invoice reseller identifiziert. */
 export function useCommissioningCrateContentsInvoiceRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -5302,10 +5410,12 @@ export function useCommissioningCrateContentsInvoiceRetrieve<TData = Awaited<Ret
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der crate content invoice reseller identifiziert. */
 export function useCommissioningCrateContentsInvoiceRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der crate content invoice reseller identifiziert. */
 export function useCommissioningCrateContentsInvoiceRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateContentsInvoiceRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -5325,6 +5435,7 @@ export function useCommissioningCrateContentsInvoiceRetrieve<TData = Awaited<Ret
 
 /**
  * Set the amount, price, rabatt, tax rate and note of one crate line of an invoice, through adjustment entries. The id names the line.
+ * @param id Ein eindeutiger Wert, der crate content invoice reseller identifiziert.
  */
 export const commissioningCrateContentsInvoiceUpdate = (
     id: string,
@@ -5376,7 +5487,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCrateContentsInvoiceUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCrateContentsInvoiceUpdate>>>
     export type CommissioningCrateContentsInvoiceUpdateMutationBody = CrateInvoiceContentWriteRequest
     export type CommissioningCrateContentsInvoiceUpdateMutationError = ErrorResponse
-    export type CommissioningCrateContentsInvoiceUpdateMutationVariables = {id: string;data: CrateInvoiceContentWriteRequest}
+    export type CommissioningCrateContentsInvoiceUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der crate content invoice reseller identifiziert. */
+id: string;data: CrateInvoiceContentWriteRequest}
 
     /** Set the amount, price, rabatt, tax rate and note of one crate line of an invoice, through adjustment entries. The id names the line. */
 export const useCommissioningCrateContentsInvoiceUpdate = <TError = ErrorResponse,
@@ -5389,7 +5502,10 @@ export const useCommissioningCrateContentsInvoiceUpdate = <TError = ErrorRespons
       > => {
       return useMutation(getCommissioningCrateContentsInvoiceUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningCrateContentsInvoicePartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der crate content invoice reseller identifiziert.
+ */
+export const commissioningCrateContentsInvoicePartialUpdate = (
     id: string,
     patchedCrateInvoiceContentWriteRequest?: PatchedCrateInvoiceContentWriteRequest,
  signal?: AbortSignal
@@ -5439,7 +5555,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCrateContentsInvoicePartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCrateContentsInvoicePartialUpdate>>>
     export type CommissioningCrateContentsInvoicePartialUpdateMutationBody = PatchedCrateInvoiceContentWriteRequest | undefined
     export type CommissioningCrateContentsInvoicePartialUpdateMutationError = ErrorResponse
-    export type CommissioningCrateContentsInvoicePartialUpdateMutationVariables = {id: string;data?: PatchedCrateInvoiceContentWriteRequest}
+    export type CommissioningCrateContentsInvoicePartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der crate content invoice reseller identifiziert. */
+id: string;data?: PatchedCrateInvoiceContentWriteRequest}
 
     export const useCommissioningCrateContentsInvoicePartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningCrateContentsInvoicePartialUpdate>>, TError,CommissioningCrateContentsInvoicePartialUpdateMutationVariables, TContext>, }
@@ -5453,6 +5571,7 @@ const {mutation: mutationOptions} = options ?
     }
     /**
  * Delete one crate line of an invoice. The id names the line.
+ * @param id Ein eindeutiger Wert, der crate content invoice reseller identifiziert.
  */
 export const commissioningCrateContentsInvoiceDestroy = (
     id: string,
@@ -5503,7 +5622,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCrateContentsInvoiceDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCrateContentsInvoiceDestroy>>>
 
     export type CommissioningCrateContentsInvoiceDestroyMutationError = ErrorResponse
-    export type CommissioningCrateContentsInvoiceDestroyMutationVariables = {id: string;params: CommissioningCrateContentsInvoiceDestroyParams}
+    export type CommissioningCrateContentsInvoiceDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der crate content invoice reseller identifiziert. */
+id: string;params: CommissioningCrateContentsInvoiceDestroyParams}
 
     /** Delete one crate line of an invoice. The id names the line. */
 export const useCommissioningCrateContentsInvoiceDestroy = <TError = ErrorResponse,
@@ -5711,6 +5832,7 @@ export const useCommissioningCrateNetPricesCreate = <TError = ErrorResponse,
  *
  * Prices are time-bound with valid_from / valid_until dates. Pass
  * ``?current=true`` to filter to the row that's currently valid.
+ * @param id Ein eindeutiger Wert, der crate net price identifiziert.
  */
 export const commissioningCrateNetPricesRetrieve = (
     id: string,
@@ -5762,6 +5884,7 @@ export type CommissioningCrateNetPricesRetrieveQueryError = ErrorResponse
  *
  * Prices are time-bound with valid_from / valid_until dates. Pass
  * ``?current=true`` to filter to the row that's currently valid.
+ * @param id Ein eindeutiger Wert, der crate net price identifiziert.
  */
 export function useCommissioningCrateNetPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateNetPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateNetPricesRetrieve>>, TError, TData>> & Pick<
@@ -5778,6 +5901,7 @@ export function useCommissioningCrateNetPricesRetrieve<TData = Awaited<ReturnTyp
  *
  * Prices are time-bound with valid_from / valid_until dates. Pass
  * ``?current=true`` to filter to the row that's currently valid.
+ * @param id Ein eindeutiger Wert, der crate net price identifiziert.
  */
 export function useCommissioningCrateNetPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateNetPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateNetPricesRetrieve>>, TError, TData>> & Pick<
@@ -5794,6 +5918,7 @@ export function useCommissioningCrateNetPricesRetrieve<TData = Awaited<ReturnTyp
  *
  * Prices are time-bound with valid_from / valid_until dates. Pass
  * ``?current=true`` to filter to the row that's currently valid.
+ * @param id Ein eindeutiger Wert, der crate net price identifiziert.
  */
 export function useCommissioningCrateNetPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateNetPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateNetPricesRetrieve>>, TError, TData>>, }
@@ -5804,6 +5929,7 @@ export function useCommissioningCrateNetPricesRetrieve<TData = Awaited<ReturnTyp
  *
  * Prices are time-bound with valid_from / valid_until dates. Pass
  * ``?current=true`` to filter to the row that's currently valid.
+ * @param id Ein eindeutiger Wert, der crate net price identifiziert.
  */
 export function useCommissioningCrateNetPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningCrateNetPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCrateNetPricesRetrieve>>, TError, TData>>, }
@@ -5827,6 +5953,7 @@ export function useCommissioningCrateNetPricesRetrieve<TData = Awaited<ReturnTyp
  *
  * Prices are time-bound with valid_from / valid_until dates. Pass
  * ``?current=true`` to filter to the row that's currently valid.
+ * @param id Ein eindeutiger Wert, der crate net price identifiziert.
  */
 export const commissioningCrateNetPricesUpdate = (
     id: string,
@@ -5878,7 +6005,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCrateNetPricesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCrateNetPricesUpdate>>>
     export type CommissioningCrateNetPricesUpdateMutationBody = CrateNetPriceRequest
     export type CommissioningCrateNetPricesUpdateMutationError = ErrorResponse
-    export type CommissioningCrateNetPricesUpdateMutationVariables = {id: string;data: CrateNetPriceRequest}
+    export type CommissioningCrateNetPricesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der crate net price identifiziert. */
+id: string;data: CrateNetPriceRequest}
 
     /**
  * ViewSet for managing crate prices.
@@ -5901,6 +6030,7 @@ export const useCommissioningCrateNetPricesUpdate = <TError = ErrorResponse,
  *
  * Prices are time-bound with valid_from / valid_until dates. Pass
  * ``?current=true`` to filter to the row that's currently valid.
+ * @param id Ein eindeutiger Wert, der crate net price identifiziert.
  */
 export const commissioningCrateNetPricesPartialUpdate = (
     id: string,
@@ -5952,7 +6082,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCrateNetPricesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCrateNetPricesPartialUpdate>>>
     export type CommissioningCrateNetPricesPartialUpdateMutationBody = PatchedCrateNetPriceRequest | undefined
     export type CommissioningCrateNetPricesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningCrateNetPricesPartialUpdateMutationVariables = {id: string;data?: PatchedCrateNetPriceRequest}
+    export type CommissioningCrateNetPricesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der crate net price identifiziert. */
+id: string;data?: PatchedCrateNetPriceRequest}
 
     /**
  * ViewSet for managing crate prices.
@@ -5975,6 +6107,7 @@ export const useCommissioningCrateNetPricesPartialUpdate = <TError = ErrorRespon
  *
  * Prices are time-bound with valid_from / valid_until dates. Pass
  * ``?current=true`` to filter to the row that's currently valid.
+ * @param id Ein eindeutiger Wert, der crate net price identifiziert.
  */
 export const commissioningCrateNetPricesDestroy = (
     id: string,
@@ -6023,7 +6156,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCrateNetPricesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCrateNetPricesDestroy>>>
 
     export type CommissioningCrateNetPricesDestroyMutationError = ErrorResponse
-    export type CommissioningCrateNetPricesDestroyMutationVariables = {id: string}
+    export type CommissioningCrateNetPricesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der crate net price identifiziert. */
+id: string}
 
     /**
  * ViewSet for managing crate prices.
@@ -6202,6 +6337,7 @@ export const useCommissioningCratesCreate = <TError = ErrorResponse,
     }
     /**
  * ViewSet for managing crates (containers for delivery).
+ * @param id Ein eindeutiger Wert, der crate identifiziert.
  */
 export const commissioningCratesRetrieve = (
     id: string,
@@ -6248,7 +6384,10 @@ export type CommissioningCratesRetrieveQueryResult = NonNullable<Awaited<ReturnT
 export type CommissioningCratesRetrieveQueryError = ErrorResponse
 
 
-/** ViewSet for managing crates (containers for delivery). */
+/**
+ * ViewSet for managing crates (containers for delivery).
+ * @param id Ein eindeutiger Wert, der crate identifiziert.
+ */
 export function useCommissioningCratesRetrieve<TData = Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -6259,7 +6398,10 @@ export function useCommissioningCratesRetrieve<TData = Awaited<ReturnType<typeof
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError> }
-/** ViewSet for managing crates (containers for delivery). */
+/**
+ * ViewSet for managing crates (containers for delivery).
+ * @param id Ein eindeutiger Wert, der crate identifiziert.
+ */
 export function useCommissioningCratesRetrieve<TData = Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -6270,12 +6412,18 @@ export function useCommissioningCratesRetrieve<TData = Awaited<ReturnType<typeof
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError> }
-/** ViewSet for managing crates (containers for delivery). */
+/**
+ * ViewSet for managing crates (containers for delivery).
+ * @param id Ein eindeutiger Wert, der crate identifiziert.
+ */
 export function useCommissioningCratesRetrieve<TData = Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError> }
-/** ViewSet for managing crates (containers for delivery). */
+/**
+ * ViewSet for managing crates (containers for delivery).
+ * @param id Ein eindeutiger Wert, der crate identifiziert.
+ */
 export function useCommissioningCratesRetrieve<TData = Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningCratesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -6295,6 +6443,7 @@ export function useCommissioningCratesRetrieve<TData = Awaited<ReturnType<typeof
 
 /**
  * ViewSet for managing crates (containers for delivery).
+ * @param id Ein eindeutiger Wert, der crate identifiziert.
  */
 export const commissioningCratesUpdate = (
     id: string,
@@ -6346,7 +6495,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCratesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCratesUpdate>>>
     export type CommissioningCratesUpdateMutationBody = CrateRequest
     export type CommissioningCratesUpdateMutationError = ErrorResponse
-    export type CommissioningCratesUpdateMutationVariables = {id: string;data: CrateRequest}
+    export type CommissioningCratesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der crate identifiziert. */
+id: string;data: CrateRequest}
 
     /** ViewSet for managing crates (containers for delivery). */
 export const useCommissioningCratesUpdate = <TError = ErrorResponse,
@@ -6361,6 +6512,7 @@ export const useCommissioningCratesUpdate = <TError = ErrorResponse,
     }
     /**
  * ViewSet for managing crates (containers for delivery).
+ * @param id Ein eindeutiger Wert, der crate identifiziert.
  */
 export const commissioningCratesPartialUpdate = (
     id: string,
@@ -6412,7 +6564,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCratesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCratesPartialUpdate>>>
     export type CommissioningCratesPartialUpdateMutationBody = PatchedCrateRequest | undefined
     export type CommissioningCratesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningCratesPartialUpdateMutationVariables = {id: string;data?: PatchedCrateRequest}
+    export type CommissioningCratesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der crate identifiziert. */
+id: string;data?: PatchedCrateRequest}
 
     /** ViewSet for managing crates (containers for delivery). */
 export const useCommissioningCratesPartialUpdate = <TError = ErrorResponse,
@@ -6427,6 +6581,7 @@ export const useCommissioningCratesPartialUpdate = <TError = ErrorResponse,
     }
     /**
  * ViewSet for managing crates (containers for delivery).
+ * @param id Ein eindeutiger Wert, der crate identifiziert.
  */
 export const commissioningCratesDestroy = (
     id: string,
@@ -6475,7 +6630,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningCratesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningCratesDestroy>>>
 
     export type CommissioningCratesDestroyMutationError = ErrorResponse
-    export type CommissioningCratesDestroyMutationVariables = {id: string}
+    export type CommissioningCratesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der crate identifiziert. */
+id: string}
 
     /** ViewSet for managing crates (containers for delivery). */
 export const useCommissioningCratesDestroy = <TError = ErrorResponse,
@@ -7481,6 +7638,7 @@ export const useCommissioningDefaultShareArticlesInShareCreate = <TError = Error
  * pivot table: rows are share articles, columns are share-type variations
  * (grouped by their share type). Each cell stores the quantity in the
  * underlying ``DefaultShareArticleInShare`` row.
+ * @param id Ein eindeutiger Wert, der default share article in share identifiziert.
  */
 export const commissioningDefaultShareArticlesInShareRetrieve = (
     id: string,
@@ -7534,6 +7692,7 @@ export type CommissioningDefaultShareArticlesInShareRetrieveQueryError = ErrorRe
  * pivot table: rows are share articles, columns are share-type variations
  * (grouped by their share type). Each cell stores the quantity in the
  * underlying ``DefaultShareArticleInShare`` row.
+ * @param id Ein eindeutiger Wert, der default share article in share identifiziert.
  */
 export function useCommissioningDefaultShareArticlesInShareRetrieve<TData = Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareRetrieve>>, TError, TData>> & Pick<
@@ -7552,6 +7711,7 @@ export function useCommissioningDefaultShareArticlesInShareRetrieve<TData = Awai
  * pivot table: rows are share articles, columns are share-type variations
  * (grouped by their share type). Each cell stores the quantity in the
  * underlying ``DefaultShareArticleInShare`` row.
+ * @param id Ein eindeutiger Wert, der default share article in share identifiziert.
  */
 export function useCommissioningDefaultShareArticlesInShareRetrieve<TData = Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareRetrieve>>, TError, TData>> & Pick<
@@ -7570,6 +7730,7 @@ export function useCommissioningDefaultShareArticlesInShareRetrieve<TData = Awai
  * pivot table: rows are share articles, columns are share-type variations
  * (grouped by their share type). Each cell stores the quantity in the
  * underlying ``DefaultShareArticleInShare`` row.
+ * @param id Ein eindeutiger Wert, der default share article in share identifiziert.
  */
 export function useCommissioningDefaultShareArticlesInShareRetrieve<TData = Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareRetrieve>>, TError, TData>>, }
@@ -7582,6 +7743,7 @@ export function useCommissioningDefaultShareArticlesInShareRetrieve<TData = Awai
  * pivot table: rows are share articles, columns are share-type variations
  * (grouped by their share type). Each cell stores the quantity in the
  * underlying ``DefaultShareArticleInShare`` row.
+ * @param id Ein eindeutiger Wert, der default share article in share identifiziert.
  */
 export function useCommissioningDefaultShareArticlesInShareRetrieve<TData = Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareRetrieve>>, TError, TData>>, }
@@ -7607,6 +7769,7 @@ export function useCommissioningDefaultShareArticlesInShareRetrieve<TData = Awai
  * pivot table: rows are share articles, columns are share-type variations
  * (grouped by their share type). Each cell stores the quantity in the
  * underlying ``DefaultShareArticleInShare`` row.
+ * @param id Ein eindeutiger Wert, der default share article in share identifiziert.
  */
 export const commissioningDefaultShareArticlesInShareUpdate = (
     id: string,
@@ -7658,7 +7821,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDefaultShareArticlesInShareUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareUpdate>>>
     export type CommissioningDefaultShareArticlesInShareUpdateMutationBody = DefaultShareArticleInShareRequest
     export type CommissioningDefaultShareArticlesInShareUpdateMutationError = ErrorResponse
-    export type CommissioningDefaultShareArticlesInShareUpdateMutationVariables = {id: string;data: DefaultShareArticleInShareRequest}
+    export type CommissioningDefaultShareArticlesInShareUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der default share article in share identifiziert. */
+id: string;data: DefaultShareArticleInShareRequest}
 
     /**
  * Default quantity of a ``ShareArticle`` inside each ``ShareTypeVariation``.
@@ -7685,6 +7850,7 @@ export const useCommissioningDefaultShareArticlesInShareUpdate = <TError = Error
  * pivot table: rows are share articles, columns are share-type variations
  * (grouped by their share type). Each cell stores the quantity in the
  * underlying ``DefaultShareArticleInShare`` row.
+ * @param id Ein eindeutiger Wert, der default share article in share identifiziert.
  */
 export const commissioningDefaultShareArticlesInSharePartialUpdate = (
     id: string,
@@ -7736,7 +7902,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDefaultShareArticlesInSharePartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDefaultShareArticlesInSharePartialUpdate>>>
     export type CommissioningDefaultShareArticlesInSharePartialUpdateMutationBody = PatchedDefaultShareArticleInShareRequest | undefined
     export type CommissioningDefaultShareArticlesInSharePartialUpdateMutationError = ErrorResponse
-    export type CommissioningDefaultShareArticlesInSharePartialUpdateMutationVariables = {id: string;data?: PatchedDefaultShareArticleInShareRequest}
+    export type CommissioningDefaultShareArticlesInSharePartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der default share article in share identifiziert. */
+id: string;data?: PatchedDefaultShareArticleInShareRequest}
 
     /**
  * Default quantity of a ``ShareArticle`` inside each ``ShareTypeVariation``.
@@ -7763,6 +7931,7 @@ export const useCommissioningDefaultShareArticlesInSharePartialUpdate = <TError 
  * pivot table: rows are share articles, columns are share-type variations
  * (grouped by their share type). Each cell stores the quantity in the
  * underlying ``DefaultShareArticleInShare`` row.
+ * @param id Ein eindeutiger Wert, der default share article in share identifiziert.
  */
 export const commissioningDefaultShareArticlesInShareDestroy = (
     id: string,
@@ -7811,7 +7980,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDefaultShareArticlesInShareDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDefaultShareArticlesInShareDestroy>>>
 
     export type CommissioningDefaultShareArticlesInShareDestroyMutationError = ErrorResponse
-    export type CommissioningDefaultShareArticlesInShareDestroyMutationVariables = {id: string}
+    export type CommissioningDefaultShareArticlesInShareDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der default share article in share identifiziert. */
+id: string}
 
     /**
  * Default quantity of a ``ShareArticle`` inside each ``ShareTypeVariation``.
@@ -8585,6 +8756,7 @@ export const useCommissioningDeliveryExceptionPeriodsCreate = <TError = ErrorRes
  * newly-paused weeks; a deleted/shortened pause re-materialises them in the
  * freed weeks. Both recompute the affected shares and re-plan charges (future
  * weeks only — an issued/paid week is never retro-edited).
+ * @param id Ein eindeutiger Wert, der delivery exception period identifiziert.
  */
 export const commissioningDeliveryExceptionPeriodsRetrieve = (
     id: string,
@@ -8640,6 +8812,7 @@ export type CommissioningDeliveryExceptionPeriodsRetrieveQueryError = ErrorRespo
  * newly-paused weeks; a deleted/shortened pause re-materialises them in the
  * freed weeks. Both recompute the affected shares and re-plan charges (future
  * weeks only — an issued/paid week is never retro-edited).
+ * @param id Ein eindeutiger Wert, der delivery exception period identifiziert.
  */
 export function useCommissioningDeliveryExceptionPeriodsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsRetrieve>>, TError, TData>> & Pick<
@@ -8660,6 +8833,7 @@ export function useCommissioningDeliveryExceptionPeriodsRetrieve<TData = Awaited
  * newly-paused weeks; a deleted/shortened pause re-materialises them in the
  * freed weeks. Both recompute the affected shares and re-plan charges (future
  * weeks only — an issued/paid week is never retro-edited).
+ * @param id Ein eindeutiger Wert, der delivery exception period identifiziert.
  */
 export function useCommissioningDeliveryExceptionPeriodsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsRetrieve>>, TError, TData>> & Pick<
@@ -8680,6 +8854,7 @@ export function useCommissioningDeliveryExceptionPeriodsRetrieve<TData = Awaited
  * newly-paused weeks; a deleted/shortened pause re-materialises them in the
  * freed weeks. Both recompute the affected shares and re-plan charges (future
  * weeks only — an issued/paid week is never retro-edited).
+ * @param id Ein eindeutiger Wert, der delivery exception period identifiziert.
  */
 export function useCommissioningDeliveryExceptionPeriodsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsRetrieve>>, TError, TData>>, }
@@ -8694,6 +8869,7 @@ export function useCommissioningDeliveryExceptionPeriodsRetrieve<TData = Awaited
  * newly-paused weeks; a deleted/shortened pause re-materialises them in the
  * freed weeks. Both recompute the affected shares and re-plan charges (future
  * weeks only — an issued/paid week is never retro-edited).
+ * @param id Ein eindeutiger Wert, der delivery exception period identifiziert.
  */
 export function useCommissioningDeliveryExceptionPeriodsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsRetrieve>>, TError, TData>>, }
@@ -8721,6 +8897,7 @@ export function useCommissioningDeliveryExceptionPeriodsRetrieve<TData = Awaited
  * newly-paused weeks; a deleted/shortened pause re-materialises them in the
  * freed weeks. Both recompute the affected shares and re-plan charges (future
  * weeks only — an issued/paid week is never retro-edited).
+ * @param id Ein eindeutiger Wert, der delivery exception period identifiziert.
  */
 export const commissioningDeliveryExceptionPeriodsUpdate = (
     id: string,
@@ -8772,7 +8949,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryExceptionPeriodsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsUpdate>>>
     export type CommissioningDeliveryExceptionPeriodsUpdateMutationBody = DeliveryExceptionPeriodRequest
     export type CommissioningDeliveryExceptionPeriodsUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryExceptionPeriodsUpdateMutationVariables = {id: string;data: DeliveryExceptionPeriodRequest}
+    export type CommissioningDeliveryExceptionPeriodsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery exception period identifiziert. */
+id: string;data: DeliveryExceptionPeriodRequest}
 
     /**
  * CRUD for delivery exceptions ("Lieferpausen"). Office writes; members
@@ -8803,6 +8982,7 @@ export const useCommissioningDeliveryExceptionPeriodsUpdate = <TError = ErrorRes
  * newly-paused weeks; a deleted/shortened pause re-materialises them in the
  * freed weeks. Both recompute the affected shares and re-plan charges (future
  * weeks only — an issued/paid week is never retro-edited).
+ * @param id Ein eindeutiger Wert, der delivery exception period identifiziert.
  */
 export const commissioningDeliveryExceptionPeriodsPartialUpdate = (
     id: string,
@@ -8854,7 +9034,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryExceptionPeriodsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsPartialUpdate>>>
     export type CommissioningDeliveryExceptionPeriodsPartialUpdateMutationBody = PatchedDeliveryExceptionPeriodRequest | undefined
     export type CommissioningDeliveryExceptionPeriodsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryExceptionPeriodsPartialUpdateMutationVariables = {id: string;data?: PatchedDeliveryExceptionPeriodRequest}
+    export type CommissioningDeliveryExceptionPeriodsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery exception period identifiziert. */
+id: string;data?: PatchedDeliveryExceptionPeriodRequest}
 
     /**
  * CRUD for delivery exceptions ("Lieferpausen"). Office writes; members
@@ -8885,6 +9067,7 @@ export const useCommissioningDeliveryExceptionPeriodsPartialUpdate = <TError = E
  * newly-paused weeks; a deleted/shortened pause re-materialises them in the
  * freed weeks. Both recompute the affected shares and re-plan charges (future
  * weeks only — an issued/paid week is never retro-edited).
+ * @param id Ein eindeutiger Wert, der delivery exception period identifiziert.
  */
 export const commissioningDeliveryExceptionPeriodsDestroy = (
     id: string,
@@ -8933,7 +9116,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryExceptionPeriodsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryExceptionPeriodsDestroy>>>
 
     export type CommissioningDeliveryExceptionPeriodsDestroyMutationError = ErrorResponse
-    export type CommissioningDeliveryExceptionPeriodsDestroyMutationVariables = {id: string}
+    export type CommissioningDeliveryExceptionPeriodsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der delivery exception period identifiziert. */
+id: string}
 
     /**
  * CRUD for delivery exceptions ("Lieferpausen"). Office writes; members
@@ -9103,7 +9288,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningDeliveryNoteContentsCreateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryNoteContentsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery note content identifiziert.
+ */
+export const commissioningDeliveryNoteContentsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -9148,6 +9336,7 @@ export type CommissioningDeliveryNoteContentsRetrieveQueryResult = NonNullable<A
 export type CommissioningDeliveryNoteContentsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der delivery note content identifiziert. */
 export function useCommissioningDeliveryNoteContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -9158,6 +9347,7 @@ export function useCommissioningDeliveryNoteContentsRetrieve<TData = Awaited<Ret
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery note content identifiziert. */
 export function useCommissioningDeliveryNoteContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -9168,10 +9358,12 @@ export function useCommissioningDeliveryNoteContentsRetrieve<TData = Awaited<Ret
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery note content identifiziert. */
 export function useCommissioningDeliveryNoteContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery note content identifiziert. */
 export function useCommissioningDeliveryNoteContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -9189,6 +9381,9 @@ export function useCommissioningDeliveryNoteContentsRetrieve<TData = Awaited<Ret
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der delivery note content identifiziert.
+ */
 export const commissioningDeliveryNoteContentsUpdate = (
     id: string,
     deliveryNoteResellerContentRequest: DeliveryNoteResellerContentRequest,
@@ -9239,7 +9434,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryNoteContentsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsUpdate>>>
     export type CommissioningDeliveryNoteContentsUpdateMutationBody = DeliveryNoteResellerContentRequest
     export type CommissioningDeliveryNoteContentsUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryNoteContentsUpdateMutationVariables = {id: string;data: DeliveryNoteResellerContentRequest}
+    export type CommissioningDeliveryNoteContentsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery note content identifiziert. */
+id: string;data: DeliveryNoteResellerContentRequest}
 
     export const useCommissioningDeliveryNoteContentsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsUpdate>>, TError,CommissioningDeliveryNoteContentsUpdateMutationVariables, TContext>, }
@@ -9251,7 +9448,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningDeliveryNoteContentsUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryNoteContentsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery note content identifiziert.
+ */
+export const commissioningDeliveryNoteContentsPartialUpdate = (
     id: string,
     patchedDeliveryNoteResellerContentRequest?: PatchedDeliveryNoteResellerContentRequest,
  signal?: AbortSignal
@@ -9301,7 +9501,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryNoteContentsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsPartialUpdate>>>
     export type CommissioningDeliveryNoteContentsPartialUpdateMutationBody = PatchedDeliveryNoteResellerContentRequest | undefined
     export type CommissioningDeliveryNoteContentsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryNoteContentsPartialUpdateMutationVariables = {id: string;data?: PatchedDeliveryNoteResellerContentRequest}
+    export type CommissioningDeliveryNoteContentsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery note content identifiziert. */
+id: string;data?: PatchedDeliveryNoteResellerContentRequest}
 
     export const useCommissioningDeliveryNoteContentsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsPartialUpdate>>, TError,CommissioningDeliveryNoteContentsPartialUpdateMutationVariables, TContext>, }
@@ -9313,7 +9515,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningDeliveryNoteContentsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryNoteContentsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery note content identifiziert.
+ */
+export const commissioningDeliveryNoteContentsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -9360,7 +9565,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryNoteContentsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsDestroy>>>
 
     export type CommissioningDeliveryNoteContentsDestroyMutationError = ErrorResponse
-    export type CommissioningDeliveryNoteContentsDestroyMutationVariables = {id: string}
+    export type CommissioningDeliveryNoteContentsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der delivery note content identifiziert. */
+id: string}
 
     export const useCommissioningDeliveryNoteContentsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNoteContentsDestroy>>, TError,CommissioningDeliveryNoteContentsDestroyMutationVariables, TContext>, }
@@ -9519,7 +9726,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningDeliveryNotesCreateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryNotesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery note reseller identifiziert.
+ */
+export const commissioningDeliveryNotesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -9564,6 +9774,7 @@ export type CommissioningDeliveryNotesRetrieveQueryResult = NonNullable<Awaited<
 export type CommissioningDeliveryNotesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der delivery note reseller identifiziert. */
 export function useCommissioningDeliveryNotesRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -9574,6 +9785,7 @@ export function useCommissioningDeliveryNotesRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery note reseller identifiziert. */
 export function useCommissioningDeliveryNotesRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -9584,10 +9796,12 @@ export function useCommissioningDeliveryNotesRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery note reseller identifiziert. */
 export function useCommissioningDeliveryNotesRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery note reseller identifiziert. */
 export function useCommissioningDeliveryNotesRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -9605,6 +9819,9 @@ export function useCommissioningDeliveryNotesRetrieve<TData = Awaited<ReturnType
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der delivery note reseller identifiziert.
+ */
 export const commissioningDeliveryNotesUpdate = (
     id: string,
     deliveryNoteResellerRequest?: DeliveryNoteResellerRequest,
@@ -9655,7 +9872,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryNotesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNotesUpdate>>>
     export type CommissioningDeliveryNotesUpdateMutationBody = DeliveryNoteResellerRequest | undefined
     export type CommissioningDeliveryNotesUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryNotesUpdateMutationVariables = {id: string;data?: DeliveryNoteResellerRequest}
+    export type CommissioningDeliveryNotesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery note reseller identifiziert. */
+id: string;data?: DeliveryNoteResellerRequest}
 
     export const useCommissioningDeliveryNotesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesUpdate>>, TError,CommissioningDeliveryNotesUpdateMutationVariables, TContext>, }
@@ -9667,7 +9886,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningDeliveryNotesUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryNotesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery note reseller identifiziert.
+ */
+export const commissioningDeliveryNotesPartialUpdate = (
     id: string,
     patchedDeliveryNoteResellerRequest?: PatchedDeliveryNoteResellerRequest,
  signal?: AbortSignal
@@ -9717,7 +9939,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryNotesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNotesPartialUpdate>>>
     export type CommissioningDeliveryNotesPartialUpdateMutationBody = PatchedDeliveryNoteResellerRequest | undefined
     export type CommissioningDeliveryNotesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryNotesPartialUpdateMutationVariables = {id: string;data?: PatchedDeliveryNoteResellerRequest}
+    export type CommissioningDeliveryNotesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery note reseller identifiziert. */
+id: string;data?: PatchedDeliveryNoteResellerRequest}
 
     export const useCommissioningDeliveryNotesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesPartialUpdate>>, TError,CommissioningDeliveryNotesPartialUpdateMutationVariables, TContext>, }
@@ -9729,7 +9953,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningDeliveryNotesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryNotesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery note reseller identifiziert.
+ */
+export const commissioningDeliveryNotesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -9776,7 +10003,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryNotesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNotesDestroy>>>
 
     export type CommissioningDeliveryNotesDestroyMutationError = ErrorResponse
-    export type CommissioningDeliveryNotesDestroyMutationVariables = {id: string}
+    export type CommissioningDeliveryNotesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der delivery note reseller identifiziert. */
+id: string}
 
     export const useCommissioningDeliveryNotesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesDestroy>>, TError,CommissioningDeliveryNotesDestroyMutationVariables, TContext>, }
@@ -9799,6 +10028,7 @@ const {mutation: mutationOptions} = options ?
  * email did not go out: the mail server refused it (its EmailLog
  * row has the error), or the tenant has no SMTP host, or the PDF
  * or template could not be loaded (logged server-side).
+ * @param id Ein eindeutiger Wert, der delivery note reseller identifiziert.
  */
 export const commissioningDeliveryNotesSendToResellerCreate = (
     id: string,
@@ -9847,7 +10077,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryNotesSendToResellerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNotesSendToResellerCreate>>>
 
     export type CommissioningDeliveryNotesSendToResellerCreateMutationError = ErrorResponse
-    export type CommissioningDeliveryNotesSendToResellerCreateMutationVariables = {id: string}
+    export type CommissioningDeliveryNotesSendToResellerCreateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery note reseller identifiziert. */
+id: string}
 
     /**
  * Manually send the DN PDF to the reseller's invoice_email.
@@ -9871,7 +10103,10 @@ export const useCommissioningDeliveryNotesSendToResellerCreate = <TError = Error
       > => {
       return useMutation(getCommissioningDeliveryNotesSendToResellerCreateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryNotesUploadPdfCreate = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery note reseller identifiziert.
+ */
+export const commissioningDeliveryNotesUploadPdfCreate = (
     id: string,
     commissioningDeliveryNotesUploadPdfCreateBody?: CommissioningDeliveryNotesUploadPdfCreateBody,
  signal?: AbortSignal
@@ -9928,7 +10163,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryNotesUploadPdfCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNotesUploadPdfCreate>>>
     export type CommissioningDeliveryNotesUploadPdfCreateMutationBody = CommissioningDeliveryNotesUploadPdfCreateBody | undefined
     export type CommissioningDeliveryNotesUploadPdfCreateMutationError = ErrorResponse
-    export type CommissioningDeliveryNotesUploadPdfCreateMutationVariables = {id: string;data?: CommissioningDeliveryNotesUploadPdfCreateBody}
+    export type CommissioningDeliveryNotesUploadPdfCreateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery note reseller identifiziert. */
+id: string;data?: CommissioningDeliveryNotesUploadPdfCreateBody}
 
     export const useCommissioningDeliveryNotesUploadPdfCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesUploadPdfCreate>>, TError,CommissioningDeliveryNotesUploadPdfCreateMutationVariables, TContext>, }
@@ -10346,7 +10583,10 @@ export const useCommissioningDeliveryStationsCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningDeliveryStationsCreateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryStationsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery station identifiziert.
+ */
+export const commissioningDeliveryStationsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -10391,6 +10631,7 @@ export type CommissioningDeliveryStationsRetrieveQueryResult = NonNullable<Await
 export type CommissioningDeliveryStationsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der delivery station identifiziert. */
 export function useCommissioningDeliveryStationsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -10401,6 +10642,7 @@ export function useCommissioningDeliveryStationsRetrieve<TData = Awaited<ReturnT
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery station identifiziert. */
 export function useCommissioningDeliveryStationsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -10411,10 +10653,12 @@ export function useCommissioningDeliveryStationsRetrieve<TData = Awaited<ReturnT
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery station identifiziert. */
 export function useCommissioningDeliveryStationsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery station identifiziert. */
 export function useCommissioningDeliveryStationsRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -10434,6 +10678,7 @@ export function useCommissioningDeliveryStationsRetrieve<TData = Awaited<ReturnT
 
 /**
  * Update a delivery station and its linked contact/reseller.
+ * @param id Ein eindeutiger Wert, der delivery station identifiziert.
  */
 export const commissioningDeliveryStationsUpdate = (
     id: string,
@@ -10485,7 +10730,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryStationsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryStationsUpdate>>>
     export type CommissioningDeliveryStationsUpdateMutationBody = DeliveryStationRequest | undefined
     export type CommissioningDeliveryStationsUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryStationsUpdateMutationVariables = {id: string;data?: DeliveryStationRequest}
+    export type CommissioningDeliveryStationsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery station identifiziert. */
+id: string;data?: DeliveryStationRequest}
 
     /** Update a delivery station and its linked contact/reseller. */
 export const useCommissioningDeliveryStationsUpdate = <TError = ErrorResponse,
@@ -10498,7 +10745,10 @@ export const useCommissioningDeliveryStationsUpdate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningDeliveryStationsUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryStationsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery station identifiziert.
+ */
+export const commissioningDeliveryStationsPartialUpdate = (
     id: string,
     patchedDeliveryStationRequest?: PatchedDeliveryStationRequest,
  signal?: AbortSignal
@@ -10548,7 +10798,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryStationsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryStationsPartialUpdate>>>
     export type CommissioningDeliveryStationsPartialUpdateMutationBody = PatchedDeliveryStationRequest | undefined
     export type CommissioningDeliveryStationsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryStationsPartialUpdateMutationVariables = {id: string;data?: PatchedDeliveryStationRequest}
+    export type CommissioningDeliveryStationsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery station identifiziert. */
+id: string;data?: PatchedDeliveryStationRequest}
 
     export const useCommissioningDeliveryStationsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsPartialUpdate>>, TError,CommissioningDeliveryStationsPartialUpdateMutationVariables, TContext>, }
@@ -10562,6 +10814,7 @@ const {mutation: mutationOptions} = options ?
     }
     /**
  * Delete a delivery station, cleaning up orphaned contacts/resellers.
+ * @param id Ein eindeutiger Wert, der delivery station identifiziert.
  */
 export const commissioningDeliveryStationsDestroy = (
     id: string,
@@ -10610,7 +10863,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryStationsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryStationsDestroy>>>
 
     export type CommissioningDeliveryStationsDestroyMutationError = ErrorResponse
-    export type CommissioningDeliveryStationsDestroyMutationVariables = {id: string}
+    export type CommissioningDeliveryStationsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der delivery station identifiziert. */
+id: string}
 
     /** Delete a delivery station, cleaning up orphaned contacts/resellers. */
 export const useCommissioningDeliveryStationsDestroy = <TError = ErrorResponse,
@@ -10771,7 +11026,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningDeliveryStationsDaysCreateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryStationsDaysRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery station day identifiziert.
+ */
+export const commissioningDeliveryStationsDaysRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -10816,6 +11074,7 @@ export type CommissioningDeliveryStationsDaysRetrieveQueryResult = NonNullable<A
 export type CommissioningDeliveryStationsDaysRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der delivery station day identifiziert. */
 export function useCommissioningDeliveryStationsDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -10826,6 +11085,7 @@ export function useCommissioningDeliveryStationsDaysRetrieve<TData = Awaited<Ret
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery station day identifiziert. */
 export function useCommissioningDeliveryStationsDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -10836,10 +11096,12 @@ export function useCommissioningDeliveryStationsDaysRetrieve<TData = Awaited<Ret
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery station day identifiziert. */
 export function useCommissioningDeliveryStationsDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der delivery station day identifiziert. */
 export function useCommissioningDeliveryStationsDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -10857,6 +11119,9 @@ export function useCommissioningDeliveryStationsDaysRetrieve<TData = Awaited<Ret
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der delivery station day identifiziert.
+ */
 export const commissioningDeliveryStationsDaysUpdate = (
     id: string,
     deliveryStationDayRequest: DeliveryStationDayRequest,
@@ -10907,7 +11172,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryStationsDaysUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysUpdate>>>
     export type CommissioningDeliveryStationsDaysUpdateMutationBody = DeliveryStationDayRequest
     export type CommissioningDeliveryStationsDaysUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryStationsDaysUpdateMutationVariables = {id: string;data: DeliveryStationDayRequest}
+    export type CommissioningDeliveryStationsDaysUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery station day identifiziert. */
+id: string;data: DeliveryStationDayRequest}
 
     export const useCommissioningDeliveryStationsDaysUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysUpdate>>, TError,CommissioningDeliveryStationsDaysUpdateMutationVariables, TContext>, }
@@ -10919,7 +11186,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningDeliveryStationsDaysUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryStationsDaysPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery station day identifiziert.
+ */
+export const commissioningDeliveryStationsDaysPartialUpdate = (
     id: string,
     patchedDeliveryStationDayRequest?: PatchedDeliveryStationDayRequest,
  signal?: AbortSignal
@@ -10969,7 +11239,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryStationsDaysPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysPartialUpdate>>>
     export type CommissioningDeliveryStationsDaysPartialUpdateMutationBody = PatchedDeliveryStationDayRequest | undefined
     export type CommissioningDeliveryStationsDaysPartialUpdateMutationError = ErrorResponse
-    export type CommissioningDeliveryStationsDaysPartialUpdateMutationVariables = {id: string;data?: PatchedDeliveryStationDayRequest}
+    export type CommissioningDeliveryStationsDaysPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der delivery station day identifiziert. */
+id: string;data?: PatchedDeliveryStationDayRequest}
 
     export const useCommissioningDeliveryStationsDaysPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysPartialUpdate>>, TError,CommissioningDeliveryStationsDaysPartialUpdateMutationVariables, TContext>, }
@@ -10981,7 +11253,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningDeliveryStationsDaysPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningDeliveryStationsDaysDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der delivery station day identifiziert.
+ */
+export const commissioningDeliveryStationsDaysDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -11028,7 +11303,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningDeliveryStationsDaysDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysDestroy>>>
 
     export type CommissioningDeliveryStationsDaysDestroyMutationError = ErrorResponse
-    export type CommissioningDeliveryStationsDaysDestroyMutationVariables = {id: string}
+    export type CommissioningDeliveryStationsDaysDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der delivery station day identifiziert. */
+id: string}
 
     export const useCommissioningDeliveryStationsDaysDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryStationsDaysDestroy>>, TError,CommissioningDeliveryStationsDaysDestroyMutationVariables, TContext>, }
@@ -11872,6 +12149,7 @@ export const useCommissioningExternalCodeMappingsCreate = <TError = ErrorRespons
  *
  * Office users maintain this manually before they can import a CSV that
  * references upstream codes.
+ * @param id Ein eindeutiger Wert, der external code mapping identifiziert.
  */
 export const commissioningExternalCodeMappingsRetrieve = (
     id: string,
@@ -11923,6 +12201,7 @@ export type CommissioningExternalCodeMappingsRetrieveQueryError = ErrorResponse
  *
  * Office users maintain this manually before they can import a CSV that
  * references upstream codes.
+ * @param id Ein eindeutiger Wert, der external code mapping identifiziert.
  */
 export function useCommissioningExternalCodeMappingsRetrieve<TData = Awaited<ReturnType<typeof commissioningExternalCodeMappingsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningExternalCodeMappingsRetrieve>>, TError, TData>> & Pick<
@@ -11939,6 +12218,7 @@ export function useCommissioningExternalCodeMappingsRetrieve<TData = Awaited<Ret
  *
  * Office users maintain this manually before they can import a CSV that
  * references upstream codes.
+ * @param id Ein eindeutiger Wert, der external code mapping identifiziert.
  */
 export function useCommissioningExternalCodeMappingsRetrieve<TData = Awaited<ReturnType<typeof commissioningExternalCodeMappingsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningExternalCodeMappingsRetrieve>>, TError, TData>> & Pick<
@@ -11955,6 +12235,7 @@ export function useCommissioningExternalCodeMappingsRetrieve<TData = Awaited<Ret
  *
  * Office users maintain this manually before they can import a CSV that
  * references upstream codes.
+ * @param id Ein eindeutiger Wert, der external code mapping identifiziert.
  */
 export function useCommissioningExternalCodeMappingsRetrieve<TData = Awaited<ReturnType<typeof commissioningExternalCodeMappingsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningExternalCodeMappingsRetrieve>>, TError, TData>>, }
@@ -11965,6 +12246,7 @@ export function useCommissioningExternalCodeMappingsRetrieve<TData = Awaited<Ret
  *
  * Office users maintain this manually before they can import a CSV that
  * references upstream codes.
+ * @param id Ein eindeutiger Wert, der external code mapping identifiziert.
  */
 export function useCommissioningExternalCodeMappingsRetrieve<TData = Awaited<ReturnType<typeof commissioningExternalCodeMappingsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningExternalCodeMappingsRetrieve>>, TError, TData>>, }
@@ -11988,6 +12270,7 @@ export function useCommissioningExternalCodeMappingsRetrieve<TData = Awaited<Ret
  *
  * Office users maintain this manually before they can import a CSV that
  * references upstream codes.
+ * @param id Ein eindeutiger Wert, der external code mapping identifiziert.
  */
 export const commissioningExternalCodeMappingsUpdate = (
     id: string,
@@ -12039,7 +12322,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningExternalCodeMappingsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningExternalCodeMappingsUpdate>>>
     export type CommissioningExternalCodeMappingsUpdateMutationBody = ExternalCodeMappingRequest
     export type CommissioningExternalCodeMappingsUpdateMutationError = ErrorResponse
-    export type CommissioningExternalCodeMappingsUpdateMutationVariables = {id: string;data: ExternalCodeMappingRequest}
+    export type CommissioningExternalCodeMappingsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der external code mapping identifiziert. */
+id: string;data: ExternalCodeMappingRequest}
 
     /**
  * CRUD for the external-code → internal-id translation table.
@@ -12062,6 +12347,7 @@ export const useCommissioningExternalCodeMappingsUpdate = <TError = ErrorRespons
  *
  * Office users maintain this manually before they can import a CSV that
  * references upstream codes.
+ * @param id Ein eindeutiger Wert, der external code mapping identifiziert.
  */
 export const commissioningExternalCodeMappingsPartialUpdate = (
     id: string,
@@ -12113,7 +12399,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningExternalCodeMappingsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningExternalCodeMappingsPartialUpdate>>>
     export type CommissioningExternalCodeMappingsPartialUpdateMutationBody = PatchedExternalCodeMappingRequest | undefined
     export type CommissioningExternalCodeMappingsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningExternalCodeMappingsPartialUpdateMutationVariables = {id: string;data?: PatchedExternalCodeMappingRequest}
+    export type CommissioningExternalCodeMappingsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der external code mapping identifiziert. */
+id: string;data?: PatchedExternalCodeMappingRequest}
 
     /**
  * CRUD for the external-code → internal-id translation table.
@@ -12136,6 +12424,7 @@ export const useCommissioningExternalCodeMappingsPartialUpdate = <TError = Error
  *
  * Office users maintain this manually before they can import a CSV that
  * references upstream codes.
+ * @param id Ein eindeutiger Wert, der external code mapping identifiziert.
  */
 export const commissioningExternalCodeMappingsDestroy = (
     id: string,
@@ -12184,7 +12473,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningExternalCodeMappingsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningExternalCodeMappingsDestroy>>>
 
     export type CommissioningExternalCodeMappingsDestroyMutationError = ErrorResponse
-    export type CommissioningExternalCodeMappingsDestroyMutationVariables = {id: string}
+    export type CommissioningExternalCodeMappingsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der external code mapping identifiziert. */
+id: string}
 
     /**
  * CRUD for the external-code → internal-id translation table.
@@ -12298,6 +12589,7 @@ export function useCommissioningExternalShareDemandList<TData = Awaited<ReturnTy
 
 /**
  * Read-only access to the applied weekly demand.
+ * @param id Ein eindeutiger Wert, der external share demand identifiziert.
  */
 export const commissioningExternalShareDemandRetrieve = (
     id: string,
@@ -12344,7 +12636,10 @@ export type CommissioningExternalShareDemandRetrieveQueryResult = NonNullable<Aw
 export type CommissioningExternalShareDemandRetrieveQueryError = ErrorResponse
 
 
-/** Read-only access to the applied weekly demand. */
+/**
+ * Read-only access to the applied weekly demand.
+ * @param id Ein eindeutiger Wert, der external share demand identifiziert.
+ */
 export function useCommissioningExternalShareDemandRetrieve<TData = Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -12355,7 +12650,10 @@ export function useCommissioningExternalShareDemandRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError> }
-/** Read-only access to the applied weekly demand. */
+/**
+ * Read-only access to the applied weekly demand.
+ * @param id Ein eindeutiger Wert, der external share demand identifiziert.
+ */
 export function useCommissioningExternalShareDemandRetrieve<TData = Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -12366,12 +12664,18 @@ export function useCommissioningExternalShareDemandRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError> }
-/** Read-only access to the applied weekly demand. */
+/**
+ * Read-only access to the applied weekly demand.
+ * @param id Ein eindeutiger Wert, der external share demand identifiziert.
+ */
 export function useCommissioningExternalShareDemandRetrieve<TData = Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError> }
-/** Read-only access to the applied weekly demand. */
+/**
+ * Read-only access to the applied weekly demand.
+ * @param id Ein eindeutiger Wert, der external share demand identifiziert.
+ */
 export function useCommissioningExternalShareDemandRetrieve<TData = Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningExternalShareDemandRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -12548,7 +12852,10 @@ export const useCommissioningForecastCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningForecastCreateMutationOptions(options), queryClient);
     }
-    export const commissioningForecastRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der forecast identifiziert.
+ */
+export const commissioningForecastRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -12593,6 +12900,7 @@ export type CommissioningForecastRetrieveQueryResult = NonNullable<Awaited<Retur
 export type CommissioningForecastRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der forecast identifiziert. */
 export function useCommissioningForecastRetrieve<TData = Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -12603,6 +12911,7 @@ export function useCommissioningForecastRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der forecast identifiziert. */
 export function useCommissioningForecastRetrieve<TData = Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -12613,10 +12922,12 @@ export function useCommissioningForecastRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der forecast identifiziert. */
 export function useCommissioningForecastRetrieve<TData = Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der forecast identifiziert. */
 export function useCommissioningForecastRetrieve<TData = Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningForecastRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -12636,6 +12947,7 @@ export function useCommissioningForecastRetrieve<TData = Awaited<ReturnType<type
 
 /**
  * Update a forecast and its related variation and offer group objects.
+ * @param id Ein eindeutiger Wert, der forecast identifiziert.
  */
 export const commissioningForecastUpdate = (
     id: string,
@@ -12687,7 +12999,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningForecastUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningForecastUpdate>>>
     export type CommissioningForecastUpdateMutationBody = ForecastRequest
     export type CommissioningForecastUpdateMutationError = ErrorResponse
-    export type CommissioningForecastUpdateMutationVariables = {id: string;data: ForecastRequest}
+    export type CommissioningForecastUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der forecast identifiziert. */
+id: string;data: ForecastRequest}
 
     /** Update a forecast and its related variation and offer group objects. */
 export const useCommissioningForecastUpdate = <TError = ErrorResponse,
@@ -12700,7 +13014,10 @@ export const useCommissioningForecastUpdate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningForecastUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningForecastPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der forecast identifiziert.
+ */
+export const commissioningForecastPartialUpdate = (
     id: string,
     patchedForecastRequest?: PatchedForecastRequest,
  signal?: AbortSignal
@@ -12750,7 +13067,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningForecastPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningForecastPartialUpdate>>>
     export type CommissioningForecastPartialUpdateMutationBody = PatchedForecastRequest | undefined
     export type CommissioningForecastPartialUpdateMutationError = ErrorResponse
-    export type CommissioningForecastPartialUpdateMutationVariables = {id: string;data?: PatchedForecastRequest}
+    export type CommissioningForecastPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der forecast identifiziert. */
+id: string;data?: PatchedForecastRequest}
 
     export const useCommissioningForecastPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningForecastPartialUpdate>>, TError,CommissioningForecastPartialUpdateMutationVariables, TContext>, }
@@ -12762,7 +13081,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningForecastPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningForecastDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der forecast identifiziert.
+ */
+export const commissioningForecastDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -12809,7 +13131,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningForecastDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningForecastDestroy>>>
 
     export type CommissioningForecastDestroyMutationError = ErrorResponse
-    export type CommissioningForecastDestroyMutationVariables = {id: string}
+    export type CommissioningForecastDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der forecast identifiziert. */
+id: string}
 
     export const useCommissioningForecastDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningForecastDestroy>>, TError,CommissioningForecastDestroyMutationVariables, TContext>, }
@@ -13195,7 +13519,10 @@ export const useCommissioningHarvestCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningHarvestCreateMutationOptions(options), queryClient);
     }
-    export const commissioningHarvestRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der harvest identifiziert.
+ */
+export const commissioningHarvestRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -13240,6 +13567,7 @@ export type CommissioningHarvestRetrieveQueryResult = NonNullable<Awaited<Return
 export type CommissioningHarvestRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der harvest identifiziert. */
 export function useCommissioningHarvestRetrieve<TData = Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -13250,6 +13578,7 @@ export function useCommissioningHarvestRetrieve<TData = Awaited<ReturnType<typeo
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der harvest identifiziert. */
 export function useCommissioningHarvestRetrieve<TData = Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -13260,10 +13589,12 @@ export function useCommissioningHarvestRetrieve<TData = Awaited<ReturnType<typeo
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der harvest identifiziert. */
 export function useCommissioningHarvestRetrieve<TData = Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der harvest identifiziert. */
 export function useCommissioningHarvestRetrieve<TData = Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningHarvestRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -13283,6 +13614,7 @@ export function useCommissioningHarvestRetrieve<TData = Awaited<ReturnType<typeo
 
 /**
  * Update a harvest and return its updated summary.
+ * @param id Ein eindeutiger Wert, der harvest identifiziert.
  */
 export const commissioningHarvestUpdate = (
     id: string,
@@ -13334,7 +13666,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningHarvestUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningHarvestUpdate>>>
     export type CommissioningHarvestUpdateMutationBody = HarvestRequest
     export type CommissioningHarvestUpdateMutationError = ErrorResponse
-    export type CommissioningHarvestUpdateMutationVariables = {id: string;data: HarvestRequest}
+    export type CommissioningHarvestUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der harvest identifiziert. */
+id: string;data: HarvestRequest}
 
     /** Update a harvest and return its updated summary. */
 export const useCommissioningHarvestUpdate = <TError = ErrorResponse,
@@ -13347,7 +13681,10 @@ export const useCommissioningHarvestUpdate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningHarvestUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningHarvestPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der harvest identifiziert.
+ */
+export const commissioningHarvestPartialUpdate = (
     id: string,
     patchedHarvestRequest?: PatchedHarvestRequest,
  signal?: AbortSignal
@@ -13397,7 +13734,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningHarvestPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningHarvestPartialUpdate>>>
     export type CommissioningHarvestPartialUpdateMutationBody = PatchedHarvestRequest | undefined
     export type CommissioningHarvestPartialUpdateMutationError = ErrorResponse
-    export type CommissioningHarvestPartialUpdateMutationVariables = {id: string;data?: PatchedHarvestRequest}
+    export type CommissioningHarvestPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der harvest identifiziert. */
+id: string;data?: PatchedHarvestRequest}
 
     export const useCommissioningHarvestPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningHarvestPartialUpdate>>, TError,CommissioningHarvestPartialUpdateMutationVariables, TContext>, }
@@ -13409,7 +13748,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningHarvestPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningHarvestDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der harvest identifiziert.
+ */
+export const commissioningHarvestDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -13456,7 +13798,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningHarvestDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningHarvestDestroy>>>
 
     export type CommissioningHarvestDestroyMutationError = ErrorResponse
-    export type CommissioningHarvestDestroyMutationVariables = {id: string}
+    export type CommissioningHarvestDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der harvest identifiziert. */
+id: string}
 
     export const useCommissioningHarvestDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningHarvestDestroy>>, TError,CommissioningHarvestDestroyMutationVariables, TContext>, }
@@ -14313,7 +14657,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningInvoiceContentsCreateMutationOptions(options), queryClient);
     }
-    export const commissioningInvoiceContentsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der invoice reseller content identifiziert.
+ */
+export const commissioningInvoiceContentsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -14358,6 +14705,7 @@ export type CommissioningInvoiceContentsRetrieveQueryResult = NonNullable<Awaite
 export type CommissioningInvoiceContentsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der invoice reseller content identifiziert. */
 export function useCommissioningInvoiceContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -14368,6 +14716,7 @@ export function useCommissioningInvoiceContentsRetrieve<TData = Awaited<ReturnTy
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der invoice reseller content identifiziert. */
 export function useCommissioningInvoiceContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -14378,10 +14727,12 @@ export function useCommissioningInvoiceContentsRetrieve<TData = Awaited<ReturnTy
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der invoice reseller content identifiziert. */
 export function useCommissioningInvoiceContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der invoice reseller content identifiziert. */
 export function useCommissioningInvoiceContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoiceContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -14399,6 +14750,9 @@ export function useCommissioningInvoiceContentsRetrieve<TData = Awaited<ReturnTy
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der invoice reseller content identifiziert.
+ */
 export const commissioningInvoiceContentsUpdate = (
     id: string,
     invoiceResellerContentRequest: InvoiceResellerContentRequest,
@@ -14449,7 +14803,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoiceContentsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoiceContentsUpdate>>>
     export type CommissioningInvoiceContentsUpdateMutationBody = InvoiceResellerContentRequest
     export type CommissioningInvoiceContentsUpdateMutationError = ErrorResponse
-    export type CommissioningInvoiceContentsUpdateMutationVariables = {id: string;data: InvoiceResellerContentRequest}
+    export type CommissioningInvoiceContentsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller content identifiziert. */
+id: string;data: InvoiceResellerContentRequest}
 
     export const useCommissioningInvoiceContentsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningInvoiceContentsUpdate>>, TError,CommissioningInvoiceContentsUpdateMutationVariables, TContext>, }
@@ -14461,7 +14817,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningInvoiceContentsUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningInvoiceContentsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der invoice reseller content identifiziert.
+ */
+export const commissioningInvoiceContentsPartialUpdate = (
     id: string,
     patchedInvoiceResellerContentRequest?: PatchedInvoiceResellerContentRequest,
  signal?: AbortSignal
@@ -14511,7 +14870,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoiceContentsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoiceContentsPartialUpdate>>>
     export type CommissioningInvoiceContentsPartialUpdateMutationBody = PatchedInvoiceResellerContentRequest | undefined
     export type CommissioningInvoiceContentsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningInvoiceContentsPartialUpdateMutationVariables = {id: string;data?: PatchedInvoiceResellerContentRequest}
+    export type CommissioningInvoiceContentsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller content identifiziert. */
+id: string;data?: PatchedInvoiceResellerContentRequest}
 
     export const useCommissioningInvoiceContentsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningInvoiceContentsPartialUpdate>>, TError,CommissioningInvoiceContentsPartialUpdateMutationVariables, TContext>, }
@@ -14523,7 +14884,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningInvoiceContentsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningInvoiceContentsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der invoice reseller content identifiziert.
+ */
+export const commissioningInvoiceContentsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -14570,7 +14934,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoiceContentsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoiceContentsDestroy>>>
 
     export type CommissioningInvoiceContentsDestroyMutationError = ErrorResponse
-    export type CommissioningInvoiceContentsDestroyMutationVariables = {id: string}
+    export type CommissioningInvoiceContentsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller content identifiziert. */
+id: string}
 
     export const useCommissioningInvoiceContentsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningInvoiceContentsDestroy>>, TError,CommissioningInvoiceContentsDestroyMutationVariables, TContext>, }
@@ -14730,7 +15096,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningInvoicesCreateMutationOptions(options), queryClient);
     }
-    export const commissioningInvoicesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
+export const commissioningInvoicesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -14775,6 +15144,7 @@ export type CommissioningInvoicesRetrieveQueryResult = NonNullable<Awaited<Retur
 export type CommissioningInvoicesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der invoice reseller identifiziert. */
 export function useCommissioningInvoicesRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -14785,6 +15155,7 @@ export function useCommissioningInvoicesRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der invoice reseller identifiziert. */
 export function useCommissioningInvoicesRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -14795,10 +15166,12 @@ export function useCommissioningInvoicesRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der invoice reseller identifiziert. */
 export function useCommissioningInvoicesRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der invoice reseller identifiziert. */
 export function useCommissioningInvoicesRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -14816,6 +15189,9 @@ export function useCommissioningInvoicesRetrieve<TData = Awaited<ReturnType<type
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
 export const commissioningInvoicesUpdate = (
     id: string,
     invoiceResellerRequest?: InvoiceResellerRequest,
@@ -14866,7 +15242,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoicesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoicesUpdate>>>
     export type CommissioningInvoicesUpdateMutationBody = InvoiceResellerRequest | undefined
     export type CommissioningInvoicesUpdateMutationError = ErrorResponse
-    export type CommissioningInvoicesUpdateMutationVariables = {id: string;data?: InvoiceResellerRequest}
+    export type CommissioningInvoicesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller identifiziert. */
+id: string;data?: InvoiceResellerRequest}
 
     export const useCommissioningInvoicesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningInvoicesUpdate>>, TError,CommissioningInvoicesUpdateMutationVariables, TContext>, }
@@ -14878,7 +15256,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningInvoicesUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningInvoicesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
+export const commissioningInvoicesPartialUpdate = (
     id: string,
     patchedInvoiceResellerRequest?: PatchedInvoiceResellerRequest,
  signal?: AbortSignal
@@ -14928,7 +15309,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoicesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoicesPartialUpdate>>>
     export type CommissioningInvoicesPartialUpdateMutationBody = PatchedInvoiceResellerRequest | undefined
     export type CommissioningInvoicesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningInvoicesPartialUpdateMutationVariables = {id: string;data?: PatchedInvoiceResellerRequest}
+    export type CommissioningInvoicesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller identifiziert. */
+id: string;data?: PatchedInvoiceResellerRequest}
 
     export const useCommissioningInvoicesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningInvoicesPartialUpdate>>, TError,CommissioningInvoicesPartialUpdateMutationVariables, TContext>, }
@@ -14940,7 +15323,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningInvoicesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningInvoicesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
+export const commissioningInvoicesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -14987,7 +15373,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoicesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoicesDestroy>>>
 
     export type CommissioningInvoicesDestroyMutationError = ErrorResponse
-    export type CommissioningInvoicesDestroyMutationVariables = {id: string}
+    export type CommissioningInvoicesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller identifiziert. */
+id: string}
 
     export const useCommissioningInvoicesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningInvoicesDestroy>>, TError,CommissioningInvoicesDestroyMutationVariables, TContext>, }
@@ -14999,7 +15387,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningInvoicesDestroyMutationOptions(options), queryClient);
     }
-    export const commissioningInvoicesCreateStornoCreate = (
+    /**
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
+export const commissioningInvoicesCreateStornoCreate = (
     id: string,
     createStornoRequest: CreateStornoRequest,
  signal?: AbortSignal
@@ -15049,7 +15440,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoicesCreateStornoCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoicesCreateStornoCreate>>>
     export type CommissioningInvoicesCreateStornoCreateMutationBody = CreateStornoRequest
     export type CommissioningInvoicesCreateStornoCreateMutationError = ErrorResponse
-    export type CommissioningInvoicesCreateStornoCreateMutationVariables = {id: string;data: CreateStornoRequest}
+    export type CommissioningInvoicesCreateStornoCreateMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller identifiziert. */
+id: string;data: CreateStornoRequest}
 
     export const useCommissioningInvoicesCreateStornoCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningInvoicesCreateStornoCreate>>, TError,CommissioningInvoicesCreateStornoCreateMutationVariables, TContext>, }
@@ -15063,6 +15456,7 @@ const {mutation: mutationOptions} = options ?
     }
     /**
  * @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
  */
 export const commissioningInvoicesEInvoicePdfRetrieve = (
     id: string,
@@ -15110,7 +15504,10 @@ export type CommissioningInvoicesEInvoicePdfRetrieveQueryResult = NonNullable<Aw
 export type CommissioningInvoicesEInvoicePdfRetrieveQueryError = ErrorResponse
 
 
-/** @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF */
+/**
+ * @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
 export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -15121,7 +15518,10 @@ export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError> }
-/** @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF */
+/**
+ * @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
 export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -15132,12 +15532,18 @@ export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError> }
-/** @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF */
+/**
+ * @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
 export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError> }
-/** @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF */
+/**
+ * @summary Download the invoice as a factur-x (ZUGFeRD) e-invoice PDF
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
 export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningInvoicesEInvoicePdfRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -15162,6 +15568,7 @@ export function useCommissioningInvoicesEInvoicePdfRetrieve<TData = Awaited<Retu
  * 400 when it can't be sent: not finalized, no PDF, or no accounting
  * address configured. 200 with ``sent: false`` when the email did not go
  * out, for the reasons ``send_to_reseller`` lists.
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
  */
 export const commissioningInvoicesSendToAccountingCreate = (
     id: string,
@@ -15210,7 +15617,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoicesSendToAccountingCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoicesSendToAccountingCreate>>>
 
     export type CommissioningInvoicesSendToAccountingCreateMutationError = ErrorResponse
-    export type CommissioningInvoicesSendToAccountingCreateMutationVariables = {id: string}
+    export type CommissioningInvoicesSendToAccountingCreateMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller identifiziert. */
+id: string}
 
     /**
  * Send the invoice PDF (and its XML) to the tenant's
@@ -15239,6 +15648,7 @@ export const useCommissioningInvoicesSendToAccountingCreate = <TError = ErrorRes
  * the email did not go out: the mail server refused it (its EmailLog row
  * has the error), or the tenant has no SMTP host, or the PDF or template
  * could not be loaded (logged server-side).
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
  */
 export const commissioningInvoicesSendToResellerCreate = (
     id: string,
@@ -15287,7 +15697,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoicesSendToResellerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoicesSendToResellerCreate>>>
 
     export type CommissioningInvoicesSendToResellerCreateMutationError = ErrorResponse
-    export type CommissioningInvoicesSendToResellerCreateMutationVariables = {id: string}
+    export type CommissioningInvoicesSendToResellerCreateMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller identifiziert. */
+id: string}
 
     /**
  * Send the invoice PDF to the reseller's ``invoice_email``, the first
@@ -15309,7 +15721,10 @@ export const useCommissioningInvoicesSendToResellerCreate = <TError = ErrorRespo
       > => {
       return useMutation(getCommissioningInvoicesSendToResellerCreateMutationOptions(options), queryClient);
     }
-    export const commissioningInvoicesUploadPdfCreate = (
+    /**
+ * @param id Ein eindeutiger Wert, der invoice reseller identifiziert.
+ */
+export const commissioningInvoicesUploadPdfCreate = (
     id: string,
     commissioningInvoicesUploadPdfCreateBody?: CommissioningInvoicesUploadPdfCreateBody,
  signal?: AbortSignal
@@ -15369,7 +15784,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningInvoicesUploadPdfCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningInvoicesUploadPdfCreate>>>
     export type CommissioningInvoicesUploadPdfCreateMutationBody = CommissioningInvoicesUploadPdfCreateBody | undefined
     export type CommissioningInvoicesUploadPdfCreateMutationError = ErrorResponse
-    export type CommissioningInvoicesUploadPdfCreateMutationVariables = {id: string;data?: CommissioningInvoicesUploadPdfCreateBody}
+    export type CommissioningInvoicesUploadPdfCreateMutationVariables = {
+/** Ein eindeutiger Wert, der invoice reseller identifiziert. */
+id: string;data?: CommissioningInvoicesUploadPdfCreateBody}
 
     export const useCommissioningInvoicesUploadPdfCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningInvoicesUploadPdfCreate>>, TError,CommissioningInvoicesUploadPdfCreateMutationVariables, TContext>, }
@@ -15559,6 +15976,7 @@ export const useCommissioningLabelTemplatesCreate = <TError = ErrorResponse,
     /**
  * The farm's label layout: read by whoever prints the labels, kept by an
  * admin in the configuration. The first active template is the farm's.
+ * @param id Ein eindeutiger Wert, der label template identifiziert.
  */
 export const commissioningLabelTemplatesRetrieve = (
     id: string,
@@ -15608,6 +16026,7 @@ export type CommissioningLabelTemplatesRetrieveQueryError = ErrorResponse
 /**
  * The farm's label layout: read by whoever prints the labels, kept by an
  * admin in the configuration. The first active template is the farm's.
+ * @param id Ein eindeutiger Wert, der label template identifiziert.
  */
 export function useCommissioningLabelTemplatesRetrieve<TData = Awaited<ReturnType<typeof commissioningLabelTemplatesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningLabelTemplatesRetrieve>>, TError, TData>> & Pick<
@@ -15622,6 +16041,7 @@ export function useCommissioningLabelTemplatesRetrieve<TData = Awaited<ReturnTyp
 /**
  * The farm's label layout: read by whoever prints the labels, kept by an
  * admin in the configuration. The first active template is the farm's.
+ * @param id Ein eindeutiger Wert, der label template identifiziert.
  */
 export function useCommissioningLabelTemplatesRetrieve<TData = Awaited<ReturnType<typeof commissioningLabelTemplatesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningLabelTemplatesRetrieve>>, TError, TData>> & Pick<
@@ -15636,6 +16056,7 @@ export function useCommissioningLabelTemplatesRetrieve<TData = Awaited<ReturnTyp
 /**
  * The farm's label layout: read by whoever prints the labels, kept by an
  * admin in the configuration. The first active template is the farm's.
+ * @param id Ein eindeutiger Wert, der label template identifiziert.
  */
 export function useCommissioningLabelTemplatesRetrieve<TData = Awaited<ReturnType<typeof commissioningLabelTemplatesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningLabelTemplatesRetrieve>>, TError, TData>>, }
@@ -15644,6 +16065,7 @@ export function useCommissioningLabelTemplatesRetrieve<TData = Awaited<ReturnTyp
 /**
  * The farm's label layout: read by whoever prints the labels, kept by an
  * admin in the configuration. The first active template is the farm's.
+ * @param id Ein eindeutiger Wert, der label template identifiziert.
  */
 export function useCommissioningLabelTemplatesRetrieve<TData = Awaited<ReturnType<typeof commissioningLabelTemplatesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningLabelTemplatesRetrieve>>, TError, TData>>, }
@@ -15665,6 +16087,7 @@ export function useCommissioningLabelTemplatesRetrieve<TData = Awaited<ReturnTyp
 /**
  * The farm's label layout: read by whoever prints the labels, kept by an
  * admin in the configuration. The first active template is the farm's.
+ * @param id Ein eindeutiger Wert, der label template identifiziert.
  */
 export const commissioningLabelTemplatesUpdate = (
     id: string,
@@ -15716,7 +16139,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningLabelTemplatesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningLabelTemplatesUpdate>>>
     export type CommissioningLabelTemplatesUpdateMutationBody = LabelTemplateRequest
     export type CommissioningLabelTemplatesUpdateMutationError = ErrorResponse
-    export type CommissioningLabelTemplatesUpdateMutationVariables = {id: string;data: LabelTemplateRequest}
+    export type CommissioningLabelTemplatesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der label template identifiziert. */
+id: string;data: LabelTemplateRequest}
 
     /**
  * The farm's label layout: read by whoever prints the labels, kept by an
@@ -15735,6 +16160,7 @@ export const useCommissioningLabelTemplatesUpdate = <TError = ErrorResponse,
     /**
  * The farm's label layout: read by whoever prints the labels, kept by an
  * admin in the configuration. The first active template is the farm's.
+ * @param id Ein eindeutiger Wert, der label template identifiziert.
  */
 export const commissioningLabelTemplatesPartialUpdate = (
     id: string,
@@ -15786,7 +16212,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningLabelTemplatesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningLabelTemplatesPartialUpdate>>>
     export type CommissioningLabelTemplatesPartialUpdateMutationBody = PatchedLabelTemplateRequest | undefined
     export type CommissioningLabelTemplatesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningLabelTemplatesPartialUpdateMutationVariables = {id: string;data?: PatchedLabelTemplateRequest}
+    export type CommissioningLabelTemplatesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der label template identifiziert. */
+id: string;data?: PatchedLabelTemplateRequest}
 
     /**
  * The farm's label layout: read by whoever prints the labels, kept by an
@@ -15950,7 +16378,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMarketArticlesCreateMutationOptions(options), queryClient);
     }
-    export const commissioningMarketArticlesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der market article identifiziert.
+ */
+export const commissioningMarketArticlesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -15995,6 +16426,7 @@ export type CommissioningMarketArticlesRetrieveQueryResult = NonNullable<Awaited
 export type CommissioningMarketArticlesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der market article identifiziert. */
 export function useCommissioningMarketArticlesRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -16005,6 +16437,7 @@ export function useCommissioningMarketArticlesRetrieve<TData = Awaited<ReturnTyp
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der market article identifiziert. */
 export function useCommissioningMarketArticlesRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -16015,10 +16448,12 @@ export function useCommissioningMarketArticlesRetrieve<TData = Awaited<ReturnTyp
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der market article identifiziert. */
 export function useCommissioningMarketArticlesRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der market article identifiziert. */
 export function useCommissioningMarketArticlesRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketArticlesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -16036,6 +16471,9 @@ export function useCommissioningMarketArticlesRetrieve<TData = Awaited<ReturnTyp
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der market article identifiziert.
+ */
 export const commissioningMarketArticlesUpdate = (
     id: string,
     marketArticleRequest: MarketArticleRequest,
@@ -16086,7 +16524,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMarketArticlesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMarketArticlesUpdate>>>
     export type CommissioningMarketArticlesUpdateMutationBody = MarketArticleRequest
     export type CommissioningMarketArticlesUpdateMutationError = ErrorResponse
-    export type CommissioningMarketArticlesUpdateMutationVariables = {id: string;data: MarketArticleRequest}
+    export type CommissioningMarketArticlesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der market article identifiziert. */
+id: string;data: MarketArticleRequest}
 
     export const useCommissioningMarketArticlesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMarketArticlesUpdate>>, TError,CommissioningMarketArticlesUpdateMutationVariables, TContext>, }
@@ -16098,7 +16538,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMarketArticlesUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningMarketArticlesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der market article identifiziert.
+ */
+export const commissioningMarketArticlesPartialUpdate = (
     id: string,
     patchedMarketArticleRequest?: PatchedMarketArticleRequest,
  signal?: AbortSignal
@@ -16148,7 +16591,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMarketArticlesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMarketArticlesPartialUpdate>>>
     export type CommissioningMarketArticlesPartialUpdateMutationBody = PatchedMarketArticleRequest | undefined
     export type CommissioningMarketArticlesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningMarketArticlesPartialUpdateMutationVariables = {id: string;data?: PatchedMarketArticleRequest}
+    export type CommissioningMarketArticlesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der market article identifiziert. */
+id: string;data?: PatchedMarketArticleRequest}
 
     export const useCommissioningMarketArticlesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMarketArticlesPartialUpdate>>, TError,CommissioningMarketArticlesPartialUpdateMutationVariables, TContext>, }
@@ -16160,7 +16605,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMarketArticlesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningMarketArticlesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der market article identifiziert.
+ */
+export const commissioningMarketArticlesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -16207,7 +16655,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMarketArticlesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMarketArticlesDestroy>>>
 
     export type CommissioningMarketArticlesDestroyMutationError = ErrorResponse
-    export type CommissioningMarketArticlesDestroyMutationVariables = {id: string}
+    export type CommissioningMarketArticlesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der market article identifiziert. */
+id: string}
 
     export const useCommissioningMarketArticlesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMarketArticlesDestroy>>, TError,CommissioningMarketArticlesDestroyMutationVariables, TContext>, }
@@ -16374,7 +16824,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMarketPricesCreateMutationOptions(options), queryClient);
     }
-    export const commissioningMarketPricesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der market price identifiziert.
+ */
+export const commissioningMarketPricesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -16419,6 +16872,7 @@ export type CommissioningMarketPricesRetrieveQueryResult = NonNullable<Awaited<R
 export type CommissioningMarketPricesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der market price identifiziert. */
 export function useCommissioningMarketPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -16429,6 +16883,7 @@ export function useCommissioningMarketPricesRetrieve<TData = Awaited<ReturnType<
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der market price identifiziert. */
 export function useCommissioningMarketPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -16439,10 +16894,12 @@ export function useCommissioningMarketPricesRetrieve<TData = Awaited<ReturnType<
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der market price identifiziert. */
 export function useCommissioningMarketPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der market price identifiziert. */
 export function useCommissioningMarketPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketPricesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -16460,6 +16917,9 @@ export function useCommissioningMarketPricesRetrieve<TData = Awaited<ReturnType<
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der market price identifiziert.
+ */
 export const commissioningMarketPricesUpdate = (
     id: string,
     marketPriceRequest: MarketPriceRequest,
@@ -16510,7 +16970,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMarketPricesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMarketPricesUpdate>>>
     export type CommissioningMarketPricesUpdateMutationBody = MarketPriceRequest
     export type CommissioningMarketPricesUpdateMutationError = ErrorResponse
-    export type CommissioningMarketPricesUpdateMutationVariables = {id: string;data: MarketPriceRequest}
+    export type CommissioningMarketPricesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der market price identifiziert. */
+id: string;data: MarketPriceRequest}
 
     export const useCommissioningMarketPricesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMarketPricesUpdate>>, TError,CommissioningMarketPricesUpdateMutationVariables, TContext>, }
@@ -16522,7 +16984,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMarketPricesUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningMarketPricesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der market price identifiziert.
+ */
+export const commissioningMarketPricesPartialUpdate = (
     id: string,
     patchedMarketPriceRequest?: PatchedMarketPriceRequest,
  signal?: AbortSignal
@@ -16572,7 +17037,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMarketPricesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMarketPricesPartialUpdate>>>
     export type CommissioningMarketPricesPartialUpdateMutationBody = PatchedMarketPriceRequest | undefined
     export type CommissioningMarketPricesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningMarketPricesPartialUpdateMutationVariables = {id: string;data?: PatchedMarketPriceRequest}
+    export type CommissioningMarketPricesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der market price identifiziert. */
+id: string;data?: PatchedMarketPriceRequest}
 
     export const useCommissioningMarketPricesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMarketPricesPartialUpdate>>, TError,CommissioningMarketPricesPartialUpdateMutationVariables, TContext>, }
@@ -16584,7 +17051,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMarketPricesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningMarketPricesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der market price identifiziert.
+ */
+export const commissioningMarketPricesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -16631,7 +17101,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMarketPricesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMarketPricesDestroy>>>
 
     export type CommissioningMarketPricesDestroyMutationError = ErrorResponse
-    export type CommissioningMarketPricesDestroyMutationVariables = {id: string}
+    export type CommissioningMarketPricesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der market price identifiziert. */
+id: string}
 
     export const useCommissioningMarketPricesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMarketPricesDestroy>>, TError,CommissioningMarketPricesDestroyMutationVariables, TContext>, }
@@ -17016,7 +17488,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMarketProductGroupsCreateMutationOptions(options), queryClient);
     }
-    export const commissioningMarketProductGroupsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der market product group identifiziert.
+ */
+export const commissioningMarketProductGroupsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -17061,6 +17536,7 @@ export type CommissioningMarketProductGroupsRetrieveQueryResult = NonNullable<Aw
 export type CommissioningMarketProductGroupsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der market product group identifiziert. */
 export function useCommissioningMarketProductGroupsRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -17071,6 +17547,7 @@ export function useCommissioningMarketProductGroupsRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der market product group identifiziert. */
 export function useCommissioningMarketProductGroupsRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -17081,10 +17558,12 @@ export function useCommissioningMarketProductGroupsRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der market product group identifiziert. */
 export function useCommissioningMarketProductGroupsRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der market product group identifiziert. */
 export function useCommissioningMarketProductGroupsRetrieve<TData = Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMarketProductGroupsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -17102,6 +17581,9 @@ export function useCommissioningMarketProductGroupsRetrieve<TData = Awaited<Retu
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der market product group identifiziert.
+ */
 export const commissioningMarketProductGroupsUpdate = (
     id: string,
     marketProductGroupRequest: MarketProductGroupRequest,
@@ -17152,7 +17634,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMarketProductGroupsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMarketProductGroupsUpdate>>>
     export type CommissioningMarketProductGroupsUpdateMutationBody = MarketProductGroupRequest
     export type CommissioningMarketProductGroupsUpdateMutationError = ErrorResponse
-    export type CommissioningMarketProductGroupsUpdateMutationVariables = {id: string;data: MarketProductGroupRequest}
+    export type CommissioningMarketProductGroupsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der market product group identifiziert. */
+id: string;data: MarketProductGroupRequest}
 
     export const useCommissioningMarketProductGroupsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMarketProductGroupsUpdate>>, TError,CommissioningMarketProductGroupsUpdateMutationVariables, TContext>, }
@@ -17164,7 +17648,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMarketProductGroupsUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningMarketProductGroupsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der market product group identifiziert.
+ */
+export const commissioningMarketProductGroupsPartialUpdate = (
     id: string,
     patchedMarketProductGroupRequest?: PatchedMarketProductGroupRequest,
  signal?: AbortSignal
@@ -17214,7 +17701,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMarketProductGroupsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMarketProductGroupsPartialUpdate>>>
     export type CommissioningMarketProductGroupsPartialUpdateMutationBody = PatchedMarketProductGroupRequest | undefined
     export type CommissioningMarketProductGroupsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningMarketProductGroupsPartialUpdateMutationVariables = {id: string;data?: PatchedMarketProductGroupRequest}
+    export type CommissioningMarketProductGroupsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der market product group identifiziert. */
+id: string;data?: PatchedMarketProductGroupRequest}
 
     export const useCommissioningMarketProductGroupsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMarketProductGroupsPartialUpdate>>, TError,CommissioningMarketProductGroupsPartialUpdateMutationVariables, TContext>, }
@@ -17226,7 +17715,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMarketProductGroupsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningMarketProductGroupsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der market product group identifiziert.
+ */
+export const commissioningMarketProductGroupsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -17273,7 +17765,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMarketProductGroupsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMarketProductGroupsDestroy>>>
 
     export type CommissioningMarketProductGroupsDestroyMutationError = ErrorResponse
-    export type CommissioningMarketProductGroupsDestroyMutationVariables = {id: string}
+    export type CommissioningMarketProductGroupsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der market product group identifiziert. */
+id: string}
 
     export const useCommissioningMarketProductGroupsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMarketProductGroupsDestroy>>, TError,CommissioningMarketProductGroupsDestroyMutationVariables, TContext>, }
@@ -17765,6 +18259,7 @@ export const useCommissioningMemberLoansCreate = <TError = ErrorResponse,
  * ``year`` filters by ``start_date__year``, ``member`` by the FK.
  * Both are optional at runtime; the schema marks them as such so
  * drf-spectacular doesn't reject calls that omit either.
+ * @param id Ein eindeutiger Wert, der member loan identifiziert.
  */
 export const commissioningMemberLoansRetrieve = (
     id: string,
@@ -17820,6 +18315,7 @@ export type CommissioningMemberLoansRetrieveQueryError = ErrorResponse
  * ``year`` filters by ``start_date__year``, ``member`` by the FK.
  * Both are optional at runtime; the schema marks them as such so
  * drf-spectacular doesn't reject calls that omit either.
+ * @param id Ein eindeutiger Wert, der member loan identifiziert.
  */
 export function useCommissioningMemberLoansRetrieve<TData = Awaited<ReturnType<typeof commissioningMemberLoansRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMemberLoansRetrieve>>, TError, TData>> & Pick<
@@ -17840,6 +18336,7 @@ export function useCommissioningMemberLoansRetrieve<TData = Awaited<ReturnType<t
  * ``year`` filters by ``start_date__year``, ``member`` by the FK.
  * Both are optional at runtime; the schema marks them as such so
  * drf-spectacular doesn't reject calls that omit either.
+ * @param id Ein eindeutiger Wert, der member loan identifiziert.
  */
 export function useCommissioningMemberLoansRetrieve<TData = Awaited<ReturnType<typeof commissioningMemberLoansRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMemberLoansRetrieve>>, TError, TData>> & Pick<
@@ -17860,6 +18357,7 @@ export function useCommissioningMemberLoansRetrieve<TData = Awaited<ReturnType<t
  * ``year`` filters by ``start_date__year``, ``member`` by the FK.
  * Both are optional at runtime; the schema marks them as such so
  * drf-spectacular doesn't reject calls that omit either.
+ * @param id Ein eindeutiger Wert, der member loan identifiziert.
  */
 export function useCommissioningMemberLoansRetrieve<TData = Awaited<ReturnType<typeof commissioningMemberLoansRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMemberLoansRetrieve>>, TError, TData>>, }
@@ -17874,6 +18372,7 @@ export function useCommissioningMemberLoansRetrieve<TData = Awaited<ReturnType<t
  * ``year`` filters by ``start_date__year``, ``member`` by the FK.
  * Both are optional at runtime; the schema marks them as such so
  * drf-spectacular doesn't reject calls that omit either.
+ * @param id Ein eindeutiger Wert, der member loan identifiziert.
  */
 export function useCommissioningMemberLoansRetrieve<TData = Awaited<ReturnType<typeof commissioningMemberLoansRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMemberLoansRetrieve>>, TError, TData>>, }
@@ -17901,6 +18400,7 @@ export function useCommissioningMemberLoansRetrieve<TData = Awaited<ReturnType<t
  * ``year`` filters by ``start_date__year``, ``member`` by the FK.
  * Both are optional at runtime; the schema marks them as such so
  * drf-spectacular doesn't reject calls that omit either.
+ * @param id Ein eindeutiger Wert, der member loan identifiziert.
  */
 export const commissioningMemberLoansUpdate = (
     id: string,
@@ -17952,7 +18452,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMemberLoansUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMemberLoansUpdate>>>
     export type CommissioningMemberLoansUpdateMutationBody = MemberLoanRequest
     export type CommissioningMemberLoansUpdateMutationError = ErrorResponse
-    export type CommissioningMemberLoansUpdateMutationVariables = {id: string;data: MemberLoanRequest}
+    export type CommissioningMemberLoansUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der member loan identifiziert. */
+id: string;data: MemberLoanRequest}
 
     /**
  * Office-managed register of member loans (interest-bearing loans
@@ -17983,6 +18485,7 @@ export const useCommissioningMemberLoansUpdate = <TError = ErrorResponse,
  * ``year`` filters by ``start_date__year``, ``member`` by the FK.
  * Both are optional at runtime; the schema marks them as such so
  * drf-spectacular doesn't reject calls that omit either.
+ * @param id Ein eindeutiger Wert, der member loan identifiziert.
  */
 export const commissioningMemberLoansPartialUpdate = (
     id: string,
@@ -18034,7 +18537,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMemberLoansPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMemberLoansPartialUpdate>>>
     export type CommissioningMemberLoansPartialUpdateMutationBody = PatchedMemberLoanRequest | undefined
     export type CommissioningMemberLoansPartialUpdateMutationError = ErrorResponse
-    export type CommissioningMemberLoansPartialUpdateMutationVariables = {id: string;data?: PatchedMemberLoanRequest}
+    export type CommissioningMemberLoansPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der member loan identifiziert. */
+id: string;data?: PatchedMemberLoanRequest}
 
     /**
  * Office-managed register of member loans (interest-bearing loans
@@ -18065,6 +18570,7 @@ export const useCommissioningMemberLoansPartialUpdate = <TError = ErrorResponse,
  * ``year`` filters by ``start_date__year``, ``member`` by the FK.
  * Both are optional at runtime; the schema marks them as such so
  * drf-spectacular doesn't reject calls that omit either.
+ * @param id Ein eindeutiger Wert, der member loan identifiziert.
  */
 export const commissioningMemberLoansDestroy = (
     id: string,
@@ -18113,7 +18619,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMemberLoansDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMemberLoansDestroy>>>
 
     export type CommissioningMemberLoansDestroyMutationError = ErrorResponse
-    export type CommissioningMemberLoansDestroyMutationVariables = {id: string}
+    export type CommissioningMemberLoansDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der member loan identifiziert. */
+id: string}
 
     /**
  * Office-managed register of member loans (interest-bearing loans
@@ -18301,7 +18809,10 @@ export const useCommissioningMembersCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningMembersCreateMutationOptions(options), queryClient);
     }
-    export const commissioningMembersRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
+export const commissioningMembersRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -18346,6 +18857,7 @@ export type CommissioningMembersRetrieveQueryResult = NonNullable<Awaited<Return
 export type CommissioningMembersRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der member identifiziert. */
 export function useCommissioningMembersRetrieve<TData = Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -18356,6 +18868,7 @@ export function useCommissioningMembersRetrieve<TData = Awaited<ReturnType<typeo
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der member identifiziert. */
 export function useCommissioningMembersRetrieve<TData = Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -18366,10 +18879,12 @@ export function useCommissioningMembersRetrieve<TData = Awaited<ReturnType<typeo
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der member identifiziert. */
 export function useCommissioningMembersRetrieve<TData = Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der member identifiziert. */
 export function useCommissioningMembersRetrieve<TData = Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMembersRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -18387,6 +18902,9 @@ export function useCommissioningMembersRetrieve<TData = Awaited<ReturnType<typeo
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
 export const commissioningMembersUpdate = (
     id: string,
     memberRequest?: MemberRequest,
@@ -18437,7 +18955,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMembersUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersUpdate>>>
     export type CommissioningMembersUpdateMutationBody = MemberRequest | undefined
     export type CommissioningMembersUpdateMutationError = ErrorResponse
-    export type CommissioningMembersUpdateMutationVariables = {id: string;data?: MemberRequest}
+    export type CommissioningMembersUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string;data?: MemberRequest}
 
     export const useCommissioningMembersUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersUpdate>>, TError,CommissioningMembersUpdateMutationVariables, TContext>, }
@@ -18449,7 +18969,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMembersUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningMembersPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
+export const commissioningMembersPartialUpdate = (
     id: string,
     patchedMemberRequest?: PatchedMemberRequest,
  signal?: AbortSignal
@@ -18499,7 +19022,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMembersPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersPartialUpdate>>>
     export type CommissioningMembersPartialUpdateMutationBody = PatchedMemberRequest | undefined
     export type CommissioningMembersPartialUpdateMutationError = ErrorResponse
-    export type CommissioningMembersPartialUpdateMutationVariables = {id: string;data?: PatchedMemberRequest}
+    export type CommissioningMembersPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string;data?: PatchedMemberRequest}
 
     export const useCommissioningMembersPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersPartialUpdate>>, TError,CommissioningMembersPartialUpdateMutationVariables, TContext>, }
@@ -18511,7 +19036,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningMembersPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningMembersDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
+export const commissioningMembersDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -18558,7 +19086,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMembersDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersDestroy>>>
 
     export type CommissioningMembersDestroyMutationError = ErrorResponse
-    export type CommissioningMembersDestroyMutationVariables = {id: string}
+    export type CommissioningMembersDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string}
 
     export const useCommissioningMembersDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersDestroy>>, TError,CommissioningMembersDestroyMutationVariables, TContext>, }
@@ -18572,6 +19102,7 @@ const {mutation: mutationOptions} = options ?
     }
     /**
  * Office-cancel a membership effective on the given date (``effective_at``, YYYY-MM-DD; the legal GenG exit date). Cascades to the member's coop shares (cancelled + payback_due_date snapshotted = effective + retention). By default the cancellation is REFUSED (409) while the member still holds active subscriptions — end those first. Pass ``force=true`` to cancel anyway: the active subscriptions are then ended in the same transaction (term truncated, future deliveries dropped, charges re-planned). The response lists any subscription that could NOT be ended (it keeps a live mandate and needs manual attention).
+ * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export const commissioningMembersCancelCreate = (
     id: string,
@@ -18623,7 +19154,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMembersCancelCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersCancelCreate>>>
     export type CommissioningMembersCancelCreateMutationBody = CommissioningMembersCancelCreateBody | undefined
     export type CommissioningMembersCancelCreateMutationError = ErrorResponse
-    export type CommissioningMembersCancelCreateMutationVariables = {id: string;data?: CommissioningMembersCancelCreateBody}
+    export type CommissioningMembersCancelCreateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string;data?: CommissioningMembersCancelCreateBody}
 
     /** Office-cancel a membership effective on the given date (``effective_at``, YYYY-MM-DD; the legal GenG exit date). Cascades to the member's coop shares (cancelled + payback_due_date snapshotted = effective + retention). By default the cancellation is REFUSED (409) while the member still holds active subscriptions — end those first. Pass ``force=true`` to cancel anyway: the active subscriptions are then ended in the same transaction (term truncated, future deliveries dropped, charges re-planned). The response lists any subscription that could NOT be ended (it keeps a live mandate and needs manual attention). */
 export const useCommissioningMembersCancelCreate = <TError = ErrorResponse,
@@ -18638,6 +19171,7 @@ export const useCommissioningMembersCancelCreate = <TError = ErrorResponse,
     }
     /**
  * Confirm a pending member. The body is optional. While the tenant's onboarding mode is on, ``confirmed_at`` (YYYY-MM-DD, not in the future) dates the confirmation, the entry date and the confirmation of the member's pending coop shares; no email is sent; and a member who has already left can be confirmed on a day up to their exit date, after which their open coop shares are cancelled with that exit date. Sending ``confirmed_at`` while the mode is off is refused (400).
+ * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export const commissioningMembersConfirmCreate = (
     id: string,
@@ -18689,7 +19223,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMembersConfirmCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersConfirmCreate>>>
     export type CommissioningMembersConfirmCreateMutationBody = AdminConfirmationRequest | undefined
     export type CommissioningMembersConfirmCreateMutationError = ErrorResponse
-    export type CommissioningMembersConfirmCreateMutationVariables = {id: string;data?: AdminConfirmationRequest}
+    export type CommissioningMembersConfirmCreateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string;data?: AdminConfirmationRequest}
 
     /** Confirm a pending member. The body is optional. While the tenant's onboarding mode is on, ``confirmed_at`` (YYYY-MM-DD, not in the future) dates the confirmation, the entry date and the confirmation of the member's pending coop shares; no email is sent; and a member who has already left can be confirmed on a day up to their exit date, after which their open coop shares are cancelled with that exit date. Sending ``confirmed_at`` while the mode is off is refused (400). */
 export const useCommissioningMembersConfirmCreate = <TError = ErrorResponse,
@@ -18704,6 +19240,7 @@ export const useCommissioningMembersConfirmCreate = <TError = ErrorResponse,
     }
     /**
  * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export const commissioningMembersEmailsList = (
     id: string,
@@ -18754,7 +19291,10 @@ export type CommissioningMembersEmailsListQueryResult = NonNullable<Awaited<Retu
 export type CommissioningMembersEmailsListQueryError = ErrorResponse
 
 
-/** Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file. */
+/**
+ * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
 export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError = ErrorResponse>(
  id: string,
     params: undefined |  CommissioningMembersEmailsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError, TData>> & Pick<
@@ -18766,7 +19306,10 @@ export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typ
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError> }
-/** Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file. */
+/**
+ * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
 export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError = ErrorResponse>(
  id: string,
     params?: CommissioningMembersEmailsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError, TData>> & Pick<
@@ -18778,13 +19321,19 @@ export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typ
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError> }
-/** Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file. */
+/**
+ * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
 export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError = ErrorResponse>(
  id: string,
     params?: CommissioningMembersEmailsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError> }
-/** Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file. */
+/**
+ * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
 export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError = ErrorResponse>(
  id: string,
     params?: CommissioningMembersEmailsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError, TData>>, }
@@ -18805,6 +19354,7 @@ export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typ
 
 /**
  * Office only. Marks the review of the member's withdrawn consent as done: clears ``consent_withdrawn_at``. The withdrawal itself stays on its consent record.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export const commissioningMembersMarkConsentReviewedCreate = (
     id: string,
@@ -18853,7 +19403,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMembersMarkConsentReviewedCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersMarkConsentReviewedCreate>>>
 
     export type CommissioningMembersMarkConsentReviewedCreateMutationError = ErrorResponse
-    export type CommissioningMembersMarkConsentReviewedCreateMutationVariables = {id: string}
+    export type CommissioningMembersMarkConsentReviewedCreateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string}
 
     /** Office only. Marks the review of the member's withdrawn consent as done: clears ``consent_withdrawn_at``. The withdrawal itself stays on its consent record. */
 export const useCommissioningMembersMarkConsentReviewedCreate = <TError = ErrorResponse,
@@ -18868,6 +19420,7 @@ export const useCommissioningMembersMarkConsentReviewedCreate = <TError = ErrorR
     }
     /**
  * Reject a pending member with an optional reason.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export const commissioningMembersRejectCreate = (
     id: string,
@@ -18919,7 +19472,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMembersRejectCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersRejectCreate>>>
     export type CommissioningMembersRejectCreateMutationBody = CommissioningMembersRejectCreateBody | undefined
     export type CommissioningMembersRejectCreateMutationError = ErrorResponse
-    export type CommissioningMembersRejectCreateMutationVariables = {id: string;data?: CommissioningMembersRejectCreateBody}
+    export type CommissioningMembersRejectCreateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string;data?: CommissioningMembersRejectCreateBody}
 
     /** Reject a pending member with an optional reason. */
 export const useCommissioningMembersRejectCreate = <TError = ErrorResponse,
@@ -18934,6 +19489,7 @@ export const useCommissioningMembersRejectCreate = <TError = ErrorResponse,
     }
     /**
  * Re-open a rejected member's application: the rejection and its reason are cleared, so the member is pending again and is confirmed the normal way. The subscriptions the rejection rejected and the login it deactivated stay as they are. No email is sent.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export const commissioningMembersReopenCreate = (
     id: string,
@@ -18982,7 +19538,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMembersReopenCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersReopenCreate>>>
 
     export type CommissioningMembersReopenCreateMutationError = ErrorResponse
-    export type CommissioningMembersReopenCreateMutationVariables = {id: string}
+    export type CommissioningMembersReopenCreateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string}
 
     /** Re-open a rejected member's application: the rejection and its reason are cleared, so the member is pending again and is confirmed the normal way. The subscriptions the rejection rejected and the login it deactivated stay as they are. No email is sent. */
 export const useCommissioningMembersReopenCreate = <TError = ErrorResponse,
@@ -18997,6 +19555,7 @@ export const useCommissioningMembersReopenCreate = <TError = ErrorResponse,
     }
     /**
  * Send (or re-send) a JasminUser invitation email to this member. Creates a JasminUser in pending_invitation status linked to the member if one does not already exist. Refused while the tenant's onboarding mode is on, because no member emails are sent then: no user or invitation is created and no quota is used.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export const commissioningMembersSendInvitationCreate = (
     id: string,
@@ -19045,7 +19604,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningMembersSendInvitationCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersSendInvitationCreate>>>
 
     export type CommissioningMembersSendInvitationCreateMutationError = ErrorResponse
-    export type CommissioningMembersSendInvitationCreateMutationVariables = {id: string}
+    export type CommissioningMembersSendInvitationCreateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string}
 
     /** Send (or re-send) a JasminUser invitation email to this member. Creates a JasminUser in pending_invitation status linked to the member if one does not already exist. Refused while the tenant's onboarding mode is on, because no member emails are sent then: no user or invitation is created and no quota is used. */
 export const useCommissioningMembersSendInvitationCreate = <TError = ErrorResponse,
@@ -20022,7 +20583,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningOfferGroupsCreateMutationOptions(options), queryClient);
     }
-    export const commissioningOfferGroupsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der offer group identifiziert.
+ */
+export const commissioningOfferGroupsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -20067,6 +20631,7 @@ export type CommissioningOfferGroupsRetrieveQueryResult = NonNullable<Awaited<Re
 export type CommissioningOfferGroupsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der offer group identifiziert. */
 export function useCommissioningOfferGroupsRetrieve<TData = Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -20077,6 +20642,7 @@ export function useCommissioningOfferGroupsRetrieve<TData = Awaited<ReturnType<t
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der offer group identifiziert. */
 export function useCommissioningOfferGroupsRetrieve<TData = Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -20087,10 +20653,12 @@ export function useCommissioningOfferGroupsRetrieve<TData = Awaited<ReturnType<t
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der offer group identifiziert. */
 export function useCommissioningOfferGroupsRetrieve<TData = Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der offer group identifiziert. */
 export function useCommissioningOfferGroupsRetrieve<TData = Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOfferGroupsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -20108,6 +20676,9 @@ export function useCommissioningOfferGroupsRetrieve<TData = Awaited<ReturnType<t
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der offer group identifiziert.
+ */
 export const commissioningOfferGroupsUpdate = (
     id: string,
     offerGroupRequest: OfferGroupRequest,
@@ -20158,7 +20729,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOfferGroupsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOfferGroupsUpdate>>>
     export type CommissioningOfferGroupsUpdateMutationBody = OfferGroupRequest
     export type CommissioningOfferGroupsUpdateMutationError = ErrorResponse
-    export type CommissioningOfferGroupsUpdateMutationVariables = {id: string;data: OfferGroupRequest}
+    export type CommissioningOfferGroupsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der offer group identifiziert. */
+id: string;data: OfferGroupRequest}
 
     export const useCommissioningOfferGroupsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningOfferGroupsUpdate>>, TError,CommissioningOfferGroupsUpdateMutationVariables, TContext>, }
@@ -20170,7 +20743,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningOfferGroupsUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningOfferGroupsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der offer group identifiziert.
+ */
+export const commissioningOfferGroupsPartialUpdate = (
     id: string,
     patchedOfferGroupRequest?: PatchedOfferGroupRequest,
  signal?: AbortSignal
@@ -20220,7 +20796,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOfferGroupsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOfferGroupsPartialUpdate>>>
     export type CommissioningOfferGroupsPartialUpdateMutationBody = PatchedOfferGroupRequest | undefined
     export type CommissioningOfferGroupsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningOfferGroupsPartialUpdateMutationVariables = {id: string;data?: PatchedOfferGroupRequest}
+    export type CommissioningOfferGroupsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der offer group identifiziert. */
+id: string;data?: PatchedOfferGroupRequest}
 
     export const useCommissioningOfferGroupsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningOfferGroupsPartialUpdate>>, TError,CommissioningOfferGroupsPartialUpdateMutationVariables, TContext>, }
@@ -20232,7 +20810,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningOfferGroupsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningOfferGroupsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der offer group identifiziert.
+ */
+export const commissioningOfferGroupsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -20279,7 +20860,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOfferGroupsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOfferGroupsDestroy>>>
 
     export type CommissioningOfferGroupsDestroyMutationError = ErrorResponse
-    export type CommissioningOfferGroupsDestroyMutationVariables = {id: string}
+    export type CommissioningOfferGroupsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der offer group identifiziert. */
+id: string}
 
     export const useCommissioningOfferGroupsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningOfferGroupsDestroy>>, TError,CommissioningOfferGroupsDestroyMutationVariables, TContext>, }
@@ -20546,7 +21129,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningOffersCreateMutationOptions(options), queryClient);
     }
-    export const commissioningOffersRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der offer identifiziert.
+ */
+export const commissioningOffersRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -20591,6 +21177,7 @@ export type CommissioningOffersRetrieveQueryResult = NonNullable<Awaited<ReturnT
 export type CommissioningOffersRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der offer identifiziert. */
 export function useCommissioningOffersRetrieve<TData = Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -20601,6 +21188,7 @@ export function useCommissioningOffersRetrieve<TData = Awaited<ReturnType<typeof
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der offer identifiziert. */
 export function useCommissioningOffersRetrieve<TData = Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -20611,10 +21199,12 @@ export function useCommissioningOffersRetrieve<TData = Awaited<ReturnType<typeof
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der offer identifiziert. */
 export function useCommissioningOffersRetrieve<TData = Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der offer identifiziert. */
 export function useCommissioningOffersRetrieve<TData = Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOffersRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -20632,6 +21222,9 @@ export function useCommissioningOffersRetrieve<TData = Awaited<ReturnType<typeof
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der offer identifiziert.
+ */
 export const commissioningOffersUpdate = (
     id: string,
     offerRequest: OfferRequest,
@@ -20682,7 +21275,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOffersUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOffersUpdate>>>
     export type CommissioningOffersUpdateMutationBody = OfferRequest
     export type CommissioningOffersUpdateMutationError = ErrorResponse
-    export type CommissioningOffersUpdateMutationVariables = {id: string;data: OfferRequest}
+    export type CommissioningOffersUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der offer identifiziert. */
+id: string;data: OfferRequest}
 
     export const useCommissioningOffersUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningOffersUpdate>>, TError,CommissioningOffersUpdateMutationVariables, TContext>, }
@@ -20694,7 +21289,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningOffersUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningOffersPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der offer identifiziert.
+ */
+export const commissioningOffersPartialUpdate = (
     id: string,
     patchedOfferRequest?: PatchedOfferRequest,
  signal?: AbortSignal
@@ -20744,7 +21342,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOffersPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOffersPartialUpdate>>>
     export type CommissioningOffersPartialUpdateMutationBody = PatchedOfferRequest | undefined
     export type CommissioningOffersPartialUpdateMutationError = ErrorResponse
-    export type CommissioningOffersPartialUpdateMutationVariables = {id: string;data?: PatchedOfferRequest}
+    export type CommissioningOffersPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der offer identifiziert. */
+id: string;data?: PatchedOfferRequest}
 
     export const useCommissioningOffersPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningOffersPartialUpdate>>, TError,CommissioningOffersPartialUpdateMutationVariables, TContext>, }
@@ -20760,6 +21360,7 @@ const {mutation: mutationOptions} = options ?
  * Delete an offer, finalized or not, while nobody can have acted on it;
  * refused with offer.already_ordered or offer.already_sent (409)
  * otherwise.
+ * @param id Ein eindeutiger Wert, der offer identifiziert.
  */
 export const commissioningOffersDestroy = (
     id: string,
@@ -20808,7 +21409,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOffersDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOffersDestroy>>>
 
     export type CommissioningOffersDestroyMutationError = ErrorResponse
-    export type CommissioningOffersDestroyMutationVariables = {id: string}
+    export type CommissioningOffersDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der offer identifiziert. */
+id: string}
 
     /**
  * Delete an offer, finalized or not, while nobody can have acted on it;
@@ -20984,7 +21587,10 @@ export const useCommissioningOrderContentsCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningOrderContentsCreateMutationOptions(options), queryClient);
     }
-    export const commissioningOrderContentsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der order content identifiziert.
+ */
+export const commissioningOrderContentsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -21029,6 +21635,7 @@ export type CommissioningOrderContentsRetrieveQueryResult = NonNullable<Awaited<
 export type CommissioningOrderContentsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der order content identifiziert. */
 export function useCommissioningOrderContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -21039,6 +21646,7 @@ export function useCommissioningOrderContentsRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der order content identifiziert. */
 export function useCommissioningOrderContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -21049,10 +21657,12 @@ export function useCommissioningOrderContentsRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der order content identifiziert. */
 export function useCommissioningOrderContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der order content identifiziert. */
 export function useCommissioningOrderContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrderContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -21072,6 +21682,7 @@ export function useCommissioningOrderContentsRetrieve<TData = Awaited<ReturnType
 
 /**
  * Update order content amount and related fields.
+ * @param id Ein eindeutiger Wert, der order content identifiziert.
  */
 export const commissioningOrderContentsUpdate = (
     id: string,
@@ -21123,7 +21734,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOrderContentsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOrderContentsUpdate>>>
     export type CommissioningOrderContentsUpdateMutationBody = OrderContentRequest
     export type CommissioningOrderContentsUpdateMutationError = ErrorResponse
-    export type CommissioningOrderContentsUpdateMutationVariables = {id: string;data: OrderContentRequest}
+    export type CommissioningOrderContentsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der order content identifiziert. */
+id: string;data: OrderContentRequest}
 
     /** Update order content amount and related fields. */
 export const useCommissioningOrderContentsUpdate = <TError = ErrorResponse,
@@ -21138,6 +21751,7 @@ export const useCommissioningOrderContentsUpdate = <TError = ErrorResponse,
     }
     /**
  * Update order content amount and related fields.
+ * @param id Ein eindeutiger Wert, der order content identifiziert.
  */
 export const commissioningOrderContentsPartialUpdate = (
     id: string,
@@ -21189,7 +21803,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOrderContentsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOrderContentsPartialUpdate>>>
     export type CommissioningOrderContentsPartialUpdateMutationBody = PatchedOrderContentRequest | undefined
     export type CommissioningOrderContentsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningOrderContentsPartialUpdateMutationVariables = {id: string;data?: PatchedOrderContentRequest}
+    export type CommissioningOrderContentsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der order content identifiziert. */
+id: string;data?: PatchedOrderContentRequest}
 
     /** Update order content amount and related fields. */
 export const useCommissioningOrderContentsPartialUpdate = <TError = ErrorResponse,
@@ -21204,6 +21820,7 @@ export const useCommissioningOrderContentsPartialUpdate = <TError = ErrorRespons
     }
     /**
  * Delete order content (and its parent order if empty).
+ * @param id Ein eindeutiger Wert, der order content identifiziert.
  */
 export const commissioningOrderContentsDestroy = (
     id: string,
@@ -21252,7 +21869,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOrderContentsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOrderContentsDestroy>>>
 
     export type CommissioningOrderContentsDestroyMutationError = ErrorResponse
-    export type CommissioningOrderContentsDestroyMutationVariables = {id: string}
+    export type CommissioningOrderContentsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der order content identifiziert. */
+id: string}
 
     /** Delete order content (and its parent order if empty). */
 export const useCommissioningOrderContentsDestroy = <TError = ErrorResponse,
@@ -21416,7 +22035,10 @@ export const useCommissioningOrdersDeliveryDaysCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningOrdersDeliveryDaysCreateMutationOptions(options), queryClient);
     }
-    export const commissioningOrdersDeliveryDaysRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der orders delivery day identifiziert.
+ */
+export const commissioningOrdersDeliveryDaysRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -21461,6 +22083,7 @@ export type CommissioningOrdersDeliveryDaysRetrieveQueryResult = NonNullable<Awa
 export type CommissioningOrdersDeliveryDaysRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der orders delivery day identifiziert. */
 export function useCommissioningOrdersDeliveryDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -21471,6 +22094,7 @@ export function useCommissioningOrdersDeliveryDaysRetrieve<TData = Awaited<Retur
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der orders delivery day identifiziert. */
 export function useCommissioningOrdersDeliveryDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -21481,10 +22105,12 @@ export function useCommissioningOrdersDeliveryDaysRetrieve<TData = Awaited<Retur
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der orders delivery day identifiziert. */
 export function useCommissioningOrdersDeliveryDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der orders delivery day identifiziert. */
 export function useCommissioningOrdersDeliveryDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -21502,6 +22128,9 @@ export function useCommissioningOrdersDeliveryDaysRetrieve<TData = Awaited<Retur
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der orders delivery day identifiziert.
+ */
 export const commissioningOrdersDeliveryDaysUpdate = (
     id: string,
     ordersDeliveryDayRequest: OrdersDeliveryDayRequest,
@@ -21552,7 +22181,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOrdersDeliveryDaysUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysUpdate>>>
     export type CommissioningOrdersDeliveryDaysUpdateMutationBody = OrdersDeliveryDayRequest
     export type CommissioningOrdersDeliveryDaysUpdateMutationError = ErrorResponse
-    export type CommissioningOrdersDeliveryDaysUpdateMutationVariables = {id: string;data: OrdersDeliveryDayRequest}
+    export type CommissioningOrdersDeliveryDaysUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der orders delivery day identifiziert. */
+id: string;data: OrdersDeliveryDayRequest}
 
     export const useCommissioningOrdersDeliveryDaysUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysUpdate>>, TError,CommissioningOrdersDeliveryDaysUpdateMutationVariables, TContext>, }
@@ -21564,7 +22195,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningOrdersDeliveryDaysUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningOrdersDeliveryDaysPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der orders delivery day identifiziert.
+ */
+export const commissioningOrdersDeliveryDaysPartialUpdate = (
     id: string,
     patchedOrdersDeliveryDayRequest?: PatchedOrdersDeliveryDayRequest,
  signal?: AbortSignal
@@ -21614,7 +22248,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOrdersDeliveryDaysPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysPartialUpdate>>>
     export type CommissioningOrdersDeliveryDaysPartialUpdateMutationBody = PatchedOrdersDeliveryDayRequest | undefined
     export type CommissioningOrdersDeliveryDaysPartialUpdateMutationError = ErrorResponse
-    export type CommissioningOrdersDeliveryDaysPartialUpdateMutationVariables = {id: string;data?: PatchedOrdersDeliveryDayRequest}
+    export type CommissioningOrdersDeliveryDaysPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der orders delivery day identifiziert. */
+id: string;data?: PatchedOrdersDeliveryDayRequest}
 
     export const useCommissioningOrdersDeliveryDaysPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysPartialUpdate>>, TError,CommissioningOrdersDeliveryDaysPartialUpdateMutationVariables, TContext>, }
@@ -21626,7 +22262,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningOrdersDeliveryDaysPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningOrdersDeliveryDaysDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der orders delivery day identifiziert.
+ */
+export const commissioningOrdersDeliveryDaysDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -21673,7 +22312,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOrdersDeliveryDaysDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysDestroy>>>
 
     export type CommissioningOrdersDeliveryDaysDestroyMutationError = ErrorResponse
-    export type CommissioningOrdersDeliveryDaysDestroyMutationVariables = {id: string}
+    export type CommissioningOrdersDeliveryDaysDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der orders delivery day identifiziert. */
+id: string}
 
     export const useCommissioningOrdersDeliveryDaysDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningOrdersDeliveryDaysDestroy>>, TError,CommissioningOrdersDeliveryDaysDestroyMutationVariables, TContext>, }
@@ -22019,6 +22660,7 @@ export const useCommissioningOrganicCertificatesCreate = <TError = ErrorResponse
  * CRUD for a reseller's time-bound organic certificates (office-managed).
  *
  * Drives the ListSellers certificate modal; filter the list by ``?reseller=``.
+ * @param id Ein eindeutiger Wert, der organic certificate identifiziert.
  */
 export const commissioningOrganicCertificatesRetrieve = (
     id: string,
@@ -22069,6 +22711,7 @@ export type CommissioningOrganicCertificatesRetrieveQueryError = ErrorResponse
  * CRUD for a reseller's time-bound organic certificates (office-managed).
  *
  * Drives the ListSellers certificate modal; filter the list by ``?reseller=``.
+ * @param id Ein eindeutiger Wert, der organic certificate identifiziert.
  */
 export function useCommissioningOrganicCertificatesRetrieve<TData = Awaited<ReturnType<typeof commissioningOrganicCertificatesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicCertificatesRetrieve>>, TError, TData>> & Pick<
@@ -22084,6 +22727,7 @@ export function useCommissioningOrganicCertificatesRetrieve<TData = Awaited<Retu
  * CRUD for a reseller's time-bound organic certificates (office-managed).
  *
  * Drives the ListSellers certificate modal; filter the list by ``?reseller=``.
+ * @param id Ein eindeutiger Wert, der organic certificate identifiziert.
  */
 export function useCommissioningOrganicCertificatesRetrieve<TData = Awaited<ReturnType<typeof commissioningOrganicCertificatesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicCertificatesRetrieve>>, TError, TData>> & Pick<
@@ -22099,6 +22743,7 @@ export function useCommissioningOrganicCertificatesRetrieve<TData = Awaited<Retu
  * CRUD for a reseller's time-bound organic certificates (office-managed).
  *
  * Drives the ListSellers certificate modal; filter the list by ``?reseller=``.
+ * @param id Ein eindeutiger Wert, der organic certificate identifiziert.
  */
 export function useCommissioningOrganicCertificatesRetrieve<TData = Awaited<ReturnType<typeof commissioningOrganicCertificatesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicCertificatesRetrieve>>, TError, TData>>, }
@@ -22108,6 +22753,7 @@ export function useCommissioningOrganicCertificatesRetrieve<TData = Awaited<Retu
  * CRUD for a reseller's time-bound organic certificates (office-managed).
  *
  * Drives the ListSellers certificate modal; filter the list by ``?reseller=``.
+ * @param id Ein eindeutiger Wert, der organic certificate identifiziert.
  */
 export function useCommissioningOrganicCertificatesRetrieve<TData = Awaited<ReturnType<typeof commissioningOrganicCertificatesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicCertificatesRetrieve>>, TError, TData>>, }
@@ -22130,6 +22776,7 @@ export function useCommissioningOrganicCertificatesRetrieve<TData = Awaited<Retu
  * CRUD for a reseller's time-bound organic certificates (office-managed).
  *
  * Drives the ListSellers certificate modal; filter the list by ``?reseller=``.
+ * @param id Ein eindeutiger Wert, der organic certificate identifiziert.
  */
 export const commissioningOrganicCertificatesUpdate = (
     id: string,
@@ -22181,7 +22828,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOrganicCertificatesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOrganicCertificatesUpdate>>>
     export type CommissioningOrganicCertificatesUpdateMutationBody = OrganicCertificateRequest
     export type CommissioningOrganicCertificatesUpdateMutationError = ErrorResponse
-    export type CommissioningOrganicCertificatesUpdateMutationVariables = {id: string;data: OrganicCertificateRequest}
+    export type CommissioningOrganicCertificatesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der organic certificate identifiziert. */
+id: string;data: OrganicCertificateRequest}
 
     /**
  * CRUD for a reseller's time-bound organic certificates (office-managed).
@@ -22202,6 +22851,7 @@ export const useCommissioningOrganicCertificatesUpdate = <TError = ErrorResponse
  * CRUD for a reseller's time-bound organic certificates (office-managed).
  *
  * Drives the ListSellers certificate modal; filter the list by ``?reseller=``.
+ * @param id Ein eindeutiger Wert, der organic certificate identifiziert.
  */
 export const commissioningOrganicCertificatesPartialUpdate = (
     id: string,
@@ -22253,7 +22903,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOrganicCertificatesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOrganicCertificatesPartialUpdate>>>
     export type CommissioningOrganicCertificatesPartialUpdateMutationBody = PatchedOrganicCertificateRequest | undefined
     export type CommissioningOrganicCertificatesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningOrganicCertificatesPartialUpdateMutationVariables = {id: string;data?: PatchedOrganicCertificateRequest}
+    export type CommissioningOrganicCertificatesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der organic certificate identifiziert. */
+id: string;data?: PatchedOrganicCertificateRequest}
 
     /**
  * CRUD for a reseller's time-bound organic certificates (office-managed).
@@ -22274,6 +22926,7 @@ export const useCommissioningOrganicCertificatesPartialUpdate = <TError = ErrorR
  * CRUD for a reseller's time-bound organic certificates (office-managed).
  *
  * Drives the ListSellers certificate modal; filter the list by ``?reseller=``.
+ * @param id Ein eindeutiger Wert, der organic certificate identifiziert.
  */
 export const commissioningOrganicCertificatesDestroy = (
     id: string,
@@ -22322,7 +22975,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningOrganicCertificatesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningOrganicCertificatesDestroy>>>
 
     export type CommissioningOrganicCertificatesDestroyMutationError = ErrorResponse
-    export type CommissioningOrganicCertificatesDestroyMutationVariables = {id: string}
+    export type CommissioningOrganicCertificatesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der organic certificate identifiziert. */
+id: string}
 
     /**
  * CRUD for a reseller's time-bound organic certificates (office-managed).
@@ -23051,7 +23706,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningPaymentCyclesCreateMutationOptions(options), queryClient);
     }
-    export const commissioningPaymentCyclesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der payment cycle identifiziert.
+ */
+export const commissioningPaymentCyclesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -23096,6 +23754,7 @@ export type CommissioningPaymentCyclesRetrieveQueryResult = NonNullable<Awaited<
 export type CommissioningPaymentCyclesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der payment cycle identifiziert. */
 export function useCommissioningPaymentCyclesRetrieve<TData = Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -23106,6 +23765,7 @@ export function useCommissioningPaymentCyclesRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der payment cycle identifiziert. */
 export function useCommissioningPaymentCyclesRetrieve<TData = Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -23116,10 +23776,12 @@ export function useCommissioningPaymentCyclesRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der payment cycle identifiziert. */
 export function useCommissioningPaymentCyclesRetrieve<TData = Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der payment cycle identifiziert. */
 export function useCommissioningPaymentCyclesRetrieve<TData = Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPaymentCyclesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -23137,6 +23799,9 @@ export function useCommissioningPaymentCyclesRetrieve<TData = Awaited<ReturnType
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der payment cycle identifiziert.
+ */
 export const commissioningPaymentCyclesUpdate = (
     id: string,
     paymentCycleRequest: PaymentCycleRequest,
@@ -23187,7 +23852,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningPaymentCyclesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningPaymentCyclesUpdate>>>
     export type CommissioningPaymentCyclesUpdateMutationBody = PaymentCycleRequest
     export type CommissioningPaymentCyclesUpdateMutationError = ErrorResponse
-    export type CommissioningPaymentCyclesUpdateMutationVariables = {id: string;data: PaymentCycleRequest}
+    export type CommissioningPaymentCyclesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der payment cycle identifiziert. */
+id: string;data: PaymentCycleRequest}
 
     export const useCommissioningPaymentCyclesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningPaymentCyclesUpdate>>, TError,CommissioningPaymentCyclesUpdateMutationVariables, TContext>, }
@@ -23199,7 +23866,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningPaymentCyclesUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningPaymentCyclesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der payment cycle identifiziert.
+ */
+export const commissioningPaymentCyclesPartialUpdate = (
     id: string,
     patchedPaymentCycleRequest?: PatchedPaymentCycleRequest,
  signal?: AbortSignal
@@ -23249,7 +23919,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningPaymentCyclesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningPaymentCyclesPartialUpdate>>>
     export type CommissioningPaymentCyclesPartialUpdateMutationBody = PatchedPaymentCycleRequest | undefined
     export type CommissioningPaymentCyclesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningPaymentCyclesPartialUpdateMutationVariables = {id: string;data?: PatchedPaymentCycleRequest}
+    export type CommissioningPaymentCyclesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der payment cycle identifiziert. */
+id: string;data?: PatchedPaymentCycleRequest}
 
     export const useCommissioningPaymentCyclesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningPaymentCyclesPartialUpdate>>, TError,CommissioningPaymentCyclesPartialUpdateMutationVariables, TContext>, }
@@ -23409,7 +24081,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningPlotsCreateMutationOptions(options), queryClient);
     }
-    export const commissioningPlotsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der plot identifiziert.
+ */
+export const commissioningPlotsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -23454,6 +24129,7 @@ export type CommissioningPlotsRetrieveQueryResult = NonNullable<Awaited<ReturnTy
 export type CommissioningPlotsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der plot identifiziert. */
 export function useCommissioningPlotsRetrieve<TData = Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -23464,6 +24140,7 @@ export function useCommissioningPlotsRetrieve<TData = Awaited<ReturnType<typeof 
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der plot identifiziert. */
 export function useCommissioningPlotsRetrieve<TData = Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -23474,10 +24151,12 @@ export function useCommissioningPlotsRetrieve<TData = Awaited<ReturnType<typeof 
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der plot identifiziert. */
 export function useCommissioningPlotsRetrieve<TData = Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der plot identifiziert. */
 export function useCommissioningPlotsRetrieve<TData = Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPlotsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -23495,6 +24174,9 @@ export function useCommissioningPlotsRetrieve<TData = Awaited<ReturnType<typeof 
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der plot identifiziert.
+ */
 export const commissioningPlotsUpdate = (
     id: string,
     plotRequest: PlotRequest,
@@ -23545,7 +24227,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningPlotsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningPlotsUpdate>>>
     export type CommissioningPlotsUpdateMutationBody = PlotRequest
     export type CommissioningPlotsUpdateMutationError = ErrorResponse
-    export type CommissioningPlotsUpdateMutationVariables = {id: string;data: PlotRequest}
+    export type CommissioningPlotsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der plot identifiziert. */
+id: string;data: PlotRequest}
 
     export const useCommissioningPlotsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningPlotsUpdate>>, TError,CommissioningPlotsUpdateMutationVariables, TContext>, }
@@ -23557,7 +24241,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningPlotsUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningPlotsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der plot identifiziert.
+ */
+export const commissioningPlotsPartialUpdate = (
     id: string,
     patchedPlotRequest?: PatchedPlotRequest,
  signal?: AbortSignal
@@ -23607,7 +24294,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningPlotsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningPlotsPartialUpdate>>>
     export type CommissioningPlotsPartialUpdateMutationBody = PatchedPlotRequest | undefined
     export type CommissioningPlotsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningPlotsPartialUpdateMutationVariables = {id: string;data?: PatchedPlotRequest}
+    export type CommissioningPlotsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der plot identifiziert. */
+id: string;data?: PatchedPlotRequest}
 
     export const useCommissioningPlotsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningPlotsPartialUpdate>>, TError,CommissioningPlotsPartialUpdateMutationVariables, TContext>, }
@@ -23619,7 +24308,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningPlotsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningPlotsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der plot identifiziert.
+ */
+export const commissioningPlotsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -23666,7 +24358,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningPlotsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningPlotsDestroy>>>
 
     export type CommissioningPlotsDestroyMutationError = ErrorResponse
-    export type CommissioningPlotsDestroyMutationVariables = {id: string}
+    export type CommissioningPlotsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der plot identifiziert. */
+id: string}
 
     export const useCommissioningPlotsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningPlotsDestroy>>, TError,CommissioningPlotsDestroyMutationVariables, TContext>, }
@@ -23830,7 +24524,10 @@ export const useCommissioningPurchaseCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningPurchaseCreateMutationOptions(options), queryClient);
     }
-    export const commissioningPurchaseRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der purchase identifiziert.
+ */
+export const commissioningPurchaseRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -23875,6 +24572,7 @@ export type CommissioningPurchaseRetrieveQueryResult = NonNullable<Awaited<Retur
 export type CommissioningPurchaseRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der purchase identifiziert. */
 export function useCommissioningPurchaseRetrieve<TData = Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -23885,6 +24583,7 @@ export function useCommissioningPurchaseRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der purchase identifiziert. */
 export function useCommissioningPurchaseRetrieve<TData = Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -23895,10 +24594,12 @@ export function useCommissioningPurchaseRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der purchase identifiziert. */
 export function useCommissioningPurchaseRetrieve<TData = Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der purchase identifiziert. */
 export function useCommissioningPurchaseRetrieve<TData = Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningPurchaseRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -23918,6 +24619,7 @@ export function useCommissioningPurchaseRetrieve<TData = Awaited<ReturnType<type
 
 /**
  * Update a purchase and return its updated summary.
+ * @param id Ein eindeutiger Wert, der purchase identifiziert.
  */
 export const commissioningPurchaseUpdate = (
     id: string,
@@ -23969,7 +24671,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningPurchaseUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningPurchaseUpdate>>>
     export type CommissioningPurchaseUpdateMutationBody = PurchaseRequest
     export type CommissioningPurchaseUpdateMutationError = ErrorResponse
-    export type CommissioningPurchaseUpdateMutationVariables = {id: string;data: PurchaseRequest}
+    export type CommissioningPurchaseUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der purchase identifiziert. */
+id: string;data: PurchaseRequest}
 
     /** Update a purchase and return its updated summary. */
 export const useCommissioningPurchaseUpdate = <TError = ErrorResponse,
@@ -23982,7 +24686,10 @@ export const useCommissioningPurchaseUpdate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningPurchaseUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningPurchasePartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der purchase identifiziert.
+ */
+export const commissioningPurchasePartialUpdate = (
     id: string,
     patchedPurchaseRequest?: PatchedPurchaseRequest,
  signal?: AbortSignal
@@ -24032,7 +24739,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningPurchasePartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningPurchasePartialUpdate>>>
     export type CommissioningPurchasePartialUpdateMutationBody = PatchedPurchaseRequest | undefined
     export type CommissioningPurchasePartialUpdateMutationError = ErrorResponse
-    export type CommissioningPurchasePartialUpdateMutationVariables = {id: string;data?: PatchedPurchaseRequest}
+    export type CommissioningPurchasePartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der purchase identifiziert. */
+id: string;data?: PatchedPurchaseRequest}
 
     export const useCommissioningPurchasePartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningPurchasePartialUpdate>>, TError,CommissioningPurchasePartialUpdateMutationVariables, TContext>, }
@@ -24044,7 +24753,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningPurchasePartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningPurchaseDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der purchase identifiziert.
+ */
+export const commissioningPurchaseDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -24091,7 +24803,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningPurchaseDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningPurchaseDestroy>>>
 
     export type CommissioningPurchaseDestroyMutationError = ErrorResponse
-    export type CommissioningPurchaseDestroyMutationVariables = {id: string}
+    export type CommissioningPurchaseDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der purchase identifiziert. */
+id: string}
 
     export const useCommissioningPurchaseDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningPurchaseDestroy>>, TError,CommissioningPurchaseDestroyMutationVariables, TContext>, }
@@ -24552,7 +25266,10 @@ export const useCommissioningResellersCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningResellersCreateMutationOptions(options), queryClient);
     }
-    export const commissioningResellersRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der reseller identifiziert.
+ */
+export const commissioningResellersRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -24597,6 +25314,7 @@ export type CommissioningResellersRetrieveQueryResult = NonNullable<Awaited<Retu
 export type CommissioningResellersRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der reseller identifiziert. */
 export function useCommissioningResellersRetrieve<TData = Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -24607,6 +25325,7 @@ export function useCommissioningResellersRetrieve<TData = Awaited<ReturnType<typ
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der reseller identifiziert. */
 export function useCommissioningResellersRetrieve<TData = Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -24617,10 +25336,12 @@ export function useCommissioningResellersRetrieve<TData = Awaited<ReturnType<typ
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der reseller identifiziert. */
 export function useCommissioningResellersRetrieve<TData = Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der reseller identifiziert. */
 export function useCommissioningResellersRetrieve<TData = Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningResellersRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -24640,6 +25361,7 @@ export function useCommissioningResellersRetrieve<TData = Awaited<ReturnType<typ
 
 /**
  * Update a reseller and its linked contact entity.
+ * @param id Ein eindeutiger Wert, der reseller identifiziert.
  */
 export const commissioningResellersUpdate = (
     id: string,
@@ -24691,7 +25413,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningResellersUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningResellersUpdate>>>
     export type CommissioningResellersUpdateMutationBody = ResellerRequest
     export type CommissioningResellersUpdateMutationError = ErrorResponse
-    export type CommissioningResellersUpdateMutationVariables = {id: string;data: ResellerRequest}
+    export type CommissioningResellersUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der reseller identifiziert. */
+id: string;data: ResellerRequest}
 
     /** Update a reseller and its linked contact entity. */
 export const useCommissioningResellersUpdate = <TError = ErrorResponse,
@@ -24704,7 +25428,10 @@ export const useCommissioningResellersUpdate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningResellersUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningResellersPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der reseller identifiziert.
+ */
+export const commissioningResellersPartialUpdate = (
     id: string,
     patchedResellerRequest?: PatchedResellerRequest,
  signal?: AbortSignal
@@ -24754,7 +25481,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningResellersPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningResellersPartialUpdate>>>
     export type CommissioningResellersPartialUpdateMutationBody = PatchedResellerRequest | undefined
     export type CommissioningResellersPartialUpdateMutationError = ErrorResponse
-    export type CommissioningResellersPartialUpdateMutationVariables = {id: string;data?: PatchedResellerRequest}
+    export type CommissioningResellersPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der reseller identifiziert. */
+id: string;data?: PatchedResellerRequest}
 
     export const useCommissioningResellersPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningResellersPartialUpdate>>, TError,CommissioningResellersPartialUpdateMutationVariables, TContext>, }
@@ -24768,6 +25497,7 @@ const {mutation: mutationOptions} = options ?
     }
     /**
  * Delete a reseller in the context of ONE of its two roles. `delete_context=sellers` drops the seller role, `delete_context=resellers` the reseller role; the row itself is deleted only when the role being dropped was its last one, and is refused (409) while anything still points at it, as `can_be_deleted` reports. The parameter is required — there is no defined delete without it.
+ * @param id Ein eindeutiger Wert, der reseller identifiziert.
  */
 export const commissioningResellersDestroy = (
     id: string,
@@ -24818,7 +25548,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningResellersDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningResellersDestroy>>>
 
     export type CommissioningResellersDestroyMutationError = ErrorResponse
-    export type CommissioningResellersDestroyMutationVariables = {id: string;params: CommissioningResellersDestroyParams}
+    export type CommissioningResellersDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der reseller identifiziert. */
+id: string;params: CommissioningResellersDestroyParams}
 
     /** Delete a reseller in the context of ONE of its two roles. `delete_context=sellers` drops the seller role, `delete_context=resellers` the reseller role; the row itself is deleted only when the role being dropped was its last one, and is refused (409) while anything still points at it, as `can_be_deleted` reports. The parameter is required — there is no defined delete without it. */
 export const useCommissioningResellersDestroy = <TError = ErrorResponse,
@@ -24978,7 +25710,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningScaleTaxCodesCreateMutationOptions(options), queryClient);
     }
-    export const commissioningScaleTaxCodesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der scale tax code identifiziert.
+ */
+export const commissioningScaleTaxCodesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -25023,6 +25758,7 @@ export type CommissioningScaleTaxCodesRetrieveQueryResult = NonNullable<Awaited<
 export type CommissioningScaleTaxCodesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der scale tax code identifiziert. */
 export function useCommissioningScaleTaxCodesRetrieve<TData = Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -25033,6 +25769,7 @@ export function useCommissioningScaleTaxCodesRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der scale tax code identifiziert. */
 export function useCommissioningScaleTaxCodesRetrieve<TData = Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -25043,10 +25780,12 @@ export function useCommissioningScaleTaxCodesRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der scale tax code identifiziert. */
 export function useCommissioningScaleTaxCodesRetrieve<TData = Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der scale tax code identifiziert. */
 export function useCommissioningScaleTaxCodesRetrieve<TData = Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningScaleTaxCodesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -25064,6 +25803,9 @@ export function useCommissioningScaleTaxCodesRetrieve<TData = Awaited<ReturnType
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der scale tax code identifiziert.
+ */
 export const commissioningScaleTaxCodesUpdate = (
     id: string,
     scaleTaxCodeRequest: ScaleTaxCodeRequest,
@@ -25114,7 +25856,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningScaleTaxCodesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningScaleTaxCodesUpdate>>>
     export type CommissioningScaleTaxCodesUpdateMutationBody = ScaleTaxCodeRequest
     export type CommissioningScaleTaxCodesUpdateMutationError = ErrorResponse
-    export type CommissioningScaleTaxCodesUpdateMutationVariables = {id: string;data: ScaleTaxCodeRequest}
+    export type CommissioningScaleTaxCodesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der scale tax code identifiziert. */
+id: string;data: ScaleTaxCodeRequest}
 
     export const useCommissioningScaleTaxCodesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningScaleTaxCodesUpdate>>, TError,CommissioningScaleTaxCodesUpdateMutationVariables, TContext>, }
@@ -25126,7 +25870,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningScaleTaxCodesUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningScaleTaxCodesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der scale tax code identifiziert.
+ */
+export const commissioningScaleTaxCodesPartialUpdate = (
     id: string,
     patchedScaleTaxCodeRequest?: PatchedScaleTaxCodeRequest,
  signal?: AbortSignal
@@ -25176,7 +25923,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningScaleTaxCodesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningScaleTaxCodesPartialUpdate>>>
     export type CommissioningScaleTaxCodesPartialUpdateMutationBody = PatchedScaleTaxCodeRequest | undefined
     export type CommissioningScaleTaxCodesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningScaleTaxCodesPartialUpdateMutationVariables = {id: string;data?: PatchedScaleTaxCodeRequest}
+    export type CommissioningScaleTaxCodesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der scale tax code identifiziert. */
+id: string;data?: PatchedScaleTaxCodeRequest}
 
     export const useCommissioningScaleTaxCodesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningScaleTaxCodesPartialUpdate>>, TError,CommissioningScaleTaxCodesPartialUpdateMutationVariables, TContext>, }
@@ -25188,7 +25937,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningScaleTaxCodesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningScaleTaxCodesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der scale tax code identifiziert.
+ */
+export const commissioningScaleTaxCodesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -25235,7 +25987,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningScaleTaxCodesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningScaleTaxCodesDestroy>>>
 
     export type CommissioningScaleTaxCodesDestroyMutationError = ErrorResponse
-    export type CommissioningScaleTaxCodesDestroyMutationVariables = {id: string}
+    export type CommissioningScaleTaxCodesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der scale tax code identifiziert. */
+id: string}
 
     export const useCommissioningScaleTaxCodesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningScaleTaxCodesDestroy>>, TError,CommissioningScaleTaxCodesDestroyMutationVariables, TContext>, }
@@ -25433,6 +26187,7 @@ export const useCommissioningSeasonCreate = <TError = ErrorResponse,
  * ViewSet for managing seasons.
  *
  * Seasons represent time periods for harvest planning and pricing.
+ * @param id Ein eindeutiger Wert, der season identifiziert.
  */
 export const commissioningSeasonRetrieve = (
     id: string,
@@ -25483,6 +26238,7 @@ export type CommissioningSeasonRetrieveQueryError = ErrorResponse
  * ViewSet for managing seasons.
  *
  * Seasons represent time periods for harvest planning and pricing.
+ * @param id Ein eindeutiger Wert, der season identifiziert.
  */
 export function useCommissioningSeasonRetrieve<TData = Awaited<ReturnType<typeof commissioningSeasonRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSeasonRetrieve>>, TError, TData>> & Pick<
@@ -25498,6 +26254,7 @@ export function useCommissioningSeasonRetrieve<TData = Awaited<ReturnType<typeof
  * ViewSet for managing seasons.
  *
  * Seasons represent time periods for harvest planning and pricing.
+ * @param id Ein eindeutiger Wert, der season identifiziert.
  */
 export function useCommissioningSeasonRetrieve<TData = Awaited<ReturnType<typeof commissioningSeasonRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSeasonRetrieve>>, TError, TData>> & Pick<
@@ -25513,6 +26270,7 @@ export function useCommissioningSeasonRetrieve<TData = Awaited<ReturnType<typeof
  * ViewSet for managing seasons.
  *
  * Seasons represent time periods for harvest planning and pricing.
+ * @param id Ein eindeutiger Wert, der season identifiziert.
  */
 export function useCommissioningSeasonRetrieve<TData = Awaited<ReturnType<typeof commissioningSeasonRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSeasonRetrieve>>, TError, TData>>, }
@@ -25522,6 +26280,7 @@ export function useCommissioningSeasonRetrieve<TData = Awaited<ReturnType<typeof
  * ViewSet for managing seasons.
  *
  * Seasons represent time periods for harvest planning and pricing.
+ * @param id Ein eindeutiger Wert, der season identifiziert.
  */
 export function useCommissioningSeasonRetrieve<TData = Awaited<ReturnType<typeof commissioningSeasonRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSeasonRetrieve>>, TError, TData>>, }
@@ -25544,6 +26303,7 @@ export function useCommissioningSeasonRetrieve<TData = Awaited<ReturnType<typeof
  * ViewSet for managing seasons.
  *
  * Seasons represent time periods for harvest planning and pricing.
+ * @param id Ein eindeutiger Wert, der season identifiziert.
  */
 export const commissioningSeasonUpdate = (
     id: string,
@@ -25595,7 +26355,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningSeasonUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningSeasonUpdate>>>
     export type CommissioningSeasonUpdateMutationBody = SeasonRequest
     export type CommissioningSeasonUpdateMutationError = ErrorResponse
-    export type CommissioningSeasonUpdateMutationVariables = {id: string;data: SeasonRequest}
+    export type CommissioningSeasonUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der season identifiziert. */
+id: string;data: SeasonRequest}
 
     /**
  * ViewSet for managing seasons.
@@ -25616,6 +26378,7 @@ export const useCommissioningSeasonUpdate = <TError = ErrorResponse,
  * ViewSet for managing seasons.
  *
  * Seasons represent time periods for harvest planning and pricing.
+ * @param id Ein eindeutiger Wert, der season identifiziert.
  */
 export const commissioningSeasonPartialUpdate = (
     id: string,
@@ -25667,7 +26430,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningSeasonPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningSeasonPartialUpdate>>>
     export type CommissioningSeasonPartialUpdateMutationBody = PatchedSeasonRequest | undefined
     export type CommissioningSeasonPartialUpdateMutationError = ErrorResponse
-    export type CommissioningSeasonPartialUpdateMutationVariables = {id: string;data?: PatchedSeasonRequest}
+    export type CommissioningSeasonPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der season identifiziert. */
+id: string;data?: PatchedSeasonRequest}
 
     /**
  * ViewSet for managing seasons.
@@ -25688,6 +26453,7 @@ export const useCommissioningSeasonPartialUpdate = <TError = ErrorResponse,
  * ViewSet for managing seasons.
  *
  * Seasons represent time periods for harvest planning and pricing.
+ * @param id Ein eindeutiger Wert, der season identifiziert.
  */
 export const commissioningSeasonDestroy = (
     id: string,
@@ -25736,7 +26502,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningSeasonDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningSeasonDestroy>>>
 
     export type CommissioningSeasonDestroyMutationError = ErrorResponse
-    export type CommissioningSeasonDestroyMutationVariables = {id: string}
+    export type CommissioningSeasonDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der season identifiziert. */
+id: string}
 
     /**
  * ViewSet for managing seasons.
@@ -26080,6 +26848,7 @@ export const useCommissioningShareArticleNetPricesCreate = <TError = ErrorRespon
  * ViewSet for managing share article prices.
  *
  * Prices are time-bound with valid_from and valid_until dates.
+ * @param id Ein eindeutiger Wert, der share article net price identifiziert.
  */
 export const commissioningShareArticleNetPricesRetrieve = (
     id: string,
@@ -26130,6 +26899,7 @@ export type CommissioningShareArticleNetPricesRetrieveQueryError = ErrorResponse
  * ViewSet for managing share article prices.
  *
  * Prices are time-bound with valid_from and valid_until dates.
+ * @param id Ein eindeutiger Wert, der share article net price identifiziert.
  */
 export function useCommissioningShareArticleNetPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareArticleNetPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareArticleNetPricesRetrieve>>, TError, TData>> & Pick<
@@ -26145,6 +26915,7 @@ export function useCommissioningShareArticleNetPricesRetrieve<TData = Awaited<Re
  * ViewSet for managing share article prices.
  *
  * Prices are time-bound with valid_from and valid_until dates.
+ * @param id Ein eindeutiger Wert, der share article net price identifiziert.
  */
 export function useCommissioningShareArticleNetPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareArticleNetPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareArticleNetPricesRetrieve>>, TError, TData>> & Pick<
@@ -26160,6 +26931,7 @@ export function useCommissioningShareArticleNetPricesRetrieve<TData = Awaited<Re
  * ViewSet for managing share article prices.
  *
  * Prices are time-bound with valid_from and valid_until dates.
+ * @param id Ein eindeutiger Wert, der share article net price identifiziert.
  */
 export function useCommissioningShareArticleNetPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareArticleNetPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareArticleNetPricesRetrieve>>, TError, TData>>, }
@@ -26169,6 +26941,7 @@ export function useCommissioningShareArticleNetPricesRetrieve<TData = Awaited<Re
  * ViewSet for managing share article prices.
  *
  * Prices are time-bound with valid_from and valid_until dates.
+ * @param id Ein eindeutiger Wert, der share article net price identifiziert.
  */
 export function useCommissioningShareArticleNetPricesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareArticleNetPricesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareArticleNetPricesRetrieve>>, TError, TData>>, }
@@ -26191,6 +26964,7 @@ export function useCommissioningShareArticleNetPricesRetrieve<TData = Awaited<Re
  * ViewSet for managing share article prices.
  *
  * Prices are time-bound with valid_from and valid_until dates.
+ * @param id Ein eindeutiger Wert, der share article net price identifiziert.
  */
 export const commissioningShareArticleNetPricesUpdate = (
     id: string,
@@ -26242,7 +27016,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareArticleNetPricesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareArticleNetPricesUpdate>>>
     export type CommissioningShareArticleNetPricesUpdateMutationBody = ShareArticleNetPriceRequest
     export type CommissioningShareArticleNetPricesUpdateMutationError = ErrorResponse
-    export type CommissioningShareArticleNetPricesUpdateMutationVariables = {id: string;data: ShareArticleNetPriceRequest}
+    export type CommissioningShareArticleNetPricesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share article net price identifiziert. */
+id: string;data: ShareArticleNetPriceRequest}
 
     /**
  * ViewSet for managing share article prices.
@@ -26263,6 +27039,7 @@ export const useCommissioningShareArticleNetPricesUpdate = <TError = ErrorRespon
  * ViewSet for managing share article prices.
  *
  * Prices are time-bound with valid_from and valid_until dates.
+ * @param id Ein eindeutiger Wert, der share article net price identifiziert.
  */
 export const commissioningShareArticleNetPricesPartialUpdate = (
     id: string,
@@ -26314,7 +27091,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareArticleNetPricesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareArticleNetPricesPartialUpdate>>>
     export type CommissioningShareArticleNetPricesPartialUpdateMutationBody = PatchedShareArticleNetPriceRequest | undefined
     export type CommissioningShareArticleNetPricesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningShareArticleNetPricesPartialUpdateMutationVariables = {id: string;data?: PatchedShareArticleNetPriceRequest}
+    export type CommissioningShareArticleNetPricesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share article net price identifiziert. */
+id: string;data?: PatchedShareArticleNetPriceRequest}
 
     /**
  * ViewSet for managing share article prices.
@@ -26335,6 +27114,7 @@ export const useCommissioningShareArticleNetPricesPartialUpdate = <TError = Erro
  * ViewSet for managing share article prices.
  *
  * Prices are time-bound with valid_from and valid_until dates.
+ * @param id Ein eindeutiger Wert, der share article net price identifiziert.
  */
 export const commissioningShareArticleNetPricesDestroy = (
     id: string,
@@ -26383,7 +27163,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareArticleNetPricesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareArticleNetPricesDestroy>>>
 
     export type CommissioningShareArticleNetPricesDestroyMutationError = ErrorResponse
-    export type CommissioningShareArticleNetPricesDestroyMutationVariables = {id: string}
+    export type CommissioningShareArticleNetPricesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der share article net price identifiziert. */
+id: string}
 
     /**
  * ViewSet for managing share article prices.
@@ -26567,6 +27349,7 @@ export const useCommissioningShareArticlesCreate = <TError = ErrorResponse,
  * - Purchase status
  * - Share option associations
  * - Price information
+ * @param id Ein eindeutiger Wert, der share article identifiziert.
  */
 export const commissioningShareArticlesRetrieve = (
     id: string,
@@ -26621,6 +27404,7 @@ export type CommissioningShareArticlesRetrieveQueryError = ErrorResponse
  * - Purchase status
  * - Share option associations
  * - Price information
+ * @param id Ein eindeutiger Wert, der share article identifiziert.
  */
 export function useCommissioningShareArticlesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareArticlesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareArticlesRetrieve>>, TError, TData>> & Pick<
@@ -26640,6 +27424,7 @@ export function useCommissioningShareArticlesRetrieve<TData = Awaited<ReturnType
  * - Purchase status
  * - Share option associations
  * - Price information
+ * @param id Ein eindeutiger Wert, der share article identifiziert.
  */
 export function useCommissioningShareArticlesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareArticlesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareArticlesRetrieve>>, TError, TData>> & Pick<
@@ -26659,6 +27444,7 @@ export function useCommissioningShareArticlesRetrieve<TData = Awaited<ReturnType
  * - Purchase status
  * - Share option associations
  * - Price information
+ * @param id Ein eindeutiger Wert, der share article identifiziert.
  */
 export function useCommissioningShareArticlesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareArticlesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareArticlesRetrieve>>, TError, TData>>, }
@@ -26672,6 +27458,7 @@ export function useCommissioningShareArticlesRetrieve<TData = Awaited<ReturnType
  * - Purchase status
  * - Share option associations
  * - Price information
+ * @param id Ein eindeutiger Wert, der share article identifiziert.
  */
 export function useCommissioningShareArticlesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareArticlesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareArticlesRetrieve>>, TError, TData>>, }
@@ -26692,6 +27479,7 @@ export function useCommissioningShareArticlesRetrieve<TData = Awaited<ReturnType
 
 /**
  * Update a share article and its share option assignments
+ * @param id Ein eindeutiger Wert, der share article identifiziert.
  */
 export const commissioningShareArticlesUpdate = (
     id: string,
@@ -26743,7 +27531,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareArticlesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareArticlesUpdate>>>
     export type CommissioningShareArticlesUpdateMutationBody = ShareArticleRequest
     export type CommissioningShareArticlesUpdateMutationError = ErrorResponse
-    export type CommissioningShareArticlesUpdateMutationVariables = {id: string;data: ShareArticleRequest}
+    export type CommissioningShareArticlesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share article identifiziert. */
+id: string;data: ShareArticleRequest}
 
     /** Update a share article and its share option assignments */
 export const useCommissioningShareArticlesUpdate = <TError = ErrorResponse,
@@ -26758,6 +27548,7 @@ export const useCommissioningShareArticlesUpdate = <TError = ErrorResponse,
     }
     /**
  * Update a share article and its share option assignments
+ * @param id Ein eindeutiger Wert, der share article identifiziert.
  */
 export const commissioningShareArticlesPartialUpdate = (
     id: string,
@@ -26809,7 +27600,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareArticlesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareArticlesPartialUpdate>>>
     export type CommissioningShareArticlesPartialUpdateMutationBody = PatchedShareArticleRequest | undefined
     export type CommissioningShareArticlesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningShareArticlesPartialUpdateMutationVariables = {id: string;data?: PatchedShareArticleRequest}
+    export type CommissioningShareArticlesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share article identifiziert. */
+id: string;data?: PatchedShareArticleRequest}
 
     /** Update a share article and its share option assignments */
 export const useCommissioningShareArticlesPartialUpdate = <TError = ErrorResponse,
@@ -26830,6 +27623,7 @@ export const useCommissioningShareArticlesPartialUpdate = <TError = ErrorRespons
  * - Purchase status
  * - Share option associations
  * - Price information
+ * @param id Ein eindeutiger Wert, der share article identifiziert.
  */
 export const commissioningShareArticlesDestroy = (
     id: string,
@@ -26878,7 +27672,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareArticlesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareArticlesDestroy>>>
 
     export type CommissioningShareArticlesDestroyMutationError = ErrorResponse
-    export type CommissioningShareArticlesDestroyMutationVariables = {id: string}
+    export type CommissioningShareArticlesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der share article identifiziert. */
+id: string}
 
     /**
  * ViewSet for managing share articles (vegetables, fruits, and other products).
@@ -27047,7 +27843,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareContentsCreateMutationOptions(options), queryClient);
     }
-    export const commissioningShareContentsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der share content identifiziert.
+ */
+export const commissioningShareContentsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -27092,6 +27891,7 @@ export type CommissioningShareContentsRetrieveQueryResult = NonNullable<Awaited<
 export type CommissioningShareContentsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der share content identifiziert. */
 export function useCommissioningShareContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -27102,6 +27902,7 @@ export function useCommissioningShareContentsRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share content identifiziert. */
 export function useCommissioningShareContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -27112,10 +27913,12 @@ export function useCommissioningShareContentsRetrieve<TData = Awaited<ReturnType
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share content identifiziert. */
 export function useCommissioningShareContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share content identifiziert. */
 export function useCommissioningShareContentsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -27133,6 +27936,9 @@ export function useCommissioningShareContentsRetrieve<TData = Awaited<ReturnType
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der share content identifiziert.
+ */
 export const commissioningShareContentsUpdate = (
     id: string,
     shareContentRequest: ShareContentRequest,
@@ -27183,7 +27989,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareContentsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareContentsUpdate>>>
     export type CommissioningShareContentsUpdateMutationBody = ShareContentRequest
     export type CommissioningShareContentsUpdateMutationError = ErrorResponse
-    export type CommissioningShareContentsUpdateMutationVariables = {id: string;data: ShareContentRequest}
+    export type CommissioningShareContentsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share content identifiziert. */
+id: string;data: ShareContentRequest}
 
     export const useCommissioningShareContentsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareContentsUpdate>>, TError,CommissioningShareContentsUpdateMutationVariables, TContext>, }
@@ -27195,7 +28003,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareContentsUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningShareContentsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der share content identifiziert.
+ */
+export const commissioningShareContentsPartialUpdate = (
     id: string,
     patchedShareContentRequest?: PatchedShareContentRequest,
  signal?: AbortSignal
@@ -27245,7 +28056,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareContentsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareContentsPartialUpdate>>>
     export type CommissioningShareContentsPartialUpdateMutationBody = PatchedShareContentRequest | undefined
     export type CommissioningShareContentsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningShareContentsPartialUpdateMutationVariables = {id: string;data?: PatchedShareContentRequest}
+    export type CommissioningShareContentsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share content identifiziert. */
+id: string;data?: PatchedShareContentRequest}
 
     export const useCommissioningShareContentsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareContentsPartialUpdate>>, TError,CommissioningShareContentsPartialUpdateMutationVariables, TContext>, }
@@ -27257,7 +28070,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareContentsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningShareContentsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der share content identifiziert.
+ */
+export const commissioningShareContentsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -27304,7 +28120,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareContentsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareContentsDestroy>>>
 
     export type CommissioningShareContentsDestroyMutationError = ErrorResponse
-    export type CommissioningShareContentsDestroyMutationVariables = {id: string}
+    export type CommissioningShareContentsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der share content identifiziert. */
+id: string}
 
     export const useCommissioningShareContentsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareContentsDestroy>>, TError,CommissioningShareContentsDestroyMutationVariables, TContext>, }
@@ -27503,6 +28321,7 @@ export const useCommissioningShareDeliveryCreate = <TError = ErrorResponse,
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
  * member-facing opt-in actions. Writes re-plan charges and rebuild the
  * week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryRetrieve = (
     id: string,
@@ -27553,6 +28372,7 @@ export type CommissioningShareDeliveryRetrieveQueryError = ErrorResponse
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
  * member-facing opt-in actions. Writes re-plan charges and rebuild the
  * week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryRetrieve>>, TError, TData>> & Pick<
@@ -27568,6 +28388,7 @@ export function useCommissioningShareDeliveryRetrieve<TData = Awaited<ReturnType
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
  * member-facing opt-in actions. Writes re-plan charges and rebuild the
  * week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryRetrieve>>, TError, TData>> & Pick<
@@ -27583,6 +28404,7 @@ export function useCommissioningShareDeliveryRetrieve<TData = Awaited<ReturnType
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
  * member-facing opt-in actions. Writes re-plan charges and rebuild the
  * week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryRetrieve>>, TError, TData>>, }
@@ -27592,6 +28414,7 @@ export function useCommissioningShareDeliveryRetrieve<TData = Awaited<ReturnType
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
  * member-facing opt-in actions. Writes re-plan charges and rebuild the
  * week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryRetrieve>>, TError, TData>>, }
@@ -27614,6 +28437,7 @@ export function useCommissioningShareDeliveryRetrieve<TData = Awaited<ReturnType
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
  * member-facing opt-in actions. Writes re-plan charges and rebuild the
  * week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryUpdate = (
     id: string,
@@ -27665,7 +28489,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareDeliveryUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryUpdate>>>
     export type CommissioningShareDeliveryUpdateMutationBody = ShareDeliveryRequest
     export type CommissioningShareDeliveryUpdateMutationError = ErrorResponse
-    export type CommissioningShareDeliveryUpdateMutationVariables = {id: string;data: ShareDeliveryRequest}
+    export type CommissioningShareDeliveryUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share delivery identifiziert. */
+id: string;data: ShareDeliveryRequest}
 
     /**
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
@@ -27686,6 +28512,7 @@ export const useCommissioningShareDeliveryUpdate = <TError = ErrorResponse,
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
  * member-facing opt-in actions. Writes re-plan charges and rebuild the
  * week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryPartialUpdate = (
     id: string,
@@ -27737,7 +28564,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareDeliveryPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryPartialUpdate>>>
     export type CommissioningShareDeliveryPartialUpdateMutationBody = PatchedShareDeliveryRequest | undefined
     export type CommissioningShareDeliveryPartialUpdateMutationError = ErrorResponse
-    export type CommissioningShareDeliveryPartialUpdateMutationVariables = {id: string;data?: PatchedShareDeliveryRequest}
+    export type CommissioningShareDeliveryPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share delivery identifiziert. */
+id: string;data?: PatchedShareDeliveryRequest}
 
     /**
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
@@ -27758,6 +28587,7 @@ export const useCommissioningShareDeliveryPartialUpdate = <TError = ErrorRespons
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
  * member-facing opt-in actions. Writes re-plan charges and rebuild the
  * week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryDestroy = (
     id: string,
@@ -27806,7 +28636,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareDeliveryDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryDestroy>>>
 
     export type CommissioningShareDeliveryDestroyMutationError = ErrorResponse
-    export type CommissioningShareDeliveryDestroyMutationVariables = {id: string}
+    export type CommissioningShareDeliveryDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der share delivery identifiziert. */
+id: string}
 
     /**
  * CRUD for a subscription's per-week ShareDelivery rows, plus the
@@ -27825,6 +28657,7 @@ export const useCommissioningShareDeliveryDestroy = <TError = ErrorResponse,
     }
     /**
  * A member's own change to one of their deliveries: take or give back a joker or a donation joker, or move the delivery to another station day (with ``apply_to_future`` the following weeks too). Allowed up to and including ``member_change_deadline``; a station change only while the tenant allows it, a joker only while the subscription has one left. Office users may call it too and get the same rules.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryMemberChangeCreate = (
     id: string,
@@ -27876,7 +28709,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareDeliveryMemberChangeCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryMemberChangeCreate>>>
     export type CommissioningShareDeliveryMemberChangeCreateMutationBody = ShareDeliveryMemberChangeRequest | undefined
     export type CommissioningShareDeliveryMemberChangeCreateMutationError = ErrorResponse
-    export type CommissioningShareDeliveryMemberChangeCreateMutationVariables = {id: string;data?: ShareDeliveryMemberChangeRequest}
+    export type CommissioningShareDeliveryMemberChangeCreateMutationVariables = {
+/** Ein eindeutiger Wert, der share delivery identifiziert. */
+id: string;data?: ShareDeliveryMemberChangeRequest}
 
     /** A member's own change to one of their deliveries: take or give back a joker or a donation joker, or move the delivery to another station day (with ``apply_to_future`` the following weeks too). Allowed up to and including ``member_change_deadline``; a station change only while the tenant allows it, a joker only while the subscription has one left. Office users may call it too and get the same rules. */
 export const useCommissioningShareDeliveryMemberChangeCreate = <TError = ErrorResponse,
@@ -27891,6 +28726,7 @@ export const useCommissioningShareDeliveryMemberChangeCreate = <TError = ErrorRe
     }
     /**
  * Toggle the on-off opt-in flag on a single ShareDelivery. Body: ``{"opt_in": true | false}``. Permissions: office OR the delivery's owning member. Refuses on non-on-off variations (use ``joker_taken`` for those) and after the variation's configured deadline.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryToggleOptinCreate = (
     id: string,
@@ -27942,7 +28778,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareDeliveryToggleOptinCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryToggleOptinCreate>>>
     export type CommissioningShareDeliveryToggleOptinCreateMutationBody = ToggleOptinRequest
     export type CommissioningShareDeliveryToggleOptinCreateMutationError = ErrorResponse
-    export type CommissioningShareDeliveryToggleOptinCreateMutationVariables = {id: string;data: ToggleOptinRequest}
+    export type CommissioningShareDeliveryToggleOptinCreateMutationVariables = {
+/** Ein eindeutiger Wert, der share delivery identifiziert. */
+id: string;data: ToggleOptinRequest}
 
     /** Toggle the on-off opt-in flag on a single ShareDelivery. Body: ``{"opt_in": true | false}``. Permissions: office OR the delivery's owning member. Refuses on non-on-off variations (use ``joker_taken`` for those) and after the variation's configured deadline. */
 export const useCommissioningShareDeliveryToggleOptinCreate = <TError = ErrorResponse,
@@ -28518,6 +29356,7 @@ export const useCommissioningShareDeliveryOverviewCreate = <TError = ErrorRespon
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
  * member/year filters and full CRUD, including moving a delivery to another
  * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryOverviewRetrieve = (
     id: string,
@@ -28568,6 +29407,7 @@ export type CommissioningShareDeliveryOverviewRetrieveQueryError = ErrorResponse
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
  * member/year filters and full CRUD, including moving a delivery to another
  * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError, TData>> & Pick<
@@ -28583,6 +29423,7 @@ export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<Re
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
  * member/year filters and full CRUD, including moving a delivery to another
  * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError, TData>> & Pick<
@@ -28598,6 +29439,7 @@ export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<Re
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
  * member/year filters and full CRUD, including moving a delivery to another
  * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError, TData>>, }
@@ -28607,6 +29449,7 @@ export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<Re
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
  * member/year filters and full CRUD, including moving a delivery to another
  * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError, TData>>, }
@@ -28629,6 +29472,7 @@ export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<Re
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
  * member/year filters and full CRUD, including moving a delivery to another
  * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryOverviewUpdate = (
     id: string,
@@ -28680,7 +29524,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareDeliveryOverviewUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewUpdate>>>
     export type CommissioningShareDeliveryOverviewUpdateMutationBody = ShareDeliveryOverviewRequest
     export type CommissioningShareDeliveryOverviewUpdateMutationError = ErrorResponse
-    export type CommissioningShareDeliveryOverviewUpdateMutationVariables = {id: string;data: ShareDeliveryOverviewRequest}
+    export type CommissioningShareDeliveryOverviewUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share delivery identifiziert. */
+id: string;data: ShareDeliveryOverviewRequest}
 
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
@@ -28701,6 +29547,7 @@ export const useCommissioningShareDeliveryOverviewUpdate = <TError = ErrorRespon
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
  * member/year filters and full CRUD, including moving a delivery to another
  * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryOverviewPartialUpdate = (
     id: string,
@@ -28752,7 +29599,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareDeliveryOverviewPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewPartialUpdate>>>
     export type CommissioningShareDeliveryOverviewPartialUpdateMutationBody = PatchedShareDeliveryOverviewRequest | undefined
     export type CommissioningShareDeliveryOverviewPartialUpdateMutationError = ErrorResponse
-    export type CommissioningShareDeliveryOverviewPartialUpdateMutationVariables = {id: string;data?: PatchedShareDeliveryOverviewRequest}
+    export type CommissioningShareDeliveryOverviewPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share delivery identifiziert. */
+id: string;data?: PatchedShareDeliveryOverviewRequest}
 
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
@@ -28773,6 +29622,7 @@ export const useCommissioningShareDeliveryOverviewPartialUpdate = <TError = Erro
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
  * member/year filters and full CRUD, including moving a delivery to another
  * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryOverviewDestroy = (
     id: string,
@@ -28821,7 +29671,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareDeliveryOverviewDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewDestroy>>>
 
     export type CommissioningShareDeliveryOverviewDestroyMutationError = ErrorResponse
-    export type CommissioningShareDeliveryOverviewDestroyMutationVariables = {id: string}
+    export type CommissioningShareDeliveryOverviewDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der share delivery identifiziert. */
+id: string}
 
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
@@ -28960,6 +29812,7 @@ export function useCommissioningShareImportBatchesList<TData = Awaited<ReturnTyp
  *
  * Mutations (upload, validate, preview, apply) live on dedicated
  * ``@action`` endpoints below — not standard CRUD.
+ * @param id Ein eindeutiger Wert, der share import batch identifiziert.
  */
 export const commissioningShareImportBatchesRetrieve = (
     id: string,
@@ -29011,6 +29864,7 @@ export type CommissioningShareImportBatchesRetrieveQueryError = ErrorResponse
  *
  * Mutations (upload, validate, preview, apply) live on dedicated
  * ``@action`` endpoints below — not standard CRUD.
+ * @param id Ein eindeutiger Wert, der share import batch identifiziert.
  */
 export function useCommissioningShareImportBatchesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareImportBatchesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesRetrieve>>, TError, TData>> & Pick<
@@ -29027,6 +29881,7 @@ export function useCommissioningShareImportBatchesRetrieve<TData = Awaited<Retur
  *
  * Mutations (upload, validate, preview, apply) live on dedicated
  * ``@action`` endpoints below — not standard CRUD.
+ * @param id Ein eindeutiger Wert, der share import batch identifiziert.
  */
 export function useCommissioningShareImportBatchesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareImportBatchesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesRetrieve>>, TError, TData>> & Pick<
@@ -29043,6 +29898,7 @@ export function useCommissioningShareImportBatchesRetrieve<TData = Awaited<Retur
  *
  * Mutations (upload, validate, preview, apply) live on dedicated
  * ``@action`` endpoints below — not standard CRUD.
+ * @param id Ein eindeutiger Wert, der share import batch identifiziert.
  */
 export function useCommissioningShareImportBatchesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareImportBatchesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesRetrieve>>, TError, TData>>, }
@@ -29053,6 +29909,7 @@ export function useCommissioningShareImportBatchesRetrieve<TData = Awaited<Retur
  *
  * Mutations (upload, validate, preview, apply) live on dedicated
  * ``@action`` endpoints below — not standard CRUD.
+ * @param id Ein eindeutiger Wert, der share import batch identifiziert.
  */
 export function useCommissioningShareImportBatchesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareImportBatchesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareImportBatchesRetrieve>>, TError, TData>>, }
@@ -29076,6 +29933,7 @@ export function useCommissioningShareImportBatchesRetrieve<TData = Awaited<Retur
  *
  * Mutations (upload, validate, preview, apply) live on dedicated
  * ``@action`` endpoints below — not standard CRUD.
+ * @param id Ein eindeutiger Wert, der share import batch identifiziert.
  */
 export const commissioningShareImportBatchesApplyCreate = (
     id: string,
@@ -29124,7 +29982,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareImportBatchesApplyCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareImportBatchesApplyCreate>>>
 
     export type CommissioningShareImportBatchesApplyCreateMutationError = ShareImportApplyValidationFailedResponse | ErrorResponse
-    export type CommissioningShareImportBatchesApplyCreateMutationVariables = {id: string}
+    export type CommissioningShareImportBatchesApplyCreateMutationVariables = {
+/** Ein eindeutiger Wert, der share import batch identifiziert. */
+id: string}
 
     /**
  * Read-only listing/detail for past import batches.
@@ -29147,6 +30007,7 @@ export const useCommissioningShareImportBatchesApplyCreate = <TError = ShareImpo
  *
  * Mutations (upload, validate, preview, apply) live on dedicated
  * ``@action`` endpoints below — not standard CRUD.
+ * @param id Ein eindeutiger Wert, der share import batch identifiziert.
  */
 export const commissioningShareImportBatchesPreviewCreate = (
     id: string,
@@ -29195,7 +30056,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareImportBatchesPreviewCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareImportBatchesPreviewCreate>>>
 
     export type CommissioningShareImportBatchesPreviewCreateMutationError = ShareImportBatch & ErrorResponse | ErrorResponse
-    export type CommissioningShareImportBatchesPreviewCreateMutationVariables = {id: string}
+    export type CommissioningShareImportBatchesPreviewCreateMutationVariables = {
+/** Ein eindeutiger Wert, der share import batch identifiziert. */
+id: string}
 
     /**
  * Read-only listing/detail for past import batches.
@@ -29896,7 +30759,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareTypeVariationPriceCreateMutationOptions(options), queryClient);
     }
-    export const commissioningShareTypeVariationPriceRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der share type variation gross price identifiziert.
+ */
+export const commissioningShareTypeVariationPriceRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -29941,6 +30807,7 @@ export type CommissioningShareTypeVariationPriceRetrieveQueryResult = NonNullabl
 export type CommissioningShareTypeVariationPriceRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der share type variation gross price identifiziert. */
 export function useCommissioningShareTypeVariationPriceRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -29951,6 +30818,7 @@ export function useCommissioningShareTypeVariationPriceRetrieve<TData = Awaited<
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share type variation gross price identifiziert. */
 export function useCommissioningShareTypeVariationPriceRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -29961,10 +30829,12 @@ export function useCommissioningShareTypeVariationPriceRetrieve<TData = Awaited<
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share type variation gross price identifiziert. */
 export function useCommissioningShareTypeVariationPriceRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share type variation gross price identifiziert. */
 export function useCommissioningShareTypeVariationPriceRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationPriceRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -29982,6 +30852,9 @@ export function useCommissioningShareTypeVariationPriceRetrieve<TData = Awaited<
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der share type variation gross price identifiziert.
+ */
 export const commissioningShareTypeVariationPriceUpdate = (
     id: string,
     shareTypeVariationGrossPriceRequest: ShareTypeVariationGrossPriceRequest,
@@ -30032,7 +30905,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypeVariationPriceUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypeVariationPriceUpdate>>>
     export type CommissioningShareTypeVariationPriceUpdateMutationBody = ShareTypeVariationGrossPriceRequest
     export type CommissioningShareTypeVariationPriceUpdateMutationError = ErrorResponse
-    export type CommissioningShareTypeVariationPriceUpdateMutationVariables = {id: string;data: ShareTypeVariationGrossPriceRequest}
+    export type CommissioningShareTypeVariationPriceUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share type variation gross price identifiziert. */
+id: string;data: ShareTypeVariationGrossPriceRequest}
 
     export const useCommissioningShareTypeVariationPriceUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationPriceUpdate>>, TError,CommissioningShareTypeVariationPriceUpdateMutationVariables, TContext>, }
@@ -30044,7 +30919,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareTypeVariationPriceUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningShareTypeVariationPricePartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der share type variation gross price identifiziert.
+ */
+export const commissioningShareTypeVariationPricePartialUpdate = (
     id: string,
     patchedShareTypeVariationGrossPriceRequest?: PatchedShareTypeVariationGrossPriceRequest,
  signal?: AbortSignal
@@ -30094,7 +30972,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypeVariationPricePartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypeVariationPricePartialUpdate>>>
     export type CommissioningShareTypeVariationPricePartialUpdateMutationBody = PatchedShareTypeVariationGrossPriceRequest | undefined
     export type CommissioningShareTypeVariationPricePartialUpdateMutationError = ErrorResponse
-    export type CommissioningShareTypeVariationPricePartialUpdateMutationVariables = {id: string;data?: PatchedShareTypeVariationGrossPriceRequest}
+    export type CommissioningShareTypeVariationPricePartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share type variation gross price identifiziert. */
+id: string;data?: PatchedShareTypeVariationGrossPriceRequest}
 
     export const useCommissioningShareTypeVariationPricePartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationPricePartialUpdate>>, TError,CommissioningShareTypeVariationPricePartialUpdateMutationVariables, TContext>, }
@@ -30106,7 +30986,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareTypeVariationPricePartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningShareTypeVariationPriceDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der share type variation gross price identifiziert.
+ */
+export const commissioningShareTypeVariationPriceDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -30153,7 +31036,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypeVariationPriceDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypeVariationPriceDestroy>>>
 
     export type CommissioningShareTypeVariationPriceDestroyMutationError = ErrorResponse
-    export type CommissioningShareTypeVariationPriceDestroyMutationVariables = {id: string}
+    export type CommissioningShareTypeVariationPriceDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der share type variation gross price identifiziert. */
+id: string}
 
     export const useCommissioningShareTypeVariationPriceDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationPriceDestroy>>, TError,CommissioningShareTypeVariationPriceDestroyMutationVariables, TContext>, }
@@ -30352,6 +31237,7 @@ export const useCommissioningShareTypeVariationTargetWeightsCreate = <TError = E
  * The target weights of the share type sizes, each valid for whole ISO
  * weeks; the size modal edits a size's, the long-term planning lists a
  * share option's.
+ * @param id Ein eindeutiger Wert, der share type variation target weight identifiziert.
  */
 export const commissioningShareTypeVariationTargetWeightsRetrieve = (
     id: string,
@@ -30402,6 +31288,7 @@ export type CommissioningShareTypeVariationTargetWeightsRetrieveQueryError = Err
  * The target weights of the share type sizes, each valid for whole ISO
  * weeks; the size modal edits a size's, the long-term planning lists a
  * share option's.
+ * @param id Ein eindeutiger Wert, der share type variation target weight identifiziert.
  */
 export function useCommissioningShareTypeVariationTargetWeightsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsRetrieve>>, TError, TData>> & Pick<
@@ -30417,6 +31304,7 @@ export function useCommissioningShareTypeVariationTargetWeightsRetrieve<TData = 
  * The target weights of the share type sizes, each valid for whole ISO
  * weeks; the size modal edits a size's, the long-term planning lists a
  * share option's.
+ * @param id Ein eindeutiger Wert, der share type variation target weight identifiziert.
  */
 export function useCommissioningShareTypeVariationTargetWeightsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsRetrieve>>, TError, TData>> & Pick<
@@ -30432,6 +31320,7 @@ export function useCommissioningShareTypeVariationTargetWeightsRetrieve<TData = 
  * The target weights of the share type sizes, each valid for whole ISO
  * weeks; the size modal edits a size's, the long-term planning lists a
  * share option's.
+ * @param id Ein eindeutiger Wert, der share type variation target weight identifiziert.
  */
 export function useCommissioningShareTypeVariationTargetWeightsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsRetrieve>>, TError, TData>>, }
@@ -30441,6 +31330,7 @@ export function useCommissioningShareTypeVariationTargetWeightsRetrieve<TData = 
  * The target weights of the share type sizes, each valid for whole ISO
  * weeks; the size modal edits a size's, the long-term planning lists a
  * share option's.
+ * @param id Ein eindeutiger Wert, der share type variation target weight identifiziert.
  */
 export function useCommissioningShareTypeVariationTargetWeightsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsRetrieve>>, TError, TData>>, }
@@ -30463,6 +31353,7 @@ export function useCommissioningShareTypeVariationTargetWeightsRetrieve<TData = 
  * The target weights of the share type sizes, each valid for whole ISO
  * weeks; the size modal edits a size's, the long-term planning lists a
  * share option's.
+ * @param id Ein eindeutiger Wert, der share type variation target weight identifiziert.
  */
 export const commissioningShareTypeVariationTargetWeightsUpdate = (
     id: string,
@@ -30514,7 +31405,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypeVariationTargetWeightsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsUpdate>>>
     export type CommissioningShareTypeVariationTargetWeightsUpdateMutationBody = ShareTypeVariationTargetWeightRequest
     export type CommissioningShareTypeVariationTargetWeightsUpdateMutationError = ErrorResponse
-    export type CommissioningShareTypeVariationTargetWeightsUpdateMutationVariables = {id: string;data: ShareTypeVariationTargetWeightRequest}
+    export type CommissioningShareTypeVariationTargetWeightsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share type variation target weight identifiziert. */
+id: string;data: ShareTypeVariationTargetWeightRequest}
 
     /**
  * The target weights of the share type sizes, each valid for whole ISO
@@ -30535,6 +31428,7 @@ export const useCommissioningShareTypeVariationTargetWeightsUpdate = <TError = E
  * The target weights of the share type sizes, each valid for whole ISO
  * weeks; the size modal edits a size's, the long-term planning lists a
  * share option's.
+ * @param id Ein eindeutiger Wert, der share type variation target weight identifiziert.
  */
 export const commissioningShareTypeVariationTargetWeightsPartialUpdate = (
     id: string,
@@ -30586,7 +31480,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypeVariationTargetWeightsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsPartialUpdate>>>
     export type CommissioningShareTypeVariationTargetWeightsPartialUpdateMutationBody = PatchedShareTypeVariationTargetWeightRequest | undefined
     export type CommissioningShareTypeVariationTargetWeightsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningShareTypeVariationTargetWeightsPartialUpdateMutationVariables = {id: string;data?: PatchedShareTypeVariationTargetWeightRequest}
+    export type CommissioningShareTypeVariationTargetWeightsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share type variation target weight identifiziert. */
+id: string;data?: PatchedShareTypeVariationTargetWeightRequest}
 
     /**
  * The target weights of the share type sizes, each valid for whole ISO
@@ -30607,6 +31503,7 @@ export const useCommissioningShareTypeVariationTargetWeightsPartialUpdate = <TEr
  * The target weights of the share type sizes, each valid for whole ISO
  * weeks; the size modal edits a size's, the long-term planning lists a
  * share option's.
+ * @param id Ein eindeutiger Wert, der share type variation target weight identifiziert.
  */
 export const commissioningShareTypeVariationTargetWeightsDestroy = (
     id: string,
@@ -30655,7 +31552,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypeVariationTargetWeightsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypeVariationTargetWeightsDestroy>>>
 
     export type CommissioningShareTypeVariationTargetWeightsDestroyMutationError = ErrorResponse
-    export type CommissioningShareTypeVariationTargetWeightsDestroyMutationVariables = {id: string}
+    export type CommissioningShareTypeVariationTargetWeightsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der share type variation target weight identifiziert. */
+id: string}
 
     /**
  * The target weights of the share type sizes, each valid for whole ISO
@@ -30820,7 +31719,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareTypeVariationsCreateMutationOptions(options), queryClient);
     }
-    export const commissioningShareTypeVariationsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der share type variation identifiziert.
+ */
+export const commissioningShareTypeVariationsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -30865,6 +31767,7 @@ export type CommissioningShareTypeVariationsRetrieveQueryResult = NonNullable<Aw
 export type CommissioningShareTypeVariationsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der share type variation identifiziert. */
 export function useCommissioningShareTypeVariationsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -30875,6 +31778,7 @@ export function useCommissioningShareTypeVariationsRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share type variation identifiziert. */
 export function useCommissioningShareTypeVariationsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -30885,10 +31789,12 @@ export function useCommissioningShareTypeVariationsRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share type variation identifiziert. */
 export function useCommissioningShareTypeVariationsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share type variation identifiziert. */
 export function useCommissioningShareTypeVariationsRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -30906,6 +31812,9 @@ export function useCommissioningShareTypeVariationsRetrieve<TData = Awaited<Retu
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der share type variation identifiziert.
+ */
 export const commissioningShareTypeVariationsUpdate = (
     id: string,
     shareTypeVariationRequest: ShareTypeVariationRequest,
@@ -30956,7 +31865,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypeVariationsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypeVariationsUpdate>>>
     export type CommissioningShareTypeVariationsUpdateMutationBody = ShareTypeVariationRequest
     export type CommissioningShareTypeVariationsUpdateMutationError = ErrorResponse
-    export type CommissioningShareTypeVariationsUpdateMutationVariables = {id: string;data: ShareTypeVariationRequest}
+    export type CommissioningShareTypeVariationsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share type variation identifiziert. */
+id: string;data: ShareTypeVariationRequest}
 
     export const useCommissioningShareTypeVariationsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationsUpdate>>, TError,CommissioningShareTypeVariationsUpdateMutationVariables, TContext>, }
@@ -30968,7 +31879,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareTypeVariationsUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningShareTypeVariationsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der share type variation identifiziert.
+ */
+export const commissioningShareTypeVariationsPartialUpdate = (
     id: string,
     patchedShareTypeVariationRequest?: PatchedShareTypeVariationRequest,
  signal?: AbortSignal
@@ -31018,7 +31932,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypeVariationsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypeVariationsPartialUpdate>>>
     export type CommissioningShareTypeVariationsPartialUpdateMutationBody = PatchedShareTypeVariationRequest | undefined
     export type CommissioningShareTypeVariationsPartialUpdateMutationError = ErrorResponse
-    export type CommissioningShareTypeVariationsPartialUpdateMutationVariables = {id: string;data?: PatchedShareTypeVariationRequest}
+    export type CommissioningShareTypeVariationsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share type variation identifiziert. */
+id: string;data?: PatchedShareTypeVariationRequest}
 
     export const useCommissioningShareTypeVariationsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationsPartialUpdate>>, TError,CommissioningShareTypeVariationsPartialUpdateMutationVariables, TContext>, }
@@ -31030,7 +31946,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareTypeVariationsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningShareTypeVariationsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der share type variation identifiziert.
+ */
+export const commissioningShareTypeVariationsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -31077,7 +31996,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypeVariationsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypeVariationsDestroy>>>
 
     export type CommissioningShareTypeVariationsDestroyMutationError = ErrorResponse
-    export type CommissioningShareTypeVariationsDestroyMutationVariables = {id: string}
+    export type CommissioningShareTypeVariationsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der share type variation identifiziert. */
+id: string}
 
     export const useCommissioningShareTypeVariationsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareTypeVariationsDestroy>>, TError,CommissioningShareTypeVariationsDestroyMutationVariables, TContext>, }
@@ -31374,7 +32295,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareTypesCreateMutationOptions(options), queryClient);
     }
-    export const commissioningShareTypesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der share type identifiziert.
+ */
+export const commissioningShareTypesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -31419,6 +32343,7 @@ export type CommissioningShareTypesRetrieveQueryResult = NonNullable<Awaited<Ret
 export type CommissioningShareTypesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der share type identifiziert. */
 export function useCommissioningShareTypesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -31429,6 +32354,7 @@ export function useCommissioningShareTypesRetrieve<TData = Awaited<ReturnType<ty
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share type identifiziert. */
 export function useCommissioningShareTypesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -31439,10 +32365,12 @@ export function useCommissioningShareTypesRetrieve<TData = Awaited<ReturnType<ty
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share type identifiziert. */
 export function useCommissioningShareTypesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share type identifiziert. */
 export function useCommissioningShareTypesRetrieve<TData = Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareTypesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -31460,6 +32388,9 @@ export function useCommissioningShareTypesRetrieve<TData = Awaited<ReturnType<ty
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der share type identifiziert.
+ */
 export const commissioningShareTypesUpdate = (
     id: string,
     shareTypeRequest: ShareTypeRequest,
@@ -31510,7 +32441,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypesUpdate>>>
     export type CommissioningShareTypesUpdateMutationBody = ShareTypeRequest
     export type CommissioningShareTypesUpdateMutationError = ErrorResponse
-    export type CommissioningShareTypesUpdateMutationVariables = {id: string;data: ShareTypeRequest}
+    export type CommissioningShareTypesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share type identifiziert. */
+id: string;data: ShareTypeRequest}
 
     export const useCommissioningShareTypesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareTypesUpdate>>, TError,CommissioningShareTypesUpdateMutationVariables, TContext>, }
@@ -31522,7 +32455,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareTypesUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningShareTypesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der share type identifiziert.
+ */
+export const commissioningShareTypesPartialUpdate = (
     id: string,
     patchedShareTypeRequest?: PatchedShareTypeRequest,
  signal?: AbortSignal
@@ -31572,7 +32508,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypesPartialUpdate>>>
     export type CommissioningShareTypesPartialUpdateMutationBody = PatchedShareTypeRequest | undefined
     export type CommissioningShareTypesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningShareTypesPartialUpdateMutationVariables = {id: string;data?: PatchedShareTypeRequest}
+    export type CommissioningShareTypesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share type identifiziert. */
+id: string;data?: PatchedShareTypeRequest}
 
     export const useCommissioningShareTypesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareTypesPartialUpdate>>, TError,CommissioningShareTypesPartialUpdateMutationVariables, TContext>, }
@@ -31584,7 +32522,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningShareTypesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningShareTypesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der share type identifiziert.
+ */
+export const commissioningShareTypesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -31631,7 +32572,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningShareTypesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningShareTypesDestroy>>>
 
     export type CommissioningShareTypesDestroyMutationError = ErrorResponse
-    export type CommissioningShareTypesDestroyMutationVariables = {id: string}
+    export type CommissioningShareTypesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der share type identifiziert. */
+id: string}
 
     export const useCommissioningShareTypesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareTypesDestroy>>, TError,CommissioningShareTypesDestroyMutationVariables, TContext>, }
@@ -32034,6 +32977,9 @@ export function useCommissioningSharesList<TData = Awaited<ReturnType<typeof com
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der share identifiziert.
+ */
 export const commissioningSharesRetrieve = (
     id: string,
  signal?: AbortSignal
@@ -32079,6 +33025,7 @@ export type CommissioningSharesRetrieveQueryResult = NonNullable<Awaited<ReturnT
 export type CommissioningSharesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der share identifiziert. */
 export function useCommissioningSharesRetrieve<TData = Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -32089,6 +33036,7 @@ export function useCommissioningSharesRetrieve<TData = Awaited<ReturnType<typeof
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share identifiziert. */
 export function useCommissioningSharesRetrieve<TData = Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -32099,10 +33047,12 @@ export function useCommissioningSharesRetrieve<TData = Awaited<ReturnType<typeof
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share identifiziert. */
 export function useCommissioningSharesRetrieve<TData = Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der share identifiziert. */
 export function useCommissioningSharesRetrieve<TData = Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSharesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -32120,6 +33070,9 @@ export function useCommissioningSharesRetrieve<TData = Awaited<ReturnType<typeof
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der share identifiziert.
+ */
 export const commissioningSharesUpdate = (
     id: string,
     shareRequest?: ShareRequest,
@@ -32170,7 +33123,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningSharesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningSharesUpdate>>>
     export type CommissioningSharesUpdateMutationBody = ShareRequest | undefined
     export type CommissioningSharesUpdateMutationError = ErrorResponse
-    export type CommissioningSharesUpdateMutationVariables = {id: string;data?: ShareRequest}
+    export type CommissioningSharesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share identifiziert. */
+id: string;data?: ShareRequest}
 
     export const useCommissioningSharesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningSharesUpdate>>, TError,CommissioningSharesUpdateMutationVariables, TContext>, }
@@ -32182,7 +33137,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningSharesUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningSharesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der share identifiziert.
+ */
+export const commissioningSharesPartialUpdate = (
     id: string,
     patchedShareRequest?: PatchedShareRequest,
  signal?: AbortSignal
@@ -32232,7 +33190,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningSharesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningSharesPartialUpdate>>>
     export type CommissioningSharesPartialUpdateMutationBody = PatchedShareRequest | undefined
     export type CommissioningSharesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningSharesPartialUpdateMutationVariables = {id: string;data?: PatchedShareRequest}
+    export type CommissioningSharesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der share identifiziert. */
+id: string;data?: PatchedShareRequest}
 
     export const useCommissioningSharesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningSharesPartialUpdate>>, TError,CommissioningSharesPartialUpdateMutationVariables, TContext>, }
@@ -32652,7 +33612,10 @@ export const useCommissioningSharesDeliveryDaysCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningSharesDeliveryDaysCreateMutationOptions(options), queryClient);
     }
-    export const commissioningSharesDeliveryDaysRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der shares delivery day identifiziert.
+ */
+export const commissioningSharesDeliveryDaysRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -32697,6 +33660,7 @@ export type CommissioningSharesDeliveryDaysRetrieveQueryResult = NonNullable<Awa
 export type CommissioningSharesDeliveryDaysRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der shares delivery day identifiziert. */
 export function useCommissioningSharesDeliveryDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -32707,6 +33671,7 @@ export function useCommissioningSharesDeliveryDaysRetrieve<TData = Awaited<Retur
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der shares delivery day identifiziert. */
 export function useCommissioningSharesDeliveryDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -32717,10 +33682,12 @@ export function useCommissioningSharesDeliveryDaysRetrieve<TData = Awaited<Retur
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der shares delivery day identifiziert. */
 export function useCommissioningSharesDeliveryDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der shares delivery day identifiziert. */
 export function useCommissioningSharesDeliveryDaysRetrieve<TData = Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -32738,6 +33705,9 @@ export function useCommissioningSharesDeliveryDaysRetrieve<TData = Awaited<Retur
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der shares delivery day identifiziert.
+ */
 export const commissioningSharesDeliveryDaysUpdate = (
     id: string,
     sharesDeliveryDayRequest: SharesDeliveryDayRequest,
@@ -32788,7 +33758,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningSharesDeliveryDaysUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysUpdate>>>
     export type CommissioningSharesDeliveryDaysUpdateMutationBody = SharesDeliveryDayRequest
     export type CommissioningSharesDeliveryDaysUpdateMutationError = ErrorResponse
-    export type CommissioningSharesDeliveryDaysUpdateMutationVariables = {id: string;data: SharesDeliveryDayRequest}
+    export type CommissioningSharesDeliveryDaysUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der shares delivery day identifiziert. */
+id: string;data: SharesDeliveryDayRequest}
 
     export const useCommissioningSharesDeliveryDaysUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysUpdate>>, TError,CommissioningSharesDeliveryDaysUpdateMutationVariables, TContext>, }
@@ -32800,7 +33772,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningSharesDeliveryDaysUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningSharesDeliveryDaysPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der shares delivery day identifiziert.
+ */
+export const commissioningSharesDeliveryDaysPartialUpdate = (
     id: string,
     patchedSharesDeliveryDayRequest?: PatchedSharesDeliveryDayRequest,
  signal?: AbortSignal
@@ -32850,7 +33825,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningSharesDeliveryDaysPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysPartialUpdate>>>
     export type CommissioningSharesDeliveryDaysPartialUpdateMutationBody = PatchedSharesDeliveryDayRequest | undefined
     export type CommissioningSharesDeliveryDaysPartialUpdateMutationError = ErrorResponse
-    export type CommissioningSharesDeliveryDaysPartialUpdateMutationVariables = {id: string;data?: PatchedSharesDeliveryDayRequest}
+    export type CommissioningSharesDeliveryDaysPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der shares delivery day identifiziert. */
+id: string;data?: PatchedSharesDeliveryDayRequest}
 
     export const useCommissioningSharesDeliveryDaysPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysPartialUpdate>>, TError,CommissioningSharesDeliveryDaysPartialUpdateMutationVariables, TContext>, }
@@ -32862,7 +33839,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningSharesDeliveryDaysPartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningSharesDeliveryDaysDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der shares delivery day identifiziert.
+ */
+export const commissioningSharesDeliveryDaysDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -32909,7 +33889,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningSharesDeliveryDaysDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysDestroy>>>
 
     export type CommissioningSharesDeliveryDaysDestroyMutationError = ErrorResponse
-    export type CommissioningSharesDeliveryDaysDestroyMutationVariables = {id: string}
+    export type CommissioningSharesDeliveryDaysDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der shares delivery day identifiziert. */
+id: string}
 
     export const useCommissioningSharesDeliveryDaysDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningSharesDeliveryDaysDestroy>>, TError,CommissioningSharesDeliveryDaysDestroyMutationVariables, TContext>, }
@@ -33244,6 +34226,7 @@ export const useCommissioningStoragesCreate = <TError = ErrorResponse,
     /**
  * ViewSet for managing storage locations. The office keeps the list; the
  * crew reads it for documentation and stock.
+ * @param id Ein eindeutiger Wert, der storage identifiziert.
  */
 export const commissioningStoragesRetrieve = (
     id: string,
@@ -33293,6 +34276,7 @@ export type CommissioningStoragesRetrieveQueryError = ErrorResponse
 /**
  * ViewSet for managing storage locations. The office keeps the list; the
  * crew reads it for documentation and stock.
+ * @param id Ein eindeutiger Wert, der storage identifiziert.
  */
 export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError, TData>> & Pick<
@@ -33307,6 +34291,7 @@ export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<type
 /**
  * ViewSet for managing storage locations. The office keeps the list; the
  * crew reads it for documentation and stock.
+ * @param id Ein eindeutiger Wert, der storage identifiziert.
  */
 export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError, TData>> & Pick<
@@ -33321,6 +34306,7 @@ export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<type
 /**
  * ViewSet for managing storage locations. The office keeps the list; the
  * crew reads it for documentation and stock.
+ * @param id Ein eindeutiger Wert, der storage identifiziert.
  */
 export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError, TData>>, }
@@ -33329,6 +34315,7 @@ export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<type
 /**
  * ViewSet for managing storage locations. The office keeps the list; the
  * crew reads it for documentation and stock.
+ * @param id Ein eindeutiger Wert, der storage identifiziert.
  */
 export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningStoragesRetrieve>>, TError, TData>>, }
@@ -33350,6 +34337,7 @@ export function useCommissioningStoragesRetrieve<TData = Awaited<ReturnType<type
 /**
  * ViewSet for managing storage locations. The office keeps the list; the
  * crew reads it for documentation and stock.
+ * @param id Ein eindeutiger Wert, der storage identifiziert.
  */
 export const commissioningStoragesUpdate = (
     id: string,
@@ -33401,7 +34389,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningStoragesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningStoragesUpdate>>>
     export type CommissioningStoragesUpdateMutationBody = StorageRequest
     export type CommissioningStoragesUpdateMutationError = ErrorResponse
-    export type CommissioningStoragesUpdateMutationVariables = {id: string;data: StorageRequest}
+    export type CommissioningStoragesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der storage identifiziert. */
+id: string;data: StorageRequest}
 
     /**
  * ViewSet for managing storage locations. The office keeps the list; the
@@ -33420,6 +34410,7 @@ export const useCommissioningStoragesUpdate = <TError = ErrorResponse,
     /**
  * ViewSet for managing storage locations. The office keeps the list; the
  * crew reads it for documentation and stock.
+ * @param id Ein eindeutiger Wert, der storage identifiziert.
  */
 export const commissioningStoragesPartialUpdate = (
     id: string,
@@ -33471,7 +34462,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningStoragesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningStoragesPartialUpdate>>>
     export type CommissioningStoragesPartialUpdateMutationBody = PatchedStorageRequest | undefined
     export type CommissioningStoragesPartialUpdateMutationError = ErrorResponse
-    export type CommissioningStoragesPartialUpdateMutationVariables = {id: string;data?: PatchedStorageRequest}
+    export type CommissioningStoragesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der storage identifiziert. */
+id: string;data?: PatchedStorageRequest}
 
     /**
  * ViewSet for managing storage locations. The office keeps the list; the
@@ -33490,6 +34483,7 @@ export const useCommissioningStoragesPartialUpdate = <TError = ErrorResponse,
     /**
  * ViewSet for managing storage locations. The office keeps the list; the
  * crew reads it for documentation and stock.
+ * @param id Ein eindeutiger Wert, der storage identifiziert.
  */
 export const commissioningStoragesDestroy = (
     id: string,
@@ -33538,7 +34532,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningStoragesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningStoragesDestroy>>>
 
     export type CommissioningStoragesDestroyMutationError = ErrorResponse
-    export type CommissioningStoragesDestroyMutationVariables = {id: string}
+    export type CommissioningStoragesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der storage identifiziert. */
+id: string}
 
     /**
  * ViewSet for managing storage locations. The office keeps the list; the
@@ -33915,6 +34911,7 @@ export function useCommissioningTheoreticalCleanAmountsList<TData = Awaited<Retu
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical clean amount identifiziert.
  */
 export const commissioningTheoreticalCleanAmountsRetrieve = (
     id: string,
@@ -33966,6 +34963,7 @@ export type CommissioningTheoreticalCleanAmountsRetrieveQueryError = ErrorRespon
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical clean amount identifiziert.
  */
 export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError, TData>> & Pick<
@@ -33982,6 +34980,7 @@ export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical clean amount identifiziert.
  */
 export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError, TData>> & Pick<
@@ -33998,6 +34997,7 @@ export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical clean amount identifiziert.
  */
 export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError, TData>>, }
@@ -34008,6 +35008,7 @@ export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical clean amount identifiziert.
  */
 export function useCommissioningTheoreticalCleanAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalCleanAmountsRetrieve>>, TError, TData>>, }
@@ -34148,6 +35149,7 @@ export function useCommissioningTheoreticalHarvestsList<TData = Awaited<ReturnTy
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical harvest identifiziert.
  */
 export const commissioningTheoreticalHarvestsRetrieve = (
     id: string,
@@ -34199,6 +35201,7 @@ export type CommissioningTheoreticalHarvestsRetrieveQueryError = ErrorResponse
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical harvest identifiziert.
  */
 export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError, TData>> & Pick<
@@ -34215,6 +35218,7 @@ export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<Retu
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical harvest identifiziert.
  */
 export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError, TData>> & Pick<
@@ -34231,6 +35235,7 @@ export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<Retu
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical harvest identifiziert.
  */
 export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError, TData>>, }
@@ -34241,6 +35246,7 @@ export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<Retu
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical harvest identifiziert.
  */
 export function useCommissioningTheoreticalHarvestsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalHarvestsRetrieve>>, TError, TData>>, }
@@ -34381,6 +35387,7 @@ export function useCommissioningTheoreticalPurchaseAmountsList<TData = Awaited<R
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical purchase identifiziert.
  */
 export const commissioningTheoreticalPurchaseAmountsRetrieve = (
     id: string,
@@ -34432,6 +35439,7 @@ export type CommissioningTheoreticalPurchaseAmountsRetrieveQueryError = ErrorRes
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical purchase identifiziert.
  */
 export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError, TData>> & Pick<
@@ -34448,6 +35456,7 @@ export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Await
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical purchase identifiziert.
  */
 export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError, TData>> & Pick<
@@ -34464,6 +35473,7 @@ export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Await
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical purchase identifiziert.
  */
 export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError, TData>>, }
@@ -34474,6 +35484,7 @@ export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Await
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical purchase identifiziert.
  */
 export function useCommissioningTheoreticalPurchaseAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalPurchaseAmountsRetrieve>>, TError, TData>>, }
@@ -34614,6 +35625,7 @@ export function useCommissioningTheoreticalWashAmountsList<TData = Awaited<Retur
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical wash amount identifiziert.
  */
 export const commissioningTheoreticalWashAmountsRetrieve = (
     id: string,
@@ -34665,6 +35677,7 @@ export type CommissioningTheoreticalWashAmountsRetrieveQueryError = ErrorRespons
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical wash amount identifiziert.
  */
 export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError, TData>> & Pick<
@@ -34681,6 +35694,7 @@ export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<R
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical wash amount identifiziert.
  */
 export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError, TData>> & Pick<
@@ -34697,6 +35711,7 @@ export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<R
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical wash amount identifiziert.
  */
 export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError, TData>>, }
@@ -34707,6 +35722,7 @@ export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<R
  *
  * Read-only: the planning services write these rows together with their stock
  * movements, and a plain save here would leave the movement behind.
+ * @param id Ein eindeutiger Wert, der theoretical wash amount identifiziert.
  */
 export function useCommissioningTheoreticalWashAmountsRetrieve<TData = Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningTheoreticalWashAmountsRetrieve>>, TError, TData>>, }
@@ -35706,7 +36722,10 @@ export const useCommissioningWasteCreate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningWasteCreateMutationOptions(options), queryClient);
     }
-    export const commissioningWasteRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der waste identifiziert.
+ */
+export const commissioningWasteRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -35751,6 +36770,7 @@ export type CommissioningWasteRetrieveQueryResult = NonNullable<Awaited<ReturnTy
 export type CommissioningWasteRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der waste identifiziert. */
 export function useCommissioningWasteRetrieve<TData = Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -35761,6 +36781,7 @@ export function useCommissioningWasteRetrieve<TData = Awaited<ReturnType<typeof 
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der waste identifiziert. */
 export function useCommissioningWasteRetrieve<TData = Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -35771,10 +36792,12 @@ export function useCommissioningWasteRetrieve<TData = Awaited<ReturnType<typeof 
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der waste identifiziert. */
 export function useCommissioningWasteRetrieve<TData = Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der waste identifiziert. */
 export function useCommissioningWasteRetrieve<TData = Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningWasteRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -35794,6 +36817,7 @@ export function useCommissioningWasteRetrieve<TData = Awaited<ReturnType<typeof 
 
 /**
  * Update a waste record with related objects.
+ * @param id Ein eindeutiger Wert, der waste identifiziert.
  */
 export const commissioningWasteUpdate = (
     id: string,
@@ -35845,7 +36869,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningWasteUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningWasteUpdate>>>
     export type CommissioningWasteUpdateMutationBody = WasteRequest
     export type CommissioningWasteUpdateMutationError = ErrorResponse
-    export type CommissioningWasteUpdateMutationVariables = {id: string;data: WasteRequest}
+    export type CommissioningWasteUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der waste identifiziert. */
+id: string;data: WasteRequest}
 
     /** Update a waste record with related objects. */
 export const useCommissioningWasteUpdate = <TError = ErrorResponse,
@@ -35858,7 +36884,10 @@ export const useCommissioningWasteUpdate = <TError = ErrorResponse,
       > => {
       return useMutation(getCommissioningWasteUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningWastePartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der waste identifiziert.
+ */
+export const commissioningWastePartialUpdate = (
     id: string,
     patchedWasteRequest?: PatchedWasteRequest,
  signal?: AbortSignal
@@ -35908,7 +36937,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningWastePartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningWastePartialUpdate>>>
     export type CommissioningWastePartialUpdateMutationBody = PatchedWasteRequest | undefined
     export type CommissioningWastePartialUpdateMutationError = ErrorResponse
-    export type CommissioningWastePartialUpdateMutationVariables = {id: string;data?: PatchedWasteRequest}
+    export type CommissioningWastePartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der waste identifiziert. */
+id: string;data?: PatchedWasteRequest}
 
     export const useCommissioningWastePartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningWastePartialUpdate>>, TError,CommissioningWastePartialUpdateMutationVariables, TContext>, }
@@ -35920,7 +36951,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCommissioningWastePartialUpdateMutationOptions(options), queryClient);
     }
-    export const commissioningWasteDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der waste identifiziert.
+ */
+export const commissioningWasteDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -35967,7 +37001,9 @@ const {mutation: mutationOptions} = options ?
     export type CommissioningWasteDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningWasteDestroy>>>
 
     export type CommissioningWasteDestroyMutationError = ErrorResponse
-    export type CommissioningWasteDestroyMutationVariables = {id: string}
+    export type CommissioningWasteDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der waste identifiziert. */
+id: string}
 
     export const useCommissioningWasteDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningWasteDestroy>>, TError,CommissioningWasteDestroyMutationVariables, TContext>, }

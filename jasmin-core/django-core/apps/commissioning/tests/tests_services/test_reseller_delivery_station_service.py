@@ -215,6 +215,40 @@ class TestUpdateReseller:
         )
         assert DeliveryStation.objects.filter(contact=contact).exists()
 
+    def test_a_linked_station_stays_switched_off(self, tenant, svc):
+        contact = ContactEntityFactory(address="Street", zip_code="22224", city="City")
+        reseller = ResellerFactory(contact=contact, is_reseller=True)
+        station = DeliveryStationFactory(
+            contact=contact, linked_reseller=reseller, is_active=False
+        )
+
+        svc.update_reseller(reseller, {"is_also_delivery_station": True})
+
+        station.refresh_from_db()
+        assert not station.is_active
+        assert station.linked_reseller_id == reseller.pk
+
+    def test_a_newly_linked_station_is_switched_on(self, tenant, svc):
+        contact = ContactEntityFactory(address="Street", zip_code="22225", city="City")
+        reseller = ResellerFactory(contact=contact, is_reseller=True)
+        station = DeliveryStationFactory(contact=contact, is_active=False)
+
+        svc.update_reseller(reseller, {"is_also_delivery_station": True})
+
+        station.refresh_from_db()
+        assert station.is_active
+        assert station.linked_reseller_id == reseller.pk
+
+    def test_a_suppliers_station_is_not_marked_as_a_resellers(self, tenant, svc):
+        contact = ContactEntityFactory(address="Street", zip_code="22226", city="City")
+        supplier = ResellerFactory(contact=contact, is_reseller=False, is_seller=True)
+
+        svc.update_reseller(supplier, {"is_also_delivery_station": True})
+
+        station = DeliveryStation.objects.get(linked_reseller=supplier)
+        assert station.is_also_seller
+        assert not station.is_also_reseller
+
     def test_keeps_a_station_held_only_by_share_contents(self, tenant, svc):
         contact = ContactEntityFactory(address="Street", zip_code="22223", city="City")
         reseller = ResellerFactory(contact=contact, is_reseller=True)

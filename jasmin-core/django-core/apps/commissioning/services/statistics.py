@@ -39,6 +39,9 @@ _KG_PER_FIELD = {
 # A station's place in the averages: (delivery day, variation, delivery station).
 _StationKey = tuple[str, str, str]
 
+# (ISO year, ISO week)
+_Week = tuple[int, int]
+
 # The ShareContent columns the averages read.
 _AVERAGE_FIELDS = (
     "amount",
@@ -72,10 +75,9 @@ def _kg_of(record: dict[str, Any]) -> Decimal:
     return amount * Decimal(str(factor or 0))
 
 
-def _station_averages(records) -> dict[_StationKey, Decimal]:
-    """Per station, the mean over the weeks it received the variation of that
-    week's kilos, rounded to two decimals."""
-    weekly: dict[_StationKey, dict[tuple[int, int], Decimal]] = defaultdict(
+def _station_weeks(records) -> dict[_StationKey, dict[_Week, Decimal]]:
+    """Per station, the kilos of each week it received the variation in."""
+    weekly: dict[_StationKey, dict[_Week, Decimal]] = defaultdict(
         lambda: defaultdict(Decimal)
     )
     for record in records:
@@ -86,10 +88,11 @@ def _station_averages(records) -> dict[_StationKey, Decimal]:
         )
         week = (record["share__year"], record["share__delivery_week"])
         weekly[station][week] += _kg_of(record)
-    return {
-        station: round_money(sum(weeks.values(), Decimal("0")) / len(weeks))
-        for station, weeks in weekly.items()
-    }
+    return weekly
+
+
+def _mean(values: Sequence[Decimal]) -> Decimal:
+    return sum(values, Decimal("0")) / len(values)
 
 
 def _tour_numbers(stations) -> dict[tuple[str, str], int]:
@@ -110,13 +113,16 @@ def _compute_variation_averages(
     share_type_variation_ids, year, delivery_week, years_back=2
 ):
     """
-    Calculate statistical averages of share content (in kg) for one or more
-    variations in a single ShareContent scan. Every result key embeds its
-    ``variation_{id}`` so multiple variations never collide.
+    Calculate the average kg one share contained, for one or more variations in
+    a single ShareContent scan. Every result key embeds its ``variation_{id}``
+    so multiple variations never collide.
+    A station's ShareContent amounts are per share, so a tour or a day is the
+    mean of its stations, never their sum: each week's mean over the stations
+    that received the variation, then the mean over the weeks.
     Returns averages at three levels:
     1. Station level: day_X_variation_Y_station_ABC (most granular)
-    2. Tour level: day_X_variation_Y_tour_Z (aggregated from stations)
-    3. Day level: day_X_variation_Y (aggregated from stations)
+    2. Tour level: day_X_variation_Y_tour_Z
+    3. Day level: day_X_variation_Y
 
     Args:
         share_type_variation_ids: ShareTypeVariation IDs
@@ -128,8 +134,8 @@ def _compute_variation_averages(
         Dictionary with structure:
         {
             'day_abc_variation_xyz_station_123': 4.2,  # Station level average
-            'day_abc_variation_xyz_tour_1': 8.3,  # Tour level average (sum of stations)
-            'day_abc_variation_xyz': 12.5,  # Day level average (sum of stations)
+            'day_abc_variation_xyz_tour_1': 4.0,  # Tour level average
+            'day_abc_variation_xyz': 4.1,  # Day level average
         }
     """
     # The weeks before the current one, back to the start of ``years_back``
@@ -146,27 +152,29 @@ def _averages_by_key(records) -> dict[str, float]:
     """The station, tour and day averages of ``records``, ShareContent rows
     with the ``_AVERAGE_FIELDS``, under the keys
     ``_compute_variation_averages`` describes."""
-    station_averages = _station_averages(records)
-    tours = _tour_numbers(station_averages)
+    station_weeks = _station_weeks(records)
+    tours = _tour_numbers(station_weeks)
 
-    # Quantities stay Decimal until the response; tours and days add up their
-    # stations' rounded averages.
-    averages: dict[str, Decimal] = {}
-    tour_totals: dict[str, Decimal] = defaultdict(Decimal)
-    day_totals: dict[str, Decimal] = defaultdict(Decimal)
-    for (day_id, variation_id, station_id), average in station_averages.items():
+    # Per result key and week, the kilos of each station that counts there.
+    kilos: dict[str, dict[_Week, list[Decimal]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for (day_id, variation_id, station_id), weeks in station_weeks.items():
         day_key = f"day_{day_id}_variation_{variation_id}"
-        averages[f"{day_key}_station_{station_id}"] = average
-        day_totals[day_key] += average
+        keys = [day_key, f"{day_key}_station_{station_id}"]
         if (station_id, day_id) in tours:
-            tour_totals[f"{day_key}_tour_{tours[(station_id, day_id)]}"] += average
-    averages.update({key: round_money(total) for key, total in tour_totals.items()})
-    averages.update({key: round_money(total) for key, total in day_totals.items()})
+            keys.append(f"{day_key}_tour_{tours[(station_id, day_id)]}")
+        for key in keys:
+            for week, amount in weeks.items():
+                kilos[key][week].append(amount)
 
-    # Float only at the response boundary — the values were accumulated in
-    # Decimal above; ``float`` here keeps the wire contract (JSON numbers)
-    # without re-introducing intermediate drift.
-    return {key: float(value) for key, value in averages.items()}
+    # Float only at the response boundary — the values are averaged in Decimal;
+    # ``float`` here keeps the wire contract (JSON numbers) without
+    # re-introducing intermediate drift.
+    return {
+        key: float(round_money(_mean([_mean(stations) for stations in weeks.values()])))
+        for key, weeks in kilos.items()
+    }
 
 
 def calculate_historical_share_type_variation_averages(
@@ -257,7 +265,7 @@ def calculate_member_dashboard_statistics() -> dict:
 
     members = Member.objects.all()
     total_members = members.count()
-    trial_members = members.filter(is_trial=True).count()
+    trial_members = members.filter(is_trial=True, cancelled_at__isnull=True).count()
     confirmed_members = members.filter(admin_confirmed=True).count()
     pending_members = members.filter(
         admin_confirmed=False, cancelled_at__isnull=True

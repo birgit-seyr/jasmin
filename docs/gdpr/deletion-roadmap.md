@@ -70,6 +70,9 @@ reseller, or any combination of them:
   without an erasure.
 - A cooperative share that was requested but never confirmed or paid, and then
   rejected or cancelled, is deleted.
+- A reseller's organic certificates are deleted, unless the farm bought from them
+  within the retention period: they prove those purchases were organic. The
+  nightly sweep deletes them once the period of the last purchase has ended.
 - A `DeletionLog` row records the erasure.
 
 `anonymise_long_cancelled_members` (daily, 03:00) erases ex-members ten years

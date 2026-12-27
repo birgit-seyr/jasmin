@@ -235,7 +235,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationBedTypesCreateMutationOptions(options), queryClient);
     }
-    export const cultivationBedTypesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der bed type identifiziert.
+ */
+export const cultivationBedTypesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -280,6 +283,7 @@ export type CultivationBedTypesRetrieveQueryResult = NonNullable<Awaited<ReturnT
 export type CultivationBedTypesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der bed type identifiziert. */
 export function useCultivationBedTypesRetrieve<TData = Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -290,6 +294,7 @@ export function useCultivationBedTypesRetrieve<TData = Awaited<ReturnType<typeof
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der bed type identifiziert. */
 export function useCultivationBedTypesRetrieve<TData = Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -300,10 +305,12 @@ export function useCultivationBedTypesRetrieve<TData = Awaited<ReturnType<typeof
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der bed type identifiziert. */
 export function useCultivationBedTypesRetrieve<TData = Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der bed type identifiziert. */
 export function useCultivationBedTypesRetrieve<TData = Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationBedTypesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -321,6 +328,9 @@ export function useCultivationBedTypesRetrieve<TData = Awaited<ReturnType<typeof
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der bed type identifiziert.
+ */
 export const cultivationBedTypesUpdate = (
     id: string,
     bedTypeRequest: BedTypeRequest,
@@ -371,7 +381,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationBedTypesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationBedTypesUpdate>>>
     export type CultivationBedTypesUpdateMutationBody = BedTypeRequest
     export type CultivationBedTypesUpdateMutationError = ErrorResponse
-    export type CultivationBedTypesUpdateMutationVariables = {id: string;data: BedTypeRequest}
+    export type CultivationBedTypesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der bed type identifiziert. */
+id: string;data: BedTypeRequest}
 
     export const useCultivationBedTypesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationBedTypesUpdate>>, TError,CultivationBedTypesUpdateMutationVariables, TContext>, }
@@ -383,7 +395,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationBedTypesUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationBedTypesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der bed type identifiziert.
+ */
+export const cultivationBedTypesPartialUpdate = (
     id: string,
     patchedBedTypeRequest?: PatchedBedTypeRequest,
  signal?: AbortSignal
@@ -433,7 +448,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationBedTypesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationBedTypesPartialUpdate>>>
     export type CultivationBedTypesPartialUpdateMutationBody = PatchedBedTypeRequest | undefined
     export type CultivationBedTypesPartialUpdateMutationError = ErrorResponse
-    export type CultivationBedTypesPartialUpdateMutationVariables = {id: string;data?: PatchedBedTypeRequest}
+    export type CultivationBedTypesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der bed type identifiziert. */
+id: string;data?: PatchedBedTypeRequest}
 
     export const useCultivationBedTypesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationBedTypesPartialUpdate>>, TError,CultivationBedTypesPartialUpdateMutationVariables, TContext>, }
@@ -445,7 +462,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationBedTypesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationBedTypesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der bed type identifiziert.
+ */
+export const cultivationBedTypesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -492,7 +512,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationBedTypesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationBedTypesDestroy>>>
 
     export type CultivationBedTypesDestroyMutationError = ErrorResponse
-    export type CultivationBedTypesDestroyMutationVariables = {id: string}
+    export type CultivationBedTypesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der bed type identifiziert. */
+id: string}
 
     export const useCultivationBedTypesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationBedTypesDestroy>>, TError,CultivationBedTypesDestroyMutationVariables, TContext>, }
@@ -652,7 +674,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationCultivationBatchesCreateMutationOptions(options), queryClient);
     }
-    export const cultivationCultivationBatchesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der cultivation batch identifiziert.
+ */
+export const cultivationCultivationBatchesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -697,6 +722,7 @@ export type CultivationCultivationBatchesRetrieveQueryResult = NonNullable<Await
 export type CultivationCultivationBatchesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der cultivation batch identifiziert. */
 export function useCultivationCultivationBatchesRetrieve<TData = Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -707,6 +733,7 @@ export function useCultivationCultivationBatchesRetrieve<TData = Awaited<ReturnT
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der cultivation batch identifiziert. */
 export function useCultivationCultivationBatchesRetrieve<TData = Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -717,10 +744,12 @@ export function useCultivationCultivationBatchesRetrieve<TData = Awaited<ReturnT
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der cultivation batch identifiziert. */
 export function useCultivationCultivationBatchesRetrieve<TData = Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der cultivation batch identifiziert. */
 export function useCultivationCultivationBatchesRetrieve<TData = Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationCultivationBatchesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -738,6 +767,9 @@ export function useCultivationCultivationBatchesRetrieve<TData = Awaited<ReturnT
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der cultivation batch identifiziert.
+ */
 export const cultivationCultivationBatchesUpdate = (
     id: string,
     cultivationBatchRequest: CultivationBatchRequest,
@@ -788,7 +820,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationCultivationBatchesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationCultivationBatchesUpdate>>>
     export type CultivationCultivationBatchesUpdateMutationBody = CultivationBatchRequest
     export type CultivationCultivationBatchesUpdateMutationError = ErrorResponse
-    export type CultivationCultivationBatchesUpdateMutationVariables = {id: string;data: CultivationBatchRequest}
+    export type CultivationCultivationBatchesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der cultivation batch identifiziert. */
+id: string;data: CultivationBatchRequest}
 
     export const useCultivationCultivationBatchesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationCultivationBatchesUpdate>>, TError,CultivationCultivationBatchesUpdateMutationVariables, TContext>, }
@@ -800,7 +834,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationCultivationBatchesUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationCultivationBatchesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der cultivation batch identifiziert.
+ */
+export const cultivationCultivationBatchesPartialUpdate = (
     id: string,
     patchedCultivationBatchRequest?: PatchedCultivationBatchRequest,
  signal?: AbortSignal
@@ -850,7 +887,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationCultivationBatchesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationCultivationBatchesPartialUpdate>>>
     export type CultivationCultivationBatchesPartialUpdateMutationBody = PatchedCultivationBatchRequest | undefined
     export type CultivationCultivationBatchesPartialUpdateMutationError = ErrorResponse
-    export type CultivationCultivationBatchesPartialUpdateMutationVariables = {id: string;data?: PatchedCultivationBatchRequest}
+    export type CultivationCultivationBatchesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der cultivation batch identifiziert. */
+id: string;data?: PatchedCultivationBatchRequest}
 
     export const useCultivationCultivationBatchesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationCultivationBatchesPartialUpdate>>, TError,CultivationCultivationBatchesPartialUpdateMutationVariables, TContext>, }
@@ -862,7 +901,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationCultivationBatchesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationCultivationBatchesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der cultivation batch identifiziert.
+ */
+export const cultivationCultivationBatchesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -909,7 +951,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationCultivationBatchesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationCultivationBatchesDestroy>>>
 
     export type CultivationCultivationBatchesDestroyMutationError = ErrorResponse
-    export type CultivationCultivationBatchesDestroyMutationVariables = {id: string}
+    export type CultivationCultivationBatchesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der cultivation batch identifiziert. */
+id: string}
 
     export const useCultivationCultivationBatchesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationCultivationBatchesDestroy>>, TError,CultivationCultivationBatchesDestroyMutationVariables, TContext>, }
@@ -1068,7 +1112,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationCultivationBreakFamiliesCreateMutationOptions(options), queryClient);
     }
-    export const cultivationCultivationBreakFamiliesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der cultivation break family identifiziert.
+ */
+export const cultivationCultivationBreakFamiliesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -1113,6 +1160,7 @@ export type CultivationCultivationBreakFamiliesRetrieveQueryResult = NonNullable
 export type CultivationCultivationBreakFamiliesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der cultivation break family identifiziert. */
 export function useCultivationCultivationBreakFamiliesRetrieve<TData = Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1123,6 +1171,7 @@ export function useCultivationCultivationBreakFamiliesRetrieve<TData = Awaited<R
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der cultivation break family identifiziert. */
 export function useCultivationCultivationBreakFamiliesRetrieve<TData = Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1133,10 +1182,12 @@ export function useCultivationCultivationBreakFamiliesRetrieve<TData = Awaited<R
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der cultivation break family identifiziert. */
 export function useCultivationCultivationBreakFamiliesRetrieve<TData = Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der cultivation break family identifiziert. */
 export function useCultivationCultivationBreakFamiliesRetrieve<TData = Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -1154,6 +1205,9 @@ export function useCultivationCultivationBreakFamiliesRetrieve<TData = Awaited<R
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der cultivation break family identifiziert.
+ */
 export const cultivationCultivationBreakFamiliesUpdate = (
     id: string,
     cultivationBreakFamilyRequest: CultivationBreakFamilyRequest,
@@ -1204,7 +1258,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationCultivationBreakFamiliesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesUpdate>>>
     export type CultivationCultivationBreakFamiliesUpdateMutationBody = CultivationBreakFamilyRequest
     export type CultivationCultivationBreakFamiliesUpdateMutationError = ErrorResponse
-    export type CultivationCultivationBreakFamiliesUpdateMutationVariables = {id: string;data: CultivationBreakFamilyRequest}
+    export type CultivationCultivationBreakFamiliesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der cultivation break family identifiziert. */
+id: string;data: CultivationBreakFamilyRequest}
 
     export const useCultivationCultivationBreakFamiliesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesUpdate>>, TError,CultivationCultivationBreakFamiliesUpdateMutationVariables, TContext>, }
@@ -1216,7 +1272,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationCultivationBreakFamiliesUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationCultivationBreakFamiliesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der cultivation break family identifiziert.
+ */
+export const cultivationCultivationBreakFamiliesPartialUpdate = (
     id: string,
     patchedCultivationBreakFamilyRequest?: PatchedCultivationBreakFamilyRequest,
  signal?: AbortSignal
@@ -1266,7 +1325,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationCultivationBreakFamiliesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesPartialUpdate>>>
     export type CultivationCultivationBreakFamiliesPartialUpdateMutationBody = PatchedCultivationBreakFamilyRequest | undefined
     export type CultivationCultivationBreakFamiliesPartialUpdateMutationError = ErrorResponse
-    export type CultivationCultivationBreakFamiliesPartialUpdateMutationVariables = {id: string;data?: PatchedCultivationBreakFamilyRequest}
+    export type CultivationCultivationBreakFamiliesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der cultivation break family identifiziert. */
+id: string;data?: PatchedCultivationBreakFamilyRequest}
 
     export const useCultivationCultivationBreakFamiliesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesPartialUpdate>>, TError,CultivationCultivationBreakFamiliesPartialUpdateMutationVariables, TContext>, }
@@ -1278,7 +1339,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationCultivationBreakFamiliesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationCultivationBreakFamiliesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der cultivation break family identifiziert.
+ */
+export const cultivationCultivationBreakFamiliesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -1325,7 +1389,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationCultivationBreakFamiliesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesDestroy>>>
 
     export type CultivationCultivationBreakFamiliesDestroyMutationError = ErrorResponse
-    export type CultivationCultivationBreakFamiliesDestroyMutationVariables = {id: string}
+    export type CultivationCultivationBreakFamiliesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der cultivation break family identifiziert. */
+id: string}
 
     export const useCultivationCultivationBreakFamiliesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationCultivationBreakFamiliesDestroy>>, TError,CultivationCultivationBreakFamiliesDestroyMutationVariables, TContext>, }
@@ -1484,7 +1550,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationHistoricalPlantingsCreateMutationOptions(options), queryClient);
     }
-    export const cultivationHistoricalPlantingsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der historical planting identifiziert.
+ */
+export const cultivationHistoricalPlantingsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -1529,6 +1598,7 @@ export type CultivationHistoricalPlantingsRetrieveQueryResult = NonNullable<Awai
 export type CultivationHistoricalPlantingsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der historical planting identifiziert. */
 export function useCultivationHistoricalPlantingsRetrieve<TData = Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1539,6 +1609,7 @@ export function useCultivationHistoricalPlantingsRetrieve<TData = Awaited<Return
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der historical planting identifiziert. */
 export function useCultivationHistoricalPlantingsRetrieve<TData = Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1549,10 +1620,12 @@ export function useCultivationHistoricalPlantingsRetrieve<TData = Awaited<Return
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der historical planting identifiziert. */
 export function useCultivationHistoricalPlantingsRetrieve<TData = Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der historical planting identifiziert. */
 export function useCultivationHistoricalPlantingsRetrieve<TData = Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationHistoricalPlantingsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -1570,6 +1643,9 @@ export function useCultivationHistoricalPlantingsRetrieve<TData = Awaited<Return
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der historical planting identifiziert.
+ */
 export const cultivationHistoricalPlantingsUpdate = (
     id: string,
     historicalPlantingRequest: HistoricalPlantingRequest,
@@ -1620,7 +1696,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationHistoricalPlantingsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationHistoricalPlantingsUpdate>>>
     export type CultivationHistoricalPlantingsUpdateMutationBody = HistoricalPlantingRequest
     export type CultivationHistoricalPlantingsUpdateMutationError = ErrorResponse
-    export type CultivationHistoricalPlantingsUpdateMutationVariables = {id: string;data: HistoricalPlantingRequest}
+    export type CultivationHistoricalPlantingsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der historical planting identifiziert. */
+id: string;data: HistoricalPlantingRequest}
 
     export const useCultivationHistoricalPlantingsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationHistoricalPlantingsUpdate>>, TError,CultivationHistoricalPlantingsUpdateMutationVariables, TContext>, }
@@ -1632,7 +1710,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationHistoricalPlantingsUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationHistoricalPlantingsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der historical planting identifiziert.
+ */
+export const cultivationHistoricalPlantingsPartialUpdate = (
     id: string,
     patchedHistoricalPlantingRequest?: PatchedHistoricalPlantingRequest,
  signal?: AbortSignal
@@ -1682,7 +1763,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationHistoricalPlantingsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationHistoricalPlantingsPartialUpdate>>>
     export type CultivationHistoricalPlantingsPartialUpdateMutationBody = PatchedHistoricalPlantingRequest | undefined
     export type CultivationHistoricalPlantingsPartialUpdateMutationError = ErrorResponse
-    export type CultivationHistoricalPlantingsPartialUpdateMutationVariables = {id: string;data?: PatchedHistoricalPlantingRequest}
+    export type CultivationHistoricalPlantingsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der historical planting identifiziert. */
+id: string;data?: PatchedHistoricalPlantingRequest}
 
     export const useCultivationHistoricalPlantingsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationHistoricalPlantingsPartialUpdate>>, TError,CultivationHistoricalPlantingsPartialUpdateMutationVariables, TContext>, }
@@ -1694,7 +1777,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationHistoricalPlantingsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationHistoricalPlantingsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der historical planting identifiziert.
+ */
+export const cultivationHistoricalPlantingsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -1741,7 +1827,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationHistoricalPlantingsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationHistoricalPlantingsDestroy>>>
 
     export type CultivationHistoricalPlantingsDestroyMutationError = ErrorResponse
-    export type CultivationHistoricalPlantingsDestroyMutationVariables = {id: string}
+    export type CultivationHistoricalPlantingsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der historical planting identifiziert. */
+id: string}
 
     export const useCultivationHistoricalPlantingsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationHistoricalPlantingsDestroy>>, TError,CultivationHistoricalPlantingsDestroyMutationVariables, TContext>, }
@@ -1881,6 +1969,7 @@ export function useCultivationPlanSolutionsList<TData = Awaited<ReturnType<typeo
  * Read-only for the plans themselves (they are generated, not authored), plus
  * three actions: kick off a solver run, mark a candidate as *the* plan, and
  * store a hand-adjusted set of placements.
+ * @param id Ein eindeutiger Wert, der cultivation plan solution identifiziert.
  */
 export const cultivationPlanSolutionsRetrieve = (
     id: string,
@@ -1933,6 +2022,7 @@ export type CultivationPlanSolutionsRetrieveQueryError = ErrorResponse
  * Read-only for the plans themselves (they are generated, not authored), plus
  * three actions: kick off a solver run, mark a candidate as *the* plan, and
  * store a hand-adjusted set of placements.
+ * @param id Ein eindeutiger Wert, der cultivation plan solution identifiziert.
  */
 export function useCultivationPlanSolutionsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlanSolutionsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlanSolutionsRetrieve>>, TError, TData>> & Pick<
@@ -1950,6 +2040,7 @@ export function useCultivationPlanSolutionsRetrieve<TData = Awaited<ReturnType<t
  * Read-only for the plans themselves (they are generated, not authored), plus
  * three actions: kick off a solver run, mark a candidate as *the* plan, and
  * store a hand-adjusted set of placements.
+ * @param id Ein eindeutiger Wert, der cultivation plan solution identifiziert.
  */
 export function useCultivationPlanSolutionsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlanSolutionsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlanSolutionsRetrieve>>, TError, TData>> & Pick<
@@ -1967,6 +2058,7 @@ export function useCultivationPlanSolutionsRetrieve<TData = Awaited<ReturnType<t
  * Read-only for the plans themselves (they are generated, not authored), plus
  * three actions: kick off a solver run, mark a candidate as *the* plan, and
  * store a hand-adjusted set of placements.
+ * @param id Ein eindeutiger Wert, der cultivation plan solution identifiziert.
  */
 export function useCultivationPlanSolutionsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlanSolutionsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlanSolutionsRetrieve>>, TError, TData>>, }
@@ -1978,6 +2070,7 @@ export function useCultivationPlanSolutionsRetrieve<TData = Awaited<ReturnType<t
  * Read-only for the plans themselves (they are generated, not authored), plus
  * three actions: kick off a solver run, mark a candidate as *the* plan, and
  * store a hand-adjusted set of placements.
+ * @param id Ein eindeutiger Wert, der cultivation plan solution identifiziert.
  */
 export function useCultivationPlanSolutionsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlanSolutionsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlanSolutionsRetrieve>>, TError, TData>>, }
@@ -1998,6 +2091,7 @@ export function useCultivationPlanSolutionsRetrieve<TData = Awaited<ReturnType<t
 
 /**
  * Mark this candidate as the year's chosen plan (unsets any other).
+ * @param id Ein eindeutiger Wert, der cultivation plan solution identifiziert.
  */
 export const cultivationPlanSolutionsChooseCreate = (
     id: string,
@@ -2046,7 +2140,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationPlanSolutionsChooseCreateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationPlanSolutionsChooseCreate>>>
 
     export type CultivationPlanSolutionsChooseCreateMutationError = ErrorResponse
-    export type CultivationPlanSolutionsChooseCreateMutationVariables = {id: string}
+    export type CultivationPlanSolutionsChooseCreateMutationVariables = {
+/** Ein eindeutiger Wert, der cultivation plan solution identifiziert. */
+id: string}
 
     /** Mark this candidate as the year's chosen plan (unsets any other). */
 export const useCultivationPlanSolutionsChooseCreate = <TError = ErrorResponse,
@@ -2065,6 +2161,7 @@ export const useCultivationPlanSolutionsChooseCreate = <TError = ErrorResponse,
  * Only physically impossible states are rejected (out of bounds, or two
  * crops sharing a cell in the same week) — agronomic judgement stays with
  * the gardener.
+ * @param id Ein eindeutiger Wert, der cultivation plan solution identifiziert.
  */
 export const cultivationPlanSolutionsSavePlacementsCreate = (
     id: string,
@@ -2116,7 +2213,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationPlanSolutionsSavePlacementsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationPlanSolutionsSavePlacementsCreate>>>
     export type CultivationPlanSolutionsSavePlacementsCreateMutationBody = SavePlacementsRequest
     export type CultivationPlanSolutionsSavePlacementsCreateMutationError = ErrorResponse
-    export type CultivationPlanSolutionsSavePlacementsCreateMutationVariables = {id: string;data: SavePlacementsRequest}
+    export type CultivationPlanSolutionsSavePlacementsCreateMutationVariables = {
+/** Ein eindeutiger Wert, der cultivation plan solution identifiziert. */
+id: string;data: SavePlacementsRequest}
 
     /**
  * Replace this plan's placements with a hand-adjusted set.
@@ -2355,7 +2454,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationPlotContentsCreateMutationOptions(options), queryClient);
     }
-    export const cultivationPlotContentsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der plot content identifiziert.
+ */
+export const cultivationPlotContentsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -2400,6 +2502,7 @@ export type CultivationPlotContentsRetrieveQueryResult = NonNullable<Awaited<Ret
 export type CultivationPlotContentsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der plot content identifiziert. */
 export function useCultivationPlotContentsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -2410,6 +2513,7 @@ export function useCultivationPlotContentsRetrieve<TData = Awaited<ReturnType<ty
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der plot content identifiziert. */
 export function useCultivationPlotContentsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -2420,10 +2524,12 @@ export function useCultivationPlotContentsRetrieve<TData = Awaited<ReturnType<ty
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der plot content identifiziert. */
 export function useCultivationPlotContentsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der plot content identifiziert. */
 export function useCultivationPlotContentsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlotContentsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -2441,6 +2547,9 @@ export function useCultivationPlotContentsRetrieve<TData = Awaited<ReturnType<ty
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der plot content identifiziert.
+ */
 export const cultivationPlotContentsUpdate = (
     id: string,
     plotContentRequest: PlotContentRequest,
@@ -2491,7 +2600,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationPlotContentsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationPlotContentsUpdate>>>
     export type CultivationPlotContentsUpdateMutationBody = PlotContentRequest
     export type CultivationPlotContentsUpdateMutationError = ErrorResponse
-    export type CultivationPlotContentsUpdateMutationVariables = {id: string;data: PlotContentRequest}
+    export type CultivationPlotContentsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der plot content identifiziert. */
+id: string;data: PlotContentRequest}
 
     export const useCultivationPlotContentsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationPlotContentsUpdate>>, TError,CultivationPlotContentsUpdateMutationVariables, TContext>, }
@@ -2503,7 +2614,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationPlotContentsUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationPlotContentsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der plot content identifiziert.
+ */
+export const cultivationPlotContentsPartialUpdate = (
     id: string,
     patchedPlotContentRequest?: PatchedPlotContentRequest,
  signal?: AbortSignal
@@ -2553,7 +2667,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationPlotContentsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationPlotContentsPartialUpdate>>>
     export type CultivationPlotContentsPartialUpdateMutationBody = PatchedPlotContentRequest | undefined
     export type CultivationPlotContentsPartialUpdateMutationError = ErrorResponse
-    export type CultivationPlotContentsPartialUpdateMutationVariables = {id: string;data?: PatchedPlotContentRequest}
+    export type CultivationPlotContentsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der plot content identifiziert. */
+id: string;data?: PatchedPlotContentRequest}
 
     export const useCultivationPlotContentsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationPlotContentsPartialUpdate>>, TError,CultivationPlotContentsPartialUpdateMutationVariables, TContext>, }
@@ -2565,7 +2681,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationPlotContentsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationPlotContentsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der plot content identifiziert.
+ */
+export const cultivationPlotContentsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -2612,7 +2731,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationPlotContentsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationPlotContentsDestroy>>>
 
     export type CultivationPlotContentsDestroyMutationError = ErrorResponse
-    export type CultivationPlotContentsDestroyMutationVariables = {id: string}
+    export type CultivationPlotContentsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der plot content identifiziert. */
+id: string}
 
     export const useCultivationPlotContentsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationPlotContentsDestroy>>, TError,CultivationPlotContentsDestroyMutationVariables, TContext>, }
@@ -2771,7 +2892,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationPlotsCreateMutationOptions(options), queryClient);
     }
-    export const cultivationPlotsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der plot identifiziert.
+ */
+export const cultivationPlotsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -2816,6 +2940,7 @@ export type CultivationPlotsRetrieveQueryResult = NonNullable<Awaited<ReturnType
 export type CultivationPlotsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der plot identifiziert. */
 export function useCultivationPlotsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -2826,6 +2951,7 @@ export function useCultivationPlotsRetrieve<TData = Awaited<ReturnType<typeof cu
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der plot identifiziert. */
 export function useCultivationPlotsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -2836,10 +2962,12 @@ export function useCultivationPlotsRetrieve<TData = Awaited<ReturnType<typeof cu
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der plot identifiziert. */
 export function useCultivationPlotsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der plot identifiziert. */
 export function useCultivationPlotsRetrieve<TData = Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationPlotsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -2857,6 +2985,9 @@ export function useCultivationPlotsRetrieve<TData = Awaited<ReturnType<typeof cu
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der plot identifiziert.
+ */
 export const cultivationPlotsUpdate = (
     id: string,
     cultivationPlotRequest?: CultivationPlotRequest,
@@ -2907,7 +3038,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationPlotsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationPlotsUpdate>>>
     export type CultivationPlotsUpdateMutationBody = CultivationPlotRequest | undefined
     export type CultivationPlotsUpdateMutationError = ErrorResponse
-    export type CultivationPlotsUpdateMutationVariables = {id: string;data?: CultivationPlotRequest}
+    export type CultivationPlotsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der plot identifiziert. */
+id: string;data?: CultivationPlotRequest}
 
     export const useCultivationPlotsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationPlotsUpdate>>, TError,CultivationPlotsUpdateMutationVariables, TContext>, }
@@ -2919,7 +3052,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationPlotsUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationPlotsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der plot identifiziert.
+ */
+export const cultivationPlotsPartialUpdate = (
     id: string,
     patchedCultivationPlotRequest?: PatchedCultivationPlotRequest,
  signal?: AbortSignal
@@ -2969,7 +3105,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationPlotsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationPlotsPartialUpdate>>>
     export type CultivationPlotsPartialUpdateMutationBody = PatchedCultivationPlotRequest | undefined
     export type CultivationPlotsPartialUpdateMutationError = ErrorResponse
-    export type CultivationPlotsPartialUpdateMutationVariables = {id: string;data?: PatchedCultivationPlotRequest}
+    export type CultivationPlotsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der plot identifiziert. */
+id: string;data?: PatchedCultivationPlotRequest}
 
     export const useCultivationPlotsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationPlotsPartialUpdate>>, TError,CultivationPlotsPartialUpdateMutationVariables, TContext>, }
@@ -2981,7 +3119,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationPlotsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationPlotsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der plot identifiziert.
+ */
+export const cultivationPlotsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -3028,7 +3169,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationPlotsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationPlotsDestroy>>>
 
     export type CultivationPlotsDestroyMutationError = ErrorResponse
-    export type CultivationPlotsDestroyMutationVariables = {id: string}
+    export type CultivationPlotsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der plot identifiziert. */
+id: string}
 
     export const useCultivationPlotsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationPlotsDestroy>>, TError,CultivationPlotsDestroyMutationVariables, TContext>, }
@@ -3187,7 +3330,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationSeedlingsVendorsCreateMutationOptions(options), queryClient);
     }
-    export const cultivationSeedlingsVendorsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der seedlings vendor identifiziert.
+ */
+export const cultivationSeedlingsVendorsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -3232,6 +3378,7 @@ export type CultivationSeedlingsVendorsRetrieveQueryResult = NonNullable<Awaited
 export type CultivationSeedlingsVendorsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der seedlings vendor identifiziert. */
 export function useCultivationSeedlingsVendorsRetrieve<TData = Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3242,6 +3389,7 @@ export function useCultivationSeedlingsVendorsRetrieve<TData = Awaited<ReturnTyp
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der seedlings vendor identifiziert. */
 export function useCultivationSeedlingsVendorsRetrieve<TData = Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3252,10 +3400,12 @@ export function useCultivationSeedlingsVendorsRetrieve<TData = Awaited<ReturnTyp
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der seedlings vendor identifiziert. */
 export function useCultivationSeedlingsVendorsRetrieve<TData = Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der seedlings vendor identifiziert. */
 export function useCultivationSeedlingsVendorsRetrieve<TData = Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationSeedlingsVendorsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -3273,6 +3423,9 @@ export function useCultivationSeedlingsVendorsRetrieve<TData = Awaited<ReturnTyp
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der seedlings vendor identifiziert.
+ */
 export const cultivationSeedlingsVendorsUpdate = (
     id: string,
     seedlingsVendorRequest: SeedlingsVendorRequest,
@@ -3323,7 +3476,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationSeedlingsVendorsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationSeedlingsVendorsUpdate>>>
     export type CultivationSeedlingsVendorsUpdateMutationBody = SeedlingsVendorRequest
     export type CultivationSeedlingsVendorsUpdateMutationError = ErrorResponse
-    export type CultivationSeedlingsVendorsUpdateMutationVariables = {id: string;data: SeedlingsVendorRequest}
+    export type CultivationSeedlingsVendorsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der seedlings vendor identifiziert. */
+id: string;data: SeedlingsVendorRequest}
 
     export const useCultivationSeedlingsVendorsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationSeedlingsVendorsUpdate>>, TError,CultivationSeedlingsVendorsUpdateMutationVariables, TContext>, }
@@ -3335,7 +3490,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationSeedlingsVendorsUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationSeedlingsVendorsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der seedlings vendor identifiziert.
+ */
+export const cultivationSeedlingsVendorsPartialUpdate = (
     id: string,
     patchedSeedlingsVendorRequest?: PatchedSeedlingsVendorRequest,
  signal?: AbortSignal
@@ -3385,7 +3543,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationSeedlingsVendorsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationSeedlingsVendorsPartialUpdate>>>
     export type CultivationSeedlingsVendorsPartialUpdateMutationBody = PatchedSeedlingsVendorRequest | undefined
     export type CultivationSeedlingsVendorsPartialUpdateMutationError = ErrorResponse
-    export type CultivationSeedlingsVendorsPartialUpdateMutationVariables = {id: string;data?: PatchedSeedlingsVendorRequest}
+    export type CultivationSeedlingsVendorsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der seedlings vendor identifiziert. */
+id: string;data?: PatchedSeedlingsVendorRequest}
 
     export const useCultivationSeedlingsVendorsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationSeedlingsVendorsPartialUpdate>>, TError,CultivationSeedlingsVendorsPartialUpdateMutationVariables, TContext>, }
@@ -3397,7 +3557,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationSeedlingsVendorsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationSeedlingsVendorsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der seedlings vendor identifiziert.
+ */
+export const cultivationSeedlingsVendorsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -3444,7 +3607,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationSeedlingsVendorsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationSeedlingsVendorsDestroy>>>
 
     export type CultivationSeedlingsVendorsDestroyMutationError = ErrorResponse
-    export type CultivationSeedlingsVendorsDestroyMutationVariables = {id: string}
+    export type CultivationSeedlingsVendorsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der seedlings vendor identifiziert. */
+id: string}
 
     export const useCultivationSeedlingsVendorsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationSeedlingsVendorsDestroy>>, TError,CultivationSeedlingsVendorsDestroyMutationVariables, TContext>, }
@@ -3603,7 +3768,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationSeedsVendorsCreateMutationOptions(options), queryClient);
     }
-    export const cultivationSeedsVendorsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der seeds vendor identifiziert.
+ */
+export const cultivationSeedsVendorsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -3648,6 +3816,7 @@ export type CultivationSeedsVendorsRetrieveQueryResult = NonNullable<Awaited<Ret
 export type CultivationSeedsVendorsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der seeds vendor identifiziert. */
 export function useCultivationSeedsVendorsRetrieve<TData = Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3658,6 +3827,7 @@ export function useCultivationSeedsVendorsRetrieve<TData = Awaited<ReturnType<ty
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der seeds vendor identifiziert. */
 export function useCultivationSeedsVendorsRetrieve<TData = Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3668,10 +3838,12 @@ export function useCultivationSeedsVendorsRetrieve<TData = Awaited<ReturnType<ty
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der seeds vendor identifiziert. */
 export function useCultivationSeedsVendorsRetrieve<TData = Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der seeds vendor identifiziert. */
 export function useCultivationSeedsVendorsRetrieve<TData = Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationSeedsVendorsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -3689,6 +3861,9 @@ export function useCultivationSeedsVendorsRetrieve<TData = Awaited<ReturnType<ty
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der seeds vendor identifiziert.
+ */
 export const cultivationSeedsVendorsUpdate = (
     id: string,
     seedsVendorRequest: SeedsVendorRequest,
@@ -3739,7 +3914,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationSeedsVendorsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationSeedsVendorsUpdate>>>
     export type CultivationSeedsVendorsUpdateMutationBody = SeedsVendorRequest
     export type CultivationSeedsVendorsUpdateMutationError = ErrorResponse
-    export type CultivationSeedsVendorsUpdateMutationVariables = {id: string;data: SeedsVendorRequest}
+    export type CultivationSeedsVendorsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der seeds vendor identifiziert. */
+id: string;data: SeedsVendorRequest}
 
     export const useCultivationSeedsVendorsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationSeedsVendorsUpdate>>, TError,CultivationSeedsVendorsUpdateMutationVariables, TContext>, }
@@ -3751,7 +3928,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationSeedsVendorsUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationSeedsVendorsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der seeds vendor identifiziert.
+ */
+export const cultivationSeedsVendorsPartialUpdate = (
     id: string,
     patchedSeedsVendorRequest?: PatchedSeedsVendorRequest,
  signal?: AbortSignal
@@ -3801,7 +3981,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationSeedsVendorsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationSeedsVendorsPartialUpdate>>>
     export type CultivationSeedsVendorsPartialUpdateMutationBody = PatchedSeedsVendorRequest | undefined
     export type CultivationSeedsVendorsPartialUpdateMutationError = ErrorResponse
-    export type CultivationSeedsVendorsPartialUpdateMutationVariables = {id: string;data?: PatchedSeedsVendorRequest}
+    export type CultivationSeedsVendorsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der seeds vendor identifiziert. */
+id: string;data?: PatchedSeedsVendorRequest}
 
     export const useCultivationSeedsVendorsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationSeedsVendorsPartialUpdate>>, TError,CultivationSeedsVendorsPartialUpdateMutationVariables, TContext>, }
@@ -3813,7 +3995,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationSeedsVendorsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationSeedsVendorsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der seeds vendor identifiziert.
+ */
+export const cultivationSeedsVendorsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -3860,7 +4045,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationSeedsVendorsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationSeedsVendorsDestroy>>>
 
     export type CultivationSeedsVendorsDestroyMutationError = ErrorResponse
-    export type CultivationSeedsVendorsDestroyMutationVariables = {id: string}
+    export type CultivationSeedsVendorsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der seeds vendor identifiziert. */
+id: string}
 
     export const useCultivationSeedsVendorsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationSeedsVendorsDestroy>>, TError,CultivationSeedsVendorsDestroyMutationVariables, TContext>, }
@@ -4262,7 +4449,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationVegetableAggregationsCreateMutationOptions(options), queryClient);
     }
-    export const cultivationVegetableAggregationsRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der vegetable aggregation identifiziert.
+ */
+export const cultivationVegetableAggregationsRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -4307,6 +4497,7 @@ export type CultivationVegetableAggregationsRetrieveQueryResult = NonNullable<Aw
 export type CultivationVegetableAggregationsRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der vegetable aggregation identifiziert. */
 export function useCultivationVegetableAggregationsRetrieve<TData = Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -4317,6 +4508,7 @@ export function useCultivationVegetableAggregationsRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der vegetable aggregation identifiziert. */
 export function useCultivationVegetableAggregationsRetrieve<TData = Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -4327,10 +4519,12 @@ export function useCultivationVegetableAggregationsRetrieve<TData = Awaited<Retu
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der vegetable aggregation identifiziert. */
 export function useCultivationVegetableAggregationsRetrieve<TData = Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der vegetable aggregation identifiziert. */
 export function useCultivationVegetableAggregationsRetrieve<TData = Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationVegetableAggregationsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -4348,6 +4542,9 @@ export function useCultivationVegetableAggregationsRetrieve<TData = Awaited<Retu
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der vegetable aggregation identifiziert.
+ */
 export const cultivationVegetableAggregationsUpdate = (
     id: string,
     vegetableAggregationRequest: VegetableAggregationRequest,
@@ -4398,7 +4595,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationVegetableAggregationsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationVegetableAggregationsUpdate>>>
     export type CultivationVegetableAggregationsUpdateMutationBody = VegetableAggregationRequest
     export type CultivationVegetableAggregationsUpdateMutationError = ErrorResponse
-    export type CultivationVegetableAggregationsUpdateMutationVariables = {id: string;data: VegetableAggregationRequest}
+    export type CultivationVegetableAggregationsUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der vegetable aggregation identifiziert. */
+id: string;data: VegetableAggregationRequest}
 
     export const useCultivationVegetableAggregationsUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationVegetableAggregationsUpdate>>, TError,CultivationVegetableAggregationsUpdateMutationVariables, TContext>, }
@@ -4410,7 +4609,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationVegetableAggregationsUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationVegetableAggregationsPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der vegetable aggregation identifiziert.
+ */
+export const cultivationVegetableAggregationsPartialUpdate = (
     id: string,
     patchedVegetableAggregationRequest?: PatchedVegetableAggregationRequest,
  signal?: AbortSignal
@@ -4460,7 +4662,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationVegetableAggregationsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationVegetableAggregationsPartialUpdate>>>
     export type CultivationVegetableAggregationsPartialUpdateMutationBody = PatchedVegetableAggregationRequest | undefined
     export type CultivationVegetableAggregationsPartialUpdateMutationError = ErrorResponse
-    export type CultivationVegetableAggregationsPartialUpdateMutationVariables = {id: string;data?: PatchedVegetableAggregationRequest}
+    export type CultivationVegetableAggregationsPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der vegetable aggregation identifiziert. */
+id: string;data?: PatchedVegetableAggregationRequest}
 
     export const useCultivationVegetableAggregationsPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationVegetableAggregationsPartialUpdate>>, TError,CultivationVegetableAggregationsPartialUpdateMutationVariables, TContext>, }
@@ -4472,7 +4676,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationVegetableAggregationsPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationVegetableAggregationsDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der vegetable aggregation identifiziert.
+ */
+export const cultivationVegetableAggregationsDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -4519,7 +4726,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationVegetableAggregationsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationVegetableAggregationsDestroy>>>
 
     export type CultivationVegetableAggregationsDestroyMutationError = ErrorResponse
-    export type CultivationVegetableAggregationsDestroyMutationVariables = {id: string}
+    export type CultivationVegetableAggregationsDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der vegetable aggregation identifiziert. */
+id: string}
 
     export const useCultivationVegetableAggregationsDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationVegetableAggregationsDestroy>>, TError,CultivationVegetableAggregationsDestroyMutationVariables, TContext>, }
@@ -4678,7 +4887,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationVegetablesCreateMutationOptions(options), queryClient);
     }
-    export const cultivationVegetablesRetrieve = (
+    /**
+ * @param id Ein eindeutiger Wert, der vegetable identifiziert.
+ */
+export const cultivationVegetablesRetrieve = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -4723,6 +4935,7 @@ export type CultivationVegetablesRetrieveQueryResult = NonNullable<Awaited<Retur
 export type CultivationVegetablesRetrieveQueryError = ErrorResponse
 
 
+/** @param id Ein eindeutiger Wert, der vegetable identifiziert. */
 export function useCultivationVegetablesRetrieve<TData = Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -4733,6 +4946,7 @@ export function useCultivationVegetablesRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der vegetable identifiziert. */
 export function useCultivationVegetablesRetrieve<TData = Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -4743,10 +4957,12 @@ export function useCultivationVegetablesRetrieve<TData = Awaited<ReturnType<type
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der vegetable identifiziert. */
 export function useCultivationVegetablesRetrieve<TData = Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError> }
+/** @param id Ein eindeutiger Wert, der vegetable identifiziert. */
 export function useCultivationVegetablesRetrieve<TData = Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cultivationVegetablesRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -4764,6 +4980,9 @@ export function useCultivationVegetablesRetrieve<TData = Awaited<ReturnType<type
 
 
 
+/**
+ * @param id Ein eindeutiger Wert, der vegetable identifiziert.
+ */
 export const cultivationVegetablesUpdate = (
     id: string,
     vegetableRequest: VegetableRequest,
@@ -4814,7 +5033,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationVegetablesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationVegetablesUpdate>>>
     export type CultivationVegetablesUpdateMutationBody = VegetableRequest
     export type CultivationVegetablesUpdateMutationError = ErrorResponse
-    export type CultivationVegetablesUpdateMutationVariables = {id: string;data: VegetableRequest}
+    export type CultivationVegetablesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der vegetable identifiziert. */
+id: string;data: VegetableRequest}
 
     export const useCultivationVegetablesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationVegetablesUpdate>>, TError,CultivationVegetablesUpdateMutationVariables, TContext>, }
@@ -4826,7 +5047,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationVegetablesUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationVegetablesPartialUpdate = (
+    /**
+ * @param id Ein eindeutiger Wert, der vegetable identifiziert.
+ */
+export const cultivationVegetablesPartialUpdate = (
     id: string,
     patchedVegetableRequest?: PatchedVegetableRequest,
  signal?: AbortSignal
@@ -4876,7 +5100,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationVegetablesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationVegetablesPartialUpdate>>>
     export type CultivationVegetablesPartialUpdateMutationBody = PatchedVegetableRequest | undefined
     export type CultivationVegetablesPartialUpdateMutationError = ErrorResponse
-    export type CultivationVegetablesPartialUpdateMutationVariables = {id: string;data?: PatchedVegetableRequest}
+    export type CultivationVegetablesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der vegetable identifiziert. */
+id: string;data?: PatchedVegetableRequest}
 
     export const useCultivationVegetablesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationVegetablesPartialUpdate>>, TError,CultivationVegetablesPartialUpdateMutationVariables, TContext>, }
@@ -4888,7 +5114,10 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getCultivationVegetablesPartialUpdateMutationOptions(options), queryClient);
     }
-    export const cultivationVegetablesDestroy = (
+    /**
+ * @param id Ein eindeutiger Wert, der vegetable identifiziert.
+ */
+export const cultivationVegetablesDestroy = (
     id: string,
  signal?: AbortSignal
 ) => {
@@ -4935,7 +5164,9 @@ const {mutation: mutationOptions} = options ?
     export type CultivationVegetablesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof cultivationVegetablesDestroy>>>
 
     export type CultivationVegetablesDestroyMutationError = ErrorResponse
-    export type CultivationVegetablesDestroyMutationVariables = {id: string}
+    export type CultivationVegetablesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der vegetable identifiziert. */
+id: string}
 
     export const useCultivationVegetablesDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cultivationVegetablesDestroy>>, TError,CultivationVegetablesDestroyMutationVariables, TContext>, }

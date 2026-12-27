@@ -128,6 +128,12 @@ class TestMemberDashboardStatistics:
 
         assert calculate_member_dashboard_statistics()["cancelled_members"] == 0
 
+    def test_a_departed_trial_member_is_no_trial_member(self, tenant):
+        MemberFactory(admin_confirmed=True, is_trial=True)
+        MemberFactory(admin_confirmed=True, is_trial=True, cancelled_at=timezone.now())
+
+        assert calculate_member_dashboard_statistics()["trial_members"] == 1
+
     def test_empty_tenant_is_zeroed(self, tenant):
         stats = calculate_member_dashboard_statistics()
         assert stats["total_members"] == 0

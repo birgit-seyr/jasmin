@@ -264,6 +264,7 @@ export const usePaymentsBillingProfilesCreate = <TError = ErrorResponse,
  * disables collection on the mandate — so flipping it must not be a
  * silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
  * @summary Retrieve a single billing profile
+ * @param id Ein eindeutiger Wert, der billing profile identifiziert.
  */
 export const paymentsBillingProfilesRetrieve = (
     id: string,
@@ -323,6 +324,7 @@ export type PaymentsBillingProfilesRetrieveQueryError = ErrorResponse
  * disables collection on the mandate — so flipping it must not be a
  * silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
  * @summary Retrieve a single billing profile
+ * @param id Ein eindeutiger Wert, der billing profile identifiziert.
  */
 export function usePaymentsBillingProfilesRetrieve<TData = Awaited<ReturnType<typeof paymentsBillingProfilesRetrieve>>, TError = ErrorResponse>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsBillingProfilesRetrieve>>, TError, TData>> & Pick<
@@ -347,6 +349,7 @@ export function usePaymentsBillingProfilesRetrieve<TData = Awaited<ReturnType<ty
  * disables collection on the mandate — so flipping it must not be a
  * silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
  * @summary Retrieve a single billing profile
+ * @param id Ein eindeutiger Wert, der billing profile identifiziert.
  */
 export function usePaymentsBillingProfilesRetrieve<TData = Awaited<ReturnType<typeof paymentsBillingProfilesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsBillingProfilesRetrieve>>, TError, TData>> & Pick<
@@ -371,6 +374,7 @@ export function usePaymentsBillingProfilesRetrieve<TData = Awaited<ReturnType<ty
  * disables collection on the mandate — so flipping it must not be a
  * silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
  * @summary Retrieve a single billing profile
+ * @param id Ein eindeutiger Wert, der billing profile identifiziert.
  */
 export function usePaymentsBillingProfilesRetrieve<TData = Awaited<ReturnType<typeof paymentsBillingProfilesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsBillingProfilesRetrieve>>, TError, TData>>, }
@@ -389,6 +393,7 @@ export function usePaymentsBillingProfilesRetrieve<TData = Awaited<ReturnType<ty
  * disables collection on the mandate — so flipping it must not be a
  * silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
  * @summary Retrieve a single billing profile
+ * @param id Ein eindeutiger Wert, der billing profile identifiziert.
  */
 export function usePaymentsBillingProfilesRetrieve<TData = Awaited<ReturnType<typeof paymentsBillingProfilesRetrieve>>, TError = ErrorResponse>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof paymentsBillingProfilesRetrieve>>, TError, TData>>, }
@@ -420,6 +425,7 @@ export function usePaymentsBillingProfilesRetrieve<TData = Awaited<ReturnType<ty
  * disables collection on the mandate — so flipping it must not be a
  * silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
  * @summary Replace a billing profile (Office only)
+ * @param id Ein eindeutiger Wert, der billing profile identifiziert.
  */
 export const paymentsBillingProfilesUpdate = (
     id: string,
@@ -471,7 +477,9 @@ const {mutation: mutationOptions} = options ?
     export type PaymentsBillingProfilesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof paymentsBillingProfilesUpdate>>>
     export type PaymentsBillingProfilesUpdateMutationBody = BillingProfileRequest
     export type PaymentsBillingProfilesUpdateMutationError = ErrorResponse
-    export type PaymentsBillingProfilesUpdateMutationVariables = {id: string;data: BillingProfileRequest}
+    export type PaymentsBillingProfilesUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der billing profile identifiziert. */
+id: string;data: BillingProfileRequest}
 
     /**
  * Members read their own profile; office, admin and management read every
@@ -510,6 +518,7 @@ export const usePaymentsBillingProfilesUpdate = <TError = ErrorResponse,
  * disables collection on the mandate — so flipping it must not be a
  * silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
  * @summary Patch a billing profile (Office only)
+ * @param id Ein eindeutiger Wert, der billing profile identifiziert.
  */
 export const paymentsBillingProfilesPartialUpdate = (
     id: string,
@@ -561,7 +570,9 @@ const {mutation: mutationOptions} = options ?
     export type PaymentsBillingProfilesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof paymentsBillingProfilesPartialUpdate>>>
     export type PaymentsBillingProfilesPartialUpdateMutationBody = PatchedBillingProfileRequest | undefined
     export type PaymentsBillingProfilesPartialUpdateMutationError = ErrorResponse
-    export type PaymentsBillingProfilesPartialUpdateMutationVariables = {id: string;data?: PatchedBillingProfileRequest}
+    export type PaymentsBillingProfilesPartialUpdateMutationVariables = {
+/** Ein eindeutiger Wert, der billing profile identifiziert. */
+id: string;data?: PatchedBillingProfileRequest}
 
     /**
  * Members read their own profile; office, admin and management read every
@@ -600,6 +611,7 @@ export const usePaymentsBillingProfilesPartialUpdate = <TError = ErrorResponse,
  * disables collection on the mandate — so flipping it must not be a
  * silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
  * @summary Delete a billing profile (Office only)
+ * @param id Ein eindeutiger Wert, der billing profile identifiziert.
  */
 export const paymentsBillingProfilesDestroy = (
     id: string,
@@ -648,7 +660,9 @@ const {mutation: mutationOptions} = options ?
     export type PaymentsBillingProfilesDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof paymentsBillingProfilesDestroy>>>
 
     export type PaymentsBillingProfilesDestroyMutationError = ErrorResponse
-    export type PaymentsBillingProfilesDestroyMutationVariables = {id: string}
+    export type PaymentsBillingProfilesDestroyMutationVariables = {
+/** Ein eindeutiger Wert, der billing profile identifiziert. */
+id: string}
 
     /**
  * Members read their own profile; office, admin and management read every
@@ -677,6 +691,7 @@ export const usePaymentsBillingProfilesDestroy = <TError = ErrorResponse,
     /**
  * Issues a NEW SEPA mandate for this profile against the submitted IBAN: a freshly minted ``sepa_mandate_reference``, the new signature date (today unless given), and a cleared ``sepa_mandate_first_use_at``, so the next export announces the mandate as FRST. This is the deliberate alternative to editing ``iban`` on a mandate that has already been collected against, which is refused: the bank matches collections to the reference it holds against the authorised account, so another account needs another mandate rather than a swap underneath the old reference. Step-up authentication is required, as for any IBAN write.
  * @summary Replace the SEPA mandate (Office only)
+ * @param id Ein eindeutiger Wert, der billing profile identifiziert.
  */
 export const paymentsBillingProfilesReplaceMandateCreate = (
     id: string,
@@ -728,7 +743,9 @@ const {mutation: mutationOptions} = options ?
     export type PaymentsBillingProfilesReplaceMandateCreateMutationResult = NonNullable<Awaited<ReturnType<typeof paymentsBillingProfilesReplaceMandateCreate>>>
     export type PaymentsBillingProfilesReplaceMandateCreateMutationBody = ReplaceMandateRequest
     export type PaymentsBillingProfilesReplaceMandateCreateMutationError = ErrorResponse
-    export type PaymentsBillingProfilesReplaceMandateCreateMutationVariables = {id: string;data: ReplaceMandateRequest}
+    export type PaymentsBillingProfilesReplaceMandateCreateMutationVariables = {
+/** Ein eindeutiger Wert, der billing profile identifiziert. */
+id: string;data: ReplaceMandateRequest}
 
     /**
  * Issues a NEW SEPA mandate for this profile against the submitted IBAN: a freshly minted ``sepa_mandate_reference``, the new signature date (today unless given), and a cleared ``sepa_mandate_first_use_at``, so the next export announces the mandate as FRST. This is the deliberate alternative to editing ``iban`` on a mandate that has already been collected against, which is refused: the bank matches collections to the reference it holds against the authorised account, so another account needs another mandate rather than a swap underneath the old reference. Step-up authentication is required, as for any IBAN write.

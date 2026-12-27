@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.authz.permissions import IsOffice, has_any_role
+from apps.authz.permissions import IsOffice, IsStaff, has_any_role
 from apps.shared.pii_masking import MaskedIBANFieldMixin
 
 from ..errors import MemberNotFound, ShareTypeVariationNotFound
@@ -568,11 +568,11 @@ class SubscriptionSerializer(
     valid_from = serializers.DateField()
     valid_until = serializers.DateField(allow_null=True, required=False)
     can_be_deleted = serializers.SerializerMethodField(read_only=True)
-    # Materialised ShareDelivery count for this subscription, excluding
-    # joker-taken weeks. Annotated in ``_build_subscription_queryset`` —
-    # rationale + the on-off-opt-out caveat live next to that annotation.
-    # Backs the "Lieferungen" column on Subscriptions.tsx.
+    # Annotated in ``_build_subscription_queryset``, which says what it counts.
     deliveries_count = serializers.IntegerField(read_only=True)
+    # Delivery weeks of the term by the share type's cycle, for a draft without
+    # ShareDelivery rows; confirming leaves out pauses, past and opt-in weeks.
+    expected_deliveries_count = serializers.SerializerMethodField(read_only=True)
 
     # Joker badge "(Jokers taken X / Y)" on the member-detail subscriptions
     # card. ``jokers_taken`` (X) is annotated in ``_build_subscription_queryset``
@@ -631,26 +631,11 @@ class SubscriptionSerializer(
             "previous_subscription",
             # ``created_by`` is stamped by ``SubscriptionViewSet.create``.
             *AUDIT_READONLY_FIELDS,
-            # Admin-confirm/reject 5-tuple — stamped exclusively by the
-            # ``POST /subscriptions/{id}/confirm/`` + ``/reject/`` actions (the
-            # confirm action runs the capacity backstop, materialises
-            # shares/deliveries/charges and the GenG admission cascade). Left
-            # writable, a plain create/PATCH could forge ``admin_confirmed=True``
-            # on a draft and skip that whole machinery (validate() only locks
-            # ALREADY-confirmed rows).
+            # Stamped by the confirm and reject actions only: confirming also checks
+            # the capacity and creates the deliveries and charges.
             *ADMIN_CONFIRMATION_READONLY_FIELDS,
-            # Cancellation triplet — stamped exclusively by
-            # ``SubscriptionService.cancel_subscription`` via the
-            # ``POST /api/commissioning/subscriptions/{id}/cancel/``
-            # action. Letting these through a plain PATCH would:
-            #   * leave ``cancelled_by`` NULL → no audit trail
-            #   * skip deletion of future ShareDeliveries
-            #   * skip dropping PLANNED ChargeSchedule rows
-            #   * skip ``recompute_shares`` and serializer-side
-            #     ``can_be_deleted`` / membership-status checks
-            # The frontend Subscriptions cancel button MUST hit the action
-            # endpoint; the lockdown here is the belt-and-braces
-            # guard against direct API calls.
+            # Stamped by the cancel action only, which also deletes the future
+            # deliveries and planned charges and recomputes the shares.
             *CANCELLATION_READONLY_FIELDS,
             # Stamped after a real send, so the trial-end reminder goes out once.
             "trial_end_reminder_sent_at",
@@ -852,7 +837,28 @@ class SubscriptionSerializer(
         data = super().to_representation(instance)
         data["member"] = instance.member_id
         data["share_type_variation"] = instance.share_type_variation_id
+        # Members read their own subscriptions here. The names are staff login
+        # addresses, and the office writes both reasons.
+        request = self.context.get("request")
+        if request is None or not has_any_role(request, *IsStaff.required_roles):
+            reasons = ("admin_rejection_reason", "cancellation_reason")
+            for name in (*self.USER_NAME_FIELDS, *reasons):
+                data[name] = None
         return data
+
+    def get_expected_deliveries_count(self, obj) -> int | None:
+        from apps.commissioning.services import SubscriptionService
+
+        station_day = obj.default_delivery_station_day
+        if station_day is None or obj.valid_until is None:
+            return None
+        weeks = SubscriptionService._get_delivery_weeks(
+            obj.valid_from,
+            obj.valid_until,
+            station_day.delivery_day.day_number,
+            obj.share_type_variation.share_type.delivery_cycle,
+        )
+        return len(weeks)
 
     def get_automatically_renewed_at(self, obj) -> str | None:
         """Cancellation deadline = valid_until - N weeks, but never before

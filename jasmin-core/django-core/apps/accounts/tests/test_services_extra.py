@@ -245,6 +245,22 @@ class TestCreateUserWithInviteValidation:
             )
         assert "customer" in exc.value.message.lower()
 
+    def test_a_taken_email_address_says_so(self, tenant):
+        admin = JasminUserFactory(roles=[Role.ADMIN])
+        JasminUserFactory(email="taken@example.com", account_status="active")
+        with pytest.raises(AdminUserError) as exc:
+            create_user_with_invite(
+                data={
+                    "first_name": "X",
+                    "last_name": "Y",
+                    "email": "Taken@example.com",
+                    "roles": [Role.STAFF],
+                },
+                created_by=admin,
+            )
+        assert exc.value.code == "admin_user.email_taken"
+        assert exc.value.field == "email"
+
 
 class TestUpdateUserAdminResellerLink:
     def test_setting_reseller_id_links(self, tenant):
@@ -394,8 +410,9 @@ class TestUpdateUserAdminLastAdminGuard:
 
     def test_cannot_remove_admin_from_last_active_admin(self, tenant):
         admin = JasminUserFactory(roles=[Role.ADMIN], account_status="active")
-        with pytest.raises(AdminUserError, match="last active admin"):
+        with pytest.raises(AdminUserError, match="last active admin") as exc:
             update_user_admin(user=admin, data={"roles": [Role.OFFICE]}, actor=admin)
+        assert exc.value.code == "admin_user.last_active_admin"
         admin.refresh_from_db()
         assert Role.ADMIN in admin.roles  # role unchanged
 

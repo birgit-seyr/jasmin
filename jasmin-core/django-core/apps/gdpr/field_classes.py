@@ -174,6 +174,8 @@ FIELD_CLASSIFICATION: dict[str, dict[str, tuple[FieldClass, Replacement]]] = {
         "invoice_plz": (FieldClass.PII_IMMEDIATE, None),
         "invoice_city": (FieldClass.PII_IMMEDIATE, None),
         "invoice_email": (FieldClass.PII_IMMEDIATE, None),
+        # Looks the business up by name in the public organic registers.
+        "organic_control_number": (FieldClass.PII_IMMEDIATE, None),
         "note": (FieldClass.PII_IMMEDIATE, None),
     },
     # ----------------------------------------------------------------

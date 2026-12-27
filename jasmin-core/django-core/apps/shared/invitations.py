@@ -160,7 +160,13 @@ def create_user_with_invitation(
         "pending_invitation",
         "inactive",
     ):
-        raise ValidationError({"email": "A user with this email already exists."})
+        raise ValidationError(
+            {
+                "email": ValidationError(
+                    "A user with this email already exists.", code="email_taken"
+                )
+            }
+        )
 
     # Volume cap on user provisioning. This shared helper is THE choke point for
     # every user-creation path (admin invite, public self-registration, member

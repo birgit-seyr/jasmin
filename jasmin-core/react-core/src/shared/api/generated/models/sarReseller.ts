@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { SarContactEntity } from './sarContactEntity';
+import type { SarOrganicCertificate } from './sarOrganicCertificate';
 
 /**
  * Full ``apps.commissioning.models.Reseller`` row + nested
@@ -52,6 +53,18 @@ export interface SarReseller {
   invoice_city: string | null;
   /** @nullable */
   invoice_email: string | null;
+  /** @nullable */
+  payment_terms_in_days: number | null;
+  /**
+     * @nullable
+     * @pattern ^-?\d{0,3}(?:\.\d{0,2})?$
+     */
+  early_payment_discount_percent: string | null;
+  /** @nullable */
+  early_payment_discount_days: number | null;
+  /** @nullable */
+  organic_control_number: string | null;
+  organic_certificates: SarOrganicCertificate[];
   /** @nullable */
   note: string | null;
   contact: SarContactEntity;

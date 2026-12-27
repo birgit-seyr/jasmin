@@ -57,6 +57,7 @@ from apps.commissioning.models import (
     InvoiceReseller,
     Member,
     Order,
+    OrganicCertificate,
     Purchase,
     Reseller,
 )
@@ -76,6 +77,12 @@ from apps.shared.tenants.sweep import for_each_tenant
 
 log = logging.getLogger("gdpr")
 ops_log = logging.getLogger("tasks")
+
+# A reseller the farm buys from today. An erasure switches both roles off, so an
+# anonymised row matching this was put back into use, and its data is new.
+ACTIVE_SUPPLIER = Q(is_seller=True, is_active_seller=True) | Q(
+    is_supplier=True, is_active_supplier=True
+)
 
 
 def _retention_cutoff(today: datetime.date | None = None) -> datetime.date:
@@ -136,11 +143,7 @@ def _resellers_past_retention(cutoff: datetime.date) -> QuerySet[Reseller]:
         seller=OuterRef("pk"), year__gt=cutoff.year
     )
     recent = Q(date__isnull=True) | Q(date__gt=cutoff)
-    still_supplying = (
-        Q(is_seller=True, is_active_seller=True)
-        | Q(is_supplier=True, is_active_supplier=True)
-        | Exists(recent_purchases)
-    )
+    still_supplying = ACTIVE_SUPPLIER | Exists(recent_purchases)
     return (
         Reseller.objects.filter(Exists(orders) | Exists(notes) | Exists(invoices))
         .exclude(Exists(orders.filter(year__gt=cutoff.year)))
@@ -258,6 +261,7 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
             )
         _sweep_resellers(tenant, reseller_cutoff, counters)
         counters["files_purged_for"] += _purge_files_kept_by_erasure(cutoff)
+        _clear_control_numbers_of_erased_resellers()
         counters["tenants_scanned"] += 1
 
     # ``include_inactive=True``: a legal retention obligation persists on a
@@ -449,12 +453,14 @@ def _purge_files_kept_by_erasure(cutoff: datetime.date) -> int:
     retention window, now that they are past it: the SEPA export files of
     anonymised members' billing runs, and anonymised resellers' invoice and
     delivery-note PDFs and ZUGFeRD XML. They embed the name (and the IBAN or
-    the postal address) in clear text.
+    the postal address) in clear text. Anonymised resellers' organic
+    certificates go the same way, ten years after the end of the year of the
+    last purchase from them.
 
     The erasure's own purge helpers do the deleting, with their retention
-    gate; this only finds the subjects that still have such a file. Returns
-    how many subjects it purged files for. A failure is logged per subject
-    and doesn't stop the others.
+    gate; this only finds the subjects that still have such a file or
+    certificate. Returns how many subjects it purged them for. A failure is
+    logged per subject and doesn't stop the others.
     """
     from apps.payments.models import BillingRun
 
@@ -480,10 +486,36 @@ def _purge_files_kept_by_erasure(cutoff: datetime.date) -> int:
         .values_list("order__reseller_id", flat=True)
     )
     resellers = Reseller.objects.filter(anonymized_reseller_q(), pk__in=reseller_ids)
+    recent_purchases = Purchase.objects.filter(
+        seller=OuterRef("pk"), year__gt=_reseller_retention_cutoff().year
+    )
+    certificate_holders = Reseller.objects.filter(
+        anonymized_reseller_q(),
+        pk__in=OrganicCertificate.objects.values("reseller"),
+    ).exclude(ACTIVE_SUPPLIER | Exists(recent_purchases))
 
-    return _purge_files_of(
-        "member", members, GDPRService._purge_member_sepa_exports
-    ) + _purge_files_of("reseller", resellers, GDPRService._purge_reseller_documents)
+    return (
+        _purge_files_of("member", members, GDPRService._purge_member_sepa_exports)
+        + _purge_files_of("reseller", resellers, GDPRService._purge_reseller_documents)
+        + _purge_files_of(
+            "reseller", certificate_holders, GDPRService._delete_organic_certificates
+        )
+    )
+
+
+def _clear_control_numbers_of_erased_resellers() -> None:
+    """Clear the organic control number on anonymised resellers that still
+    carry one: an erasure by a release that didn't clear it leaves it behind,
+    and the public organic registers name the business behind it."""
+    cleared = (
+        Reseller.objects.filter(
+            anonymized_reseller_q(), organic_control_number__isnull=False
+        )
+        .exclude(ACTIVE_SUPPLIER)
+        .update(organic_control_number=None)
+    )
+    if cleared:
+        log.info("gdpr.control_numbers_cleared count=%s", cleared)
 
 
 def _purge_files_of[SubjectT: (Member, Reseller)](

@@ -813,7 +813,7 @@ class DocumentationSummaryService:
         """Sync the movements of an additional theoretical entry. A harvest or
         purchase adds to ``storage``; a wash or clean moves from long-term into
         ``storage`` as a planned one does, covered or not, and without both
-        storages moves nothing."""
+        storages moves nothing. A negative amount moves the other way."""
         from .snapshot_service import SnapshotService
         from .theoretical_objects import recalculate_actual_corrections
 
@@ -825,7 +825,7 @@ class DocumentationSummaryService:
         new_movements: list[MovementShareArticle] = []
         # Compared as a Decimal: ``int()`` would drop a fractional amount.
         quantity = Decimal(str(amount or 0))
-        if quantity > 0:
+        if quantity != 0:
             legs: list[tuple[Any, Decimal]] = [(storage, quantity)]
             if movement_type in (MovementTypeOptions.WASH, MovementTypeOptions.CLEAN):
                 long_term = Storage.long_term_harvest()
