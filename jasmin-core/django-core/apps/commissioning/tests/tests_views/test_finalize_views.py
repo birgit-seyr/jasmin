@@ -325,7 +325,7 @@ class TestBulkFinalizeModelGate:
     by the declared request serializer, so a bad model / app_label / id is a
     400 instead of a 500."""
 
-    @pytest.mark.parametrize("role", ["gardener", "staff", "management"])
+    @pytest.mark.parametrize("role", ["gardener", "staff"])
     def test_non_office_role_cannot_finalize_an_invoice(self, tenant, role):
         invoice = _finalizable_invoice(tenant)
 
@@ -340,10 +340,11 @@ class TestBulkFinalizeModelGate:
         invoice.refresh_from_db()
         assert invoice.is_finalized is False
 
-    def test_office_can_finalize_an_invoice(self, api_client, tenant):
+    @pytest.mark.parametrize("role", ["office", "management"])
+    def test_office_role_can_finalize_an_invoice(self, tenant, role):
         invoice = _finalizable_invoice(tenant)
 
-        resp = api_client.post(
+        resp = _client_with_roles(role).post(
             URL_FINALIZE,
             {"model": "invoicereseller", "ids": [str(invoice.id)]},
             format="json",

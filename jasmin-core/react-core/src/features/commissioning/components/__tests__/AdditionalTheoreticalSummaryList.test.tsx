@@ -293,7 +293,7 @@ const WASHING: PageConfig = {
   additionalTooltip: "tooltip.additional_theoretical_wash_amount",
   amountHeader: "commissioning.amount_washing_list", download: "download.washing_list",
   ownArticle: LEEKS, ownTotal: "8,00 commissioning.units.kg", otherArticle: CELERIAC,
-  editors: ["office", "admin"], readers: ["gardener", "staff", "management", "member"],
+  editors: ["office", "management", "admin"], readers: ["gardener", "staff", "member"],
 };
 
 const CLEANING: PageConfig = {
@@ -305,7 +305,7 @@ const CLEANING: PageConfig = {
   additionalTooltip: "tooltip.additional_theoretical_clean_amount",
   amountHeader: "commissioning.amount_cleaning_list", download: "download.cleaning_list",
   ownArticle: CELERIAC, ownTotal: "14,0 commissioning.units.pcs", otherArticle: LEEKS,
-  editors: ["office", "admin"], readers: ["gardener", "staff", "management", "member"],
+  editors: ["office", "management", "admin"], readers: ["gardener", "staff", "member"],
 };
 
 const PAGES = [WASHING, CLEANING];

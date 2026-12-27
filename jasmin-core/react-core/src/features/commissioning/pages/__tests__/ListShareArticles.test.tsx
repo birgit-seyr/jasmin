@@ -766,7 +766,13 @@ describe("ListShareArticles prices", () => {
     expect(screen.getByRole("dialog", { name: "Prices" })).toHaveTextContent(lemonPrices);
   });
 
-  it.each(["gardener", "staff", "management"])("offers no prices to the %s, who doesn't manage them", async (role) => {
+  it.each(["management", "admin"])("offers the prices to the %s, like the office", async (role) => {
+    auth.roles = [role];
+    await renderLoaded();
+    expect(rowButton("Carrots", "commissioning.prices")).toBeEnabled();
+  });
+
+  it.each(["gardener", "staff"])("offers no prices to the %s, who doesn't manage them", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -965,7 +971,7 @@ describe("ListShareArticles exports and import", () => {
 
 describe("ListShareArticles roles", () => {
   it.each([
-    ["office", 3], ["admin", 3], ["gardener", 0], ["staff", 0],
+    ["office", 3], ["management", 3], ["admin", 3], ["gardener", 0], ["staff", 0],
   ])("lets the %s add, edit and delete articles, offering %i exports", async (role, exports) => {
     auth.roles = [role];
     await renderLoaded();
@@ -976,8 +982,8 @@ describe("ListShareArticles roles", () => {
     expect(screen.queryAllByRole("button", { name: EXPORTS })).toHaveLength(exports);
   });
 
-  it("shows the articles read-only to the management", async () => {
-    auth.roles = ["management"];
+  it("shows the articles read-only to a login without an internal role", async () => {
+    auth.roles = ["member"];
     const { user } = await renderLoaded();
 
     expect(addButton()).not.toBeInTheDocument();

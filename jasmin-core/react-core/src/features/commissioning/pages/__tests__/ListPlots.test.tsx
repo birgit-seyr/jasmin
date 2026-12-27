@@ -541,7 +541,7 @@ describe("ListPlots editing and deleting", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("ListPlots roles", () => {
-  it.each(["office", "admin"])("lets the %s add, edit and delete plots", async (role) => {
+  it.each(["office", "management", "admin"])("lets the %s add, edit and delete plots", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -550,7 +550,7 @@ describe("ListPlots roles", () => {
     expect(deleteButton("Greenhouse 1")).toBeEnabled();
   });
 
-  it.each(["staff", "gardener", "management"])("shows the plots read-only to %s, as only the office may write them", async (role) => {
+  it.each(["staff", "gardener"])("shows the plots read-only to %s, as only the office may write them", async (role) => {
     auth.roles = [role];
     const { user } = await renderLoaded();
 

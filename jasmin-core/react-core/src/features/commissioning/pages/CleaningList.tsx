@@ -5,7 +5,7 @@ import AdditionalTheoreticalSummaryList from "@features/commissioning/components
 
 export default function CleaningList() {
   const { t } = useTranslation();
-  // The crew reads the list; only office and admin plan cleaning amounts.
+  // The crew reads the list; only the office plans cleaning amounts.
   const { isOffice } = useRoles();
 
   return (

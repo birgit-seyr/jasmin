@@ -867,7 +867,7 @@ describe("ListCrates exports", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("ListCrates roles", () => {
-  it.each(["office", "admin", "staff", "gardener"])("lets the %s add, edit and delete crates", async (role) => {
+  it.each(["office", "management", "admin", "staff", "gardener"])("lets the %s add, edit and delete crates", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -877,7 +877,15 @@ describe("ListCrates roles", () => {
     expect(rowButton("Euro crate", "table.edit")).toBeEnabled();
   });
 
-  it.each(["gardener", "staff", "management"])("offers no prices and no price export to the %s", async (role) => {
+  it.each(["management", "admin"])("offers the prices and the price export to the %s, like the office", async (role) => {
+    auth.roles = [role];
+    await renderLoaded();
+
+    expect(rowButton("Euro crate", PRICES)).toBeEnabled();
+    expect(screen.getByRole("button", { name: /commissioning\.export_prices/ })).toBeEnabled();
+  });
+
+  it.each(["gardener", "staff"])("offers no prices and no price export to the %s", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -885,8 +893,8 @@ describe("ListCrates roles", () => {
     expect(screen.queryByRole("button", { name: /commissioning\.export_prices/ })).not.toBeInTheDocument();
   });
 
-  it("shows the crates read-only to management", async () => {
-    auth.roles = ["management"];
+  it("shows the crates read-only to a login without an internal role", async () => {
+    auth.roles = ["member"];
     const { user } = await renderLoaded();
 
     expect(addButton()).not.toBeInTheDocument();
@@ -939,8 +947,8 @@ describe("ListCrates on a phone", () => {
     expect(cardOf("Half crate")).toHaveTextContent("Holds 12 kg");
   });
 
-  it("shows management cards with nothing to add or edit", async () => {
-    auth.roles = ["management"];
+  it("shows a login without an internal role cards with nothing to add or edit", async () => {
+    auth.roles = ["member"];
     const { user } = renderPage();
     await user.click(await screen.findByText("Half crate"));
 

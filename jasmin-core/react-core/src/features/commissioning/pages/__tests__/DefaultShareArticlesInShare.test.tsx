@@ -803,7 +803,7 @@ describe("DefaultShareArticlesInShare empty and error states", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("DefaultShareArticlesInShare roles", () => {
-  it.each(["office", "admin"])("lets the %s edit each row's amounts but not add or delete articles", async (role) => {
+  it.each(["office", "management", "admin"])("lets the %s edit each row's amounts but not add or delete articles", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -814,7 +814,7 @@ describe("DefaultShareArticlesInShare roles", () => {
     expect(screen.queryByRole("button", { name: "table.delete" })).not.toBeInTheDocument();
   });
 
-  it.each(["gardener", "staff", "management"])("shows the amounts to the %s read-only", async (role) => {
+  it.each(["gardener", "staff"])("shows the amounts to the %s read-only", async (role) => {
     auth.roles = [role];
     const { user } = await renderLoaded();
 

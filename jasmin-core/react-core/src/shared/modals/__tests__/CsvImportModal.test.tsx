@@ -66,7 +66,7 @@ describe("CsvImportButton", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it.each(["gardener", "staff", "management", "member"])(
+  it.each(["gardener", "staff", "member"])(
     "renders nothing for the %s, whom the import endpoint refuses",
     (role) => {
       auth.roles = [role];
@@ -75,7 +75,7 @@ describe("CsvImportButton", () => {
     },
   );
 
-  it.each(["office", "admin"])("offers the import to the %s", (role) => {
+  it.each(["office", "management", "admin"])("offers the import to the %s", (role) => {
     auth.roles = [role];
     renderButton();
     expect(

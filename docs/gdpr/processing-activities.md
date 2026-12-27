@@ -71,9 +71,9 @@ implements all of them — paths refer to `apps/` packages.
 | Purpose                     | Onboarding new cooperative members; KYC; consent capture                                                                           |
 | Legal basis                 | Art. 6(1)(b) contract performance; Art. 6(1)(c) GenG §15                                                                           |
 | Categories of data subjects | Applicants, members                                                                                                                |
-| Categories of personal data | Name, address, email, phone, birth date, IBAN, account_owner, optional company name, optional VAT id                               |
-| Source                      | Self-submitted via the public registration wizard                                                                                  |
-| Recipients                  | Office staff (role `office`); admin users (role `admin`)                                                                           |
+| Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name, birth date, IBAN, account_owner |
+| Source                      | Self-submitted via the public registration wizard; the member record is completed by the office and the member                     |
+| Recipients                  | Office staff (role `office`); the board (role `management`); admin users (role `admin`)                                            |
 | Third-country transfers     | None                                                                                                                               |
 | Retention                   | Active membership + 10 years post-cancellation (GenG §31); rejected applicants and trial members who never join: 6 months after the rejection or the end of the trial, 10 years if they were charged, paid for a cooperative share or had a regular subscription; then anonymisation |
 | Security measures           | Field-level encryption for IBAN; TLS in transit; per-tenant schema isolation; role-based access; auditlog on writes; rate-limiting |
@@ -88,7 +88,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of data subjects | Members, resellers                                                                                                   |
 | Categories of personal data | IBAN, BIC (derived), account_owner, mandate reference, mandate signature date, charge schedule, invoice history      |
 | Source                      | Member self-edit via Profile › Meine Daten; office edit via member detail page                                       |
-| Recipients                  | Office staff; SEPA service provider (if any)                                                                         |
+| Recipients                  | Office staff; the board; SEPA service provider (if any)                                                              |
 | Retention                   | 10 years per HGB §257 (1) Nr. 4; mandates plus 14 months after last debit per SEPA rulebook                          |
 | Security measures           | `django-encrypted-model-fields` for IBAN at rest; mandate stored separately; auditlog                                |
 | Code locations              | `apps/payments/`                                                                                                     |
@@ -116,7 +116,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of data subjects | All authenticated users                                                                                              |
 | Categories of personal data | Username, IP, user-agent, success/failure, timestamp; two-factor secret and recovery codes                           |
 | Source                      | Auto-captured by `django-axes` + auditlog; the two-factor data set up by the user                                    |
-| Recipients                  | Office staff (read-only); the two-factor data is read by no one                                                      |
+| Recipients                  | Office staff and the board (read-only); the two-factor data is read by no one                                        |
 | Retention                   | django-axes: per platform config; auditlog: same as member retention; two-factor data until it is turned off, reset by an admin, or the user is erased |
 | Security measures           | JWT auth; rate limiting on /login (20/min) + /register (10/h); failed sign-ins recorded per email and IP address (django-axes), with a lockout after 5 that each deployment switches on (off by default); two-factor secrets and recovery codes encrypted at rest |
 | Code locations              | `apps/accounts/`, `apps/authz/`                                                                                      |
@@ -146,7 +146,8 @@ Concrete platform measures that satisfy Art. 32 — all already in code:
 - **At rest:** PostgreSQL with `django-encrypted-model-fields` for IBAN
   and the two-factor secrets and recovery codes, signed JWTs, hashed
   passwords (Django default + zxcvbn validator)
-- **Access control:** role-based (`member` / `office` / `admin`);
+- **Access control:** role-based (`member` / `office` / `management` /
+  `admin`);
   per-tenant schema isolation prevents cross-tenant reads
 - **Audit:** `django-auditlog` on writes; throttle-scope enforcement
   via class attribute

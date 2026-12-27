@@ -709,7 +709,7 @@ describe("ShareDays read-only plans", () => {
     await expectReadOnly();
   });
 
-  it.each(["staff", "gardener", "management"])(
+  it.each(["staff", "gardener"])(
     "shows next week's plan read-only to the %s role",
     async (role) => {
       auth.roles = [role];
@@ -723,7 +723,7 @@ describe("ShareDays read-only plans", () => {
     },
   );
 
-  it.each(["office", "admin"])(
+  it.each(["office", "management", "admin"])(
     "lets the %s role change next week's days but not add or delete one",
     async (role) => {
       auth.roles = [role];

@@ -824,8 +824,8 @@ describe("BackupModal editing", () => {
     });
   });
 
-  it("lets an admin edit the backup like the office", async () => {
-    auth.roles = ["admin"];
+  it.each(["admin", "management"])("lets the %s role edit the backup like the office", async (role) => {
+    auth.roles = [role];
     await renderOpen();
 
     await userEvent.click(amountCell(THU, SMALL));
@@ -917,7 +917,7 @@ describe("BackupModal closing", () => {
 // ── Other roles ─────────────────────────────────────────────────────────────
 
 describe("BackupModal for roles other than the office", () => {
-  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }, { roles: ["management"] }])(
+  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }])(
     "shows the backup read-only to $roles",
     async ({ roles }) => {
       auth.roles = roles;

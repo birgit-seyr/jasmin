@@ -34,7 +34,6 @@ from apps.authz.permissions import (
     RolePermissionsMixin,
     has_any_role,
 )
-from apps.authz.roles import Role
 from apps.shared.request_utils import auth_user, client_ip
 from core.serializers import ErrorResponseSerializer
 
@@ -375,13 +374,13 @@ class ConsentRecordViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
                 "No target Member could be inferred from the request."
             )
         # Spoof check: a member-role caller MAY include their own
-        # member id in the payload, but never anyone else's. Office
-        # and admin bypass this — they legitimately record consents
+        # member id in the payload, but never anyone else's. The office
+        # roles bypass this — they legitimately record consents
         # on behalf of members during paper-based onboarding.
         if (
             requested_member_id
             and str(requested_member_id) != str(own_member_id(request))
-            and not has_any_role(request, Role.OFFICE, Role.ADMIN)
+            and not has_any_role(request, *IsOffice.required_roles)
         ):
             raise PrivilegeRequired(
                 "Only office staff may record consent on behalf of others."

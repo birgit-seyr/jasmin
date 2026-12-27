@@ -904,7 +904,7 @@ describe("DeliveryTours palette messages", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("DeliveryTours roles", () => {
-  it.each(["staff", "gardener", "management"])(
+  it.each(["staff", "gardener"])(
     "shows the plan to %s without letting them change it",
     async (role) => {
       auth.roles = [role];
@@ -926,8 +926,8 @@ describe("DeliveryTours roles", () => {
     },
   );
 
-  it("lets an admin change the plan like the office", async () => {
-    auth.roles = ["admin"];
+  it.each(["admin", "management"])("lets the %s role change the plan like the office", async (role) => {
+    auth.roles = [role];
     const { user } = renderPage();
     await opened();
 

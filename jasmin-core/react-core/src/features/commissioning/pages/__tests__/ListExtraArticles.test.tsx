@@ -663,7 +663,7 @@ describe("ListExtraArticles exports and import", () => {
 });
 
 describe("ListExtraArticles roles", () => {
-  it.each(["office", "admin", "gardener", "staff"])("lets the %s add, edit and delete extras", async (role) => {
+  it.each(["office", "management", "admin", "gardener", "staff"])("lets the %s add, edit and delete extras", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -673,7 +673,16 @@ describe("ListExtraArticles roles", () => {
     expect(rowButton("Gardening course", "table.edit")).toBeEnabled();
   });
 
-  it.each(["gardener", "staff", "management"])("offers no prices and no exports to the %s", async (role) => {
+  it.each(["management", "admin"])("offers the prices and the exports to the %s, like the office", async (role) => {
+    auth.roles = [role];
+    await renderLoaded();
+
+    expect(rowButton("Jute bag", PRICES)).toBeEnabled();
+    expect(screen.getByRole("button", { name: /commissioning\.export_prices/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /commissioning\.csv_export_extra_articles/ })).toBeEnabled();
+  });
+
+  it.each(["gardener", "staff"])("offers no prices and no exports to the %s", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -684,8 +693,8 @@ describe("ListExtraArticles roles", () => {
     ).not.toBeInTheDocument();
   });
 
-  it.each(["management"])("shows the extras read-only to the %s", async (role) => {
-    auth.roles = [role];
+  it("shows the extras read-only to a login without an internal role", async () => {
+    auth.roles = ["member"];
     const { user } = await renderLoaded();
 
     expect(addButton()).not.toBeInTheDocument();

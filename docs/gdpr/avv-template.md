@@ -114,8 +114,8 @@ The DPA runs for the duration of the underlying Service Agreement.
 
 | Category of subject | Categories of data                                                              |
 |---------------------|---------------------------------------------------------------------------------|
-| Applicants          | Name, address, email, phone, birth date, consent records                        |
-| Members             | All applicant fields + IBAN, account_owner, mandate data, equity history        |
+| Applicants          | Name, address, email, requested shares and delivery station, consent records    |
+| Members             | All applicant fields + birth date, IBAN, account_owner, mandate data, equity history |
 | Customers           | Name, address, contact details, order + delivery history                        |
 | Resellers           | Business name, contact, banking, order history                                  |
 | Office staff        | User account, role, access logs                                                 |
@@ -142,7 +142,7 @@ personal data have committed themselves to confidentiality or are
 under an appropriate statutory obligation of confidentiality.
 
 The Processor maintains an internal access-control matrix (role
-`office`, `admin`, `member`) and enforces it at the application
+`office`, `management`, `admin`, `member`) and enforces it at the application
 and database level (per-tenant schema isolation; role-based DRF
 permissions).
 

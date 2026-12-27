@@ -350,7 +350,7 @@ describe("TimeBoundEditorModal shell", () => {
 // ── Permissions ─────────────────────────────────────────────────────────────
 
 describe("TimeBoundEditorModal permissions", () => {
-  it.each([{ roles: ["office"] }, { roles: ["admin"] }])(
+  it.each([{ roles: ["office"] }, { roles: ["management"] }, { roles: ["admin"] }])(
     "lets $roles add, edit and delete prices",
     async ({ roles }) => {
       auth.roles = roles;
@@ -367,7 +367,7 @@ describe("TimeBoundEditorModal permissions", () => {
     },
   );
 
-  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }, { roles: ["management"] }])(
+  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }])(
     "shows the prices read-only to $roles",
     async ({ roles }) => {
       auth.roles = roles;

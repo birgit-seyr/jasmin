@@ -16,8 +16,12 @@ from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.authz.permissions import IsStaff, RolePermissionsMixin, has_any_role
-from apps.authz.roles import Role
+from apps.authz.permissions import (
+    IsOffice,
+    IsStaff,
+    RolePermissionsMixin,
+    has_any_role,
+)
 from apps.shared.ops_alerts import alert_operator
 from apps.shared.request_utils import auth_user, request_tenant
 
@@ -67,9 +71,9 @@ class SupportTicketViewSet(
             return SupportTicket.objects.none()
         schema = request_tenant(self.request).schema_name
         qs = SupportTicket.objects.filter(tenant_schema=schema)
-        # Visibility: office/admin triage every ticket in the tenant; other
-        # staff roles see only their own ("My tickets").
-        if not has_any_role(self.request, Role.OFFICE, Role.ADMIN):
+        # Visibility: the office roles triage every ticket in the tenant; the
+        # crew sees only its own ("My tickets").
+        if not has_any_role(self.request, *IsOffice.required_roles):
             qs = qs.filter(creator_id=str(self.request.user.id))
         return qs.prefetch_related("messages")
 

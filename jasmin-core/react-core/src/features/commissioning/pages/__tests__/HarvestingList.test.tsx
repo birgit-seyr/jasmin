@@ -832,7 +832,7 @@ describe("past weeks and roles", () => {
     await expectReadOnly("Celeriac", "2,0");
   });
 
-  it.each(["gardener", "staff", "office", "admin"])("lets the %s role add rows and correct them", async (role) => {
+  it.each(["gardener", "staff", "office", "management", "admin"])("lets the %s role add rows and correct them", async (role) => {
     auth.roles = [role];
     await openPage();
     expect(screen.getByRole("button", { name: ADD_ROW })).toBeInTheDocument();
@@ -840,8 +840,8 @@ describe("past weeks and roles", () => {
     expect(field(SHARES)).toHaveValue("5");
   });
 
-  it("shows the list read-only to management", async () => {
-    auth.roles = ["management"];
+  it("shows the list read-only to a login without an internal role", async () => {
+    auth.roles = ["member"];
     await openPage();
     await expectReadOnly("Carrots", "5,00");
     expect(downloadButton()).toBeEnabled();

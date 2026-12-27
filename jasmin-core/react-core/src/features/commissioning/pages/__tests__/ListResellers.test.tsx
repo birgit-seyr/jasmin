@@ -966,7 +966,7 @@ describe("ListResellers CSV", () => {
 // ── Role gating ─────────────────────────────────────────────────────────────
 
 describe("ListResellers role gating", () => {
-  it.each([{ roles: ["office"] }, { roles: ["admin"] }])(
+  it.each([{ roles: ["office"] }, { roles: ["management"] }, { roles: ["admin"] }])(
     "lets $roles add, edit and delete resellers",
     async ({ roles }) => {
       auth.roles = roles;
@@ -978,7 +978,7 @@ describe("ListResellers role gating", () => {
     },
   );
 
-  it.each([{ roles: ["management"] }, { roles: ["staff"] }])(
+  it.each([{ roles: ["staff"] }])(
     "shows the resellers read-only to $roles",
     async ({ roles }) => {
       auth.roles = roles;

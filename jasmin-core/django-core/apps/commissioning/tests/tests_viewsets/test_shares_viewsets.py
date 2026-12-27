@@ -1132,10 +1132,10 @@ class TestShareExportCsvAction:
 class TestShareContentWritePermissions:
     """Finalized share contents are what members get in their box, and every
     write recomputes the share. The office plans and finalizes them, so
-    gardener, staff and management read them but never add, change or delete
-    one."""
+    gardener and staff read them but never add, change or delete one.
+    Management includes the office."""
 
-    CREW_ROLES = ["gardener", "staff", "management"]
+    CREW_ROLES = ["gardener", "staff"]
     LIST = reverse("share_contents-list")
     RECOMPUTE_SHARES = "apps.commissioning.services.recompute.recompute_shares"
 
@@ -1222,6 +1222,17 @@ class TestShareContentWritePermissions:
         recompute_shares.assert_called_once_with([share.pk])
         assert ShareContent.objects.filter(share_id=share.pk).count() == 1
 
+    def test_management_adds_a_share_content(self, tenant):
+        share = ShareFactory()
+
+        with mock.patch(self.RECOMPUTE_SHARES):
+            resp = self._client("management").post(
+                self.LIST, self._new_row(share), format="json"
+            )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert ShareContent.objects.filter(share_id=share.pk).count() == 1
+
     def test_office_changes_a_finalized_share_content(self, api_client, tenant):
         share_content = ShareContentFactory(is_finalized=True)
 
@@ -1242,7 +1253,9 @@ class TestShareContentWritePermissions:
             resp = api_client.delete(self._detail(share_content))
 
         assert resp.status_code == status.HTTP_204_NO_CONTENT
-        recompute_shares.assert_called_once_with([share_content.share_id])
+        recompute_shares.assert_called_once_with(
+            [share_content.share_id], collect_movements=mock.ANY
+        )
         assert not ShareContent.objects.filter(pk=share_content.pk).exists()
 
 

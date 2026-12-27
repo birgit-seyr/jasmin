@@ -76,8 +76,8 @@ MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/members/", "get", "member", "ok"),
     ("/api/commissioning/members/", "get", "office", "ok"),
     ("/api/commissioning/members/", "get", "admin", "ok"),
-    # Neither the board nor a customer is in the members read gate.
-    ("/api/commissioning/members/", "get", "management", "deny"),
+    # The board includes the office; a customer is not in the members read gate.
+    ("/api/commissioning/members/", "get", "management", "ok"),
     ("/api/commissioning/members/", "get", "customer", "deny"),
     # POST: IsOfficeOrMember lets the member pass the permission layer, but
     # ``enforce_privileged`` inside ``create()`` blocks non-office writers.
@@ -86,6 +86,7 @@ MATRIX: list[tuple[str, str, str, str]] = [
     # create-path identity floor, so this lands in "4xx" like the other POSTs
     # the harness sends no valid body for. It still proves office is not denied.
     ("/api/commissioning/members/", "post", "office", "4xx"),
+    ("/api/commissioning/members/", "post", "management", "4xx"),
     # The crew tier is in neither gate.
     ("/api/commissioning/members/", "get", "staff", "deny"),
     ("/api/commissioning/members/", "get", "gardener", "deny"),
@@ -132,15 +133,16 @@ MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/payments/charge_schedules/regenerate/", "post", "gardener", "deny"),
     ("/api/payments/charge_schedules/regenerate/", "post", "office", "ok"),
     # ------- Billing runs (Office read+write) -------
-    # Office-only on purpose: the serializer hands out a signed link to the
-    # SEPA file with every debited member's IBAN (see BillingRunViewSet).
+    # Closed to the crew on purpose: the serializer hands out a signed link to
+    # the SEPA file with every debited member's IBAN (see BillingRunViewSet).
     ("/api/payments/billing_runs/", "get", "anon", "deny"),
     ("/api/payments/billing_runs/", "get", "member", "deny"),
     ("/api/payments/billing_runs/", "get", "office", "ok"),
     ("/api/payments/billing_runs/", "post", "member", "deny"),
     ("/api/payments/billing_runs/", "post", "office", "4xx"),
-    ("/api/payments/billing_runs/", "get", "management", "deny"),
+    ("/api/payments/billing_runs/", "get", "management", "ok"),
     ("/api/payments/billing_runs/", "get", "staff", "deny"),
+    ("/api/payments/billing_runs/", "get", "gardener", "deny"),
     ("/api/payments/billing_runs/", "get", "customer", "deny"),
     # ------- Notification email templates (Admin read+write) -------
     ("/api/notifications/email-templates/", "get", "anon", "deny"),
@@ -164,23 +166,23 @@ MATRIX: list[tuple[str, str, str, str]] = [
     # The office plans and finalizes the share contents members get in their
     # box; the crew reads them but never adds, changes or deletes one. The
     # detail rows name an unknown pk: permissions run in ``initial()`` before
-    # ``get_object()``, so a crew role is denied before the lookup. Office
-    # "4xx": past the permission layer, the empty POST body is refused and the
-    # unknown pk is a 404.
+    # ``get_object()``, so a crew role is denied before the lookup. Office and
+    # management "4xx": past the permission layer, the empty POST body is
+    # refused and the unknown pk is a 404.
     ("/api/commissioning/share_contents/", "get", "gardener", "ok"),
     ("/api/commissioning/share_contents/", "get", "staff", "ok"),
     ("/api/commissioning/share_contents/", "get", "management", "ok"),
     ("/api/commissioning/share_contents/", "post", "gardener", "deny"),
     ("/api/commissioning/share_contents/", "post", "staff", "deny"),
-    ("/api/commissioning/share_contents/", "post", "management", "deny"),
+    ("/api/commissioning/share_contents/", "post", "management", "4xx"),
     ("/api/commissioning/share_contents/", "post", "office", "4xx"),
     ("/api/commissioning/share_contents/unknown/", "patch", "gardener", "deny"),
     ("/api/commissioning/share_contents/unknown/", "patch", "staff", "deny"),
-    ("/api/commissioning/share_contents/unknown/", "patch", "management", "deny"),
+    ("/api/commissioning/share_contents/unknown/", "patch", "management", "4xx"),
     ("/api/commissioning/share_contents/unknown/", "patch", "office", "4xx"),
     ("/api/commissioning/share_contents/unknown/", "delete", "gardener", "deny"),
     ("/api/commissioning/share_contents/unknown/", "delete", "staff", "deny"),
-    ("/api/commissioning/share_contents/unknown/", "delete", "management", "deny"),
+    ("/api/commissioning/share_contents/unknown/", "delete", "management", "4xx"),
     ("/api/commissioning/share_contents/unknown/", "delete", "office", "4xx"),
     # ------- Read-only GET @actions declared in ``read_actions`` -------
     # A custom @action takes ``write_permission`` unless the viewset names it

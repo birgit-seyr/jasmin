@@ -191,7 +191,7 @@ export default function CustomerOrderPage() {
   // The roles the backend takes a line's price from (office, admin,
   // management); it prices a customer's lines itself. Office users may also
   // change every offer line, the customer's or their own.
-  const { isOffice, isManagement } = useRoles();
+  const { isOffice } = useRoles();
 
   // The offers the customer may order this week, the finalized ones of their
   // offer group; null until the offers have loaded.
@@ -319,7 +319,7 @@ export default function CustomerOrderPage() {
     selectedWeek: selectedWeek,
     selectedDay,
     finalTiers,
-    setsPrice: isOffice || isManagement,
+    setsPrice: isOffice,
     invalidateOrders,
   });
 

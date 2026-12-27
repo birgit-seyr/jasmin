@@ -18,6 +18,8 @@ from apps.authz.permissions import (
     IsCustomer,
     IsMember,
     IsOffice,
+    IsOfficeOrCustomer,
+    IsOfficeOrMember,
     IsStaff,
     IsStaffOrCustomer,
     IsStaffOrMember,
@@ -52,15 +54,23 @@ def _request(user, *, path="/x"):
 # Single-source-of-truth expectation table. Each entry is
 # (PermissionClass, set_of_roles_that_must_be_granted).
 EXPECTED_GRANTS: list[tuple[type[HasAnyRole], set[str]]] = [
-    (IsOffice, {Role.OFFICE, Role.ADMIN}),
+    (IsOffice, {Role.OFFICE, Role.MANAGEMENT, Role.ADMIN}),
     (IsAdmin, {Role.ADMIN}),
     (
         IsStaff,
         {Role.GARDENER, Role.STAFF, Role.OFFICE, Role.MANAGEMENT, Role.ADMIN},
     ),
-    (IsCustomer, {Role.CUSTOMER, Role.OFFICE, Role.ADMIN}),
-    (IsMember, {Role.MEMBER, Role.OFFICE, Role.ADMIN}),
-    (CanEditCultivation, {Role.GARDENER, Role.OFFICE, Role.ADMIN}),
+    (IsCustomer, {Role.CUSTOMER, Role.OFFICE, Role.MANAGEMENT, Role.ADMIN}),
+    (IsMember, {Role.MEMBER, Role.OFFICE, Role.MANAGEMENT, Role.ADMIN}),
+    (
+        CanEditCultivation,
+        {Role.GARDENER, Role.OFFICE, Role.MANAGEMENT, Role.ADMIN},
+    ),
+    (IsOfficeOrMember, {Role.OFFICE, Role.MANAGEMENT, Role.ADMIN, Role.MEMBER}),
+    (
+        IsOfficeOrCustomer,
+        {Role.OFFICE, Role.MANAGEMENT, Role.ADMIN, Role.CUSTOMER},
+    ),
     (
         IsStaffOrCustomer,
         {

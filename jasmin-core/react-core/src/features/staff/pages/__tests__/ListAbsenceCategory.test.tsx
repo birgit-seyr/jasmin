@@ -327,7 +327,11 @@ describe("ListAbsenceCategory", () => {
 });
 
 describe("ListAbsenceCategory role gating", () => {
-  it.each([{ roles: ["office"] }, { roles: ["admin"] }])(
+  it.each([
+    { roles: ["office"] },
+    { roles: ["admin"] },
+    { roles: ["management"] },
+  ])(
     "lets $roles add, edit and delete categories",
     async ({ roles }) => {
       auth.roles = roles;
@@ -351,7 +355,6 @@ describe("ListAbsenceCategory role gating", () => {
   it.each([
     { roles: ["gardener"] },
     { roles: ["staff"] },
-    { roles: ["management"] },
   ])("shows the categories read-only to $roles", async ({ roles }) => {
     auth.roles = roles;
     const { user } = renderList();

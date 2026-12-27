@@ -377,6 +377,7 @@ describe("WeeklyStaffPlan editing by the office", () => {
     expect(lastSavedWeek()).toEqual({
       year: 2026,
       week: 41,
+      base_revision: weekGrid({ assignments: PLANNED }).revision,
       assignments: sortedAssignments(...PLANNED, {
         category_id: HARVEST.id,
         row_index: 1,
@@ -917,7 +918,7 @@ describe("WeeklyStaffPlan role gating", () => {
     { roles: ["admin"], offered: true },
     { roles: ["gardener"], offered: false },
     { roles: ["staff"], offered: false },
-    { roles: ["management"], offered: false },
+    { roles: ["management"], offered: true },
   ])(
     "offers copying into an empty week to $roles: $offered",
     async ({ roles, offered }) => {

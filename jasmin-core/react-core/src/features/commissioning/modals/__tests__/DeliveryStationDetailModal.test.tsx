@@ -919,10 +919,30 @@ describe("DeliveryStationDetailModal without station days", () => {
   });
 });
 
-// ── Read-only roles ─────────────────────────────────────────────────────────
+// ── Roles ───────────────────────────────────────────────────────────────────
 
-describe("DeliveryStationDetailModal for read-only roles", () => {
-  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }, { roles: ["management"] }])(
+describe("DeliveryStationDetailModal roles", () => {
+  it.each([{ roles: ["management"] }, { roles: ["admin"] }])(
+    "lets $roles change the station days and the pickup info like the office",
+    async ({ roles }) => {
+      auth.roles = roles;
+      await renderLoaded();
+
+      expect(screen.getByRole("button", { name: /table\.add_record/ })).toBeEnabled();
+      expect(
+        within(rowStarting("19.01.2026")).getByRole("button", { name: "table.delete" }),
+      ).toBeEnabled();
+
+      expect(screen.queryByRole("button", { name: "common.view" })).not.toBeInTheDocument();
+
+      const editor = await openInstructions(rowStarting("29.12.2025"));
+      expect(within(editor).getByRole("textbox", { name: "Text" })).toHaveValue(
+        "<p>Key in the mailbox.</p>",
+      );
+    },
+  );
+
+  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }])(
     "shows the station days read-only to $roles",
     async ({ roles }) => {
       auth.roles = roles;
@@ -939,7 +959,7 @@ describe("DeliveryStationDetailModal for read-only roles", () => {
     },
   );
 
-  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }, { roles: ["management"] }])(
+  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }])(
     "lets $roles read the pickup info but not edit it",
     async ({ roles }) => {
       auth.roles = roles;

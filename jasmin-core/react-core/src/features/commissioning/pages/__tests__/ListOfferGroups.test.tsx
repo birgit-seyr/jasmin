@@ -593,7 +593,7 @@ describe("ListOfferGroups editing and deleting", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("ListOfferGroups roles", () => {
-  it.each(["office", "admin"])("lets the %s add, edit and delete groups", async (role) => {
+  it.each(["office", "management", "admin"])("lets the %s add, edit and delete groups", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -602,7 +602,7 @@ describe("ListOfferGroups roles", () => {
     expect(rowButton(rowOf("Gastro"), "table.delete")).toBeEnabled();
   });
 
-  it.each(["staff", "gardener", "management"])("shows the groups read-only to %s", async (role) => {
+  it.each(["staff", "gardener"])("shows the groups read-only to %s", async (role) => {
     auth.roles = [role];
     const { user } = await renderLoaded();
 

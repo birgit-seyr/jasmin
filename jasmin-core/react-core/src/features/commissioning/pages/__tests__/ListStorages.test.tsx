@@ -437,7 +437,7 @@ describe("ListStorages editing", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("ListStorages roles", () => {
-  it.each(["office", "admin"])("lets the %s rename storages", async (role) => {
+  it.each(["office", "management", "admin"])("lets the %s rename storages", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -445,7 +445,7 @@ describe("ListStorages roles", () => {
     expect(addButton()).not.toBeInTheDocument();
   });
 
-  it.each(["staff", "gardener", "management"])("shows the storages read-only to %s", async (role) => {
+  it.each(["staff", "gardener"])("shows the storages read-only to %s", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 

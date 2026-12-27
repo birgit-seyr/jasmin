@@ -809,8 +809,8 @@ describe("ExternalCodeMappingsModal editing", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("lets an admin change mappings like the office", async () => {
-    auth.roles = ["admin"];
+  it.each(["admin", "management"])("lets the %s role change mappings like the office", async (role) => {
+    auth.roles = [role];
     await renderOpen();
     expect(addButton()).toBeInTheDocument();
 
@@ -863,7 +863,7 @@ describe("ExternalCodeMappingsModal deleting", () => {
 // ── Other roles ─────────────────────────────────────────────────────────────
 
 describe("ExternalCodeMappingsModal for roles other than the office", () => {
-  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }, { roles: ["management"] }])(
+  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }])(
     "shows the mappings read-only to $roles",
     async ({ roles }) => {
       auth.roles = roles;

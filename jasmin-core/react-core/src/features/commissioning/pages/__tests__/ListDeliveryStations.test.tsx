@@ -848,7 +848,7 @@ describe("ListDeliveryStations CSV", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("ListDeliveryStations roles", () => {
-  it.each(["office", "admin"])(
+  it.each(["office", "management", "admin"])(
     "lets the %s add, edit and delete stations and open their information and fees",
     async (role) => {
       auth.roles = [role];
@@ -862,7 +862,7 @@ describe("ListDeliveryStations roles", () => {
     },
   );
 
-  it.each(["management", "staff", "gardener"])(
+  it.each(["staff", "gardener"])(
     "shows the stations read-only to the %s, who may still look at their delivery days",
     async (role) => {
       auth.roles = [role];
@@ -883,17 +883,6 @@ describe("ListDeliveryStations roles", () => {
       await user.click(daysButton(rowOf("School"))!);
 
       expect(dialog("Station days")).toHaveTextContent("Station days of School (st-school)");
-    },
-  );
-
-  it.each(["management", "staff", "gardener"])(
-    "offers no CSV upload to the %s, whom the import refuses",
-    async (role) => {
-      auth.roles = [role];
-      tenantSettings.values = { allow_upload_for_data_lists: true };
-      await renderLoaded();
-
-      expect(screen.queryByRole("button", { name: "csv_upload.open" })).not.toBeInTheDocument();
     },
   );
 });

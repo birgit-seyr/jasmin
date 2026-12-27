@@ -6,8 +6,8 @@ import { ROLES, type Role } from "./roles";
  * named groups for common combinations across the app.
  *
  *   const r = useRoles();
- *   if (r.canEdit) { ... }            // gardener + staff + office + admin
- *   if (r.isOffice) { ... }           // office + admin
+ *   if (r.canEdit) { ... }            // any internal role
+ *   if (r.isOffice) { ... }           // office + management + admin
  *   if (r.isStaff) { ... }            // any internal role
  *   if (r.gardener && r.office) ...   // raw role checks still available
  *
@@ -22,17 +22,20 @@ export type RoleFlags = Omit<Record<Role, boolean>, "member" | "customer"> & {
   /** holds the customer role */
   hasCustomerRole: boolean;
   /**
-   * gardener OR staff OR office OR admin — "can edit operational data".
+   * Any internal role — "can edit operational data".
    * Only correct for resources whose backend write gate is `IsStaff`. Pages on
    * an `IsOffice` write gate must use `isOffice`, or they render controls the
    * API refuses.
    */
   canEdit: boolean;
-  /** office OR admin — administrative actions (exports, prices, finalize…) */
+  /**
+   * office OR management OR admin — administrative actions (exports, prices,
+   * finalize…). Management, a cooperative's board, includes the office.
+   */
   isOffice: boolean;
-  /** gardener OR office OR admin — cultivation pages */
+  /** gardener OR office OR management OR admin — cultivation pages */
   canEditCultivation: boolean;
-  /** management OR admin — high-level oversight */
+  /** management OR admin — the economics pages */
   isManagement: boolean;
   /** admin only */
   isAdmin: boolean;
@@ -56,6 +59,7 @@ export function useRoles(): RoleFlags {
   const hasMemberRole = roleSet.has(ROLES.MEMBER);
   const admin = roleSet.has(ROLES.ADMIN);
   const hasCustomerRole = roleSet.has(ROLES.CUSTOMER);
+  const isStaff = gardener || staff || office || management || admin;
 
   return {
     // raw role flags
@@ -67,12 +71,12 @@ export function useRoles(): RoleFlags {
     admin,
     hasCustomerRole,
     // grouped flags
-    canEdit: gardener || staff || office || admin,
-    isOffice: office || admin,
-    canEditCultivation: gardener || office || admin,
+    canEdit: isStaff,
+    isOffice: office || management || admin,
+    canEditCultivation: gardener || office || management || admin,
     isManagement: management || admin,
     isAdmin: admin,
-    isStaff: gardener || staff || office || management || admin,
+    isStaff,
     isMemberOnly: roles.length === 1 && hasMemberRole,
     // raw access
     roles,

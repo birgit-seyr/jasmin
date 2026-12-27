@@ -608,7 +608,7 @@ describe("ShareWeightsSection recording weights", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("ShareWeightsSection roles", () => {
-  it.each(["office", "admin"])("lets a %s login record weights", async (role) => {
+  it.each(["office", "management", "admin"])("lets a %s login record weights", async (role) => {
     auth.roles = [role];
     renderSection();
     await screen.findByText(SMALL);
@@ -619,7 +619,7 @@ describe("ShareWeightsSection roles", () => {
     expect(weightInput(WEIGHT_3)).toBeInTheDocument();
   });
 
-  it.each(["gardener", "staff", "management"])(
+  it.each(["gardener", "staff"])(
     "shows the weights to a %s login without a way to change them, and lets it export them",
     async (role) => {
       auth.roles = [role];

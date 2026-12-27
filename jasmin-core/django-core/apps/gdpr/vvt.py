@@ -131,11 +131,19 @@ ACTIVITIES: list[Activity] = [
         legal_basis=("Art. 6(1)(b) contract performance; Art. 6(1)(c) GenG §15"),
         data_subjects="Applicants, members",
         personal_data=(
-            "Name, address, email, phone, birth date, IBAN, "
-            "account_owner, optional company name, optional VAT id"
+            "Name, address, email, language, requested shares and delivery "
+            "station, optional message, consents with IP address and browser; "
+            "in the member record also optional company name, pickup name, "
+            "birth date, IBAN, account_owner"
         ),
-        source="Self-submitted via the public registration wizard",
-        recipients=("Office staff (role 'office'); admin users (role 'admin')"),
+        source=(
+            "Self-submitted via the public registration wizard; the member "
+            "record is completed by the office and the member"
+        ),
+        recipients=(
+            "Office staff (role 'office'); the board (role 'management'); "
+            "admin users (role 'admin')"
+        ),
         third_country_transfers="None",
         retention=(
             "Active membership + 10 years post-cancellation (GenG §31); "
@@ -171,7 +179,7 @@ ACTIVITIES: list[Activity] = [
             "Member self-edit via Profile › Meine Daten; "
             "office edit via member detail page"
         ),
-        recipients="Office staff; SEPA service provider (if any)",
+        recipients="Office staff; the board; SEPA service provider (if any)",
         third_country_transfers="None",
         retention=(
             "10 years per HGB §257 (1) Nr. 4; mandates plus 14 months "
@@ -233,7 +241,10 @@ ACTIVITIES: list[Activity] = [
             "Auto-captured by django-axes + auditlog; the two-factor data "
             "set up by the user"
         ),
-        recipients=("Office staff (read-only); the two-factor data is read by no one"),
+        recipients=(
+            "Office staff and the board (read-only); the two-factor data is "
+            "read by no one"
+        ),
         third_country_transfers="None",
         retention=(
             "django-axes: per platform config; auditlog: same as member "
@@ -298,7 +309,7 @@ TOMS: list[dict[str, str]] = [
     {
         "label": "Access control",
         "value": (
-            "Role-based (member / office / admin); per-tenant schema "
+            "Role-based (member / office / management / admin); per-tenant schema "
             "isolation prevents cross-tenant reads"
         ),
     },

@@ -1,7 +1,7 @@
 """Washing and cleaning amounts are the office's to plan.
 
-Every staff role reads both lists, but only office and admin add or change an
-amount on them. Harvest and purchase amounts, which go through the same two actions, stay
+Every staff role reads both lists, but only office, management and admin add or
+change an amount on them. Harvest and purchase amounts, which go through the same two actions, stay
 open to the crew. A body with only the model is refused by validation once the
 role passes, so a 400 shows the role got through.
 """
@@ -33,10 +33,8 @@ def _client(role):
 @pytest.mark.django_db
 class TestWashCleanAmountsOfficeOnly:
     @pytest.mark.parametrize("model", ["washamount", "cleanamount"])
-    @pytest.mark.parametrize("role", [Role.STAFF, Role.GARDENER, Role.MANAGEMENT])
-    def test_other_staff_roles_may_not_add_or_change_an_amount(
-        self, tenant, role, model
-    ):
+    @pytest.mark.parametrize("role", [Role.STAFF, Role.GARDENER])
+    def test_the_crew_may_not_add_or_change_an_amount(self, tenant, role, model):
         client = _client(role)
 
         added = client.post(ADD_URL, {"model": model}, format="json")
@@ -47,8 +45,8 @@ class TestWashCleanAmountsOfficeOnly:
             assert response.json()["code"] == CODE
 
     @pytest.mark.parametrize("model", ["washamount", "cleanamount"])
-    @pytest.mark.parametrize("role", [Role.OFFICE, Role.ADMIN])
-    def test_office_and_admin_get_past_the_role_check(self, tenant, role, model):
+    @pytest.mark.parametrize("role", [Role.OFFICE, Role.MANAGEMENT, Role.ADMIN])
+    def test_the_office_roles_get_past_the_role_check(self, tenant, role, model):
         response = _client(role).post(ADD_URL, {"model": model}, format="json")
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST

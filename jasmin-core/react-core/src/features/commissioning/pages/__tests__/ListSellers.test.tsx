@@ -881,7 +881,7 @@ describe("ListSellers CSV import", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("ListSellers roles", () => {
-  it.each([{ roles: ["office"] }, { roles: ["admin"] }])(
+  it.each([{ roles: ["office"] }, { roles: ["management"] }, { roles: ["admin"] }])(
     "lets $roles add, edit and delete sellers",
     async ({ roles }) => {
       auth.roles = roles;
@@ -894,7 +894,7 @@ describe("ListSellers roles", () => {
     },
   );
 
-  it.each([{ roles: ["management"] }, { roles: ["staff"] }, { roles: ["gardener"] }])(
+  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }])(
     "shows the sellers read-only to $roles",
     async ({ roles }) => {
       auth.roles = roles;

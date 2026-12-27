@@ -64,13 +64,18 @@ class HasAnyRole(BasePermission):
 
 # --- Role flag classes --------------------------------------------------------
 # IsOffice, IsAdmin, IsStaff and CanEditCultivation admit the roles of the
-# RoleFlags of the same name. The frontend's ``isManagement`` and ``canEdit``
-# gate the UI only: no endpoint grants by those role sets, so they have no class
-# here.
+# RoleFlags of the same name. The frontend's ``isManagement`` gates the
+# economics pages, which have no endpoint yet, and its ``canEdit`` equals
+# ``isStaff``; neither has a class here.
+#
+# The roles form a ladder. Management (a cooperative's board) includes the
+# office, so every set that admits the office admits management: a set naming
+# ``Role.OFFICE`` names ``Role.MANAGEMENT`` too. Only the admin has the app's own
+# settings and the users (``IsAdmin``).
 
 
 class IsOffice(HasAnyRole):
-    required_roles = (Role.OFFICE, Role.ADMIN)
+    required_roles = (Role.OFFICE, Role.MANAGEMENT, Role.ADMIN)
 
 
 class IsAdmin(HasAnyRole):
@@ -88,15 +93,15 @@ class IsStaff(HasAnyRole):
 
 
 class IsCustomer(HasAnyRole):
-    required_roles = (Role.CUSTOMER, Role.OFFICE, Role.ADMIN)
+    required_roles = (Role.CUSTOMER, Role.OFFICE, Role.MANAGEMENT, Role.ADMIN)
 
 
 class IsMember(HasAnyRole):
-    required_roles = (Role.MEMBER, Role.OFFICE, Role.ADMIN)
+    required_roles = (Role.MEMBER, Role.OFFICE, Role.MANAGEMENT, Role.ADMIN)
 
 
 class CanEditCultivation(HasAnyRole):
-    required_roles = (Role.GARDENER, Role.OFFICE, Role.ADMIN)
+    required_roles = (Role.GARDENER, Role.OFFICE, Role.MANAGEMENT, Role.ADMIN)
 
 
 # Composite read-side classes: who is allowed to *see* customer-/member-owned
@@ -142,6 +147,7 @@ class IsStaffOrMemberOrCustomer(HasAnyRole):
 class IsOfficeOrMember(HasAnyRole):
     required_roles = (
         Role.OFFICE,
+        Role.MANAGEMENT,
         Role.ADMIN,
         Role.MEMBER,
     )
@@ -150,6 +156,7 @@ class IsOfficeOrMember(HasAnyRole):
 class IsOfficeOrCustomer(HasAnyRole):
     required_roles = (
         Role.OFFICE,
+        Role.MANAGEMENT,
         Role.ADMIN,
         Role.CUSTOMER,
     )

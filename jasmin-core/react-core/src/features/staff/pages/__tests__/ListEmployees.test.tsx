@@ -579,7 +579,11 @@ describe("ListEmployees with the HR system", () => {
 });
 
 describe("ListEmployees role gating", () => {
-  it.each([{ roles: ["office"] }, { roles: ["admin"] }])(
+  it.each([
+    { roles: ["office"] },
+    { roles: ["admin"] },
+    { roles: ["management"] },
+  ])(
     "lets $roles add, edit and delete employees",
     async ({ roles }) => {
       auth.roles = roles;
@@ -601,7 +605,6 @@ describe("ListEmployees role gating", () => {
   it.each([
     { roles: ["gardener"] },
     { roles: ["staff"] },
-    { roles: ["management"] },
   ])("shows the employees read-only to $roles", async ({ roles }) => {
     auth.roles = roles;
     const { user } = renderList();
