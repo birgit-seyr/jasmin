@@ -1,4 +1,4 @@
-import { List, Modal, Space, Typography } from "antd";
+import { Modal, Space, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import { SuccessIcon } from "@shared/icons";
 
@@ -41,12 +41,9 @@ export default function AboutModal({ open, onClose }: AboutModalProps) {
       footer={null}
       width={620}
     >
-      <List
-        size="small"
-        split={false}
-        dataSource={[...FEATURE_IDS]}
-        renderItem={(id) => (
-          <List.Item className="about-feature-item">
+      <ul className="plain-list">
+        {FEATURE_IDS.map((id) => (
+          <li key={id} className="about-feature-item">
             <Space align="start" size={10}>
               <SuccessIcon className="about-feature-icon" />
               <span>
@@ -55,9 +52,9 @@ export default function AboutModal({ open, onClose }: AboutModalProps) {
                 <Text type="secondary">{t(`about.feature_${id}_desc`)}</Text>
               </span>
             </Space>
-          </List.Item>
-        )}
-      />
+          </li>
+        ))}
+      </ul>
       <a href="https://github.com/birgit-seyr/jasmin.git">GitHub</a>
     </Modal>
   );

@@ -1,8 +1,8 @@
 /**
  * downloadRecordsZip: the shared skeleton of the reseller documents' bulk ZIP
- * download. A failed lookup, a record without an entry and a failing entry
- * builder each count as one skipped record; nothing left to zip is a notice,
- * not an empty download.
+ * download. A record without an entry counts as skipped; a failed lookup and a
+ * failing entry builder count as not loaded. Nothing left to zip is a notice, not
+ * an empty download.
  */
 import type { TFunction } from "i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -71,7 +71,7 @@ describe("downloadRecordsZip", () => {
     expect(notifyMock.warning).not.toHaveBeenCalled();
   });
 
-  it("counts a failed lookup, a record without an entry and a failing builder as skipped", async () => {
+  it("reports a failed lookup and a failing builder apart from a record without an entry", async () => {
     const retrieve = async (id: string) => {
       if (id === "missing") throw new Error("404");
       return { id, file: id === "no-file" ? undefined : "x" };
@@ -85,7 +85,18 @@ describe("downloadRecordsZip", () => {
 
     expect(zipFilesToBlobMock).toHaveBeenCalledWith([expect.objectContaining({ name: "ok.pdf" })]);
     expect(downloadBlobMock).toHaveBeenCalledTimes(1);
-    expect(notifyMock.warning).toHaveBeenCalledWith("skipped:3");
+    expect(notifyMock.warning).toHaveBeenCalledWith("skipped:1");
+    expect(notifyMock.error).toHaveBeenCalledWith("download.bulk_zip_some_not_loaded:2");
+  });
+
+  it("doesn't call a failed request a missing document when nothing could be loaded", async () => {
+    await run(["a"], async () => {
+      throw new Error("500");
+    });
+    expect(notifyMock.error).toHaveBeenCalledWith("download.bulk_zip_some_not_loaded:1");
+    expect(notifyMock.info).not.toHaveBeenCalled();
+    expect(notifyMock.warning).not.toHaveBeenCalled();
+    expect(downloadBlobMock).not.toHaveBeenCalled();
   });
 
   it("notifies instead of downloading when no record qualifies", async () => {

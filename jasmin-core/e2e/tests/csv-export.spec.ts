@@ -33,10 +33,21 @@ test("the member register downloads in the tenant's csv format", async ({
     name: t("members.export_member_register"),
   });
   await dialog.getByRole("textbox").first().click();
-  await page.getByText(t("common.this_year"), { exact: true }).click();
+  const downloadButton = dialog.getByRole("button", {
+    name: t("common.download"),
+  });
+  // The calendar slides open. On a slow machine Playwright scrolls the page to
+  // reach the moving preset, the calendar jumps back under its field, and the
+  // click misses, so click until the range is taken.
+  await expect(async () => {
+    await page
+      .getByText(t("common.this_year"), { exact: true })
+      .click({ timeout: 5_000 });
+    await expect(downloadButton).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 
   const download = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: t("common.download") }).click();
+  await downloadButton.click();
   const file = await download;
   const year = new Date().getFullYear();
   expect(file.suggestedFilename()).toBe(

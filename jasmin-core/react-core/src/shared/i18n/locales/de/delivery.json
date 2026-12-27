@@ -13,7 +13,6 @@
     "special_instructions": "Abholinfos",
     "station_delivery_days_details": "Liefertage $t(terms.the_station_genitive)",
     "station_days_intro": "Jede Zeile ist ein Abholtag: ab wann $t(terms.the_station) an diesem Liefertag beliefert wird, mit Kapazität und Abholzeiten, die die Mitglieder bei $t(terms.the_station_dative) sehen. Liefertag und „gültig ab“ lassen sich nach dem Speichern nicht mehr ändern. Soll sich ab einer Woche etwas ändern, wird für denselben Liefertag eine neue Zeile mit späterem „gültig ab“ angelegt; sie löst die bisherige ab, und deren Lieferungen wandern mit. Ein neuer Abholtag braucht danach einen Platz in der Tourenplanung.",
-    "station_details": "Details $t(terms.the_station_genitive)", 
     "joker_taken": "Joker für diese Woche?",
     "donation_joker_taken": "Spendenjoker für diese Woche? (Anteil wird gespendet, Beitrag bleibt)",
     "station": "Abholtag & $t(terms.station)",

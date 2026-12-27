@@ -166,6 +166,7 @@ export default function ListCrates() {
         apiFunctions={list.apiFunctions}
         focusIndex="number"
         initialData={list.filteredData}
+        savedRowLeavesList={list.savedRowLeavesList}
         loading={list.isLoading}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}

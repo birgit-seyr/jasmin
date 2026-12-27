@@ -1,13 +1,6 @@
 {
-  "title": "App Einstellungen",
-  "save": "Einstellungen speichern",
   "save_failed": "Einstellung konnte nicht gespeichert werden.",
   "load_failed": "Die Einstellungen konnten nicht geladen werden.",
-  "reset": "Änderungen zurücksetzen",
-  "unsaved_changes": "Ungespeicherte Änderungen",
-  "save_success": "Einstellungen erfolgreich gespeichert",
-  "unsaved_changes_warning": "Es gibt ungespeicherte Änderungen. Beim Verlassen der Seite gehen sie verloren.",
-  "unsaved_changes_title": "Ungespeicherte Änderungen",
   "secret_stored": "Gespeichert – zum Ersetzen ein neues eintragen",
   "secret_missing": "Noch nicht hinterlegt",
   "secret_saving": "Wird gespeichert …",
@@ -39,8 +32,6 @@
   "general": {
     "title": "Allgemeine Einstellungen",
     "currency": "Währung",
-    "timezone": "Zeitzone",
-    "language": "Sprache",
     "dateFormat": "Datumsformat",
     "csvFormat": "CSV-Format",
     "numberLocale": "Zahlenformat",
@@ -68,7 +59,6 @@
     "december": "Dezember"
   },
   "members": {
-    "title": "Mitgliedereinstellungen",
     "registration": {
       "title": "Registrierung"
     },
@@ -109,16 +99,10 @@
     "due": {
       "title": "Fälligkeit"
     },
-    "sepa": {
-      "title": "SEPA-Einzug"
-    },
     "billing_strategy": "Zahlungen Anteile",
     "billing_strategy_desc": "Wie wird der Beitrag eines Abos auf die Zahlungszeiträume verteilt? Zurzeit gibt es nur „Exakt“: Jeder Zeitraum kostet den Preis pro Lieferung mal die Lieferungen, die in ihn fallen, ohne die mit Joker ausgesetzten. Ein Monat mit fünf Lieferungen kostet also mehr als einer mit vier. „Geglättet“, gleich viel in jedem Zeitraum, ist vorübergehend nicht wählbar.",
     "strategy_exact": "Exakt pro Zeitraum (tatsächliche Lieferungen zählen)",
-    "strategy_smoothed": "Geglättet über die gesamte Vertragslaufzeit",
     "strategy_smoothed_disabled": "Geglättet über die gesamte Vertragslaufzeit (vorübergehend nicht verfügbar)",
-    "bills_joker_deliveries": "Jokerlieferungen abrechnen",
-    "bills_joker_deliveries_desc": "Wenn deaktiviert, werden als Joker markierte Lieferungen nicht abgerechnet.",
     "allows_solidarity_pricing": "Solidarpreise erlauben",
     "allows_solidarity_pricing_desc": "Dürfen Mitglieder ihren Preis selbst wählen (Solidarpreis)? Dann einschalten: Bei der Anmeldung und wenn sie selbst ein Abo abschließen, tragen Mitglieder ihren Preis pro Lieferung ein, mit dem Richtpreis als Vorschlag und ohne Obergrenze, aber nicht unter der Solidaruntergrenze aus den Preisen der Größe (ohne Untergrenze nicht unter dem Richtpreis). Ausgeschaltet zahlen Mitglieder den festen Preis, den nur das Büro ändern kann.",
     "requires_paper_signature_for_sepa_mandate": "Papierunterschrift für SEPA-Mandat",
@@ -127,9 +111,6 @@
     "due_day_desc": "An welchem Tag im Monat werden die Abobeiträge fällig? Jede Zahlung wird an diesem Tag im Monat fällig, in dem ihr Zeitraum beginnt, aber nie vor seinem Beginn oder nach seinem Ende; bei 1 also immer am ersten Tag des Zeitraums. Ein Lastschriftlauf zieht die Zahlungen ein, die in seinem Monat fällig sind. Höchstens 28, damit es den Tag in jedem Monat gibt.",
     "sepa_collection_day": "SEPA-Einzugstag im Monat",
     "sepa_collection_day_desc": "An welchem Tag im Monat soll die Bank die Lastschriften einziehen? Beim Anlegen eines Lastschriftlaufs wird dieser Tag im gewählten Monat als Einzugsdatum vorgeschlagen, ist er schon vorbei, der heutige; dort lässt sich das Datum ändern. Bankarbeitstage und Vorlauffristen der Bank berücksichtigt der Vorschlag nicht. Höchstens 28."
-  },
-  "shares": {
-    "title": "Anteilseinstellungen"
   },
   "commissioning": {
     "packing": {
@@ -191,7 +172,6 @@
     "uses_organic_documentation_desc": "Wird der Hof von einer Ökokontrollstelle kontrolliert, als Biobetrieb oder in Umstellung? Dann eingeschaltet lassen: Darunter gibt es die Biokontrollnummer und das Biologo, und sobald die Nummer eingetragen ist, tragen Artikel, Lieferanten, Angebote, Lieferscheine, Rechnungen, Etiketten und das Impressum ihre Bio-Angaben. Sonst ausschalten: Eine schon eingetragene Nummer bleibt gespeichert, gilt aber nicht mehr, bis wieder eingeschaltet wird.",
     "crates_should_be_on_documents": "Leergut wird verrechnet",
     "crates_should_be_on_documents_desc": "Geht die Ware an Wiederverkäufer in Leergut, das verrechnet und bei Rückgabe gutgeschrieben wird? Dann eingeschaltet lassen: Jede Bestellzeile aus einem Angebot bringt das Leergut des Angebots mit – für jede angefangene VPE eins –, zum Preis aus der Liste Leergut, und es steht auf Bestellung, Lieferschein und Rechnung; zurückgegebenes Leergut wird mit minus Menge eingetragen. Wird Leergut nicht verrechnet, ausschalten: Dann kommt kein Leergut auf diese Dokumente. Lässt sich jederzeit umstellen und gilt für alles, was danach angelegt wird.",
-    "different_offer_groups": "Verschiedene Angebotsgruppen",
     "tax_rates": {
       "title": "Standardsteuersätze",
       "description": "Diese Standardsteuersätze werden beim Anlegen neuer Preise vorausgefüllt. Sie können an jeder Stelle in der App angepasst werden."
@@ -203,25 +183,10 @@
       "title": "Schnittstellen"
     },
     "uploads_weekly_amount": "Wöchentliche Anteilsmengen hochladen",
-    "manual_weekly_amount": "Wöchentliche Anteilsmengen manuell erfassen",
-    "season": {
-      "title": "Saisoneinstellungen"
-    },
-    "season_start": "Saisonbeginn",
     "season_start_week": "Saisonbeginn (KW 1–53)",
     "season_start_week_desc": "In welcher Kalenderwoche beginnt die Saison? Abos enden am Sonntag davor, bei KW 14 also am Sonntag der KW 13.",
     "min_weeks_from_creation_to_start_delivery": "Vorlaufzeit bis Lieferstart (Wochen)",
     "min_weeks_from_creation_to_start_delivery_desc": "Wie viel Vorlauf braucht der Hof, bevor ein neues Abo beliefert wird? Ein Abo beginnt frühestens am ersten Montag, der so viele Wochen nach dem Anlegen liegt, z. B. bei 2: Ein an einem Montag angelegtes Abo beginnt frühestens zwei Wochen später, eines vom Mittwoch erst am Montag darauf. Bei 0 ist es der erste Montag ab heute. Im Onboarding-Modus darf das Büro auch frühere Starts eintragen.",
-    "shares": {
-      "title": "$t(terms.share_types)"
-    },
-    "has_veg_shares": "Gemüse-Anteile",
-    "has_fruit_shares": "Obstanteile",
-    "has_chicken_shares": "Hühneranteile",
-    "has_oil_shares": "Ölanteile",
-    "has_honey_shares": "Honiganteile",
-    "has_grain_shares": "Getreide-Anteile",
-    "has_bread_shares": "Brotanteile",
     "jokers": {
       "title": "Jokersystem"
     },
@@ -244,7 +209,6 @@
     "auto_renewed_desc": "Sollen Abos ohne Kündigung weiterlaufen? Dann einschalten: Ist ein Abo bis zur Frist darunter nicht gekündigt, legt die App über Nacht ein Folge-Abo als Entwurf an, zum dann gültigen Preis, und das Büro gibt es frei. Probeabos verlängern sich nicht.",
     "min_weeks_cancel": "Mindestwochen zur Kündigung vor Ende",
     "min_weeks_cancel_description": "Bis wie viele Wochen vor dem Ende eines Abos kann gekündigt werden, bevor es sich verlängert? Ist ein Abo dann nicht gekündigt, legt die App über Nacht eine Verlängerung um eine weitere Laufzeit als Entwurf an, die das Büro bestätigt, z. B. bei 6 sechs Wochen vor dem Abo-Ende. Die Aboliste zeigt das Datum in der Spalte „Kündigung bis“; Probe-Abos verlängern sich nicht.",
-    "share_type_changes": "Änderung der $t(terms.share_sizes) im laufenden Abo erlauben",
     "allows_share_type_variation_optin": "On-off Anteile zulassen (Opt-in pro Lieferung)",
     "allows_share_type_variation_optin_desc": "Gibt es Anteile, bei denen Mitglieder für jede Lieferung selbst entscheiden, ob sie sie wollen? Dann einschalten: Bei den $t(terms.share_sizes) eines $t(terms.share_type_genitive) lässt sich eine $t(terms.share_size) als „On-off“ markieren, mit einem Stichtag in Tagen vor der Lieferung, und Mitglieder bestätigen jede Lieferung bis dahin einzeln. Bei $t(terms.share_types_dative) mit Jokern geht das nicht. Ausgeschaltet lässt sich keine $t(terms.share_size) als On-off markieren.",
     "allows_waiting_list_for_subscriptions": "Warteliste für Abos zulassen",
@@ -256,7 +220,6 @@
     "member_changes_deadline_days_before_delivery": "Frist für Änderungen durch Mitglieder (Tage vor der Lieferung)",
     "member_changes_deadline_days_before_delivery_desc": "Bis wie viele Tage vor einer Lieferung können Mitglieder Joker nehmen oder $t(terms.the_station_accusative) ändern? Z. B. 3: Für eine Lieferung am Freitag geht das bis einschließlich Dienstag, danach nur noch über das Büro. Bei 0 geht es bis zum Liefertag selbst."
   },
-  "configure_prices": "Preise & $t(terms.share_sizes) konfigurieren",
   "reseller": {
     "footer_left_placeholder": "Linke Fußzeile eingeben (z.B. Firmenkontaktdaten)...",
     "footer_middle_placeholder": "Mittlere Fußzeile eingeben (z.B. Bankverbindung)...",
@@ -303,7 +266,6 @@
     "delivery_note_numbers_reset_desc": "Sollen die Lieferscheinnummern jedes Jahr wieder bei 1 beginnen? Dann einschalten: Das Jahr des Lieferscheindatums kommt in die Nummer, LS-2026-1, LS-2026-2 … Ausgeschaltet läuft eine Nummer durch: LS-1, LS-2 … Das muss vor dem ersten Lieferschein entschieden sein; sobald es einen gibt, lässt es sich nicht mehr ändern.",
     "invoice_prefix": "Rechnungsnummernpräfix",
     "invoice_prefix_desc": "Womit sollen die Rechnungsnummern beginnen? Zum Beispiel RE: Rechnungen heißen dann RE-1, RE-2 … Darf nicht leer sein; eine Änderung gilt für neue Nummern, weitergezählt wird wie bisher.",
-    "correction_prefix": "Korrekturrechnungspräfix",
     "invoice_reset": "Rechnungsnummern bei Jahreswechsel zurücksetzen",
     "invoice_numbers_reset_desc": "Sollen die Rechnungsnummern jedes Jahr wieder bei 1 beginnen? Dann einschalten: Das Jahr des Rechnungsdatums kommt in die Nummer, RE-2026-1, RE-2026-2 …, ebenso bei Korrektur- und Stornorechnungen (RK-2026-1 …). Ausgeschaltet läuft eine Nummer durch: RE-1, RE-2 … Das muss vor der ersten Rechnung entschieden sein; sobald es eine gibt, lässt es sich nicht mehr ändern.",
     "offer_settings": {

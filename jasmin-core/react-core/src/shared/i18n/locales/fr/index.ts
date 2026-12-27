@@ -6,7 +6,6 @@ import common from './common.json';
 import configuration from './configuration.json';
 import delivery_stations from './delivery_stations.json';
 import delivery from './delivery.json';
-import edit_mode from './edit_mode.json';
 import members from './members.json';
 import nav from './nav.json';
 import placeholder from './placeholder.json';
@@ -24,7 +23,6 @@ export default {
   configuration,
   delivery,
   delivery_stations,
-  edit_mode,
   members,
   nav,
   placeholder,

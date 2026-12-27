@@ -1,7 +1,6 @@
 {
   "title": "Profil",
   "tab_profile": "Mein Profil",
-  "tab_data_protection": "Datenschutz",
   "tab_my_data": "Meine Daten",
   "menu_language": "Sprache",
   "menu_theme": "Darstellung",
@@ -84,7 +83,6 @@
     "regenerate_codes": "Wiederherstellungscodes neu generieren",
     "disable": "2FA deaktivieren",
     "disabled": "Zwei-Faktor-Authentifizierung deaktiviert.",
-    "error_load_status": "Status konnte nicht geladen werden.",
     "error_enroll_start": "Anmeldung konnte nicht gestartet werden.",
     "error_enroll_confirm": "Code ungültig. Bitte versuche es noch einmal.",
     "error_disable": "Deaktivierung fehlgeschlagen.",

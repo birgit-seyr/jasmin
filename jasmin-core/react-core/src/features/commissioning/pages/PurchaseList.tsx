@@ -60,10 +60,13 @@ import {
   isWeekInPast,
   nextIsoWeek,
 } from "@shared/utils";
+import { amountCellText, formatAmountForUnit } from "@shared/utils/amountFormat";
 import { buildPurchaseSheetRows } from "@features/commissioning/utils/purchaseSheet";
 import {
   isNextWeekOnlyRowKey,
   mergePurchaseListRows,
+  parseNumber,
+  purchaseAmounts,
 } from "./purchaseListWeeks";
 
 const shareArticleFilters = {
@@ -232,49 +235,19 @@ export default function PurchaseList() {
     invalidateData();
   }, [invalidateData]);
 
-  const parseNumber = useCallback((value: unknown): number => {
-    const num = parseFloat(value as string);
-    return isNaN(num) ? 0 : num;
-  }, []);
-
   // Process data to add computed fields
   const processedData = useMemo(() => {
     return data.map((record) => {
-      const theoretical = parseNumber(record.theoretical_purchase_amount);
-      const nextWeekTheoretical = parseNumber(record.next_week_theoretical);
-      const amountPerPu = parseNumber(record.amount_per_pu);
-      const additionalPurchase = parseNumber(
-        record.additional_theoretical_purchase_amount,
-      );
-
-      // The row's part of its line's stock, so the line's rows take it off once
-      const stillInStockAmount = record.stock_taken ?? 0;
-      const toPurchaseAmount = Math.max(theoretical - stillInStockAmount, 0);
-
-      // Combined = current + next week
-      const combinedTheoretical = theoretical + nextWeekTheoretical;
-      const combinedToPurchase = Math.max(
-        combinedTheoretical - stillInStockAmount,
-        0,
-      );
-
-      // Calculate theoretical purchase in PU (using combined when next week included)
-      const effectiveToPurchase =
-        nextWeekTheoretical > 0 ? combinedToPurchase : toPurchaseAmount;
-      let theoreticalPurchaseInPu = 0;
-      if (amountPerPu > 0 && effectiveToPurchase > 0) {
-        theoreticalPurchaseInPu = Math.ceil(effectiveToPurchase / amountPerPu);
-      }
-
-      // Calculate additional purchase in PU
-      let additionalPurchaseInPu = 0;
-      if (additionalPurchase && amountPerPu > 0) {
-        additionalPurchaseInPu = additionalPurchase / amountPerPu;
-      }
-
-      // Calculate total purchase list amount
-      const totalPurchaseListAmount =
-        theoreticalPurchaseInPu + additionalPurchaseInPu;
+      const {
+        amountPerPu,
+        nextWeekTheoretical,
+        stillInStockAmount,
+        toPurchaseAmount,
+        combinedToPurchase,
+        theoreticalPurchaseInPu,
+        additionalPurchaseInPu,
+        totalPurchaseListAmount,
+      } = purchaseAmounts(record);
 
       // The cells' text, in the tenant's number format ("2,34 KG/PU", not
       // "2.34 KG/PU").
@@ -325,7 +298,7 @@ export default function PurchaseList() {
         computed_unit_label: getUnitLabelPure(record.unit as string, tenantT),
       };
     });
-  }, [data, getUnitLabel, t, tenantT, parseNumber, format]);
+  }, [data, getUnitLabel, t, tenantT, format]);
 
   const customSave = useCallback(
     (transformedData: Record<string, unknown>, record: TableRecord) => {
@@ -421,12 +394,14 @@ export default function PurchaseList() {
         const current = parseNumber(record.theoretical_purchase_amount);
         const nextWeekAmount = parseNumber(record.computed_next_week_theoretical);
         if (!current && !nextWeekAmount) return "";
+        const unit = record.unit as string;
+        const nextWeekText = amountCellText(nextWeekAmount, unit, format);
         return (
           <span>
-            {current || ""}
+            {amountCellText(current, unit, format)}
             {nextWeekAmount > 0 && (
               <span className="text-purple-accent">
-                {current ? ` + ${nextWeekAmount}` : nextWeekAmount}
+                {current ? ` + ${nextWeekText}` : nextWeekText}
               </span>
             )}
           </span>
@@ -449,6 +424,8 @@ export default function PurchaseList() {
       hidden: isMobile,
       readOnly: true,
       hideInModal: true,
+      render: (value: unknown, record: Record<string, unknown>) =>
+        formatAmountForUnit(parseNumber(value), record.unit as string, format),
     },
     {
       title: <>{t("commissioning.to_purchase")}</>,
@@ -463,12 +440,21 @@ export default function PurchaseList() {
       render: (_: unknown, record: Record<string, unknown>) => {
         const nextWeekAmount = parseNumber(record.computed_next_week_theoretical);
         if (nextWeekAmount > 0) {
-          const combined = record.computed_to_purchase_combined as number;
-          if (!combined) return "";
-          return <span className="text-purple-accent">{combined}</span>;
+          return (
+            <span className="text-purple-accent">
+              {amountCellText(
+                record.computed_to_purchase_combined,
+                record.unit as string,
+                format,
+              )}
+            </span>
+          );
         }
-        const current = record.computed_to_purchase as number;
-        return current || "";
+        return amountCellText(
+          record.computed_to_purchase,
+          record.unit as string,
+          format,
+        );
       },
     },
     {

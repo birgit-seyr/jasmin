@@ -18,7 +18,7 @@
 
 // Cyclomatic complexity per function; worst function in each file.
 export const complexityPins = {
-  "src/features/abos/modals/AdminConfirmationModalSubscriptions.tsx": 27,
+  "src/features/abos/modals/AdminConfirmationModalSubscriptions.tsx": 26,
   "src/features/abos/modals/NewSubscriptionModal.tsx": 91,
   "src/features/auth/pages/LoginPage.tsx": 32,
   "src/features/commissioning/components/OrderInfoPanel.tsx": 32,
@@ -55,7 +55,7 @@ export const functionLengthPins = {
   "src/features/commissioning/pages/Orders.tsx": 450,
   "src/features/commissioning/pages/PlanningShareContentBase.tsx": 808,
   "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 493,
-  "src/features/commissioning/pages/PurchaseList.tsx": 472,
+  "src/features/commissioning/pages/PurchaseList.tsx": 466,
   "src/features/members/modals/CoopSharesModal.tsx": 437,
   "src/features/members/pages/Members.tsx": 749,
   "src/shared/tables/BasicEditableTable/EditableTable.tsx": 697,

@@ -3,6 +3,7 @@ import { getUnitLabelPure } from "@hooks/useUnitOptions";
 import { getVegetableSizeLabelPure } from "@hooks/useVegetableSizeOptions";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import { formatAmountForUnit } from "@shared/utils";
+import { formatPuCount } from "@shared/utils/amountFormat";
 import { getSizeLabelOrEmpty } from "./sizeLabel";
 import { splitAtDecimalMark, type SplitNumber } from "./splitNumber";
 
@@ -70,12 +71,12 @@ function sideAmount(
   const packagingUnits = Number(record[`computed_amount_pu${suffix}`]);
   return {
     amount: splitAmount(total, record, numbers),
-    // Whole once rounded up to full PUs, otherwise to one decimal, as the
-    // table writes them.
-    packagingUnits:
-      packagingUnits > 0
-        ? numbers.format(packagingUnits, numbers.roundUpToFullPU ? 0 : 1)
-        : "",
+    // Whole once rounded up to full PUs, otherwise as the table writes them.
+    packagingUnits: !(packagingUnits > 0)
+      ? ""
+      : numbers.roundUpToFullPU
+        ? numbers.format(packagingUnits, 0)
+        : formatPuCount(packagingUnits, numbers.format),
   };
 }
 

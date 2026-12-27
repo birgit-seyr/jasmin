@@ -136,6 +136,7 @@ export default function ListExtraArticles() {
         apiFunctions={list.apiFunctions}
         focusIndex="name"
         initialData={list.filteredData}
+        savedRowLeavesList={list.savedRowLeavesList}
         loading={list.isLoading}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}

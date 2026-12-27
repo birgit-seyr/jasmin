@@ -15,7 +15,6 @@ import {
   createNumberSorter,
   createStringSorter,
 } from "@shared/utils";
-import { nodeText } from "@shared/utils/nodeText";
 import {
   Alert,
   Button,
@@ -38,6 +37,7 @@ import type {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import EditableCell from "./EditableCell";
+import { inputAriaLabel } from "./inputAriaLabel";
 import EditableModal from "./EditableModal";
 import MobileCardList from "./MobileCardList";
 import TableSearchInput from "./TableSearchInput";
@@ -146,7 +146,7 @@ function enhanceCheckboxColumns<T extends TableRecord>(
                 )}
                 disabled
                 className="green-checkbox"
-                aria-label={col.ariaLabel || nodeText(col.title) || col.dataIndex}
+                aria-label={inputAriaLabel(col, col.dataIndex)}
               />
             );
           }),

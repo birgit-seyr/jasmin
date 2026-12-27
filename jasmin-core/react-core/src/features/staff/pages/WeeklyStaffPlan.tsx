@@ -12,7 +12,6 @@ import {
 import { useTranslation } from "react-i18next";
 
 import {
-  useStaffWeeklyPlanCreate,
   useStaffWeeklyPlanGridRetrieve,
 } from "@shared/api/generated/staff/staff";
 import type {
@@ -30,13 +29,14 @@ import {
 } from "@shared/ui";
 import type { DndDragPayload, GridPos } from "@shared/ui";
 import { notify } from "@shared/utils";
-import { getErrorMessage } from "@shared/utils/apiError";
 import WeeklyPlanCell from "@features/staff/components/WeeklyPlanCell";
 import WeeklyPlanCopyTools from "@features/staff/components/WeeklyPlanCopyTools";
 import WeeklyPlanImageButton from "@features/staff/components/WeeklyPlanImageButton";
 import WeeklyPlanPalette from "@features/staff/components/WeeklyPlanPalette";
 import WeeklyPlanSizerRow from "@features/staff/components/WeeklyPlanSizerRow";
+import { useSaveWeeklyPlan } from "@features/staff/hooks/useSaveWeeklyPlan";
 import { SATURDAY, STAFF_WEEKDAYS } from "@features/staff/utils/weekdays";
+import { cellKey, cellsFromGrid } from "@features/staff/utils/weeklyPlanCells";
 
 dayjs.extend(isoWeek);
 
@@ -48,24 +48,6 @@ const WORKDAYS = [0, 1, 2, 3, 4];
 interface FlatRow {
   categoryId: string;
   rowIndex: number;
-}
-
-const cellKey = (categoryId: string, rowIndex: number, day: number) =>
-  `${categoryId}|${rowIndex}|${day}`;
-
-/** The filled cells of a week's grid, keyed by `cellKey`. */
-function cellsFromGrid(grid: WeeklyPlanGrid): Record<string, string> {
-  const filled: Record<string, string> = {};
-  grid.categories.forEach((category) =>
-    category.rows.forEach((row) =>
-      Object.entries(row.days).forEach(([day, employeeId]) => {
-        if (employeeId) {
-          filled[cellKey(category.id, row.row_index, Number(day))] = employeeId;
-        }
-      }),
-    ),
-  );
-  return filled;
 }
 
 /** True if any employee appears more than once in the same (category, day) —
@@ -97,12 +79,13 @@ export default function WeeklyStaffPlan() {
     [selectedYear, selectedWeek],
   );
 
-  const {
-    data: grid,
-    isFetching,
-    refetch: refetchGrid,
-  } = useStaffWeeklyPlanGridRetrieve(listParams, {
-    query: { enabled: selectedWeek != null },
+  const { saveWeek, isSaving, isSavingWeek, saveFailed } =
+    useSaveWeeklyPlan(listParams);
+
+  // Not while a save of this week runs: read before the save lands, the week
+  // would come back without it. It is read again once the save is through.
+  const { data: grid, isFetching } = useStaffWeeklyPlanGridRetrieve(listParams, {
+    query: { enabled: selectedWeek != null && !isSavingWeek },
   });
 
   // Editable grid state: filled cells only, keyed by `${category}|${row}|${day}`.
@@ -207,57 +190,11 @@ export default function WeeklyStaffPlan() {
     return map;
   }, [flatRows]);
 
-  // The page reports a refused save itself, so the app-wide mutation toast
-  // stays silent. Each save sends the whole week, so they run one after the
-  // other: an earlier one must never land last.
-  const {
-    mutate: save,
-    isPending: isSaving,
-    isError: saveFailed,
-  } = useStaffWeeklyPlanCreate({
-    mutation: {
-      scope: { id: "weekly-plan-save" },
-      meta: { silent: true },
-      onError: (error) => {
-        notify.error(getErrorMessage(error, t("staff.save_failed")));
-      },
-    },
-  });
-  // Counts the saves started, so a refused one can tell whether a newer save
-  // has started since.
-  const saveCountRef = useRef(0);
-
   // Auto-save the whole week on any real edit (last-write-wins replace-all).
   useEffect(() => {
     if (!userEditedRef.current) return;
     userEditedRef.current = false;
-    if (selectedWeek == null) return;
-    const assignments = Object.entries(cells).map(([key, employeeId]) => {
-      const [categoryId = "", rowIndex, day] = key.split("|");
-      return {
-        category_id: categoryId,
-        row_index: Number(rowIndex),
-        day: Number(day),
-        employee_id: employeeId,
-      };
-    });
-    const saveNumber = ++saveCountRef.current;
-    save(
-      { data: { year: selectedYear, week: selectedWeek, assignments } },
-      {
-        // Only the latest save's refusal lands here. Put the week back as the
-        // server stores it, unless a newer save has started meanwhile. The
-        // refetch alone wouldn't: when the server kept the week unchanged, the
-        // refetched grid is the same object, and the seeding stays put.
-        onError: () => {
-          void refetchGrid().then(({ data }) => {
-            if (data && saveNumber === saveCountRef.current) {
-              setCells(cellsFromGrid(data));
-            }
-          });
-        },
-      },
-    );
+    if (selectedWeek != null) saveWeek(cells);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- saves only on a user edit, reading the week as of it
   }, [cells]);
 
@@ -533,7 +470,7 @@ export default function WeeklyStaffPlan() {
             </div>
           )}
 
-          {isFetching && !grid && (
+          {(isFetching || isSavingWeek) && !grid && (
             <p className="color-text-tertiary">{t("common.loading")}</p>
           )}
         </div>

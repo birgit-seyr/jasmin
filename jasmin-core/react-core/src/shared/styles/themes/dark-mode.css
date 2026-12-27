@@ -291,11 +291,6 @@
   color: #e0e0e0;
 }
 
-/* --- Error message dark --- */
-:root.dark .custom-error-message.ant-message-notice {
-  color: #e0e0e0;
-}
-
 /* --- Reseller chip dark --- */
 :root.dark .reseller-card-header {
   background-color: #3a1f39;

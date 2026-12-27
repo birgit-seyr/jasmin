@@ -171,6 +171,7 @@ export default function ListDeliveryStations() {
         columns={columns}
         apiFunctions={list.apiFunctions}
         initialData={list.filteredData}
+        savedRowLeavesList={list.savedRowLeavesList}
         uniqueCheckRows={list.data}
         loading={list.isLoading}
         onSaveSuccess={list.onSaveSuccess}

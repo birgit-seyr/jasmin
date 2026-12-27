@@ -502,7 +502,12 @@
   font-weight: 500;
 }
 
-/* The jokers taken in a past subscription, in the past subscriptions modal. */
+/* A row of the past subscriptions modal. */
+.past-subscription {
+  padding: 8px 16px;
+}
+
+/* The jokers taken in it. */
 .past-subscription-jokers.ant-typography {
   color: var(--color-joker);
   font-size: 12px;

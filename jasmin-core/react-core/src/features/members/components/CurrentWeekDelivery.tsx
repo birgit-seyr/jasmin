@@ -7,13 +7,15 @@ import {
   organicStatusTagColor,
   type OrganicStatus,
   useDateFormat,
+  useNumberFormat,
   useOrganicGate,
   useShareTypeVariationSizeOptions,
   useTenant,
   useUnitOptions,
   useTenantLanguageT,
 } from "@hooks/index";
-import { removePurchasedSuffix } from "@shared/utils";
+import { formatMemberAmount, removePurchasedSuffix } from "@shared/utils";
+import { withoutFloatNoise } from "@shared/utils/amountFormat";
 import { DELIVERY_DAY_SHORT_KEYS } from "@shared/utils/weekdayNames";
 import DeliveryOptinSwitch from "./DeliveryOptinSwitch";
 import { deliveryDate, orderedShareName } from "../utils/memberDeliveries";
@@ -59,7 +61,9 @@ function addArticles(group: VariationGroup, delivery: ShareDelivery) {
         article.size === item.size,
     );
     if (existing) {
-      existing.amount += Number(item.amount || 0);
+      existing.amount = withoutFloatNoise(
+        existing.amount + Number(item.amount || 0),
+      );
       continue;
     }
     group.articles.push({
@@ -85,7 +89,15 @@ function ArticleList({
   const { t } = useTranslation();
   const tenantT = useTenantLanguageT();
   const { getUnitLabel } = useUnitOptions();
+  const { format } = useNumberFormat();
   const { enabled: organicGateEnabled } = useOrganicGate();
+
+  const amountText = (item: ArticleItem) => {
+    const shown = formatMemberAmount(item.amount, item.unit, format);
+    return [shown.amount, shown.unit && getUnitLabel(shown.unit)]
+      .filter(Boolean)
+      .join(" ");
+  };
 
   return (
     <ul className="current-week__articles">
@@ -109,7 +121,7 @@ function ArticleList({
             )}
           </span>
           <span className="current-week__amount">
-            {item.amount} {getUnitLabel(item.unit)}
+            {amountText(item)}
           </span>
         </li>
       ))}

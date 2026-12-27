@@ -109,6 +109,7 @@ export function CrudListPage<TRow extends TableRecord>({
         columns={columns}
         apiFunctions={list.apiFunctions}
         initialData={list.filteredData}
+        savedRowLeavesList={list.savedRowLeavesList}
         loading={list.isLoading}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}

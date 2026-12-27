@@ -675,6 +675,27 @@ describe("PurchaseList with an article from two suppliers", () => {
     ]);
   });
 
+  it("counts full packaging units without the rounding noise of the division", async () => {
+    // In binary, 2.1 / 0.3 is 7.000000000000001.
+    const NOISY = settled([
+      summaryRow({
+        id: "cur-noisy",
+        share_article: "art-n",
+        theoretical_purchase_amount: 2.1,
+        theoretical_current_stock: 0,
+        amount_per_pu: 0.3,
+      }),
+    ]);
+    api.summaryRetrieve.mockImplementation(
+      (_params: unknown, options?: { query?: { enabled?: boolean } }) =>
+        options === undefined ? NOISY : IDLE,
+    );
+    renderPage();
+    await screen.findByText("commissioning.purchase_list");
+
+    expect(rowsOf("art-n")[0]?.computed_theoretical_purchase_in_pu).toBe(7);
+  });
+
   it("shows the picked supplier's rows with their part of the stock", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "pick supplier" }));

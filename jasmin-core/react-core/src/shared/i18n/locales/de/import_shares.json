@@ -60,7 +60,6 @@
     "duplicate_row": "Dieselbe $t(terms.share_size) für denselben Abholtag steht schon in Zeile {{row}}. Bitte die Zeilen zusammenfassen oder eine davon löschen."
   },
   "explainer": {
-    "title": "Über diese Seite",
     "apply_heading": "Beim Übernehmen",
     "apply_body": "Jahr und KW jeder Zeile müssen der oben gewählten Woche entsprechen. Beim Übernehmen werden Planung und Listen der Woche neu berechnet, und die Mengen gehen als Schätzung auch in die folgende Woche, bis für diese eine eigene Datei übernommen ist. Die Datei, die für eine Woche gerade gilt, lässt sich nicht noch einmal hochladen, eine ersetzte schon. Für eine Woche ohne Lieferung genügt eine Datei, die nur die Kopfzeile enthält: Damit entfällt auch die Schätzung.",
     "reimport_heading": "Erneuter Import derselben Woche",
@@ -78,15 +77,12 @@
     "title": "Externe Codezuordnungen",
     "subtitle": "Codes des Quellsystems (aus der wöchentlichen CSV) werden hier den internen Jasmin-IDs zugeordnet. Vor dem Import erforderlich.",
     "no_label": "Kein Label",
-    "add": "Zuordnung hinzufügen",
     "kind": "Typ",
     "kind_variation": "$t(terms.share_size)",
     "kind_station": "$t(terms.station)",
     "kind_day": "Anteilsliefertag",
     "external_code": "Externer Code",
     "internal_id": "Interne ID",
-    "note": "Notiz",
-    "explainer_title": "Über externe Codezuordnungen",
     "explainer_body": "Die wöchentliche CSV nennt $t(terms.stations), Liefertage und $t(terms.share_sizes) mit eigenen Codes (z. B. „STN-001“). Für jeden Code wird eine Zeile angelegt: Typ wählen, den Code wie in der CSV eintragen und unter „Interne ID“ den passenden Eintrag wählen. Löst ab einer Woche eine neue $t(terms.share_size) oder ein neuer Liefertag den bisherigen ab, muss die Zuordnung ab dann auf den neuen zeigen, sonst schlägt die Prüfung fehl."
   }
 }

@@ -1,13 +1,6 @@
 {
-  "title": "App settings",
-  "save": "Save settings",
   "save_failed": "Failed to save setting.",
   "load_failed": "Failed to load settings.",
-  "reset": "Reset changes",
-  "unsaved_changes": "You have unsaved changes",
-  "save_success": "Settings saved successfully",
-  "unsaved_changes_warning": "You have unsaved changes. Are you sure you want to leave this page? Your changes will be lost.",
-  "unsaved_changes_title": "Unsaved changes",
   "secret_stored": "Stored – enter a new one to replace it",
   "secret_missing": "Not stored yet",
   "secret_saving": "Saving …",
@@ -39,8 +32,6 @@
   "general": {
     "title": "General settings",
     "currency": "Currency",
-    "timezone": "Timezone",
-    "language": "Language",
     "dateFormat": "Date format",
     "csvFormat": "CSV format",
     "numberLocale": "Number format",
@@ -68,7 +59,6 @@
     "december": "December"
   },
   "members": {
-    "title": "Member settings",
     "registration": {
       "title": "Registration"
     },
@@ -109,16 +99,10 @@
     "due": {
       "title": "Due date"
     },
-    "sepa": {
-      "title": "SEPA collection"
-    },
     "billing_strategy": "Billing strategy",
     "billing_strategy_desc": "How is a subscription's fee spread over its payment periods? For now there's only \"Exact\": each period costs the price per delivery times the deliveries that fall in it, not counting those skipped with a joker. A month with five deliveries therefore costs more than one with four. \"Smoothed\", the same amount in every period, is temporarily unavailable.",
     "strategy_exact": "Exact per period (count actual deliveries)",
-    "strategy_smoothed": "Smoothed across subscription term",
     "strategy_smoothed_disabled": "Smoothed across subscription term (temporarily unavailable)",
-    "bills_joker_deliveries": "Bill joker deliveries",
-    "bills_joker_deliveries_desc": "If off, deliveries marked as joker are excluded from the billed amount.",
     "allows_solidarity_pricing": "Allow solidarity pricing",
     "allows_solidarity_pricing_desc": "May members choose their own price (solidarity pricing)? Then switch it on: at sign-up and when they take out a subscription themselves, members enter their price per delivery, with the reference price as a suggestion and no upper limit, but not below the solidarity floor in the size's prices (without a floor, not below the reference price). Switched off, members pay the fixed price, which only the office can change.",
     "requires_paper_signature_for_sepa_mandate": "Paper signature for SEPA mandate",
@@ -127,9 +111,6 @@
     "due_day_desc": "On which day of the month are subscription fees due? Each charge falls due on this day of the month its period starts in, but never before the period starts or after it ends; with 1, always on the period's first day. A direct debit run collects the charges due in its month. At most 28, so the day exists in every month.",
     "sepa_collection_day": "SEPA collection day of month",
     "sepa_collection_day_desc": "On which day of the month should the bank collect the direct debits? When a direct debit run is created, this day of the chosen month is suggested as the collection date, or today if it has passed; the date can be changed there. The suggestion doesn't account for bank business days or the bank's lead times. At most 28."
-  },
-  "shares": {
-    "title": "Share settings"
   },
   "commissioning": {
     "packing": {
@@ -191,7 +172,6 @@
     "uses_organic_documentation_desc": "Is the farm inspected by an organic control body, as an organic farm or in conversion? Then leave it on: the organic control number and the organic logo appear below, and once the number is entered, articles, suppliers, offers, delivery notes, invoices, labels and the legal notice carry their organic details. Otherwise switch it off: a number already entered stays stored but doesn't count until it is switched on again.",
     "crates_should_be_on_documents": "Empties are charged",
     "crates_should_be_on_documents_desc": "Does the produce go to resellers in empties that are charged and credited when they come back? Then leave it on: every order line from an offer brings the offer's empties along, one per PU or part of one, at the price in the empties list, and they appear on the order, the delivery note and the invoice; returned empties are entered with a negative quantity. If empties aren't charged, switch it off: no empties then go on these documents. It can be switched at any time and applies to everything created afterwards.",
-    "different_offer_groups": "Different offer groups",
     "tax_rates": {
       "title": "Default tax rates",
       "description": "These default tax rates will be pre-filled when creating new pricing records. They can be adjusted at any point throughout the app."
@@ -203,25 +183,10 @@
       "title": "Interfaces"
     },
     "uploads_weekly_amount": "Upload weekly share amounts",
-    "manual_weekly_amount": "Manual weekly share amount entry",
-    "season": {
-      "title": "Season settings"
-    },
-    "season_start": "Season start",
     "season_start_week": "Season start (week 1–53)",
     "season_start_week_desc": "In which calendar week does the season start? Subscriptions end on the Sunday before, so for week 14 on the Sunday of week 13.",
     "min_weeks_from_creation_to_start_delivery": "Lead time before delivery start (weeks)",
     "min_weeks_from_creation_to_start_delivery_desc": "How much lead time does the farm need before a new subscription gets deliveries? A subscription starts on the first Monday at least this many weeks after it's created, e.g. with 2, one created on a Monday starts two weeks later at the earliest, and one created on a Wednesday only on the Monday after that. With 0, it's the first Monday from today. In onboarding mode, the office can enter earlier starts too.",
-    "shares": {
-      "title": "Share types"
-    },
-    "has_veg_shares": "Vegetable shares",
-    "has_fruit_shares": "Fruit shares",
-    "has_chicken_shares": "Chicken shares",
-    "has_oil_shares": "Oil shares",
-    "has_honey_shares": "Honey shares",
-    "has_grain_shares": "Grain shares",
-    "has_bread_shares": "Bread shares",
     "jokers": {
       "title": "Joker system"
     },
@@ -240,7 +205,6 @@
     "auto_renewed_desc": "Should subscriptions continue unless canceled? Then switch this on: if a subscription isn't canceled by the deadline below, the app creates a follow-up draft overnight at the price then in force, and the office approves it. Trial subscriptions don't renew.",
     "min_weeks_cancel": "Minimum weeks to cancel before end",
     "min_weeks_cancel_description": "How many weeks before a subscription ends is the last chance to cancel it before it renews? A subscription not canceled by then gets a renewal for another term overnight, as a draft the office confirms, e.g. with 6 it's six weeks before the subscription ends. The subscription list shows that date in the \"Cancel by\" column; trial subscriptions don't renew.",
-    "share_type_changes": "Allow share size changes during an active subscription",
     "allows_share_type_variation_optin": "Allow on-off shares (opt-in per delivery)",
     "allows_share_type_variation_optin_desc": "Are there shares where members decide for each delivery whether they want it? Then switch it on: a size of a share type can be marked \"On-off\", with a deadline in days before the delivery, and members confirm each delivery by then. Share types with jokers can't have on-off sizes. Switched off, no size can be marked on-off.",
     "allows_waiting_list_for_subscriptions": "Allow waiting list for subscriptions",
@@ -256,7 +220,6 @@
     "default_amount_of_donation_jokers": "Additional donation jokers",
     "default_amount_of_donation_jokers_description": "How many donation jokers does a subscription get? A new share type starts with this number; each share type has its own, which can be changed there."
   },
-  "configure_prices": "Configure prices & sizes",
   "reseller": {
     "footer_left_placeholder": "Enter left footer (e.g. company contact details)...",
     "footer_middle_placeholder": "Enter middle footer (e.g. bank details)...",
@@ -303,7 +266,6 @@
     "delivery_note_numbers_reset_desc": "Should delivery note numbers start over at 1 every year? Then switch it on: the year of the delivery note's date goes into the number, LS-2026-1, LS-2026-2 … While it's off, one number runs on: LS-1, LS-2 … Decide this before the first delivery note: once one exists, it can no longer be changed.",
     "invoice_prefix": "Invoice number prefix",
     "invoice_prefix_desc": "What should invoice numbers start with? For example RE: invoices are then numbered RE-1, RE-2 … It can't be empty; a change applies to new numbers, and counting continues.",
-    "correction_prefix": "Correction invoice prefix",
     "invoice_reset": "Reset invoice numbers at year end",
     "invoice_numbers_reset_desc": "Should invoice numbers start over at 1 every year? Then switch it on: the year of the invoice date goes into the number, RE-2026-1, RE-2026-2 …, and the same goes for correction and cancellation invoices (RK-2026-1 …). While it's off, one number runs on: RE-1, RE-2 … Decide this before the first invoice: once one exists, it can no longer be changed.",
     "offer_settings": {

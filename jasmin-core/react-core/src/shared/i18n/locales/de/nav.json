@@ -1,7 +1,6 @@
 {
     "main": "Hauptnavigation",
     "skip_to_main": "Zum Hauptinhalt springen",
-    "dashboard": "Dashboard",
     "abos": "Anteile",
     "commissioning": "Kommissionierung",
     "cultivation": "Anbau",
@@ -10,7 +9,6 @@
     "staff": "MitarbeiterInnen",
     "warehouse": "Betriebsmittel",
     "economics": "Wirtschaft", 
-    "imports": "Importe",
     "navigation": "Navigation",
     "open_menu": "Navigation öffnen",
     "collapse_sidebar": "Seitenleiste einklappen",

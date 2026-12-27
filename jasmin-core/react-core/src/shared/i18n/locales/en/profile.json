@@ -1,7 +1,6 @@
 {
   "title": "Profile",
   "tab_profile": "My profile",
-  "tab_data_protection": "Data protection",
   "tab_my_data": "My data",
   "menu_language": "Language",
   "menu_theme": "Appearance",
@@ -84,7 +83,6 @@
     "regenerate_codes": "Regenerate recovery codes",
     "disable": "Disable 2FA",
     "disabled": "Two-factor authentication disabled.",
-    "error_load_status": "Could not load status.",
     "error_enroll_start": "Could not start enrollment.",
     "error_enroll_confirm": "Invalid code. Please try again.",
     "error_disable": "Disable failed.",

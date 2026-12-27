@@ -10,7 +10,6 @@
   "revoke_title": "Revoke consent",
   "revoke_warning": "Revoking this consent stops the processing that relies on it. Some features may stop working immediately.",
   "revoke_reason_placeholder": "Optional reason (logged in the audit trail)",
-  "no_ua": "(no User-Agent)",
   "kind": {
     "privacy": "Privacy policy",
     "sepa": "SEPA mandate",
@@ -23,12 +22,10 @@
   "admin": {
     "title": "Consent documents",
     "subtitle": "The texts members agree to — privacy policy, withdrawal terms, SEPA mandate, cooperative-share contract and subscription contract — each in versions.",
-    "filter_kind": "Kind",
     "new_version": "New version",
     "publish": "Publish",
     "created": "Consent document version created.",
     "view_body": "View",
-    "valid_from": "effective from",
     "col_kind": "Kind",
     "col_version": "Version",
     "col_title": "Title",

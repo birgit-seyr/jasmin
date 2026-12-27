@@ -1,7 +1,6 @@
 {
     "main": "Main navigation",
     "skip_to_main": "Skip to main content",
-    "dashboard": "Dashboard",
     "abos": "Subscriptions",
     "commissioning": "Commissioning",
     "cultivation": "Cultivation",
@@ -10,7 +9,6 @@
     "staff": "Staff",
     "warehouse": "Equipment & supplies",
     "economics": "Economics",
-    "imports": "Imports",
     "navigation": "Navigation",
     "open_menu": "Open navigation",
     "collapse_sidebar": "Collapse sidebar",

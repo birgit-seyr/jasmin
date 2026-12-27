@@ -1,4 +1,5 @@
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
+import { fullPuCount, withoutFloatNoise } from "@shared/utils/amountFormat";
 
 // Server ids are alphanumeric, so none can start with this prefix.
 const NEXT_WEEK_ONLY_ID_PREFIX = "next_week_only:";
@@ -123,4 +124,47 @@ export function mergePurchaseListRows(
     .map((row) => ({ ...row, next_week_theoretical: nextWeekByRow.get(row) ?? 0 }));
   for (const [row, taken] of stockTakenByRow(rows)) row.stock_taken = taken;
   return seller ? rows.filter((row) => row.seller === seller) : rows;
+}
+
+/** An amount as a number, 0 for none. */
+export function parseNumber(value: unknown): number {
+  const num = parseFloat(value as string);
+  return isNaN(num) ? 0 : num;
+}
+
+/**
+ * What a row still has to buy: its need less its part of the line's stock, for
+ * the selected week alone and with next week's, and the packaging units that
+ * takes together with the office's additional ones.
+ */
+export function purchaseAmounts(row: DocumentationSummaryRecord) {
+  const theoretical = parseNumber(row.theoretical_purchase_amount);
+  const nextWeekTheoretical = parseNumber(row.next_week_theoretical);
+  const amountPerPu = parseNumber(row.amount_per_pu);
+  const additionalPurchase = parseNumber(
+    row.additional_theoretical_purchase_amount,
+  );
+  const stillInStockAmount = row.stock_taken ?? 0;
+  const lessStock = (need: number) =>
+    Math.max(withoutFloatNoise(need - stillInStockAmount), 0);
+  const toPurchaseAmount = lessStock(theoretical);
+  const combinedToPurchase = lessStock(theoretical + nextWeekTheoretical);
+
+  const effectiveToPurchase =
+    nextWeekTheoretical > 0 ? combinedToPurchase : toPurchaseAmount;
+  const theoreticalPurchaseInPu =
+    amountPerPu > 0 ? fullPuCount(effectiveToPurchase, amountPerPu) : 0;
+  const additionalPurchaseInPu =
+    amountPerPu > 0 ? additionalPurchase / amountPerPu : 0;
+
+  return {
+    amountPerPu,
+    nextWeekTheoretical,
+    stillInStockAmount,
+    toPurchaseAmount,
+    combinedToPurchase,
+    theoreticalPurchaseInPu,
+    additionalPurchaseInPu,
+    totalPurchaseListAmount: theoreticalPurchaseInPu + additionalPurchaseInPu,
+  };
 }

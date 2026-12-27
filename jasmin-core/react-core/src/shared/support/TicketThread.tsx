@@ -1,4 +1,4 @@
-import { List, Tag, Typography } from "antd";
+import { Tag, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import type { SupportTicketMessage } from "@shared/api/generated/models";
 import { useDateFormat } from "@hooks/index";
@@ -21,13 +21,9 @@ export default function TicketThread({
   }
 
   return (
-    <List
-      className="support-thread"
-      itemLayout="vertical"
-      split={false}
-      dataSource={messages.slice()}
-      renderItem={(message) => (
-        <List.Item key={message.id} className="support-thread-message">
+    <ul className="plain-list">
+      {messages.map((message) => (
+        <li key={message.id} className="support-thread-message">
           <div className="flex-between">
             <Text strong>
               {message.author_name ||
@@ -43,8 +39,8 @@ export default function TicketThread({
           <Text type="secondary" className="text-12">
             {message.created_at ? formatDate(message.created_at) : ""}
           </Text>
-        </List.Item>
-      )}
-    />
+        </li>
+      ))}
+    </ul>
   );
 }

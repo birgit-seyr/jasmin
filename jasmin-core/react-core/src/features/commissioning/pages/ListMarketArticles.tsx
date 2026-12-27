@@ -248,6 +248,7 @@ export default function ListMarketArticles() {
         columns={columns}
         apiFunctions={list.apiFunctions}
         initialData={rows}
+        savedRowLeavesList={list.savedRowLeavesList}
         loading={list.isLoading}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}

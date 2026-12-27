@@ -118,11 +118,12 @@ export const noToast = () => undefined as never;
 // The app's toast for a failed mutation, unless it sets `meta: { silent: true }`.
 export const appToast = vi.fn();
 
-export function renderPlan() {
+/** `gcTime` keeps the weeks left behind in the cache, as the app does. */
+export function renderPlan({ gcTime = 0 }: { gcTime?: number } = {}) {
   const user = userEvent.setup();
   const queryClient = new QueryClient({
     defaultOptions: {
-      queries: { retry: false, gcTime: 0 },
+      queries: { retry: false, gcTime },
       mutations: { retry: false },
     },
     mutationCache: new MutationCache({

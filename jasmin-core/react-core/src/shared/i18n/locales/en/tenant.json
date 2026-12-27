@@ -1,13 +1,9 @@
 {
-  "title": "General",
   "basic_info": {
     "title": "Basic information",
-    "name": "Name of the organization / company",
-    "description": "Description",
-    "tenant_language": "Language"
+    "name": "Name of the organization / company"
   },
   "address": {
-    "title": "Address",
     "address": "Street and house number",
     "zip_code": "ZIP code",
     "city": "City",

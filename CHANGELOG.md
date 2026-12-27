@@ -16,6 +16,9 @@ refactors, tests and tooling stay in the commit log.
 - A migration clears the rejection reasons and cooperative-share notes of
   members already erased, and the second copy of the address in the email log
   of registration codes. It can't be reversed.
+- The first night after the deploy also clears the organic control number of
+  resellers already erased, and deletes those organic certificates of theirs that
+  no longer prove a purchase (below). Neither can be reversed.
 - The first night after the deploy erases the applicants rejected more than six
   months ago, and the trial members whose trial ended more than six months ago
   without them joining (below). It can't be reversed. Whoever should stay
@@ -48,6 +51,13 @@ refactors, tests and tooling stay in the commit log.
   and applications.
 - Members no longer see the office's note on a delivery pause, and resellers no
   longer the office's note about them.
+- Erasing a reseller also removes their organic control number, and their organic
+  certificates once ten years have passed since the end of the year the farm
+  last bought from them. A reseller's data export now holds both, with their
+  payment terms.
+- The ZIP downloads of delivery notes and invoices say when a document couldn't be
+  loaded, instead of calling it not finalized or packing an unreadable file.
+- Members see this week's amounts as on the station notice: 500 g instead of 0.5 kg.
 - An amount entered on the harvest, purchase or waste page is kept when "set as
   expected" is used right after it.
 - Clicking "+" in a table while a row is being edited saves that row and shows
@@ -91,6 +101,34 @@ refactors, tests and tooling stay in the commit log.
   activity in it, the first time in the night after the deploy.
 - `deploy.sh` stops when the database isn't running although its data exists,
   instead of deploying without a backup.
+- Saving a reseller or supplier no longer switches its deactivated delivery
+  station back on.
+- The long-term average "kg/share" is per share when planning by day, week or
+  tour too, no longer multiplied by the number of stations.
+- A manual correction with a minus on the harvest, washing, cleaning or purchase
+  list lowers the planned stock too, not only the list. One entered before this
+  release does so once it is saved again.
+- The user administration says why it refuses something: the email address is
+  taken, the last active admin, an open invitation, or roles that don't go
+  together.
+- Members no longer receive staff login addresses, or the office's reason for a
+  rejection or cancellation, with their own subscriptions.
+- The approval window of a subscription counts its deliveries by the share
+  type's cycle, so about 26 for a fortnightly share, not 52. Delivery pauses,
+  weeks already past and the weeks of an opt-in share are taken off once it is
+  confirmed.
+- The purchase list no longer asks for a packaging unit too many because of a
+  rounding error, and shows its amounts in the farm's number format. The
+  harvest list shows 1.25 packaging units as 1.25, not 1.3.
+- Offers can't be sent or printed while one added after finalizing isn't
+  finalized itself.
+- In the weekly staff plan, an edit made right after coming back to a week no
+  longer deletes the ones before it.
+- "Trial members" in the member statistics leaves out those who cancelled.
+- `deploy.sh` stops before anything changes when the disk has no room for the
+  copy it tries the migrations on (`ALLOW_LOW_DISK=1` goes on), and keeps the
+  release that ran last, so failed builds no longer push it out of reach of
+  `rollback.sh`.
 
 ## v2026.12.23.2
 

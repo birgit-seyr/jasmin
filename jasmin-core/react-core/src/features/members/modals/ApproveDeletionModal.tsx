@@ -34,6 +34,7 @@ const SIDE_CHANNEL_KEYS: Record<string, string> = {
   axes: "gdpr.preview.side_channel.axes",
   sepa_export: "gdpr.preview.side_channel.sepa_export",
   reseller_documents: "gdpr.preview.side_channel.reseller_documents",
+  organic_certificates: "gdpr.preview.side_channel.organic_certificates",
 };
 
 interface ApproveDeletionModalProps {

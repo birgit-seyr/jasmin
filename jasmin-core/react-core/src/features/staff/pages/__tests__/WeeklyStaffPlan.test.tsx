@@ -6,7 +6,6 @@
 // for a mouse drag.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { UseMutationOptions } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { message } from "antd";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,42 +55,10 @@ const staffApi = vi.hoisted(() => ({
 vi.mock("@shared/api/generated/staff/staff", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@shared/api/generated/staff/staff")>();
-  const { useMutation, useQuery } = await import("@tanstack/react-query");
+  const { staffClientHooks } = await import("./weeklyStaffPlan.staffClient");
   return {
     ...actual,
-    useStaffWeeklyPlanGridRetrieve: (
-      params: StaffWeeklyPlanGridRetrieveParams,
-      options?: { query?: { enabled?: boolean } },
-    ) =>
-      useQuery({
-        queryKey: actual.getStaffWeeklyPlanGridRetrieveQueryKey(params),
-        queryFn: (): Promise<WeeklyPlanGrid> => staffApi.fetchGrid(params),
-        ...options?.query,
-      }),
-    useStaffWeeklyPlanCreate: (options?: {
-      mutation?: UseMutationOptions<
-        WeeklyPlanGrid,
-        unknown,
-        { data: WeeklyPlanReplaceRequest }
-      >;
-    }) =>
-      useMutation({
-        ...options?.mutation,
-        mutationFn: ({ data }: { data: WeeklyPlanReplaceRequest }) =>
-          staffApi.replaceWeek(data) as Promise<WeeklyPlanGrid>,
-      }),
-    useStaffWeeklyPlanCopyCreate: (options?: {
-      mutation?: UseMutationOptions<
-        ReturnType<typeof weekGrid>,
-        unknown,
-        { data: WeeklyPlanCopyRequest }
-      >;
-    }) =>
-      useMutation({
-        ...options?.mutation,
-        mutationFn: ({ data }: { data: WeeklyPlanCopyRequest }) =>
-          staffApi.copyWeek(data) as Promise<ReturnType<typeof weekGrid>>,
-      }),
+    ...staffClientHooks(actual.getStaffWeeklyPlanGridRetrieveQueryKey, staffApi),
   };
 });
 

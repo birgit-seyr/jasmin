@@ -16,7 +16,8 @@ import { deliveryNotePdfFilename } from "./pdfDownload";
  * opens. Unlike invoices there is NO ZUGFeRD e-PDF step: delivery notes are
  * plain PDFs, so the stored file is used as-is (no client-side rebuild — the
  * stored document is the authoritative one the reseller received). Delivery
- * notes missing a stored file, or whose PDF can't be fetched, are skipped.
+ * notes missing a stored file are skipped; one whose PDF can't be fetched is
+ * reported as failed.
  * When nothing qualifies a subtle notice is shown instead of downloading an
  * empty archive.
  */
@@ -35,6 +36,8 @@ export async function downloadSelectedDeliveryNotePdfsZip(
       // as-is (no client-side rebuild).
       if (!deliveryNote.file) return null;
       const response = await fetch(deliveryNote.file);
+      // An error page is no PDF and must not end up in the archive as one.
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
       return {
         name: deliveryNotePdfFilename(

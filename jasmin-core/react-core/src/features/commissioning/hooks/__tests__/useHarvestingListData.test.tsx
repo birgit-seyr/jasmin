@@ -118,11 +118,11 @@ describe("useHarvestingListData — the Total cell", () => {
       false,
     );
 
-    expect(totalOf(filteredData, "carrots")).toBe(`20,30 ${KG} - 4,1 ${PU}`);
+    expect(totalOf(filteredData, "carrots")).toBe(`20,30 ${KG} - 4,06 ${PU}`);
     expect(totalOf(filteredData, "carrots", "_share_content")).toBe(
-      `20,30 ${KG} - 4,1 ${PU}`,
+      `20,30 ${KG} - 4,06 ${PU}`,
     );
-    expect(totalOf(filteredData, "pumpkins")).toBe(`12,5 ${PCS} - 3,1 ${PU}`);
+    expect(totalOf(filteredData, "pumpkins")).toBe(`12,5 ${PCS} - 3,13 ${PU}`);
   });
 
   it("writes the rounded-up total at the unit's precision and the PUs whole", () => {

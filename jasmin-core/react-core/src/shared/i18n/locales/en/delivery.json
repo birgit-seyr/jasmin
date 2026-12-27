@@ -12,7 +12,6 @@
   "special_instructions": "Pickup info",
   "station_delivery_days_details": "Delivery days of the delivery station",
   "station_days_intro": "Each row is a station day: from when the station is served on this delivery day, with capacity and pickup times, which members see for their station. Delivery day and \"valid from\" can't be changed once saved. To change something from a week on, add a new row for the same delivery day with a later \"valid from\"; it takes over from the current one, whose deliveries move with it. A new station day then needs a place in the delivery tours.",
-  "station_details": "Delivery station details",
   "joker_taken": "Joker for this week?",
   "donation_joker_taken": "Donation joker for this week? (share is donated, fee still applies)",
   "station": "Pickup day & location",

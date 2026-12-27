@@ -1,4 +1,4 @@
-import { List, Modal, Space, Tag, Typography } from "antd";
+import { Modal, Space, Tag, Typography } from "antd";
 import { EmptyHint } from "@shared/ui";
 import { useTranslation } from "react-i18next";
 import type { Subscription } from "@shared/api/generated/models";
@@ -38,14 +38,12 @@ export default function PastSubscriptionsModal({
       {subscriptions.length === 0 ? (
         <EmptyHint>{t("members.no_past_subscriptions")}</EmptyHint>
       ) : (
-        <List
-          size="small"
-          dataSource={subscriptions}
-          renderItem={(sub) => {
+        <ul className="plain-list plain-list--divided">
+          {subscriptions.map((sub) => {
             const total = sub.amount_of_jokers ?? 0;
             const donationTotal = sub.amount_of_donation_jokers ?? 0;
             return (
-              <List.Item key={sub.id}>
+              <li key={sub.id} className="past-subscription">
                 <Space size={8} wrap>
                   <Text type="secondary">
                     {formatDate(sub.valid_from)}
@@ -82,10 +80,10 @@ export default function PastSubscriptionsModal({
                     </Text>
                   )}
                 </Space>
-              </List.Item>
+              </li>
             );
-          }}
-        />
+          })}
+        </ul>
       )}
     </Modal>
   );

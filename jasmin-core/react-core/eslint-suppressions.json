@@ -867,11 +867,6 @@
       "count": 1
     }
   },
-  "src/features/staff/pages/__tests__/WeeklyStaffPlan.test.tsx": {
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
   "src/features/staff/utils/weeklyPlanImage.ts": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 1

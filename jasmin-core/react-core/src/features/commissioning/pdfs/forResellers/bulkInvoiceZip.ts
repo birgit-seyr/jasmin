@@ -12,8 +12,8 @@ import { fetchZugferdBlob, invoicePdfFilename } from "./pdfDownload";
  * Invoices page filters the selected rows by ``has_finalized_invoice``). Each
  * is fetched and only included when it actually carries BOTH a stored PDF
  * (``file``) and its ZUGFeRD XML (``xml_file``); its e-PDF is the one the
- * per-row "e-PDF" button downloads. Invoices missing either half, or whose
- * e-PDF can't be fetched, are skipped.
+ * per-row "e-PDF" button downloads. Invoices missing either half are skipped;
+ * one whose e-PDF can't be fetched is reported as failed.
  * When nothing qualifies a subtle notice is shown instead of downloading an
  * empty archive.
  */

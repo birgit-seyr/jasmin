@@ -60,7 +60,6 @@
     "duplicate_row": "Row {{row}} already has the same size for the same station day. Merge the rows or delete one of them."
   },
   "explainer": {
-    "title": "About this page",
     "apply_heading": "When applying",
     "apply_body": "Year and week of every row must match the week picked above. Applying recalculates the week's planning and lists and copies its amounts into the following week as an estimate until that week's own file is applied. The file in force for a week can't be uploaded again, a superseded one can. For a week without deliveries, upload a file with only the header row: that removes the estimate too.",
     "reimport_heading": "Re-importing the same week",
@@ -78,15 +77,12 @@
     "title": "External code mappings",
     "subtitle": "Map upstream system codes (used in the weekly CSV) to your internal IDs. Required before importing.",
     "no_label": "No label",
-    "add": "Add mapping",
     "kind": "Kind",
     "kind_variation": "Size",
     "kind_station": "Delivery station",
     "kind_day": "Shares delivery day",
     "external_code": "External code",
     "internal_id": "Internal ID",
-    "note": "Note",
-    "explainer_title": "About external code mappings",
     "explainer_body": "The weekly CSV names delivery stations, delivery days and sizes by codes of its own (e.g. \"STN-001\"). Add one row per code: pick the kind, enter the code as it appears in the CSV and pick the matching entry under \"Internal ID\". When a new size or delivery day takes over from a week on, point the mapping at it from then, or the check fails."
   }
 }

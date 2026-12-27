@@ -55,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   zipFilesToBlobMock.mockResolvedValue(new Blob(["zip"]));
   global.fetch = vi.fn().mockResolvedValue({
+    ok: true,
     blob: async () => new Blob(["pdf"]),
   } as Response);
 });
@@ -120,6 +121,37 @@ describe("downloadSelectedDeliveryNotePdfsZip", () => {
     expect(notifyMock.warning).toHaveBeenCalledWith(
       "download.bulk_zip_some_skipped_delivery_notes",
     );
+  });
+
+  it("leaves out a PDF the server refuses and says it couldn't be loaded", async () => {
+    retrieveMock.mockImplementation(async (id: string) =>
+      makeDeliveryNote({
+        id,
+        number: id === "dn-2" ? 2 : 1,
+        file: `https://files.test/${id}.pdf`,
+      }),
+    );
+    global.fetch = vi.fn().mockImplementation(async (url: string) => ({
+      ok: !url.includes("dn-2"),
+      status: url.includes("dn-2") ? 404 : 200,
+      blob: async () => new Blob(["body"]),
+    }));
+
+    await downloadSelectedDeliveryNotePdfsZip(
+      ["dn-1", "dn-2"],
+      t,
+      tenantT,
+      "delivery_notes.zip",
+    );
+
+    const entries = zipFilesToBlobMock.mock.calls[0]![0] as { name: string }[];
+    expect(entries.map((entry) => entry.name)).toEqual([
+      "farm:delivery_note-LS-1.pdf",
+    ]);
+    expect(notifyMock.error).toHaveBeenCalledWith(
+      "download.bulk_zip_some_not_loaded",
+    );
+    expect(notifyMock.warning).not.toHaveBeenCalled();
   });
 
   it("shows the info notice (not a download) when none of the finalized delivery notes have a stored PDF", async () => {

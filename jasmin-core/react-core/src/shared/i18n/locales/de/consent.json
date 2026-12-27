@@ -10,7 +10,6 @@
   "revoke_title": "Einwilligung widerrufen",
   "revoke_warning": "Mit dem Widerruf endet die zugrundeliegende Verarbeitung. Manche Funktionen können sofort eingeschränkt sein.",
   "revoke_reason_placeholder": "Optionaler Grund (wird im Audit-Log gespeichert)",
-  "no_ua": "(kein User-Agent)",
   "kind": {
     "privacy": "Datenschutz",
     "sepa": "SEPA-Mandat",
@@ -23,12 +22,10 @@
   "admin": {
     "title": "Einwilligungsdokumente",
     "subtitle": "Die Texte, denen Mitglieder zustimmen – Datenschutz, Widerrufsbelehrung, SEPA-Mandat, Zeichnungsvertrag und Abovertrag –, jeweils in Versionen.",
-    "filter_kind": "Art",
     "new_version": "Neue Version",
     "publish": "Veröffentlichen",
     "created": "Einwilligungsdokumentversion erstellt.",
     "view_body": "Anzeigen",
-    "valid_from": "gültig ab",
     "col_kind": "Art",
     "col_version": "Version",
     "col_title": "Titel",

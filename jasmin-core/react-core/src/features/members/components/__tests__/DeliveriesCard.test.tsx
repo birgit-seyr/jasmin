@@ -37,6 +37,9 @@ vi.mock("@hooks/index", async () => {
       getShareTypeVariationSizeLabel: (size: string, sizeName?: string | null) =>
         sizeName || size,
     }),
+    useNumberFormat: () => ({
+      format: (value: number, decimals: number) => value.toFixed(decimals),
+    }),
     useUnitOptions: () => ({ getUnitLabel: (unit: string) => unit }),
     useTenantLanguageT: () => (key: string) => key,
     useOrganicGate: () => ({ enabled: false }),

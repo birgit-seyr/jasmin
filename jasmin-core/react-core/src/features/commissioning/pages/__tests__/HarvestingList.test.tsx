@@ -537,8 +537,8 @@ describe("loading and rows", () => {
   });
 
   it.each([
-    ["the default German format", {}, `1.250,0 ${PCS} / 156,3 ${PU}`, "8,0", ["1.300,50", "0,30", "1.300,20"]],
-    ["the tenant's English format", { number_locale: "en-US" }, `1,250.0 ${PCS} / 156.3 ${PU}`, "8.0", ["1,300.50", "0.30", "1,300.20"]],
+    ["the default German format", {}, `1.250,0 ${PCS} / 156,25 ${PU}`, "8,0", ["1.300,50", "0,30", "1.300,20"]],
+    ["the tenant's English format", { number_locale: "en-US" }, `1,250.0 ${PCS} / 156.25 ${PU}`, "8.0", ["1,300.50", "0.30", "1,300.20"]],
   ])("writes amounts at the unit's precision, totals and PUs in %s", async (_format, settings, total, perPu, kilos) => {
     tenantHas(settings); // The potatoes' stock is 0.1 + 0.2, which is 0.30000000000000004 in floating point.
     farm.entries.push(entry("h-pumpkins", PUMPKINS, { shares: { planned: 1300, stock: 100, added: 50 }, perPu: 8 }),

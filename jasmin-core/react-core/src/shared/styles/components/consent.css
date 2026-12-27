@@ -31,6 +31,24 @@
   font-size: 13px;
 }
 
+/* A consent in the member's consents card: status icon, text, then its buttons,
+   which wrap below the text where the card is narrow. */
+.consent-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+  padding: 12px 0;
+}
+
+.consent-item__text {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
 /* A consent's status icon in the member's consents card: green while the
    consent is active, grey once it isn't. */
 .consent-status-icon {

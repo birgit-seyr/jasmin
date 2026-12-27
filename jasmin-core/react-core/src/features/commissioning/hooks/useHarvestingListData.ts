@@ -20,6 +20,11 @@ import {
   formatAmountForUnit,
   nextIsoWeek,
 } from "@shared/utils";
+import {
+  formatPuCount,
+  fullPuCount,
+  withoutFloatNoise,
+} from "@shared/utils/amountFormat";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -56,15 +61,6 @@ function parseNumber(value: unknown): number {
   const num = parseFloat(value as string);
   return isNaN(num) ? 0 : num;
 }
-
-// Trims the binary floating-point noise off a product or quotient of decimal
-// amounts, so 2.1 / 0.3 (7.000000000000001) counts as 7 full PUs rather than 8,
-// and 3 PUs of 0.1 make 0.3 rather than 0.30000000000000004.
-const withoutFloatNoise = (value: number): number => Number(value.toFixed(6));
-
-/** The full packaging units an amount fills, the last one partly. */
-const fullPuCount = (total: number, amountPerPu: number): number =>
-  Math.ceil(withoutFloatNoise(total / amountPerPu));
 
 // Variants of the same calculation: total / share_content / order_content.
 // Each variant has its own set of fields on the API record (suffixed) and
@@ -286,14 +282,14 @@ export function useHarvestingListData({
 
         const amountPu =
           amountPerPu > 0 && total > 0
-            ? Number((total / amountPerPu).toFixed(1))
+            ? withoutFloatNoise(total / amountPerPu)
             : 0;
 
         const totalText = total
           ? `${formatAmountForUnit(total, record.unit as string, format)} ${unitLabel}`
           : "";
         const amountPuText =
-          amountPu > 0 ? `${format(amountPu, 1)} ${puLabel}` : "";
+          amountPu > 0 ? `${formatPuCount(amountPu, format)} ${puLabel}` : "";
         const combined = [totalText, amountPuText].filter(Boolean).join(" - ");
 
         computed[`computed_still_in_stock${computedSuffix}`] = stillInStock;

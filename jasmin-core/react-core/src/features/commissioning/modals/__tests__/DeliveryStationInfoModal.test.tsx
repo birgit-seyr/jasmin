@@ -669,8 +669,10 @@ describe("DeliveryStationInfoModal coordinates", () => {
 
     await save();
 
-    await waitFor(() => expect(field(LON)).toBeInvalid());
-    expect(field(LON)).toHaveAccessibleDescription(INVALID_COORDINATE);
+    await waitFor(() =>
+      expect(field(LON)).toHaveAccessibleDescription(INVALID_COORDINATE),
+    );
+    expect(field(LON)).toBeInvalid();
     expect(field(LAT)).toBeValid();
     await act(() => flushMicrotasks());
     expect(api.update).not.toHaveBeenCalled();
@@ -684,10 +686,12 @@ describe("DeliveryStationInfoModal coordinates", () => {
 
     await save();
 
-    await waitFor(() => expect(field(LAT)).toBeInvalid());
-    expect(field(LAT)).toHaveAccessibleDescription(INVALID_COORDINATE);
+    await waitFor(() => {
+      expect(field(LAT)).toHaveAccessibleDescription(INVALID_COORDINATE);
+      expect(field(LON)).toHaveAccessibleDescription(INVALID_COORDINATE);
+    });
+    expect(field(LAT)).toBeInvalid();
     expect(field(LON)).toBeInvalid();
-    expect(field(LON)).toHaveAccessibleDescription(INVALID_COORDINATE);
     await act(() => flushMicrotasks());
     expect(api.update).not.toHaveBeenCalled();
 

@@ -6,8 +6,8 @@ import FormInput, { type FormInputRef } from "./FormInput";
 import { useTranslation } from "react-i18next";
 import type { EditableCellProps, EditableColumnConfig, TableRecord, SelectOption } from "./types";
 import { buildLiveRecord } from "./buildLiveRecord";
-import { nodeText } from "@shared/utils/nodeText";
 import { getEditableFormItemProps } from "./formItemProps";
+import { inputAriaLabel } from "./inputAriaLabel";
 import { useNumberFormat } from "@hooks/useNumberFormat";
 import { isNewRow } from "../newRow";
 
@@ -30,16 +30,6 @@ const findColumnConfig = <T extends TableRecord>(
   }
   return null;
 };
-
-// Programmatic accessible name for the inline-edit control: a SR user tabbing
-// into the cell otherwise hears an unlabeled "edit text" with no column
-// context. The column's own name first, then its title's text, and the
-// dataIndex only for a title without any text.
-const inputAriaLabel = <T extends TableRecord>(
-  columnConfig: EditableColumnConfig<T> | null,
-  dataIndex: string,
-): string =>
-  columnConfig?.ariaLabel || nodeText(columnConfig?.title) || dataIndex;
 
 const isUnsavedRowKey = (record: TableRecord | undefined): boolean =>
   // A not-yet-saved row (the new-row placeholder, or any row without an id)

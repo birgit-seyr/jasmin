@@ -1,6 +1,5 @@
 {
   "unique": {
-    "abos": "This combination already exists.",
     "share_article_unit_size_must_be_unique": "The combination of article/unit/size must be unique.",
     "crate_type": "This crate type is already listed — change its line instead.",
     "delivery_note_modal_crate": "This crate type is already on the delivery note — change its line instead.",
@@ -18,7 +17,6 @@
     "time_management_order_days": "Order days must be unique.",
     "sort_order": "This sort order is already assigned to another size in the same period."
   },
-  "at_least_one_storage_required": "Please select/check a storage.",
   "iban_invalid": "Please enter a valid IBAN. Check the country code, length (DE = 22 characters, AT = 20, CH = 21) and check digits.",
   "too_many_lines": "Text exceeds {{maxLines}} line(s). Currently: {{lines}}",
   "approaching_line_limit": "Line count is approaching the limit ({{lines}}/{{maxLines}})",

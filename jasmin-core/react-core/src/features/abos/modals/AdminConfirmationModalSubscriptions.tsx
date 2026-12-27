@@ -1,11 +1,10 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import type { FC } from "react";
 import { Alert, Checkbox, Descriptions, Modal, Tag } from "antd";
 import { usePaperReceivedToggle } from "@hooks/usePaperReceivedToggle";
 import { StatusTag } from "@shared/ui";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { parseDateLoose } from "@shared/utils/endOfTerm";
 import { useDateFormat } from "@hooks/configuration/useDateFormat";
 import { useTimeFormat } from "@hooks/configuration/useTimeFormat";
 import { useCurrency } from "@hooks/configuration/useCurrency";
@@ -39,11 +38,19 @@ interface AdminConfirmationModalSubscriptionsProps {
   loading?: boolean;
 }
 
+/** A draft has no deliveries yet, so it shows the ones its term would bring. */
+const deliveriesText = (subscription: SubscriptionRecord) => {
+  const deliveries = subscription.admin_confirmed
+    ? subscription.deliveries_count
+    : subscription.expected_deliveries_count;
+  return `${deliveries ?? "-"}x`;
+};
+
 export const AdminConfirmationModalSubscriptions: FC<
   AdminConfirmationModalSubscriptionsProps
 > = ({ isOpen, onClose, subscription, onConfirm, onReject, loading = false }) => {
   const { t } = useTranslation();
-  const { dateFormat, formatDate, formatDateWithFallback } = useDateFormat();
+  const { formatDate, formatDateWithFallback } = useDateFormat();
   const variationLabel = useVariationLabel();
   const { formatDateTime } = useTimeFormat();
   const { formatCurrency } = useCurrency();
@@ -82,58 +89,11 @@ export const AdminConfirmationModalSubscriptions: FC<
       }),
   });
 
-  const calculateDeliveryDays = useCallback(
-    (record: SubscriptionRecord | null) => {
-      if (
-        !record ||
-        !record.valid_from ||
-        !record.valid_until ||
-        record.delivery_day_number === undefined
-      ) {
-        return null;
-      }
-
-      const startDate = parseDateLoose(record.valid_from, dateFormat);
-      const endDate = parseDateLoose(record.valid_until, dateFormat);
-
-      if (!startDate || !endDate) {
-        return null;
-      }
-
-      if (endDate.isBefore(startDate)) {
-        return 0;
-      }
-
-      const deliveryDayNumber = Number(record.delivery_day_number);
-      const targetWeekday =
-        deliveryDayNumber === 6 ? 0 : deliveryDayNumber + 1;
-
-      let deliveryCount = 0;
-      let currentDate = startDate.clone();
-
-      while (
-        currentDate.day() !== targetWeekday &&
-        (currentDate.isBefore(endDate) || currentDate.isSame(endDate))
-      ) {
-        currentDate = currentDate.add(1, "day");
-      }
-
-      while (currentDate.isBefore(endDate)) {
-        deliveryCount++;
-        currentDate = currentDate.add(7, "days");
-      }
-
-      return deliveryCount;
-    },
-    [dateFormat],
-  );
-
   if (!subscription) {
     return null;
   }
 
   const subscriptionStatus = getAdminConfirmationStatus(subscription, t);
-  const deliveries = calculateDeliveryDays(subscription);
   const isRejected = !!subscription.admin_rejected_at;
   const isTerminal = subscription.admin_confirmed || isRejected;
 
@@ -241,7 +201,7 @@ export const AdminConfirmationModalSubscriptions: FC<
             {formatDateWithFallback(subscription.valid_from, "-")}
           </Descriptions.Item>
           <Descriptions.Item label={t("members.deliveries")}>
-            {deliveries != null ? deliveries : "-"}x
+            {deliveriesText(subscription)}
           </Descriptions.Item>
           <Descriptions.Item label={t("members.price_per_delivery")}>
             {formatCurrency(Number(subscription.price_per_delivery))}

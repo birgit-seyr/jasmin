@@ -140,3 +140,25 @@ describe("AdminConfirmationModalSubscriptions onboarding hint", () => {
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
   });
 });
+
+describe("AdminConfirmationModalSubscriptions delivery count", () => {
+  it("shows the deliveries a draft would bring", () => {
+    renderModal(
+      pendingSubscription({ deliveries_count: 0, expected_deliveries_count: 26 }),
+    );
+
+    expect(screen.getByText("26x")).toBeInTheDocument();
+  });
+
+  it("shows the deliveries a confirmed subscription has", () => {
+    renderModal(
+      pendingSubscription({
+        admin_confirmed: true,
+        deliveries_count: 24,
+        expected_deliveries_count: 26,
+      }),
+    );
+
+    expect(screen.getByText("24x")).toBeInTheDocument();
+  });
+});

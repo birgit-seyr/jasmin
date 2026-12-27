@@ -213,6 +213,7 @@ export default function ListShareArticles() {
         apiFunctions={list.apiFunctions}
         focusIndex="name"
         initialData={filteredData}
+        savedRowLeavesList={list.savedRowLeavesList}
         loading={list.isLoading}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}

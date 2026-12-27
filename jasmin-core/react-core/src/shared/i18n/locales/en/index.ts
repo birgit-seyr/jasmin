@@ -6,7 +6,6 @@ import common from './common.json';
 import configuration from './configuration.json';
 import delivery_stations from './delivery_stations.json';
 import delivery from './delivery.json';
-import edit_mode from './edit_mode.json';
 import members from './members.json';
 import nav from './nav.json';
 import placeholder from './placeholder.json';
@@ -35,7 +34,6 @@ import csv_upload from './csv_upload.json';
 import customer from './customer.json';
 import job_progress from './job_progress.json';
 import logging from './logging.json';
-import months from './months.json';
 import tenant from './tenant.json';
 import validation from './validation.json';
 import about from './about.json';
@@ -65,7 +63,6 @@ export default {
   configuration,
   delivery,
   delivery_stations,
-  edit_mode,
   members,
   nav,
   placeholder,
@@ -89,7 +86,6 @@ export default {
   customer,
   job_progress,
   logging,
-  months,
   tenant,
   validation,
   impressum,

@@ -23,6 +23,7 @@ import type {
   CommissioningOffersListParams,
 } from "@shared/api/generated/models";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
+import { writeIntoQuery } from "@shared/utils/writeIntoQuery";
 import { useInvalidateAfterTableMutation } from "@hooks/useInvalidateAfterTableMutation";
 import { offerResellerInfo } from "@features/commissioning/pdfs/forResellers/resellerPdfData";
 import { useOfferGroups } from "./useOfferGroups";
@@ -101,8 +102,24 @@ export function useOffersData({
       queryKey: getCommissioningOffersListQueryKey(offersListParams),
     });
   }, [queryClient, offersListParams]);
-  const { onSaveSuccess, onDeleteSuccess } =
-    useInvalidateAfterTableMutation(invalidateData);
+  const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);
+  // A save doesn't refetch the list, but ``allFinalized`` reads it: an offer added
+  // after finalizing has to close the sending and printing again.
+  const onSaveSuccess = useCallback(
+    (saved: TableRecord, action: "create" | "update") => {
+      writeIntoQuery<TableRecord[]>(
+        queryClient,
+        getCommissioningOffersListQueryKey(offersListParams),
+        (cached) =>
+          action === "create"
+            ? cached && [saved, ...cached]
+            : cached?.map((row) =>
+                row.id === saved.id ? { ...row, ...saved } : row,
+              ),
+      );
+    },
+    [queryClient, offersListParams],
+  );
 
   // `offer_group` is required by the type; we placeholder `""` when not
   // picked and rely on `enabled: !!selectedOfferGroup` below to avoid

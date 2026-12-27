@@ -114,6 +114,16 @@ describe("CrudListPage", () => {
     ]);
   });
 
+  it("tells the table that a row saved as inactive leaves the list while they are hidden", () => {
+    renderPage();
+    const leaves = () =>
+      (tableProps().savedRowLeavesList as (row: Row) => boolean)(ROWS[1]!);
+    expect(leaves()).toBe(true);
+
+    fireEvent.click(screen.getByTestId("hide-inactive"));
+    expect(leaves()).toBe(false);
+  });
+
   it("owns the data: apiFunctions expose CRUD but NO list (no double fetch)", () => {
     renderPage();
     const api = tableProps().apiFunctions as Record<string, unknown>;

@@ -26,7 +26,6 @@ import {
   Alert,
   Button,
   Input,
-  List,
   Modal,
   Space,
   Tag,
@@ -112,97 +111,81 @@ const MemberConsentsList = ({ memberId }: MemberConsentsListProps) => {
         // Just the explanatory text — no big placeholder icon.
         <Text type="secondary">{t("consent.empty")}</Text>
       ) : (
-        <List<ConsentRecord>
-          dataSource={records}
-          renderItem={(record) => {
+        <ul className="plain-list plain-list--divided">
+          {records.map((record) => {
             const active = record.is_active;
+            const superseded = isSupersededConsent(record);
+            // An inactive consent's state is in the text beside its icon.
+            const InactiveIcon = superseded ? HistoryIcon : CancelledIcon;
             return (
-              <List.Item
-                actions={[
+              <li key={record.id} className="consent-item">
+                {active ? (
+                  <SuccessIcon
+                    className="consent-status-icon"
+                    role="img"
+                    aria-label={t("common.active")}
+                  />
+                ) : (
+                  <InactiveIcon className="consent-status-icon consent-status-icon--inactive" />
+                )}
+                <div className="consent-item__text">
+                  <Space wrap>
+                    {renderKindTag(record.document?.kind)}
+                    <Text strong>
+                      {record.document?.title ||
+                        `${record.document?.version ?? ""}`}
+                    </Text>
+                    <Text type="secondary">v{record.document?.version}</Text>
+                  </Space>
+                  <Space orientation="vertical" size={0}>
+                    <Text>
+                      {t("consent.consented_at")}:{" "}
+                      {formatDateTimeWithFallback(record.consented_at, "—")}
+                    </Text>
+                    {!active &&
+                      record.revoked_at &&
+                      (superseded ? (
+                        // Closed by a newer consent of the same kind, not
+                        // withdrawn.
+                        <Text type="secondary">
+                          {t("consent.superseded_at")}:{" "}
+                          {formatDateTimeWithFallback(record.revoked_at, "—")}
+                        </Text>
+                      ) : (
+                        <Text type="danger">
+                          {t("consent.revoked_at")}:{" "}
+                          {formatDateTimeWithFallback(record.revoked_at, "—")}
+                          {record.revoked_reason
+                            ? ` — ${record.revoked_reason}`
+                            : ""}
+                        </Text>
+                      ))}
+                  </Space>
+                </div>
+                <Space wrap>
                   <Button
-                    key="download"
                     size="small"
                     icon={<DownloadIcon />}
                     onClick={() => downloadConsentPdf(record.document?.id)}
                     disabled={!record.document?.id}
                   >
                     {t("consent.download")}
-                  </Button>,
-                  ...(record.can_be_revoked
-                    ? [
-                        <Button
-                          key="revoke"
-                          danger
-                          size="small"
-                          icon={<CancelIcon />}
-                          onClick={() => setRevokeTarget(record)}
-                        >
-                          {t("consent.revoke")}
-                        </Button>,
-                      ]
-                    : []),
-                ]}
-              >
-                <List.Item.Meta
-                  // An inactive consent's state is in the description below.
-                  avatar={
-                    active ? (
-                      <SuccessIcon
-                        className="consent-status-icon"
-                        role="img"
-                        aria-label={t("common.active")}
-                      />
-                    ) : isSupersededConsent(record) ? (
-                      <HistoryIcon
-                        className="consent-status-icon consent-status-icon--inactive"
-                      />
-                    ) : (
-                      <CancelledIcon
-                        className="consent-status-icon consent-status-icon--inactive"
-                      />
-                    )
-                  }
-                  title={
-                    <Space wrap>
-                      {renderKindTag(record.document?.kind)}
-                      <Text strong>
-                        {record.document?.title ||
-                          `${record.document?.version ?? ""}`}
-                      </Text>
-                      <Text type="secondary">v{record.document?.version}</Text>
-                    </Space>
-                  }
-                  description={
-                    <Space orientation="vertical" size={0}>
-                      <Text>
-                        {t("consent.consented_at")}:{" "}
-                        {formatDateTimeWithFallback(record.consented_at, "—")}
-                      </Text>
-                      {!active &&
-                        record.revoked_at &&
-                        (isSupersededConsent(record) ? (
-                          // Closed by a newer consent of the same kind, not
-                          // withdrawn.
-                          <Text type="secondary">
-                            {t("consent.superseded_at")}:{" "}
-                            {formatDateTimeWithFallback(record.revoked_at, "—")}
-                          </Text>
-                        ) : (
-                          <Text type="danger">
-                            {t("consent.revoked_at")}:{" "}
-                            {formatDateTimeWithFallback(record.revoked_at, "—")}
-                            {record.revoked_reason
-                              ? ` — ${record.revoked_reason}`
-                              : ""}
-                          </Text>
-                        ))}
-                    </Space>
-                  }
-                />
-              </List.Item>
+                  </Button>
+                  {record.can_be_revoked && (
+                    <Button
+                      danger
+                      size="small"
+                      icon={<CancelIcon />}
+                      onClick={() => setRevokeTarget(record)}
+                    >
+                      {t("consent.revoke")}
+                    </Button>
+                  )}
+                </Space>
+              </li>
             );
-          }}
-        />
+          })}
+        </ul>
       )}
 
       <Modal

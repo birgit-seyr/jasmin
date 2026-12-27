@@ -81,3 +81,15 @@ export const formatPuCount = (count: number, format: NumberFormatter): string =>
   const tenths = Math.round(count * 100) / 10;
   return format(count, Number.isInteger(tenths) ? 1 : 2);
 };
+
+/**
+ * Trims the binary floating-point noise off a sum, product or quotient of decimal
+ * amounts, so 2.1 / 0.3 (7.000000000000001) counts as 7 full PUs rather than 8,
+ * and 3 PUs of 0.1 make 0.3 rather than 0.30000000000000004.
+ */
+export const withoutFloatNoise = (value: number): number =>
+  Number(value.toFixed(6));
+
+/** The full packaging units an amount fills, the last one partly. */
+export const fullPuCount = (total: number, amountPerPu: number): number =>
+  Math.ceil(withoutFloatNoise(total / amountPerPu));

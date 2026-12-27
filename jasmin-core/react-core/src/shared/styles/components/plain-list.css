@@ -1,0 +1,11 @@
+/* A list without bullets or indent, for rows that bring their own layout. */
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* With a line between the rows. */
+.plain-list--divided > li + li {
+  border-top: 1px solid var(--color-border-light);
+}

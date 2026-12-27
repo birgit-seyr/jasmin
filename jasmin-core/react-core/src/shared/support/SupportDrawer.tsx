@@ -1,4 +1,4 @@
-import { Button, Drawer, List, Typography } from "antd";
+import { Button, Drawer, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AddIcon, BackIcon } from "@shared/icons";
@@ -116,10 +116,9 @@ function MyTickets({
       ) : tickets.length === 0 ? (
         <div className="color-text-tertiary">{t("support.thread.empty")}</div>
       ) : (
-        <List
-          dataSource={tickets}
-          renderItem={(ticket) => (
-            <List.Item key={ticket.id} className="p-0">
+        <ul className="plain-list plain-list--divided">
+          {tickets.map((ticket) => (
+            <li key={ticket.id}>
               {/* A real button → keyboard-operable row (not a bare onClick div). */}
               <Button
                 type="text"
@@ -141,9 +140,9 @@ function MyTickets({
                   <TicketStatusTag status={ticket.status} />
                 </span>
               </Button>
-            </List.Item>
-          )}
-        />
+            </li>
+          ))}
+        </ul>
       )}
     </>
   );

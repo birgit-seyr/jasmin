@@ -88,6 +88,9 @@ export interface CrudListPageApi<TRow extends TableRecord> {
   apiFunctions: ApiFunctions;
   onSaveSuccess: EditableTableProps<TRow>["onSaveSuccess"];
   onDeleteSuccess: EditableTableProps<TRow>["onDeleteSuccess"];
+  /** Hand it to `EditableTable`: a row saved as inactive leaves the list while
+   *  the inactive ones are hidden. */
+  savedRowLeavesList: (row: TRow) => boolean;
   invalidate: () => void;
   customEdit: (record: TRow, form: FormInstance) => TRow;
   /** Whether the page should render the hide-inactive switch. */
@@ -132,12 +135,19 @@ export function useCrudListPage<
     () => (query.data ?? []) as unknown as TRow[],
     [query.data],
   );
+  const savedRowLeavesList = useCallback(
+    (row: TRow) =>
+      withHideInactive &&
+      hideInactive &&
+      !(row as Record<string, unknown>)[activeField],
+    [hideInactive, withHideInactive, activeField],
+  );
   const filteredData = useMemo(
     () =>
       withHideInactive && hideInactive
-        ? data.filter((row) => (row as Record<string, unknown>)[activeField])
+        ? data.filter((row) => !savedRowLeavesList(row))
         : data,
-    [data, hideInactive, withHideInactive, activeField],
+    [data, hideInactive, withHideInactive, savedRowLeavesList],
   );
 
   const invalidate = useCallback(() => {
@@ -191,6 +201,7 @@ export function useCrudListPage<
     apiFunctions,
     onSaveSuccess,
     onDeleteSuccess,
+    savedRowLeavesList,
     invalidate,
     customEdit,
     /** Whether the page should render the hide-inactive switch. */
