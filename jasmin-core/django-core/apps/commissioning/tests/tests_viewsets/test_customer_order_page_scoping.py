@@ -27,6 +27,7 @@ from apps.commissioning.models import (
     DeliveryNoteReseller,
     InvoiceReseller,
     InvoiceResellerContent,
+    Order,
     OrderContent,
     OrdersDeliveryDay,
 )
@@ -678,6 +679,34 @@ class TestCustomerOrderPagePricing:
 
         assert resp.status_code == status.HTTP_200_OK, resp.data
         assert _line_of(tiered_offer).price_per_unit == Decimal("2.00")
+
+    def test_the_offices_order_note_stays_with_the_office(
+        self, customer_caller_client, customer_caller, tiered_offer, api_client
+    ):
+        _u, my_reseller, _g = customer_caller
+        body = _page_body(my_reseller, tiered_offer, 2)
+        created = customer_caller_client.post(ORDER_CONTENTS_URL, body, format="json")
+        line = _line_of(tiered_offer)
+        Order.objects.filter(pk=line.order_id).update(note="Call before delivery")
+        week = {
+            "reseller": my_reseller.id,
+            "year": 2026,
+            "delivery_week": 15,
+            "day_number": 2,
+        }
+
+        listed = customer_caller_client.get(ORDER_CONTENTS_URL, week)
+        changed = customer_caller_client.patch(
+            f"{ORDER_CONTENTS_URL}{line.id}/", {"note": "Ring twice"}, format="json"
+        )
+        for_office = api_client.get(ORDER_CONTENTS_URL, week)
+
+        assert created.status_code == status.HTTP_200_OK, created.data
+        assert listed.data["order"]["order_note"] == ""
+        assert {row["order_note"] for row in listed.data["items"]} == {""}
+        assert changed.status_code == status.HTTP_200_OK, changed.data
+        assert changed.data["order_note"] == ""
+        assert for_office.data["order"]["order_note"] == "Call before delivery"
 
     @pytest.mark.parametrize(
         "pu, expected", [(4, "2.00"), (5, "1.80"), (9, "1.80"), (10, "1.60")]
@@ -1640,6 +1669,37 @@ class TestCustomerOrderPage_DocumentsScoping:
         assert published_resp.status_code == status.HTTP_200_OK
         assert draft_lines.data == []
         assert len(published_lines.data) == 1
+
+    def test_the_invoice_note_and_the_creators_name_stay_with_the_office(
+        self, customer_caller_client, customer_caller, api_client, user
+    ):
+        _u, my_reseller, _g = customer_caller
+        invoice = InvoiceResellerFactory(
+            reseller=my_reseller, note="Pays late", created_by=user
+        )
+        delivery_note = DeliveryNoteResellerFactory(
+            order=OrderFactory(reseller=my_reseller), created_by=user
+        )
+        InvoiceReseller.objects.filter(pk=invoice.pk).update(is_finalized=True)
+        DeliveryNoteReseller.objects.filter(pk=delivery_note.pk).update(
+            is_finalized=True
+        )
+        invoice_url = f"/api/commissioning/invoices/{invoice.id}/"
+        delivery_note_url = f"/api/commissioning/delivery_notes/{delivery_note.id}/"
+
+        for_customer = customer_caller_client.get(invoice_url)
+        for_office = api_client.get(invoice_url)
+
+        assert for_customer.status_code == status.HTTP_200_OK
+        assert for_customer.data["note"] == ""
+        assert for_customer.data["created_by_name"] is None
+        assert (
+            customer_caller_client.get(delivery_note_url).data["created_by_name"]
+            is None
+        )
+        assert for_office.data["note"] == "Pays late"
+        assert for_office.data["created_by_name"]
+        assert api_client.get(delivery_note_url).data["created_by_name"]
 
     def test_delivery_note_create_forbidden(self, customer_caller_client):
         # write_permission = IsOffice

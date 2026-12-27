@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import BindingDict
 
+from apps.authz.permissions import IsStaff, has_any_role
 from core.errors import JasminError
 
 from ..models import ContactEntity
@@ -435,6 +436,9 @@ class CreatedByNameMixin:
     as ``LinePricingFieldsMixin``.
     """
 
+    if TYPE_CHECKING:
+        context: dict[str, Any]
+
     def get_fields(self):
         fields = super().get_fields()
         field = serializers.SerializerMethodField()
@@ -445,6 +449,11 @@ class CreatedByNameMixin:
 
     def get_created_by_name(self, obj) -> str | None:
         """Return a human-readable name for ``created_by``."""
+        # For staff readers only: a customer reads their own documents through
+        # the same serializer, and the fallback is the staff member's login address.
+        request = self.context.get("request")
+        if request is None or not has_any_role(request, *IsStaff.required_roles):
+            return None
         user = obj.created_by
         if not user:
             return None

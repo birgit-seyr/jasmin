@@ -12,11 +12,12 @@ from drf_spectacular.utils import (
 from rest_framework import serializers as drf_serializers
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.authz.permissions import IsOffice, RolePermissionsMixin
+from core.parsers import SizeLimitedJSONParser
 from core.serializers import ErrorResponseSerializer
 
 from ..errors import ShareImportApplyFailed, ShareImportValidationFailed
@@ -119,7 +120,7 @@ class ShareImportBatchViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSe
     write_permission = IsOffice
     serializer_class = ShareImportBatchSerializer
     queryset = ShareImportBatch.objects.all()
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    parser_classes = [MultiPartParser, FormParser, SizeLimitedJSONParser]
 
     @extend_schema(
         parameters=[

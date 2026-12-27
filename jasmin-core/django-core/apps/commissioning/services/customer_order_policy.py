@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 from django.utils import timezone
 from isoweek import Week
 
+from apps.authz.permissions import IsStaff
 from apps.shared.money import to_decimal
 from core.errors import JasminError
 
@@ -37,10 +38,13 @@ from ..errors import (
     PastWeekError,
 )
 from ..models import OrdersDeliveryDay
+from ..scoping import is_privileged
 from ..utils.iso_week_utils import compute_rolled_back_week
 from .order_days import ORDER_DAY_FIELDS
 
 if TYPE_CHECKING:
+    from rest_framework.request import Request
+
     from ..models import Offer, OrderContent, Reseller
 
 
@@ -74,6 +78,17 @@ def restrict_customer_line_delete(instance: OrderContent) -> None:
     (``assert_customer_line_deletable``)."""
     _assert_ordering_open_for(instance)
     assert_customer_line_deletable(instance)
+
+
+def hide_office_order_note(request: Request, *rows: dict[str, Any] | None) -> None:
+    """Empty ``order_note`` on the order ``rows`` for a caller without a staff
+    role: it is the office's internal note on the order, and a customer reads
+    these rows on their order page."""
+    if is_privileged(request, privileged_roles=IsStaff.required_roles):
+        return
+    for row in rows:
+        if row is not None:
+            row["order_note"] = ""
 
 
 def _assert_ordering_open_for(instance: OrderContent) -> None:

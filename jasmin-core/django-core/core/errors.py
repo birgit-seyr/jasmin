@@ -172,6 +172,13 @@ class ConflictError(JasminError):
     http_status = 409
 
 
+class RequestBodyTooLarge(JasminError):
+    """A JSON request body is longer than ``JSON_BODY_MAX_BYTES``."""
+
+    code = "request.body_too_large"
+    http_status = 413
+
+
 class RateLimitError(JasminError):
     """Caller exceeded a rate limit."""
 
@@ -202,6 +209,7 @@ __all__ = [
     "ForbiddenError",
     "NotFoundError",
     "ConflictError",
+    "RequestBodyTooLarge",
     "RateLimitError",
     "InternalError",
 ]

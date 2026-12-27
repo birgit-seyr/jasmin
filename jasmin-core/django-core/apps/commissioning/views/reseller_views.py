@@ -69,6 +69,7 @@ from ..services.finalization_quota import (
     FinalizationReservation,
     reserve_finalizations,
 )
+from ..services.finalize_utils import lock_invoice_numbers, lock_open_document
 from ..services.payment_receipts import queue_payment_receipts
 from ..utils.lookup import get_or_404
 from ..utils.query_params import validate_query_params
@@ -329,6 +330,7 @@ class BulkCreateDocumentsFromOrdersView(APIViewRolePermissionsMixin, APIView):
                 count=len(to_finalize),
                 actor=request.user,
             )
+            lock_invoice_numbers()
 
         def handler(
             order: Order,
@@ -562,6 +564,7 @@ class BulkDeleteDocumentsView(APIViewRolePermissionsMixin, APIView):
                     )
                     return
 
+                lock_open_document(delivery_note)
                 invoice = _get_invoice_for_delivery_note(delivery_note)
                 if invoice:
                     errors.append(
@@ -605,6 +608,7 @@ class BulkDeleteDocumentsView(APIViewRolePermissionsMixin, APIView):
                     )
                     return
 
+                lock_open_document(invoice)
                 invoice_number = invoice.full_number
                 invoice.delete()
                 results.append(
@@ -1000,6 +1004,7 @@ class BulkCreateSummaryInvoiceFromOrdersView(APIViewRolePermissionsMixin, APIVie
             ),
             actor=request.user,
         )
+        lock_invoice_numbers()
 
         delivery_notes = []
         errors: list[dict[str, Any]] = []

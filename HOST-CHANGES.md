@@ -10,6 +10,13 @@ notice is in `CHANGELOG.md`.
 
 ## Unreleased
 
+- Recommended: put `core.parsers.SizeLimitedJSONParser` in place of DRF's
+  `JSONParser` in `REST_FRAMEWORK["DEFAULT_PARSER_CLASSES"]`. DRF parses a JSON
+  body whole in memory, at about 26 MB per MB for a hostile one, and Django's
+  upload limits don't apply to it. The parser answers a JSON body over 5 MB with
+  status 413 before parsing it; a `JSON_BODY_MAX_BYTES` setting changes the
+  ceiling. Without the step everything works as before.
+
 ## v2026.12.22
 
 - Add `nh3 >= 0.3.8` to the dependencies of the package. jasmin cleans the

@@ -149,11 +149,31 @@ class DeliveryStationSerializer(
     iban_masked = serializers.SerializerMethodField()
     iban_stored = serializers.SerializerMethodField()
 
+    # What a reader without a staff role gets of any station: where it is and
+    # how collecting there works. The rest of the row is the office's — the
+    # host's e-mail addresses, phone numbers and VAT ID from the contact a
+    # linked reseller shares, the fees the farm pays the station. The catalogue
+    # read carries no row filter unless ``?member=`` is supplied, so every
+    # member reads these of every station.
+    MEMBER_FIELDS = (
+        "id",
+        "is_active",
+        "short_name",
+        "company_name",
+        "address",
+        "zip_code",
+        "city",
+        "country",
+        "coords_lat",
+        "coords_lon",
+        "info",
+        "picture",
+        "photo_link",
+        "self_service",
+    )
     # The station-operational block: the door/lockbox code and the host's
     # direct line. A member needs these for the stop they actually collect
-    # from and for no other — the catalogue read carries no row filter unless
-    # ``?member=`` is supplied, so without this every member reads every
-    # station's entry code.
+    # from and for no other.
     MEMBER_PRIVATE_FIELDS = (
         "access_code",
         "contact_name",
@@ -354,10 +374,10 @@ class DeliveryStationSerializer(
         # ``own_station_ids`` comes from the viewset context and holds the
         # stations this member collects from.
         own_station_ids = self.context.get("own_station_ids") or frozenset()
-        if instance.pk not in own_station_ids:
-            for field in self.MEMBER_PRIVATE_FIELDS:
-                data.pop(field, None)
-        return data
+        visible = set(self.MEMBER_FIELDS)
+        if instance.pk in own_station_ids:
+            visible.update(self.MEMBER_PRIVATE_FIELDS)
+        return {key: value for key, value in data.items() if key in visible}
 
 
 # ========================================

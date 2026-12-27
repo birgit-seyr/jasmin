@@ -808,6 +808,12 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # DRF's defaults, with a ceiling on JSON bodies, which the upload limits miss.
+    "DEFAULT_PARSER_CLASSES": [
+        "core.parsers.SizeLimitedJSONParser",
+        "rest_framework.parsers.FormParser",
+        "rest_framework.parsers.MultiPartParser",
+    ],
     "DEFAULT_THROTTLE_CLASSES": [
         # Tenant-aware: namespaces each scope's cache bucket by schema so a
         # shared egress IP can't burn one tenant's login/register limit and 429

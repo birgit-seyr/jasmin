@@ -260,10 +260,10 @@ const CurrentWeekDelivery = ({
                 <Tag color="purple">{group.physicalVariations.join(" + ")}</Tag>
               )}
               {usesJokers && group.jokerTaken && (
-                <Tag color="darkorange">Joker</Tag>
+                <Tag className="joker-tag">Joker</Tag>
               )}
               {group.donationJokerTaken && (
-                <Tag color="darkorange">{t("members.donation_joker_tag")}</Tag>
+                <Tag className="joker-tag">{t("members.donation_joker_tag")}</Tag>
               )}
               {group.articles.length > 0 && (
                 <Text type="secondary">

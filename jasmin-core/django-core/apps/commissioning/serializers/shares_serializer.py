@@ -39,7 +39,11 @@ from .serializers_mixin import (
     mask_capacity_for_anonymous,
     rows_being_serialized,
 )
-from .share_sizes_serializer import ActiveSizesMixin, SizeCompositionMixin
+from .share_sizes_serializer import (
+    SHARE_SIZE_INTERNAL_FIELDS,
+    ActiveSizesMixin,
+    SizeCompositionMixin,
+)
 
 
 class _EmptyToZeroIntegerField(serializers.IntegerField):
@@ -260,7 +264,7 @@ class ShareTypeVariationSerializer(
         mask_capacity_for_anonymous(
             ret,
             self.context.get("request"),
-            internal_fields=("is_component", "components"),
+            internal_fields=SHARE_SIZE_INTERNAL_FIELDS,
         )
         return ret
 

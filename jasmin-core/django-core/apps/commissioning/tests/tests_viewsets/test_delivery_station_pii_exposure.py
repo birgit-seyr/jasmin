@@ -4,13 +4,14 @@
 scope, its queryset is the whole tenant catalogue — so every field the
 serializer emits is readable by every member-role login, for every station.
 
-Two things must therefore not be in that payload. ``ContactEntity.iban`` is an
-``EncryptedCharField``; it reaches the row at all only because
-``get_contact_annotations`` flattens every scalar contact column onto the
-queryset, and ``ResellerSerializer`` already drops it over the same shared row
-rather than undo encryption-at-rest for a bulk read. The station-operational
-block (door code, host's direct line) is what a member needs for the stop they
-actually collect from, and nobody else's.
+A member therefore gets a short list of fields: where a station is and how
+collecting there works. The contact row a linked reseller shares (e-mail
+addresses, phone numbers, VAT ID) and the fees the farm pays the station are the
+office's. ``ContactEntity.iban`` is an ``EncryptedCharField``; it reaches the row
+at all only because ``get_contact_annotations`` flattens every scalar contact
+column onto the queryset, and no reader gets it decrypted. The
+station-operational block (door code, host's direct line) is what a member needs
+for the stop they actually collect from, and nobody else's.
 """
 
 from __future__ import annotations
@@ -38,6 +39,25 @@ OPERATIONAL_FIELDS = (
     "contact_phone",
     "messenger_group_link",
 )
+CATALOGUE_FIELDS = {
+    "id",
+    "is_active",
+    "short_name",
+    "company_name",
+    "address",
+    "zip_code",
+    "city",
+    "country",
+    "coords_lat",
+    "coords_lon",
+    "info",
+    "picture",
+    "photo_link",
+    "self_service",
+}
+HOST_EMAIL = "host@example.test"
+HOST_PHONE = "+41 79 111 22 33"
+HOST_VAT_ID = "CHE-123.456.789"
 
 # A Monday inside ``SubscriptionFactory``'s default 2026-01-05 → 2027-01-03
 # window. ``get_queryset`` decides "is this subscription still current" against
@@ -60,10 +80,18 @@ def _client(user):
 
 def _station_with_bank_details(**kwargs):
     contact = ContactEntityFactory(
-        iban=IBAN, address="Hauptstrasse 1", zip_code="4051", city="Basel"
+        iban=IBAN,
+        address="Hauptstrasse 1",
+        zip_code="4051",
+        city="Basel",
+        email=HOST_EMAIL,
+        order_email=HOST_EMAIL,
+        phone=HOST_PHONE,
+        uid=HOST_VAT_ID,
     )
     return DeliveryStationFactory(
         contact=contact,
+        fee_per_box_net="1.25",
         access_code=ACCESS_CODE,
         contact_name="Station Host",
         contact_phone="+41 61 000 00 00",
@@ -106,6 +134,41 @@ class TestDeliveryStationMemberExposure:
         for row in _rows(response):
             assert IBAN not in str(row)
 
+    def test_member_gets_only_the_catalogue_fields_of_a_foreign_station(
+        self, tenant, member_user
+    ):
+        station = _station_with_bank_details()
+
+        response = _client(member_user).get(self.URL)
+
+        assert response.status_code == 200
+        row = next(row for row in _rows(response) if row["id"] == station.id)
+        assert set(row) == CATALOGUE_FIELDS
+        assert row["address"] == "Hauptstrasse 1"
+        for private in (HOST_EMAIL, HOST_PHONE, HOST_VAT_ID, "1.25"):
+            assert private not in str(row)
+
+    def test_member_gets_the_same_fields_of_a_single_station(self, tenant, member_user):
+        station = _station_with_bank_details()
+
+        response = _client(member_user).get(
+            reverse("delivery_station-detail", kwargs={"pk": station.pk})
+        )
+
+        assert response.status_code == 200
+        assert set(response.json()) == CATALOGUE_FIELDS
+
+    def test_staff_read_the_host_contact_and_the_fees(self, tenant, api_client):
+        station = _station_with_bank_details()
+
+        response = api_client.get(self.URL)
+
+        row = next(row for row in _rows(response) if row["id"] == station.id)
+        assert row["email"] == HOST_EMAIL
+        assert row["phone"] == HOST_PHONE
+        assert row["uid"] == HOST_VAT_ID
+        assert row["fee_per_box_net"] == "1.25"
+
     def test_member_cannot_read_the_door_code_of_a_foreign_station(
         self, tenant, member_user
     ):
@@ -142,6 +205,7 @@ class TestDeliveryStationMemberExposure:
         mine = [row for row in _rows(response) if row["id"] == own.id]
         assert mine, "the member's own station is missing from the catalogue"
         assert mine[0]["access_code"] == ACCESS_CODE
+        assert set(mine[0]) == CATALOGUE_FIELDS | set(OPERATIONAL_FIELDS)
         # …and still no bank details, even on their own station.
         assert IBAN not in str(mine[0])
 

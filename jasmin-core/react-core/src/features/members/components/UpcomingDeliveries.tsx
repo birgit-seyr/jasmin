@@ -169,9 +169,9 @@ const UpcomingDeliveries = ({
         <span className="delivery-row__what">
           <span>{orderedShareName(delivery, getShareTypeVariationSizeLabel)}</span>
           <Text type="secondary">{delivery.delivery_station_name}</Text>
-          {delivery.joker_taken && <Tag color="darkorange">Joker</Tag>}
+          {delivery.joker_taken && <Tag className="joker-tag">Joker</Tag>}
           {delivery.donation_joker_taken && (
-            <Tag color="darkorange">{t("members.donation_joker_tag")}</Tag>
+            <Tag className="joker-tag">{t("members.donation_joker_tag")}</Tag>
           )}
           {delivery.requires_optin && onToggleOptin && (
             <DeliveryOptinSwitch

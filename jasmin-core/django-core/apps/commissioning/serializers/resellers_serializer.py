@@ -613,9 +613,15 @@ class InvoiceResellerSerializer(
     def to_representation(self, instance):
         self._recipient_cache = instance.resolved_recipient()
         try:
-            return super().to_representation(instance)
+            data = super().to_representation(instance)
         finally:
             self._recipient_cache = None
+        # The office's own note on the invoice; the customer reads this row to
+        # build their PDF.
+        request = self.context.get("request")
+        if request is None or not has_any_role(request, *IsStaff.required_roles):
+            data["note"] = ""
+        return data
 
     def _recipient(self, obj) -> dict:
         # Fresh resolve if a field method is ever invoked outside

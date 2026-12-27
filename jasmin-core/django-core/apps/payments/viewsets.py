@@ -23,11 +23,10 @@ from rest_framework.response import Response
 
 from apps.authz.permissions import (
     IsOffice,
-    IsStaff,
     IsStaffOrMember,
     RolePermissionsMixin,
 )
-from apps.authz.scoping import enforce_owner, scope_by_user_attr
+from apps.authz.scoping import enforce_owner, is_privileged, scope_by_user_attr
 from apps.shared.money import round_money
 from apps.shared.openapi_params import catalogue_parameter
 from apps.shared.pii_logging import PIIReadLoggingMixin
@@ -211,14 +210,16 @@ class BillingProfileViewSet(
         # ``read_permission = IsStaffOrMember`` lets a member GET their OWN
         # profile (queryset scoped to it). The office serializer exposes the
         # internal ``notes`` field — ``read_only_fields`` guards writes, not
-        # reads — so serve member-role callers the narrowed serializer on the
-        # read actions. Staff keep the full serializer; writes are office-only;
-        # anonymous / schema-generation fall through to the office shape.
+        # reads — so serve every caller the queryset scopes to their own profile
+        # the narrowed serializer on the read actions: a member, also one who
+        # holds a crew role beside it. The roles that read every profile keep
+        # the full serializer; writes are office-only; anonymous /
+        # schema-generation fall through to the office shape.
         request = self.request
         if (
             self.action in {"list", "retrieve"}
             and request.user.is_authenticated
-            and not IsStaff().has_permission(request, self)
+            and not is_privileged(request)
         ):
             return BillingProfileMemberSerializer
         return BillingProfileSerializer

@@ -107,6 +107,21 @@ class TestBillingProfileViewSet:
         assert "iban" not in resp.data
         assert "iban_masked" in resp.data
 
+    @pytest.mark.parametrize("crew_role", ["gardener", "staff"])
+    def test_a_member_with_a_crew_role_gets_no_office_notes_either(
+        self, member_api_client, member, tenant, billing_profile, crew_role
+    ):
+        member.user.roles = ["member", crew_role]
+        member.user.save(update_fields=["roles"])
+        billing_profile.notes = "internal: flagged for manual review"
+        billing_profile.save(update_fields=["notes"])
+
+        resp = member_api_client.get(f"{self.URL}{billing_profile.pk}/")
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["id"] == str(billing_profile.pk)
+        assert "notes" not in resp.data
+
     def test_office_read_still_includes_notes(
         self, api_client, tenant, billing_profile
     ):

@@ -837,6 +837,8 @@ class SubscriptionSerializer(
         data = super().to_representation(instance)
         data["member"] = instance.member_id
         data["share_type_variation"] = instance.share_type_variation_id
+        # Only the offer mail carries this token: it answers the offer without a login.
+        data["notification_token"] = None
         # Members read their own subscriptions here. The names are staff login
         # addresses, and the office writes both reasons.
         request = self.context.get("request")
