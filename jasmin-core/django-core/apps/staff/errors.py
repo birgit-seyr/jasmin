@@ -35,6 +35,13 @@ class InvalidWeeklyPlanAssignment(BadRequestError):
     code = "staff.invalid_weekly_plan_assignment"
 
 
+class WeeklyPlanChangedMeanwhile(ConflictError):
+    """A whole-week save built on a grid the week no longer matches: saving it
+    would delete what was planned there since. The client reloads the week."""
+
+    code = "staff.weekly_plan_changed_meanwhile"
+
+
 class WeeklyPlanCopyTargetNotEmpty(ConflictError):
     """Copy refused because the target week already holds weekly-plan rows —
     copying would silently merge two plans. Clear the target week first."""
@@ -207,6 +214,7 @@ __all__ = [
     "EmployeeNotFound",
     "WeeklyPlanCategoryNotFound",
     "InvalidWeeklyPlanAssignment",
+    "WeeklyPlanChangedMeanwhile",
     "WeeklyPlanCopyTargetNotEmpty",
     "WeeklyPlanCopySourceRowsOutOfRange",
     "WeeklyPlanCopySourceCategoryInactive",

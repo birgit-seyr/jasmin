@@ -587,6 +587,8 @@ class ForecastService:
             for default_share_content in DefaultShareContent.objects.filter(
                 share_type_variation_id__in=variation_ids,
                 share_article=share_article,
+                unit=unit,
+                size=size,
                 year=year,
                 delivery_week=delivery_week,
             )

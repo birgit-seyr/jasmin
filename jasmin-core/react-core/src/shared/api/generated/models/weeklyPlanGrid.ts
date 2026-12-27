@@ -11,6 +11,8 @@ import type { WeeklyPlanEmployee } from './weeklyPlanEmployee';
 export interface WeeklyPlanGrid {
   year: number;
   week: number;
+  /** Changes whenever the week's rows do; a save names it. */
+  revision: string;
   categories: WeeklyPlanCategoryGrid[];
   employees: WeeklyPlanEmployee[];
 }

@@ -117,6 +117,35 @@ describe("WeeklyStaffPlan saving", () => {
     );
   });
 
+  it("names the state of the week each save builds on, a queued one the state the save before it left", async () => {
+    const confirms: (() => void)[] = [];
+    staffApi.replaceWeek.mockImplementation(
+      (data: WeeklyPlanReplaceRequest) =>
+        new Promise<WeeklyPlanGrid>((resolve) => {
+          confirms.push(() => resolve(weekGrid({ ...data })));
+        }),
+    );
+    const { user } = renderPlan({ gcTime: 60_000 });
+    await screen.findByText("Harvest", { selector: "th" });
+
+    await user.click(paletteChip("Ben"));
+    await user.click(cellButton("Harvest", 2, MONDAY));
+    await waitFor(() => expect(confirms).toHaveLength(1));
+    await user.click(paletteChip("Anna"));
+    await user.click(cellButton("Packing", 1, FRIDAY));
+    confirms[0]!();
+    await waitFor(() => expect(staffApi.replaceWeek).toHaveBeenCalledTimes(2));
+
+    const [first, second] = staffApi.replaceWeek.mock.calls.map(
+      (call) => call[0] as WeeklyPlanReplaceRequest,
+    );
+    expect(first!.base_revision).toBe(weekGrid({ assignments: PLANNED }).revision);
+    expect(second!.base_revision).toBe(
+      weekGrid({ assignments: first!.assignments }).revision,
+    );
+    expect(second!.base_revision).not.toBe(first!.base_revision);
+  });
+
   it("takes a refused edit back though the week can't be read again", async () => {
     vi.spyOn(message, "error").mockImplementation(noToast);
     const { user } = renderPlan({ gcTime: 60_000 });

@@ -156,6 +156,82 @@ def test_replace_all_is_whole_week_replace(api_client, category, employees):
     assert rows.first().employee_id == bob.id
 
 
+def _grid(client):
+    return client.get(reverse("weekly_plan-grid"), {"year": YEAR, "week": WEEK}).data
+
+
+def _save(client, assignments, base_revision):
+    return client.post(
+        reverse("weekly_plan-list"),
+        {
+            "year": YEAR,
+            "week": WEEK,
+            "assignments": assignments,
+            "base_revision": base_revision,
+        },
+        format="json",
+    )
+
+
+def test_a_save_built_on_an_outdated_grid_is_refused(api_client, category, employees):
+    alice, bob = employees
+    seen = _grid(api_client)["revision"]
+    # Someone else plans Bob after the grid was loaded.
+    WeeklyPlan.objects.create(
+        year=YEAR,
+        week=WEEK,
+        day=5,
+        weekly_plan_category=category,
+        row_index=0,
+        employee=bob,
+    )
+
+    response = _save(api_client, [_assign(category, 0, 0, alice)], seen)
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.data["code"] == "staff.weekly_plan_changed_meanwhile"
+    assert list(
+        WeeklyPlan.objects.filter(year=YEAR, week=WEEK).values_list(
+            "employee_id", flat=True
+        )
+    ) == [bob.id]
+
+
+def test_each_save_answers_with_the_revision_the_next_one_names(
+    api_client, category, employees
+):
+    alice, bob = employees
+    first = _save(
+        api_client, [_assign(category, 0, 0, alice)], _grid(api_client)["revision"]
+    )
+
+    second = _save(
+        api_client,
+        [_assign(category, 0, 0, alice), _assign(category, 1, 2, bob)],
+        first.data["revision"],
+    )
+
+    assert first.status_code == status.HTTP_200_OK, first.content
+    assert second.status_code == status.HTTP_200_OK, second.content
+    assert second.data["revision"] != first.data["revision"]
+    assert second.data["revision"] == _grid(api_client)["revision"]
+
+
+def test_the_revision_counts_a_row_no_grid_shows(api_client, category, employees):
+    alice, _ = employees
+    seen = _grid(api_client)["revision"]
+    WeeklyPlan.objects.create(
+        year=YEAR,
+        week=WEEK,
+        day=1,
+        weekly_plan_category=category,
+        row_index=category.max_lines,
+        employee=alice,
+    )
+
+    assert _grid(api_client)["revision"] != seen
+
+
 def test_same_employee_may_occupy_many_cells(api_client, category, employees):
     alice, _ = employees
     response = api_client.post(

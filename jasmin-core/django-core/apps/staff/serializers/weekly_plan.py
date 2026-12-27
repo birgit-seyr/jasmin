@@ -24,6 +24,14 @@ class WeeklyPlanReplaceSerializer(IsoWeekBodyMixin):
     year = serializers.IntegerField(min_value=2000, max_value=2100)
     week = serializers.IntegerField(min_value=1, max_value=53)
     assignments = WeeklyPlanAssignmentSerializer(many=True)
+    base_revision = serializers.CharField(
+        required=False,
+        help_text=(
+            "The ``revision`` of the grid the assignments were built on. The "
+            "save is refused with ``staff.weekly_plan_changed_meanwhile`` when "
+            "the week holds other rows by now; left out, it overwrites them."
+        ),
+    )
 
 
 class WeeklyPlanCopySerializer(IsoWeekBodyMixin):
@@ -83,6 +91,9 @@ class WeeklyPlanCategoryGridSerializer(serializers.Serializer):
 class WeeklyPlanGridSerializer(serializers.Serializer):
     year = serializers.IntegerField()
     week = serializers.IntegerField()
+    revision = serializers.CharField(
+        help_text="Changes whenever the week's rows do; a save names it."
+    )
     categories = WeeklyPlanCategoryGridSerializer(many=True)
     employees = WeeklyPlanEmployeeSerializer(many=True)
 

@@ -375,15 +375,12 @@ class DocumentationSummaryService:
         if not theoretical_entries:
             return None, None, None
 
-        try:
-            first_entry = theoretical_entries[0]
-            return (
-                first_entry.forecast.bed_number,
-                first_entry.forecast.note,
-                first_entry.forecast.plot.name,
-            )
-        except AttributeError:
+        forecast = getattr(theoretical_entries[0], "forecast", None)
+        if forecast is None:
             return None, None, None
+        # A forecast needs no plot; its bed number and note count without one.
+        plot = forecast.plot
+        return forecast.bed_number, forecast.note, plot.name if plot else None
 
     @staticmethod
     def _build_result_entry(

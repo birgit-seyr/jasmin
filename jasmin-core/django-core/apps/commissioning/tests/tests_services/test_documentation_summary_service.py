@@ -16,6 +16,7 @@ from apps.commissioning.services.documentation_summary_service import (
 from apps.commissioning.services.stock_service import StockService
 from apps.commissioning.tests.factories import (
     AdditionalTheoreticalPurchaseFactory,
+    ForecastFactory,
     HarvestFactory,
     PurchaseFactory,
     ResellerFactory,
@@ -111,6 +112,27 @@ class TestGetForecastFields:
         entry.forecast.plot.name = "Field A"
         result = DocumentationSummaryService._get_forecast_fields([entry])
         assert result == ("B1", "test note", "Field A")
+
+    @pytest.mark.django_db
+    def test_a_forecast_without_a_plot_keeps_its_bed_number_and_note(self, tenant):
+        forecast = ForecastFactory(
+            plot=None, bed_number="7", note="erst die hintere Reihe"
+        )
+        entry = TheoreticalHarvestFactory(forecast=forecast)
+
+        result = DocumentationSummaryService._get_forecast_fields([entry])
+
+        assert result == ("7", "erst die hintere Reihe", None)
+
+    @pytest.mark.django_db
+    def test_an_entry_without_a_forecast_has_none_of_the_three(self, tenant):
+        entry = TheoreticalHarvestFactory(forecast=None)
+
+        assert DocumentationSummaryService._get_forecast_fields([entry]) == (
+            None,
+            None,
+            None,
+        )
 
 
 # ---------------------------------------------------------------------------

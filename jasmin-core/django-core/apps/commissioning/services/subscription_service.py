@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Max
 from django.utils import timezone
 from isoweek import Week
 
@@ -37,8 +37,7 @@ from ..models import (
 from .additional_share_policy import (
     assert_additional_share_has_base,
     assert_additional_share_has_base_on_update,
-    base_terms,
-    coverage_end,
+    end_additional_shares_past_base,
 )
 from .capacity_reservation_service import CapacityReservationService
 from .delivery_cycle import filter_weeks_by_delivery_cycle
@@ -502,64 +501,9 @@ class SubscriptionService:
             subscription.cancellation_reason = reason
             subscription.save(update_fields=["cancellation_reason"])
 
-        self._end_additional_shares_past_base(subscription, cancelled_by)
+        end_additional_shares_past_base(subscription, cancelled_by)
 
         return subscription
-
-    def _end_additional_shares_past_base(
-        self, base: Subscription, cancelled_by: Any
-    ) -> None:
-        """End the member's confirmed additional shares that run past the
-        cancelled base and that no confirmed base covers any longer, in the same
-        transaction, so none is packed without a base box.
-
-        Coverage counts from this week for a share that has started. Such a
-        share is cancelled on the Sunday the coverage ends, and never before the
-        next Sunday, so weeks already packed keep their deliveries. A share that
-        starts after the next Sunday with no base on its first week ends the day
-        before it starts. Cancelling an additional share ends nothing else."""
-        if ShareTypeVariation.objects.filter(
-            pk=base.share_type_variation_id, share_type__is_additional_share_type=True
-        ).exists():
-            return
-
-        from ..utils.iso_week_utils import next_sunday
-        from .member_cancellation import _force_end_subscription
-
-        additional_shares = Subscription.objects.filter(
-            Q(valid_until__isnull=True)
-            | Q(valid_until__gt=base.cancelled_effective_at),
-            member_id=base.member_id,
-            admin_confirmed=True,
-            cancelled_at__isnull=True,
-            share_type_variation__share_type__is_additional_share_type=True,
-        )
-        terms = base_terms(base.member_id, confirmed_only=True)
-        earliest_end = next_sunday(timezone.localdate())
-        this_monday = earliest_end - timedelta(days=6)
-        for additional_share in additional_shares:
-            covered_until = coverage_end(
-                terms, max(additional_share.valid_from, this_monday)
-            )
-            term_end = effective_term_end(additional_share) or datetime.date.max
-            if covered_until is not None and covered_until >= term_end:
-                continue
-            if covered_until is None and additional_share.valid_from > earliest_end:
-                _force_end_subscription(
-                    additional_share,
-                    effective=additional_share.valid_from - timedelta(days=1),
-                    now=timezone.now(),
-                    cancelled_by=cancelled_by,
-                )
-                continue
-            # A base force-ended on a member's exit may end mid-week.
-            effective_at = max(next_sunday(covered_until or earliest_end), earliest_end)
-            if effective_at < term_end:
-                self.cancel_subscription(
-                    additional_share,
-                    cancelled_by=cancelled_by,
-                    effective_at=effective_at,
-                )
 
     # ------------------------------------------------------------------
     # Private helpers

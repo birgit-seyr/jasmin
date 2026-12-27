@@ -278,6 +278,46 @@ class TestCancellingABaseEndsItsAdditionalShares:
         # Only Wednesday 2026-04-08 lies before the end.
         assert ShareDelivery.objects.filter(subscription=additional).count() == 1
 
+    def test_one_under_notice_to_a_later_date_ends_with_the_base_too(self, station_day):
+        member = MemberFactory()
+        base = _confirmed(member, _base_variation(), station_day)
+        additional = _confirmed(member, _addon_variation(), station_day)
+        service = SubscriptionService()
+        service.cancel_subscription(
+            additional,
+            cancelled_by=JasminUserFactory(),
+            effective_at=datetime.date(2026, 5, 17),
+        )
+        effective_at = datetime.date(2026, 4, 12)
+
+        service.cancel_subscription(
+            base, cancelled_by=JasminUserFactory(), effective_at=effective_at
+        )
+
+        additional.refresh_from_db()
+        assert additional.cancelled_effective_at == effective_at
+        assert ShareDelivery.objects.filter(subscription=additional).count() == 1
+
+    def test_one_under_notice_to_an_earlier_date_keeps_its_end(self, station_day):
+        member = MemberFactory()
+        base = _confirmed(member, _base_variation(), station_day)
+        additional = _confirmed(member, _addon_variation(), station_day)
+        service = SubscriptionService()
+        service.cancel_subscription(
+            additional,
+            cancelled_by=JasminUserFactory(),
+            effective_at=datetime.date(2026, 4, 12),
+        )
+
+        service.cancel_subscription(
+            base,
+            cancelled_by=JasminUserFactory(),
+            effective_at=datetime.date(2026, 5, 17),
+        )
+
+        additional.refresh_from_db()
+        assert additional.cancelled_effective_at == datetime.date(2026, 4, 12)
+
     def test_one_starting_after_the_base_ends_never_starts(self, station_day):
         member = MemberFactory()
         base = _confirmed(member, _base_variation(), station_day)

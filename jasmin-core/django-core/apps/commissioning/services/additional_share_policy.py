@@ -6,7 +6,7 @@ one while they hold non-additional (base) shares covering the additional share's
 whole period; a base and its renewal cover it together. A create or draft edit
 may lean on a draft base, so a member can sign up for both at once; a confirm
 needs confirmed bases, and cancelling a base cancels the additional shares it
-leaves uncovered (``SubscriptionService.cancel_subscription``).
+leaves uncovered (:func:`end_additional_shares_past_base`).
 """
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
+from django.utils import timezone
 
 from ..errors import (
     AdditionalShareBaseNotConfirmed,
@@ -122,6 +123,71 @@ def assert_confirmed_base_covers(subscription: Subscription) -> None:
     )
     if covered_until is None or covered_until < term_end:
         raise AdditionalShareBaseNotConfirmed()
+
+
+def end_additional_shares_past_base(base: Subscription, cancelled_by: Any) -> None:
+    """End the member's confirmed additional shares that run past the cancelled
+    ``base`` and that no confirmed base covers any longer, in the caller's
+    transaction, so none is packed without a base box.
+
+    Coverage counts from this week for a share that has started. Such a share
+    is cancelled on the Sunday the coverage ends, and never before the next
+    Sunday, so weeks already packed keep their deliveries. A share that starts
+    after the next Sunday with no base on its first week ends the day before it
+    starts. A share under notice to a later date ends earlier too. Cancelling an
+    additional share ends nothing else."""
+    if ShareTypeVariation.objects.filter(
+        pk=base.share_type_variation_id, share_type__is_additional_share_type=True
+    ).exists():
+        return
+
+    from ..utils.iso_week_utils import next_sunday
+    from .member_cancellation import _force_end_subscription
+    from .subscription_service import SubscriptionService
+
+    additional_shares = Subscription.objects.filter(
+        Q(valid_until__isnull=True) | Q(valid_until__gt=base.cancelled_effective_at),
+        Q(cancelled_at__isnull=True)
+        | Q(cancelled_effective_at__gt=base.cancelled_effective_at),
+        member_id=base.member_id,
+        admin_confirmed=True,
+        share_type_variation__share_type__is_additional_share_type=True,
+    )
+    terms = base_terms(base.member_id, confirmed_only=True)
+    earliest_end = next_sunday(timezone.localdate())
+    this_monday = earliest_end - datetime.timedelta(days=6)
+    for additional_share in additional_shares:
+        covered_until = coverage_end(
+            terms, max(additional_share.valid_from, this_monday)
+        )
+        term_end = effective_term_end(additional_share) or datetime.date.max
+        if covered_until is not None and covered_until >= term_end:
+            continue
+        never_starts = (
+            covered_until is None and additional_share.valid_from > earliest_end
+        )
+        if never_starts:
+            effective_at = additional_share.valid_from - datetime.timedelta(days=1)
+        else:
+            # A base force-ended on a member's exit may end mid-week.
+            effective_at = max(next_sunday(covered_until or earliest_end), earliest_end)
+        if effective_at >= term_end:
+            continue
+        # ``cancel_subscription`` takes no date before the term, and returns a
+        # row that is already cancelled as it is.
+        if never_starts or additional_share.cancelled_at is not None:
+            _force_end_subscription(
+                additional_share,
+                effective=effective_at,
+                now=timezone.now(),
+                cancelled_by=cancelled_by,
+            )
+        else:
+            SubscriptionService().cancel_subscription(
+                additional_share,
+                cancelled_by=cancelled_by,
+                effective_at=effective_at,
+            )
 
 
 def subscriptions_holding(share_type_id: Any) -> QuerySet[Subscription]:

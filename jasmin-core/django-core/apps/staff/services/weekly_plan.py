@@ -9,6 +9,7 @@ The grid is a dense matrix the client stays dumb about: for each active
 
 from __future__ import annotations
 
+import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from datetime import date, timedelta
@@ -23,9 +24,11 @@ from core.db_locks import acquire_advisory_xact_lock
 
 from ..errors import (
     EmployeeAbsent,
+    EmployeeInactive,
     EmployeeNotFound,
     InvalidWeeklyPlanAssignment,
     WeeklyPlanCategoryNotFound,
+    WeeklyPlanChangedMeanwhile,
     WeeklyPlanCopySourceCategoryInactive,
     WeeklyPlanCopySourceRowsOutOfRange,
     WeeklyPlanCopyTargetNotEmpty,
@@ -49,6 +52,26 @@ def weekly_plan_lock(year: int, week: int) -> None:
     acquire_advisory_xact_lock(f"weekly_plan:{year}:{week}")
 
 
+def _week_rows(year: int, week: int) -> list[Mapping[str, Any]]:
+    return list(
+        WeeklyPlan.objects.filter(year=year, week=week).values(
+            "weekly_plan_category_id", "row_index", "day", "employee_id"
+        )
+    )
+
+
+def week_revision(rows: Iterable[Mapping[str, Any]]) -> str:
+    """A fingerprint of one week's rows, the ones no grid shows included: a
+    whole-week save deletes those too. The grid carries it, and a save that
+    names it is refused once the week holds other rows."""
+    lines = sorted(
+        f"{row['weekly_plan_category_id']}|{row['row_index']}|{row['day']}"
+        f"|{row['employee_id']}"
+        for row in rows
+    )
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16]
+
+
 def build_week_grid(year: int, week: int) -> dict[str, Any]:
     """Materialize the dense grid for one ISO week.
 
@@ -60,10 +83,9 @@ def build_week_grid(year: int, week: int) -> dict[str, Any]:
         WeeklyPlanCategory.objects.filter(is_active=True).order_by("sort_order", "name")
     )
 
+    week_rows = _week_rows(year, week)
     placed: dict[tuple[str, int, int], str] = {}
-    for row in WeeklyPlan.objects.filter(year=year, week=week).values(
-        "weekly_plan_category_id", "row_index", "day", "employee_id"
-    ):
+    for row in week_rows:
         row_index = row["row_index"]
         if row_index is None:  # a row without a grid position shows nowhere
             continue
@@ -124,17 +146,27 @@ def build_week_grid(year: int, week: int) -> dict[str, Any]:
     return {
         "year": year,
         "week": week,
+        "revision": week_revision(week_rows),
         "categories": category_grids,
         "employees": employees,
     }
 
 
 @transaction.atomic
-def replace_week(year: int, week: int, assignments: list[dict[str, Any]]) -> None:
+def replace_week(
+    year: int,
+    week: int,
+    assignments: list[dict[str, Any]],
+    *,
+    base_revision: str | None = None,
+) -> None:
     """Replace ALL weekly-plan rows for ``(year, week)`` with ``assignments``.
 
-    Whole-week last-write-wins: the client sends the full grid state, so the
-    week is wiped and rebuilt in one transaction. Each assignment is validated
+    The client sends the full grid state, so the week is wiped and rebuilt in
+    one transaction. ``base_revision`` is the revision of the grid the client
+    built that state on: when the week holds other rows by now — a Saturday
+    shift, another session's save — the save is refused, as it would delete
+    them unseen. Without it the last write wins. Each assignment is validated
     (category + employee exist, ``row_index`` within the category's ``max_lines``,
     no two assignments on the same cell, the employee not absent that day)
     before anything is written.
@@ -142,23 +174,28 @@ def replace_week(year: int, week: int, assignments: list[dict[str, Any]]) -> Non
     An employee planned on a day before an absence was entered there stays
     planned: the grid shows the conflict, and the week has to stay saveable
     until the office resolves it. On an absent day the employee keeps at most
-    as many cells as the week held; one more is refused.
+    as many cells as the week held; one more is refused. A deactivated employee
+    likewise keeps at most the cells the week held, on whichever days.
     """
     weekly_plan_lock(year, week)
+    rows_before = _week_rows(year, week)
+    if base_revision is not None and base_revision != week_revision(rows_before):
+        raise WeeklyPlanChangedMeanwhile(
+            f"Week {week}/{year} of the weekly plan was changed meanwhile.",
+            details={"year": year, "week": week},
+        )
     category_ids = {a["category_id"] for a in assignments}
     employee_ids = {a["employee_id"] for a in assignments}
 
     categories = {
         c.id: c for c in WeeklyPlanCategory.objects.filter(id__in=category_ids)
     }
-    valid_employee_ids = set(
-        Employee.objects.filter(id__in=employee_ids).values_list("id", flat=True)
+    employee_is_active = dict(
+        Employee.objects.filter(id__in=employee_ids).values_list("id", "is_active")
     )
-    planned_before = Counter(
-        WeeklyPlan.objects.filter(year=year, week=week).values_list(
-            "employee_id", "day"
-        )
-    )
+    planned_before = Counter((row["employee_id"], row["day"]) for row in rows_before)
+    cells_before = Counter(row["employee_id"] for row in rows_before)
+    cells: Counter[str] = Counter()
     absent = set(
         Absence.objects.filter(
             year=year, week=week, employee_id__in=employee_ids
@@ -186,10 +223,19 @@ def replace_week(year: int, week: int, assignments: list[dict[str, Any]]) -> Non
                 "does not show it. Reactivate it, or drop its assignments.",
                 field="category_id",
             )
-        if assignment["employee_id"] not in valid_employee_ids:
+        employee_id = assignment["employee_id"]
+        if employee_id not in employee_is_active:
             raise EmployeeNotFound(
-                f"Unknown employee: {assignment['employee_id']}",
+                f"Unknown employee: {employee_id}",
                 field="employee_id",
+            )
+        cells[employee_id] += 1
+        if (
+            not employee_is_active[employee_id]
+            and cells[employee_id] > cells_before[employee_id]
+        ):
+            raise EmployeeInactive(
+                f"Employee {employee_id} is deactivated.", field="employee_id"
             )
         row_index = assignment["row_index"]
         if not 0 <= row_index < category.max_lines:
@@ -464,9 +510,9 @@ def copy_week(
 ) -> dict[str, list[dict[str, Any]]]:
     """Copy every cell of ``from_week`` of ``from_year`` into an EMPTY
     ``to_week`` of ``year``, leaving out each employee's days of absence in
-    ``to_week``, and the Saturday: its rows are the Saturday shifts, kept on
-    their own page. ``from_year`` is ``year`` when not given; the year before
-    lets week 1 take the old year's last week.
+    ``to_week``, the cells of deactivated employees, and the Saturday: its rows
+    are the Saturday shifts, kept on their own page. ``from_year`` is ``year``
+    when not given; the year before lets week 1 take the old year's last week.
 
     An employee absent on a day of the source week gets back the cells they
     usually hold that day (:func:`_restore_returning_employees`). Returns those
@@ -553,9 +599,9 @@ def copy_week(
             employee_id=row.employee_id,
             row_index=row.row_index,
         )
-        for row in WeeklyPlan.objects.filter(year=source_year, week=from_week).exclude(
-            day=SATURDAY
-        )
+        for row in WeeklyPlan.objects.filter(
+            year=source_year, week=from_week, employee__is_active=True
+        ).exclude(day=SATURDAY)
         if (row.employee_id, row.day) not in absent
     ]
     restored, not_restored = _restore_returning_employees(

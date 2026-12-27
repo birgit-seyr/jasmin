@@ -7,6 +7,7 @@ import type { WeeklyPlanGrid } from "@shared/api/generated/models";
 import {
   getStaffWeeklyPlanCreateMutationKey,
   getStaffWeeklyPlanGridRetrieveQueryKey,
+  staffWeeklyPlanCreate,
   useStaffWeeklyPlanCreate,
 } from "@shared/api/generated/staff/staff";
 import type { StaffWeeklyPlanCreateMutationVariables } from "@shared/api/generated/staff/staff";
@@ -54,11 +55,36 @@ export function useSaveWeeklyPlan({ year, week }: PlanWeek) {
       mutationKey: getStaffWeeklyPlanCreateMutationKey(),
       scope: { id: "weekly-plan-save" },
       meta: { silent: true },
+      // The server refuses a save built on another state of the week than the
+      // one it holds. Read as the save starts, not as it is queued: the save
+      // before it has brought the week's new revision by then.
+      mutationFn: ({ data }) =>
+        staffWeeklyPlanCreate({
+          ...data,
+          base_revision: queryClient.getQueryData<WeeklyPlanGrid>(
+            getStaffWeeklyPlanGridRetrieveQueryKey({
+              year: data.year,
+              week: data.week,
+            }),
+          )?.revision,
+        }),
       onSuccess: (grid, { data }) => {
         confirmedGridsRef.current.set(`${data.year}|${data.week}`, grid);
+        // Only the revision: the cached cells may hold a newer edit already.
+        queryClient.setQueryData<WeeklyPlanGrid>(
+          getStaffWeeklyPlanGridRetrieveQueryKey({
+            year: data.year,
+            week: data.week,
+          }),
+          (cached) => cached && { ...cached, revision: grid.revision },
+        );
       },
       onError: (error, { data }) => {
-        notify.error(getErrorMessage(error, t("staff.save_failed")));
+        // Keyed, so the queued saves a conflict refuses in turn show one toast.
+        notify.error(
+          getErrorMessage(error, t("staff.save_failed")),
+          "weekly-plan-save",
+        );
         // A newer save of the week replaces it as a whole, so only the last one
         // puts the week back. The failing save still counts as running here.
         if (queryClient.isMutating(savesOfWeek(data)) > 1) return;

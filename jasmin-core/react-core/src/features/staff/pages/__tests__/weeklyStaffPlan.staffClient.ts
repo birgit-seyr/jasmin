@@ -33,13 +33,16 @@ export function staffClientHooks(
         queryFn: () => api.fetchGrid(params),
         ...options?.query,
       }),
+    staffWeeklyPlanCreate: (data: WeeklyPlanReplaceRequest) =>
+      api.replaceWeek(data),
+    // As the generated hook: the caller's own `mutationFn` wins.
     useStaffWeeklyPlanCreate: (
       options?: MutationOptions<WeeklyPlanReplaceRequest>,
     ) =>
       useMutation({
-        ...options?.mutation,
         mutationFn: ({ data }: { data: WeeklyPlanReplaceRequest }) =>
           api.replaceWeek(data),
+        ...options?.mutation,
       }),
     useStaffWeeklyPlanCopyCreate: (
       options?: MutationOptions<WeeklyPlanCopyRequest>,

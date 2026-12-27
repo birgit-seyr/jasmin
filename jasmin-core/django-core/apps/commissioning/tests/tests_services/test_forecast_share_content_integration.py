@@ -716,6 +716,29 @@ class TestDefaultShareArticleInShareDrivesForecastAmount:
         assert scs
         assert all(sc.amount == Decimal("2.500") for sc in scs)
 
+    @pytest.mark.parametrize(
+        "forecast", [{"unit": "PCS"}, {"size": "L"}], ids=["other unit", "size L"]
+    )
+    def test_a_long_term_plan_row_of_another_unit_or_size_gives_no_amount(
+        self, tenant, forecast
+    ):
+        storage, article, stv, sdd, station = _setup_base(tenant)
+        DefaultShareContentFactory(
+            share_type_variation=stv,
+            share_article=article,
+            year=2026,
+            delivery_week=15,
+            amount=Decimal("2.500"),
+            unit="KG",
+            size="M",
+        )
+
+        created = self._run(article, stv, sdd, station, **forecast)
+
+        scs = list(ShareContent.objects.filter(forecast=created))
+        assert scs
+        assert all(sc.amount == 0 for sc in scs)
+
     def test_falls_back_to_zero_when_no_defaults_exist(self, tenant):
         storage, article, stv, sdd, station = _setup_base(tenant)
 

@@ -22,6 +22,7 @@ from apps.commissioning.models import (
     ShareContent,
 )
 from apps.commissioning.models.choices import MovementTypeOptions
+from apps.commissioning.services.order_content_service import OrderContentService
 from apps.commissioning.services.planning_slots import PlanningSlot
 from apps.commissioning.services.recompute import recompute_shares
 from apps.commissioning.services.share_content_service import ShareContentService
@@ -30,7 +31,9 @@ from apps.commissioning.tests.factories import (
     DeliveryStationFactory,
     ForecastFactory,
     MemberFactory,
+    OfferFactory,
     PaymentCycleFactory,
+    ResellerFactory,
     ShareArticleFactory,
     ShareDeliveryFactory,
     ShareFactory,
@@ -269,3 +272,70 @@ class TestDeletePathsRecompute:
         cascade.assert_called()
         recalc.assert_called()
         assert _captured_includes_theoretical_harvest(recalc)
+
+
+def _stock_lock_kinds(delete) -> list[str]:
+    """The kinds of the stock locks ``delete`` takes, in order."""
+    with patch("core.db_locks.acquire_advisory_xact_lock") as lock:
+        delete()
+    kinds = [call.args[0].split(":")[0] for call in lock.call_args_list]
+    return [kind for kind in kinds if kind in ("theoretical_sum", "current_balance")]
+
+
+@pytest.mark.django_db
+class TestDeletePathsLockOrder:
+    """Every path takes all its ``theoretical_sum`` locks before the first
+    ``current_balance`` one, so a delete can't deadlock with a save."""
+
+    def _assert_in_order(self, kinds):
+        assert set(kinds) == {"theoretical_sum", "current_balance"}
+        assert kinds == sorted(kinds, reverse=True)
+
+    def test_deleting_an_order_line(self, tenant):
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        article = ShareArticleFactory()
+        ForecastFactory(
+            share_article=article,
+            year=YEAR,
+            delivery_week=WEEK,
+            size="M",
+            storage=storage,
+        )
+        line = OrderContentService.create_order_with_content_and_crates(
+            reseller=ResellerFactory(),
+            year=YEAR,
+            delivery_week=WEEK,
+            day_number=2,
+            offer=OfferFactory(share_article=article, amount=Decimal("100")),
+            amount=Decimal("10"),
+        )
+        assert _has_theoretical_harvest_movement()
+
+        self._assert_in_order(
+            _stock_lock_kinds(
+                lambda: OrderContentService.delete_order_content(line["id"])
+            )
+        )
+
+    def test_deleting_a_forecast(self, api_client, tenant):
+        with time_machine.travel(datetime.datetime(2026, 4, 6, 12, 0), tick=False):
+            _article, forecast, _sc = _build_harvest_share_content()
+
+            self._assert_in_order(
+                _stock_lock_kinds(
+                    lambda: api_client.delete(
+                        reverse("forecast-detail", args=[forecast.id])
+                    )
+                )
+            )
+
+    def test_deleting_a_share_content(self, tenant):
+        from apps.commissioning.viewsets.share_planning_viewsets import (
+            ShareContentViewSet,
+        )
+
+        _article, _forecast, sc = _build_harvest_share_content()
+
+        self._assert_in_order(
+            _stock_lock_kinds(lambda: ShareContentViewSet().perform_destroy(sc))
+        )

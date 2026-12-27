@@ -52,6 +52,7 @@ function copyResult(
   return {
     year: 2026,
     week: 41,
+    revision: "copied",
     categories: [
       { id: "cat-harvest", name: "Harvest", max_lines: 2, rows: [] },
       { id: "cat-packing", name: "Packing", max_lines: 1, rows: [] },

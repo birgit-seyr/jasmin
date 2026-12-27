@@ -172,9 +172,20 @@ def cancel_member_with_coop_shares(
         member, now=now, effective=effective, cancelled_by=cancelled_by
     )
 
+    # Before the active ones are cancelled: this pass takes only subscriptions
+    # that were under notice when the member left.
+    shortened, not_shortened = (
+        _shorten_notices(
+            member, now=now, effective=effective, cancelled_by=cancelled_by, today=today
+        )
+        if force
+        else ([], [])
+    )
     subscriptions_ended, subscriptions_not_ended = _cancel_active_subscriptions(
         member, now=now, effective=effective, cancelled_by=cancelled_by, today=today
     )
+    subscriptions_ended = [*shortened, *subscriptions_ended]
+    subscriptions_not_ended = [*not_shortened, *subscriptions_not_ended]
 
     _cancel_draft_subscriptions(
         member, now=now, effective=effective, cancelled_by=cancelled_by
@@ -358,6 +369,61 @@ def _cancel_active_subscriptions(
             )
 
     return subscriptions_ended, subscriptions_not_ended
+
+
+def _shorten_notices(
+    member: Member, *, now, effective, cancelled_by, today: date
+) -> tuple[list[str], list[str]]:
+    """Move the end of the member's subscriptions under notice to a date after
+    the exit forward to the exit, on a forced one. ``cancel_subscription``
+    returns a cancelled row as it is, so the exit moves these ends itself: to
+    the Sunday of the exit week, as the other subscriptions end, or where that
+    Sunday is past or before the term, to the date :func:`_force_end_date`
+    picks. Never later than the notice already runs.
+
+    Returns ``(shortened, not_shortened)`` like
+    :func:`_cancel_active_subscriptions`; a failure is logged and leaves its row
+    as it was.
+    """
+    from core.errors import JasminError
+
+    from ..models import Subscription
+    from ..utils.iso_week_utils import next_sunday
+    from .onboarding_policy import onboarding_mode_enabled
+
+    aligned_effective = next_sunday(effective)
+    earliest_sunday = next_sunday(today)
+    onboarding = onboarding_mode_enabled()
+    shortened: list[str] = []
+    not_shortened: list[str] = []
+    for subscription in Subscription.objects.filter(
+        member=member,
+        admin_confirmed=True,
+        cancelled_effective_at__gt=aligned_effective,
+    ):
+        end = aligned_effective
+        if end < earliest_sunday or end < subscription.valid_from:
+            end = _force_end_date(
+                subscription, exit_date=effective, today=today, onboarding=onboarding
+            )
+        notice_until = subscription.cancelled_effective_at
+        if notice_until is None or end >= notice_until:
+            continue
+        try:
+            with transaction.atomic():
+                _force_end_subscription(
+                    subscription, effective=end, now=now, cancelled_by=cancelled_by
+                )
+            shortened.append(subscription.id)
+        except (JasminError, DatabaseError, ValueError, TypeError) as exc:
+            not_shortened.append(subscription.id)
+            logger.error(
+                "member_cancel.notice_not_shortened member=%s subscription=%s error=%s",
+                member.id,
+                subscription.id,
+                exc,
+            )
+    return shortened, not_shortened
 
 
 def _cancel_draft_subscriptions(

@@ -155,6 +155,58 @@ def test_a_copied_week_leaves_out_the_days_of_absence(api_client, field, anna):
     ]
 
 
+def _deactivate(employee):
+    employee.is_active = False
+    employee.save(update_fields=["is_active"])
+
+
+def test_a_deactivated_employee_gets_no_new_shift(api_client, field, anna):
+    _deactivate(anna)
+
+    response = _save(api_client, [_assignment(anna, field, 2)])
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.data["code"] == "staff.employee_inactive"
+    assert not WeeklyPlan.objects.exists()
+
+
+def test_a_deactivated_employees_earlier_shift_stays_saveable(api_client, field, anna):
+    _plan(anna, field, 2)
+    _deactivate(anna)
+    ben = Employee.objects.create(short_name_for_weekly_plan="Ben")
+
+    # The office adds Ben on another day; Anna's earlier shift goes along, and
+    # a second one for her is refused.
+    kept = _save(api_client, [_assignment(anna, field, 2), _assignment(ben, field, 3)])
+    one_more = _save(
+        api_client,
+        [_assignment(anna, field, 2), _assignment(anna, field, 4)],
+    )
+
+    assert kept.status_code == status.HTTP_200_OK, kept.content
+    assert one_more.status_code == status.HTTP_409_CONFLICT
+    assert one_more.data["code"] == "staff.employee_inactive"
+    assert WeeklyPlan.objects.filter(employee=anna).count() == 1
+
+
+def test_a_copied_week_leaves_out_a_deactivated_employee(api_client, field, anna):
+    ben = Employee.objects.create(short_name_for_weekly_plan="Ben")
+    _plan(anna, field, 1, week=WEEK - 1)
+    _plan(ben, field, 2, week=WEEK - 1, row_index=1)
+    _deactivate(anna)
+
+    response = api_client.post(
+        reverse("weekly_plan-copy"),
+        {"year": YEAR, "from_week": WEEK - 1, "to_week": WEEK},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.content
+    assert list(
+        WeeklyPlan.objects.filter(week=WEEK).values_list("employee_id", flat=True)
+    ) == [ben.pk]
+
+
 class TestCopyRestoresReturningEmployees:
     """An employee absent on a day of the source week gets back, in the copy,
     the cells they held on that weekday in the latest of the eight weeks before

@@ -32,7 +32,7 @@ from django.db import DatabaseError
 from django.utils import timezone
 
 from apps.commissioning.errors import MemberAlreadyCancelled
-from apps.commissioning.models import CoopShare, Member
+from apps.commissioning.models import CoopShare, Member, ShareDelivery
 from apps.commissioning.services.member_cancellation import (
     cancel_member_with_coop_shares,
 )
@@ -222,6 +222,86 @@ class TestMemberCancellationEndsSubscriptions:
         # The force-cancel reports it as ended (no live mandate left behind).
         assert sub.id in result.subscriptions_ended
         assert result.subscriptions_not_ended == []
+
+    def _subscription_under_notice(self, member, *, notice_until):
+        """A confirmed subscription 2026-04-06 … 2026-12-27, cancelled to
+        ``notice_until``."""
+        station_day = DeliveryStationDayFactory(
+            delivery_day=SharesDeliveryDayFactory(day_number=2)  # Wednesday
+        )
+        service = SubscriptionService()
+        subscription = service.create_bare_subscription(
+            {
+                "member": member.pk,
+                "share_type_variation": ShareTypeVariationFactory().pk,
+                "valid_from": datetime.date(2026, 4, 6),
+                "valid_until": datetime.date(2026, 12, 27),
+                "quantity": 1,
+                "payment_cycle": PaymentCycleFactory(),
+                "default_delivery_station_day": station_day,
+            }
+        )
+        subscription.confirm(admin_user=JasminUserFactory(), save=True)
+        service.cancel_subscription(
+            subscription, cancelled_by=JasminUserFactory(), effective_at=notice_until
+        )
+        return subscription
+
+    @time_machine.travel(datetime.date(2026, 3, 30), tick=False)  # Monday
+    def test_a_forced_exit_ends_a_subscription_under_notice_to_a_later_date(
+        self, tenant
+    ):
+        member = MemberFactory()
+        subscription = self._subscription_under_notice(
+            member, notice_until=datetime.date(2026, 11, 1)
+        )
+
+        result = cancel_member_with_coop_shares(
+            member,
+            cancelled_effective_at=datetime.date(2026, 4, 12),
+            cancelled_by=JasminUserFactory(),
+            force=True,
+        )
+
+        subscription.refresh_from_db()
+        assert subscription.cancelled_effective_at == datetime.date(2026, 4, 12)
+        assert subscription.id in result.subscriptions_ended
+        assert result.subscriptions_not_ended == []
+        # Only Wednesday 2026-04-08 lies before the exit.
+        assert ShareDelivery.objects.filter(subscription=subscription).count() == 1
+
+    @time_machine.travel(datetime.date(2026, 3, 30), tick=False)  # Monday
+    def test_a_forced_exit_leaves_a_notice_that_ends_before_it(self, tenant):
+        member = MemberFactory()
+        subscription = self._subscription_under_notice(
+            member, notice_until=datetime.date(2026, 4, 12)
+        )
+
+        cancel_member_with_coop_shares(
+            member,
+            cancelled_effective_at=datetime.date(2026, 6, 30),
+            cancelled_by=JasminUserFactory(),
+            force=True,
+        )
+
+        subscription.refresh_from_db()
+        assert subscription.cancelled_effective_at == datetime.date(2026, 4, 12)
+
+    @time_machine.travel(datetime.date(2026, 3, 30), tick=False)  # Monday
+    def test_an_unforced_exit_leaves_a_subscription_under_notice(self, tenant):
+        member = MemberFactory()
+        subscription = self._subscription_under_notice(
+            member, notice_until=datetime.date(2026, 11, 1)
+        )
+
+        cancel_member_with_coop_shares(
+            member,
+            cancelled_effective_at=datetime.date(2026, 4, 12),
+            cancelled_by=JasminUserFactory(),
+        )
+
+        subscription.refresh_from_db()
+        assert subscription.cancelled_effective_at == datetime.date(2026, 11, 1)
 
     @time_machine.travel(datetime.date(2026, 3, 30), tick=False)  # Monday
     def test_active_subscription_refuses_cancel_without_force(self, tenant):

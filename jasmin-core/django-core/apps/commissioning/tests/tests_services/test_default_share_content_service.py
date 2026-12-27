@@ -599,6 +599,46 @@ class TestUpdateDefaultShareContentCascades:
             ]
             assert any(share.pk in ids for ids in recomputed_id_sets)
 
+    def test_a_shortened_range_clears_the_weeks_it_drops(self, tenant):
+        """A week the stored range covers and the new one leaves out loses its
+        plan row and its contents, but for this week and the next, which a
+        deleted plan row spares too. The suite's clock is in week 15."""
+        article = ShareArticleFactory()
+        variation = ShareTypeVariationFactory()
+        DeliveryStationDayFactory(delivery_day=SharesDeliveryDayFactory(day_number=2))
+        data = {
+            "year": 2026,
+            "share_article": str(article.pk),
+            "share_option": "HARVEST_SHARE",
+            "range_1": 16,
+            "range_2": 24,
+            "unit": "KG",
+            "size": "M",
+            f"amount_{variation.pk}": "2",
+        }
+        DefaultShareContentService.create_default_share_content(data)
+
+        DefaultShareContentService.update_default_share_content(
+            year=2026,
+            share_article_id=str(article.pk),
+            validated_data={**data, "range_1": 19, "range_2": 21},
+        )
+
+        plan_weeks = sorted(
+            DefaultShareContent.objects.filter(share_article=article).values_list(
+                "delivery_week", flat=True
+            )
+        )
+        content_weeks = sorted(
+            set(
+                ShareContent.objects.filter(share_article=article).values_list(
+                    "share__delivery_week", flat=True
+                )
+            )
+        )
+        assert plan_weeks == [19, 20, 21]
+        assert content_weeks == [16, 19, 20, 21]
+
 
 # ---------------------------------------------------------------------------
 # get_default_share_content

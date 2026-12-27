@@ -22,4 +22,9 @@ export interface WeeklyPlanReplaceRequest {
      */
   week: number;
   assignments: WeeklyPlanAssignmentRequest[];
+  /**
+     * The ``revision`` of the grid the assignments were built on. The save is refused with ``staff.weekly_plan_changed_meanwhile`` when the week holds other rows by now; left out, it overwrites them.
+     * @minLength 1
+     */
+  base_revision?: string;
 }

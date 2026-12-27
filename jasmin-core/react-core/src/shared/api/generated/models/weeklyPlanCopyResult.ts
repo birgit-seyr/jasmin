@@ -21,6 +21,8 @@ import type { WeeklyPlanRestoredCell } from './weeklyPlanRestoredCell';
 export interface WeeklyPlanCopyResult {
   year: number;
   week: number;
+  /** Changes whenever the week's rows do; a save names it. */
+  revision: string;
   categories: WeeklyPlanCategoryGrid[];
   employees: WeeklyPlanEmployee[];
   restored: WeeklyPlanRestoredCell[];

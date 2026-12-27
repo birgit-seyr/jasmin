@@ -753,13 +753,25 @@ class DefaultShareContentService:
         refuse_variations_outside(
             share_option, extract_amounts_from_keys(validated_data, "amount_")
         )
-        in_share_option(
+        stored_rows = in_share_option(
             DefaultShareContent.objects.filter(
                 year=year, share_article=share_article, unit=unit, size=size
             ),
             share_option,
             variation="share_type_variation",
-        ).delete()
+        )
+        # A week the stored range covers and the new one leaves out loses its
+        # planning too. For that week the edit is a deletion, so it spares what
+        # the delete spares: this week and the next.
+        iso = current_date.isocalendar()
+        first_deletable_week = Week(iso[0], iso[1]) + 2
+        dropped_weeks = [
+            week
+            for week in set(stored_rows.values_list("delivery_week", flat=True))
+            if week not in week_range and Week(year, week) >= first_deletable_week
+        ]
+        stored_rows.delete()
+        weeks_to_clear = [*future_weeks, *dropped_weeks]
 
         # Capture what the ShareContent delete cascades away before it runs:
         # its movements (FK on_delete=CASCADE) and the parent Share ids. Planned
@@ -767,11 +779,11 @@ class DefaultShareContentService:
         # stay stale without the cascade below.
         affected_movements: list[MovementShareArticle] = []
         emptied_share_ids: set[Any] = set()
-        if future_weeks:
+        if weeks_to_clear:
             share_contents_to_delete = in_share_option(
                 ShareContent.objects.filter(
                     share__year=year,
-                    share__delivery_week__in=future_weeks,
+                    share__delivery_week__in=weeks_to_clear,
                     share_article=share_article,
                     unit=unit,
                     size=size,

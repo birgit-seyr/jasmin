@@ -78,6 +78,11 @@ export function weekGrid({
   return {
     year,
     week,
+    // As the server's: it changes whenever the week's rows do.
+    revision: assignments
+      .map((a) => `${a.category_id}|${a.row_index}|${a.day}|${a.employee_id}`)
+      .sort()
+      .join(","),
     employees,
     restored: [],
     not_restored: [],

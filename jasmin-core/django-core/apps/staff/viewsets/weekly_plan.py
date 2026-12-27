@@ -55,7 +55,12 @@ class WeeklyPlanViewSet(RolePermissionsMixin, viewsets.ViewSet):
         serializer = WeeklyPlanReplaceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        replace_week(data["year"], data["week"], data["assignments"])
+        replace_week(
+            data["year"],
+            data["week"],
+            data["assignments"],
+            base_revision=data.get("base_revision"),
+        )
         grid = build_week_grid(data["year"], data["week"])
         return Response(WeeklyPlanGridSerializer(grid).data, status=status.HTTP_200_OK)
 
