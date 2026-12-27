@@ -370,6 +370,22 @@ class SarSubscriptionSerializer(serializers.Serializer):
     waiting_list_position = serializers.IntegerField(allow_null=True)
 
 
+class SarShareDeliverySerializer(serializers.Serializer):
+    """``ShareDelivery`` row: one box in one week. ``is_opted_in`` counts only
+    for sizes that are ordered week by week."""
+
+    id = serializers.CharField()
+    year = serializers.IntegerField()
+    delivery_week = serializers.IntegerField()
+    share_type_variation = serializers.CharField()
+    delivery_station = serializers.CharField(allow_null=True)
+    joker_taken = serializers.BooleanField()
+    donation_joker_taken = serializers.BooleanField()
+    is_opted_in = serializers.BooleanField()
+    optin_decided_at = serializers.DateTimeField(allow_null=True)
+    note = serializers.CharField(allow_blank=True, allow_null=True)
+
+
 class SarMemberLoanSerializer(serializers.Serializer):
     """``MemberLoan`` row + AdminConfirmableMixin + CreatedMixin."""
 
@@ -594,6 +610,7 @@ class SubjectAccessBundleSerializer(serializers.Serializer):
     coop_shares = SarCoopShareSerializer(many=True)
     coop_share_transfers = SarCoopShareTransferSerializer(many=True)
     subscriptions = SarSubscriptionSerializer(many=True)
+    share_deliveries = SarShareDeliverySerializer(many=True)
     member_loans = SarMemberLoanSerializer(many=True)
     charge_schedules = SarChargeScheduleSerializer(many=True)
     reseller_orders = SarOrderSerializer(many=True)

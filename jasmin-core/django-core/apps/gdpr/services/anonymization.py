@@ -338,6 +338,10 @@ class AnonymizationMixin:
                     if field_class in (FieldClass.PII_IMMEDIATE, FieldClass.TOMBSTONE)
                 }
             )
+        _, delivery_note = get_classification("commissioning.ShareDelivery")["note"]
+        ShareDelivery.objects.filter(subscription__member=member).exclude(
+            note__isnull=True
+        ).update(note=delivery_note)
 
         # Coop share transfers keep amounts and dates (GenG equity history), but
         # their notes name both members: the transfer's own note and the notes of

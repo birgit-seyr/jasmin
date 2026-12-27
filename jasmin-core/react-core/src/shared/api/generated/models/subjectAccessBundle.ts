@@ -18,6 +18,7 @@ import type { SarMember } from './sarMember';
 import type { SarMemberLoan } from './sarMemberLoan';
 import type { SarOrder } from './sarOrder';
 import type { SarReseller } from './sarReseller';
+import type { SarShareDelivery } from './sarShareDelivery';
 import type { SarSubject } from './sarSubject';
 import type { SarSubscription } from './sarSubscription';
 import type { SarUserInvitation } from './sarUserInvitation';
@@ -40,6 +41,7 @@ export interface SubjectAccessBundle {
   coop_shares: SarCoopShare[];
   coop_share_transfers: SarCoopShareTransfer[];
   subscriptions: SarSubscription[];
+  share_deliveries: SarShareDelivery[];
   member_loans: SarMemberLoan[];
   charge_schedules: SarChargeSchedule[];
   reseller_orders: SarOrder[];

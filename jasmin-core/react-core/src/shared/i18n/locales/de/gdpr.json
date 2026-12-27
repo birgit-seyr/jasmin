@@ -108,6 +108,8 @@
   "blocker": {
     "open_coop_shares_one": "{{count}} Einlage noch nicht gekündigt oder noch nicht zurückgezahlt (GenG)",
     "open_coop_shares_other": "{{count}} Einlagen noch nicht gekündigt oder noch nicht zurückgezahlt (GenG)",
+    "open_loans_one": "{{count}} Darlehen noch nicht zurückgezahlt",
+    "open_loans_other": "{{count}} Darlehen noch nicht zurückgezahlt",
     "active_subscriptions_one": "{{count}} laufendes Abo",
     "active_subscriptions_other": "{{count}} laufende Abos",
     "open_charges_one": "{{count}} offene Zahlung (geplant, ausgestellt oder teilweise bezahlt; HGB § 257)",

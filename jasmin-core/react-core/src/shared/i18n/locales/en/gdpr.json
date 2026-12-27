@@ -108,6 +108,8 @@
   "blocker": {
     "open_coop_shares_one": "{{count}} cooperative share entry not yet canceled or paid back (GenG)",
     "open_coop_shares_other": "{{count}} cooperative share entries not yet canceled or paid back (GenG)",
+    "open_loans_one": "{{count}} loan not yet paid back",
+    "open_loans_other": "{{count}} loans not yet paid back",
     "active_subscriptions_one": "{{count}} running subscription",
     "active_subscriptions_other": "{{count}} running subscriptions",
     "open_charges_one": "{{count}} open charge (planned, issued or partially paid; HGB § 257)",

@@ -140,6 +140,11 @@ FIELD_CLASSIFICATION: dict[str, dict[str, tuple[FieldClass, Replacement]]] = {
         # are scrubbed with it.
         "note": (FieldClass.PII_IMMEDIATE, None),
     },
+    "commissioning.ShareDelivery": {
+        # The office's free text on one delivery ("ill, the neighbour collects");
+        # scrubbed via ``_anonymize_member`` for the member's subscriptions.
+        "note": (FieldClass.PII_IMMEDIATE, None),
+    },
     "commissioning.MemberLoan": {
         # Free-text reasons (also echoed into the SAR bundle).
         "cancelled_reason": (FieldClass.PII_IMMEDIATE, None),

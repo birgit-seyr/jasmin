@@ -12,11 +12,13 @@ from apps.commissioning.models import (
     ContactEntity,
     CoopShare,
     CoopShareTransfer,
+    DeliveryStationDay,
     InvoiceReseller,
     Member,
     MemberLoan,
     Order,
     Reseller,
+    ShareDelivery,
     Subscription,
     UserInvitation,
 )
@@ -82,6 +84,17 @@ def _sar_contact_entity(contact: ContactEntity) -> dict:
     }
 
 
+def _sar_station_name(station_day: DeliveryStationDay | None) -> str | None:
+    """The name a member knows their delivery station by: its short name, or
+    its contact's name where the office gave it none."""
+    if station_day is None:
+        return None
+    station = station_day.delivery_station
+    if station.short_name:
+        return station.short_name
+    return station.contact.name if station.contact else None
+
+
 def _sar_email_log_entry(row: EmailLog, email_keys: SubjectEmailKeys) -> dict:
     """Serialise one of the subject's EmailLog rows. The recipient is named
     only when the address is on the subject's own records; a mail to the
@@ -134,8 +147,9 @@ class SubjectAccessMixin:
     # v4: an ``email_log`` entry carries ``recipient_category``, and its
     #     ``recipient`` is null unless the address is the subject's own.
     # v5: no ``login_history`` section (sign-ins are not kept in the database).
+    # v6: added the ``share_deliveries`` section.
 
-    SAR_FORMAT_VERSION = 5
+    SAR_FORMAT_VERSION = 6
 
     # The EmailLog can grow without bound for a long-tenured user. The SAR
     # endpoint is rate-limited per-user (caller authenticates), but we still
@@ -173,6 +187,8 @@ class SubjectAccessMixin:
         - ``coop_share_transfers`` — coop shares the member gave to or received
           from another member. The other member is left out (third-party data).
         - ``subscriptions`` — active + historical service contracts.
+        - ``share_deliveries`` — every week's box: where it went, and whether
+          the member skipped, donated or ordered it.
         - ``member_loans`` — loans the member extended to the co-op.
         - ``charge_schedules`` — billing rows (the member's ledger).
         - ``reseller_orders`` — B2B order history.
@@ -231,6 +247,7 @@ class SubjectAccessMixin:
             "coop_shares": GDPRService._sar_coop_shares(member),
             "coop_share_transfers": GDPRService._sar_coop_share_transfers(member),
             "subscriptions": GDPRService._sar_subscriptions(member),
+            "share_deliveries": GDPRService._sar_share_deliveries(member),
             "member_loans": GDPRService._sar_member_loans(member),
             "charge_schedules": GDPRService._sar_charge_schedules(member),
             "reseller_orders": GDPRService._sar_reseller_orders(reseller),
@@ -578,6 +595,34 @@ class SubjectAccessMixin:
                 "waiting_list_position": sub.waiting_list_position,
             }
             for sub in rows
+        ]
+
+    @staticmethod
+    def _sar_share_deliveries(member: Member | None) -> list[dict]:
+        if member is None:
+            return []
+        rows = (
+            ShareDelivery.objects.filter(subscription__member=member)
+            .select_related(
+                "share__share_type_variation__share_type",
+                "delivery_station_day__delivery_station__contact",
+            )
+            .order_by("-share__year", "-share__delivery_week", "id")
+        )
+        return [
+            {
+                "id": str(delivery.pk),
+                "year": delivery.share.year,
+                "delivery_week": delivery.share.delivery_week,
+                "share_type_variation": str(delivery.share.share_type_variation),
+                "delivery_station": _sar_station_name(delivery.delivery_station_day),
+                "joker_taken": delivery.joker_taken,
+                "donation_joker_taken": delivery.donation_joker_taken,
+                "is_opted_in": delivery.is_opted_in,
+                "optin_decided_at": delivery.optin_decided_at,
+                "note": delivery.note,
+            }
+            for delivery in rows
         ]
 
     @staticmethod

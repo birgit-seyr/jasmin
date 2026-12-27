@@ -23,7 +23,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from apps.commissioning.models import Member
+from apps.commissioning.models import Member, MemberLoan
 from apps.commissioning.tests.factories import (
     CoopShareFactory,
     JasminUserFactory,
@@ -119,6 +119,43 @@ class TestCheckRetentionBlocks:
 
         reasons = GDPRService.check_retention_blocks(user)
         assert reasons == []
+
+    @staticmethod
+    def _lender(**loan_fields):
+        user = JasminUserFactory()
+        loan = MemberLoan.objects.create(
+            member=MemberFactory(user=user),
+            amount=5000,
+            interest_rate=0,
+            start_date=datetime.date(2026, 1, 5),
+        )
+        MemberLoan.objects.filter(pk=loan.pk).update(**loan_fields)
+        return user
+
+    def test_a_loan_not_yet_paid_back_blocks(self, tenant):
+        user = self._lender(admin_confirmed=True)
+
+        blockers = GDPRService.retention_blockers_for_subject(
+            ErasureSubject.of_user(user)
+        )
+
+        assert blockers == [{"code": "open_loans", "count": 1}]
+        assert GDPRService.retention_blockers_bulk([user]) == {user.id: blockers}
+
+    @pytest.mark.parametrize(
+        "loan_fields",
+        [
+            {"admin_confirmed": True, "paid_back_date": datetime.date(2026, 3, 2)},
+            {"admin_confirmed": False},
+            {"admin_rejected_at": datetime.datetime(2026, 2, 2, tzinfo=datetime.UTC)},
+        ],
+        ids=["paid_back", "not_confirmed", "rejected"],
+    )
+    def test_a_loan_the_farm_does_not_owe_does_not_block(self, tenant, loan_fields):
+        user = self._lender(**loan_fields)
+
+        assert GDPRService.check_retention_blocks(user) == []
+        assert GDPRService.retention_blockers_bulk([user]) == {user.id: []}
 
     def test_active_subscription_blocks(self, tenant):
         """An ongoing subscription (future end date) = open service contract."""
@@ -443,6 +480,11 @@ class TestCheckRetentionBlocks:
                 "3 open CoopShare(s) (GenG §5: cancel before anonymisation)",
             ),
             (
+                RetentionBlockerCode.OPEN_LOANS,
+                "3 member loan(s) not yet paid back "
+                "— the lender's name and bank details are needed to repay",
+            ),
+            (
                 RetentionBlockerCode.ACTIVE_SUBSCRIPTIONS,
                 "3 active subscription(s) "
                 "— deletion would orphan an ongoing service contract",
@@ -573,9 +615,10 @@ class TestCheckRetentionBlocksBulk:
         # Constant query count — no per-user N+1 (one grouped COUNT per
         # obligation regardless of user count).
         assert len(small_selects) == len(large_selects)
-        # Member lookup, two for the coop shares, one each for subscriptions, for
-        # whether the farm bills here, for charges and for invoices.
-        assert len(large_selects) <= 7
+        # Member lookup, two for the coop shares, one each for loans, for
+        # subscriptions, for whether the farm bills here, for charges and for
+        # invoices.
+        assert len(large_selects) <= 8
 
     def test_bulk_agrees_with_single_user_on_what_no_longer_blocks(self, tenant):
         rejected = JasminUserFactory()

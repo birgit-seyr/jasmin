@@ -8,6 +8,7 @@
 
 /**
  * * `open_coop_shares` - Open coop shares
+ * * `open_loans` - Open loans
  * * `active_subscriptions` - Active subscriptions
  * * `open_charges` - Open charges
  * * `unpaid_invoices` - Unpaid invoices
@@ -17,6 +18,7 @@ export type RetentionBlockerCodeEnum = typeof RetentionBlockerCodeEnum[keyof typ
 
 export const RetentionBlockerCodeEnum = {
   open_coop_shares: 'open_coop_shares',
+  open_loans: 'open_loans',
   active_subscriptions: 'active_subscriptions',
   open_charges: 'open_charges',
   unpaid_invoices: 'unpaid_invoices',

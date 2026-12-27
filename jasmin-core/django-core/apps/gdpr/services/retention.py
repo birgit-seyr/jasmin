@@ -11,7 +11,7 @@ from django.db import models
 from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 
-from apps.commissioning.models import CoopShare, InvoiceReseller, Member
+from apps.commissioning.models import CoopShare, InvoiceReseller, Member, MemberLoan
 from apps.commissioning.models.choices import DocumentType
 from apps.commissioning.services.subscription_term import (
     subscriptions_running_on,
@@ -38,6 +38,7 @@ class RetentionBlockerCode(models.TextChoices):
     """An obligation that still needs a subject's personal data (Art. 17(3)(b))."""
 
     OPEN_COOP_SHARES = "open_coop_shares", "Open coop shares"
+    OPEN_LOANS = "open_loans", "Open loans"
     ACTIVE_SUBSCRIPTIONS = "active_subscriptions", "Active subscriptions"
     OPEN_CHARGES = "open_charges", "Open charges"
     UNPAID_INVOICES = "unpaid_invoices", "Unpaid invoices"
@@ -53,6 +54,10 @@ class RetentionBlocker(TypedDict):
 _REASON_TEMPLATES: dict[str, str] = {
     RetentionBlockerCode.OPEN_COOP_SHARES: (
         "{count} open CoopShare(s) (GenG §5: cancel before anonymisation)"
+    ),
+    RetentionBlockerCode.OPEN_LOANS: (
+        "{count} member loan(s) not yet paid back "
+        "— the lender's name and bank details are needed to repay"
     ),
     RetentionBlockerCode.ACTIVE_SUBSCRIPTIONS: (
         "{count} active subscription(s) "
@@ -126,6 +131,16 @@ def _owed_invoices() -> Q:
     )
 
 
+def _open_loans() -> Q:
+    """Member loans the farm still owes: confirmed and not paid back. Repaying
+    one needs the lender's name and bank details."""
+    return Q(
+        admin_confirmed=True,
+        admin_rejected_at__isnull=True,
+        paid_back_date__isnull=True,
+    )
+
+
 def unfunded_coop_shares() -> Q:
     """Coop share requests that came to nothing: never confirmed, never paid,
     and rejected (on their own or with the member's application) or cancelled.
@@ -185,6 +200,9 @@ class RetentionChecksMixin:
           while shares are held). Future: also block for 10 years
           after the last share is paid back (handled by a
           retention cron once it's wired).
+        - **Member loan** — a confirmed ``MemberLoan`` without a
+          ``paid_back_date``: the farm owes the money and repays it to the
+          lender's name and account.
         - **HGB §257 / UStG §14b** — any **open** finalized invoice
           (``has_been_paid=False``, not a credit note, not cancelled by a
           storno) on the subject's reseller blocks anonymization. After
@@ -208,8 +226,11 @@ class RetentionChecksMixin:
         # cancelled_at intact. Member-based obligations only apply when the
         # subject has a Member row.
         member = subject.member
-        coop_count = active_sub_count = open_charge_count = 0
+        coop_count = open_loan_count = active_sub_count = open_charge_count = 0
         if member is not None:
+            open_loan_count = MemberLoan.objects.filter(
+                _open_loans(), member=member
+            ).count()
             # Block while equity is live (open) OR cancelled-but-not-yet-paid-
             # back: the co-op still owes the ex-member their Geschäftsanteile
             # (GenG §73 Auseinandersetzung, Art. 17(3)(b)) and must keep their
@@ -236,6 +257,7 @@ class RetentionChecksMixin:
 
         return GDPRService._retention_blockers(
             coop_count=coop_count,
+            open_loan_count=open_loan_count,
             active_sub_count=active_sub_count,
             open_charge_count=open_charge_count,
             open_invoice_count=open_invoice_count,
@@ -289,6 +311,7 @@ class RetentionChecksMixin:
     def _retention_blockers(
         *,
         coop_count: int,
+        open_loan_count: int,
         active_sub_count: int,
         open_charge_count: int,
         open_invoice_count: int,
@@ -300,6 +323,7 @@ class RetentionChecksMixin:
         """
         counts = (
             (RetentionBlockerCode.OPEN_COOP_SHARES, coop_count),
+            (RetentionBlockerCode.OPEN_LOANS, open_loan_count),
             (RetentionBlockerCode.ACTIVE_SUBSCRIPTIONS, active_sub_count),
             (RetentionBlockerCode.OPEN_CHARGES, open_charge_count),
             (RetentionBlockerCode.UNPAID_INVOICES, open_invoice_count),
@@ -337,10 +361,15 @@ class RetentionChecksMixin:
             }
 
         coop_by_member: dict[Any, int] = {}
+        loan_by_member: dict[Any, int] = {}
         sub_by_member: dict[Any, int] = {}
         charge_by_member: dict[Any, int] = {}
         if member_ids:
             coop_by_member = GDPRService._open_coop_share_counts(member_ids)
+            loan_by_member = _grouped(
+                MemberLoan.objects.filter(_open_loans(), member_id__in=member_ids),
+                "member_id",
+            )
             sub_by_member = _grouped(
                 subscriptions_running_on(today).filter(member_id__in=member_ids),
                 "member_id",
@@ -365,6 +394,9 @@ class RetentionChecksMixin:
             result[user_id] = GDPRService._retention_blockers(
                 coop_count=(
                     coop_by_member.get(member_id, 0) if member_id is not None else 0
+                ),
+                open_loan_count=(
+                    loan_by_member.get(member_id, 0) if member_id is not None else 0
                 ),
                 active_sub_count=(
                     sub_by_member.get(member_id, 0) if member_id is not None else 0

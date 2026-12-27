@@ -26,14 +26,18 @@ from apps.commissioning.models import (
     CoopShareTransfer,
     Member,
     MemberLoan,
+    ShareDelivery,
 )
 from apps.commissioning.services.member_cancellation import (
     cancel_member_with_coop_shares,
 )
 from apps.commissioning.tests.factories import (
     CoopShareFactory,
+    DeliveryStationDayFactory,
     JasminUserFactory,
     MemberFactory,
+    ShareDeliveryFactory,
+    ShareFactory,
     ShareTypeFactory,
     ShareTypeVariationFactory,
     SubscriptionFactory,
@@ -45,6 +49,9 @@ from apps.notifications.models import EmailLog
 
 free_text_migration = importlib.import_module(
     "apps.gdpr.migrations.0006_clear_free_text_of_erased_members"
+)
+delivery_notes_migration = importlib.import_module(
+    "apps.gdpr.migrations.0007_clear_delivery_notes_of_erased_members"
 )
 
 
@@ -385,6 +392,29 @@ def _with_rejection_reasons(member: Member) -> list:
     return rows
 
 
+def _deliveries(*subscriptions_and_notes) -> list[ShareDelivery]:
+    """One delivery per pair, each in a week of its own at one station."""
+    station_day = DeliveryStationDayFactory()
+    deliveries = []
+    for week, (subscription, note) in enumerate(subscriptions_and_notes, start=20):
+        size = (
+            {"share_type_variation": subscription.share_type_variation}
+            if subscription
+            else {}
+        )
+        deliveries.append(
+            ShareDeliveryFactory(
+                subscription=subscription,
+                share=ShareFactory(
+                    delivery_week=week, delivery_day=station_day.delivery_day, **size
+                ),
+                delivery_station_day=station_day,
+                note=note,
+            )
+        )
+    return deliveries
+
+
 @pytest.mark.django_db
 class TestRejectionReasonsAndShareNotes:
     def test_an_erasure_clears_them(self, tenant):
@@ -425,6 +455,45 @@ class TestRejectionReasonsAndShareNotes:
         other.refresh_from_db()
         assert other.admin_rejection_reason == "no space"
         assert CoopShare.objects.get(member=other).note == "paid in cash"
+
+    def test_an_erasure_clears_the_notes_of_the_members_deliveries(self, tenant):
+        user = JasminUserFactory(email="collected@example.com")
+        member = MemberFactory(user=user)
+        subscription = _with_rejection_reasons(member)[1]
+        delivery, without_note, other = _deliveries(
+            (subscription, "ill, the neighbour collects"),
+            (subscription, None),
+            (None, "keeps theirs"),
+        )
+        cancel_member_with_coop_shares(member)
+        CoopShare.objects.filter(member=member).update(
+            paid_back_date=F("payback_due_date")
+        )
+
+        GDPRService.anonymize_user(user)
+
+        for row in (delivery, without_note, other):
+            row.refresh_from_db()
+        assert delivery.note is None
+        assert without_note.note is None
+        assert other.note == "keeps theirs"
+
+    def test_the_migration_clears_the_delivery_notes_of_members_already_erased(
+        self, tenant
+    ):
+        erased = MemberFactory()
+        DeletionLog.objects.create(member_pk=erased.pk)
+        erased_delivery, other_delivery = _deliveries(
+            (_with_rejection_reasons(erased)[1], "collects late"),
+            (None, "collects late"),
+        )
+
+        delivery_notes_migration.clear_delivery_notes(django_apps, None)
+
+        erased_delivery.refresh_from_db()
+        other_delivery.refresh_from_db()
+        assert erased_delivery.note is None
+        assert other_delivery.note == "collects late"
 
     def test_the_migration_empties_the_address_beside_a_registration_mail(self, tenant):
         code, invoice = (

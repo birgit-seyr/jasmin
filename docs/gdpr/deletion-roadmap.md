@@ -34,8 +34,8 @@ this page in the same commit.
    reason. The office works the queue on the members area's data-protection
    page (`/members/data-protection`).
 5. **Execution checks retention first.** While the subject has open coop
-   shares (a payback still due included), active subscriptions, open charges or
-   unpaid finalized invoices (credit notes, and invoices a storno cancelled,
+   shares (a payback still due included), a member loan not yet paid back,
+   active subscriptions, open charges or unpaid finalized invoices (credit notes, and invoices a storno cancelled,
    don't count), it refuses with `gdpr.retention_active` (HTTP
    409, the reasons in `details`). The request then stays in `pending_admin`
    until the office has resolved them and approves again.
@@ -100,7 +100,7 @@ the erasure, and the operator is told.
 `GET /api/gdpr/my-data/` (the person themselves) and
 `GET /api/gdpr/admin/members/<id>/subject-access/` /
 `GET /api/gdpr/admin/resellers/<id>/subject-access/` (admin + step-up) return
-`GDPRService.get_subject_access_bundle`: `format_version` 3 with 19 top-level
+`GDPRService.get_subject_access_bundle`: `format_version` 6 with 19 top-level
 keys, each present even when empty.
 
 ## After a restore

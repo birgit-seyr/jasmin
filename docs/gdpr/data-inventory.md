@@ -99,13 +99,14 @@ paid for a cooperative share or had a regular subscription (see
 | `note` | Operational | Office-side free-text notes about the member | Legitimate interest | Membership + 10y | Could contain incidental PII — *do not* paste verbatim case notes here for special-category data |
 | `cancellation_reason` (also on `Subscription` and `CoopShare`; `MemberLoan.cancelled_reason`) | Communication | Why a membership, subscription, cooperative share or loan ended | Legitimate interest | Membership + 10y | Free text; cleared on erasure |
 | `admin_rejection_reason` (also on `Subscription`, `CoopShare` and `MemberLoan`) | Communication | Why the office declined an application | Legitimate interest | As long as the record | Free text; cleared on erasure |
+| `ShareDelivery.note` | Operational | The office's note on one of the member's deliveries | Legitimate interest | Membership + 10y | Free text; cleared on erasure |
 
 ### `commissioning.UserInvitation`
 
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|
-| `email` | Contact | Where the invite was sent | Contract | Until accepted or expired (≤30d after `expires_at`) | |
-| `token` (UUID) | Auth | One-time invite secret | Contract | Same as row | |
+| `email` | Contact | Where the invite was sent | Contract | As long as the login it was sent for | Cleared when the login is erased. Kept until then: sending an invitation again and the retention of rejected applicants read the earlier ones |
+| `token` (UUID) | Auth | One-time invite secret | Contract | Same as row | Worthless once the invitation is accepted, cancelled or expired (7 days) |
 
 ---
 
@@ -128,7 +129,7 @@ a delivery station.
 | `address`, `zip_code`, `city`, `country` | Contact | Delivery routing, invoice address | Contract | Same | |
 | `coords_lon`, `coords_lat` | Location | Tour planning | Contract | Same | Derived from address; not user-submitted |
 | `email`, `email_2`, `email_3`, `order_email` | Contact | Notifications, order forms | Contract | Same | |
-| `phone`, `phone_2`, `phone_3`, `fax` | Contact | Telephony, fax | Contract | Same | |
+| `phone`, `phone_2`, `phone_3` | Contact | Telephony | Contract | Same | |
 | `uid` | Identification | VAT number — required on B2B invoices | Legal obligation | 10y from end of fiscal year | Public-ish (printed on every invoice) |
 | `iban` | Financial | Outgoing payments to suppliers, reseller credits | Contract | While business relationship + 10y | **Encrypted at rest** |
 
@@ -168,7 +169,7 @@ tables are append-only by design.
 | `ConsentRecord.document` (FK) | Audit | Which version of the policy was shown | Legal obligation | Forever | Backs Art. 7(1) "demonstrate consent" |
 | `ConsentRecord.consented_at`, `revoked_at` | Audit | When | Legal obligation | Forever | |
 | `ConsentRecord.revoked_reason` | Communication | The reason a member may type when withdrawing | Consent | Until the member is anonymised | Cleared then; the marker "superseded" of a record a newer consent replaced stays |
-| `ConsentRecord.ip_address`, `user_agent` | Auth / security | Anti-repudiation: prove it was the member, not staff | Legitimate interest | Forever (paired with the consent) | Optional — staff-recorded paper consents have NULL here |
+| `ConsentRecord.ip_address`, `user_agent` | Auth / security | Anti-repudiation: prove it was the member, not staff | Legitimate interest | Until the member is anonymised | Optional — staff-recorded paper consents have NULL here |
 | `ConsentDocument.body`, `body_sha256` | Audit | The text the member saw | Legal obligation | Forever | Append-only by convention; SHA-256 detects post-hoc edits |
 
 ---
@@ -245,7 +246,7 @@ registered models — the `auditlog.register(...)` calls in
 |---|---|---|---|---|---|
 | `actor_id` (FK to JasminUser) | Audit | Who made the change | Legitimate interest | Forever | Survives Member deletion via NULLing (the user's display value goes; the change record stays) |
 | `remote_addr` | Auth / security | Forensic value | Legitimate interest | Forever | `GenericIPAddressField` |
-| `changes` (JSON) | Audit | Field-level before/after | Legitimate interest | Forever | Sensitive fields are listed in `mask_fields` on the registration call (e.g. `Member.iban`, `email`, `address` — see `apps/commissioning/apps.py`). `AUDITLOG_MASK_CALLABLE` (`apps.shared.pii_masking.mask_for_audit_log`) replaces each of their values with a fixed placeholder, so neither the value nor its length is stored; only an empty value stays visible as empty. Entries written before were rewritten the same way by the `gdpr` migration `0003_mask_audit_log_values_in_full`, except that, in an update, an empty value of a field whose format isn't checked (a note, an address, a name, a phone number, a postcode) reads as the placeholder too. Other fields keep their values. On erasure, wiped for the erased person's records, those deleted earlier (such as cancelled future deliveries) included |
+| `changes` (JSON) | Audit | Field-level before/after | Legitimate interest | Forever | Sensitive fields are listed in `mask_fields` on the registration call (e.g. `Member.iban`, `email`, `address` — see `apps/commissioning/apps.py`). `AUDITLOG_MASK_CALLABLE` (`apps.shared.pii_masking.mask_for_audit_log`) replaces each of their values with a fixed placeholder, so neither the value nor its length is stored; only an empty value stays visible as empty. Entries written before were rewritten the same way by the `gdpr` migration `0003_mask_audit_log_values_in_full`, except that, in an update, an empty value of a field whose format isn't checked (a note, an address, a name, a phone number, a postcode) reads as the placeholder too. That migration doesn't cover the fields masked since: the notes and reasons on cooperative shares and their transfers, subscriptions, deliveries, consents and bank details, and a member's pickup name and rejection reason. Older entries keep those texts until the person is erased. Other fields keep their values. On erasure, wiped for the erased person's records, those deleted earlier (such as cancelled future deliveries) included |
 | `object_repr` | Identity | Display value of the changed record | Legitimate interest | Forever | `str()` of the record, unmasked: a member's or contact's name, a user's username — by default their email address. On erasure, wiped for the erased person's records, those deleted earlier included |
 | `timestamp` | Audit | When | Legitimate interest | Forever | |
 

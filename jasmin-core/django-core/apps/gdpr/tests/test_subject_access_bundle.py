@@ -22,6 +22,8 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.commissioning.models import (
     ConsentDocument,
@@ -40,6 +42,8 @@ from apps.commissioning.tests.factories import (
     MemberFactory,
     OrderFactory,
     ResellerFactory,
+    ShareDeliveryFactory,
+    ShareFactory,
     SubscriptionFactory,
 )
 from apps.gdpr.serializers import (
@@ -375,6 +379,79 @@ class TestSubscriptionsSection:
 
 
 @pytest.mark.django_db
+class TestShareDeliveriesSection:
+    @staticmethod
+    def _delivery(subscription, week, **fields):
+        station_day = subscription.default_delivery_station_day
+        fields.setdefault("delivery_station_day", station_day)
+        return ShareDeliveryFactory(
+            subscription=subscription,
+            share=ShareFactory(
+                delivery_week=week,
+                delivery_day=station_day.delivery_day,
+                share_type_variation=subscription.share_type_variation,
+            ),
+            **fields,
+        )
+
+    def test_deliveries_listed_newest_first_and_only_the_subject_s_own(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        subscription = SubscriptionFactory(member=MemberFactory(user=user))
+        older = self._delivery(subscription, week=8, delivery_station_day=None)
+        newer = self._delivery(
+            subscription, week=12, joker_taken=True, note="Collected by the neighbour"
+        )
+        self._delivery(
+            SubscriptionFactory(
+                default_delivery_station_day=subscription.default_delivery_station_day,
+                share_type_variation=subscription.share_type_variation,
+            ),
+            week=16,
+        )
+
+        bundle = GDPRService.get_subject_access_bundle(user)
+        rows = SubjectAccessBundleSerializer(bundle).data["share_deliveries"]
+
+        assert [row["id"] for row in rows] == [str(newer.pk), str(older.pk)]
+        assert (rows[0]["year"], rows[0]["delivery_week"]) == (2026, 12)
+        station = newer.delivery_station_day.delivery_station
+        assert rows[0]["delivery_station"] == station.short_name
+        assert rows[0]["joker_taken"] is True
+        assert rows[0]["note"] == "Collected by the neighbour"
+        assert rows[1]["delivery_station"] is None
+
+    def test_a_station_without_a_short_name_goes_by_its_contact(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        subscription = SubscriptionFactory(member=MemberFactory(user=user))
+        station = subscription.default_delivery_station_day.delivery_station
+        station.short_name = None
+        station.contact = ContactEntityFactory(company_name="Hofladen Urfahr")
+        station.save()
+        self._delivery(subscription, week=12)
+
+        bundle = GDPRService.get_subject_access_bundle(user)
+        rows = SubjectAccessBundleSerializer(bundle).data["share_deliveries"]
+
+        assert rows[0]["delivery_station"] == "Hofladen Urfahr"
+
+    def test_more_deliveries_take_no_more_queries(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        subscription = SubscriptionFactory(member=MemberFactory(user=user))
+
+        def queries() -> int:
+            with CaptureQueriesContext(connection) as captured:
+                GDPRService.get_subject_access_bundle(user)
+            return len(captured)
+
+        self._delivery(subscription, week=8)
+        with_one = queries()
+        for week in (12, 16):
+            self._delivery(subscription, week=week)
+
+        assert queries() == with_one
+
+
+@pytest.mark.django_db
 class TestMemberLoansSection:
     def test_loans_listed(self, tenant):
         user = JasminUserFactory(roles=["member"])
@@ -579,6 +656,7 @@ class TestBundleShapeContract:
         "coop_shares",
         "coop_share_transfers",
         "subscriptions",
+        "share_deliveries",
         "member_loans",
         "charge_schedules",
         "reseller_orders",
@@ -601,6 +679,7 @@ class TestBundleShapeContract:
         assert bundle["consents"] == []
         assert bundle["coop_shares"] == []
         assert bundle["subscriptions"] == []
+        assert bundle["share_deliveries"] == []
         assert bundle["member_loans"] == []
         assert bundle["charge_schedules"] == []
         assert bundle["reseller_orders"] == []
