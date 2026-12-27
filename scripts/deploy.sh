@@ -225,11 +225,12 @@ release_tags() {
 # The release that ran before this one, named if the switch below fails: the
 # release tag of the image the backend container runs. The newest tag can be a
 # release rolled back from, or a build whose migration trial failed; it stands
-# in only while no backend runs (right after ./scripts/upgrade_postgres.sh).
+# in only when there is no backend container. A stopped one counts (-a):
+# ./scripts/upgrade_postgres.sh leaves it so.
 backend_image="$(docker compose config --images | grep '^jasmin/backend:' | sed -n 1p || true)"
 PREVIOUS_RELEASE=""
 if [ -n "$backend_image" ]; then
-    backend_cid="$(docker compose ps -q backend 2>/dev/null || true)"
+    backend_cid="$(docker compose ps -aq backend 2>/dev/null | sed -n 1p || true)"
     if [ -z "$backend_cid" ]; then
         PREVIOUS_RELEASE="$(release_tags "${backend_image%:*}" | sed -n 1p)"
     else
@@ -245,10 +246,15 @@ fi
 for image in $(docker compose config --images | grep '^jasmin/' | sort -u); do
     repository="${image%:*}"
     docker tag "$image" "${repository}:${RELEASE}"
+    # The release that ran last stays whatever its age: builds that never went
+    # live count among the newest, and rollback.sh switches back to it.
     # Removing a tag deletes the image only when no other tag or container
     # still uses it.
     release_tags "$repository" | tail -n +$((KEEP_RELEASES + 1)) \
         | while read -r tag; do
+            if [ "$tag" = "$PREVIOUS_RELEASE" ]; then
+                continue
+            fi
             docker rmi "${repository}:${tag}" >/dev/null 2>&1 || true
         done
 done
@@ -277,8 +283,14 @@ if [ -n "$PG_CID" ] && \
     # CI migrates empty schemas only; this runs the new release's migrations on
     # a copy of the live data first.
     log "trying the new migrations on a copy of the database"
-    ./scripts/migration_trial.sh "jasmin/backend:${RELEASE}" "$PG_CID" \
-        || die "migration trial FAILED — not deploying. The running containers are untouched (right after ./scripts/upgrade_postgres.sh, backend, huey and backup stay stopped, as it left them), but the image tag compose starts now points at this build: before you start a container by hand, switch back with ./scripts/rollback.sh. Then fix the migration forward and push."
+    trial_status=0
+    ./scripts/migration_trial.sh "jasmin/backend:${RELEASE}" "$PG_CID" || trial_status=$?
+    trial_remedy="Then fix the migration forward and push."
+    if [ "$trial_status" -eq 3 ]; then
+        trial_remedy="No migration ran: the disk is too full for the copy (above). Free some space, then deploy again."
+    fi
+    [ "$trial_status" -eq 0 ] \
+        || die "migration trial FAILED — not deploying. The running containers are untouched (right after ./scripts/upgrade_postgres.sh, backend, huey and backup stay stopped, as it left them), but the image tag compose starts now points at this build: before you start a container by hand, switch back with ./scripts/rollback.sh. ${trial_remedy}"
     # backups/restore.sh keeps the database a restore replaced
     # (<db>_pre_restore_<UTC time>), a copy no one confirmed (<db>_restore) and
     # the copy a swap back set aside (<db>_restored_<UTC time>) until someone

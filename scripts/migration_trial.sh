@@ -55,6 +55,29 @@ trap cleanup EXIT
 # A sandbox an aborted run left behind.
 docker rm -fv "$SANDBOX" > /dev/null 2>&1 || true
 
+# The copy lands on the disk Docker keeps its volumes on, which the live server
+# shares: filling it would stop the live database. A value that can't be
+# measured (Docker Desktop keeps the volumes in a VM) lets the trial go on.
+DATA_KB="$(docker exec -e PGOPTIONS="-c search_path=pg_catalog" "$PG_CONTAINER" \
+    sh -c 'psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT pg_database_size(current_database()) / 1024"')"
+FREE_KB="$(df -Pk "$(docker info -f '{{.DockerRootDir}}')" 2> /dev/null | awk 'NR == 2 { print $4 }' || true)"
+case "${DATA_KB}:${FREE_KB}" in
+    *[!0-9:]* | :* | *:)
+        echo "WARN: can't measure the free space for the copy; going on unchecked" >&2
+        ;;
+    *)
+        NEEDED_KB=$((2 * DATA_KB))
+        if [ "$FREE_KB" -lt "$NEEDED_KB" ]; then
+            if [ "${ALLOW_LOW_DISK:-0}" != "1" ]; then
+                echo "${FREE_KB} KiB free on Docker's disk; the copy needs about ${NEEDED_KB} KiB (twice the database's ${DATA_KB} KiB). Free some space, or run with ALLOW_LOW_DISK=1 when the volumes live on another disk." >&2
+                # Its own status, so deploy.sh doesn't blame a migration.
+                exit 3
+            fi
+            echo "WARN: ${FREE_KB} KiB free, ${NEEDED_KB} KiB wanted; going on (ALLOW_LOW_DISK=1)" >&2
+        fi
+        ;;
+esac
+
 echo "Starting a sandbox postgres for the migration trial..."
 # The live postgres's shm_size: parallel queries outgrow Docker's 64 MB.
 docker run -d --name "$SANDBOX" --network none --shm-size 256m \
