@@ -7,9 +7,11 @@ whichever conftest it sits under, goes here.
 
 from __future__ import annotations
 
+import datetime
 import os
 
 import pytest
+import time_machine
 from django.db import connection
 from hypothesis import HealthCheck, settings
 
@@ -64,6 +66,20 @@ def pytest_terminal_summary(terminalreporter, config: pytest.Config) -> None:
     for nodeid, reason in unexpected:
         terminalreporter.line(f"{nodeid}: {reason}")
     terminalreporter.line("A CI run skips no test (apps/conftest.py).")
+
+
+@pytest.fixture(autouse=True)
+def _suite_clock():
+    """Start every test at noon on Monday of ISO week 15 of 2026.
+
+    The factories and most tests carry fixed 2026 dates, and the code they
+    exercise compares them with today. On the real clock such a test goes red
+    once its dates lie in the past. The clock ticks on, so two rows written
+    in one test keep distinct timestamps. A test that needs another day
+    travels there itself, and its travel nests inside this one.
+    """
+    with time_machine.travel(datetime.datetime(2026, 4, 6, 12, 0), tick=True):
+        yield
 
 
 @pytest.fixture(autouse=True)

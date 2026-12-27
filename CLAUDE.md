@@ -852,7 +852,7 @@ Fixing copy changes the value; the key never changes.
 **Style conventions stop at the test files.** The naming, abbreviation and
 building-block rules above are for app code; in test code they are optional,
 and an audit or review leaves them out. The rules below still hold in tests,
-because breaking one hides a failure: discovery, frozen clocks, random order,
+because breaking one hides a failure: discovery, the suite's clock, random order,
 the fixtures that make a gate actually run. So does the part of
 [Django coding style](#django-coding-style) a check holds — the ruff rules and
 the import-time settings guard scan test files too — plus its one rule for
@@ -927,34 +927,26 @@ path — the "rare" branch is often the common one in prod.
 > every real row, but the export test passed because its purchase had
 > `seller=None`, so `.name` was never touched.
 
-**No time-bomb tests — freeze the clock, never hardcode a bare future
-date/week.** A test that hardcodes a future date or week (`FUTURE_WEEK = 30`,
-`VALID_FROM = date(2026, 9, 7)`, `year=2026`) AND exercises now-relative code
-(past/current-week guards like `PastWeekError`, subscription lead-time /
-`SubscriptionStartTooSoon`, `is_past`/`is_future`, `current_year_week`, relative
-`_monday_n_weeks_ahead(...)` math) will pass today and silently rot — it
-detonates the moment the wall clock crosses that date/week.
+**Every test starts on Monday 2026-04-06, 12:00.** `apps/conftest.py` puts the
+whole suite on that clock (`_suite_clock`, ticking), so no test reads the real
+date and none goes red because time has passed. The factories' fixed dates are
+written for it: their subscriptions, seasons and delivery days run through 2026.
+Write a test's dates as fixed 2026 values around that Monday, never relative to
+the real today.
 
-**Rule:** any test whose outcome depends on "now" must pin the clock with
-`time_machine.travel(datetime(YYYY, M, D, 12, 0), tick=False)` — an autouse
-fixture, since a class decorator only works on `unittest.TestCase`, not plain
-pytest classes — so its hardcoded future value stays future forever.
+A test that needs another day travels there itself, with
+`time_machine.travel(datetime(YYYY, M, D, 12, 0), tick=False)` as a method
+decorator or — for a whole plain-pytest class or module, where a class
+decorator doesn't work — an autouse fixture. Its travel nests inside the
+suite's.
 
-- Scope the freeze to the smallest safe unit (module or class, not blindly the
-  whole file) — sibling classes that rely on distinct `auto_now` timestamps break
-  under `tick=False`, e.g. a "sort newest first" test where a frozen instant ties
-  every timestamp.
-- Freeze the **whole flow**, not just data creation — the past/future *query*
-  must run under the same frozen clock as the setup, or the guard still flips.
-- Pick a freeze instant on the Monday of a week comfortably before your hardcoded
-  future value and away from any year boundary (relative-date math that crosses
-  Dec→Jan is its own bomb, invisible to any literal scanner).
-- The CI guard `apps/shared/tests/test_no_unfrozen_future_dates.py` catches
-  unfrozen **date literals** — at function, class-body or module scope — but NOT
-  week-number constants or year-boundary relative math, so don't rely on it to
-  catch those. A `::<module>` or `::<ClassName>` failure means a shared constant
-  the whole file or class spreads; it clears once every test in that scope is
-  frozen, which one module-level `autouse` fixture does in a single place.
+- Keep the travel on the **whole flow**, not just data creation: the
+  past/future *query* must run on the same day as the setup.
+- `tick=False` ties every timestamp, so scope it to the tests that need it — a
+  "sort newest first" test beside them would break.
+- Stay away from a year boundary unless the boundary is what the test is about.
+- A session- or module-scoped fixture runs before the suite's clock is set, on
+  the real one. Don't let it store a date the tests compare with today.
 
 ### Frontend testing
 
@@ -1124,7 +1116,7 @@ Located in `jasmin-core/django-core/apps/`:
 | `accounts` | User authentication, profiles, roles (member, staff, admin) |
 | `authz` | Authorization, role-based permissions, tenant-bound JWT authentication |
 | `commissioning` | Members, subscriptions, shares and weekly deliveries, stations and tours, resellers and orders, warehouse/stock |
-| `cultivation` | Vegetables, plant families, bed types, plots, cultivation batches and planting history, seed/seedling vendors; a CP-SAT placement planner (`optimizer/`, OR-Tools) run as a Huey job, its candidate plans and solver settings. Writes gated by `CanEditCultivation` (gardener, office, admin). The older pages under `src/features/cultivation/pages/` without a backend are still placeholders. |
+| `cultivation` | Vegetables, plant families, bed types, plots, cultivation batches and planting history, seed/seedling vendors; a CP-SAT placement planner (`optimizer/`, OR-Tools) run as a Huey job, its candidate plans and solver settings. Writes gated by `CanEditCultivation` (gardener, office, management, admin). The older pages under `src/features/cultivation/pages/` without a backend are still placeholders. |
 | `economics` | Chart of accounts — `Account` / `AccountValue` (monthly debit/credit). No API surface. Invoicing lives in `commissioning`, billing in `payments`. |
 | `gdpr` | Data export/deletion for GDPR compliance |
 | `notifications` | Email templates, notification dispatch, background jobs (via Huey) |
@@ -1632,8 +1624,8 @@ e.g. `MemberFactory(user=user)` creates a Member with a linked `JasminUser`.
   sessions clobber the same schema, so give a second run its own `POSTGRES_DB`
 - Use `@pytest.mark.django_db` if needed (usually implicit with fixtures)
 - Parametrize with `@pytest.mark.parametrize` for data-driven tests
-- Time travel: the `time-machine` library for date/time testing (see
-  [Backend testing](#backend-testing) for the mandatory freeze rule)
+- Time travel: the `time-machine` library; the suite starts every test on one
+  fixed day (see [Backend testing](#backend-testing))
 - Mock external calls (email, Huey, payments) with `unittest.mock`
 - `apps/commissioning/services/recompute.py` provides `recompute_shares()` and
   `recompute_order_contents()` — call these at the end of any service operation

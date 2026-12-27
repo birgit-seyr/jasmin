@@ -658,9 +658,12 @@ class TestActivePastPeriodsAreLocked:
             valid_until=_PAST_UNTIL,
         )
 
-    # Freeze "today" before _PAUSE_FROM (2026-07-06) so the has-started /
-    # locking checks stay date-relative regardless of wall-clock drift.
-    @time_machine.travel(datetime.date(2026, 7, 1), tick=False)
+    @pytest.fixture(autouse=True)
+    def _between_the_periods(self):
+        """Today lies after the past period and before the pause."""
+        with time_machine.travel(datetime.date(2026, 7, 1), tick=False):
+            yield
+
     def test_has_started_helper(self, tenant):
         variation = _variation()
         future = DeliveryExceptionPeriod(
@@ -711,7 +714,6 @@ class TestActivePastPeriodsAreLocked:
         with pytest.raises(DeliveryExceptionInvalidRange):
             serializer.is_valid(raise_exception=True)
 
-    @time_machine.travel(datetime.date(2026, 7, 1), tick=False)
     def test_future_period_stays_editable(self, tenant):
         variation = _variation()
         future = DeliveryExceptionPeriod.objects.create(
