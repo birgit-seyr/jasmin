@@ -873,6 +873,7 @@ def _erase_subject(request: Request, subject: ErasureSubject) -> Response:
         raise SubjectAlreadyErased("This person's personal data is already erased.")
 
     admin = auth_user(request)
+    contact_kept = GDPRService.contact_kept_for_station(subject.reseller)
     deletion_request = GDPRService.file_deletion_for_subject(
         subject, admin_user=admin, channel=channel, requested_ip=client_ip(request)
     )
@@ -900,7 +901,11 @@ def _erase_subject(request: Request, subject: ErasureSubject) -> Response:
     )
     return Response(
         AdminFiledDeletionSerializer(
-            {"request_id": deletion_request.pk, "state": str(deletion_request.state)}
+            {
+                "request_id": deletion_request.pk,
+                "state": str(deletion_request.state),
+                "contact_kept_for_station": contact_kept,
+            }
         ).data
     )
 

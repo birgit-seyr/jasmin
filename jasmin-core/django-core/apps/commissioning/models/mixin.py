@@ -782,9 +782,9 @@ class FinalizedProtectedMixin(_ModelMixinBase):
         class Order(... FinalizedProtectedMixin, JasminModel):
             objects = FinalizedProtectedQuerySet.as_manager()
 
-    The per-table Postgres trigger refuses raw SQL too. Deleting a user empties
-    ``created_by`` / ``finalized_by`` through the plain ``_base_manager``, which
-    only the trigger sees and allows: don't give the model a ``base_manager_name``.
+    The Postgres trigger refuses raw SQL too. ``created_by`` / ``finalized_by`` of a
+    deleted user and a line's ``note`` of an erased reseller are emptied through the
+    plain ``_base_manager``, which only the trigger sees: set no ``base_manager_name``.
 
     Insert-into-finalized-parent protection
     ---------------------------------------

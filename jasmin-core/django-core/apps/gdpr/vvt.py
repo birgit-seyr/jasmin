@@ -20,8 +20,10 @@ Schema:
   * **PROCESSORS** — the sub-processors / joint-controllers the
     codebase relies on. Tenant overlay sets the "AVV on file" yes/no
     column (which is operational, not code-level).
-  * **ACTIVITIES** — the 5 Art. 30 records. One ``Activity`` per row
-    of section 3 of ``processing-activities.md``. Fields:
+  * **ACTIVITIES** — the Art. 30 records. One ``Activity`` per
+    subsection of section 3 of ``processing-activities.md``, under the
+    same label and in the same order
+    (``tests/test_processing_activities_document.py``). Fields:
     ``key``, ``label``, ``purpose``, ``legal_basis``,
     ``data_subjects``, ``personal_data``, ``source``, ``recipients``,
     ``third_country_transfers``, ``retention``, ``security_measures``,
@@ -105,6 +107,15 @@ PROCESSORS: list[dict[str, str]] = [
 ]
 
 
+# The transfers every activity shares: its data lies with the platform's
+# processors and with nobody else abroad.
+PROCESSOR_TRANSFERS = (
+    "None beyond the processors listed above: the hosting provider is a US "
+    "company and the content delivery network has edge servers outside the "
+    "EU, each with the safeguard named there"
+)
+
+
 @dataclass(frozen=True)
 class Activity:
     """One Art. 30(1) processing-activity record."""
@@ -134,7 +145,9 @@ ACTIVITIES: list[Activity] = [
             "Name, address, email, language, requested shares and delivery "
             "station, optional message, consents with IP address and browser; "
             "in the member record also optional company name, pickup name, "
-            "birth date, IBAN, account_owner"
+            "birth date, and an IBAN and account holder of the record's own, "
+            "which the member or the office enters; direct debit reads only "
+            "those of the SEPA mandate"
         ),
         source=(
             "Self-submitted via the public registration wizard; the member "
@@ -144,7 +157,7 @@ ACTIVITIES: list[Activity] = [
             "Office staff (role 'office'); the board (role 'management'); "
             "admin users (role 'admin')"
         ),
-        third_country_transfers="None",
+        third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
             "Active membership + 10 years post-cancellation (GenG §31); "
             "rejected applicants and trial members who never join: 6 months "
@@ -172,15 +185,16 @@ ACTIVITIES: list[Activity] = [
         ),
         data_subjects="Members, resellers",
         personal_data=(
-            "IBAN, BIC (derived), account_owner, mandate reference, "
+            "IBAN, account holder, mandate reference, "
             "mandate signature date, charge schedule, invoice history"
         ),
         source=(
-            "Member self-edit via Profile › Meine Daten; "
-            "office edit via member detail page"
+            "Signed by the member on their own page, or recorded by the "
+            "office from the signed mandate (member page, SEPA mandates page, "
+            "CSV import)"
         ),
         recipients="Office staff; the board; SEPA service provider (if any)",
-        third_country_transfers="None",
+        third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
             "10 years per HGB §257 (1) Nr. 4; mandates plus 14 months "
             "after last debit per SEPA rulebook"
@@ -210,7 +224,8 @@ ACTIVITIES: list[Activity] = [
             "delivers each message"
         ),
         third_country_transfers=(
-            "None by the platform; depends on the mail provider the tenant configures"
+            f"{PROCESSOR_TRANSFERS}; for the mail itself it depends on the mail "
+            "provider the tenant configures"
         ),
         retention=(
             "EmailLog: 90 days; rows in a status that may still need attention "
@@ -245,11 +260,12 @@ ACTIVITIES: list[Activity] = [
             "Office staff and the board (read-only); the two-factor data is "
             "read by no one"
         ),
-        third_country_transfers="None",
+        third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
-            "django-axes: per platform config; auditlog: same as member "
-            "retention; two-factor data until it is turned off, reset by an "
-            "admin, or the user is erased"
+            "Failed sign-ins (django-axes): 7 days; auditlog: no time limit, an "
+            "erasure wipes the erased person's entries; server logs: one year; "
+            "two-factor data until it is turned off, reset by an admin, or the "
+            "user is erased"
         ),
         security_measures=(
             "JWT auth; rate limiting on /login (20/min) + /register "
@@ -272,7 +288,7 @@ ACTIVITIES: list[Activity] = [
         ),
         source="User initiates via Profile › Meine Daten",
         recipients=("The requesting user; office staff approving / rejecting"),
-        third_country_transfers="None",
+        third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
             "SAR exports: not retained — generated on-demand. "
             "DeletionLog rows: indefinitely (regulator-facing accountability)"
@@ -282,6 +298,157 @@ ACTIVITIES: list[Activity] = [
             "(2/h SAR, 5/h request-deletion, 10/min confirm)"
         ),
         code_locations=["apps/gdpr/"],
+    ),
+    Activity(
+        key="reseller_customers",
+        label="Reseller customers: offers, orders, delivery notes, invoices",
+        purpose=(
+            "Selling produce to reseller customers: offers, orders, delivery, "
+            "invoices and payment reminders"
+        ),
+        legal_basis=(
+            "Art. 6(1)(b) contract; Art. 6(1)(c) HGB §257 / AO §147 (retention "
+            "of commercial documents)"
+        ),
+        data_subjects=(
+            "Reseller customers, their contact persons and their logins "
+            "(role 'customer')"
+        ),
+        personal_data=(
+            "Company and contact names, addresses, email addresses, phone "
+            "numbers, VAT ID, IBAN, invoice recipient, payment terms; orders, "
+            "delivery notes and invoices with their free-text notes; which "
+            "offers and reminders went to which address"
+        ),
+        source=(
+            "Entered by the office; the customer completes its own data and "
+            "places orders on the customer pages"
+        ),
+        recipients=(
+            "Office staff; the board; staff and gardeners for packing and "
+            "delivery; the customer itself"
+        ),
+        third_country_transfers=PROCESSOR_TRANSFERS,
+        retention=(
+            "10 years from the end of the calendar year of the last order, "
+            "delivery note or invoice, then anonymisation; the finalized "
+            "documents stay, without their free-text notes; offer PDFs sent: "
+            "6 years"
+        ),
+        security_measures=(
+            "Field-level encryption for IBAN; finalized documents protected "
+            "against change in the application and in the database, invoices "
+            "sealed with a hash; a customer login reads only its own "
+            "reseller's data; auditlog on writes"
+        ),
+        code_locations=["apps/commissioning/"],
+    ),
+    Activity(
+        key="suppliers",
+        label="Suppliers: purchases and organic certificates",
+        purpose=(
+            "Buying produce, seeds and seedlings; documenting purchases and "
+            "that bought produce is organic"
+        ),
+        legal_basis=(
+            "Art. 6(1)(b) contract; Art. 6(1)(c) HGB §257 / AO §147 and the "
+            "organic certification rules (proof of origin)"
+        ),
+        data_subjects=(
+            "Suppliers and their contact persons; seed and seedling vendors"
+        ),
+        personal_data=(
+            "Company and contact names, addresses, email addresses, phone "
+            "numbers, VAT ID, IBAN, organic control number and certificates; "
+            "purchases with dates, amounts and prices; of a seed or seedling "
+            "vendor a name and an email address"
+        ),
+        source="Entered by the farm: office, staff and gardeners",
+        recipients="Office staff; the board; staff and gardeners",
+        third_country_transfers=PROCESSOR_TRANSFERS,
+        retention=(
+            "No automatic deletion: a supplier is kept until it is erased on "
+            "request; its organic certificates then stay until 10 years after "
+            "the end of the year of the last purchase. Seed and seedling "
+            "vendors: until the farm deletes them"
+        ),
+        security_measures=(
+            "Field-level encryption for IBAN; role-based access; auditlog on writes"
+        ),
+        code_locations=["apps/commissioning/", "apps/cultivation/"],
+    ),
+    Activity(
+        key="delivery_station_hosts",
+        label="Delivery-station hosts",
+        purpose=(
+            "Running the delivery stations where members collect their "
+            "shares: reaching the host, planning tours, telling members how to "
+            "find and use the station"
+        ),
+        legal_basis=(
+            "Art. 6(1)(b) contract: the agreement with the host and the "
+            "delivery to the members"
+        ),
+        data_subjects="Hosts of delivery stations, who can be private persons",
+        personal_data=(
+            "Contact name and phone number, address and coordinates of the "
+            "station, access code, description, picture or photo link, "
+            "messenger group link; of a host kept as a contact also email "
+            "addresses, IBAN and VAT ID"
+        ),
+        source="Entered by the office",
+        recipients=(
+            "Office staff; the board; staff and gardeners for tours and lists; "
+            "members, for the stations of their own running subscriptions"
+        ),
+        third_country_transfers=PROCESSOR_TRANSFERS,
+        retention=("Until the office changes or empties them; no automatic deletion"),
+        security_measures=(
+            "Members read the contact, the access code and the group link "
+            "only of the stations of their own running subscriptions; "
+            "field-level encryption for IBAN; auditlog on writes"
+        ),
+        code_locations=["apps/commissioning/"],
+    ),
+    Activity(
+        key="support_tickets",
+        label="Support requests to the platform operator",
+        purpose=(
+            "Answering the questions and problem reports the farm's team "
+            "sends to the platform's operators"
+        ),
+        legal_basis=(
+            "Art. 6(1)(f) legitimate interest in operating and supporting the platform"
+        ),
+        data_subjects=(
+            "The farm's office, staff and gardener logins that write a ticket; "
+            "persons named in its free text"
+        ),
+        personal_data=(
+            "Name, email address and roles of the writer; subject and "
+            "messages; page, browser, app version, window size and language"
+        ),
+        source=(
+            "Written by the user in the support form; the technical context "
+            "is captured with it"
+        ),
+        recipients=(
+            "The platform's operators, who read the tickets of every farm; the "
+            "farm's office, the board and admins for the farm's own tickets"
+        ),
+        third_country_transfers=PROCESSOR_TRANSFERS,
+        retention=(
+            "180 days after the last activity in a resolved or closed ticket; "
+            "an open ticket is kept; at the latest until the farm leaves the "
+            "platform"
+        ),
+        security_measures=(
+            "Kept outside the farm's own schema, each farm reading only its "
+            "own tickets and a staff or gardener login only its own; query "
+            "strings removed from the page address; erasing a login clears "
+            "its name, address and technical context"
+        ),
+        code_locations=["apps/shared/support/"],
     ),
 ]
 
@@ -295,7 +462,10 @@ TOMS: list[dict[str, str]] = [
         "value": (
             "TLS terminated at the gateway nginx with a Let's Encrypt "
             "wildcard certificate, renewed automatically by certbot; HSTS "
-            "enabled"
+            "enabled. Where the content delivery network fronts the farm's "
+            "web address, TLS ends at its edge server and the request is "
+            "encrypted again to the gateway, so the network handles every "
+            "request in clear, sign-ins and bank details included"
         ),
     },
     {
@@ -337,7 +507,10 @@ TOMS: list[dict[str, str]] = [
     },
     {
         "label": "Bot protection",
-        "value": "Honeypot field on the registration form",
+        "value": (
+            "Honeypot field on the registration form; Friendly Captcha on the "
+            "public forms where the deployment enables it"
+        ),
     },
 ]
 

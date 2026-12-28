@@ -96,7 +96,7 @@ def _trigger_allowlist(table: str) -> set[str]:
 
 # ``clearable`` is the separate array of the columns that may become NULL on a
 # finalized row, and nothing else (migration
-# ``0055_finalized_rows_release_deleted_users``).
+# ``0061_finalized_lines_release_their_notes``).
 _CLEARABLE_ARRAY_RE = re.compile(
     r"clearable\s+text\[\]\s*:=\s*ARRAY\[(.*?)\]::text\[\]", re.DOTALL
 )
@@ -182,6 +182,16 @@ class TestFinalizedAllowlistSync:
         }
         assert "finalized_by_id" in user_columns
         assert user_columns <= _trigger_clearable_columns(model._meta.db_table)
+
+    @pytest.mark.parametrize(
+        "model", PROTECTED_MODELS, ids=[m.__name__ for m in PROTECTED_MODELS]
+    )
+    def test_trigger_lets_only_a_lines_note_become_null(self, tenant, model):
+        """A rebuild copied from 0055 or earlier would drop the exception, and
+        erasing a reseller with finalized documents would fail again."""
+        is_line = bool(getattr(model, "PARENT_FK_FIELDS", []))
+        clearable = _trigger_clearable_columns(model._meta.db_table)
+        assert ("note" in clearable) == is_line
 
 
 @pytest.mark.django_db

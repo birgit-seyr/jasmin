@@ -26,7 +26,8 @@ from apps.notifications.models import EmailLog
 from apps.payments.models import BillingProfile, ChargeSchedule
 from apps.shared.pii_masking import mask_account_holder, mask_iban
 
-from ..models import DeletionRequest
+from ..models import DeletionRequest, DeletionRequestChannel
+from . import subject_access_sections
 from .subject_emails import RecipientCategory, SubjectEmailKeys, subject_email_keys
 from .subjects import ErasureSubject
 
@@ -148,8 +149,11 @@ class SubjectAccessMixin:
     #     ``recipient`` is null unless the address is the subject's own.
     # v5: no ``login_history`` section (sign-ins are not kept in the database).
     # v6: added the ``share_deliveries`` section.
+    # v7: added the ``reseller_delivery_notes``, ``supplier_purchases``,
+    #     ``offer_sendings``, ``reminder_sendings`` and ``support_tickets``
+    #     sections.
 
-    SAR_FORMAT_VERSION = 6
+    SAR_FORMAT_VERSION = 7
 
     # The EmailLog can grow without bound for a long-tenured user. The SAR
     # endpoint is rate-limited per-user (caller authenticates), but we still
@@ -193,6 +197,9 @@ class SubjectAccessMixin:
         - ``charge_schedules`` — billing rows (the member's ledger).
         - ``reseller_orders`` — B2B order history.
         - ``reseller_invoices`` — B2B invoice history.
+        - ``reseller_delivery_notes``, ``supplier_purchases``,
+          ``offer_sendings``, ``reminder_sendings``, ``support_tickets`` — see
+          :mod:`apps.gdpr.services.subject_access_sections`.
         - ``email_log`` — emails linked to the subject's records or sent to
           their own addresses (capped at ``SAR_EMAIL_LOG_LIMIT``); see
           :mod:`apps.gdpr.services.subject_emails` for which those are. A
@@ -252,6 +259,13 @@ class SubjectAccessMixin:
             "charge_schedules": GDPRService._sar_charge_schedules(member),
             "reseller_orders": GDPRService._sar_reseller_orders(reseller),
             "reseller_invoices": GDPRService._sar_reseller_invoices(reseller),
+            "reseller_delivery_notes": (
+                subject_access_sections.reseller_delivery_notes(reseller)
+            ),
+            "supplier_purchases": subject_access_sections.supplier_purchases(reseller),
+            "offer_sendings": subject_access_sections.offer_sendings(reseller),
+            "reminder_sendings": subject_access_sections.reminder_sendings(reseller),
+            "support_tickets": subject_access_sections.support_tickets(user),
             "email_log": GDPRService._sar_email_log(email_keys),
             "deletion_requests": GDPRService._sar_deletion_requests(subject),
             "user_invitations": (
@@ -354,9 +368,12 @@ class SubjectAccessMixin:
             "sepa_consent": member.sepa_consent,
             "withdrawal_consent": member.withdrawal_consent,
             "privacy_consent": member.privacy_consent,
+            "consent_withdrawn_at": member.consent_withdrawn_at,
+            "membership_paper_received_at": member.membership_paper_received_at,
             # State flags + dates
             "is_active": member.is_active,
             "is_trial": member.is_trial,
+            "trial_converted_at": member.trial_converted_at,
             "is_student": member.is_student,
             "entry_date": member.entry_date,
             "birth_date": member.birth_date,
@@ -370,6 +387,7 @@ class SubjectAccessMixin:
             # AdminConfirmableMixin
             "admin_confirmed": member.admin_confirmed,
             "admin_confirmed_at": member.admin_confirmed_at,
+            "admin_rejected_at": member.admin_rejected_at,
             "admin_rejection_reason": member.admin_rejection_reason,
             # CreatedMixin
             "created_at": member.created_at,
@@ -759,6 +777,7 @@ class SubjectAccessMixin:
                 "date": invoice.date,
                 # PayableMixin
                 "due_date": invoice.due_date,
+                "early_payment_discount_until": invoice.early_payment_discount_until,
                 "paid_at": invoice.paid_at,
                 "has_been_paid": invoice.has_been_paid,
                 # FinalizableMixin
@@ -793,7 +812,8 @@ class SubjectAccessMixin:
         """The subject's own Art. 17 history — every deletion request
         they've ever filed or the office filed for them, including
         superseded / rejected / expired ones. Lets the subject audit
-        their own actions."""
+        their own actions. ``requested_ip`` is the subject's only on a request
+        they filed themselves; one the office recorded holds the office's."""
         rows = DeletionRequest.objects.none()
         if subject.user is not None:
             rows |= DeletionRequest.objects.filter(user=subject.user)
@@ -807,9 +827,16 @@ class SubjectAccessMixin:
                 "id": str(request.pk),
                 "requested_at": request.requested_at,
                 "requested_email": request.requested_email,
+                "channel": str(request.channel),
+                "requested_ip": (
+                    request.requested_ip
+                    if request.channel == DeletionRequestChannel.SELF_SERVICE
+                    else None
+                ),
                 "state": str(request.state),
                 "requires_admin_approval": request.requires_admin_approval,
                 "email_confirmed_at": request.email_confirmed_at,
+                "email_confirmed_ip": request.email_confirmed_ip,
                 # AdminConfirmableMixin (admin-approval branch)
                 "admin_confirmed": request.admin_confirmed,
                 "admin_confirmed_at": request.admin_confirmed_at,

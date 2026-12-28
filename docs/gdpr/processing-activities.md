@@ -2,13 +2,13 @@
 
 **Legal basis:** GDPR Art. 30
 **Status:** Template — each tenant fills in its own copy
-**Last reviewed:** 2026-06-02
+**Last reviewed:** 2026-12-28
 
 Art. 30 requires every data controller to maintain a written record
 of all processing activities. This document is the per-tenant
 template that maps the Jasmin platform's data flows to the Art. 30
 schema. The codebase columns / endpoints / retention rules are
-factual (extracted from this repo on 2026-06-02). The fields marked
+factual (extracted from this repo, last on 2026-12-28). The fields marked
 `[fill in]` are tenant-specific operational data.
 
 ---
@@ -71,10 +71,10 @@ implements all of them — paths refer to `apps/` packages.
 | Purpose                     | Onboarding new cooperative members; KYC; consent capture                                                                           |
 | Legal basis                 | Art. 6(1)(b) contract performance; Art. 6(1)(c) GenG §15                                                                           |
 | Categories of data subjects | Applicants, members                                                                                                                |
-| Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name, birth date, IBAN, account_owner |
+| Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name, birth date, and an IBAN and account holder of the record's own, which the member or the office enters; direct debit reads only those of the SEPA mandate |
 | Source                      | Self-submitted via the public registration wizard; the member record is completed by the office and the member                     |
 | Recipients                  | Office staff (role `office`); the board (role `management`); admin users (role `admin`)                                            |
-| Third-country transfers     | None                                                                                                                               |
+| Third-country transfers     | None beyond the processors of section 2: the hosting provider is a US company and the content delivery network has edge servers outside the EU, each with the safeguard named there. The same holds for every activity below; 3.3 adds the mail provider |
 | Retention                   | Active membership + 10 years post-cancellation (GenG §31); rejected applicants and trial members who never join: 6 months after the rejection or the end of the trial, 10 years if they were charged, paid for a cooperative share or had a regular subscription; then anonymisation |
 | Security measures           | Field-level encryption for IBAN; TLS in transit; per-tenant schema isolation; role-based access; auditlog on writes; rate-limiting |
 | Code locations              | `apps/accounts/`, `apps/commissioning/`, `apps/authz/`                                                                             |
@@ -86,8 +86,8 @@ implements all of them — paths refer to `apps/` packages.
 | Purpose                     | Collecting contributions and equity payments                                                                         |
 | Legal basis                 | Art. 6(1)(b) contract; Art. 6(1)(c) HGB §257 / AO §147 (invoice retention)                                           |
 | Categories of data subjects | Members, resellers                                                                                                   |
-| Categories of personal data | IBAN, BIC (derived), account_owner, mandate reference, mandate signature date, charge schedule, invoice history      |
-| Source                      | Member self-edit via Profile › Meine Daten; office edit via member detail page                                       |
+| Categories of personal data | IBAN, account holder, mandate reference, mandate signature date, charge schedule, invoice history                    |
+| Source                      | Signed by the member on their own page, or recorded by the office from the signed mandate (member page, SEPA mandates page, CSV import) |
 | Recipients                  | Office staff; the board; SEPA service provider (if any)                                                              |
 | Retention                   | 10 years per HGB §257 (1) Nr. 4; mandates plus 14 months after last debit per SEPA rulebook                          |
 | Security measures           | `django-encrypted-model-fields` for IBAN at rest; mandate stored separately; auditlog                                |
@@ -103,6 +103,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of personal data | Name, email, message content, send-time metadata                                                                     |
 | Source                      | Triggered by platform events                                                                                         |
 | Recipients                  | Your own mail server (Configuration → Email), which delivers each message                                            |
+| Third-country transfers     | As 3.1; for the mail itself it depends on the mail provider you configure                                            |
 | Retention                   | EmailLog: 90 days; rows in a status that may still need attention (pending, failed): one year |
 | Security measures           | TLS to the mail server (STARTTLS or SSL, as configured); its password stored encrypted; your mail provider's own AVV; EmailLog scrubs subject + recipient on member anonymisation |
 | Code locations              | `apps/notifications/`                                                                                                |
@@ -117,7 +118,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of personal data | Username, IP, user-agent, success/failure, timestamp; two-factor secret and recovery codes                           |
 | Source                      | Auto-captured by `django-axes` + auditlog; the two-factor data set up by the user                                    |
 | Recipients                  | Office staff and the board (read-only); the two-factor data is read by no one                                        |
-| Retention                   | django-axes: per platform config; auditlog: same as member retention; two-factor data until it is turned off, reset by an admin, or the user is erased |
+| Retention                   | Failed sign-ins (django-axes): 7 days; auditlog: no time limit, an erasure wipes the erased person's entries; server logs: one year; two-factor data until it is turned off, reset by an admin, or the user is erased |
 | Security measures           | JWT auth; rate limiting on /login (20/min) + /register (10/h); failed sign-ins recorded per email and IP address (django-axes), with a lockout after 5 that each deployment switches on (off by default); two-factor secrets and recovery codes encrypted at rest |
 | Code locations              | `apps/accounts/`, `apps/authz/`                                                                                      |
 
@@ -135,6 +136,62 @@ implements all of them — paths refer to `apps/` packages.
 | Security measures           | Two-step deletion with admin gate; rate-limiting (2/h SAR, 5/h request-deletion, 10/min confirm)                     |
 | Code locations              | `apps/gdpr/`                                                                                                         |
 
+### 3.6 Reseller customers: offers, orders, delivery notes, invoices
+
+| Field                       | Value |
+|-----------------------------|-------|
+| Purpose                     | Selling produce to reseller customers: offers, orders, delivery, invoices and payment reminders |
+| Legal basis                 | Art. 6(1)(b) contract; Art. 6(1)(c) HGB §257 / AO §147 (retention of commercial documents) |
+| Categories of data subjects | Reseller customers, their contact persons and their logins (role `customer`) |
+| Categories of personal data | Company and contact names, addresses, email addresses, phone numbers, VAT ID, IBAN, invoice recipient, payment terms; orders, delivery notes and invoices with their free-text notes; which offers and reminders went to which address |
+| Source                      | Entered by the office; the customer completes its own data and places orders on the customer pages |
+| Recipients                  | Office staff; the board; staff and gardeners for packing and delivery; the customer itself |
+| Retention                   | 10 years from the end of the calendar year of the last order, delivery note or invoice, then anonymisation; the finalized documents stay, without their free-text notes; offer PDFs sent: 6 years |
+| Security measures           | Field-level encryption for IBAN; finalized documents protected against change in the application and in the database, invoices sealed with a hash; a customer login reads only its own reseller's data; auditlog on writes |
+| Code locations              | `apps/commissioning/` |
+
+### 3.7 Suppliers: purchases and organic certificates
+
+| Field                       | Value |
+|-----------------------------|-------|
+| Purpose                     | Buying produce, seeds and seedlings; documenting purchases and that bought produce is organic |
+| Legal basis                 | Art. 6(1)(b) contract; Art. 6(1)(c) HGB §257 / AO §147 and the organic certification rules (proof of origin) |
+| Categories of data subjects | Suppliers and their contact persons; seed and seedling vendors |
+| Categories of personal data | Company and contact names, addresses, email addresses, phone numbers, VAT ID, IBAN, organic control number and certificates; purchases with dates, amounts and prices; of a seed or seedling vendor a name and an email address |
+| Source                      | Entered by the farm: office, staff and gardeners |
+| Recipients                  | Office staff; the board; staff and gardeners |
+| Retention                   | No automatic deletion: a supplier is kept until it is erased on request; its organic certificates then stay until 10 years after the end of the year of the last purchase. Seed and seedling vendors: until the farm deletes them |
+| Security measures           | Field-level encryption for IBAN; role-based access; auditlog on writes |
+| Code locations              | `apps/commissioning/`, `apps/cultivation/` |
+
+### 3.8 Delivery-station hosts
+
+| Field                       | Value |
+|-----------------------------|-------|
+| Purpose                     | Running the delivery stations where members collect their shares: reaching the host, planning tours, telling members how to find and use the station |
+| Legal basis                 | Art. 6(1)(b) contract: the agreement with the host and the delivery to the members |
+| Categories of data subjects | Hosts of delivery stations, who can be private persons |
+| Categories of personal data | Contact name and phone number, address and coordinates of the station, access code, description, picture or photo link, messenger group link; of a host kept as a contact also email addresses, IBAN and VAT ID |
+| Source                      | Entered by the office |
+| Recipients                  | Office staff; the board; staff and gardeners for tours and lists; members, for the stations of their own running subscriptions |
+| Retention                   | Until the office changes or empties them; no automatic deletion |
+| Security measures           | Members read the contact, the access code and the group link only of the stations of their own running subscriptions; field-level encryption for IBAN; auditlog on writes |
+| Code locations              | `apps/commissioning/` |
+
+### 3.9 Support requests to the platform operator
+
+| Field                       | Value |
+|-----------------------------|-------|
+| Purpose                     | Answering the questions and problem reports the farm's team sends to the platform's operators |
+| Legal basis                 | Art. 6(1)(f) legitimate interest in operating and supporting the platform |
+| Categories of data subjects | The farm's office, staff and gardener logins that write a ticket; persons named in its free text |
+| Categories of personal data | Name, email address and roles of the writer; subject and messages; page, browser, app version, window size and language |
+| Source                      | Written by the user in the support form; the technical context is captured with it |
+| Recipients                  | The platform's operators, who read the tickets of every farm; the farm's office, the board and admins for the farm's own tickets |
+| Retention                   | 180 days after the last activity in a resolved or closed ticket; an open ticket is kept; at the latest until the farm leaves the platform |
+| Security measures           | Kept outside the farm's own schema, each farm reading only its own tickets and a staff or gardener login only its own; query strings removed from the page address; erasing a login clears its name, address and technical context |
+| Code locations              | `apps/shared/support/` |
+
 ---
 
 ## 4. Technical & Organisational Measures (Art. 32)
@@ -142,7 +199,10 @@ implements all of them — paths refer to `apps/` packages.
 Concrete platform measures that satisfy Art. 32 — all already in code:
 
 - **In transit:** TLS via gateway nginx + Let's Encrypt wildcard;
-  deployment details are documented internally
+  deployment details are documented internally. Where the content
+  delivery network fronts the farm's web address, TLS ends at its edge
+  server and the request is encrypted again to the gateway, so the network
+  handles every request in clear, sign-ins and bank details included
 - **At rest:** PostgreSQL with `django-encrypted-model-fields` for IBAN
   and the two-factor secrets and recovery codes, signed JWTs, hashed
   passwords (Django default + zxcvbn validator)
@@ -157,7 +217,8 @@ Concrete platform measures that satisfy Art. 32 — all already in code:
 - **Brute-force protection:** per-endpoint throttle scopes; failed
   sign-ins recorded per email and IP address (`django-axes`), with a
   lockout after 5 that each deployment switches on (off by default)
-- **Honeypot field on registration:** silent drop on bot fills
+- **Bot protection:** a honeypot field on registration (silent drop on bot
+  fills); Friendly Captcha on the public forms where the deployment enables it
 
 ---
 
@@ -171,3 +232,4 @@ appends a row below.
 | Date       | Reviewer       | Notes                          |
 |------------|----------------|--------------------------------|
 | 2026-06-02 | Initial draft  | Extracted from codebase state  |
+| 2026-12-28 | Codebase review | Activities 3.6 to 3.9 added; transfers, sign-in and audit-log retention, TLS at the content delivery network and bot protection corrected |

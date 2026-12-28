@@ -184,10 +184,36 @@ FIELD_CLASSIFICATION: dict[str, dict[str, tuple[FieldClass, Replacement]]] = {
         "note": (FieldClass.PII_IMMEDIATE, None),
     },
     # ----------------------------------------------------------------
-    # commissioning.ContactEntity — shared infrastructure (Resellers
-    # AND DeliveryStations point at it). Only scrubbed when no
-    # OTHER entity still references the row; the safety check lives
-    # in ``GDPRService._anonymize_reseller``.
+    # The reseller's documents — the free text the customer wrote on the
+    # order page and the office on the documents, and its copies on the
+    # planned harvest, purchase, washing and cleaning amounts of an order
+    # line. Cleared for the reseller's rows by
+    # ``GDPRService._anonymize_reseller``; the amounts and prices stay. An
+    # invoice's ``correction_reason`` is sealed into its hash and stays
+    # with it.
+    # ----------------------------------------------------------------
+    **{
+        model_label: {"note": (FieldClass.PII_IMMEDIATE, None)}
+        for model_label in (
+            "commissioning.Order",
+            "commissioning.OrderContent",
+            "commissioning.CrateOrderContent",
+            "commissioning.TheoreticalHarvest",
+            "commissioning.TheoreticalPurchase",
+            "commissioning.TheoreticalWashAmount",
+            "commissioning.TheoreticalCleanAmount",
+            "commissioning.DeliveryNoteContent",
+            "commissioning.CrateDeliveryNoteContent",
+            "commissioning.InvoiceReseller",
+            "commissioning.InvoiceResellerContent",
+            "commissioning.CrateContentInvoiceReseller",
+        )
+    },
+    # ----------------------------------------------------------------
+    # commissioning.ContactEntity — a delivery station can run on a
+    # reseller's contact. The row is then kept for the station and only
+    # ``order_email`` goes; the check lives in
+    # ``GDPRService.contact_kept_for_station``.
     #
     # ``address`` / ``zip_code`` / ``city`` are NOT NULL on the
     # model — delivery routing breaks without them — so they get

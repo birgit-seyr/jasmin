@@ -8,6 +8,9 @@ from typing import TYPE_CHECKING
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.services.user_admin_service import refuse_if_last_active_admin
+from apps.authz.roles import Role
+
 from ..errors import (
     DeletionRequestNotPending,
     DeletionTokenExpired,
@@ -382,6 +385,14 @@ class DeletionWorkflowMixin:
             raise RetentionPeriodActive(
                 retention_reasons(blockers), blocker_codes=blockers
             )
+
+        # The erasure deactivates the login, and only a super-admin could give
+        # the tenant an admin again. The nightly sweeps never erase a staff
+        # login, and the replay after a restore repeats an erasure that already
+        # happened, so only a request is asked.
+        user = subject.user
+        if user is not None and user.is_active and Role.ADMIN in (user.roles or []):
+            refuse_if_last_active_admin(user=user, attempted="erase")
 
         deletion_log = GDPRService.anonymize_subject(subject)
         deletion_request.executed_at = timezone.now()

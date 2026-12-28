@@ -137,6 +137,35 @@ describe("EraseSubjectModal", () => {
     );
   });
 
+  it("stays open to say that a station host's contact data stays", async () => {
+    state.eraseReseller.mockResolvedValue({
+      request_id: "r",
+      state: "executed",
+      contact_kept_for_station: true,
+    });
+    const { onClose, onErased } = renderModal({
+      kind: "reseller",
+      id: "ReSeLlEr0001",
+    });
+
+    await chooseChannelAndErase();
+
+    expect(
+      await screen.findByText("gdpr.contact_kept_for_station"),
+    ).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onErased).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: "gdpr.office_actions.erase_confirm" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "common.close" }));
+
+    expect(onErased).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(state.eraseReseller).toHaveBeenCalledOnce();
+  });
+
   it("files a blocked request into the inbox and only lets the office close", async () => {
     state.eraseMember.mockRejectedValue(
       retentionError({
@@ -166,12 +195,12 @@ describe("EraseSubjectModal", () => {
     expect(state.notify.success).not.toHaveBeenCalled();
   });
 
-  it("shows any other refusal as an error and keeps the modal open", async () => {
+  it("shows any other refusal as an error, keeps the modal open and reloads the inbox", async () => {
     state.eraseMember.mockRejectedValue({
       isAxiosError: true,
       response: {
-        status: 403,
-        data: { message: "Only an admin may erase personal data." },
+        status: 400,
+        data: { message: "One active admin has to remain." },
       },
     });
     const { invalidate, onClose, onErased } = renderModal();
@@ -180,10 +209,11 @@ describe("EraseSubjectModal", () => {
 
     await waitFor(() =>
       expect(state.notify.error).toHaveBeenCalledWith(
-        "Only an admin may erase personal data.",
+        "One active admin has to remain.",
       ),
     );
-    expect(invalidate).not.toHaveBeenCalled();
+    // The request was filed before the erasure was refused.
+    expect(invalidate).toHaveBeenCalledTimes(2);
     expect(onClose).not.toHaveBeenCalled();
     expect(onErased).not.toHaveBeenCalled();
     expect(

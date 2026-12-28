@@ -79,8 +79,29 @@ def _log_no_requester_email(deletion_request: DeletionRequest, outcome: str) -> 
     )
 
 
+def _contact_kept_for_station(deletion_request: DeletionRequest) -> bool:
+    """Whether the erasure left the person's contact data in place because a
+    delivery station runs on it. The deletion log names the reseller; the
+    erasure released the login it was found by."""
+    from apps.commissioning.models import Reseller
+
+    from . import GDPRService
+
+    log = deletion_request.deletion_log
+    if log is None or not log.reseller_pk:
+        return False
+    return GDPRService.contact_kept_for_station(
+        Reseller.objects.filter(pk=log.reseller_pk).first()
+    )
+
+
 def send_deletion_approved_email(deletion_request: DeletionRequest) -> None:
     """Dispatch the "your deletion is complete" email after admin approve.
+
+    When the person's contact data stays because a delivery station runs on
+    it, the mail has to tell them so. That case has a template of its own: a
+    farm's own text for the usual mail can't branch, and would say that
+    everything was removed.
 
     Reads ``requested_email`` off the row (captured at request time,
     plaintext) instead of ``user.email`` — by the time we send, the
@@ -91,9 +112,16 @@ def send_deletion_approved_email(deletion_request: DeletionRequest) -> None:
     The audit log + the user's local copy of their request confirmation
     are enough of a paper trail; if the success mail bounces the office
     can resend manually.
+
+    The erasure has scrubbed the person's rows of the email log by now, and
+    this mail writes one more with their address. That row is scrubbed here,
+    sent or not, and the log lines name the request only.
     """
+    from apps.notifications.models import EmailLog
     from apps.shared.deferred_email import send_email_best_effort
     from apps.shared.tenant_urls import tenant_name
+
+    from . import GDPRService
 
     if not deletion_request.requested_email:
         _log_no_requester_email(deletion_request, "approved")
@@ -109,7 +137,11 @@ def send_deletion_approved_email(deletion_request: DeletionRequest) -> None:
         "tenant_name": tenant_name(),
     }
     send_email_best_effort(
-        slug="gdpr.deletion_approved",
+        slug=(
+            "gdpr.deletion_approved_contact_kept"
+            if _contact_kept_for_station(deletion_request)
+            else "gdpr.deletion_approved"
+        ),
         to_emails=[deletion_request.requested_email],
         context=context,
         related_object_type="gdpr.deletion_request",
@@ -122,7 +154,14 @@ def send_deletion_approved_email(deletion_request: DeletionRequest) -> None:
         logger=logger,
         log_error_event="gdpr.deletion_approved_email_failed",
         log_not_sent_event="gdpr.deletion_approved_email_not_sent",
-        log_ref=f"request_id={deletion_request.pk} user={deletion_request.requested_email}",
+        log_ref=f"request_id={deletion_request.pk}",
+    )
+    GDPRService.scrub_email_logs(
+        EmailLog.objects.filter(
+            related_object_type="gdpr.deletion_request",
+            related_object_id=str(deletion_request.pk),
+            recipient=deletion_request.requested_email,
+        )
     )
 
 

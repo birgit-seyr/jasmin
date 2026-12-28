@@ -16,7 +16,10 @@ different audit questions:
 - *"What processing activities do you perform?"* — the VVT: [`processing-activities.md`](./processing-activities.md).
 
 `cultivation`, `economics` and `staff` hold no member PII at the
-field level and are therefore out of scope for this register. The
+field level and are therefore out of scope for this register. One
+exception in `cultivation`: a seed or seedling vendor (`SeedsVendor`,
+`SeedlingsVendor`) has a `name` and an `email`, kept until the farm
+deletes the vendor; no sweep or erasure reaches them. The
 `gdpr` app is a special case: it holds no operational member data,
 only the erasure audit trail (`DeletionLog.user_email`,
 `DeletionRequest.requested_email` / `.requested_ip`), which is
@@ -36,8 +39,8 @@ evidences.
 |---|---|
 | Membership + 10y | Mirrors invoice retention (tax law) — see [retention-policy.md §1](./retention-policy.md) |
 | 10y from end of fiscal year | GoBD §147 / BAO §132 — finalized commercial documents |
-| 90d rolling | Operational logs |
-| 1y rolling | Security / auth logs |
+| 90d rolling | The email log and finished background jobs |
+| 1y rolling | Server logs: application, security and auth events |
 | Forever | Audit trail (small rows, high evidentiary value) |
 | Until revoked | Optional consents (e.g. marketing) |
 
@@ -90,8 +93,8 @@ paid for a cooperative share or had a regular subscription (see
 | `birth_date` | Identification | Age figures of the office's dashboard, member register | Contract | Membership + 10y | Optional |
 | `address`, `zip_code`, `city`, `country` | Contact | Delivery routing, invoice address | Contract | Membership + 10y | |
 | `email`, `email_2`, `email_3` | Contact | Notifications, invoice delivery | Contract (primary); Consent (secondary) | Membership + 10y | Not unique: two members may share an inbox. Only the office edits them. The Art. 15 export and Art. 17 erasure find email-log and login records by one only while no other record holds it |
-| `iban` | Financial | SEPA Direct Debit | Contract | Membership + 10y | **Encrypted at rest** (Fernet via `django-encrypted-model-fields`) |
-| `account_owner` | Financial | Named bank-account holder when ≠ member | Contract | Membership + 10y | **Encrypted at rest** |
+| `iban` | Financial | The member record's own bank account: entered by the member under "My data" or by the office, or copied from an imported SEPA mandate, and shown masked in the members list. Direct debit never reads it, only the mandate's (see `payments.BillingProfile`) | Contract | Membership + 10y | **Encrypted at rest** (Fernet via `django-encrypted-model-fields`) |
+| `account_owner` | Financial | Named bank-account holder when ≠ member, with `iban` | Contract | Membership + 10y | **Encrypted at rest** |
 | `is_active`, `is_trial`, `is_cancelled`, `is_student` | Membership | Membership status | Contract | Membership + 10y | |
 | `entry_date` | Membership | When membership started | Contract / Legal obligation | Forever | |
 | `number_of_rates` | Membership | Payment frequency preference | Contract | Membership + 10y | |
@@ -120,8 +123,11 @@ A reseller's business relationship counts as ended with its last order,
 delivery note or invoice. Ten years after the end of that calendar year the
 retention sweep anonymises the reseller and its contact, unless the reseller
 still supplies the farm (an active seller or supplier, or one bought from
-within the period); the contact stays when it also serves another reseller or
-a delivery station.
+within the period). While a delivery station runs on the same contact, the
+contact stays, as the station still needs it; only `order_email`, which serves
+the reseller alone, is cleared. The same holds for an erasure on request
+(Art. 17), whose confirmation mail tells the person which data stays
+(`gdpr.deletion_approved_contact_kept`).
 
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|
@@ -143,6 +149,7 @@ a delivery station.
 | `payment_terms_in_days`, `early_payment_discount_percent`, `early_payment_discount_days` | Financial | Due date and discount on invoices | Contract | Same | Kept on the anonymised row, where they identify nobody |
 | `organic_control_number`; `OrganicCertificate`: `certificate_number`, `link`, validity | Identification | Proof that bought produce is organic | Legal obligation | Same | Named in public organic registers. Erasing the reseller clears the control number; the certificates prove the purchases and stay until 10y after the end of the year of the last one |
 | `note` | Operational | Office-side free text | Legitimate interest | Same | |
+| `note` on the reseller's orders and invoices and on the lines and crate lines of its orders, delivery notes and invoices | Operational | Free text of the office or the customer about one document or line | Legitimate interest | Same | Could name a person ("hand over to …"). Cleared on erasure, on finalized documents too: a note is no part of an invoice's sealed hash. An order line's note is copied to its planned harvest, purchase, washing and cleaning amounts, and cleared there too. An invoice's `correction_reason` is sealed and stays |
 
 ### `commissioning.DeliveryStation`
 
@@ -252,14 +259,15 @@ registered models — the `auditlog.register(...)` calls in
 
 ### `axes.AccessAttempt` (django-axes)
 
-Failed-login + lockout tracking, used for brute-force protection.
+Failed-login + lockout tracking, used for brute-force protection. Only
+failed sign-ins are stored; a successful one leaves no row.
 
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|
-| `ip_address` | Auth / security | Brute-force lockout key | Legitimate interest | 1y rolling | |
-| `username` | Auth / security | Attempted login (often = email) | Legitimate interest | 1y rolling | |
-| `user_agent` | Auth / security | Forensic | Legitimate interest | 1y rolling | |
-| `attempt_time` | Auth / security | Rate-limit window | Legitimate interest | 1y rolling | |
+| `ip_address` | Auth / security | Brute-force lockout key | Legitimate interest | 7 days after the pair's last failure — pruned daily (02:35) by `prune_old_sign_in_failures` (`apps/accounts/tasks.py`) | |
+| `username` | Auth / security | Attempted login (often = email) | Legitimate interest | Same | Deleted when the person is erased |
+| `user_agent` | Auth / security | Forensic | Legitimate interest | Same | |
+| `attempt_time` | Auth / security | Rate-limit window | Legitimate interest | Same | |
 
 ---
 
@@ -303,7 +311,7 @@ Consequence the inventory has to acknowledge: encrypted columns
 
 | Right | Endpoint / mechanism |
 |---|---|
-| **Art. 15 — Access** | `GET /api/gdpr/my-data/` (`gdpr_my_data_view`, `apps/gdpr/views.py`). Member portal also exposes `MemberConsentsCard` for the consent subset. |
+| **Art. 15 — Access** | `GET /api/gdpr/my-data/` (`gdpr_my_data_view`, `apps/gdpr/views.py`). Member portal also exposes `MemberConsentsCard` for the consent subset. The export leaves out, on purpose: the audit log's change history; the sign-in log, of which a copy is given on request; the lines of orders, delivery notes and invoices with their notes, which the stored documents carry; and in a support ticket a colleague opened, everything but the person's own messages. |
 | **Art. 16 — Rectification** | Member can edit their own profile (`PATCH /api/commissioning/members/{self}/`); office staff can edit any. |
 | **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, rejected applicants and trial members who never joined as `retention-policy.md` says, resellers ten years after the end of the calendar year of their last order, delivery note or invoice. |
 | **Art. 7(3) — Withdraw consent** | `POST /api/commissioning/consents/{id}/revoke/` (and `MemberConsentsCard` in the UI). |

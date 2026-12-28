@@ -112,6 +112,24 @@ class TestConsentDocumentReadAccess:
         resp = anon_client.get(reverse("consent_document-detail", args=[doc.pk]))
         assert resp.status_code == status.HTTP_200_OK
 
+    def test_a_version_not_in_force_yet_is_the_offices_alone(
+        self, anon_client, member_client, api_client, tenant
+    ):
+        in_force = _make_doc()
+        draft = _make_doc(version="v2", valid_from=datetime.date(2026, 7, 1))
+        detail = reverse("consent_document-detail", args=[draft.pk])
+        pdf = reverse("consent_document-download-pdf", args=[draft.pk])
+
+        for client in (anon_client, member_client):
+            listed = client.get(self.URL_LIST)
+            assert [row["id"] for row in listed.data] == [in_force.pk]
+            assert client.get(detail).status_code == status.HTTP_404_NOT_FOUND
+            assert client.get(pdf).status_code == status.HTTP_404_NOT_FOUND
+
+        listed = api_client.get(self.URL_LIST)
+        assert {row["id"] for row in listed.data} == {in_force.pk, draft.pk}
+        assert api_client.get(detail).status_code == status.HTTP_200_OK
+
     def test_anonymous_can_call_current(self, anon_client, tenant):
         doc = _make_doc()
         resp = anon_client.get(
@@ -402,6 +420,23 @@ class TestConsentRecordCreate:
         )
         assert resp.status_code == status.HTTP_201_CREATED
         assert "RegistrationWizard" in resp.data["user_agent"]
+
+    def test_a_consent_the_office_records_carries_no_address_or_browser(
+        self, api_client, tenant
+    ):
+        """They would be the office's own, stored as the member's."""
+        resp = api_client.post(
+            self.URL_LIST,
+            {"document_id": _make_doc().pk, "member": MemberFactory().pk},
+            format="json",
+            HTTP_X_FORWARDED_FOR="10.0.0.1",
+            HTTP_USER_AGENT="Mozilla/5.0 Office/1.0",
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED
+        record = ConsentRecord.objects.get(pk=resp.data["id"])
+        assert record.ip_address is None
+        assert record.user_agent == ""
 
     def test_unknown_document_returns_404(self, member_client, tenant):
         resp = member_client.post(

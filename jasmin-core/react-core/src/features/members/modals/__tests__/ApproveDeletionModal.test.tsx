@@ -80,6 +80,7 @@ function preview(overrides: Partial<DeletionPreview> = {}): DeletionPreview {
     field_count: 0,
     models: [],
     side_channels: [],
+    contact_kept_for_station: false,
     ...overrides,
   } as DeletionPreview;
 }
@@ -178,6 +179,18 @@ describe("ApproveDeletionModal", () => {
     expect(screen.getByText("gdpr.preview.side_channel.axes")).toBeInTheDocument();
     expect(screen.queryByText("server text")).not.toBeInTheDocument();
   });
+
+  it.each([true, false])(
+    "says that a station host's contact data stays only when it does (%s)",
+    (kept) => {
+      state.preview = preview({ contact_kept_for_station: kept });
+      renderModal();
+
+      expect(screen.queryAllByText("gdpr.contact_kept_for_station")).toHaveLength(
+        kept ? 1 : 0,
+      );
+    },
+  );
 
   it("shows the approval in progress", () => {
     state.preview = preview();

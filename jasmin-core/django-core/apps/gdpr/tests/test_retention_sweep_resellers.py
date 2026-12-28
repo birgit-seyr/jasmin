@@ -33,6 +33,7 @@ from apps.gdpr.services import GDPRService
 from apps.gdpr.services.subjects import ANONYMIZED_EMAIL_SUFFIX, ErasureSubject
 from apps.gdpr.tasks import (
     _clear_control_numbers_of_erased_resellers,
+    _clear_document_notes_of_erased_resellers,
     _purge_files_kept_by_erasure,
     _reseller_retention_cutoff,
     _retention_cutoff,
@@ -216,6 +217,28 @@ class TestResellerRetentionSweep:
         other.refresh_from_db()
         assert erased.organic_control_number is None
         assert other.organic_control_number == "DE-ÖKO-006-1"
+
+    def test_document_notes_left_by_an_earlier_erasure_are_cleared(self, tenant):
+        erased, back_in_use, other = (
+            ResellerFactory(linked_user=None) for _ in range(3)
+        )
+        for reseller in (erased, back_in_use):
+            GDPRService.anonymize_subject(ErasureSubject.of_reseller(reseller))
+        Reseller.objects.filter(pk=back_in_use.pk).update(is_active_reseller=True)
+        orders = {
+            reseller.pk: OrderFactory(
+                reseller=reseller, year=2026, delivery_week=10, note="bei Huber abgeben"
+            )
+            for reseller in (erased, back_in_use, other)
+        }
+
+        _clear_document_notes_of_erased_resellers()
+
+        for order in orders.values():
+            order.refresh_from_db()
+        assert orders[erased.pk].note is None
+        assert orders[back_in_use.pk].note == "bei Huber abgeben"
+        assert orders[other.pk].note == "bei Huber abgeben"
 
     @pytest.mark.parametrize("roles", [[Role.MEMBER], [Role.OFFICE]])
     def test_a_members_or_staff_login_stays(self, tenant, roles):

@@ -104,6 +104,25 @@ GDPR_SPECS: dict[str, EmailTemplateSpec] = {
             "user": {"first_name": "Maria"},
         },
     ),
+    "gdpr.deletion_approved_contact_kept": EmailTemplateSpec(
+        slug="gdpr.deletion_approved_contact_kept",
+        label="Löschung abgeschlossen, Kontaktdaten bleiben (DSGVO Art. 17)",
+        description=(
+            "Wird statt „Löschung abgeschlossen“ gesendet, wenn bei der "
+            "gelöschten Person auch eine Verteilstation besteht: Die "
+            "Kundendaten sind gelöscht, die Kontaktdaten bleiben für die "
+            "Verteilstation gespeichert. Die E-Mail muss das sagen."
+        ),
+        default_template="gdpr/emails/deletion_approved_contact_kept",
+        default_subject="Deine Daten wurden bei {{ tenant_name }} gelöscht",
+        default_subject_en="Your data at {{ tenant_name }} has been deleted",
+        category="office",
+        variables=[TENANT_NAME, USER_FIRST],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "user": {"first_name": "Maria"},
+        },
+    ),
     "gdpr.deletion_rejected": EmailTemplateSpec(
         slug="gdpr.deletion_rejected",
         label="Löschung abgelehnt (DSGVO Art. 17)",

@@ -262,6 +262,7 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
         _sweep_resellers(tenant, reseller_cutoff, counters)
         counters["files_purged_for"] += _purge_files_kept_by_erasure(tenant, cutoff)
         _clear_control_numbers_of_erased_resellers()
+        _clear_document_notes_of_erased_resellers()
         counters["tenants_scanned"] += 1
 
     # ``include_inactive=True``: a legal retention obligation persists on a
@@ -538,6 +539,16 @@ def _clear_control_numbers_of_erased_resellers() -> None:
     )
     if cleared:
         log.info("gdpr.control_numbers_cleared count=%s", cleared)
+
+
+def _clear_document_notes_of_erased_resellers() -> None:
+    """Clear the notes on the documents of anonymised resellers: an erasure by
+    a release that didn't clear them leaves them behind. A row that is a
+    customer again was put back into use, and its notes are new."""
+    erased = Reseller.objects.filter(anonymized_reseller_q(), is_active_reseller=False)
+    cleared = GDPRService.clear_reseller_document_notes(erased)
+    if cleared:
+        log.info("gdpr.reseller_document_notes_cleared count=%s", cleared)
 
 
 def _purge_files_of[SubjectT: (Member, Reseller)](

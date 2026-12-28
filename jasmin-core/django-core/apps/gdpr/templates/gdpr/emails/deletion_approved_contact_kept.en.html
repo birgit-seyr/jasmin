@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Your data deletion is complete</title>
+  </head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1f1f1f; max-width: 560px; margin: 0 auto; padding: 24px;">
+    <h1 style="font-size: 22px; font-weight: 600; margin-bottom: 16px;">
+      Hello {{ user.first_name|default:"there" }},
+    </h1>
+
+    <p>
+      Your request to delete all your personal data at
+      {% if tenant_name %}<strong>{{ tenant_name }}</strong>{% else %}the platform{% endif %}
+      has been approved by the office and is now complete
+      (GDPR Article 17 — right to be forgotten).
+    </p>
+
+    <p>
+      Your customer data has been removed or anonymized: invoice address,
+      notes, the email address for orders, and your login.
+    </p>
+
+    <p>
+      Your contact details stay on file for as long as you host a delivery
+      station: name, address, phone numbers, email addresses, VAT ID, and
+      bank details.
+    </p>
+
+    <p style="color: #555; font-size: 14px; margin-top: 24px;">
+      <strong>Note on statutory retention:</strong> A few records (e.g.,
+      cooperative share history, finalized invoices) must legally be kept
+      under § 31 GenG / § 257 HGB. These no longer contain direct identifiers.
+    </p>
+
+    <p style="color: #777; font-size: 13px; margin-top: 32px;">
+      If you have any questions about the deletion, just reply to this email.
+    </p>
+  </body>
+</html>

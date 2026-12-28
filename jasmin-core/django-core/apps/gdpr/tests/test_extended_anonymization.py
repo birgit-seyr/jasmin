@@ -405,23 +405,192 @@ class TestContactEntityAnonymization:
     # GDPR behaviour is therefore exercised via the reseller + delivery-station
     # case below.
     def test_shared_contact_kept_when_delivery_station_uses_it(self, tenant):
-        """A Reseller's contact is also pointed at by a DeliveryStation.
-        Anonymizing the Reseller must NOT wipe the contact —
-        delivery routing depends on it."""
-        from apps.commissioning.models import DeliveryStation
+        """A delivery station runs on the reseller's contact: the row stays
+        for the station, loses the order address no station uses, and the
+        deletion log says so."""
+        from auditlog.models import LogEntry
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.commissioning.models import ContactEntity, DeliveryStation
 
         contact = ContactEntityFactory(
-            company_name="Pickup Point Marzahn", email="pickup@example.com"
+            company_name="Pickup Point Marzahn",
+            email="pickup@example.com",
+            order_email="orders@example.com",
+            iban="DE89370400440532013000",
         )
+        contact.order_email = "purchasing@example.com"
+        contact.phone = "+49 30 1234"
+        contact.save()
         user = JasminUserFactory()
-        ResellerFactory(linked_user=user, contact=contact)
+        reseller = ResellerFactory(linked_user=user, contact=contact)
         DeliveryStation.objects.create(contact=contact, short_name="Marzahn")
+        assert GDPRService.contact_kept_for_station(reseller) is True
 
-        GDPRService.anonymize_user(user)
+        deletion_log = GDPRService.anonymize_user(user)
 
         contact.refresh_from_db()
         assert contact.company_name == "Pickup Point Marzahn"
         assert contact.email == "pickup@example.com"
+        assert contact.phone == "+49 30 1234"
+        assert contact.iban == "DE89370400440532013000"
+        assert contact.order_email is None
+        assert "contact record stays" in deletion_log.description
+        assert GDPRService.contact_kept_for_station(reseller) is True
+        entries = LogEntry.objects.filter(
+            content_type=ContentType.objects.get_for_model(ContactEntity),
+            object_pk=contact.pk,
+        )
+        assert entries.filter(changes__has_key="phone").exists()
+        assert not entries.filter(changes__has_key="order_email").exists()
+
+    def test_solo_contact_is_not_reported_as_kept(self, tenant):
+        user = JasminUserFactory()
+        reseller = ResellerFactory(linked_user=user)
+        assert GDPRService.contact_kept_for_station(reseller) is False
+
+        deletion_log = GDPRService.anonymize_user(user)
+
+        assert "all personal data anonymized" in deletion_log.description
+        assert GDPRService.contact_kept_for_station(None) is False
+
+
+@pytest.mark.django_db
+class TestResellerDocumentNotes:
+    """The free text on a reseller's orders, delivery notes and invoices goes
+    with the erasure, on finalized documents too; what the documents say about
+    the goods stays."""
+
+    def _documents_with_notes(self):
+        from apps.commissioning.models import InvoiceReseller, Order
+        from apps.commissioning.tests.tests_lifecycle.test_user_deletion import (
+            _finalized_documents,
+        )
+
+        documents = _finalized_documents(JasminUserFactory(), notes="bei Huber abgeben")
+        Order.objects.filter(pk=documents.order.pk).update(note="ruft vorher an")
+        InvoiceReseller.objects.filter(pk=documents.invoice.pk).update(
+            note="Frau Huber zahlt bar"
+        )
+        return documents
+
+    def test_notes_are_cleared_and_the_lines_stay(self, tenant):
+        from apps.commissioning.services.invoice_hash import find_drifted_invoices
+
+        documents = self._documents_with_notes()
+        reseller = documents.order.reseller
+        # A delivery note itself has no note; its lines do.
+        with_notes = [
+            row
+            for row in documents.rows()
+            if getattr(type(row).objects.get(pk=row.pk), "note", None)
+        ]
+        assert len(with_notes) == 8
+
+        GDPRService._anonymize_reseller(reseller)
+
+        for row in documents.rows():
+            stored = type(row).objects.get(pk=row.pk)
+            assert getattr(stored, "note", None) is None, row._meta.label
+            assert stored.is_finalized is True
+        line = documents.invoice.items.get()
+        assert line.amount is not None
+        assert line.price_per_unit is not None
+        drifted = {record["id"] for record in find_drifted_invoices()}
+        assert documents.invoice.pk not in drifted
+
+    def test_another_resellers_notes_stay(self, tenant):
+        erased = self._documents_with_notes()
+        kept = self._documents_with_notes()
+
+        GDPRService._anonymize_reseller(erased.order.reseller)
+
+        for row in kept.rows():
+            if hasattr(row, "note"):
+                assert type(row).objects.get(pk=row.pk).note, row._meta.label
+
+    def test_preview_counts_the_rows_with_a_note(self, tenant):
+        from apps.gdpr.services.subjects import ErasureSubject
+
+        documents = self._documents_with_notes()
+        subject = ErasureSubject.of_reseller(documents.order.reseller)
+
+        preview = GDPRService.preview_subject_deletion(subject)
+
+        rows = {entry["model"]: entry["row_count"] for entry in preview["models"]}
+        for label in (
+            "commissioning.Order",
+            "commissioning.OrderContent",
+            "commissioning.CrateOrderContent",
+            "commissioning.DeliveryNoteContent",
+            "commissioning.CrateDeliveryNoteContent",
+            "commissioning.InvoiceReseller",
+            "commissioning.InvoiceResellerContent",
+            "commissioning.CrateContentInvoiceReseller",
+        ):
+            assert rows[label] == 1, label
+        assert preview["contact_kept_for_station"] is False
+
+    def test_preview_says_that_a_station_host_s_contact_stays(self, tenant):
+        from apps.commissioning.models import DeliveryStation
+        from apps.gdpr.services.subjects import ErasureSubject
+
+        reseller = ResellerFactory()
+        DeliveryStation.objects.create(contact=reseller.contact, short_name="Hof")
+
+        preview = GDPRService.preview_subject_deletion(
+            ErasureSubject.of_reseller(reseller)
+        )
+
+        assert preview["contact_kept_for_station"] is True
+        models = {entry["model"] for entry in preview["models"]}
+        assert "commissioning.ContactEntity" not in models
+
+    def test_the_copies_on_the_planned_amounts_are_cleared(self, tenant):
+        """An order line's note is copied to its planned harvest, purchase,
+        washing and cleaning amounts, which the lists print."""
+        from apps.commissioning.tests.factories import (
+            OrderContentFactory,
+            OrderFactory,
+            TheoreticalCleanAmountFactory,
+            TheoreticalHarvestFactory,
+            TheoreticalPurchaseFactory,
+            TheoreticalWashAmountFactory,
+        )
+        from apps.gdpr.services.subjects import ErasureSubject
+
+        def planned_for(reseller):
+            line = OrderContentFactory(order=OrderFactory(reseller=reseller))
+            return [
+                factory(
+                    share_content=None, order_content=line, note="bei Huber abgeben"
+                )
+                for factory in (
+                    TheoreticalHarvestFactory,
+                    TheoreticalPurchaseFactory,
+                    TheoreticalWashAmountFactory,
+                    TheoreticalCleanAmountFactory,
+                )
+            ]
+
+        reseller = ResellerFactory()
+        erased = planned_for(reseller)
+        kept = planned_for(ResellerFactory())
+        preview = GDPRService.preview_subject_deletion(
+            ErasureSubject.of_reseller(reseller)
+        )
+        counted = {entry["model"]: entry["row_count"] for entry in preview["models"]}
+
+        GDPRService._anonymize_reseller(reseller)
+
+        for row in erased:
+            assert counted[row._meta.label] == 1
+            row.refresh_from_db()
+            assert row.note is None, row._meta.label
+            assert row.amount == 50
+        for row in kept:
+            row.refresh_from_db()
+            assert row.note == "bei Huber abgeben", row._meta.label
 
 
 @pytest.mark.django_db

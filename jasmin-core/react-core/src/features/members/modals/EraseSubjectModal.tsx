@@ -47,6 +47,9 @@ export default function EraseSubjectModal({
   const queryClient = useQueryClient();
   const [channel, setChannel] = useState<ChannelEnum | undefined>();
   const [blockers, setBlockers] = useState<string[] | null>(null);
+  // Erased, but a delivery station still runs on the contact data: the modal
+  // stays open to say so.
+  const [contactKept, setContactKept] = useState(false);
   const eraseMember = useGdprAdminMembersEraseCreate({
     mutation: { meta: { silent: true } },
   });
@@ -58,7 +61,12 @@ export default function EraseSubjectModal({
   const close = () => {
     setChannel(undefined);
     setBlockers(null);
+    setContactKept(false);
     onClose();
+  };
+  const closeAfterErasing = () => {
+    onErased?.();
+    close();
   };
 
   const refreshInbox = () => {
@@ -74,20 +82,20 @@ export default function EraseSubjectModal({
     if (!channel) return;
     const data = { channel };
     try {
-      if (subject.kind === "member") {
-        await eraseMember.mutateAsync({ memberId: subject.id, data });
-      } else {
-        await eraseReseller.mutateAsync({ resellerId: subject.id, data });
-      }
+      const erased =
+        subject.kind === "member"
+          ? await eraseMember.mutateAsync({ memberId: subject.id, data })
+          : await eraseReseller.mutateAsync({ resellerId: subject.id, data });
       notify.success(t("gdpr.office_actions.erased"));
       refreshInbox();
-      onErased?.();
-      close();
+      if (erased.contact_kept_for_station) setContactKept(true);
+      else closeAfterErasing();
     } catch (error) {
+      // A request that was filed before the erasure was refused now waits in
+      // the inbox: with open obligations, or for a farm's last admin.
+      refreshInbox();
       const blockerTexts = retentionBlockersOf(error, t);
       if (blockerTexts) {
-        // The request was filed and now waits in the inbox.
-        refreshInbox();
         setBlockers(blockerTexts);
       } else {
         notify.error(getErrorMessage(error));
@@ -95,19 +103,28 @@ export default function EraseSubjectModal({
     }
   };
 
+  const decided = contactKept || !!blockers;
+  const closeDecided = contactKept ? closeAfterErasing : close;
+
   return (
     <Modal
       open={open}
       title={t("gdpr.office_actions.erase_title")}
-      onCancel={close}
-      onOk={blockers ? close : handleErase}
-      okText={blockers ? t("common.close") : t("gdpr.office_actions.erase_confirm")}
-      okButtonProps={{ danger: !blockers, disabled: !blockers && !channel }}
-      cancelButtonProps={{ hidden: !!blockers }}
+      onCancel={closeDecided}
+      onOk={decided ? closeDecided : handleErase}
+      okText={decided ? t("common.close") : t("gdpr.office_actions.erase_confirm")}
+      okButtonProps={{ danger: !decided, disabled: !decided && !channel }}
+      cancelButtonProps={{ hidden: decided }}
       confirmLoading={erasing}
       destroyOnHidden
     >
-      {blockers ? (
+      {contactKept ? (
+        <Alert
+          type="info"
+          showIcon
+          title={t("gdpr.contact_kept_for_station")}
+        />
+      ) : blockers ? (
         <Alert
           type="warning"
           showIcon

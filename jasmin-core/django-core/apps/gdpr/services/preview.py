@@ -22,7 +22,6 @@ from django.db.models import Q
 from apps.commissioning.models import (
     ConsentRecord,
     CoopShare,
-    DeliveryStation,
     Member,
     MemberLoan,
     Reseller,
@@ -169,6 +168,7 @@ class PreviewMixin:
             "persona": str(persona),
             "has_member": member is not None,
             "has_reseller": reseller is not None,
+            "contact_kept_for_station": GDPRService.contact_kept_for_station(reseller),
             "can_anonymize_now": not retention_blockers,
             "retention_blocks": retention_reasons(retention_blockers),
             "retention_block_codes": retention_blockers,
@@ -241,9 +241,14 @@ class PreviewMixin:
         if reseller is not None:
             presence["commissioning.Reseller"] = (True, 1)
             presence["commissioning.ContactEntity"] = (
-                GDPRService._contact_will_be_scrubbed(reseller),
+                not GDPRService.contact_kept_for_station(reseller),
                 1,
             )
+            for rows in GDPRService.reseller_document_notes(
+                Reseller.objects.filter(pk=reseller.pk)
+            ):
+                row_count = rows.count()
+                presence[rows.model._meta.label] = (row_count > 0, row_count)
 
         if user is not None:
             presence["commissioning.UserInvitation"] = presence_and_row_count(
@@ -258,18 +263,6 @@ class PreviewMixin:
         )
         presence["notifications.EmailLog"] = (email_count > 0, email_count)
         return presence
-
-    @staticmethod
-    def _contact_will_be_scrubbed(reseller: Reseller) -> bool:
-        """True iff the reseller's ContactEntity is solo — mirrors the safety
-        branch in ``_anonymize_reseller`` (a contact shared with
-        another Reseller or a DeliveryStation is kept, not scrubbed)."""
-        contact = reseller.contact
-        shared = (
-            Reseller.objects.filter(contact=contact).exclude(pk=reseller.pk).exists()
-            or DeliveryStation.objects.filter(contact=contact).exists()
-        )
-        return not shared
 
     @staticmethod
     def _preview_side_channels(

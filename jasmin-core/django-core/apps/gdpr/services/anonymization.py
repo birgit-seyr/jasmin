@@ -34,6 +34,10 @@ from apps.commissioning.models import (
     Reseller,
     ShareDelivery,
     Subscription,
+    TheoreticalCleanAmount,
+    TheoreticalHarvest,
+    TheoreticalPurchase,
+    TheoreticalWashAmount,
     UserInvitation,
 )
 from apps.commissioning.models.choices import InvitationStatus
@@ -237,8 +241,18 @@ class AnonymizationMixin:
             user_pk=user.pk if user is not None else "",
             member_pk=member.pk if member is not None else "",
             reseller_pk=reseller.pk if reseller is not None else "",
-            description="GDPR deletion request — all personal data anonymized.",
+            description=GDPRService._deletion_log_description(reseller),
         )
+
+    @staticmethod
+    def _deletion_log_description(reseller: Reseller | None) -> str:
+        if GDPRService.contact_kept_for_station(reseller):
+            return (
+                "GDPR deletion request — personal data anonymized. The contact "
+                "record stays, without its order address: a delivery station "
+                "runs on it."
+            )
+        return "GDPR deletion request — all personal data anonymized."
 
     # ---- Per-model anonymization helpers ----
 
@@ -448,11 +462,11 @@ class AnonymizationMixin:
     def _anonymize_reseller(reseller: Reseller) -> None:
         """Scrub the Reseller + its ContactEntity.
 
-        ContactEntity is shared infrastructure — a single row can be
-        referenced by multiple Resellers AND by DeliveryStations. We
-        only wipe the contact if it's used solely by this Reseller;
-        otherwise we log a warning and leave the contact intact (the
-        other entity's legitimate business need wins).
+        A delivery station can run on the reseller's ContactEntity. The
+        station still needs the row then, so it stays, and only the address
+        for purchase orders goes, which no station uses.
+        :meth:`contact_kept_for_station` tells the callers, who say so in the
+        deletion log, the response and the mail.
         """
         # Scrub the Reseller's billing-side display fields via the
         # central classification; status transitions + the OneToOne
@@ -476,26 +490,78 @@ class AnonymizationMixin:
         # name + postal address — else they survive Art. 17 erasure on disk.
         GDPRService._purge_reseller_documents(reseller)
 
-        contact = reseller.contact
-
-        # Safety: only wipe the contact if nobody else uses it.
-        other_resellers = (
-            Reseller.objects.filter(contact=contact).exclude(pk=reseller.pk).exists()
+        GDPRService.clear_reseller_document_notes(
+            Reseller.objects.filter(pk=reseller.pk)
         )
-        delivery_stations = DeliveryStation.objects.filter(contact=contact).exists()
-        if other_resellers or delivery_stations:
-            logger.warning(
-                "gdpr.contact_entity_shared_kept "
-                "contact_id=%s reseller_id=%s other_resellers=%s delivery_stations=%s "
-                "— skipping contact wipe to preserve other entities' data",
-                contact.pk,
-                reseller.pk,
-                other_resellers,
-                delivery_stations,
-            )
+
+        contact = reseller.contact
+        if not GDPRService.contact_kept_for_station(reseller):
+            GDPRService._anonymize_contact_entity(contact)
             return
 
-        GDPRService._anonymize_contact_entity(contact)
+        # ``.update`` writes no audit-log entry, which would hold the address.
+        ContactEntity.objects.filter(pk=contact.pk).update(order_email=None)
+        logger.warning(
+            "gdpr.contact_entity_shared_kept contact_id=%s reseller_id=%s "
+            "— a delivery station uses the contact; only order_email cleared",
+            contact.pk,
+            reseller.pk,
+        )
+
+    @staticmethod
+    def reseller_document_notes(resellers: QuerySet[Reseller]) -> list[QuerySet[Any]]:
+        """The rows of the resellers' orders, delivery notes and invoices, and
+        of their article and crate lines, that carry a note, with the planned
+        harvest, purchase, washing and cleaning amounts an order line's note
+        is copied to. One queryset per model classified with a ``note``."""
+        by_order = Q(order__reseller__in=resellers)
+        by_order_line = Q(order_content__order__reseller__in=resellers)
+        by_delivery_note = Q(delivery_note__order__reseller__in=resellers)
+        by_invoice = Q(invoice__reseller__in=resellers)
+        rows_of: list[tuple[type[Model], Q]] = [
+            (Order, Q(reseller__in=resellers)),
+            (OrderContent, by_order),
+            # A crate row of an order hangs off the order itself when the
+            # office added it, or off the order line whose offer brought it.
+            (CrateOrderContent, by_order | by_order_line),
+            (TheoreticalHarvest, by_order_line),
+            (TheoreticalPurchase, by_order_line),
+            (TheoreticalWashAmount, by_order_line),
+            (TheoreticalCleanAmount, by_order_line),
+            (DeliveryNoteContent, by_delivery_note),
+            (CrateDeliveryNoteContent, by_delivery_note),
+            (InvoiceReseller, Q(reseller__in=resellers)),
+            (InvoiceResellerContent, by_invoice),
+            (CrateContentInvoiceReseller, by_invoice),
+        ]
+        return [
+            model._base_manager.filter(rows).exclude(note__isnull=True).exclude(note="")
+            for model, rows in rows_of
+        ]
+
+    @staticmethod
+    def clear_reseller_document_notes(resellers: QuerySet[Reseller]) -> int:
+        """Clear the free text the customer and the office wrote on the
+        resellers' documents; returns how many rows had one.
+
+        The plain ``_base_manager`` on purpose: the note of a finalized line
+        may only become NULL, which the trigger allows and the models' own
+        queryset refuses. It writes no audit-log entry either."""
+        cleared = 0
+        for rows in GDPRService.reseller_document_notes(resellers):
+            _, replacement = get_classification(rows.model._meta.label)["note"]
+            cleared += rows.update(note=replacement)
+        return cleared
+
+    @staticmethod
+    def contact_kept_for_station(reseller: Reseller | None) -> bool:
+        """Whether a delivery station runs on the reseller's contact, so that
+        erasing the reseller leaves the contact row in place. The answer is the
+        same before and after the erasure."""
+        return (
+            reseller is not None
+            and DeliveryStation.objects.filter(contact_id=reseller.contact_id).exists()
+        )
 
     @staticmethod
     def _scrub_reseller_name_in_background_jobs(reseller_id) -> None:
@@ -595,9 +661,9 @@ class AnonymizationMixin:
         return logged - {str(pk) for pk in live}
 
     @staticmethod
-    def _remove_note_from_logentries(model: type, pks: Any) -> None:
-        """Drop the ``note`` key from the auditlog diffs of the ``model`` rows in
-        ``pks``; the rest of each diff and ``object_repr`` stay."""
+    def _remove_field_from_logentries(model: type, pks: Any, field: str) -> None:
+        """Drop the ``field`` key from the auditlog diffs of the ``model`` rows
+        in ``pks``; the rest of each diff and ``object_repr`` stay."""
         from auditlog.models import LogEntry
         from django.contrib.contenttypes.models import ContentType
         from django.db.models.expressions import RawSQL
@@ -608,8 +674,8 @@ class AnonymizationMixin:
         LogEntry.objects.filter(
             content_type=ContentType.objects.get_for_model(model),
             object_pk__in=pk_strs,
-            changes__has_key="note",
-        ).update(changes=RawSQL("changes - 'note'", []))
+            changes__has_key=field,
+        ).update(changes=RawSQL("changes - %s::text", [field]))
 
     @staticmethod
     def _scrub_auditlog_entries(
@@ -676,9 +742,9 @@ class AnonymizationMixin:
                 | deleted(CoopShareTransfer, "from_member", member_pks)
                 | deleted(CoopShareTransfer, "to_member", member_pks)
             )
-            remove_note = GDPRService._remove_note_from_logentries
-            remove_note(CoopShareTransfer, transfers)
-            remove_note(
+            remove_field = GDPRService._remove_field_from_logentries
+            remove_field(CoopShareTransfer, transfers, "note")
+            remove_field(
                 CoopShare,
                 pks(
                     CoopShare.objects.filter(transfer__in=transfers).exclude(
@@ -686,6 +752,7 @@ class AnonymizationMixin:
                     )
                 )
                 | deleted(CoopShare, "transfer", transfers),
+                "note",
             )
             subscriptions = pks(Subscription.objects.filter(member=member)) | deleted(
                 Subscription, "member", member_pks
@@ -754,18 +821,14 @@ class AnonymizationMixin:
                     ),
                 )
 
-            # Mirror ``_anonymize_reseller``: a contact shared with
-            # other resellers / delivery stations keeps its PII, so its audit
-            # history stays too.
-            contact = reseller.contact
-            shared = (
-                Reseller.objects.filter(contact=contact)
-                .exclude(pk=reseller.pk)
-                .exists()
-                or DeliveryStation.objects.filter(contact=contact).exists()
-            )
-            if not shared:
-                scrub(ContactEntity, [contact.pk])
+            # As in ``_anonymize_reseller``: a contact a delivery station runs on
+            # keeps its data and its audit history, without the order address.
+            if GDPRService.contact_kept_for_station(reseller):
+                GDPRService._remove_field_from_logentries(
+                    ContactEntity, [reseller.contact_id], "order_email"
+                )
+            else:
+                scrub(ContactEntity, [reseller.contact_id])
 
     @staticmethod
     def _anonymize_consent_records(member: Member) -> None:
@@ -845,6 +908,12 @@ class AnonymizationMixin:
         email_log_q = email_keys.email_log_q()
         if email_log_q is None:
             return
+        GDPRService.scrub_email_logs(EmailLog.objects.filter(email_log_q))
+
+    @staticmethod
+    def scrub_email_logs(rows: QuerySet[EmailLog]) -> None:
+        """Replace recipient, subject and error on ``rows`` with their
+        ``FIELD_CLASSIFICATION`` values."""
         update_kwargs: dict[str, Any] = {}
         for field, (field_class, replacement) in get_classification(
             "notifications.EmailLog"
@@ -861,7 +930,7 @@ class AnonymizationMixin:
                     "bulk-update path needs a static value."
                 )
             update_kwargs[field] = replacement
-        EmailLog.objects.filter(email_log_q).update(**update_kwargs)
+        rows.update(**update_kwargs)
 
     @staticmethod
     def _purge_axes_records(email_keys: SubjectEmailKeys) -> None:

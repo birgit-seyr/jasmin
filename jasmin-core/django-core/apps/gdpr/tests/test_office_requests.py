@@ -246,6 +246,26 @@ class TestEraseReseller:
         assert (request.reseller_id, request.channel) == (reseller.pk, "email")
         assert DeletionLog.objects.filter(reseller_pk=reseller.pk).exists()
 
+    @pytest.mark.parametrize("hosts_a_station", [True, False])
+    def test_says_whether_the_contact_stays_for_a_station(
+        self, tenant, hosts_a_station
+    ):
+        from apps.commissioning.models import DeliveryStation
+
+        client, admin = _admin_client()
+        reseller = ResellerFactory()
+        if hosts_a_station:
+            DeliveryStation.objects.create(contact=reseller.contact, short_name="Hof")
+
+        response = client.post(
+            reverse("gdpr-admin-erase-reseller", args=[reseller.pk]),
+            {"channel": "email"},
+            format="json",
+        )
+
+        assert response.status_code == 200, response.content
+        assert response.json()["contact_kept_for_station"] is hosts_a_station
+
 
 @pytest.mark.django_db
 class TestOfficeSubjectAccess:

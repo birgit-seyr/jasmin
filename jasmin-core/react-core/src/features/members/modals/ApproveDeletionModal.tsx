@@ -28,6 +28,21 @@ const MODEL_LABEL_KEYS: Record<string, string> = {
   "commissioning.ContactEntity": "gdpr.preview.model.contact",
   "commissioning.UserInvitation": "gdpr.preview.model.invitation",
   "notifications.EmailLog": "gdpr.preview.model.email_log",
+  "commissioning.Order": "gdpr.preview.model.order",
+  "commissioning.OrderContent": "gdpr.preview.model.order_content",
+  "commissioning.CrateOrderContent": "gdpr.preview.model.crate_order_content",
+  "commissioning.DeliveryNoteContent":
+    "gdpr.preview.model.delivery_note_content",
+  "commissioning.CrateDeliveryNoteContent":
+    "gdpr.preview.model.crate_delivery_note_content",
+  "commissioning.InvoiceReseller": "gdpr.preview.model.invoice",
+  "commissioning.InvoiceResellerContent": "gdpr.preview.model.invoice_content",
+  "commissioning.CrateContentInvoiceReseller":
+    "gdpr.preview.model.crate_invoice_content",
+  "commissioning.TheoreticalHarvest": "gdpr.preview.model.planned_harvest",
+  "commissioning.TheoreticalPurchase": "gdpr.preview.model.planned_purchase",
+  "commissioning.TheoreticalWashAmount": "gdpr.preview.model.planned_washing",
+  "commissioning.TheoreticalCleanAmount": "gdpr.preview.model.planned_cleaning",
 };
 const SIDE_CHANNEL_KEYS: Record<string, string> = {
   auditlog: "gdpr.preview.side_channel.auditlog",
@@ -143,6 +158,13 @@ function DeletionPreviewDetails({
           </li>
         ))}
       </ul>
+      {preview.contact_kept_for_station && (
+        <Alert
+          type="info"
+          showIcon
+          title={t("gdpr.contact_kept_for_station")}
+        />
+      )}
     </>
   );
 }

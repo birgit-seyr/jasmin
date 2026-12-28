@@ -195,6 +195,7 @@ describe("PendingDeletionsTable", () => {
         },
       ],
       side_channels: [{ target: "auditlog", description: "server text" }],
+      contact_kept_for_station: false,
     };
 
     render(
@@ -234,6 +235,7 @@ describe("PendingDeletionsTable", () => {
       field_count: 0,
       models: [],
       side_channels: [],
+      contact_kept_for_station: false,
     };
 
     render(

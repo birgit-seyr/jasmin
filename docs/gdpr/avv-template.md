@@ -151,7 +151,10 @@ permissions).
 The Processor implements appropriate technical and organisational
 measures, including:
 
-- **Encryption in transit:** TLS 1.2+ via gateway nginx
+- **Encryption in transit:** TLS 1.2+ via gateway nginx. For the tenant
+  hosts the content delivery network of §6 stands in front: TLS ends at its
+  edge server and the request is encrypted again to the gateway, so that
+  sub-processor handles every request in clear
 - **Encryption at rest:** `django-encrypted-model-fields` (Fernet)
   on the IBAN and account-holder columns and on the two-factor secrets
   and recovery codes. This is column-level, not

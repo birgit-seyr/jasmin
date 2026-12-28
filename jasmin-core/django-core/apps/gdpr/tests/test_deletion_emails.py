@@ -23,10 +23,12 @@ from __future__ import annotations
 from unittest import mock
 
 import pytest
+from django.template.loader import render_to_string
 from rest_framework.test import APIClient
 
 from apps.accounts.models import JasminUser
-from apps.commissioning.tests.factories import JasminUserFactory
+from apps.commissioning.models import DeliveryStation
+from apps.commissioning.tests.factories import JasminUserFactory, ResellerFactory
 from apps.gdpr.models import (
     DeletionRequest,
     DeletionRequestState,
@@ -38,6 +40,9 @@ from apps.gdpr.services import (
     send_deletion_pending_admin_office_email,
     send_deletion_rejected_email,
 )
+from apps.notifications.models import EmailLog
+from apps.notifications.registry import get_spec
+from apps.notifications.template_spec import template_path
 
 
 def _make_pending_admin_request(user: JasminUser) -> DeletionRequest:
@@ -138,6 +143,100 @@ class TestSendDeletionApprovedEmail:
         assert any("deletion_approved_email_not_sent" in msg for msg in emitted), (
             f"expected 'not_sent' error; got {emitted!r}"
         )
+        assert all(deletion_request.requested_email not in msg for msg in emitted)
+
+    @pytest.mark.parametrize("status", ["sent", "failed"])
+    def test_leaves_no_address_in_the_email_log(self, tenant, status):
+        """The mail goes out after the erasure scrubbed the email log; the row
+        it writes itself doesn't bring the address back, sent or not."""
+        user = JasminUserFactory(roles=["member"], email="alice@example.com")
+        deletion_request = _make_pending_admin_request(user)
+        deletion_request = GDPRService.admin_approve_deletion(
+            deletion_request, admin_user=JasminUserFactory(roles=["admin"])
+        )
+        office_row = EmailLog.objects.create(
+            recipient="office@example.com",
+            subject="A deletion request is waiting",
+            related_object_type="gdpr.deletion_request",
+            related_object_id=str(deletion_request.pk),
+        )
+
+        def write_the_log_row(**sending):
+            EmailLog.objects.create(
+                recipient=sending["to_emails"][0],
+                subject="Alice, your data is erased",
+                status=status,
+                error="550 alice@example.com rejected" if status == "failed" else "",
+                related_object_type=sending["related_object_type"],
+                related_object_id=sending["related_object_id"],
+            )
+            return status == "sent"
+
+        with mock.patch(
+            "apps.shared.tenants.email_service.EmailService.send_email",
+            side_effect=write_the_log_row,
+        ):
+            send_deletion_approved_email(deletion_request)
+
+        rows = EmailLog.objects.filter(related_object_id=str(deletion_request.pk))
+        row = rows.exclude(pk=office_row.pk).get()
+        assert row.recipient == "deleted@deleted.invalid"
+        assert "Alice" not in row.subject
+        assert row.error == ""
+        assert row.status == status
+        office_row.refresh_from_db()
+        assert office_row.recipient == "office@example.com"
+
+    @pytest.mark.parametrize(
+        "hosts_a_station, slug",
+        [
+            (True, "gdpr.deletion_approved_contact_kept"),
+            (False, "gdpr.deletion_approved"),
+        ],
+    )
+    def test_a_station_host_gets_the_mail_that_says_what_stays(
+        self, tenant, hosts_a_station, slug
+    ):
+        """The case has a template of its own, so a farm's own text for the
+        usual mail can't tell a station host that everything was removed. The
+        reseller is found through the deletion log: the erasure released the
+        login the request names."""
+        user = JasminUserFactory(roles=["customer"])
+        reseller = ResellerFactory(linked_user=user)
+        if hosts_a_station:
+            DeliveryStation.objects.create(contact=reseller.contact, short_name="Hof")
+        deletion_request = _make_pending_admin_request(user)
+        deletion_request = GDPRService.admin_approve_deletion(
+            deletion_request, admin_user=JasminUserFactory(roles=["admin"])
+        )
+
+        with mock.patch(
+            "apps.shared.tenants.email_service.EmailService.send_email",
+            return_value=True,
+        ) as send_email:
+            send_deletion_approved_email(deletion_request)
+
+        assert send_email.call_args.kwargs["slug"] == slug
+
+
+@pytest.mark.parametrize(
+    "language, kept_phrase",
+    [("de", "bleiben gespeichert"), ("en", "stay on file")],
+)
+@pytest.mark.parametrize("extension", ["txt", "html"])
+def test_approved_mail_says_what_stays_for_a_station_host(
+    language, kept_phrase, extension
+):
+    """A station host is told which contact data stays; everyone else gets the
+    plain "everything is gone" paragraph."""
+
+    def rendered(slug):
+        spec = get_spec(slug)
+        path = template_path(spec.default_template, language, extension)
+        return render_to_string(path, spec.sample)
+
+    assert kept_phrase in rendered("gdpr.deletion_approved_contact_kept")
+    assert kept_phrase not in rendered("gdpr.deletion_approved")
 
 
 @pytest.mark.django_db

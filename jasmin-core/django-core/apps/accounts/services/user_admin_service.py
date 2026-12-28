@@ -260,7 +260,7 @@ def create_user_with_invite(*, data: dict[str, Any], created_by: JasminUser) -> 
 _ADMIN_SETTABLE_STATUSES = {"active", "inactive"}
 
 
-def _refuse_if_last_active_admin(*, user: JasminUser, attempted: str) -> None:
+def refuse_if_last_active_admin(*, user: JasminUser, attempted: str) -> None:
     """Refuse an action that would leave the tenant with no administrator.
 
     Demotion and deactivation both reach zero admins, so both take this guard
@@ -336,9 +336,7 @@ def _apply_role_change(
     # Self-demotion counts: the actor may be the last admin themselves.
     removing_admin = Role.ADMIN in (user.roles or []) and Role.ADMIN not in new_roles
     if removing_admin:
-        _refuse_if_last_active_admin(
-            user=user, attempted="remove the 'admin' role from"
-        )
+        refuse_if_last_active_admin(user=user, attempted="remove the 'admin' role from")
 
     previous_roles = list(user.roles or [])
     user.roles = new_roles
@@ -381,7 +379,7 @@ def update_user_admin(
             and Role.ADMIN in (user.roles or [])
         )
         if deactivating_admin:
-            _refuse_if_last_active_admin(user=user, attempted="deactivate")
+            refuse_if_last_active_admin(user=user, attempted="deactivate")
         user.account_status = new_status
         updated_fields.append("account_status")
 

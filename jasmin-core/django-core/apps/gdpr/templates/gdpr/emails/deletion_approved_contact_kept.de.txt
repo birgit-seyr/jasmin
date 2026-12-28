@@ -1,0 +1,11 @@
+Hallo {{ user.first_name|default:"zusammen" }},
+
+deine Anfrage, alle deine personenbezogenen Daten bei {{ tenant_name }} zu löschen, wurde vom Büro freigegeben und ist jetzt abgeschlossen (DSGVO Art. 17).
+
+Deine Kundendaten sind entfernt bzw. anonymisiert: Rechnungsanschrift, Notizen, die E-Mail-Adresse für Bestellungen und dein Zugang.
+
+Deine Kontaktdaten bleiben gespeichert, solange bei dir eine Verteilstation besteht: Name, Anschrift, Telefonnummern, E-Mail-Adressen, USt-IdNr. und Bankverbindung.
+
+Hinweis zur gesetzlichen Aufbewahrung: Einzelne Datensätze (z. B. Historie der Genossenschaftsanteile, abgeschlossene Rechnungen) müssen wir gemäß § 31 GenG bzw. § 257 HGB noch aufbewahren. Diese Datensätze enthalten keine direkten Identifikationsmerkmale mehr.
+
+Bei Rückfragen antworte gerne auf diese E-Mail.

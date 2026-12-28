@@ -82,9 +82,10 @@ def _invoice_rows(invoice: InvoiceReseller) -> list[models.Model]:
     return [invoice, *invoice.items.all(), *invoice.crate_items.all()]
 
 
-def _finalized_documents(user, week: int = 15) -> Documents:
+def _finalized_documents(user, week: int = 15, notes: str | None = None) -> Documents:
     """Order -> delivery note -> invoice with one article and one crate line
-    each, all created and finalized by ``user``."""
+    each, all created and finalized by ``user``. ``notes`` is written on every
+    line before its document is finalized."""
     order = OrderFactory(
         reseller=ResellerFactory(),
         year=2026,
@@ -100,6 +101,7 @@ def _finalized_documents(user, week: int = 15) -> Documents:
         tax_rate=Decimal("7.00"),
         unit="KG",
         size="M",
+        note=notes,
     )
     CrateOrderContent.objects.create(
         order=order,
@@ -107,12 +109,17 @@ def _finalized_documents(user, week: int = 15) -> Documents:
         amount=2,
         price_per_unit=Decimal("1.50"),
         tax_rate=Decimal("19.00"),
+        note=notes,
     )
     delivery_note = DeliveryNoteService.create_from_order(order=order, user=user)
+    delivery_note.items.update(note=notes)
+    delivery_note.crate_items.update(note=notes)
     DeliveryNoteService.finalize_delivery_note(delivery_note, user=user)
     invoice = InvoiceService.create_from_delivery_note(
         delivery_note=delivery_note, user=user
     )
+    invoice.items.update(note=notes)
+    invoice.crate_items.update(note=notes)
     InvoiceService.finalize_invoice(invoice, user=user)
 
     for document in (order, delivery_note, invoice):

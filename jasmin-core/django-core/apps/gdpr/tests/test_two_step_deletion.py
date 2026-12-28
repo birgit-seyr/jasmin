@@ -28,6 +28,8 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.accounts.errors import AdminUserError
+from apps.accounts.models import JasminUser
 from apps.commissioning.tests.factories import (
     CoopShareFactory,
     JasminUserFactory,
@@ -45,6 +47,7 @@ from apps.gdpr.models import (
     DeletionRequestState,
 )
 from apps.gdpr.services import GDPRService
+from apps.gdpr.services.subjects import ErasureSubject
 
 # ---------------------------------------------------------------------------
 # Service layer — request_deletion
@@ -313,6 +316,48 @@ class TestAdminApproveDeletion:
                 admin_user=admin_b,
                 reason="oops, I was about to reject",
             )
+
+    def _pending_request_of_an_admin(self):
+        # Nobody else administers the tenant, whatever another test left.
+        JasminUser.objects.filter(roles__contains=["admin"]).update(is_active=False)
+        admin = JasminUserFactory(roles=["admin"], account_status="active")
+        deletion_request = GDPRService.request_deletion(admin)
+        return admin, GDPRService.confirm_deletion_token(str(deletion_request.token))
+
+    def test_the_last_active_admin_is_not_erased(self, tenant):
+        """An erasure deactivates the login, and only a super-admin could give
+        the tenant an administrator again. The request stays to be decided."""
+        admin, deletion_request = self._pending_request_of_an_admin()
+
+        with pytest.raises(AdminUserError) as refusal:
+            GDPRService.admin_approve_deletion(deletion_request, admin_user=admin)
+
+        assert refusal.value.code == "admin_user.last_active_admin"
+        admin.refresh_from_db()
+        deletion_request.refresh_from_db()
+        assert admin.is_active is True
+        assert admin.email.endswith("@deleted.invalid") is False
+        assert deletion_request.state == DeletionRequestState.PENDING_ADMIN
+
+    def test_an_admin_is_erased_while_another_one_stays(self, tenant):
+        admin, deletion_request = self._pending_request_of_an_admin()
+        other = JasminUserFactory(roles=["admin"], account_status="active")
+
+        result = GDPRService.admin_approve_deletion(deletion_request, admin_user=other)
+
+        assert result.state == DeletionRequestState.EXECUTED
+        admin.refresh_from_db()
+        assert admin.is_active is False
+
+    def test_the_replay_after_a_restore_can_erase_the_last_admin(self, tenant):
+        """It repeats an erasure that happened before the backup was restored,
+        through the erasure itself and no request."""
+        admin, _ = self._pending_request_of_an_admin()
+
+        GDPRService.anonymize_subject(ErasureSubject.of_user(admin))
+
+        admin.refresh_from_db()
+        assert admin.is_active is False
 
 
 @pytest.mark.django_db

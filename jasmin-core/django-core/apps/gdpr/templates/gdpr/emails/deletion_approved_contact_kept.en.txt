@@ -1,0 +1,11 @@
+Hello {{ user.first_name|default:"there" }},
+
+Your request to delete all your personal data at {{ tenant_name }} has been approved by the office and is now complete (GDPR Art. 17).
+
+Your customer data has been removed or anonymized: invoice address, notes, the email address for orders, and your login.
+
+Your contact details stay on file for as long as you host a delivery station: name, address, phone numbers, email addresses, VAT ID, and bank details.
+
+Note on statutory retention: A few records (e.g., cooperative share history, finalized invoices) must legally be kept under § 31 GenG / § 257 HGB. These no longer contain direct identifiers.
+
+Questions? Just reply to this email.
