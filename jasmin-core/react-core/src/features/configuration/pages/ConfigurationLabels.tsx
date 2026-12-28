@@ -1,4 +1,4 @@
-import { Alert, Button, Card } from "antd";
+import { Button, Card } from "antd";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,7 +23,13 @@ import {
 } from "@features/commissioning/utils/labelLayout";
 import { useDateFormat } from "@hooks/index";
 import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
-import { ExplainerText, LoadingState, PageHeader, StatusTag } from "@shared/ui";
+import {
+  ExplainerText,
+  LoadFailedAlert,
+  LoadingState,
+  PageHeader,
+  StatusTag,
+} from "@shared/ui";
 import { notify } from "@shared/utils";
 import { todayApiDate } from "@shared/utils/apiDate";
 import { getErrorMessage } from "@shared/utils/apiError";
@@ -141,19 +147,7 @@ export default function ConfigurationLabels() {
   // A failed load is shown as such, never as a farm without a template: a
   // save from the default would create a second one.
   if (isError && !templates) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        title={t("table.load_failed_title")}
-        description={t("table.load_failed_hint")}
-        action={
-          <Button size="small" onClick={() => refetch()}>
-            {t("table.retry")}
-          </Button>
-        }
-      />
-    );
+    return <LoadFailedAlert onRetry={() => void refetch()} />;
   }
 
   return (

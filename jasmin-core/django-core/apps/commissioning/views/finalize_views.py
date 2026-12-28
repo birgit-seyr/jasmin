@@ -23,6 +23,7 @@ from core.serializers import ErrorResponseSerializer
 from ..errors import (
     BulkFinalizeAppLabelInvalid,
     BulkFinalizeIdsInvalid,
+    BulkFinalizeLineOfDraft,
     BulkFinalizeModelInvalid,
     CommissioningError,
     CompositeIdInvalid,
@@ -139,6 +140,20 @@ def _refuse_offer_without_price(obj: Any) -> None:
         raise OfferPriceMissing("The offer has no price in the first tier.")
 
 
+def _refuse_line_of_draft_document(obj: Any) -> None:
+    """Refuse a draft line whose order, delivery note or invoice is a draft
+    too. A document finalizes its lines with it; a line finalized alone can be
+    neither changed nor deleted, and its draft can't be deleted either."""
+    if obj.is_finalized:
+        return
+    for field_name in getattr(obj, "PARENT_FK_FIELDS", ()):
+        parent = getattr(obj, field_name)
+        if parent is not None and not parent.is_finalized:
+            raise BulkFinalizeLineOfDraft(
+                "A line is finalized with its order, delivery note or invoice."
+            )
+
+
 class BulkFinalizeView(APIViewRolePermissionsMixin, APIView):
     """Bulk finalize objects that use FinalizableMixin."""
 
@@ -229,6 +244,7 @@ class BulkFinalizeView(APIViewRolePermissionsMixin, APIView):
             nonlocal finalized_count, already_finalized_count
             _refuse_read_only_documentation_week(obj)
             _refuse_offer_without_price(obj)
+            _refuse_line_of_draft_document(obj)
             if (
                 isinstance(obj, (InvoiceReseller, Order, DeliveryNoteReseller))
                 and obj.is_finalized

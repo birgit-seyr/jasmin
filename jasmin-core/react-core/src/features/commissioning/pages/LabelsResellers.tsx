@@ -1,4 +1,4 @@
-import { Alert, Button } from "antd";
+import { Alert } from "antd";
 import type { TableColumnsType } from "antd";
 import { useCallback, useMemo, useState, type Key } from "react";
 import { useTranslation } from "react-i18next";
@@ -44,6 +44,7 @@ import {
   PastWarningMessage,
   ToolTipIcon,
   PageHeader,
+  LoadFailedAlert,
   LoadingState,
 } from "@shared/ui";
 import NumberInput from "@shared/ui/NumberInput";
@@ -358,18 +359,7 @@ export default function LabelsResellers() {
         <LoadingState />
       ) : ordersFailed ? (
         // A failed load is shown as such, never as a day without orders.
-        <Alert
-          type="error"
-          showIcon
-          title={t("table.load_failed_title")}
-          description={t("table.load_failed_hint")}
-          action={
-            <Button size="small" onClick={() => refetchOrders()}>
-              {t("table.retry")}
-            </Button>
-          }
-          className="editable-table-banner"
-        />
+        <LoadFailedAlert onRetry={() => void refetchOrders()} />
       ) : rows.length === 0 ? (
         <PastWarningMessage>
           <div className="text-center p-0">{t("commissioning.no_orders_title")}</div>

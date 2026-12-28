@@ -7,11 +7,12 @@ import {
 } from "@features/members/modals";
 import { FailedIcon, PendingIcon } from "@shared/icons";
 import SuccessModal from "@shared/modals/SuccessModal";
-import { LoadingState, TenantHeaderLogo } from "@shared/ui";
+import { LoadFailedAlert, LoadingState, TenantHeaderLogo } from "@shared/ui";
 import { useLogoShape, useOnboardingMode, useTenant } from "@hooks/index";
 import {
   getCommissioningAbosListQueryKey,
   getCommissioningMembersRetrieveQueryKey,
+  getCommissioningMyMemberDataRetrieveQueryKey,
   getCommissioningShareDeliveryListQueryKey,
   useCommissioningAbosList,
   useCommissioningMembersRetrieve,
@@ -22,7 +23,7 @@ import {
 import { getPaymentsChargeSchedulesListQueryKey } from "@shared/api/generated/payments-—-charge-schedule/payments-—-charge-schedule";
 import i18n, { loadLanguageBundle } from "@shared/i18n";
 import { notify } from "@shared/utils";
-import { getErrorMessage } from "@shared/utils/apiError";
+import { getErrorMessage, getErrorStatus } from "@shared/utils/apiError";
 import type { ShareDelivery } from "@shared/api/generated/models";
 import { useMemberSelfService } from "@shared/auth";
 import { todayApiDate } from "@shared/utils/apiDate";
@@ -46,6 +47,11 @@ import PaymentsCard from "../components/PaymentsCard";
 import { useMemberDeliveryChangeRules } from "../hooks/useMemberDeliveryChangeRules";
 
 const { Text } = Typography;
+
+/** Only a 404 means there is no such member; any other failure is a load that
+ *  can be tried again. */
+const isFailedLoad = (error: unknown) =>
+  error != null && getErrorStatus(error) !== 404;
 
 const MemberDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -75,10 +81,14 @@ const MemberDetail = () => {
     return { currentWeek: now.isoWeek(), currentYear: now.isoWeekYear() };
   });
 
-  const { data: member, isLoading: memberLoading } =
-    useCommissioningMembersRetrieve(id!, {
-      query: { enabled: !!id },
-    });
+  const {
+    data: member,
+    isLoading: memberLoading,
+    error: memberError,
+    refetch: refetchMember,
+  } = useCommissioningMembersRetrieve(id!, {
+    query: { enabled: !!id },
+  });
 
   const { data: shareDeliveriesData } = useCommissioningShareDeliveryList(
     { member: id, year: currentYear },
@@ -227,6 +237,9 @@ const MemberDetail = () => {
   }
 
   if (!member) {
+    if (isFailedLoad(memberError)) {
+      return <LoadFailedAlert onRetry={() => void refetchMember()} />;
+    }
     return (
       <div className="flex-center flex-col gap-16 member-detail-placeholder">
         <Text type="secondary" className="text-18">
@@ -486,11 +499,19 @@ const MemberDetail = () => {
         isOpen={cancelMembershipVisible}
         self
         onClose={() => setCancelMembershipVisible(false)}
-        onCancelled={() =>
-          queryClient.invalidateQueries({
+        // The exit also cancels the member's cooperative shares, which the
+        // card reads from their own data, and their draft subscriptions.
+        onCancelled={() => {
+          void queryClient.invalidateQueries({
             queryKey: getCommissioningMembersRetrieveQueryKey(id!),
-          })
-        }
+          });
+          void queryClient.invalidateQueries({
+            queryKey: getCommissioningMyMemberDataRetrieveQueryKey(),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: getCommissioningAbosListQueryKey(),
+          });
+        }}
       />
     </div>
   );

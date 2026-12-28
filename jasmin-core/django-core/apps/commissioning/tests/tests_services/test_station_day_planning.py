@@ -14,7 +14,12 @@ import time_machine
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from apps.commissioning.models import DefaultShareContent, Share, ShareContent
+from apps.commissioning.models import (
+    DefaultShareContent,
+    Share,
+    ShareContent,
+    TheoreticalHarvest,
+)
 from apps.commissioning.services.recompute import recompute_shares
 from apps.commissioning.services.share_content_service import ShareContentService
 from apps.commissioning.services.share_import_service import (
@@ -582,6 +587,36 @@ class TestTheLongTermPlan:
 
         assert self._content(station_day).amount == 3
 
+    def test_it_links_the_weeks_forecast(self, station_day, size, carrots):
+        forecast = ForecastFactory(
+            year=YEAR, delivery_week=FUTURE_WEEK, share_article=carrots
+        )
+        _long_term(size, carrots, "3", week=FUTURE_WEEK)
+
+        plan_newly_covered_weeks(station_day)
+
+        assert self._content(station_day).forecast == forecast
+
+    def test_without_a_forecast_it_links_none(self, station_day, size, carrots):
+        _long_term(size, carrots, "3", week=FUTURE_WEEK)
+
+        plan_newly_covered_weeks(station_day)
+
+        assert self._content(station_day).forecast is None
+
+    def test_a_forecast_of_another_week_or_unit_is_not_linked(
+        self, station_day, size, carrots
+    ):
+        ForecastFactory(year=YEAR, delivery_week=FUTURE_WEEK + 1, share_article=carrots)
+        ForecastFactory(
+            year=YEAR, delivery_week=FUTURE_WEEK, share_article=carrots, unit="PCS"
+        )
+        _long_term(size, carrots, "3", week=FUTURE_WEEK)
+
+        plan_newly_covered_weeks(station_day)
+
+        assert self._content(station_day).forecast is None
+
 
 @pytest.fixture(params=DEMAND_MODES)
 def demand_mode(request, tenant, settings):
@@ -600,6 +635,19 @@ def test_demand_already_at_the_station_is_booked(wednesday, size, carrots, deman
     plan_newly_covered_weeks(reopened)
 
     assert booked(delivery_station=reopened.delivery_station) == 6
+
+
+def test_the_long_term_plans_harvest_is_planned(wednesday, size, carrots, demand_mode):
+    ForecastFactory(year=YEAR, delivery_week=WEEK, share_article=carrots)
+    _long_term(size, carrots, "2")
+    joining = DeliveryStationDayFactory(delivery_day=wednesday)
+    add_demand(demand_mode, joining, size, WEEK, 3)
+
+    plan_newly_covered_weeks(joining)
+
+    assert TheoreticalHarvest.objects.filter(
+        share_content__delivery_station=joining.delivery_station
+    ).exists()
 
 
 @pytest.mark.parametrize("mode", IMPORT_MODES)

@@ -1,3 +1,7 @@
+import {
+  endsBeforeItStarts,
+  subscriptionTermEnd,
+} from "@features/abos/utils/subscriptionTerm";
 import type { Subscription } from "@shared/api/generated/models";
 import { todayApiDate } from "@shared/utils/apiDate";
 
@@ -8,7 +12,7 @@ export interface SubscriptionBuckets {
   coming: Subscription[];
   /** Not confirmed yet; rejected and cancelled ones are left out. */
   pending: Subscription[];
-  /** Ended, whatever their confirmation. */
+  /** Confirmed and ended, after at least a day. */
   past: Subscription[];
 }
 
@@ -24,17 +28,25 @@ export function bucketSubscriptions(
     past: [],
   };
   for (const subscription of subscriptions) {
-    if (subscription.valid_until && subscription.valid_until < today) {
-      buckets.past.push(subscription);
-    } else if (!subscription.admin_confirmed) {
-      if (!subscription.admin_rejected_at && !subscription.cancelled_at) {
-        buckets.pending.push(subscription);
-      }
-    } else if (subscription.valid_from > today) {
-      buckets.coming.push(subscription);
-    } else {
-      buckets.active.push(subscription);
-    }
+    const bucket = bucketOf(subscription, today);
+    if (bucket) buckets[bucket].push(subscription);
   }
   return buckets;
+}
+
+function bucketOf(
+  subscription: Subscription,
+  today: string,
+): keyof SubscriptionBuckets | null {
+  const end = subscriptionTermEnd(subscription);
+  const ended = !!end && end < today;
+  if (!subscription.admin_confirmed) {
+    // A request whose dates have passed never ran: it is no past subscription.
+    const open =
+      !ended && !subscription.admin_rejected_at && !subscription.cancelled_at;
+    return open ? "pending" : null;
+  }
+  if (endsBeforeItStarts(subscription)) return null;
+  if (ended) return "past";
+  return subscription.valid_from > today ? "coming" : "active";
 }

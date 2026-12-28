@@ -19,13 +19,15 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.commissioning.models import ShareContent
+from apps.commissioning.models import CrateOrderContent, ShareContent
 from apps.commissioning.tests.factories import (
+    CrateFactory,
     DeliveryNoteContentFactory,
     ForecastFactory,
     HarvestFactory,
     JasminUserFactory,
     OfferFactory,
+    OrderContentFactory,
     OrderFactory,
     ResellerFactory,
     ShareArticleFactory,
@@ -61,6 +63,36 @@ def _finalizable_invoice(tenant):
     )
     delivery_note.finalize(user=user)
     return InvoiceService.create_from_delivery_note(delivery_note)
+
+
+def _order_line(tenant):
+    return OrderContentFactory()
+
+
+def _delivery_note_line(tenant):
+    return DeliveryNoteContentFactory()
+
+
+def _invoice_line(tenant):
+    return _finalizable_invoice(tenant).items.get()
+
+
+def _crate_line(**parent):
+    return CrateOrderContent.objects.create(
+        crate_type=CrateFactory(),
+        amount=Decimal("3"),
+        price_per_unit=Decimal("1.50"),
+        tax_rate=Decimal("19.00"),
+        **parent,
+    )
+
+
+def _crate_line_of_an_order(tenant):
+    return _crate_line(order=OrderFactory())
+
+
+def _crate_line_of_an_order_line(tenant):
+    return _crate_line(order_content=OrderContentFactory())
 
 
 # ---------------------------------------------------------------------------
@@ -190,6 +222,87 @@ class TestBulkFinalizeView:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data["finalized_count"] == 2
         assert resp.data["errors"] == []
+
+    def _finalize_lines(self, api_client, model, *lines):
+        return api_client.post(
+            URL_FINALIZE,
+            {"model": model, "ids": [str(line.id) for line in lines]},
+            format="json",
+        )
+
+    @pytest.mark.parametrize(
+        ("model", "draft_line"),
+        [
+            ("OrderContent", _order_line),
+            ("DeliveryNoteContent", _delivery_note_line),
+            ("InvoiceResellerContent", _invoice_line),
+            ("CrateOrderContent", _crate_line_of_an_order),
+            ("CrateOrderContent", _crate_line_of_an_order_line),
+        ],
+    )
+    def test_a_line_of_a_draft_document_is_refused(
+        self, api_client, tenant, model, draft_line
+    ):
+        """A line is finalized with its order, delivery note or invoice, never
+        alone: finalized on a draft, it could be neither changed nor deleted."""
+        line = draft_line(tenant)
+
+        resp = self._finalize_lines(api_client, model, line)
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert resp.data["finalized_count"] == 0
+        assert resp.data["already_finalized_count"] == 0
+        assert resp.data["errors"] == [
+            {
+                "id": str(line.id),
+                "error": "A line is finalized with its order, delivery note or invoice.",
+                "code": "finalize.line_of_draft",
+            }
+        ]
+        line.refresh_from_db()
+        assert line.is_finalized is False
+
+    def test_a_draft_line_of_a_finalized_document_is_finalized(
+        self, api_client, tenant
+    ):
+        line = DeliveryNoteContentFactory()
+        notes = type(line.delivery_note).objects
+        notes.filter(pk=line.delivery_note_id).update(is_finalized=True)
+
+        resp = self._finalize_lines(api_client, "DeliveryNoteContent", line)
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data["finalized_count"] == 1
+        assert resp.data["errors"] == []
+        line.refresh_from_db()
+        assert line.is_finalized is True
+
+    def test_a_finalized_line_counts_as_already_finalized(self, api_client, tenant):
+        """A line finalized on a draft document is counted, not refused."""
+        line = DeliveryNoteContentFactory()
+        type(line).objects.filter(pk=line.pk).update(is_finalized=True)
+
+        resp = self._finalize_lines(api_client, "DeliveryNoteContent", line)
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data["already_finalized_count"] == 1
+        assert resp.data["errors"] == []
+
+    def test_a_refused_line_does_not_stop_the_rest_of_the_batch(
+        self, api_client, tenant
+    ):
+        of_a_draft = DeliveryNoteContentFactory()
+        of_a_final_note = DeliveryNoteContentFactory()
+        notes = type(of_a_final_note.delivery_note).objects
+        notes.filter(pk=of_a_final_note.delivery_note_id).update(is_finalized=True)
+
+        resp = self._finalize_lines(
+            api_client, "DeliveryNoteContent", of_a_draft, of_a_final_note
+        )
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert resp.data["finalized_count"] == 1
+        assert [error["id"] for error in resp.data["errors"]] == [str(of_a_draft.id)]
 
 
 # ---------------------------------------------------------------------------

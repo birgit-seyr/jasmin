@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { WeeklyPlanEmployee } from "@shared/api/generated/models";
-import { DraggableChip, ToolTipIcon } from "@shared/ui";
+import { DraggableChip, EmptyHint, ToolTipIcon } from "@shared/ui";
 
 // Every entry in the weekly plan counts as a shift of this many hours.
 const HOURS_PER_SHIFT = 8;
@@ -36,9 +36,9 @@ export default function WeeklyPlanPalette({
       </h3>
       <div className="weekly-plan-palette-box">
         {employees.length === 0 ? (
-          <p className="color-text-tertiary">
+          <EmptyHint>
             {t(everyoneAbsent ? "staff.everyone_absent" : "staff.no_employees")}
-          </p>
+          </EmptyHint>
         ) : (
           employees.map((employee) => {
             const count = planCountByEmployee.get(employee.id) ?? 0;

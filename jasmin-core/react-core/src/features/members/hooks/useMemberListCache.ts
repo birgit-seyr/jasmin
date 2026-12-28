@@ -2,7 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import type { MemberRecord } from "@features/members/pages/types";
-import { getCommissioningMembersListQueryKey } from "@shared/api/generated/commissioning/commissioning";
+import {
+  getCommissioningMemberDashboardStatisticsRetrieveQueryKey,
+  getCommissioningMembersListQueryKey,
+} from "@shared/api/generated/commissioning/commissioning";
 import { writeSavedRowIntoQuery } from "@shared/utils/writeIntoQuery";
 
 /**
@@ -13,17 +16,26 @@ import { writeSavedRowIntoQuery } from "@shared/utils/writeIntoQuery";
 export function useMemberListCache() {
   const queryClient = useQueryClient();
 
+  /** Reloads the tiles above the list, which the server counts. */
+  const refreshStatistics = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: getCommissioningMemberDashboardStatisticsRetrieveQueryKey(),
+    });
+  }, [queryClient]);
+
   /** The table's `onSaveSuccess`. A member added in the table has to be in the
    *  list, or a later status action finds no row to patch. */
   const writeSavedMember = useCallback(
-    (saved: MemberRecord, action: "create" | "update") =>
+    (saved: MemberRecord, action: "create" | "update") => {
       writeSavedRowIntoQuery(
         queryClient,
         getCommissioningMembersListQueryKey(),
         saved,
         action,
-      ),
-    [queryClient],
+      );
+      refreshStatistics();
+    },
+    [queryClient, refreshStatistics],
   );
 
   /** Merges `patch` into the member's row. */
@@ -40,5 +52,5 @@ export function useMemberListCache() {
     [queryClient],
   );
 
-  return { writeSavedMember, patchRowById };
+  return { writeSavedMember, patchRowById, refreshStatistics };
 }

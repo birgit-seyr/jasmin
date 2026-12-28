@@ -247,8 +247,9 @@ def calculate_member_dashboard_statistics() -> dict:
 
     Cooperative-share figures are SUMS of ``amount_of_coop_shares`` (the number
     of shares), not row counts, each with its value: every share counted at the
-    value it was subscribed at. "Live" excludes cancelled shares; the payback
-    figure is the opposite — shares owed back to exited members.
+    value it was subscribed at. "Live" excludes cancelled shares and the unpaid
+    ones of a rejected applicant; the payback figure is the opposite — shares
+    owed back to exited members.
     """
     from django.db.models import DecimalField, F, Sum
     from django.utils import timezone
@@ -260,7 +261,9 @@ def calculate_member_dashboard_statistics() -> dict:
     trial_members = members.filter(is_trial=True, cancelled_at__isnull=True).count()
     confirmed_members = members.filter(admin_confirmed=True).count()
     pending_members = members.filter(
-        admin_confirmed=False, cancelled_at__isnull=True
+        admin_confirmed=False,
+        admin_rejected_at__isnull=True,
+        cancelled_at__isnull=True,
     ).count()
     # Memberships that ended: the erasure of a rejected applicant or a trial
     # member who never joined stamps a cancellation too.
@@ -302,12 +305,20 @@ def calculate_member_dashboard_statistics() -> dict:
         return float(shares), round_money(value)
 
     live = CoopShare.objects.filter(cancelled_at__isnull=True)
+    paid = live.filter(paid_at__isnull=False)
+    # A rejected applicant's shares wait for nobody: confirming one is refused.
+    # They count again when the application is reopened. One already paid for
+    # stays in the total and the paid figures, as the money is still held.
+    not_rejected = Q(member__admin_rejected_at__isnull=True)
+    awaited = live.filter(not_rejected)
     coop_share_figures = {
-        "total_coop_shares": _shares(live),
-        "confirmed_coop_shares": _shares(live.filter(admin_confirmed=True)),
-        "pending_coop_shares": _shares(live.filter(admin_confirmed=False)),
-        "paid_coop_shares": _shares(live.filter(paid_at__isnull=False)),
-        "unpaid_coop_shares": _shares(live.filter(paid_at__isnull=True)),
+        "total_coop_shares": _shares(
+            live.filter(not_rejected | Q(paid_at__isnull=False))
+        ),
+        "confirmed_coop_shares": _shares(awaited.filter(admin_confirmed=True)),
+        "pending_coop_shares": _shares(awaited.filter(admin_confirmed=False)),
+        "paid_coop_shares": _shares(paid),
+        "unpaid_coop_shares": _shares(awaited.filter(paid_at__isnull=True)),
         "payback_due_coop_shares": _payback_due(),
     }
     return {

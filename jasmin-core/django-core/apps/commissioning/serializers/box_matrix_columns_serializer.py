@@ -1,14 +1,7 @@
 """Box-combination COLUMN serializers, shared across the packing-boxes matrix
-(``shares_serializer``) and the delivery-stations tour overview
-(``delivery_serializer``).
-
-They live in their own module to break the ``shares_serializer`` <->
-``delivery_serializer`` import cycle: ``shares_serializer`` already imports
-``CapacityWeekEntrySerializer`` from ``delivery_serializer``, so the overview
-response serializer can't import the column serializer straight back from
-``shares_serializer`` without a partial-initialisation ImportError. Both import
-from here instead.
-"""
+(``packing_matrix_serializer``), the delivery-stations tour overview
+(``delivery_serializer``) and the station pickup weeks
+(``station_pickup_weeks_serializer``)."""
 
 from rest_framework import serializers
 

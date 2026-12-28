@@ -6,16 +6,15 @@
  * answer from an in-memory farm, whose mutations echo the saved article the way the backend does. The price
  * editor and the three exports are other screens and stand in as stubs that show what they were opened
  * for; so does the import dialog's template and upload button, which talks to the import endpoint itself.
+ * Adding an article has its own file, ListShareArticlesNewArticle.test.tsx.
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ShareArticle } from "@shared/api/generated/models";
 import germanErrors from "@shared/i18n/locales/de/errors.json";
-import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
+import { flushMicrotasks } from "@/test/profileRenders";
 
 // One ``t`` for every call, as the real hook keeps it stable across renders.
 const i18nMock = vi.hoisted(() => ({
@@ -140,174 +139,25 @@ vi.mock("@shared/ui/DownloadCsvTemplateButton", () => ({
   },
 }));
 
-import ListShareArticles from "../ListShareArticles";
+import { article, CARROTS, EURO_CRATE, HARVEST_BIN, httpError, LEMONS_NAME } from "./listShareArticles.fixtures";
 import {
-  ACTIVE_SHARE_OPTIONS, APPLES, article, asListed, BLANK_ARTICLE, CARROTS, CITRUS_CO, CRATES, EURO_CRATE, FOREST_HONEY,
-  HARVEST_BIN, httpError, LEMONS, LEMONS_NAME, optionFields, PURCHASED_SUFFIX, RADISHES, SHARE_OPTIONS,
-} from "./listShareArticles.fixtures";
-
-// ── Fixtures ────────────────────────────────────────────────────────────────
-
-// What the server currently holds; the list requests answer from it.
-let serverArticles: ShareArticle[] = [];
+  addButton, bodyRows, BULK_SURCHARGE, cellOf, cellTexts, choose, columnTitles, deleteRow, DESCRIPTION, editCheckbox,
+  editingRow, editRow, EXPORTS, field, flag, HONEY_SHARE, KG, NAME, optionsOf, ORGANIC, pickFilter, PIECES, PURCHASED,
+  renderLoaded, renderPage, rowButton, rowOf, saveRow, selectedIn, serveFarm, server, shownNames, silenceConsoleErrors,
+  spinner, startNewArticle, typeInto, UNIT, VEG_SHARE,
+} from "./listShareArticles.helpers";
 
 beforeEach(() => {
   auth.roles = ["office"];
   tenantState.record.organic_control_number = "";
   tenantState.settings = {};
   Object.assign(stubs, { exportCsv: null, template: null });
-  serverArticles = [APPLES, CARROTS, FOREST_HONEY, LEMONS, RADISHES];
-  let createdCount = 0;
-  api.listArticles.mockReset().mockImplementation(async () => [...serverArticles]);
-  api.listShareOptions.mockReset().mockImplementation(async () => SHARE_OPTIONS);
-  api.activeShareOptions.mockReset().mockImplementation(async () => ACTIVE_SHARE_OPTIONS);
-  api.listCrates.mockReset().mockImplementation(async () => CRATES);
-  api.listSellers.mockReset().mockImplementation(async () => [CITRUS_CO]);
-  api.createArticle.mockReset().mockImplementation(async (payload: Row) => {
-    createdCount += 1;
-    const { key: _key, share_option_list: options = [], ...fields } = payload;
-    const id = `article-new-${createdCount}`;
-    const saved = asListed({ ...BLANK_ARTICLE, ...fields, ...optionFields(options as string[]), id });
-    serverArticles = [...serverArticles, saved];
-    return saved;
-  });
-  api.updateArticle.mockReset().mockImplementation(async (id: string, payload: Row) => {
-    const current = serverArticles.find((each) => each.id === id);
-    if (!current) throw httpError(404, { code: "share_article.not_found", message: "Not found." });
-    const { key: _key, share_option_list: options, ...fields } = payload;
-    const saved = asListed({ ...current, ...fields, ...(options ? optionFields(options as string[]) : {}), id });
-    serverArticles = serverArticles.map((each) => (each.id === id ? saved : each));
-    return saved;
-  });
-  api.destroyArticle.mockReset().mockImplementation(async (id: string) => {
-    serverArticles = serverArticles.filter((each) => each.id !== id);
-  });
+  serveFarm(api);
 });
-
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
-function renderPage() {
-  const user = userEvent.setup();
-  const profiler = profileRenders();
-  const defaultOptions = { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } };
-  const queryClient = new QueryClient({ defaultOptions });
-  render(<QueryClientProvider client={queryClient}>{profiler.wrap(<ListShareArticles />)}</QueryClientProvider>);
-  return { user, profiler };
-}
-
-const NAME = "commissioning.name";
-const UNIT = "commissioning.default_movement_unit";
-const PURCHASED = "commissioning.is_purchased";
-const DESCRIPTION = "commissioning.description";
-const ORGANIC = "commissioning.organic_status";
-const BULK_SURCHARGE = "commissioning.percentage_added_to_bulk_packing_list";
-const VEG_SHARE = "commissioning.share_option.HARVEST_SHARE";
-const HONEY_SHARE = "commissioning.share_option.HONEY_SHARE";
-const KG = "commissioning.units.kg";
-const PIECES = "commissioning.units.pcs";
-const EXPORTS = /commissioning\.(export_prices|share_article_list_csv_export|export_all_articles_combined)/;
-
-/** Renders the page and waits until the articles and the share-option filter are there. */
-async function renderLoaded() {
-  const rendered = renderPage();
-  await screen.findByText("Carrots");
-  await screen.findByRole("radio", { name: HONEY_SHARE });
-  return rendered;
-}
-
-const bodyRows = () =>
-  Array.from(document.querySelectorAll<HTMLElement>(".ant-table-tbody > tr.ant-table-row"));
-
-const columnTitles = () =>
-  Array.from(document.querySelectorAll(".ant-table-thead > tr > th")).map((th) => th.textContent?.trim() ?? "");
-
-function rowAround(element: HTMLElement, what: string): HTMLElement {
-  const row = element.closest("tr");
-  if (!row) throw new Error(`No table row ${what}`);
-  return row;
-}
-const rowOf = (text: string) => rowAround(screen.getByText(text), `shows ${text}`);
-/** The row being edited inline — the one offering a save button. */
-const editingRow = () => rowAround(screen.getByRole("button", { name: "table.save" }), "is being edited");
-
-function cellOf(row: HTMLElement, columnTitle: string): HTMLElement {
-  const index = columnTitles().indexOf(columnTitle);
-  const cell = row.querySelectorAll<HTMLElement>(":scope > td")[index];
-  if (index < 0 || !cell) throw new Error(`No column titled ${columnTitle}`);
-  return cell;
-}
-
-/** The text of each of `titles`' cells in `row`, by column title. */
-const cellTexts = (row: HTMLElement, titles: string[]) =>
-  Object.fromEntries(titles.map((title) => [title, cellOf(row, title).textContent]));
-
-const shownNames = () => bodyRows().map((row) => cellOf(row, NAME).textContent);
-
-/** The read-only checkbox a row shows for one of its flags. */
-const flag = (row: HTMLElement, columnTitle: string) =>
-  within(cellOf(row, columnTitle)).getByRole("checkbox");
-
-const rowButton = (text: string, name: string) => within(rowOf(text)).getByRole("button", { name });
-const addButton = () => screen.queryByRole("button", { name: /table\.add_record/ });
-// AntD's Spin turns itself off in an effect, a render after the rows arrive,
-// so a test waits for it to go.
-const spinner = () => document.querySelector(".ant-spin-spinning");
-
-type User = ReturnType<typeof userEvent.setup>;
-
-/** Picks a share-option filter; AntD hides the radio input behind its button. */
-const pickFilter = (user: User, name: string) =>
-  user.click(screen.getByRole("radio", { name }).closest("label")!);
-
-const editCheckbox = (name: string) => within(editingRow()).queryByRole("checkbox", { name });
-const field = (name: string) => within(editingRow()).getByRole("combobox", { name });
-const editRow = (user: User, name: string) => user.click(rowButton(name, "table.edit"));
-const saveRow = (user: User) => user.click(screen.getByRole("button", { name: "table.save" }));
-
-async function deleteRow(user: User, name: string) {
-  await user.click(rowButton(name, "table.delete"));
-  await user.click(await screen.findByRole("button", { name: "table.yes" }));
-}
-
-async function typeInto(user: User, label: string, text: string) {
-  const input = within(editingRow()).getByLabelText(label);
-  await user.clear(input);
-  await user.type(input, text);
-}
-
-function openPopup(selector: string): HTMLElement {
-  const popups = Array.from(document.querySelectorAll<HTMLElement>(selector));
-  const popup = popups.filter((each) => !/-hidden\b/.test(each.className)).pop();
-  if (!popup) throw new Error(`Nothing open matches ${selector}`);
-  return popup;
-}
-
-async function choose(user: User, select: HTMLElement, option: string) {
-  await user.click(select);
-  await user.click(within(openPopup(".ant-select-dropdown")).getByText(option));
-}
-
-async function optionsOf(user: User, select: HTMLElement): Promise<string[]> {
-  await user.click(select);
-  const options = openPopup(".ant-select-dropdown").querySelectorAll(".ant-select-item-option-content");
-  return Array.from(options).map((option) => option.textContent ?? "");
-}
-
-/** The label a select shows for its current value. */
-const selectedIn = (select: HTMLElement) =>
-  select.closest(".ant-select")?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
-
-/** Starts a new article with a name and the unit it moves in. */
-async function startNewArticle(user: User, name: string, unit: string) {
-  await user.click(addButton()!);
-  await typeInto(user, NAME, name);
-  await choose(user, field(UNIT), unit);
-}
 
 const created = () => api.createArticle.mock.lastCall?.[0] as Row | undefined;
 const createdOnce = () => waitFor(() => expect(api.createArticle).toHaveBeenCalledTimes(1));
 const updatedOnce = () => waitFor(() => expect(api.updateArticle).toHaveBeenCalledTimes(1));
-const silenceConsoleErrors = () => vi.spyOn(console, "error").mockImplementation(() => {});
 
 describe("ListShareArticles loading and layout", () => {
   it("loads the articles once, as the data list with share-option flags and crate names", async () => {
@@ -362,7 +212,7 @@ describe("ListShareArticles loading and layout", () => {
   });
 
   it("shows a hint instead of rows when the farm has no articles", async () => {
-    serverArticles = [];
+    server.articles = [];
     renderPage();
 
     await waitFor(() => expect(api.listArticles).toHaveBeenCalled());
@@ -500,180 +350,6 @@ describe("ListShareArticles filters", () => {
 
     expect(shownNames()).toEqual(["Carrots"]);
     expect(stubs.exportCsv?.data.map((row) => row.name)).toEqual(["Carrots"]);
-  });
-});
-
-describe("ListShareArticles new article", () => {
-  it("adds a grown article with the farm's defaults, in the vegetable share", async () => {
-    const { user } = await renderLoaded();
-
-    await user.click(addButton()!);
-    expect(editCheckbox("commissioning.is_active")).toBeChecked();
-    expect(editCheckbox(VEG_SHARE)).toBeChecked();
-    expect(editCheckbox(HONEY_SHARE)).not.toBeChecked();
-    expect(editCheckbox("commissioning.for_resellers")).toBeChecked();
-    expect(editCheckbox(PURCHASED)).not.toBeChecked();
-    expect(within(editingRow()).getByRole("button", { name: "commissioning.prices" })).toBeDisabled();
-    await typeInto(user, NAME, "Kohlrabi");
-    await choose(user, field(UNIT), PIECES);
-    await saveRow(user);
-
-    await createdOnce();
-    expect(created()).toMatchObject({
-      name: "Kohlrabi", default_movement_unit: "PCS", is_active: true, is_purchased: false,
-      is_sold_to_resellers: true, share_option_list: ["HARVEST_SHARE"],
-    });
-    const kohlrabi = await waitFor(() => rowOf("Kohlrabi"));
-    expect(cellOf(kohlrabi, UNIT)).toHaveTextContent(PIECES);
-    expect(flag(kohlrabi, VEG_SHARE)).toBeChecked();
-    await user.click(within(kohlrabi).getByRole("button", { name: "commissioning.prices" }));
-    expect(screen.getByRole("dialog", { name: "Prices" })).toHaveTextContent("Prices of Kohlrabi (article-new-1)");
-    expect(api.listArticles).toHaveBeenCalledTimes(1);
-  });
-
-  it("marks a bought-in article in its name and takes purchase values instead of harvest ones", async () => {
-    const { user } = await renderLoaded();
-    const harvestInput = () => within(editingRow()).queryByLabelText("commissioning.default_kg_per_pu_harvest");
-    const purchaseInput = () => within(editingRow()).queryByLabelText("commissioning.default_kg_per_pu_purchase");
-
-    await startNewArticle(user, "Oranges", KG);
-    expect(harvestInput()).toBeInTheDocument();
-    expect(purchaseInput()).not.toBeInTheDocument();
-    await user.click(editCheckbox(PURCHASED)!);
-
-    expect(harvestInput()).not.toBeInTheDocument();
-    await typeInto(user, "commissioning.default_kg_per_pu_purchase", "12,5");
-    await saveRow(user);
-
-    await createdOnce();
-    const bought = { name: `Oranges ${PURCHASED_SUFFIX}`, is_purchased: true, default_kg_per_pu_purchase: "12.5" };
-    expect(created()).toMatchObject(bought);
-    const oranges = await waitFor(() => rowOf(`Oranges ${PURCHASED_SUFFIX}`));
-    expect(cellOf(oranges, "commissioning.default_kg_per_pu_purchase")).toHaveTextContent("12,500");
-  });
-
-  it("shows a bought-in article's supplier and drops it once the article is grown instead", async () => {
-    const { user } = await renderLoaded();
-    await waitFor(() => expect(cellOf(rowOf(LEMONS_NAME), "commissioning.seller")).toHaveTextContent("Citrus Co"));
-
-    await editRow(user, LEMONS_NAME);
-    expect(selectedIn(field("commissioning.seller"))).toBe("Citrus Co");
-    await user.click(editCheckbox(PURCHASED)!);
-    await typeInto(user, NAME, "Lemons");
-    await saveRow(user);
-
-    await updatedOnce();
-    expect(api.updateArticle).toHaveBeenCalledWith(
-      "article-lemons", expect.objectContaining({ is_purchased: false, seller_1: null }),
-    );
-  });
-
-  it("puts a new article into the share option the list is filtered to", async () => {
-    const { user } = await renderLoaded();
-    await pickFilter(user, HONEY_SHARE);
-
-    await startNewArticle(user, "Acacia honey", PIECES);
-    expect(editCheckbox(HONEY_SHARE)).toBeChecked();
-    await saveRow(user);
-
-    await createdOnce();
-    expect(created()?.share_option_list).toEqual(["HONEY_SHARE"]);
-    expect(flag(await waitFor(() => rowOf("Acacia honey")), HONEY_SHARE)).toBeChecked();
-  });
-
-  it("puts a new article into no share option on a farm without a vegetable share", async () => {
-    api.activeShareOptions.mockImplementation(async () => ({ ...ACTIVE_SHARE_OPTIONS, HARVEST_SHARE: false }));
-    const { user } = await renderLoaded();
-
-    await startNewArticle(user, "Acacia honey", PIECES);
-    expect(editCheckbox(VEG_SHARE)).not.toBeInTheDocument();
-    expect(editCheckbox(HONEY_SHARE)).not.toBeChecked();
-    await saveRow(user);
-
-    await createdOnce();
-    expect(created()?.share_option_list).toEqual([]);
-  });
-
-  it("takes a new article repeating one hidden as inactive", async () => {
-    const { user } = await renderLoaded();
-    expect(screen.queryByText("Radishes")).not.toBeInTheDocument();
-
-    await startNewArticle(user, "Radishes", "commissioning.units.bunch");
-    await saveRow(user);
-
-    await createdOnce();
-    expect(created()).toMatchObject({ name: "Radishes", default_movement_unit: "BUNCH" });
-  });
-
-  it("starts a new article with the farm's surcharge for the bulk packing list", async () => {
-    tenantState.settings = { packing_mode: "BULK", percentage_added_to_bulk_packing_list: 15 };
-    const { user } = await renderLoaded();
-
-    expect(cellOf(rowOf("Carrots"), BULK_SURCHARGE)).toHaveTextContent("10 %");
-    await startNewArticle(user, "Kohlrabi", PIECES);
-    expect(within(editingRow()).getByLabelText(BULK_SURCHARGE)).toHaveValue("15");
-    await saveRow(user);
-
-    await createdOnce();
-    expect(created()).toMatchObject({ percentage_added_to_bulk_packing_list: 15 });
-    expect(cellOf(await waitFor(() => rowOf("Kohlrabi")), BULK_SURCHARGE)).toHaveTextContent("15 %");
-  });
-
-  it("refuses a new article without a name and a unit", async () => {
-    silenceConsoleErrors();
-    const { user } = await renderLoaded();
-
-    await user.click(addButton()!);
-    await saveRow(user);
-
-    expect(await screen.findByText("table.required_missing — table.save_failed_hint")).toBeVisible();
-    expect(within(editingRow()).getAllByText("table.required")).toHaveLength(2);
-    expect(api.createArticle).not.toHaveBeenCalled();
-  });
-
-  it("shows the server's refusal of an article with the name, unit and purchase flag of an active one", async () => {
-    silenceConsoleErrors();
-    const message = "An active article with this name, unit and bought-in flag already exists; deactivate it first.";
-    api.createArticle.mockRejectedValue(
-      httpError(409, { code: "share_article.already_exists", message, details: { non_field_errors: [message] } }),
-    );
-    const { user } = await renderLoaded();
-
-    await startNewArticle(user, "Carrots", KG);
-    await saveRow(user);
-
-    const banner = `${germanErrors.share_article.already_exists} — table.save_failed_hint`;
-    expect(await screen.findByText(banner)).toBeVisible();
-    expect(api.createArticle).toHaveBeenCalledOnce();
-  });
-
-  it("shows the server's refusal of an article number another article has", async () => {
-    silenceConsoleErrors();
-    const message = "share article with this article number already exists.";
-    api.createArticle.mockRejectedValue(
-      httpError(400, {
-        code: "data.value_taken", message, field: "article_number", details: { article_number: [message] },
-      }),
-    );
-    const { user } = await renderLoaded();
-
-    await startNewArticle(user, "Kohlrabi", PIECES);
-    await typeInto(user, "commissioning.article_number", "A-100");
-    await saveRow(user);
-
-    const banner = `commissioning.article_number: ${germanErrors.data.value_taken} — table.save_failed_hint`;
-    expect(await screen.findByText(banner)).toBeVisible();
-    expect(within(editingRow()).getByLabelText("commissioning.article_number")).toBeInvalid();
-    expect(screen.queryByText("Kohlrabi")).not.toBeInTheDocument();
-  });
-
-  it("opens a new row with the + key", async () => {
-    const { user } = await renderLoaded();
-
-    await user.keyboard("+");
-
-    expect(within(editingRow()).getByLabelText(NAME)).toHaveValue("");
-    expect(bodyRows()).toHaveLength(5);
   });
 });
 
@@ -958,7 +634,7 @@ describe("ListShareArticles exports and import", () => {
       expect(templateFields).not.toContain(name);
     }
 
-    serverArticles = [...serverArticles, article("article-beetroot", "Beetroot", ["HARVEST_SHARE"])];
+    server.articles = [...server.articles, article("article-beetroot", "Beetroot", ["HARVEST_SHARE"])];
     await user.click(screen.getByRole("button", { name: "Upload the filled-in template" }));
 
     expect(await screen.findByText("Beetroot")).toBeInTheDocument();

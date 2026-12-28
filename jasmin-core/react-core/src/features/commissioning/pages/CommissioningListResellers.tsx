@@ -1,4 +1,4 @@
-import { Alert, Button, Card } from "antd";
+import { Card } from "antd";
 import type { TableColumnsType } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,7 +11,12 @@ import type {
   CommissioningDaysWithOrdersRetrieveParams,
   CommissioningListResellersEntry,
 } from "@shared/api/generated/models";
-import { LoadingState, PageHeader, PastWarningMessage } from "@shared/ui";
+import {
+  LoadFailedAlert,
+  LoadingState,
+  PageHeader,
+  PastWarningMessage,
+} from "@shared/ui";
 import { ReadOnlyReportTable } from "@shared/tables";
 import OpenResellerButton from "@features/commissioning/components/OpenResellerButton";
 import OpenShareArticleButton from "@features/commissioning/components/OpenShareArticleButton";
@@ -228,18 +233,7 @@ export default function CommissioningListResellers() {
           <LoadingState />
         ) : ordersFailed ? (
           // A failed load is shown as such, never as a day without orders.
-          <Alert
-            type="error"
-            showIcon
-            title={t("table.load_failed_title")}
-            description={t("table.load_failed_hint")}
-            action={
-              <Button size="small" onClick={() => refetchOrders()}>
-                {t("table.retry")}
-              </Button>
-            }
-            className="editable-table-banner"
-          />
+          <LoadFailedAlert onRetry={() => void refetchOrders()} />
         ) : resellers.length === 0 ? (
           <PastWarningMessage>
             <div className="text-center p-0">

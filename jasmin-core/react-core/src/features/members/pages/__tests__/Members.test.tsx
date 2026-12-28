@@ -14,7 +14,7 @@
 // SummaryStatsCard, and the two app modal hooks. The page imported AFTER mocks.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { profileRenders, flushMicrotasks } from "@/test/profileRenders";
@@ -36,6 +36,16 @@ const pageState = vi.hoisted(() => ({
   onboardingMode: false,
   columns: [] as Array<Record<string, unknown>>,
   invitationDisabledReason: undefined as string | null | undefined,
+  // What the cancel, confirm and reject modals call once the server answered.
+  onCancelled: undefined as (() => void) | undefined,
+  onConfirm: undefined as ((body: unknown) => Promise<void>) | undefined,
+  onReject: undefined as (() => Promise<void>) | undefined,
+  // What the login dialog calls to invite a row, and what the invitation
+  // dialog then opens with.
+  onSendInvitation: undefined as
+    | ((record: Record<string, unknown>) => void)
+    | undefined,
+  invitationValues: undefined as Record<string, unknown> | undefined,
 }));
 
 // ── @hooks/index barrel — every hook the page destructures from it ────────────
@@ -131,6 +141,10 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     refetch: vi.fn(),
   }),
   getCommissioningMembersListQueryKey: () => ["members", "list"],
+  getCommissioningMemberDashboardStatisticsRetrieveQueryKey: () => [
+    "members",
+    "statistics",
+  ],
   // MemberStatsCards reads the dashboard stats.
   useCommissioningMemberDashboardStatisticsRetrieve: () => ({
     data: undefined,
@@ -156,6 +170,7 @@ vi.mock("@shared/tables", () => ({
   },
   gatedByPermission: () => ({}),
   gatedByPermissionOnlyEdit: () => ({}),
+  isNewRow: (record: { key?: unknown }) => record.key === -1,
   wrapApiFunctions: (fns: unknown) => fns,
   // Called during column build — return a minimal column config.
   adminConfirmationColumn: () => ({
@@ -167,18 +182,29 @@ vi.mock("@shared/tables", () => ({
 
 // ── Modals (generic + member-specific) — respect their visible/open prop ──────
 vi.mock("@shared/modals", () => ({
-  InviteUserModal: ({ open }: { open?: boolean }) =>
-    open ? <div data-testid="invite-user-modal" /> : null,
+  InviteUserModal: ({
+    open,
+    initialValues,
+  }: {
+    open?: boolean;
+    initialValues?: Record<string, unknown>;
+  }) => {
+    pageState.invitationValues = initialValues;
+    return open ? <div data-testid="invite-user-modal" /> : null;
+  },
   LoggingModal: ({ isOpen }: { isOpen?: boolean }) =>
     isOpen ? <div data-testid="logging-modal" /> : null,
   UserInfoModal: ({
     isOpen,
     invitationDisabledReason,
+    onSendInvitation,
   }: {
     isOpen?: boolean;
     invitationDisabledReason?: string | null;
+    onSendInvitation?: (record: Record<string, unknown>) => void;
   }) => {
     pageState.invitationDisabledReason = invitationDisabledReason;
+    pageState.onSendInvitation = onSendInvitation;
     return isOpen ? <div data-testid="user-info-modal" /> : null;
   },
 }));
@@ -187,19 +213,43 @@ vi.mock("@features/members/modals", () => ({
     isOpen ? <div data-testid="coop-shares-modal" /> : null,
   MemberEmailsModal: ({ isOpen }: { isOpen?: boolean }) =>
     isOpen ? <div data-testid="member-emails-modal" /> : null,
-  CancelMembershipModal: ({ isOpen }: { isOpen?: boolean }) =>
-    isOpen ? <div data-testid="cancel-membership-modal" /> : null,
+  CancelMembershipModal: ({
+    isOpen,
+    onCancelled,
+  }: {
+    isOpen?: boolean;
+    onCancelled?: () => void;
+  }) => {
+    pageState.onCancelled = onCancelled;
+    return isOpen ? <div data-testid="cancel-membership-modal" /> : null;
+  },
   MemberBankDetailsModal: ({ open }: { open?: boolean }) =>
     open ? <div data-testid="member-bank-details-modal" /> : null,
 }));
 // Imported from source modules directly (named exports) to dodge a chunk cycle.
 vi.mock("@features/members/modals/AdminConfirmationModalMembers", () => ({
-  AdminConfirmationModalMembers: ({ isOpen }: { isOpen?: boolean }) =>
-    isOpen ? <div data-testid="admin-confirmation-modal" /> : null,
+  AdminConfirmationModalMembers: ({
+    isOpen,
+    onConfirm,
+  }: {
+    isOpen?: boolean;
+    onConfirm?: (body: unknown) => Promise<void>;
+  }) => {
+    pageState.onConfirm = onConfirm;
+    return isOpen ? <div data-testid="admin-confirmation-modal" /> : null;
+  },
 }));
 vi.mock("@features/members/modals/RejectMemberModal", () => ({
-  RejectMemberModal: ({ isOpen }: { isOpen?: boolean }) =>
-    isOpen ? <div data-testid="reject-member-modal" /> : null,
+  RejectMemberModal: ({
+    isOpen,
+    onReject,
+  }: {
+    isOpen?: boolean;
+    onReject?: () => Promise<void>;
+  }) => {
+    pageState.onReject = onReject;
+    return isOpen ? <div data-testid="reject-member-modal" /> : null;
+  },
 }));
 vi.mock("@features/members/modals/ExportCsvMemberRegister", () => ({
   default: ({ open }: { open?: boolean }) =>
@@ -290,6 +340,8 @@ beforeEach(() => {
   pageState.onboardingMode = false;
   pageState.columns = [];
   pageState.invitationDisabledReason = undefined;
+  pageState.onSendInvitation = undefined;
+  pageState.invitationValues = undefined;
 });
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
@@ -349,6 +401,99 @@ describe("Members invitation in onboarding mode", () => {
     expect(pageState.invitationDisabledReason).toBe(
       "onboarding.mode.invitation_disabled",
     );
+  });
+
+  it("opens the invitation with the address of the row's login", async () => {
+    renderMembers();
+    await screen.findByTestId("editable-table");
+
+    act(() => {
+      pageState.onSendInvitation!({
+        key: "m-1",
+        id: "m-1",
+        first_name: "Ada",
+        last_name: "Lovelace",
+        email: "new@example.com",
+        linked_user_info: {
+          id: "user-1",
+          email: "old@example.com",
+          activated_at: "2026-02-02T09:00:00Z",
+        },
+      });
+    });
+
+    expect(await screen.findByTestId("invite-user-modal")).toBeInTheDocument();
+    expect(pageState.invitationValues).toEqual({
+      first_name: "Ada",
+      last_name: "Lovelace",
+      email: "old@example.com",
+    });
+  });
+});
+
+describe("Members cooperative-share count", () => {
+  const member = {
+    key: "m-1",
+    id: "m-1",
+    coop_shares_total: "0",
+    admin_confirmed: true,
+  };
+
+  /** Whether the count of `record` is marked as missing. */
+  function isMarked(record: Record<string, unknown>): boolean {
+    const cell = column("coop_shares_action").render as (
+      value: unknown,
+      record: Record<string, unknown>,
+    ) => React.ReactNode;
+    const { container, unmount } = render(<>{cell(null, record)}</>);
+    const marked = container.querySelector(".member-coop-shares--missing");
+    unmount();
+    return marked !== null;
+  }
+
+  it("marks a current full member without shares", async () => {
+    renderMembers();
+    await screen.findByTestId("editable-table");
+
+    expect(isMarked(member)).toBe(true);
+    expect(isMarked({ ...member, coop_shares_total: "2" })).toBe(false);
+    expect(isMarked({ ...member, is_trial: true })).toBe(false);
+  });
+
+  it("leaves an applicant and a departed member unmarked", async () => {
+    renderMembers();
+    await screen.findByTestId("editable-table");
+
+    expect(isMarked({ ...member, admin_confirmed: false })).toBe(false);
+    expect(
+      isMarked({ ...member, cancelled_at: "2026-03-31T10:00:00Z" }),
+    ).toBe(false);
+  });
+});
+
+describe("Members tiles", () => {
+  const STATISTICS = { queryKey: ["members", "statistics"] };
+
+  it("reload after a cancellation, a confirmation and a rejection", async () => {
+    const client = makeQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    render(
+      <QueryClientProvider client={client}>
+        <Members />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("editable-table");
+
+    pageState.onCancelled!();
+    expect(invalidate).toHaveBeenCalledWith(STATISTICS);
+
+    invalidate.mockClear();
+    await pageState.onConfirm!({});
+    expect(invalidate).toHaveBeenCalledWith(STATISTICS);
+
+    invalidate.mockClear();
+    await pageState.onReject!();
+    expect(invalidate).toHaveBeenCalledWith(STATISTICS);
   });
 });
 

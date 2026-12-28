@@ -2,9 +2,10 @@ import { Button, Card, Space, Typography } from "antd";
 import type { KeyboardEvent } from "react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { subscriptionTermEnd } from "@features/abos/utils/subscriptionTerm";
 import type { Subscription } from "@shared/api/generated/models";
 import { AddIcon } from "@shared/icons";
-import { EmptyHint, StatusTag, ToolTipIcon } from "@shared/ui";
+import { EmptyHint, StatusTag } from "@shared/ui";
 import { useDateFormat } from "@hooks/index";
 import PastSubscriptionsModal from "../modals/PastSubscriptionsModal";
 import SubscriptionDetailModal from "../modals/SubscriptionDetailModal";
@@ -69,12 +70,7 @@ const ActiveSubscriptionsCard = ({
       );
     }
     if (sub.on_waiting_list) {
-      return (
-        <Space size={2}>
-          <StatusTag state="pending">{t("members.on_waiting_list")}</StatusTag>
-          <ToolTipIcon title={t("members.waiting_list_tooltip")} />
-        </Space>
-      );
+      return <StatusTag state="pending">{t("members.on_waiting_list")}</StatusTag>;
     }
     return (
       <StatusTag state="pending">
@@ -93,6 +89,7 @@ const ActiveSubscriptionsCard = ({
   const renderRow = (sub: Subscription, kind: SubscriptionStanding) => {
     const jokers = sub.amount_of_jokers ?? 0;
     const donationJokers = sub.amount_of_donation_jokers ?? 0;
+    const termEnd = subscriptionTermEnd(sub);
     return (
       <div
         key={sub.id}
@@ -119,8 +116,8 @@ const ActiveSubscriptionsCard = ({
           )}
         </span>
         <span className="subscription-row__term">
-          {sub.valid_until
-            ? `${formatDate(sub.valid_from)} – ${formatDate(sub.valid_until)}`
+          {termEnd
+            ? `${formatDate(sub.valid_from)} – ${formatDate(termEnd)}`
             : t("members.from_date", { date: formatDate(sub.valid_from) })}
         </span>
         {jokers > 0 && (
@@ -137,6 +134,11 @@ const ActiveSubscriptionsCard = ({
               taken: sub.donation_jokers_taken ?? 0,
               total: donationJokers,
             })}
+          </span>
+        )}
+        {kind === "pending" && sub.on_waiting_list && (
+          <span className="subscription-row__note">
+            {t("members.waiting_list_tooltip")}
           </span>
         )}
       </div>

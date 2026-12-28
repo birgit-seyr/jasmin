@@ -29,7 +29,6 @@ vi.mock("@shared/ui", async () => ({
       "@shared/ui/StatusTag",
     )
   ).default,
-  ToolTipIcon: () => <span data-testid="tooltip-icon" />,
   EmptyHint: ({ children }: { children?: React.ReactNode }) => (
     <div>{children}</div>
   ),
@@ -135,6 +134,8 @@ describe("ActiveSubscriptionsCard", () => {
       />,
     );
     expect(screen.getByText("members.on_waiting_list")).toBeInTheDocument();
+    // What happens next is on the page itself, not behind a hover.
+    expect(screen.getByText("members.waiting_list_tooltip")).toBeInTheDocument();
     expect(
       screen.queryByText("members.subscription_status.awaiting_confirmation"),
     ).not.toBeInTheDocument();

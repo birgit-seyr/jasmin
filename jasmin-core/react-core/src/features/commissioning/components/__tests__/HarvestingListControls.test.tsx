@@ -51,6 +51,13 @@ describe("HarvestingListControls on desktop", () => {
     expect(officeButton()).not.toHaveClass("ant-btn-primary");
   });
 
+  it("marks the view in use as pressed", () => {
+    renderControls({ isGardenerView: true });
+
+    expect(gardenerButton()).toHaveAttribute("aria-pressed", "true");
+    expect(officeButton()).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("switches to the view a button names", async () => {
     const user = userEvent.setup();
     const props = renderControls();

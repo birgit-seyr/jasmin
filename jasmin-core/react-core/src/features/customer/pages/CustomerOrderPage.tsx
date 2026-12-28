@@ -10,7 +10,7 @@ import {
 } from "antd";
 import type { ThemeConfig } from "antd";
 import { ReadOnlyReportTable } from "@shared/tables";
-import { ExplainerText } from "@shared/ui";
+import { ExplainerText, LoadFailedAlert } from "@shared/ui";
 import dayjs from "dayjs";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -122,10 +122,14 @@ export default function CustomerOrderPage() {
     [selectedYear, selectedWeek, resellerId],
   );
 
-  const { data: fetchedOffers, isFetching: offersFetching } =
-    useCommissioningOffersList(offersParams, {
-      query: { enabled: !!resellerId },
-    });
+  const {
+    data: fetchedOffers,
+    isFetching: offersFetching,
+    isError: offersFailed,
+    refetch: refetchOffers,
+  } = useCommissioningOffersList(offersParams, {
+    query: { enabled: !!resellerId },
+  });
   const offers = useMemo(() => fetchedOffers ?? [], [fetchedOffers]);
 
   const orderParams = useMemo<CommissioningOrderContentsListParams>(
@@ -138,11 +142,20 @@ export default function CustomerOrderPage() {
     [selectedYear, selectedWeek, selectedDay, resellerId],
   );
 
-  const { data: rawOrderContents, isFetching: orderFetching } =
-    useCommissioningOrderContentsList(orderParams, {
-      query: { enabled: !!resellerId },
-    });
+  const {
+    data: rawOrderContents,
+    isFetching: orderFetching,
+    isError: orderFailed,
+    refetch: refetchOrder,
+  } = useCommissioningOrderContentsList(orderParams, {
+    query: { enabled: !!resellerId },
+  });
   const loading = offersFetching || orderFetching;
+  // A failed refetch keeps the rows it already has; only a week never loaded
+  // has nothing to show.
+  const loadFailed =
+    !loading &&
+    ((offersFailed && !fetchedOffers) || (orderFailed && !rawOrderContents));
 
   const orderContents = useMemo(
     () => rawOrderContents?.items ?? [],
@@ -439,25 +452,34 @@ export default function CustomerOrderPage() {
                 </Space>
               }
             >
-              <ReadOnlyReportTable
-                dataSource={shownRows}
-                columns={columns}
-                rowKey="id"
-                pagination={false}
-                loading={loading}
-                rowClassName={(row) =>
-                  isOrdered(row) ? "customer-order-row--ordered" : ""
-                }
-                className="customer-order-table compact-table"
-                scroll={{ x: "max-content" }}
-                emptyText={
-                  loading
-                    ? ""
-                    : offerFilter === "ordered"
-                      ? t("customer.no_items")
-                      : t("customer.no_offers")
-                }
-              />
+              {loadFailed ? (
+                <LoadFailedAlert
+                  onRetry={() => {
+                    void refetchOffers();
+                    void refetchOrder();
+                  }}
+                />
+              ) : (
+                <ReadOnlyReportTable
+                  dataSource={shownRows}
+                  columns={columns}
+                  rowKey="id"
+                  pagination={false}
+                  loading={loading}
+                  rowClassName={(row) =>
+                    isOrdered(row) ? "customer-order-row--ordered" : ""
+                  }
+                  className="customer-order-table compact-table"
+                  scroll={{ x: "max-content" }}
+                  emptyText={
+                    loading
+                      ? ""
+                      : offerFilter === "ordered"
+                        ? t("customer.no_items")
+                        : t("customer.no_offers")
+                  }
+                />
+              )}
             </Card>
 
             {/* The lines the office added (``otherArticleRows``) — only when

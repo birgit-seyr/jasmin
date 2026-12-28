@@ -36,10 +36,8 @@ import {
   useStorageDocumentationPage,
 } from "@features/commissioning/hooks";
 import type { DocumentationListQuery } from "@features/commissioning/hooks/useDocumentationListPage";
-import {
-  isSavedRow,
-  unitAndSizeLockedOnceSaved,
-} from "@features/commissioning/hooks/useStorageDocumentationPage";
+import { unitAndSizeLockedOnceSaved } from "@features/commissioning/hooks/useStorageDocumentationPage";
+import { editableOnlyOnCreate } from "@shared/utils";
 
 type WasteRow = Waste & TableRecord;
 
@@ -109,7 +107,7 @@ export default function DocumentationWaste() {
 
   const columns = useMemo<EditableColumnConfig<TableRecord>[]>(
     () => [
-      { ...shareArticleColumn, disabled: isSavedRow },
+      { ...shareArticleColumn, disabled: editableOnlyOnCreate },
       ...amountUnitSizeColumns,
       noteColumn,
     ],

@@ -56,13 +56,13 @@ export default function WaitingListOfferPage() {
   const { t } = useTranslation();
   const { token = "" } = useParams<{ token: string }>();
   const { formatDate } = useDateFormat();
-  const { currencySymbol } = useCurrency();
+  const { formatCurrency } = useCurrency();
   const { logoUrl } = useTenant();
   const { getShareTypeVariationSizeLabel } = useShareTypeVariationSizeOptions();
-  const { data, isLoading, isError } = useCommissioningWaitingListOffersRetrieve(
-    token,
-    { query: { retry: false, enabled: !!token } },
-  );
+  const { data, isLoading, isFetching, error, refetch } =
+    useCommissioningWaitingListOffersRetrieve(token, {
+      query: { retry: false, enabled: !!token },
+    });
   const [outcome, setOutcome] = useState<Outcome>("pending");
   const [submitting, setSubmitting] = useState(false);
 
@@ -98,18 +98,8 @@ export default function WaitingListOfferPage() {
     );
   }
 
-  if (isError || !data || outcome === "invalid") {
-    return (
-      <PublicCard logoUrl={logoUrl}>
-        <Result
-          status="warning"
-          title={t("abos.offer_page.invalid_title")}
-          subTitle={t("abos.offer_page.invalid_text")}
-        />
-      </PublicCard>
-    );
-  }
-
+  // An answered offer is no longer open, so a reload after the answer is
+  // refused as invalid: the answer's own result comes first.
   if (outcome === "accepted") {
     return (
       <PublicCard logoUrl={logoUrl}>
@@ -132,6 +122,40 @@ export default function WaitingListOfferPage() {
       </PublicCard>
     );
   }
+
+  // Only the backend's own refusal says the link is dead; any other failed
+  // load (a deploy, a throttle, a dropped connection) can be tried again.
+  const linkInvalid =
+    outcome === "invalid" ||
+    getErrorCode(error) === "waiting_list_offer.invalid";
+  if (error && !data && !linkInvalid) {
+    return (
+      <PublicCard logoUrl={logoUrl}>
+        <Result
+          status="error"
+          title={t("table.load_failed_title")}
+          subTitle={t("table.load_failed_hint")}
+          extra={
+            <Button loading={isFetching} onClick={() => void refetch()}>
+              {t("table.retry")}
+            </Button>
+          }
+        />
+      </PublicCard>
+    );
+  }
+  if (!data || linkInvalid) {
+    return (
+      <PublicCard logoUrl={logoUrl}>
+        <Result
+          status="warning"
+          title={t("abos.offer_page.invalid_title")}
+          subTitle={t("abos.offer_page.invalid_text")}
+        />
+      </PublicCard>
+    );
+  }
+
   if (outcome === "expired" || data.expired) {
     return (
       <PublicCard logoUrl={logoUrl}>
@@ -207,7 +231,7 @@ export default function WaitingListOfferPage() {
         ) : null}
         {data.price_per_delivery ? (
           <Descriptions.Item label={t("abos.offer_page.price")}>
-            {currencySymbol} {data.price_per_delivery}
+            {formatCurrency(Number(data.price_per_delivery))}
           </Descriptions.Item>
         ) : null}
 

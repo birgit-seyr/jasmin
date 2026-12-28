@@ -1,4 +1,3 @@
-import { Alert, Button } from "antd";
 import dayjs from "dayjs";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,7 +19,7 @@ import {
   PackingStationSelector,
   TourSelector,
 } from "@features/commissioning/selectors";
-import { EmptyHint, MobileStack, PageHeader } from "@shared/ui";
+import { EmptyHint, LoadFailedAlert, MobileStack, PageHeader } from "@shared/ui";
 import {
   EditableTable,
   READ_ONLY_PERMISSION,
@@ -492,18 +491,7 @@ export default function PackingListBoxes() {
       )}
 
       {loadFailed && (
-        <Alert
-          type="error"
-          showIcon
-          title={t("table.load_failed_title")}
-          description={t("table.load_failed_hint")}
-          action={
-            <Button size="small" onClick={() => refetch()}>
-              {t("table.retry")}
-            </Button>
-          }
-          className="editable-table-banner"
-        />
+        <LoadFailedAlert onRetry={() => void refetch()} />
       )}
 
       {noColumns ? (

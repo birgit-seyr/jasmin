@@ -232,6 +232,24 @@ class InvoiceNotFound(NotFoundError):
     code = "invoice.not_found"
 
 
+class InvoiceAlreadyPaid(ConflictError):
+    """A bulk "mark as paid" leaves an invoice that is already paid as it is."""
+
+    code = "invoice.already_paid"
+
+
+class InvoiceNotPaid(ConflictError):
+    """A bulk "mark as unpaid" leaves an invoice that isn't paid as it is."""
+
+    code = "invoice.not_paid"
+
+
+class InvoiceCancelledNotPayable(ConflictError):
+    """A cancelled invoice is no longer owed, so it can't be marked as paid."""
+
+    code = "invoice.cancelled_not_payable"
+
+
 class DeliveryNoteNotFound(NotFoundError):
     code = "delivery_note.not_found"
 

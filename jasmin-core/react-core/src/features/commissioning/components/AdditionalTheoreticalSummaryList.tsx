@@ -12,7 +12,6 @@
  */
 
 import type { FormInstance } from "antd";
-import { Button, Space } from "antd";
 import type { TFunction } from "i18next";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -37,6 +36,7 @@ import {
   PastWarningMessage,
   ToolTipIcon,
   PageHeader,
+  ViewToggle,
 } from "@shared/ui";
 import {
   useIsMobile,
@@ -56,6 +56,7 @@ import {
 } from "@features/commissioning/hooks";
 import {
   amountCellText,
+  editableOnlyOnCreate,
   formatAmountForUnit,
   formatDayLabel,
   formatWeekLabel,
@@ -187,15 +188,11 @@ export default function AdditionalTheoreticalSummaryList(
     showAmount: false,
     overrides: {
       unit: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
+        disabled: editableOnlyOnCreate,
         hidden: isMobile || isGardenerView,
       },
       size: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
+        disabled: editableOnlyOnCreate,
         hidden: isMobile || isGardenerView,
       },
     },
@@ -298,7 +295,7 @@ export default function AdditionalTheoreticalSummaryList(
     () => [
       {
         ...shareArticleColumn,
-        disabled: (record: TableRecord) => record.key != -1,
+        disabled: editableOnlyOnCreate,
       },
       ...amountUnitSizeColumns,
       {
@@ -457,22 +454,22 @@ export default function AdditionalTheoreticalSummaryList(
       </MobileStack>
       {!isMobile && (
         <div className="team-view-toggle-row">
-          <Space.Compact>
-            <Button
-              type={isGardenerView ? "default" : "primary"}
-              icon={<ListViewIcon />}
-              onClick={() => setIsGardenerView(false)}
-            >
-              {t("commissioning.office_view")}
-            </Button>
-            <Button
-              type={isGardenerView ? "primary" : "default"}
-              icon={<GridViewIcon />}
-              onClick={() => setIsGardenerView(true)}
-            >
-              {t(teamViewLabelKey)}
-            </Button>
-          </Space.Compact>
+          <ViewToggle
+            value={isGardenerView}
+            onChange={setIsGardenerView}
+            options={[
+              {
+                value: false,
+                label: t("commissioning.office_view"),
+                icon: <ListViewIcon />,
+              },
+              {
+                value: true,
+                label: t(teamViewLabelKey),
+                icon: <GridViewIcon />,
+              },
+            ]}
+          />
         </div>
       )}
       {!isMobile &&

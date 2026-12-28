@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from functools import cache
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -32,6 +34,8 @@ from apps.commissioning.tests.factories import (
     PurchaseFactory,
     ResellerFactory,
     ShareArticleFactory,
+    ShareContentFactory,
+    ShareFactory,
     ShareTypeVariationFactory,
     StorageFactory,
     WasteFactory,
@@ -794,6 +798,47 @@ class TestForecastPartialUpdate:
         assert resp.status_code == status.HTTP_200_OK, resp.data
         assert not ForecastShareTypeVariation.objects.filter(forecast=forecast).exists()
 
+    def test_the_article_unit_size_and_week_stay_as_created(self, api_client, tenant):
+        forecast = ForecastFactory(year=2026, delivery_week=15, amount=3)
+        article_id = forecast.share_article_id
+        other = ShareArticleFactory()
+
+        resp = self._patch(
+            api_client,
+            forecast,
+            {
+                "share_article": str(other.id),
+                "unit": "PCS",
+                "size": "S",
+                "year": 2027,
+                "delivery_week": 16,
+                "amount": "7",
+            },
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data["share_article"] == article_id
+        forecast.refresh_from_db()
+        assert forecast.share_article_id == article_id
+        assert (forecast.unit, forecast.size) == ("KG", "M")
+        assert (forecast.year, forecast.delivery_week) == (2026, 15)
+        assert forecast.amount == Decimal("7")
+
+    def test_a_linked_content_still_matches_its_forecast(self, api_client, tenant):
+        forecast = ForecastFactory(year=2026, delivery_week=15, amount=3)
+        content = ShareContentFactory(
+            share=ShareFactory(year=2026, delivery_week=15),
+            share_article=forecast.share_article,
+            forecast=forecast,
+        )
+        other = ShareArticleFactory()
+
+        resp = self._patch(api_client, forecast, {"share_article": str(other.id)})
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        content.refresh_from_db()
+        assert content.forecast.share_article_id == content.share_article_id
+
 
 # ---------------------------------------------------------------------------
 # ForecastViewSet — bulk_copy_to_next_week @action
@@ -841,7 +886,11 @@ class TestForecastBulkCopyToNextWeek:
         assert resp.status_code == status.HTTP_201_CREATED
         assert resp.data["success"] is True
         assert resp.data["errors"] == [
-            {"id": "nonexistent-id", "error": "Forecast not found"}
+            {
+                "id": "nonexistent-id",
+                "error": "Forecast not found",
+                "code": "forecast.not_found",
+            }
         ]
         assert Forecast.objects.filter(
             share_article=fc.share_article, year=2026, delivery_week=16
@@ -867,7 +916,11 @@ class TestForecastBulkCopyToNextWeek:
 
         assert resp.status_code == status.HTTP_201_CREATED
         assert resp.data["errors"] == [
-            {"id": str(fc.id), "error": "Already planned for the next week"}
+            {
+                "id": str(fc.id),
+                "error": "Already planned for the next week",
+                "code": "forecast.already_planned",
+            }
         ]
         assert (
             Forecast.objects.filter(
@@ -901,8 +954,13 @@ class TestForecastBulkCopyToNextWeek:
             {
                 "id": str(already_planned.id),
                 "error": "Already planned for the next week",
+                "code": "forecast.already_planned",
             },
-            {"id": "nonexistent-id", "error": "Forecast not found"},
+            {
+                "id": "nonexistent-id",
+                "error": "Forecast not found",
+                "code": "forecast.not_found",
+            },
         ]
         assert Forecast.objects.filter(
             share_article=copyable.share_article, year=2026, delivery_week=16
@@ -1480,6 +1538,90 @@ class TestListFiltersDoNotScopeDetailRoutes:
         assert resp.status_code == status.HTTP_200_OK
         waste.refresh_from_db()
         assert waste.amount == 7
+
+
+# ---------------------------------------------------------------------------
+# PATCH answers the summary row, and says so
+# ---------------------------------------------------------------------------
+@cache
+def _openapi_schema() -> dict[str, Any]:
+    from drf_spectacular.generators import SchemaGenerator
+
+    return SchemaGenerator().get_schema(request=None, public=True)
+
+
+@pytest.mark.django_db
+class TestPatchAnswersAndDocumentsTheSummaryRow:
+    """A harvest's or a purchase's PATCH runs the same code as its PUT, so it
+    answers the documentation-summary row and is documented with it."""
+
+    @pytest.mark.parametrize(
+        ("resource", "request_component"),
+        [
+            ("harvest", "PatchedHarvestRequest"),
+            ("purchase", "PatchedPurchaseRequest"),
+        ],
+    )
+    def test_patch_documents_the_row_put_documents(self, resource, request_component):
+        path = f"/api/commissioning/{resource}/{{id}}/"
+        operations = _openapi_schema()["paths"][path]
+        patch_operation = operations["patch"]
+        documented = patch_operation["responses"]["200"]
+
+        assert documented == operations["put"]["responses"]["200"]
+        assert documented["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/DocumentationSummaryRow"
+        }
+        request_body = patch_operation["requestBody"]["content"]["application/json"]
+        assert request_body["schema"]["$ref"].endswith(f"/{request_component}")
+
+    def test_harvest_patch_answers_the_summary_row(self, api_client, tenant):
+        harvest = HarvestFactory(
+            year=2026,
+            delivery_week=28,
+            day_number=1,
+            unit="KG",
+            size="M",
+            storage=StorageFactory(is_short_term_harvest_storage=True),
+        )
+
+        resp = api_client.patch(
+            reverse("harvest-detail", args=[harvest.pk]),
+            {"amount": "4", "storage": str(harvest.storage_id)},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data["id"] == harvest.id
+        assert "share_article_name" in resp.data
+        assert "created_at" not in resp.data
+
+    @pytest.mark.parametrize("with_seller", [True, False])
+    def test_purchase_patch_answers_the_summary_row(
+        self, api_client, tenant, with_seller
+    ):
+        seller = ResellerFactory() if with_seller else None
+        purchase = PurchaseFactory(
+            year=2026,
+            delivery_week=28,
+            day_number=PURCHASE_DAY,
+            unit="KG",
+            size="M",
+            share_article=ShareArticleFactory(is_purchased=True),
+            storage=StorageFactory(),
+            seller=seller,
+        )
+
+        resp = api_client.patch(
+            reverse("purchase-detail", args=[purchase.pk]),
+            {"amount": "6", "storage": str(purchase.storage_id)},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data["id"] == purchase.id
+        assert resp.data["seller"] == (seller.id if seller else None)
+        assert "created_at" not in resp.data
 
 
 # ---------------------------------------------------------------------------

@@ -3,13 +3,11 @@ import {
   commissioningMembersCreate,
   commissioningMembersDestroy,
   commissioningMembersPartialUpdate,
-  commissioningMembersSendInvitationCreate,
   getCommissioningMembersListQueryKey,
   useCommissioningMembersList,
 } from "@shared/api/generated/commissioning/commissioning";
 import type { Member } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
-import { ROLES } from "@shared/auth/roles";
 import { DownloadIcon, SelectedIcon } from "@shared/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, Space } from "antd";
@@ -38,7 +36,7 @@ import {
   useTenant,
   useUserInfoModal,
 } from "@hooks/index";
-import { InviteUserModal, LoggingModal, UserInfoModal } from "@shared/modals";
+import { LoggingModal, UserInfoModal } from "@shared/modals";
 import {
   adminConfirmationColumn,
   EditableTable,
@@ -59,6 +57,7 @@ import {
   ToolTipIcon,
   PageHeader,
 } from "@shared/ui";
+import MemberInvitationModal from "@features/members/modals/MemberInvitationModal";
 import MembersImportModal from "@features/members/modals/MembersImportModal";
 import CoopShareImportModal from "@features/members/modals/CoopShareImportModal";
 import MemberAttentionChips from "@features/members/components/MemberAttentionChips";
@@ -448,23 +447,22 @@ export default function Members() {
               render: (_: unknown, record: MemberRecord) => {
                 if (isNewRow(record)) return null;
                 const total = Number(record.coop_shares_total ?? 0);
-                const violatesMinEquity = !record.is_trial && total === 0;
-                // Red when a non-trial member has no shares — same
+                // Red when a current full member has no shares — the
                 // invariant the backend ``MemberCoopSharesOutOfRange``
-                // enforces at confirm-time. Office spots it from the
-                // list without opening the modal.
-                const color = violatesMinEquity
-                  ? "var(--color-error)"
-                  : undefined;
+                // enforces at confirm-time. An applicant has none yet and a
+                // departed member none any more.
+                const violatesMinEquity =
+                  !record.is_trial &&
+                  total === 0 &&
+                  !!record.admin_confirmed &&
+                  !record.cancelled_at;
                 return (
                   <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 6,
-                      color,
-                      fontWeight: violatesMinEquity ? 600 : undefined,
-                    }}
+                    className={
+                      violatesMinEquity
+                        ? "member-coop-shares member-coop-shares--missing"
+                        : "member-coop-shares"
+                    }
                   >
                     <span>{total}</span>
                     <Badge
@@ -658,6 +656,9 @@ export default function Members() {
     ],
   );
 
+  const { writeSavedMember, patchRowById, refreshStatistics } =
+    useMemberListCache();
+
   const invalidateMembersList = useCallback(() => {
     // exact:true — this page mounts only the paramless members-list key.
     // Without it, prefix-matching also invalidates the params-bearing
@@ -667,13 +668,13 @@ export default function Members() {
       queryKey: getCommissioningMembersListQueryKey(),
       exact: true,
     });
-  }, [queryClient]);
+    refreshStatistics();
+  }, [queryClient, refreshStatistics]);
 
   // Only a delete or an import refetches the list; a save or a status action
   // writes its row into the cached one.
   const { onDeleteSuccess } =
     useInvalidateAfterTableMutation(invalidateMembersList);
-  const { writeSavedMember, patchRowById } = useMemberListCache();
 
   // ---- Activate / deactivate the linked user account -------------------
   // Structural param: covers both the member row and the record shape the
@@ -779,6 +780,7 @@ export default function Members() {
               updated ? { ...updated } : { admin_confirmed: true },
             );
           }
+          refreshStatistics();
         }}
         onReject={() => {
           // Hand the same member off to the reject modal. We close the
@@ -817,6 +819,7 @@ export default function Members() {
                 : { admin_confirmed: false },
             );
           }
+          refreshStatistics();
         }}
       />
 
@@ -950,26 +953,10 @@ export default function Members() {
         onUploadSuccess={invalidateMembersList}
       />
 
-      <InviteUserModal
-        open={inviteRow !== null}
+      <MemberInvitationModal
+        member={inviteRow}
         onClose={() => setInviteRow(null)}
-        title={t("members.send_invitation")}
-        okText={t("commissioning.send")}
-        defaultRoles={[ROLES.MEMBER]}
-        lockedRoles={[ROLES.MEMBER]}
-        allowedRoles={[ROLES.MEMBER]}
-        submitFn={() =>
-          // ``send_invitation`` takes no request body (request=None) —
-          // the backend derives everything from the member row.
-          commissioningMembersSendInvitationCreate(String(inviteRow?.id ?? "0"))
-        }
-        initialValues={{
-          first_name: inviteRow?.first_name ?? "",
-          last_name: inviteRow?.last_name ?? "",
-          email: inviteRow?.email ?? "",
-        }}
-        onCreated={() => {
-          notify.success(t("members.invitation_sent"));
+        onSent={() => {
           // exact:true — scope to this page's key (see invalidateMembersList above).
           void queryClient.invalidateQueries({
             queryKey: getCommissioningMembersListQueryKey(),

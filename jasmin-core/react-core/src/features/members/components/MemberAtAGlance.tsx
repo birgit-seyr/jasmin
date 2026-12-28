@@ -2,6 +2,7 @@ import { Button } from "antd";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { subscriptionTermEnd } from "@features/abos/utils/subscriptionTerm";
 import { useCommissioningDeliveryStationsDaysList } from "@shared/api/generated/commissioning/commissioning";
 import type {
   DeliveryStationDay,
@@ -88,15 +89,14 @@ function SubscriptionTile({ subscriptions }: { subscriptions: Subscription[] }) 
           .join(" ");
         const quantity =
           subscription.quantity > 1 ? ` · ${subscription.quantity}×` : "";
+        const termEnd = subscriptionTermEnd(subscription);
         let term: string | null = null;
         if (!started) {
           term = t("members.from_date", {
             date: formatDate(subscription.valid_from),
           });
-        } else if (subscription.valid_until) {
-          term = t("members.until_date", {
-            date: formatDate(subscription.valid_until),
-          });
+        } else if (termEnd) {
+          term = t("members.until_date", { date: formatDate(termEnd) });
         }
         return (
           <dd key={subscription.id}>

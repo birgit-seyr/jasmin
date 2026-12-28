@@ -411,7 +411,17 @@ export default function ImportShares() {
           )}
 
           {errorRows.length > 0 && (
-            <Card size="small" title={t("import_shares.errors")}>
+            <Card
+              size="small"
+              title={
+                errorRows.length < activeBatch.error_count
+                  ? t("import_shares.errors_first_rows", {
+                      shown: errorRows.length,
+                      n: activeBatch.error_count,
+                    })
+                  : t("import_shares.errors")
+              }
+            >
               <ReadOnlyReportTable
                 rowKey="row"
                 columns={[

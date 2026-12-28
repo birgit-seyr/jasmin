@@ -1,4 +1,3 @@
-import { Alert, Button } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -32,7 +31,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { ExplainerText, MobileStack, PageHeader } from "@shared/ui";
+import { ExplainerText, LoadFailedAlert, MobileStack, PageHeader } from "@shared/ui";
 import {
   activeAtDateForWeek,
   formatAmountForUnit,
@@ -172,19 +171,9 @@ function ShareOptionPackingTable({
         <h3 className="commissioning-list-packing-section__heading">{label}</h3>
       )}
       {loadFailed && !isFetching && (
-        <Alert
-          type="error"
-          showIcon
-          title={t("commissioning.share_option_load_failed", {
-            option: label,
-          })}
-          description={t("table.load_failed_hint")}
-          action={
-            <Button size="small" onClick={() => refetch()}>
-              {t("table.retry")}
-            </Button>
-          }
-          className="editable-table-banner"
+        <LoadFailedAlert
+          title={t("commissioning.share_option_load_failed", { option: label })}
+          onRetry={() => void refetch()}
         />
       )}
       <EditableTable

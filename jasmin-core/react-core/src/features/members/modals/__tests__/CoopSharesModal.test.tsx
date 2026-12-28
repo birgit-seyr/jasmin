@@ -37,6 +37,9 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   commissioningCoopSharesDestroy: vi.fn(),
   commissioningCoopSharesPartialUpdate: vi.fn(),
   getCommissioningCoopSharesListQueryKey: () => ["coop_shares"],
+  getCommissioningMemberDashboardStatisticsRetrieveQueryKey: () => [
+    "member_statistics",
+  ],
   getCommissioningMembersListQueryKey: () => ["members"],
   useCommissioningCoopSharesConfirmCreate: () => ({
     mutate: vi.fn(),
@@ -140,6 +143,7 @@ function renderModal({
       />
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 function column(key: string): ColumnConfig {
@@ -288,3 +292,14 @@ describe("CoopSharesModal coop-share bounds", () => {
   });
 });
 
+describe("CoopSharesModal after a save", () => {
+  it("refreshes the members list and the tiles above it", () => {
+    const queryClient = renderModal();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    (modalState.tableProps?.onSaveSuccess as () => void)();
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["members"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member_statistics"] });
+  });
+});

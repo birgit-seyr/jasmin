@@ -121,6 +121,10 @@ vi.mock("@features/members/components/CoopSharesCard", () => ({
 const coopSharesModal = vi.hoisted(() => ({
   lastProps: null as Record<string, unknown> | null,
 }));
+// What the cancellation modal calls once the membership is cancelled.
+const cancelModal = vi.hoisted(() => ({
+  onCancelled: null as (() => void) | null,
+}));
 
 vi.mock("@features/members/modals", () => ({
   MemberDeliveryEditModal: ({ visible }: { visible: boolean }) =>
@@ -131,8 +135,16 @@ vi.mock("@features/members/modals", () => ({
   },
   MemberCoopSharesModal: ({ isOpen }: { isOpen: boolean }) =>
     isOpen ? <div data-testid="member-coop-shares-modal" /> : null,
-  CancelMembershipModal: ({ isOpen }: { isOpen: boolean }) =>
-    isOpen ? <div data-testid="cancel-membership-modal" /> : null,
+  CancelMembershipModal: ({
+    isOpen,
+    onCancelled,
+  }: {
+    isOpen: boolean;
+    onCancelled: () => void;
+  }) => {
+    cancelModal.onCancelled = onCancelled;
+    return isOpen ? <div data-testid="cancel-membership-modal" /> : null;
+  },
 }));
 
 // ── Imports under test ───────────────────────────────────────────────────────
@@ -402,6 +414,38 @@ describe("MemberDetail (integration)", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a failed load as such, and loads the member on retry", async () => {
+    let memberCalls = 0;
+    server.use(
+      http.get(`/api/commissioning/members/${MEMBER_ID}/`, () => {
+        memberCalls += 1;
+        return memberCalls === 1
+          ? HttpResponse.json(
+              { code: "server_error", message: "boom" },
+              { status: 500 },
+            )
+          : HttpResponse.json(baseMember);
+      }),
+      http.get("/api/commissioning/share_delivery/", () =>
+        HttpResponse.json([]),
+      ),
+      http.get("/api/commissioning/abos/", () => HttpResponse.json([])),
+    );
+
+    renderPage();
+
+    expect(
+      await screen.findByText("table.load_failed_title"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("members.member_not_found"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(await findName()).toBeInTheDocument();
+  });
+
   it("calls share_delivery + abos with the member id from the route", async () => {
     const seen: { url: string }[] = [];
     server.use(
@@ -655,6 +699,31 @@ describe("MemberDetail (integration)", () => {
       expect(canEditDelivery({ member_change_deadline: "2000-01-01" })).toBe(
         false,
       );
+    });
+
+    it("reloads the member, their own data and their subscriptions after the cancellation", async () => {
+      server.use(
+        http.get(`/api/commissioning/members/${MEMBER_ID}/`, () =>
+          HttpResponse.json({ ...baseMember, admin_confirmed: true }),
+        ),
+        http.get("/api/commissioning/share_delivery/", () =>
+          HttpResponse.json([]),
+        ),
+        http.get("/api/commissioning/abos/", () => HttpResponse.json([])),
+      );
+      const { client } = renderPage();
+      const invalidate = vi.spyOn(client, "invalidateQueries");
+      await findName();
+
+      cancelModal.onCancelled!();
+
+      for (const queryKey of [
+        [`/api/commissioning/members/${MEMBER_ID}/`],
+        ["/api/commissioning/my_member_data/"],
+        ["/api/commissioning/abos/"],
+      ]) {
+        expect(invalidate).toHaveBeenCalledWith({ queryKey });
+      }
     });
 
     it("offers no cancellation once the membership is cancelled", async () => {

@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from apps.authz.permissions import IsOffice, IsStaff, RolePermissionsMixin
 
 from ..schemas import catalogue_param
-from ..serializers.shares_serializer import StationMemberMatrixSerializer
+from ..serializers.packing_matrix_serializer import StationMemberMatrixSerializer
 from ..services import PackingListBoxesMatrixService
 from ..utils.query_params import validate_query_params
 

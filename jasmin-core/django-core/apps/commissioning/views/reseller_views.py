@@ -26,6 +26,11 @@ from core.serializers import ErrorResponseSerializer
 from ..errors import (
     CommissioningError,
     DeliveryNoteFinalizeFailed,
+    DeliveryNoteNotFound,
+    InvoiceAlreadyPaid,
+    InvoiceCancelledNotPayable,
+    InvoiceNotFound,
+    InvoiceNotPaid,
     OfferGroupNotFound,
     OrderNotFound,
 )
@@ -118,6 +123,7 @@ def _append_missing_order_errors(
                 "order_id": str(order_id),
                 "order_number": None,
                 "error": "Order not found",
+                "code": OrderNotFound.code,
                 "success": False,
             }
         )
@@ -416,6 +422,9 @@ class BulkFinalizeDocumentsView(APIViewRolePermissionsMixin, APIView):
             raise NotFoundError("No valid orders found")
 
         reservations = self._reserve(orders, model, request.user)
+        # A summary invoice spans several orders: the first of them finalizes
+        # it, and the others report that result, not "already finalized".
+        finalized_invoice_ids: set[str] = set()
 
         def handler(
             order: Order,
@@ -446,22 +455,20 @@ class BulkFinalizeDocumentsView(APIViewRolePermissionsMixin, APIView):
 
                 invoice = _get_invoice_for_delivery_note(delivery_note)
                 if not invoice:
-                    errors.append(
-                        format_order_error(
-                            order, "No invoice found for this delivery note"
-                        )
-                    )
-                    return
+                    raise InvoiceNotFound("No invoice found for this delivery note")
 
-                success = InvoiceService.finalize_invoice(
-                    invoice=invoice, user=request.user, skip_quota=True
-                )
-                if success:
-                    results.append(_invoice_result(order, delivery_note, invoice))
-                else:
+                if (
+                    invoice.pk not in finalized_invoice_ids
+                    and not InvoiceService.finalize_invoice(
+                        invoice=invoice, user=request.user, skip_quota=True
+                    )
+                ):
                     errors.append(
                         format_order_error(order, "Failed to finalize invoice")
                     )
+                    return
+                finalized_invoice_ids.add(invoice.pk)
+                results.append(_invoice_result(order, delivery_note, invoice))
 
         results, errors = _run_per_order_bulk(orders, handler)
         _append_missing_order_errors(order_ids, orders, errors)
@@ -545,6 +552,20 @@ class BulkDeleteDocumentsView(APIViewRolePermissionsMixin, APIView):
         if not orders.exists():
             raise NotFoundError("No valid orders found")
 
+        # A summary invoice spans several orders, and deleting it for the first
+        # leaves the others without one. Resolved before the loop, so each of
+        # them reports the deletion instead of "no invoice found".
+        invoice_by_delivery_note: dict[str, InvoiceReseller] = {}
+        if model == "invoice":
+            invoice_by_delivery_note = InvoiceService.get_invoices_for_delivery_notes(
+                [
+                    order.delivery_note.pk
+                    for order in orders
+                    if getattr(order, "delivery_note", None) is not None
+                ]
+            )
+        deleted_invoice_numbers: dict[str, str] = {}
+
         def handler(
             order: Order,
             results: list[dict[str, Any]],
@@ -556,24 +577,13 @@ class BulkDeleteDocumentsView(APIViewRolePermissionsMixin, APIView):
                     errors.append(error)
                     return
 
-                if delivery_note.is_finalized:
-                    errors.append(
-                        format_order_error(
-                            order, "Cannot delete finalized delivery note"
-                        )
-                    )
-                    return
-
                 lock_open_document(delivery_note)
                 invoice = _get_invoice_for_delivery_note(delivery_note)
                 if invoice:
-                    errors.append(
-                        format_order_error(
-                            order,
-                            "Cannot delete delivery note that has an invoice",
-                        )
+                    raise CommissioningError(
+                        "Cannot delete delivery note that has an invoice",
+                        code="invoice.already_exists",
                     )
-                    return
 
                 # Capture the number before delete() voids the row.
                 delivery_note_number = delivery_note.full_number
@@ -593,31 +603,24 @@ class BulkDeleteDocumentsView(APIViewRolePermissionsMixin, APIView):
                     errors.append(error)
                     return
 
-                invoice = _get_invoice_for_delivery_note(delivery_note)
+                invoice = invoice_by_delivery_note.get(delivery_note.pk)
                 if not invoice:
-                    errors.append(
-                        format_order_error(
-                            order, "No invoice found for this delivery note"
-                        )
-                    )
-                    return
+                    raise InvoiceNotFound("No invoice found for this delivery note")
 
-                if invoice.is_finalized:
-                    errors.append(
-                        format_order_error(order, "Cannot delete finalized invoice")
-                    )
-                    return
-
-                lock_open_document(invoice)
-                invoice_number = invoice.full_number
-                invoice.delete()
+                # Read before delete() empties the instance's pk.
+                invoice_id = invoice.pk
+                if invoice_id not in deleted_invoice_numbers:
+                    lock_open_document(invoice)
+                    invoice_number = invoice.full_number
+                    invoice.delete()
+                    deleted_invoice_numbers[invoice_id] = invoice_number
                 results.append(
                     {
                         "order_id": str(order.id),
                         "order_number": order.full_number,
                         "delivery_note_id": str(delivery_note.id),
                         "delivery_note_number": delivery_note.full_number,
-                        "invoice_number": invoice_number,
+                        "invoice_number": deleted_invoice_numbers[invoice_id],
                         "success": True,
                     }
                 )
@@ -682,10 +685,7 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
 
             invoice = _get_invoice_for_delivery_note(delivery_note)
             if not invoice:
-                errors.append(
-                    format_order_error(order, "No invoice found for this delivery note")
-                )
-                return
+                raise InvoiceNotFound("No invoice found for this delivery note")
 
             invoice_id = str(invoice.id)
             if invoice_id in processed_invoices:
@@ -714,14 +714,10 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
             # refuse to mark it paid. (Undoing an earlier payment is still
             # allowed so a mistaken paid-flag can be cleared.)
             if not undo and invoice.cancelled_by_invoice_id:
-                errors.append(
-                    format_order_error(
-                        order,
-                        "Invoice has been cancelled by a storno and cannot be"
-                        " marked as paid",
-                    )
+                raise InvoiceCancelledNotPayable(
+                    "Invoice has been cancelled by a storno and cannot be"
+                    " marked as paid"
                 )
-                return
 
             if undo:
                 if not invoice.has_been_paid:
@@ -731,6 +727,7 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                             "order_number": order.full_number,
                             "invoice_number": invoice.full_number,
                             "error": "Invoice is not paid, cannot undo",
+                            "code": InvoiceNotPaid.code,
                             "success": False,
                         }
                     )
@@ -758,6 +755,7 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                             "order_number": order.full_number,
                             "invoice_number": invoice.full_number,
                             "error": "Invoice has already been paid",
+                            "code": InvoiceAlreadyPaid.code,
                             "success": False,
                         }
                     )
@@ -1018,6 +1016,7 @@ class BulkCreateSummaryInvoiceFromOrdersView(APIViewRolePermissionsMixin, APIVie
                         "order_id": str(order.id),
                         "order_number": order.full_number,
                         "error": "No delivery note found for this order",
+                        "code": DeliveryNoteNotFound.code,
                     }
                 )
                 continue
@@ -1029,6 +1028,7 @@ class BulkCreateSummaryInvoiceFromOrdersView(APIViewRolePermissionsMixin, APIVie
                         "order_id": str(order.id),
                         "order_number": order.full_number,
                         "error": "Delivery note already has an invoice",
+                        "code": "invoice.already_exists",
                     }
                 )
                 continue
@@ -1175,8 +1175,6 @@ class SetInvoiceNoteView(APIViewRolePermissionsMixin, APIView):
         invoice = _get_invoice_for_delivery_note(delivery_note)
 
         if not invoice:
-            from ..errors import InvoiceNotFound
-
             raise InvoiceNotFound("No invoice found for this order")
 
         serializer = SetInvoiceNoteRequestSerializer(data=body(request))

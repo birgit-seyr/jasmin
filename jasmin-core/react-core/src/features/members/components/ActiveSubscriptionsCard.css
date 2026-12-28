@@ -41,3 +41,10 @@
   font-size: 13px;
   white-space: nowrap;
 }
+
+/* A line of its own under the row's other parts. */
+.subscription-row__note {
+  flex-basis: 100%;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}

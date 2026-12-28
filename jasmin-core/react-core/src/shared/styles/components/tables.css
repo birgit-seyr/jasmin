@@ -563,6 +563,19 @@
   font-weight: 600;
 }
 
+/* The cooperative-share count beside its button in the members table; red and
+   bold where a current full member holds none. */
+.member-coop-shares {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.member-coop-shares--missing {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
 /* Subscriptions belonging to a cancelled (exited) member: struck through + muted, the
    same terminal treatment as the exited member's own row
    (``member-row--cancelled``), keyed on the member's cancellation not the

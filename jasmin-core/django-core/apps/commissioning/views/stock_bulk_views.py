@@ -25,6 +25,7 @@ from ..errors import (
     InventoryAlreadyCounted,
     InventoryAlreadyFinalized,
     InventoryEntryFinalized,
+    InventoryEntryNotFound,
     PastWeekError,
 )
 from ..models import MovementShareArticle
@@ -134,10 +135,7 @@ def _process_grouped_stock_with_theoretical(
                 stock_key = _build_stock_key(parsed)
 
                 if stock_key not in stock_map:
-                    errors.append(
-                        {"id": composite_id, "error": "Theoretical stock not found"}
-                    )
-                    continue
+                    raise InventoryEntryNotFound("Theoretical stock not found")
 
                 theoretical_amount = stock_map[stock_key]["theoretical_current_stock"]
                 # Per-item savepoint: a DB error in ``process_item`` (a
@@ -155,6 +153,7 @@ def _process_grouped_stock_with_theoretical(
                 InventoryAlreadyCounted,
                 InventoryAlreadyFinalized,
                 InventoryEntryFinalized,
+                InventoryEntryNotFound,
                 DatabaseError,
                 DjangoValidationError,
                 DRFValidationError,

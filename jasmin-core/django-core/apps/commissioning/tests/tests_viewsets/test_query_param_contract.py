@@ -79,6 +79,11 @@ _REQUIRED_SCOPES = [
         "share-export-csv",
         {"date_from", "date_to"},
     ),
+    (
+        "/api/commissioning/shares/get_days/",
+        "share-get-days",
+        {"year", "delivery_week"},
+    ),
 ]
 
 # (path, URL name, filters the endpoint narrows by when they are sent)
@@ -99,9 +104,16 @@ _OPTIONAL_FILTERS = [
         "external_share_demand-list",
         {"year", "delivery_week"},
     ),
+    (
+        "/api/commissioning/default_share_contents/subscriber_counts/",
+        "default_share_contents-subscriber-counts",
+        {"year", "share_option"},
+    ),
 ]
 
-_EXPORT_DATE_RANGE_PATHS = [path for path, _url_name, _params in _REQUIRED_SCOPES[2:]]
+_EXPORT_DATE_RANGE_PATHS = [
+    path for path, _url_name, scope in _REQUIRED_SCOPES if "date_from" in scope
+]
 
 
 @pytest.mark.django_db

@@ -27,6 +27,7 @@ import {
   termCapacity,
 } from "@features/abos/utils/stationCapacity";
 import { termWeekKeys } from "@shared/utils/weekRange";
+import { writeSavedRowIntoQuery } from "@shared/utils/writeIntoQuery";
 import { useAllShareTypeVariations } from "@hooks/useAllShareTypeVariations";
 import { useDateFormat } from "@hooks/configuration/useDateFormat";
 import { useDeliveryStationDays } from "@hooks/useDeliveryStationDays";
@@ -34,6 +35,14 @@ import { useInvalidateAfterTableMutation } from "@hooks/useInvalidateAfterTableM
 import { useMembers } from "@hooks/useMembers";
 import { usePaymentCycles } from "@hooks/usePaymentCycles";
 import { useShareTypes } from "@hooks/useShareTypes";
+
+// WaitingListed drafts are excluded — they live on the WaitingListSubscriptions page
+// until the office promotes them via confirm — and so are the drafts of
+// offers declined or expired, which that page shows for deleting.
+const LIST_PARAMS = {
+  on_waiting_list: false,
+  waiting_list_offer_declined_or_expired: false,
+};
 
 export function useSubscriptionListData() {
   const queryClient = useQueryClient();
@@ -101,13 +110,8 @@ export function useSubscriptionListData() {
   // Fetch abos data using Orval-generated hook. ``isFetching`` (not
   // ``isLoading``) so the grid overlay shows on every refetch — with the
   // global ``staleTime: 0`` a cached remount has ``isLoading === false``.
-  // WaitingListed drafts are excluded — they live on the WaitingListSubscriptions page
-  // until the office promotes them via confirm — and so are the drafts of
-  // offers declined or expired, which that page shows for deleting.
-  const { data: subscriptionsData, isFetching } = useCommissioningAbosList({
-    on_waiting_list: false,
-    waiting_list_offer_declined_or_expired: false,
-  });
+  const { data: subscriptionsData, isFetching } =
+    useCommissioningAbosList(LIST_PARAMS);
 
   const data = useMemo(
     () => (subscriptionsData ?? []) as unknown as SubscriptionRecord[],
@@ -135,11 +139,21 @@ export function useSubscriptionListData() {
   const onSaveSuccess = useCallback(
     (record: TableRecord, action: "create" | "update") => {
       refreshCapacity();
+      // A save doesn't refetch the list, but the "needs attention" count reads
+      // it. A row the save put on the waiting list isn't part of it.
+      if (!record.on_waiting_list) {
+        writeSavedRowIntoQuery(
+          queryClient,
+          getCommissioningAbosListQueryKey(LIST_PARAMS),
+          record,
+          action,
+        );
+      }
       if (action !== "create" || record.id == null) return;
       const id = String(record.id);
       setRecentlyAddedIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
     },
-    [refreshCapacity],
+    [queryClient, refreshCapacity],
   );
   const onDeleteSuccess = useCallback(
     (key: Key) => {

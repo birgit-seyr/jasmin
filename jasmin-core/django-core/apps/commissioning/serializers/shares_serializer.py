@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
+from apps.shared.html_sanitizer import sanitize_rich_text
 from apps.shared.image_upload import normalize_uploaded_picture
 from apps.shared.query_params import IsoWeekBodyMixin
 
@@ -27,7 +28,6 @@ from ..services.shares_day_change_service import SHARE_DAY_FIELDS
 from ..utils.capacity_window import build_capacity_by_week, parse_capacity_window
 from ..utils.dynamic_keys import AMOUNT_KEY_PREFIX, DAY_VARIATION_RE
 from ..utils.iso_week_utils import share_delivery_date
-from .box_matrix_columns_serializer import PackingBoxesMatrixColumnSerializer
 from .delivery_serializer import CapacityWeekEntrySerializer
 from .dynamic_keys import DynamicAmountKeysMixin
 from .serializers_mixin import (
@@ -273,6 +273,10 @@ class ShareTypeVariationSerializer(
         generated name with the matching extension — the served Content-Type
         comes from that extension, so the client must not choose it."""
         return normalize_uploaded_picture(value, error_cls=PictureInvalid)
+
+    def validate_description(self, value):
+        # Members and applicants see this text as HTML where they pick a size.
+        return sanitize_rich_text(value) if value else value
 
     def validate_capacity(self, value):
         """Floor a capacity edit at the busiest current-or-future week's
@@ -1000,67 +1004,6 @@ class HarvestSharePlanningRowSerializer(serializers.Serializer):
     basic_variations = serializers.DictField(required=False)
     tour_variations = serializers.DictField(required=False)
     backup_variations = serializers.DictField(required=False)
-
-
-class PackingListRowSerializer(serializers.Serializer):
-    """Stable fields of a ``PackingListService.get_packing_list`` row — one
-    object per ``(share_article, unit, size)`` (grouped by packing station).
-
-    Dynamic ``variation_<share_type_variation_id>`` amount keys are read by
-    iteration on the frontend and are left OUT here.
-    """
-
-    id = serializers.CharField()
-    share_article = serializers.CharField()
-    share_article_name = serializers.CharField()
-    unit = serializers.CharField()
-    size = serializers.CharField()
-    note = serializers.CharField(allow_blank=True)
-    backup_share_article = serializers.CharField(allow_null=True)
-    backup_share_article_name = serializers.CharField(allow_null=True)
-    backup_share_article_unit = serializers.CharField(allow_null=True)
-    backup_share_article_size = serializers.CharField(allow_blank=True)
-    packing_station = serializers.IntegerField()
-
-
-class PackingBoxesMatrixRowSerializer(serializers.Serializer):
-    """Stable fields of a packing boxes matrix row — one per
-    ``(share_article, unit, size)``. Dynamic ``combo_<signature>`` per-box
-    quantity keys are read by iteration on the frontend and are left OUT here
-    (mirrors the ``variation_<id>`` pattern in ``PackingListRowSerializer``).
-    """
-
-    id = serializers.CharField()
-    share_article_id = serializers.CharField()
-    share_article_name = serializers.CharField()
-    unit = serializers.CharField(allow_blank=True)
-    size = serializers.CharField(allow_blank=True)
-    note = serializers.CharField(allow_blank=True)
-
-
-class PackingBoxesMatrixSerializer(serializers.Serializer):
-    """Full packing boxes matrix payload: combination columns + article rows."""
-
-    columns = PackingBoxesMatrixColumnSerializer(many=True)
-    rows = PackingBoxesMatrixRowSerializer(many=True)
-
-
-class StationMemberMatrixRowSerializer(serializers.Serializer):
-    """One member of a delivery station. Dynamic ``combo_<signature>`` integer
-    keys carry the member's box count of that combination (read by iteration on
-    the frontend, left OUT of the typed schema like the ``variation_<id>``
-    pattern)."""
-
-    id = serializers.CharField()
-    name = serializers.CharField(allow_blank=True)
-
-
-class StationMemberMatrixSerializer(serializers.Serializer):
-    """Delivery-station member × combination matrix: the SAME combination
-    columns as the packing boxes matrix, one row per member."""
-
-    columns = PackingBoxesMatrixColumnSerializer(many=True)
-    rows = StationMemberMatrixRowSerializer(many=True)
 
 
 class ShareTypeVariationTotalRowSerializer(serializers.Serializer):

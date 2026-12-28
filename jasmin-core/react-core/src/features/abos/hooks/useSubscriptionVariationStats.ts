@@ -8,6 +8,7 @@ import {
   variationLabel,
 } from "@shared/utils";
 import { useShareTypeVariationSizeOptions } from "@hooks/index";
+import { endsBeforeItStarts, subscriptionTermEnd } from "../utils/subscriptionTerm";
 
 export interface VariationLegendEntry {
   id: string;
@@ -41,6 +42,7 @@ interface SubRow {
   on_waiting_list?: boolean | null;
   admin_confirmed?: boolean | null;
   cancelled_at?: string | null;
+  cancelled_effective_at?: string | null;
 }
 
 interface VariationOption {
@@ -99,12 +101,18 @@ export function useSubscriptionVariationStats(
   const snapshot = useMemo(() => {
     const rows = subscriptions ?? [];
     const today = dayjs();
+    // A cancelled subscription keeps delivering until its term ends, so it
+    // counts until then.
     const eligible = (s: SubRow) =>
-      s.admin_confirmed === true && !s.cancelled_at && !s.on_waiting_list;
-    const isActive = (s: SubRow) =>
-      eligible(s) &&
-      (!s.valid_from || !dayjs(s.valid_from).isAfter(today, "day")) &&
-      (!s.valid_until || !dayjs(s.valid_until).isBefore(today, "day"));
+      s.admin_confirmed === true && !s.on_waiting_list && !endsBeforeItStarts(s);
+    const isActive = (s: SubRow) => {
+      const end = subscriptionTermEnd(s);
+      return (
+        eligible(s) &&
+        (!s.valid_from || !dayjs(s.valid_from).isAfter(today, "day")) &&
+        (!end || !dayjs(end).isBefore(today, "day"))
+      );
+    };
     const isFuture = (s: SubRow) =>
       eligible(s) && !!s.valid_from && dayjs(s.valid_from).isAfter(today, "day");
     const isWaiting = (s: SubRow) => !!s.on_waiting_list && !s.cancelled_at;
@@ -145,13 +153,14 @@ export function buildMonthlyActiveByVariation(
   const rows = subscriptions ?? [];
   const { months, labelOf } = buildMonthAxis(range);
 
-  // Eligible = confirmed, not cancelled, not waiting, and actually started.
+  // Eligible = confirmed, not waiting, and with a term of at least a day. A
+  // cancelled subscription stays in the months it ran.
   const eligible = rows.filter(
     (s) =>
       s.admin_confirmed === true &&
-      !s.cancelled_at &&
       !s.on_waiting_list &&
-      !!s.valid_from,
+      !!s.valid_from &&
+      !endsBeforeItStarts(s),
   );
 
   const data: Array<Record<string, number | string>> = [];
@@ -166,7 +175,8 @@ export function buildMonthlyActiveByVariation(
       const id = s.share_type_variation;
       if (!id) continue;
       if (dayjs(s.valid_from as string).isAfter(monthEnd)) continue; // not yet
-      if (s.valid_until && dayjs(s.valid_until).isBefore(monthStart)) continue; // ended
+      const end = subscriptionTermEnd(s);
+      if (end && dayjs(end).isBefore(monthStart)) continue; // ended
       point[id] = ((point[id] as number) ?? 0) + (s.quantity || 0);
       usedVariationIds.add(id);
     }

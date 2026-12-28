@@ -532,12 +532,16 @@ class MemberService:
                     raise MemberLoginHasOtherRoles(
                         "The member's login also holds a staff or customer role."
                     )
-                resend_invitation(
-                    user=linked_user,
-                    created_by=admin_user,
-                    email_category=EmailCategory.MEMBER_LIFECYCLE,
-                    member=member,
-                )
+                # One transaction: an invitation refused for the hourly limit
+                # leaves the login's address as it was.
+                with transaction.atomic():
+                    self._move_login_to_member_email(linked_user, member)
+                    resend_invitation(
+                        user=linked_user,
+                        created_by=admin_user,
+                        email_category=EmailCategory.MEMBER_LIFECYCLE,
+                        member=member,
+                    )
                 return member
             raise MemberUserAlreadyActive("Member already has an active user account.")
 
@@ -583,6 +587,37 @@ class MemberService:
         member.user = user
         member.save(update_fields=["user"])
         return member
+
+    def _move_login_to_member_email(self, user: JasminUser, member: Member) -> None:
+        """Give `user`, the member's own login that was never active, the
+        address the member has now.
+
+        The login was created with the member's address of that day. When the
+        office has corrected the address since — a typo is the usual reason the
+        first invitation never arrived — the new invitation has to go to the
+        corrected one, and nothing else changes a login's address. A login
+        that was active once keeps its address: it has a password, perhaps a
+        second factor and a history, which a re-sent invitation must not hand
+        to another mailbox.
+
+        Raises:
+            MemberEmailAlreadyHasUser: another member's login has the address.
+            MemberEmailHeldByNonMemberLogin: a login without a member has it.
+        """
+        email = (member.email or "").strip().lower()
+        if not email or user.email.lower() == email or user.activated_at is not None:
+            return
+        holding_user = self.find_existing_user_for_email(email)
+        if holding_user is not None:
+            holder = getattr(holding_user, "member_profile", None)
+            if holder is not None:
+                raise MemberEmailAlreadyHasUser(email=email, holder=holder)
+            raise MemberEmailHeldByNonMemberLogin(
+                "This email address already has a login without a member profile."
+            )
+        user.email = email
+        user.username = email
+        user.save(update_fields=["email", "username"])
 
     # --- Internal helpers -----------------------------------------------
 

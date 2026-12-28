@@ -52,7 +52,12 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable";
-import { ExplainerText, PageHeader, PastWarningMessage } from "@shared/ui";
+import {
+  ExplainerText,
+  PageHeader,
+  PastWarningMessage,
+  ViewToggle,
+} from "@shared/ui";
 import {
   editableOnlyOnCreate,
   isYearInPast,
@@ -61,7 +66,6 @@ import {
 } from "@shared/utils";
 import { widthForNames } from "@shared/utils/nameColumnWidth";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Space } from "antd";
 import type { FormInstance } from "antd";
 import dayjs from "dayjs";
 import { useCallback, useMemo, useState } from "react";
@@ -823,24 +827,21 @@ export default function PlanningShareContentLongTermBase({
       />
       <div className="mt-2em">
         {allowTotalMode && (
-          <Space.Compact
+          <ViewToggle
             aria-label={t("commissioning.planning_long_term.mode_label")}
-          >
-            <Button
-              type={mode === "per_share" ? "primary" : "default"}
-              aria-pressed={mode === "per_share"}
-              onClick={() => switchMode("per_share")}
-            >
-              {t("commissioning.planning_long_term.mode_per_share")}
-            </Button>
-            <Button
-              type={mode === "total" ? "primary" : "default"}
-              aria-pressed={mode === "total"}
-              onClick={() => switchMode("total")}
-            >
-              {t("commissioning.planning_long_term.mode_total")}
-            </Button>
-          </Space.Compact>
+            value={mode}
+            onChange={switchMode}
+            options={[
+              {
+                value: "per_share",
+                label: t("commissioning.planning_long_term.mode_per_share"),
+              },
+              {
+                value: "total",
+                label: t("commissioning.planning_long_term.mode_total"),
+              },
+            ]}
+          />
         )}
       </div>
 

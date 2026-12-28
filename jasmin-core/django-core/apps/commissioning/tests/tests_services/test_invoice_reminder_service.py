@@ -15,7 +15,9 @@ Two contracts pinned down:
 
 from __future__ import annotations
 
+import contextlib
 import datetime
+import logging
 from decimal import Decimal
 from unittest import mock
 
@@ -41,8 +43,56 @@ CTX = {
 }
 
 
+def _sent_invoice(reseller, **fields) -> InvoiceReseller:
+    """A finalized invoice with its stored PDF, as one the reseller received."""
+    return InvoiceResellerFactory(
+        reseller=reseller, is_finalized=True, file="invoices/invoice.pdf", **fields
+    )
+
+
+@contextlib.contextmanager
+def _reminder_log(caplog):
+    """The service's log records in ``caplog``: the ``apps.*`` loggers don't
+    propagate, so its handler goes onto the service's own logger."""
+    service_logger = logging.getLogger("apps.commissioning.services.invoice_reminder")
+    service_logger.addHandler(caplog.handler)
+    try:
+        yield
+    finally:
+        service_logger.removeHandler(caplog.handler)
+
+
+def _records(caplog, event: str) -> list[logging.LogRecord]:
+    return [record for record in caplog.records if event in record.getMessage()]
+
+
 @pytest.mark.django_db
 class TestBulkSendInvoiceReminders:
+    def test_an_invoice_without_a_stored_pdf_is_not_reminded(self, tenant):
+        reseller = ResellerFactory(invoice_email="reseller@example.org")
+        order = OrderFactory(reseller=reseller)
+        DeliveryNoteResellerFactory(order=order)
+        invoice = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
+
+        with (
+            mock.patch(
+                "apps.commissioning.services.invoice_service."
+                "InvoiceService.get_invoices_for_delivery_notes",
+                side_effect=lambda dn_ids: {dn_id: invoice for dn_id in dn_ids},
+            ),
+            mock.patch(
+                "apps.shared.tenants.email_service.EmailService.send_email",
+                autospec=True,
+                return_value=True,
+            ) as send_email,
+        ):
+            result = bulk_send_invoice_reminders(
+                order_ids=[str(order.id)], email_ctx=CTX
+            )
+
+        assert send_email.call_count == 0
+        assert [row["error_code"] for row in result["errors"]] == ["pdf_missing"]
+
     def test_one_reseller_one_invoice_sends_one_email(self, tenant):
         """Baseline: one ticked order, one finalized invoice, one
         reseller with an email → one consolidated send. Confirms the
@@ -52,7 +102,7 @@ class TestBulkSendInvoiceReminders:
         reseller = ResellerFactory(invoice_email="reseller@example.org")
         order = OrderFactory(reseller=reseller)
         DeliveryNoteResellerFactory(order=order)
-        invoice = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
+        invoice = _sent_invoice(reseller)
 
         with (
             mock.patch(
@@ -106,9 +156,8 @@ class TestBulkSendInvoiceReminders:
         reseller = ResellerFactory(invoice_email="reseller@example.org")
         order = OrderFactory(reseller=reseller)
         DeliveryNoteResellerFactory(order=order)
-        invoice = InvoiceResellerFactory(
-            reseller=reseller,
-            is_finalized=True,
+        invoice = _sent_invoice(
+            reseller,
             date=datetime.date(2025, 5, 1),
             due_date=datetime.date(2025, 5, 15),
         )
@@ -165,7 +214,7 @@ class TestBulkSendInvoiceReminders:
         )
         order = OrderFactory(reseller=reseller)
         DeliveryNoteResellerFactory(order=order)
-        invoice = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
+        invoice = _sent_invoice(reseller)
 
         with (
             mock.patch(
@@ -206,9 +255,9 @@ class TestBulkSendInvoiceReminders:
         DeliveryNoteResellerFactory(order=order_a)
         DeliveryNoteResellerFactory(order=order_b)
         DeliveryNoteResellerFactory(order=order_c)
-        invoice_a = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
-        invoice_b = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
-        invoice_c = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
+        invoice_a = _sent_invoice(reseller)
+        invoice_b = _sent_invoice(reseller)
+        invoice_c = _sent_invoice(reseller)
 
         by_dn_id = {
             order_a.delivery_note.pk: invoice_a,
@@ -254,8 +303,8 @@ class TestBulkSendInvoiceReminders:
         order_b = OrderFactory(reseller=reseller_b)
         DeliveryNoteResellerFactory(order=order_a)
         DeliveryNoteResellerFactory(order=order_b)
-        invoice_a = InvoiceResellerFactory(reseller=reseller_a, is_finalized=True)
-        invoice_b = InvoiceResellerFactory(reseller=reseller_b, is_finalized=True)
+        invoice_a = _sent_invoice(reseller_a)
+        invoice_b = _sent_invoice(reseller_b)
         by_dn_id = {
             order_a.delivery_note.pk: invoice_a,
             order_b.delivery_note.pk: invoice_b,
@@ -298,9 +347,9 @@ class TestBulkSendInvoiceReminders:
         DeliveryNoteResellerFactory(order=order_a)
         DeliveryNoteResellerFactory(order=order_b)
         DeliveryNoteResellerFactory(order=order_c)
-        invoice_a = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
-        invoice_b = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
-        invoice_c = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
+        invoice_a = _sent_invoice(reseller)
+        invoice_b = _sent_invoice(reseller)
+        invoice_c = _sent_invoice(reseller)
         by_dn_id = {
             order_a.delivery_note.pk: invoice_a,
             order_b.delivery_note.pk: invoice_b,
@@ -346,7 +395,7 @@ class TestBulkSendInvoiceReminders:
         reseller = ResellerFactory(invoice_email="reseller@example.org")
         order = OrderFactory(reseller=reseller)
         DeliveryNoteResellerFactory(order=order)
-        invoice = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
+        invoice = _sent_invoice(reseller)
 
         with (
             mock.patch(
@@ -384,8 +433,8 @@ class TestBulkSendInvoiceReminders:
         order_b = OrderFactory(reseller=reseller, delivery_week=16)
         DeliveryNoteResellerFactory(order=order_a)
         DeliveryNoteResellerFactory(order=order_b)
-        invoice_a = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
-        invoice_b = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
+        invoice_a = _sent_invoice(reseller)
+        invoice_b = _sent_invoice(reseller)
         by_dn_id = {
             order_a.delivery_note.pk: invoice_a,
             order_b.delivery_note.pk: invoice_b,
@@ -426,7 +475,7 @@ class TestBulkSendInvoiceReminders:
         reseller = ResellerFactory(invoice_email="reseller@example.org")
         order = OrderFactory(reseller=reseller)
         DeliveryNoteResellerFactory(order=order)
-        invoice = InvoiceResellerFactory(reseller=reseller, is_finalized=True)
+        invoice = _sent_invoice(reseller)
         ReminderSending.objects.create(reseller=reseller, sent_on=timezone.localdate())
 
         with (
@@ -447,3 +496,110 @@ class TestBulkSendInvoiceReminders:
 
         assert send_email.call_count == 0
         assert result["results"][0]["already_sent"] is True
+
+    def test_a_send_that_raises_is_logged_and_reported_as_not_sent(
+        self, tenant, caplog
+    ):
+        from apps.commissioning.models import ReminderSending
+
+        reseller = ResellerFactory(invoice_email="reseller@example.org")
+        order = OrderFactory(reseller=reseller)
+        DeliveryNoteResellerFactory(order=order)
+        invoice = _sent_invoice(reseller)
+
+        with (
+            mock.patch(
+                "apps.commissioning.services.invoice_service."
+                "InvoiceService.get_invoices_for_delivery_notes",
+                side_effect=lambda dn_ids: {dn_id: invoice for dn_id in dn_ids},
+            ),
+            mock.patch(
+                "apps.shared.tenants.email_service.EmailService.send_email",
+                autospec=True,
+                side_effect=AttributeError("'NoneType' has no attribute 'name'"),
+            ),
+            _reminder_log(caplog),
+        ):
+            result = bulk_send_invoice_reminders(
+                order_ids=[str(order.id)], email_ctx=CTX
+            )
+
+        assert (result["successful"], result["failed"]) == (0, 1)
+        (error,) = result["errors"]
+        assert error["order_id"] == str(order.id)
+        assert error["order_number"] == order.full_number
+        assert error["error_code"] == "not_sent_check_log"
+        assert error["success"] is False
+        assert "NoneType" not in error["error"]
+        record = _records(caplog, "invoice_reminder.send_failed")[0]
+        assert record.exc_info is not None
+        assert str(reseller.id) in record.getMessage()
+        assert not ReminderSending.objects.filter(invoice=invoice).exists()
+
+    def test_a_raising_send_counts_its_reseller_once_in_the_progress(self, tenant):
+        reseller = ResellerFactory(invoice_email="reseller@example.org")
+        order_a = OrderFactory(reseller=reseller, delivery_week=15)
+        order_b = OrderFactory(reseller=reseller, delivery_week=16)
+        DeliveryNoteResellerFactory(order=order_a)
+        DeliveryNoteResellerFactory(order=order_b)
+        by_dn_id = {
+            order_a.delivery_note.pk: _sent_invoice(reseller),
+            order_b.delivery_note.pk: _sent_invoice(reseller),
+        }
+        snapshots: list[dict] = []
+
+        with (
+            mock.patch(
+                "apps.commissioning.services.invoice_service."
+                "InvoiceService.get_invoices_for_delivery_notes",
+                return_value=by_dn_id,
+            ),
+            mock.patch(
+                "apps.shared.tenants.email_service.EmailService.send_email",
+                autospec=True,
+                side_effect=ValueError("template broke"),
+            ),
+        ):
+            result = bulk_send_invoice_reminders(
+                order_ids=[str(order_a.id), str(order_b.id)],
+                email_ctx=CTX,
+                progress_cb=lambda p: snapshots.append(p),
+            )
+
+        (snapshot,) = snapshots
+        assert snapshot == {"processed": 1, "successful": 0, "failed": 1, "total": 1}
+        assert len(result["errors"]) == 2
+
+    def test_an_order_that_cannot_be_read_is_logged_and_reported_as_not_sent(
+        self, tenant, caplog
+    ):
+        reseller = ResellerFactory(invoice_email="reseller@example.org")
+        order = OrderFactory(reseller=reseller)
+        DeliveryNoteResellerFactory(order=order)
+
+        with (
+            mock.patch(
+                "apps.commissioning.services.invoice_service."
+                "InvoiceService.get_invoices_for_delivery_notes",
+                # Not an invoice: reading it raises AttributeError.
+                side_effect=lambda dn_ids: {dn_id: object() for dn_id in dn_ids},
+            ),
+            mock.patch(
+                "apps.shared.tenants.email_service.EmailService.send_email",
+                autospec=True,
+                return_value=True,
+            ) as send_email,
+            _reminder_log(caplog),
+        ):
+            result = bulk_send_invoice_reminders(
+                order_ids=[str(order.id)], email_ctx=CTX
+            )
+
+        assert send_email.call_count == 0
+        (error,) = result["errors"]
+        assert error["order_id"] == str(order.id)
+        assert error["error_code"] == "not_sent_check_log"
+        assert "attribute" not in error["error"]
+        record = _records(caplog, "invoice_reminder.order_failed")[0]
+        assert record.exc_info is not None
+        assert str(order.id) in record.getMessage()

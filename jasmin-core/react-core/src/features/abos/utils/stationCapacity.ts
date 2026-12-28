@@ -91,12 +91,12 @@ export function stationDayTermCapacity(
  * variation, in the modal, the abos select, and the office overview) reads. */
 export const termCapacity = stationDayTermCapacity;
 
-/** Forward-looking capacity-floor window: current ISO week, 156 weeks ahead.
+/** Forward-looking capacity-floor window: current ISO week, 104 weeks ahead.
  * Used when the question is "how low may the office set capacity?" — the
  * floor is the busiest CURRENT-OR-FUTURE week's occupancy (mirrors the
  * backend validate_capacity / peak_occupied_from_week contract; past weeks
- * must not inflate the floor). The horizon is wide (3 years) so the preview
- * can't undershoot the backend's UNBOUNDED floor for a far-future booking. */
+ * must not inflate the floor). The horizon is wide (2 years) so the preview
+ * rarely undershoots the backend's UNBOUNDED floor for a far-future booking. */
 export function capacityFloorParams(): {
   year: number;
   delivery_week: number;

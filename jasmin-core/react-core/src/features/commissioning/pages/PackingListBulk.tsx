@@ -57,6 +57,7 @@ import {
 } from "@shared/ui";
 import {
   activeAtDateForWeek,
+  editableOnlyOnCreate,
   formatAmountForUnit,
   formatDayLabel,
   formatWeekLabel,
@@ -241,8 +242,8 @@ export default function PackingListBulk() {
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     overrides: {
-      unit: { disabled: (record: TableRecord) => record.key != -1 },
-      size: { disabled: (record: TableRecord) => record.key != -1 },
+      unit: { disabled: editableOnlyOnCreate },
+      size: { disabled: editableOnlyOnCreate },
     },
     showAmount: false,
   });
@@ -251,7 +252,7 @@ export default function PackingListBulk() {
     const baseColumns: EditableColumnConfig<TableRecord>[] = [
       {
         ...shareArticleColumn,
-        disabled: (record: TableRecord) => record.key != -1,
+        disabled: editableOnlyOnCreate,
       },
       ...amountUnitSizeColumns,
     ];

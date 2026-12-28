@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button } from "antd";
 import dayjs from "dayjs";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,7 +22,7 @@ import type {
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
 import { gatedByPermissionOnlyEdit } from "@shared/tables/tablePermissions";
-import { ExplainerText, PageHeader } from "@shared/ui";
+import { ExplainerText, LoadFailedAlert, PageHeader } from "@shared/ui";
 import { useInvalidateAfterTableMutation, useUnitOptions } from "@hooks/index";
 import {
   useShareArticleColumn,
@@ -261,18 +260,7 @@ export default function DefaultShareArticlesInShare() {
       <PageHeader title={t("commissioning.default_share_articles_in_share")} />
 
       {defaultsFailed && (
-        <Alert
-          type="error"
-          showIcon
-          title={t("table.load_failed_title")}
-          description={t("table.load_failed_hint")}
-          action={
-            <Button size="small" onClick={() => refetchDefaults()}>
-              {t("table.retry")}
-            </Button>
-          }
-          className="editable-table-banner"
-        />
+        <LoadFailedAlert onRetry={() => void refetchDefaults()} />
       )}
 
       {hasNoSizes ? (

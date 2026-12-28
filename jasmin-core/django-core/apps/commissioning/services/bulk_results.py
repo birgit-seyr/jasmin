@@ -1,11 +1,8 @@
-"""Shared helpers for the per-order bulk operations (delivery-note / invoice
-creation + finalize, invoice reminders).
+"""Shared helpers for the error rows of the bulk endpoints (the reseller
+documents, the generic finalize, the stock counts).
 
-They live in this neutral service-layer module, not in
-``apps.commissioning.views.reseller_views``, because the ``invoice_reminder``
-service (run from a Huey task) reuses them — importing them from the view would
-invert the service→view dependency direction and pull the whole DRF view module
-into a worker dispatch.
+They live in the service layer, not in one of the view modules, so that no view
+module imports another.
 """
 
 from __future__ import annotations
@@ -17,7 +14,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 
 from core.errors import JasminError
 
-from ..errors import BulkItemFailed
+from ..errors import BulkItemFailed, DeliveryNoteNotFound
 from ..models import Order
 
 logger = logging.getLogger(__name__)
@@ -67,5 +64,7 @@ def get_delivery_note_or_error(
     order has no delivery note yet."""
     delivery_note = getattr(order, "delivery_note", None)
     if not delivery_note:
-        return None, format_order_error(order, "No delivery note found for this order")
+        return None, format_order_error(
+            order, "No delivery note found for this order", DeliveryNoteNotFound.code
+        )
     return delivery_note, None

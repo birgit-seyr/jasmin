@@ -48,7 +48,6 @@ import {
   type DocumentationSummaryRecord,
 } from "../useDocumentationSummaryPage";
 import {
-  isSavedRow,
   unitAndSizeLockedOnceSaved,
   useStorageDocumentationPage,
 } from "../useStorageDocumentationPage";
@@ -301,10 +300,10 @@ describe("useStorageDocumentationPage", () => {
     });
   });
 
-  it("locks the article, unit and size of a saved row only", () => {
-    expect(isSavedRow({ key: -1 })).toBe(false);
-    expect(isSavedRow({ key: "a" })).toBe(true);
-    expect(unitAndSizeLockedOnceSaved.unit.disabled).toBe(isSavedRow);
-    expect(unitAndSizeLockedOnceSaved.size.disabled).toBe(isSavedRow);
+  it("locks the unit and size of a saved row only", () => {
+    for (const column of Object.values(unitAndSizeLockedOnceSaved)) {
+      expect(column.disabled({ key: -1 })).toBe(false);
+      expect(column.disabled({ key: "a" })).toBe(true);
+    }
   });
 });

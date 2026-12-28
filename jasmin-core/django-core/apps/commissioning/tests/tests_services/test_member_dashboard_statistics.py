@@ -90,6 +90,51 @@ class TestMemberDashboardStatistics:
         assert stats["unpaid_coop_shares_value"] == Decimal("240.00")
         assert stats["payback_due_coop_shares_value"] == Decimal("500.00")
 
+    def test_a_rejected_applicant_waits_for_nothing(self, tenant):
+        """Neither the applicant nor the shares they asked for count as pending;
+        an undecided applicant's do."""
+        rejected = MemberFactory(
+            admin_confirmed=False, admin_rejected_at=timezone.now()
+        )
+        undecided = MemberFactory(admin_confirmed=False)
+        for member in (rejected, undecided):
+            CoopShareFactory(
+                member=member,
+                amount_of_coop_shares=Decimal("3"),
+                value_one_coop_share=100,
+                admin_confirmed=False,
+                paid_at=None,
+            )
+
+        stats = calculate_member_dashboard_statistics()
+
+        assert stats["pending_members"] == 1
+        assert stats["total_coop_shares"] == 3.0
+        assert stats["pending_coop_shares"] == 3.0
+        assert stats["unpaid_coop_shares"] == 3.0
+        assert stats["pending_coop_shares_value"] == Decimal("300.00")
+
+    def test_a_rejected_applicants_paid_shares_stay_in_the_paid_figures(self, tenant):
+        """The cooperative still holds the money, so the shares are counted as
+        paid and in the total, but not as pending."""
+        rejected = MemberFactory(
+            admin_confirmed=False, admin_rejected_at=timezone.now()
+        )
+        CoopShareFactory(
+            member=rejected,
+            amount_of_coop_shares=Decimal("2"),
+            value_one_coop_share=100,
+            admin_confirmed=False,
+            paid_at=timezone.now(),
+        )
+
+        stats = calculate_member_dashboard_statistics()
+
+        assert stats["paid_coop_shares"] == 2.0
+        assert stats["total_coop_shares"] == 2.0
+        assert stats["pending_coop_shares"] == 0.0
+        assert stats["unpaid_coop_shares"] == 0.0
+
     def test_payback_due_value_nets_per_member(self, tenant):
         today = timezone.localdate()
         due = {

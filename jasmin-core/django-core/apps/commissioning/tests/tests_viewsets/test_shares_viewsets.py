@@ -820,6 +820,24 @@ class TestShareViewSet:
         resp = api_client.get(url, {"year": 2026, "delivery_week": 15})
         assert resp.status_code == status.HTTP_200_OK
 
+    @pytest.mark.parametrize(
+        ("sent", "missing"),
+        [
+            ({"year": 2026}, "delivery_week"),
+            ({"delivery_week": 15}, "year"),
+        ],
+    )
+    def test_get_days_without_its_week_or_year_is_refused(
+        self, api_client, tenant, sent, missing
+    ):
+        ShareFactory(year=2026, delivery_week=15)
+
+        resp = api_client.get(reverse("share-get-days"), sent)
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "query.invalid_param"
+        assert resp.data["field"] == missing
+
     def test_delete_is_refused(self, api_client, tenant):
         """A Share is a planning unit that recompute and the delivery services
         build; a direct delete would cascade its contents and deliveries away
@@ -1332,6 +1350,23 @@ class TestDefaultShareContentSubscriberCounts:
 
         assert resp.status_code == status.HTTP_200_OK
         # 4 active subscriptions on this variation, keyed by variation id.
+        assert resp.data[str(variation.pk)] == "4"
+
+    def test_the_year_is_not_needed(self, api_client, tenant):
+        variation = ShareTypeVariationFactory()
+        station_day = DeliveryStationDayFactory()
+        for _ in range(4):
+            SubscriptionFactory(
+                share_type_variation=variation,
+                default_delivery_station_day=station_day,
+            )
+
+        with time_machine.travel(datetime.date(2026, 6, 1), tick=False):
+            resp = api_client.get(
+                URL_DSC_SUBSCRIBER_COUNTS, {"share_option": "HARVEST_SHARE"}
+            )
+
+        assert resp.status_code == status.HTTP_200_OK
         assert resp.data[str(variation.pk)] == "4"
 
     def test_excludes_other_share_options(self, api_client, tenant):
@@ -2938,8 +2973,7 @@ class TestShareDeliveryExceptionGaps:
 
     @pytest.mark.parametrize("role", ["staff", "gardener"])
     def test_the_crew_tier_may_not_fetch_a_members_gaps(self, tenant, role):
-        """Member-owned data: the crew tier passes the read gate but is not in
-        the bypass set and has no member of its own."""
+        """Member-owned data: the read gate refuses the crew tier."""
         member = MemberFactory()
 
         client = APIClient()

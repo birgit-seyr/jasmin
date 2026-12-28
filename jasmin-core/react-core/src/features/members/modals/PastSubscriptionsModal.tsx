@@ -1,6 +1,7 @@
 import { Modal, Space, Tag, Typography } from "antd";
 import { EmptyHint } from "@shared/ui";
 import { useTranslation } from "react-i18next";
+import { subscriptionTermEnd } from "@features/abos/utils/subscriptionTerm";
 import type { Subscription } from "@shared/api/generated/models";
 import { useDateFormat, useShareTypeVariationSizeOptions } from "@hooks/index";
 
@@ -8,7 +9,7 @@ const { Text } = Typography;
 
 interface PastSubscriptionsModalProps {
   open: boolean;
-  /** Already-ended subscriptions (valid_until in the past). */
+  /** Subscriptions that ran and have ended. */
   subscriptions: Subscription[];
   onClose: () => void;
 }
@@ -42,12 +43,13 @@ export default function PastSubscriptionsModal({
           {subscriptions.map((sub) => {
             const total = sub.amount_of_jokers ?? 0;
             const donationTotal = sub.amount_of_donation_jokers ?? 0;
+            const termEnd = subscriptionTermEnd(sub);
             return (
               <li key={sub.id} className="past-subscription">
                 <Space size={8} wrap>
                   <Text type="secondary">
                     {formatDate(sub.valid_from)}
-                    {sub.valid_until ? ` – ${formatDate(sub.valid_until)}` : ""}
+                    {termEnd ? ` – ${formatDate(termEnd)}` : ""}
                   </Text>
                   {sub.quantity > 1 && (
                     <Tag className="m-0">{sub.quantity}×</Tag>

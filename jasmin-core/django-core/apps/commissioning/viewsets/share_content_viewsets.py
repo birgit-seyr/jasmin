@@ -24,11 +24,11 @@ from ..serializers import (
     HarvestSharePlanningCreateRequestSerializer,
     HarvestSharePlanningUpdateRequestSerializer,
 )
-from ..serializers.shares_serializer import (
-    HarvestSharePlanningRowSerializer,
+from ..serializers.packing_matrix_serializer import (
     PackingBoxesMatrixSerializer,
     PackingListRowSerializer,
 )
+from ..serializers.shares_serializer import HarvestSharePlanningRowSerializer
 from ..serializers.station_contents_serializer import StationContentsSerializer
 from ..serializers.station_pickup_weeks_serializer import (
     StationPickupWeeksSerializer,

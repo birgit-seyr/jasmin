@@ -149,6 +149,25 @@ class TestCombinedOrderOverviewView:
         (row,) = resp.data
         assert row["delivery_sum_netto"] == row["sum_netto"] == "25.00"
 
+    def test_a_row_says_whether_its_invoice_has_a_stored_pdf(self, api_client, tenant):
+        from apps.commissioning.services import InvoiceService
+        from apps.commissioning.tests.tests_services.test_invoice_service import (
+            _finalized_delivery_note,
+        )
+
+        delivery_note = _finalized_delivery_note(tenant)
+        params = {"year": 2026, "reseller": str(delivery_note.order.reseller_id)}
+
+        (without_invoice,) = api_client.get(URL_ORDERS_OVERVIEW, params).data
+        invoice = InvoiceService.create_from_delivery_note(delivery_note)
+        (without_file,) = api_client.get(URL_ORDERS_OVERVIEW, params).data
+        InvoiceReseller.objects.filter(pk=invoice.pk).update(file="invoices/a.pdf")
+        (with_file,) = api_client.get(URL_ORDERS_OVERVIEW, params).data
+
+        assert without_invoice["invoice_has_file"] is False
+        assert without_file["invoice_has_file"] is False
+        assert with_file["invoice_has_file"] is True
+
     def test_empty_without_orders(self, api_client, tenant):
         resp = api_client.get(URL_ORDERS_OVERVIEW, {"year": 2026, "delivery_week": 53})
         assert resp.status_code == status.HTTP_200_OK
@@ -384,6 +403,31 @@ class TestSetInvoiceNoteView:
         assert invoice.note == "x" * 500
 
 
+def _summary_invoice(tenant, weeks):
+    """One reseller's finalized delivery notes, one per week, and the draft
+    summary invoice over all of them."""
+    from apps.commissioning.services import InvoiceService
+    from apps.commissioning.tests.tests_services.test_invoice_service import (
+        _finalized_delivery_note,
+    )
+
+    reseller = ResellerFactory()
+    delivery_notes = [
+        _finalized_delivery_note(tenant, reseller=reseller, delivery_week=week)
+        for week in weeks
+    ]
+    invoice = InvoiceService.create_summary_invoice_from_delivery_notes(delivery_notes)
+    return delivery_notes, invoice
+
+
+def _post_orders(api_client, url, delivery_notes, model):
+    return api_client.post(
+        url,
+        {"ids": [str(note.order_id) for note in delivery_notes], "model": model},
+        format="json",
+    )
+
+
 # ---------------------------------------------------------------------------
 # BulkFinalizeDocumentsView
 # ---------------------------------------------------------------------------
@@ -392,6 +436,40 @@ URL_FINALIZE_DOCS = reverse("bulk_finalize_documents")
 
 @pytest.mark.django_db
 class TestBulkFinalizeDocumentsView:
+    def test_an_order_without_a_delivery_note_is_skipped_with_its_code(
+        self, api_client, tenant
+    ):
+        order = OrderFactory(reseller=ResellerFactory())
+
+        resp = api_client.post(
+            URL_FINALIZE_DOCS,
+            {"ids": [str(order.id)], "model": "delivery_note"},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert (resp.data["successful"], resp.data["failed"]) == (0, 1)
+        (error,) = resp.data["errors"]
+        assert error["code"] == "delivery_note.not_found"
+
+    def test_an_order_without_an_invoice_is_skipped_with_its_code(
+        self, api_client, tenant
+    ):
+        from apps.commissioning.tests.tests_services.test_invoice_service import (
+            _finalized_delivery_note,
+        )
+
+        delivery_note = _finalized_delivery_note(tenant)
+
+        resp = _post_orders(api_client, URL_FINALIZE_DOCS, [delivery_note], "invoice")
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        (error,) = resp.data["errors"]
+        assert error["code"] == "invoice.not_found"
+        assert error["order_id"] == str(delivery_note.order_id)
+        assert error["order_number"] == delivery_note.order.full_number
+        assert error["success"] is False
+
     def test_missing_model_returns_400(self, api_client, tenant):
         resp = api_client.post(
             URL_FINALIZE_DOCS,
@@ -454,6 +532,8 @@ class TestBulkDeleteDocumentsView:
             format="json",
         )
         assert resp.status_code == status.HTTP_207_MULTI_STATUS
+        (error,) = resp.data["errors"]
+        assert error["code"] == "delivery_note.already_finalized"
         assert DeliveryNoteReseller.objects.filter(pk=dn.pk).exists()
 
     def _invoiced_order(self, tenant):
@@ -494,7 +574,39 @@ class TestBulkDeleteDocumentsView:
 
         assert resp.status_code == status.HTTP_207_MULTI_STATUS
         (error,) = resp.data["errors"]
-        assert "finalized invoice" in error["error"]
+        assert error["code"] == "invoice.already_finalized"
+        assert InvoiceReseller.objects.filter(pk=invoice.pk).exists()
+
+    def test_a_summary_invoice_with_all_its_orders_ticked_is_deleted_once(
+        self, api_client, tenant
+    ):
+        delivery_notes, invoice = _summary_invoice(tenant, weeks=(15, 16, 17))
+        number = invoice.full_number
+
+        resp = _post_orders(api_client, URL_DELETE_DOCS, delivery_notes, "invoice")
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert (resp.data["successful"], resp.data["failed"]) == (3, 0)
+        assert "errors" not in resp.data
+        assert not InvoiceReseller.objects.filter(pk=invoice.pk).exists()
+        assert [row["invoice_number"] for row in resp.data["results"]] == [number] * 3
+        remaining_notes = DeliveryNoteReseller.objects.filter(
+            pk__in=[note.pk for note in delivery_notes]
+        )
+        assert remaining_notes.count() == 3
+
+    def test_a_final_summary_invoice_is_refused_for_each_order(
+        self, api_client, tenant
+    ):
+        delivery_notes, invoice = _summary_invoice(tenant, weeks=(15, 16))
+        InvoiceReseller.objects.filter(pk=invoice.pk).update(is_finalized=True)
+
+        resp = _post_orders(api_client, URL_DELETE_DOCS, delivery_notes, "invoice")
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert (resp.data["successful"], resp.data["failed"]) == (0, 2)
+        codes = [row["code"] for row in resp.data["errors"]]
+        assert codes == ["invoice.already_finalized"] * 2
         assert InvoiceReseller.objects.filter(pk=invoice.pk).exists()
 
     def test_cannot_delete_a_delivery_note_with_an_invoice(self, api_client, tenant):
@@ -516,6 +628,7 @@ class TestBulkDeleteDocumentsView:
         assert resp.status_code == status.HTTP_207_MULTI_STATUS
         (error,) = resp.data["errors"]
         assert "has an invoice" in error["error"]
+        assert error["code"] == "invoice.already_exists"
         assert DeliveryNoteReseller.objects.filter(pk=delivery_note.pk).exists()
 
     def test_invalid_model_returns_400(self, api_client, tenant):
@@ -613,15 +726,16 @@ class TestBulkSetToPaidDocumentsView:
         assert resp.status_code == status.HTTP_404_NOT_FOUND
 
     @pytest.mark.parametrize(
-        ("state", "undo", "message"),
+        ("state", "message", "code"),
         [
-            ("cancelled", False, "cancelled by a storno"),
-            ("paid", False, "already been paid"),
-            ("unpaid", True, "not paid, cannot undo"),
+            ("cancelled", "cancelled by a storno", "invoice.cancelled_not_payable"),
+            ("paid", "already been paid", "invoice.already_paid"),
+            # Only an unpaid invoice is asked to undo its payment.
+            ("unpaid", "not paid, cannot undo", "invoice.not_paid"),
         ],
     )
     def test_refuses_an_invoice_in_the_wrong_state(
-        self, api_client, tenant, state, undo, message
+        self, api_client, tenant, state, message, code
     ):
         from unittest.mock import patch
 
@@ -643,19 +757,25 @@ class TestBulkSetToPaidDocumentsView:
         elif state == "paid":
             invoice.mark_as_paid(user=None)
         paid_before = InvoiceReseller.objects.get(pk=invoice.pk).has_been_paid
+        undo = "true" if state == "unpaid" else "false"
 
         with patch(
             "apps.commissioning.views.reseller_views.queue_payment_receipts"
         ) as receipts:
             resp = api_client.post(
-                f"{URL_SET_TO_PAID}?undo={str(undo).lower()}",
+                f"{URL_SET_TO_PAID}?undo={undo}",
                 {"ids": [str(delivery_note.order_id)], "model": "invoice"},
                 format="json",
             )
 
         assert resp.status_code == status.HTTP_207_MULTI_STATUS
         assert (resp.data["successful"], resp.data["failed"]) == (0, 1)
-        assert message in resp.data["errors"][0]["error"]
+        (error,) = resp.data["errors"]
+        assert message in error["error"]
+        assert error["code"] == code
+        if state != "cancelled":
+            # The paid and unpaid refusals name the invoice they left alone.
+            assert "invoice_number" in error
         invoice.refresh_from_db()
         assert invoice.has_been_paid is paid_before
         receipts.assert_called_once_with([])
@@ -772,6 +892,50 @@ class TestBulkCreateSummaryInvoiceFromOrdersView:
             status.HTTP_400_BAD_REQUEST,
             status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
+
+    def _summarize(self, api_client, order_ids):
+        return api_client.post(
+            URL_SUMMARY_INVOICE, {"ids": [str(i) for i in order_ids]}, format="json"
+        )
+
+    def test_a_delivery_note_already_invoiced_is_left_out_with_its_code(
+        self, api_client, tenant
+    ):
+        from apps.commissioning.services import InvoiceService
+        from apps.commissioning.tests.tests_services.test_invoice_service import (
+            _finalized_delivery_note,
+        )
+
+        reseller = ResellerFactory()
+        billed = _finalized_delivery_note(tenant, reseller=reseller, delivery_week=15)
+        other = _finalized_delivery_note(tenant, reseller=reseller, delivery_week=16)
+        InvoiceService.create_summary_invoice_from_delivery_notes([billed])
+
+        resp = self._summarize(api_client, [billed.order_id, other.order_id])
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert resp.data["total_orders_included"] == 1
+        (error,) = resp.data["errors"]
+        assert error["order_id"] == str(billed.order_id)
+        assert error["code"] == "invoice.already_exists"
+
+    def test_an_order_without_a_delivery_note_is_left_out_with_its_code(
+        self, api_client, tenant
+    ):
+        from apps.commissioning.tests.tests_services.test_invoice_service import (
+            _finalized_delivery_note,
+        )
+
+        delivery_note = _finalized_delivery_note(tenant)
+        bare_order = OrderFactory(reseller=ResellerFactory())
+
+        resp = self._summarize(api_client, [delivery_note.order_id, bare_order.id])
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert resp.data["total_orders_included"] == 1
+        (error,) = resp.data["errors"]
+        assert error["order_id"] == str(bare_order.id)
+        assert error["code"] == "delivery_note.not_found"
 
 
 # ---------------------------------------------------------------------------
@@ -1262,6 +1426,35 @@ class TestBulkFinalizeDocumentsViewHappyPath:
         assert resp.data["model"] == "delivery_note"
         assert resp.data["total_processed"] == 1
 
+    def test_a_summary_invoice_with_all_its_orders_ticked_is_finalized_once(
+        self, api_client, tenant
+    ):
+        delivery_notes, invoice = _summary_invoice(tenant, weeks=(15, 16, 17))
+
+        resp = _post_orders(api_client, URL_FINALIZE_DOCS, delivery_notes, "invoice")
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert (resp.data["successful"], resp.data["failed"]) == (3, 0)
+        assert "errors" not in resp.data
+        invoice.refresh_from_db()
+        assert invoice.is_finalized
+        for row in resp.data["results"]:
+            assert row["invoice_id"] == str(invoice.id)
+            assert row["invoice_number"] == invoice.full_number
+
+    def test_a_summary_invoice_that_is_already_final_fails_for_each_order(
+        self, api_client, tenant
+    ):
+        delivery_notes, invoice = _summary_invoice(tenant, weeks=(15, 16))
+        InvoiceReseller.objects.filter(pk=invoice.pk).update(is_finalized=True)
+
+        resp = _post_orders(api_client, URL_FINALIZE_DOCS, delivery_notes, "invoice")
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert (resp.data["successful"], resp.data["failed"]) == (0, 2)
+        codes = [row["code"] for row in resp.data["errors"]]
+        assert codes == ["invoice.already_finalized"] * 2
+
 
 # ---------------------------------------------------------------------------
 # Unknown order ids in a bulk batch
@@ -1271,7 +1464,9 @@ UNKNOWN_ORDER_ID = "no-such-order"
 
 def _reports_unknown_id(response) -> bool:
     return any(
-        row["order_id"] == UNKNOWN_ORDER_ID and row["error"] == "Order not found"
+        row["order_id"] == UNKNOWN_ORDER_ID
+        and row["error"] == "Order not found"
+        and row["code"] == "order.not_found"
         for row in response.data.get("errors", [])
     )
 

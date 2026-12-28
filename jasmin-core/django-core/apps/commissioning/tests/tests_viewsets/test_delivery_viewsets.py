@@ -203,6 +203,63 @@ class TestStationsOfAWeek:
         assert str(later.delivery_station_id) not in listed
 
 
+@pytest.mark.django_db
+class TestDeliveryStationDetailRoutesIgnoreListFilters:
+    """A filter on a detail or write URL must not narrow the row away: the
+    write has already committed by the time its response row is re-read."""
+
+    URL = reverse("delivery_station-list")
+
+    @staticmethod
+    def _detail_url(station):
+        return reverse("delivery_station-detail", kwargs={"pk": station.pk})
+
+    def test_create_with_an_excluding_filter_answers_the_new_row(
+        self, api_client, tenant
+    ):
+        resp = api_client.post(
+            f"{self.URL}?is_active=false", {"short_name": "Farm shop"}, format="json"
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert resp.data["is_active"] is True
+        assert DeliveryStation.objects.filter(short_name="Farm shop").count() == 1
+
+    def test_create_with_a_malformed_filter_answers_the_new_row(
+        self, api_client, tenant
+    ):
+        resp = api_client.post(
+            f"{self.URL}?is_active=maybe", {"short_name": "Market"}, format="json"
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert DeliveryStation.objects.filter(short_name="Market").count() == 1
+
+    def test_patch_that_moves_the_row_out_of_its_filter_still_answers(
+        self, api_client, tenant
+    ):
+        station = DeliveryStationFactory(is_active=True)
+
+        resp = api_client.patch(
+            f"{self._detail_url(station)}?is_active=true",
+            {"is_active": False},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data["is_active"] is False
+        station.refresh_from_db()
+        assert station.is_active is False
+
+    def test_retrieve_with_an_excluding_filter_still_answers(self, api_client, tenant):
+        station = DeliveryStationFactory(is_active=True)
+
+        resp = api_client.get(f"{self._detail_url(station)}?is_active=false")
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["id"] == str(station.id)
+
+
 # ---------------------------------------------------------------------------
 # DeliveryStationDayViewSet
 # ---------------------------------------------------------------------------

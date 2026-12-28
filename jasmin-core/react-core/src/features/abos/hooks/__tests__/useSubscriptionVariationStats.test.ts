@@ -15,8 +15,12 @@ vi.mock("@shared/contexts/LocaleContext", () => ({
   useIsDarkTheme: () => theme.isDark,
 }));
 
+import dayjs from "dayjs";
 import { VARIATION_PALETTE } from "@shared/utils/variationPalette";
-import { useSubscriptionVariationStats } from "../useSubscriptionVariationStats";
+import {
+  buildMonthlyActiveByVariation,
+  useSubscriptionVariationStats,
+} from "../useSubscriptionVariationStats";
 
 // Deliberately out of numeric order and with a two-digit id, to prove the
 // palette order is by numeric id — not array order, not lexicographic.
@@ -55,6 +59,71 @@ describe("useSubscriptionVariationStats", () => {
     expect(result.current.snapshot.waiting.byVariation.get("2")).toBe(1);
     // The active sub is not swept into the waiting tile.
     expect(result.current.snapshot.active.total).toBe(3);
+  });
+
+  it("counts a cancelled subscription as active until its term ends", () => {
+    const confirmed = { share_type_variation: "1", admin_confirmed: true };
+    const subs = [
+      // Under notice: cancelled, still delivering.
+      {
+        ...confirmed,
+        quantity: 1,
+        valid_from: "2000-01-03",
+        valid_until: "2099-12-27",
+        cancelled_at: "2026-10-01T10:00:00Z",
+        cancelled_effective_at: "2099-12-27",
+      },
+      // Ended by the member's exit: only the effective date says so.
+      {
+        ...confirmed,
+        quantity: 2,
+        valid_from: "2000-01-03",
+        valid_until: "2099-12-27",
+        cancelled_at: "2001-01-01T10:00:00Z",
+        cancelled_effective_at: "2001-01-31",
+      },
+      // Withdrawn before its first day.
+      {
+        ...confirmed,
+        quantity: 4,
+        valid_from: "2099-01-05",
+        valid_until: "2099-12-27",
+        cancelled_at: "2026-10-01T10:00:00Z",
+        cancelled_effective_at: "2099-01-04",
+      },
+    ];
+    const { snapshot } = renderHook(() =>
+      useSubscriptionVariationStats(subs, variations),
+    ).result.current;
+
+    expect(snapshot.active.total).toBe(1);
+    expect(snapshot.future.total).toBe(0);
+  });
+
+  it("keeps a cancelled subscription in the months it ran", () => {
+    const subs = [
+      {
+        share_type_variation: "1",
+        admin_confirmed: true,
+        quantity: 1,
+        valid_from: "2026-01-05",
+        valid_until: "2026-12-27",
+        cancelled_at: "2026-03-10T10:00:00Z",
+        cancelled_effective_at: "2026-04-05",
+      },
+    ];
+    const legend = renderHook(() =>
+      useSubscriptionVariationStats(subs, variations),
+    ).result.current.variationLegendById;
+
+    const { data } = buildMonthlyActiveByVariation(subs, legend, [
+      dayjs("2026-01-01"),
+      dayjs("2026-12-31"),
+    ]);
+
+    expect(data.map((point) => point["1"] ?? 0)).toEqual([
+      1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]);
   });
 
   it("gives each variation a stable colour regardless of catalogue order", () => {

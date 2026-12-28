@@ -571,6 +571,15 @@ class ChargeScheduleService:
             )
             created_count += 1
 
+        exact = billing.strategy != TenantSettings.BILLING_STRATEGY_SMOOTHED
+        if exact and periods and subscription.valid_until:
+            # A cancellation moves ``valid_until`` back: a charge issued for a
+            # later period pays for no delivery. A FAILED one is owed by nobody.
+            for start, charge in sorted(locked.items()):
+                if start > periods[-1].end and charge[1] != ChargeStatus.FAILED:
+                    ChargeScheduleService._log_exact_locked_period(
+                        subscription, [], _Period(start, start), charge
+                    )
         return created_count
 
     # ------------------------------------------------------------------ #

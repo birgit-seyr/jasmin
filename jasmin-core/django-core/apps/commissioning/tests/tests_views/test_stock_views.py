@@ -649,6 +649,7 @@ class TestBulkSetAsExpectedCurrentStock:
         assert resp.data["updated"] == 0
         assert len(resp.data["errors"]) == 1
         assert "not found" in resp.data["errors"][0]["error"].lower()
+        assert resp.data["errors"][0]["code"] == "inventory_entry.not_found"
         assert not MovementShareArticle.objects.filter(
             movement_type=MovementTypeOptions.INVENTORY, share_article=article
         ).exists()

@@ -75,6 +75,7 @@ vi.mock("@hooks/index", async () => {
 // Read lazily inside the arrows, so plain module-scope consts are safe here
 // (only a DIRECT property value would need vi.hoisted).
 const retrieveMock = vi.fn();
+const refetchMock = vi.fn();
 const acceptMock = vi.fn();
 const declineMock = vi.fn();
 
@@ -123,10 +124,17 @@ function queryResult(
   over: {
     data?: WaitingListOfferDetail;
     isLoading?: boolean;
-    isError?: boolean;
+    error?: unknown;
   } = {},
 ) {
-  return { data: undefined, isLoading: false, isError: false, ...over };
+  return {
+    data: undefined,
+    isLoading: false,
+    isFetching: false,
+    error: null,
+    refetch: refetchMock,
+    ...over,
+  };
 }
 
 /** The offer loaded successfully — the default for most cases below. */
@@ -179,6 +187,7 @@ function axiosErrorWithCode(code: string) {
 
 beforeEach(() => {
   retrieveMock.mockReset();
+  refetchMock.mockReset();
   acceptMock.mockReset().mockResolvedValue(undefined);
   declineMock.mockReset().mockResolvedValue(undefined);
 });
@@ -196,13 +205,15 @@ describe("loading and unavailable states", () => {
     expect(screen.queryByText("abos.offer_page.intro")).not.toBeInTheDocument();
   });
 
-  it("shows the invalid-link result and no actions when the fetch errors", () => {
+  it("shows the invalid-link result and no actions when the link is refused as invalid", () => {
     // The payload is present on purpose: a failed refetch keeps the last good
-    // data, so the error flag — not the empty-payload case below — is the only
-    // thing that can produce this screen. With `data` left undefined the
-    // assertion would hold even if the page ignored `isError` entirely.
+    // data, so the error code — not the empty-payload case below — is the only
+    // thing that can produce this screen.
     retrieveMock.mockReturnValue(
-      queryResult({ isError: true, data: makeOffer() }),
+      queryResult({
+        error: axiosErrorWithCode("waiting_list_offer.invalid"),
+        data: makeOffer(),
+      }),
     );
 
     renderPage();
@@ -212,6 +223,35 @@ describe("loading and unavailable states", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     // The stale offer body must not leak through alongside the error screen.
     expect(screen.queryByText("abos.offer_page.intro")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a throttled request", axiosErrorWithCode("throttled")],
+    ["a dropped connection", new Error("Network Error")],
+  ])("offers a retry instead of calling the link invalid after %s", async (_case, error) => {
+    retrieveMock.mockReturnValue(queryResult({ error }));
+
+    renderPage();
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    expect(
+      screen.queryByText("abos.offer_page.invalid_title"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(refetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a loaded offer on screen when a reload fails", () => {
+    retrieveMock.mockReturnValue(
+      queryResult({ error: new Error("Network Error"), data: makeOffer() }),
+    );
+
+    renderPage();
+
+    expect(screen.getByText("abos.offer_page.intro")).toBeInTheDocument();
+    expect(acceptButton()).toBeInTheDocument();
   });
 
   it("treats a successful-but-empty response as an invalid link", () => {
@@ -242,8 +282,8 @@ describe("a loaded offer", () => {
     expect(descriptionValue("abos.offer_page.end")).toBe("27.09.2026");
     expect(descriptionValue("abos.offer_page.reply_by")).toBe("20.02.2026");
     expect(screen.queryByText("2026-03-02")).not.toBeInTheDocument();
-    // Price is prefixed with the tenant currency symbol.
-    expect(descriptionValue("abos.offer_page.price")).toBe("€ 24.50");
+    // The price goes through the tenant's currency formatter.
+    expect(descriptionValue("abos.offer_page.price")).toBe("24.5 €");
     expect(acceptButton()).toBeInTheDocument();
     expect(declineButton()).toBeInTheDocument();
   });
@@ -340,6 +380,36 @@ describe("accepting", () => {
     ).toBeInTheDocument();
     expect(declineMock).not.toHaveBeenCalled();
     expect(acceptButton()).not.toBeInTheDocument();
+  });
+
+  it("keeps the accepted result when a reload then finds the offer closed", async () => {
+    loadedOffer();
+
+    const { rerender } = renderPage();
+    await userEvent.click(acceptButton()!);
+    await screen.findByText("abos.offer_page.accepted_title");
+
+    retrieveMock.mockReturnValue(
+      queryResult({
+        error: axiosErrorWithCode("waiting_list_offer.invalid"),
+        data: makeOffer(),
+      }),
+    );
+    rerender(
+      <MemoryRouter initialEntries={[`/waiting-list-offer/${TOKEN}`]}>
+        <Routes>
+          <Route
+            path="/waiting-list-offer/:token"
+            element={<WaitingListOfferPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("abos.offer_page.accepted_title")).toBeInTheDocument();
+    expect(
+      screen.queryByText("abos.offer_page.invalid_title"),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the EXPIRED result when the offer expired mid-flight", async () => {

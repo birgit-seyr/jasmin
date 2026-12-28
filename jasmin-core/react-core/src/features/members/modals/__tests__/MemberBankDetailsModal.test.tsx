@@ -11,6 +11,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -82,16 +83,18 @@ function renderModal() {
   const onClose = vi.fn();
   const onSaved = vi.fn();
   render(
-    <QueryClientProvider client={client}>
-      <MemberBankDetailsModal
-        open
-        memberId={MEMBER_ID}
-        ibanMasked="DE •••• 3000"
-        accountOwnerMasked="A•• L•••••••"
-        onClose={onClose}
-        onSaved={onSaved}
-      />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <MemberBankDetailsModal
+          open
+          memberId={MEMBER_ID}
+          ibanMasked="DE •••• 3000"
+          accountOwnerMasked="A•• L•••••••"
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
   return { onClose, onSaved };
 }
@@ -108,6 +111,10 @@ describe("MemberBankDetailsModal", () => {
     // Masked values are visible; the decrypted value is never present.
     expect(screen.getByText("DE •••• 3000")).toBeInTheDocument();
     expect(screen.getByText("A•• L•••••••")).toBeInTheDocument();
+    // The account the SEPA run debits is the mandate's, one click away.
+    expect(
+      screen.getByRole("link", { name: "members.sepa_mandates" }),
+    ).toHaveAttribute("href", "/abos/sepa-mandates");
 
     fireEvent.click(screen.getByTestId("primary"));
 

@@ -144,6 +144,26 @@ class TestBulkSendInvoices:
         invoice.refresh_from_db()
         assert invoice.has_been_sent_to_reseller_at is None
 
+    def test_a_send_that_raises_is_reported_without_the_error_text(
+        self, tenant, reseller
+    ):
+        order, invoice = _order_with_final_invoice(reseller, 0)
+
+        with mock.patch.object(
+            InvoiceService,
+            "send_to_reseller",
+            side_effect=ValueError("internal detail"),
+        ):
+            result = bulk_send_documents(order_ids=[str(order.id)], model="invoice")
+
+        assert (result["successful"], result["failed"]) == (0, 1)
+        (error,) = result["errors"]
+        assert error["order_id"] == str(order.id)
+        assert error["error_code"] == "not_sent_check_log"
+        assert "internal detail" not in error["error"]
+        invoice.refresh_from_db()
+        assert invoice.has_been_sent_to_reseller_at is None
+
     def test_an_unknown_order_is_reported(self, tenant, reseller, send_email):
         result = bulk_send_documents(order_ids=["missing00000"], model="invoice")
 

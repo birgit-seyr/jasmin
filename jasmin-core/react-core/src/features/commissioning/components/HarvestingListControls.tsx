@@ -6,10 +6,11 @@
  * the office may change, so it is left out for every other role.
  */
 
-import { Button, Checkbox, Space } from "antd";
+import { Checkbox } from "antd";
 import { useTranslation } from "react-i18next";
 
 import { GridViewIcon, ListViewIcon } from "@shared/icons";
+import { ViewToggle } from "@shared/ui";
 
 export default function HarvestingListControls({
   isMobile,
@@ -48,22 +49,22 @@ export default function HarvestingListControls({
 
   return (
     <div className="harvesting-list-controls">
-      <Space.Compact>
-        <Button
-          type={isGardenerView ? "default" : "primary"}
-          icon={<ListViewIcon />}
-          onClick={() => onViewChange(false)}
-        >
-          {t("commissioning.office_view")}
-        </Button>
-        <Button
-          type={isGardenerView ? "primary" : "default"}
-          icon={<GridViewIcon />}
-          onClick={() => onViewChange(true)}
-        >
-          {t("commissioning.gardener_view")}
-        </Button>
-      </Space.Compact>
+      <ViewToggle
+        value={isGardenerView}
+        onChange={onViewChange}
+        options={[
+          {
+            value: false,
+            label: t("commissioning.office_view"),
+            icon: <ListViewIcon />,
+          },
+          {
+            value: true,
+            label: t("commissioning.gardener_view"),
+            icon: <GridViewIcon />,
+          },
+        ]}
+      />
       {canChangeRoundUp && (
         <label className="harvesting-list-controls__round-up">
           <Checkbox

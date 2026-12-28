@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from isoweek import Week
 
@@ -498,11 +498,50 @@ class DefaultShareContentService:
                 share_content.share = resolved
                 final_share_contents.append(share_content)
 
-        if final_share_contents:
-            ShareContent.objects.bulk_create(
-                final_share_contents, ignore_conflicts=True
-            )
+        DefaultShareContentService._insert_share_contents(final_share_contents)
         return {share_content.share_id for share_content in final_share_contents}
+
+    @staticmethod
+    def _insert_share_contents(share_contents: list[ShareContent]) -> None:
+        """Insert the contents of one article, unit and size. A stored row
+        without an amount takes the plan's amount and seller and keeps its
+        forecast; one with an amount stays as planned."""
+        if not share_contents:
+            return
+        slot = share_contents[0]
+        unfilled = set(
+            ShareContent.objects.filter(
+                Q(amount__isnull=True) | Q(amount=0),
+                share_id__in={row.share_id for row in share_contents},
+                share_article_id=slot.share_article_id,
+                unit=slot.unit,
+                size=slot.size,
+            ).values_list("share_id", "delivery_station_id")
+        )
+        ShareContent.objects.bulk_create(
+            [
+                row
+                for row in share_contents
+                if (row.share_id, row.delivery_station_id) in unfilled
+            ],
+            update_conflicts=True,
+            unique_fields=[
+                "share",
+                "share_article",
+                "delivery_station",
+                "unit",
+                "size",
+            ],
+            update_fields=["amount", "seller"],
+        )
+        ShareContent.objects.bulk_create(
+            [
+                row
+                for row in share_contents
+                if (row.share_id, row.delivery_station_id) not in unfilled
+            ],
+            ignore_conflicts=True,
+        )
 
     @staticmethod
     @transaction.atomic

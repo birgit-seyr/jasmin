@@ -32,6 +32,7 @@ from .serializers_mixin import (
     FINALIZATION_READONLY_FIELDS,
     DeletableMixin,
     NameFieldMixin,
+    ReadOnlyOnUpdateMixin,
     StorageFieldsMixin,
     UniqueConstraintErrorsMixin,
     changed_fields,
@@ -74,8 +75,13 @@ class PlotSerializer(
         return attrs
 
 
-class ForecastSerializer(IsoWeekBodyMixin, NameFieldMixin, serializers.ModelSerializer):
+class ForecastSerializer(
+    IsoWeekBodyMixin, ReadOnlyOnUpdateMixin, NameFieldMixin, serializers.ModelSerializer
+):
     NAME_FIELDS = ["share_article_name", "plot_name"]
+    # The week's share contents link a forecast as the one of their article,
+    # unit, size and week, so these stay as created.
+    READ_ONLY_ON_UPDATE = ("share_article", "unit", "size", "year", "delivery_week")
 
     class Meta:
         model = Forecast

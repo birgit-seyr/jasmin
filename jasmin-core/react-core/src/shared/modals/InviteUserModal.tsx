@@ -27,7 +27,9 @@ interface InviteUserModalProps {
    * Callable that performs the invitation POST. Defaults to the staff/admin
    * user-create endpoint via the generated client. Pass a function that wraps
    * a different generated client call for other invite flows (e.g.
-   * `commissioningMembersSendInvitationCreate`).
+   * `commissioningMembersSendInvitationCreate`). It may resolve to
+   * `{ email }`, the address the invitation went to, where that can differ
+   * from the one in the form; the confirmation then names that address.
    */
   submitFn?: (body: Record<string, unknown>) => Promise<unknown>;
   /** Roles ticked by default. */
@@ -38,6 +40,11 @@ interface InviteUserModalProps {
    * time the modal transitions from closed to open.
    */
   initialValues?: Partial<InviteUserValues>;
+  /**
+   * Show the name and the address without letting them be changed: the
+   * invitation takes them from an existing record (a member), not from here.
+   */
+  identityReadOnly?: boolean;
   /**
    * Roles that are pre-checked AND disabled (e.g. force `MEMBER` when invited
    * from the members page).
@@ -76,6 +83,7 @@ export default function InviteUserModal({
   submitFn,
   defaultRoles,
   initialValues,
+  identityReadOnly = false,
   lockedRoles = [],
   allowedRoles,
   disallowedRoles,
@@ -105,6 +113,18 @@ export default function InviteUserModal({
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-seeds only when the modal opens
   }, [open]);
+
+  // What can't be typed here can't be demanded here either: the server takes
+  // the name and the address from the record, and says what is missing.
+  const nameRules = identityReadOnly
+    ? []
+    : [{ required: true, message: t("validation.required") }];
+  const emailRules = identityReadOnly
+    ? []
+    : [
+        ...nameRules,
+        { type: "email" as const, message: t("validation.invalid_email") },
+      ];
 
   const lockedRolesSet = new Set(lockedRoles);
   const allowedRolesSet = allowedRoles ? new Set(allowedRoles) : null;
@@ -158,18 +178,16 @@ export default function InviteUserModal({
     try {
       const extra = beforeSubmit ? await beforeSubmit(merged) : undefined;
       const body = { ...merged, ...(extra || {}) } as Record<string, unknown>;
+      let sentTo = merged.email;
       if (submitFn) {
-        await submitFn(body);
+        const sent = (await submitFn(body)) as { email?: string } | undefined;
+        sentTo = sent?.email || merged.email;
       } else {
         await authAdminUsersCreate(
           body as unknown as AdminUserCreateRequest,
         );
       }
-      notify.success(
-        t("users.invitation_sent_to", {
-          email: merged.email,
-        }),
-      );
+      notify.success(t("users.invitation_sent_to", { email: sentTo }));
       onCreated?.(merged);
       form.resetFields();
       onClose();
@@ -199,33 +217,23 @@ export default function InviteUserModal({
         <Form.Item
           name="first_name"
           label={t("users.first_name")}
-          rules={[
-            { required: true, message: t("validation.required") },
-          ]}
+          rules={nameRules}
         >
-          <Input />
+          <Input disabled={identityReadOnly} />
         </Form.Item>
         <Form.Item
           name="last_name"
           label={t("users.last_name")}
-          rules={[
-            { required: true, message: t("validation.required") },
-          ]}
+          rules={nameRules}
         >
-          <Input />
+          <Input disabled={identityReadOnly} />
         </Form.Item>
         <Form.Item
           name="email"
           label={t("users.email")}
-          rules={[
-            { required: true, message: t("validation.required") },
-            {
-              type: "email",
-              message: t("validation.invalid_email"),
-            },
-          ]}
+          rules={emailRules}
         >
-          <Input />
+          <Input disabled={identityReadOnly} />
         </Form.Item>
         <Form.Item
           name="roles"

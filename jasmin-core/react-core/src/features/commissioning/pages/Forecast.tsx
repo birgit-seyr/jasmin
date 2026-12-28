@@ -48,6 +48,7 @@ import type {
 import { ExplainerText, PastWarningMessage, PageHeader } from "@shared/ui";
 import {
   activeAtDateForWeek,
+  editableOnlyOnCreate,
   isWeekInPast,
   mondayOfIsoWeek,
   notify,
@@ -170,16 +171,8 @@ export default function Forecast() {
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     overrides: {
-      unit: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
-      },
-      size: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
-      },
+      unit: { disabled: editableOnlyOnCreate },
+      size: { disabled: editableOnlyOnCreate },
     },
   });
 

@@ -240,6 +240,47 @@ class TestExactStrategy:
         issued.refresh_from_db()
         assert issued.expected_amount == Decimal("20.00")
 
+    @pytest.mark.parametrize(
+        ("status", "flagged"),
+        [
+            (ChargeStatus.ISSUED, True),
+            (ChargeStatus.PAID, True),
+            (ChargeStatus.WAIVED, False),
+            (ChargeStatus.FAILED, False),
+        ],
+    )
+    def test_an_issued_charge_for_a_period_after_the_new_end_is_flagged(
+        self, tenant, tenant_settings, subscription, status, flagged
+    ):
+        """A cancellation that moves the end before an already issued period
+        keeps that charge; EXACT names it, as it is owed back out-of-band."""
+        from unittest.mock import patch
+
+        ChargeScheduleService.regenerate_for_subscription(subscription)
+        june = ChargeSchedule.objects.get(
+            subscription=subscription, period_start=datetime.date(2026, 6, 5)
+        )
+        june.status = status
+        june.expected_amount = Decimal("40.00")
+        june.save(update_fields=["status", "expected_amount"])
+        Subscription.objects.filter(pk=subscription.pk).update(
+            valid_until=datetime.date(2026, 3, 29)
+        )
+        subscription.refresh_from_db()
+
+        with patch("apps.payments.services.logger") as mock_logger:
+            ChargeScheduleService.regenerate_for_subscription(subscription)
+
+        june_errors = [
+            call.args[0]
+            for call in mock_logger.error.call_args_list
+            if call.args[2:3] == (datetime.date(2026, 6, 5),)
+        ]
+        assert len(june_errors) == (1 if flagged else 0)
+        assert all("EXACT over-collection" in message for message in june_errors)
+        june.refresh_from_db()
+        assert (june.status, june.expected_amount) == (status, Decimal("40.00"))
+
     def test_due_day_drives_due_date(self, tenant, tenant_settings, subscription):
         tenant_settings.billing_due_day_of_month = 15
         tenant_settings.save()

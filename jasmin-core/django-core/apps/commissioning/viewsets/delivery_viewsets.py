@@ -216,7 +216,12 @@ class DeliveryStationViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         # apps/commissioning/tests/tests_viewsets/test_delivery_station_query_count.py.
         queryset = DeliveryStation.objects.select_related(
             "contact", "linked_reseller"
-        ).all()
+        ).annotate(**get_contact_annotations())
+        # What follows are the list page's filters. A detail route and the
+        # re-read after a write reach this method too, and must not be narrowed
+        # by a query param that happens to be on the URL.
+        if self.action != "list":
+            return queryset
 
         params = validate_query_params(
             self.request,
@@ -260,9 +265,6 @@ class DeliveryStationViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         # Scope to the stations the member is subscribed to.
         if member is not None:
             queryset = queryset.filter(id__in=_subscribed_station_ids(member))
-
-        contact_annotations = get_contact_annotations()
-        queryset = queryset.annotate(**contact_annotations)
 
         return queryset
 

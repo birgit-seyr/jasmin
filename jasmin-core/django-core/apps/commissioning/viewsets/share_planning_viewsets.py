@@ -200,13 +200,16 @@ class ShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             catalogue_param("delivery_week", required=True),
             catalogue_param("day_number", required=False),
         ],
-        responses={200: ShareDayPlanningRowSerializer(many=True)},
+        responses={
+            200: ShareDayPlanningRowSerializer(many=True),
+            400: ErrorResponseSerializer,
+        },
         description="Get day-level planning data for shares in a given week.",
     )
     @action(detail=False, methods=["get"])
     def get_days(self, request: Request, filter_day: int | None = None) -> Response:
         params = validate_query_params(
-            request, optional=["year", "delivery_week", "day_number"]
+            request, required=["year", "delivery_week"], optional=["day_number"]
         )
         year = params["year"]
         delivery_week = params["delivery_week"]
@@ -475,7 +478,13 @@ class DefaultShareContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
 
     @extend_schema(
         parameters=[
-            catalogue_param("year", required=True),
+            catalogue_param(
+                "year",
+                required=False,
+                description=(
+                    "Accepted and ignored: the counts are a snapshot at today's date."
+                ),
+            ),
             catalogue_param("share_option"),
         ],
         description=(

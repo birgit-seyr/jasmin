@@ -85,6 +85,7 @@ import {
   PageHeader,
 } from "@shared/ui";
 import { hasPurchasedSuffix, isWeekInPast, mondayOfIsoWeek, toApiDate } from "@shared/utils";
+import { editableOnlyOnCreate } from "@shared/utils/columnEditability";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FormInstance } from "antd";
 import type { Key } from "react";
@@ -495,9 +496,7 @@ export default function PlanningShareContentBase({
     () => ({
       unit: {
         onFieldChange: handleUnitChange,
-        disabled: (record: TableRecord) => {
-          if (record.key != -1) return true;
-        },
+        disabled: editableOnlyOnCreate,
       },
       size: {
         onFieldChange: (
@@ -518,9 +517,7 @@ export default function PlanningShareContentBase({
           if (typeof articleId === "string" && articleId)
             applyRowDefaults(articleId, typeof unit === "string" ? unit : "", form);
         },
-        disabled: (record: TableRecord) => {
-          if (record.key != -1) return true;
-        },
+        disabled: editableOnlyOnCreate,
       },
     }),
     [handleUnitChange, applyRowDefaults],

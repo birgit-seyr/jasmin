@@ -67,6 +67,17 @@ class TestMemberViewSet:
         row = next(m for m in resp.data if m["id"] == str(member.id))
         assert row["coop_shares_pending_count"] == 1
 
+    def test_a_rejected_applicant_has_no_coop_share_waiting(self, api_client, tenant):
+        from django.utils import timezone
+
+        member = MemberFactory(admin_confirmed=False, admin_rejected_at=timezone.now())
+        CoopShareFactory(member=member, admin_confirmed=False)
+
+        resp = api_client.get(self.URL)
+
+        row = next(m for m in resp.data if m["id"] == str(member.id))
+        assert row["coop_shares_pending_count"] == 0
+
     def test_coop_shares_total_excludes_cancelled(self, api_client, tenant):
         # coop_shares_total must count only LIVE shares (cancelled /
         # divested = 0 equity), matching the enforced min-equity invariant.

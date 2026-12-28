@@ -579,6 +579,42 @@ describe("while the order loads", () => {
   });
 });
 
+describe("when a load fails", () => {
+  it("shows the failure with a retry of both loads, not a week without offers", async () => {
+    const refetchOffers = vi.fn();
+    const refetchOrder = vi.fn();
+    offersListMock.mockReturnValue({ data: [], refetch: refetchOffers });
+    orderContentsListMock.mockReturnValue({
+      data: undefined,
+      isError: true,
+      refetch: refetchOrder,
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByText("customer.no_offers")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(refetchOffers).toHaveBeenCalledTimes(1);
+    expect(refetchOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the rows it has when a refetch fails", async () => {
+    useCustomerOrderColumnsMock.mockReturnValue([nameColumn]);
+    offersListMock.mockReturnValue({
+      data: [{ id: "offer-a", is_finalized: true, offer_share_article_name: "Carrots" }],
+      isError: true,
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Carrots")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+});
+
 // ── Which table a line goes to ──────────────────────────────────────────────
 
 describe("office lines", () => {

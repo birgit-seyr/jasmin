@@ -151,15 +151,9 @@ export default function PurchaseList() {
     overrides: {
       unit: {
         onFieldChange: handleUnitChange,
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
+        disabled: editableOnlyOnCreate,
       },
-      size: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
-      },
+      size: { disabled: editableOnlyOnCreate },
     },
   });
 
@@ -370,7 +364,7 @@ export default function PurchaseList() {
   const columns: EditableColumnConfig<TableRecord>[] = [
     {
       ...shareArticleColumn,
-      disabled: (record: Record<string, unknown>) => record.key != -1,
+      disabled: editableOnlyOnCreate,
     },
     ...amountUnitSizeColumns,
     {

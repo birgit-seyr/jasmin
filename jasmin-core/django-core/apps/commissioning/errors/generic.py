@@ -81,6 +81,15 @@ class BulkFinalizeIdsInvalid(BulkIdsInvalid):
     code = "finalize.ids_invalid"
 
 
+class BulkFinalizeLineOfDraft(ConflictError):
+    """The generic bulk finalize was asked for a single line of an order,
+    delivery note or invoice that is still a draft. A document finalizes its
+    lines with it; a line finalized alone can be neither changed nor deleted,
+    and its draft can no longer be deleted."""
+
+    code = "finalize.line_of_draft"
+
+
 class DocumentNotFinalized(BadRequestError):
     """A PDF upload was attempted before the document was finalized.
 

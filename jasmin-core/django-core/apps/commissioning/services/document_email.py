@@ -38,7 +38,6 @@ def bulk_send_documents(
     """
     from ..models import Order
     from . import DeliveryNoteService, InvoiceService
-    from .bulk_results import format_order_error
 
     orders = list(
         Order.objects.filter(id__in=order_ids).select_related(
@@ -89,11 +88,11 @@ def bulk_send_documents(
                 successful += 1
             else:
                 errors.append(order_send_failure(order, SendFailure.not_sent()))
-        except (DatabaseError, ValueError, TypeError, AttributeError) as exc:
+        except DatabaseError, ValueError, TypeError, AttributeError:
             logger.exception(
                 "documents.bulk_send.failed order=%s model=%s", order.pk, model
             )
-            errors.append(format_order_error(order, str(exc)))
+            errors.append(order_send_failure(order, SendFailure.not_sent()))
         emit_progress(
             progress_cb,
             processed=processed,

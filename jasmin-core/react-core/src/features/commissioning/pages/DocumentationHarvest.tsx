@@ -47,10 +47,8 @@ import {
   useStorageDocumentationPage,
 } from "@features/commissioning/hooks";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
-import {
-  isSavedRow,
-  unitAndSizeLockedOnceSaved,
-} from "@features/commissioning/hooks/useStorageDocumentationPage";
+import { unitAndSizeLockedOnceSaved } from "@features/commissioning/hooks/useStorageDocumentationPage";
+import { editableOnlyOnCreate } from "@shared/utils";
 
 const shareArticleFilters = {
   is_active: true,
@@ -180,7 +178,7 @@ export default function DocumentationHarvest() {
   const columns = useMemo<EditableColumnConfig<TableRecord>[]>(
     () => [
       finalColumn,
-      { ...shareArticleColumn, disabled: isSavedRow },
+      { ...shareArticleColumn, disabled: editableOnlyOnCreate },
       ...amountUnitSizeColumns,
       ...(!isLongTermStorage ? [expectedColumn] : []),
       { ...actualColumn, required: true },

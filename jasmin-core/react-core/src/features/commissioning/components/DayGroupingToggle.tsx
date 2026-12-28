@@ -1,5 +1,6 @@
-import { Button, Space } from "antd";
 import { useTranslation } from "react-i18next";
+
+import { ViewToggle } from "@shared/ui";
 
 interface DayGroupingToggleProps {
   /** Whether the planning grid groups each size's days together. */
@@ -15,21 +16,13 @@ export default function DayGroupingToggle({
 }: DayGroupingToggleProps) {
   const { t } = useTranslation();
   return (
-    <Space.Compact>
-      <Button
-        type={daysTogether ? "default" : "primary"}
-        aria-pressed={!daysTogether}
-        onClick={() => onChange(false)}
-      >
-        {t("commissioning.separate_days")}
-      </Button>
-      <Button
-        type={daysTogether ? "primary" : "default"}
-        aria-pressed={daysTogether}
-        onClick={() => onChange(true)}
-      >
-        {t("commissioning.combined_view")}
-      </Button>
-    </Space.Compact>
+    <ViewToggle
+      value={daysTogether}
+      onChange={onChange}
+      options={[
+        { value: false, label: t("commissioning.separate_days") },
+        { value: true, label: t("commissioning.combined_view") },
+      ]}
+    />
   );
 }

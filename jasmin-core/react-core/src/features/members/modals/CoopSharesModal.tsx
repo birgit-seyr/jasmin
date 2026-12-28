@@ -9,6 +9,7 @@ import {
   commissioningCoopSharesDestroy,
   commissioningCoopSharesPartialUpdate,
   getCommissioningCoopSharesListQueryKey,
+  getCommissioningMemberDashboardStatisticsRetrieveQueryKey,
   getCommissioningMembersListQueryKey,
   useCommissioningCoopSharesConfirmCreate,
   useCommissioningCoopSharesList,
@@ -209,6 +210,10 @@ export default function CoopSharesModal({
     // coop-shares query, so they'd stay stale after an add / edit / delete here.
     void queryClient.invalidateQueries({
       queryKey: getCommissioningMembersListQueryKey(),
+    });
+    // The tiles above the members list count the cooperative shares.
+    void queryClient.invalidateQueries({
+      queryKey: getCommissioningMemberDashboardStatisticsRetrieveQueryKey(),
     });
   }, [queryClient, listParams]);
   const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);

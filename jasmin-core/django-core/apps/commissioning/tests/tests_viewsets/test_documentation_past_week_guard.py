@@ -298,13 +298,13 @@ class TestForecastPastWeek:
         forecast.refresh_from_db()
         assert forecast.amount == 3
 
-    def test_moving_a_row_into_a_read_only_week_is_refused(self, api_client, tenant):
+    def test_a_week_in_the_body_does_not_move_the_row(self, api_client, tenant):
         forecast = ForecastFactory(year=YEAR, delivery_week=GRACE_WEEK)
         url = reverse("forecast-detail", kwargs={"pk": forecast.pk})
 
         resp = api_client.patch(url, {"delivery_week": READ_ONLY_WEEK}, format="json")
 
-        _assert_refused(resp)
+        assert resp.status_code == status.HTTP_200_OK, resp.data
         forecast.refresh_from_db()
         assert forecast.delivery_week == GRACE_WEEK
 
@@ -312,8 +312,7 @@ class TestForecastPastWeek:
         forecast = ForecastFactory(year=YEAR, delivery_week=GRACE_WEEK, amount=3)
         url = reverse("forecast-detail", kwargs={"pk": forecast.pk})
 
-        # The forecast service rebuilds the variation rows from the body's week,
-        # so the body names it as the page's row save does.
+        # The body names the week, as the page's row save does.
         resp = api_client.patch(
             url,
             {"year": YEAR, "delivery_week": GRACE_WEEK, "amount": "7"},

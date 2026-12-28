@@ -17,6 +17,7 @@ from apps.commissioning.errors import (
     MemberUserAlreadyActive,
 )
 from apps.commissioning.models import UserInvitation
+from apps.commissioning.serializers import MemberSerializer
 from apps.commissioning.services.member_service import MemberService
 from apps.commissioning.tests.factories import JasminUserFactory, MemberFactory
 
@@ -39,6 +40,62 @@ class TestSendInvitationReinvite:
         # resend_invitation re-provisioned the inactive user back to pending.
         assert user.account_status == "pending_invitation"
         assert UserInvitation.objects.filter(user=user, status="sent").exists()
+
+    def test_the_invitation_goes_to_the_address_the_office_corrected(self, tenant):
+        user = JasminUserFactory(
+            email="tpyo@example.com",
+            roles=["member"],
+            account_status="pending_invitation",
+        )
+        member = MemberFactory(user=user, email="Typo@Example.com")
+        office = JasminUserFactory(roles=["office"])
+
+        with patch("apps.shared.invitations._send_invitation_email") as send:
+            MemberService().send_invitation(member, admin_user=office)
+
+        user.refresh_from_db()
+        assert (user.email, user.username) == ("typo@example.com", "typo@example.com")
+        invitation = send.call_args.kwargs["invitation"]
+        assert invitation.email == "typo@example.com"
+        assert send.call_args.kwargs["user"].email == "typo@example.com"
+
+    def test_a_login_that_was_active_once_keeps_its_address(self, tenant):
+        user = JasminUserFactory(
+            email="old@example.com", roles=["member"], account_status="active"
+        )
+        user.account_status = "inactive"
+        user.save()
+        assert user.activated_at is not None
+        member = MemberFactory(user=user, email="new@example.com")
+        office = JasminUserFactory(roles=["office"])
+
+        with patch("apps.shared.invitations._send_invitation_email") as send:
+            MemberService().send_invitation(member, admin_user=office)
+
+        user.refresh_from_db()
+        assert user.email == "old@example.com"
+        assert send.call_args.kwargs["invitation"].email == "old@example.com"
+        # The page names the address the invitation went to from this field.
+        member.refresh_from_db()
+        linked_user_info = MemberSerializer().get_linked_user_info(member)
+        assert linked_user_info["email"] == "old@example.com"
+
+    def test_an_address_another_login_has_is_refused(self, tenant):
+        user = JasminUserFactory(
+            email="tpyo@example.com",
+            roles=["member"],
+            account_status="pending_invitation",
+        )
+        member = MemberFactory(user=user, email="taken@example.com")
+        JasminUserFactory(email="taken@example.com", roles=["office"])
+        office = JasminUserFactory(roles=["office"])
+
+        with pytest.raises(MemberEmailHeldByNonMemberLogin):
+            MemberService().send_invitation(member, admin_user=office)
+
+        user.refresh_from_db()
+        assert user.email == "tpyo@example.com"
+        assert not UserInvitation.objects.filter(user=user).exists()
 
     def test_a_deactivated_staff_login_of_a_member_stays_deactivated(self, tenant):
         """Bringing a login with staff roles back is an admin's decision."""

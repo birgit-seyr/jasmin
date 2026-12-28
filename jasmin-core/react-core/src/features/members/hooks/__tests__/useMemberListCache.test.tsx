@@ -4,8 +4,14 @@ import { renderHook } from "@testing-library/react";
 import { expect, it } from "vitest";
 
 import type { MemberRecord } from "@features/members/pages/types";
-import { getCommissioningMembersListQueryKey } from "@shared/api/generated/commissioning/commissioning";
-import type { Member } from "@shared/api/generated/models";
+import {
+  getCommissioningMemberDashboardStatisticsRetrieveQueryKey,
+  getCommissioningMembersListQueryKey,
+} from "@shared/api/generated/commissioning/commissioning";
+import type {
+  Member,
+  MemberDashboardStatistics,
+} from "@shared/api/generated/models";
 import { useMemberListCache } from "../useMemberListCache";
 
 const row = (fields: Record<string, unknown>) => fields as unknown as MemberRecord;
@@ -21,8 +27,24 @@ function renderCache() {
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     ),
   });
-  return { cache: result.current, rows: () => queryClient.getQueryData(queryKey) };
+  return {
+    cache: result.current,
+    rows: () => queryClient.getQueryData(queryKey),
+    queryClient,
+  };
 }
+
+it("reloads the tiles when a member is saved", () => {
+  const { cache, queryClient } = renderCache();
+  const statisticsKey = getCommissioningMemberDashboardStatisticsRetrieveQueryKey();
+  queryClient.setQueryData(statisticsKey, {
+    total_members: 1,
+  } as MemberDashboardStatistics);
+
+  cache.writeSavedMember(row({ id: "m-2", first_name: "Grace" }), "create");
+
+  expect(queryClient.getQueryState(statisticsKey)?.isInvalidated).toBe(true);
+});
 
 it("patches a member added in the same visit", () => {
   const { cache, rows } = renderCache();

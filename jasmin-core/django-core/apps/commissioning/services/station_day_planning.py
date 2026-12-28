@@ -23,6 +23,7 @@ from apps.shared.iso_week_filters import iso_week_bound
 from ..models import (
     DefaultShareContent,
     DeliveryStationDay,
+    Forecast,
     Share,
     ShareContent,
     SharesDeliveryDay,
@@ -34,6 +35,8 @@ from .share_demand_service import ShareDemandService
 _ShareKey = tuple[int, int, str]
 # A station's rows with an amount in one share, by article, unit and size.
 _Plan = dict[tuple[str, str, str], ShareContent]
+# Year, delivery week, article id, unit and size.
+_ForecastKey = tuple[int, int, str, str, str]
 
 _UNIQUE_FIELDS = ("share", "share_article", "delivery_station", "unit", "size")
 # The bulk packing buffer frozen on a finalized row includes its own station's
@@ -85,12 +88,13 @@ def plan_newly_covered_weeks(
         {key for key, plan in plans.items() if plan}
         | {_share_key(default) for default in long_term},
     )
+    forecast_ids = _forecast_ids(long_term)
     contents = [
         _copy(source, shares[key], station_day)
         for key, plan in plans.items()
         for source in plan.values()
     ] + [
-        _from_long_term(default, shares[_share_key(default)], station_day)
+        _from_long_term(default, shares[_share_key(default)], station_day, forecast_ids)
         for default in long_term
     ]
     if not contents:
@@ -278,6 +282,23 @@ def _share_key(row: Share | DefaultShareContent) -> _ShareKey:
     return (row.year, row.delivery_week, row.share_type_variation_id)
 
 
+def _forecast_key(row: Forecast | DefaultShareContent) -> _ForecastKey:
+    return (row.year, row.delivery_week, row.share_article_id, row.unit, row.size)
+
+
+def _forecast_ids(defaults: list[DefaultShareContent]) -> dict[_ForecastKey, str]:
+    """The ids of the forecasts in the rows' weeks, by week, article, unit
+    and size."""
+    return {
+        _forecast_key(forecast): forecast.pk
+        for forecast in Forecast.objects.filter(
+            year__in={default.year for default in defaults},
+            delivery_week__in={default.delivery_week for default in defaults},
+            share_article_id__in={default.share_article_id for default in defaults},
+        ).only("year", "delivery_week", "share_article", "unit", "size")
+    }
+
+
 def _shares(
     delivery_day: SharesDeliveryDay, keys: Iterable[_ShareKey]
 ) -> dict[_ShareKey, Share]:
@@ -333,7 +354,10 @@ def _copy(
 
 
 def _from_long_term(
-    default: DefaultShareContent, share: Share, station_day: DeliveryStationDay
+    default: DefaultShareContent,
+    share: Share,
+    station_day: DeliveryStationDay,
+    forecast_ids: dict[_ForecastKey, str],
 ) -> ShareContent:
     return ShareContent(
         share=share,
@@ -343,6 +367,8 @@ def _from_long_term(
         size=default.size,
         amount=default.amount,
         seller_id=default.seller_id,
+        # The week's forecast of the slot, which a planned harvest needs.
+        forecast_id=forecast_ids.get(_forecast_key(default)),
         packing_station=default.share_article.default_packing_station,
         kg_per_piece=default.share_article.kg_per_unit(default.unit, default.size),
     )

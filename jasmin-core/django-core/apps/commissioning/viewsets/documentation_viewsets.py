@@ -28,6 +28,7 @@ from core.serializers import ErrorResponseSerializer
 from ..errors import (
     CommissioningError,
     CrateNotFound,
+    ForecastAlreadyPlanned,
     ForecastNotFound,
     PastWeekError,
     PlotInUse,
@@ -489,7 +490,7 @@ class ForecastViewSet(BaseArchivableViewSet):
                             fields={
                                 "id": drf_serializers.CharField(),
                                 "error": drf_serializers.CharField(),
-                                # Only on a refusal that has a stable code.
+                                # The refusal's stable code.
                                 "code": drf_serializers.CharField(required=False),
                             },
                         )
@@ -547,7 +548,13 @@ class ForecastViewSet(BaseArchivableViewSet):
         errors = []
         for selected_id in dict.fromkeys(selected_ids):
             if selected_id not in found_ids:
-                errors.append({"id": selected_id, "error": "Forecast not found"})
+                errors.append(
+                    {
+                        "id": selected_id,
+                        "error": "Forecast not found",
+                        "code": ForecastNotFound.code,
+                    }
+                )
             elif selected_id in read_only_refusals:
                 refusal = read_only_refusals[selected_id]
                 errors.append(
@@ -558,6 +565,7 @@ class ForecastViewSet(BaseArchivableViewSet):
                     {
                         "id": selected_id,
                         "error": "Already planned for the next week",
+                        "code": ForecastAlreadyPlanned.code,
                     }
                 )
 
@@ -681,6 +689,14 @@ class WasteViewSet(_MovementSourceDestroyMixin, BaseArchivableViewSet):
         return Response(response_serializer.data)
 
 
+# ``partial_update`` is inherited from ``UpdateModelMixin`` (it routes into
+# ``update`` below), so its schema has to be declared at class level.
+@extend_schema_view(
+    partial_update=extend_schema(
+        description="Update a purchase and return its updated summary.",
+        responses={200: _SUMMARY_ROW_RESPONSE},
+    )
+)
 class PurchaseViewSet(_MovementSourceDestroyMixin, BaseArchivableViewSet):
     movement_source_fk = "purchase"
     serializer_class = PurchaseSerializer
@@ -889,6 +905,14 @@ class DocumentationSummaryViewSet(RolePermissionsMixin, viewsets.ViewSet):
         )
 
 
+# ``partial_update`` is inherited from ``UpdateModelMixin`` (it routes into
+# ``update`` below), so its schema has to be declared at class level.
+@extend_schema_view(
+    partial_update=extend_schema(
+        description="Update a harvest and return its updated summary.",
+        responses={200: _SUMMARY_ROW_RESPONSE},
+    )
+)
 class HarvestViewSet(_MovementSourceDestroyMixin, BaseArchivableViewSet):
     movement_source_fk = "harvest"
     read_permission = IsStaff

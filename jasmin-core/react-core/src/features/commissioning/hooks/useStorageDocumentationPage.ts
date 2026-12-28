@@ -6,8 +6,8 @@
  * selector state, the storage-gated list query, the storage-filtered grid rows,
  * the storage-stamped ``customSave``, the storage-aware table remount key, and
  * the ``customEdit`` that opens a new row as medium-sized. A saved row keeps
- * the article, unit and size it was documented with: {@link isSavedRow} and
- * {@link unitAndSizeLockedOnceSaved} lock those columns.
+ * the article, unit and size it was documented with: the pages lock the
+ * article column, {@link unitAndSizeLockedOnceSaved} the other two.
  *
  * Each page keeps only what genuinely differs: its columns, mutation
  * ``apiFunctions``, bulk actions, and JSX. The per-page knobs here are where
@@ -36,17 +36,13 @@ import {
 import { useReloadOnStorageChange } from "./useReloadOnStorageChange";
 import { useStorages } from "./useStorages";
 import { isNewRow } from "@shared/tables";
-
-/** A row the table holds from the server, as opposed to the new row being
- *  added. */
-export const isSavedRow = (record: Record<string, unknown>) =>
-  !isNewRow(record);
+import { editableOnlyOnCreate } from "@shared/utils";
 
 /** ``useAmountUnitSizeColumns`` overrides that leave the unit and size to pick
  *  on a new row only. */
 export const unitAndSizeLockedOnceSaved = {
-  unit: { disabled: isSavedRow },
-  size: { disabled: isSavedRow },
+  unit: { disabled: editableOnlyOnCreate },
+  size: { disabled: editableOnlyOnCreate },
 };
 
 const NEW_ROW_DEFAULTS = { size: "M" };
@@ -171,7 +167,7 @@ export function useStorageDocumentationPage<
   const customEdit = useMemo(() => {
     const openNewRow = withNewRowDefaults<TableRecord>(NEW_ROW_DEFAULTS);
     return (record: TableRecord, form: FormInstance): TableRecord => {
-      if (!isSavedRow(record)) return openNewRow(record, form);
+      if (isNewRow(record)) return openNewRow(record, form);
       const amount = amountField ? record[amountField] : undefined;
       if (amount == null) return record;
       form.setFieldsValue({ amount });

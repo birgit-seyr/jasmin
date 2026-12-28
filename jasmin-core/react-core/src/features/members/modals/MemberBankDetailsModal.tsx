@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Form, Modal, Space, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import {
   getCommissioningMembersListQueryKey,
   useCommissioningMembersPartialUpdate,
@@ -129,6 +130,10 @@ export default function MemberBankDetailsModal({
       <Space orientation="vertical" size="medium" className="w-full">
         <Text type="secondary" className="text-12">
           {t("members.edit_bank_details_intro")}
+        </Text>
+        <Text className="text-12">
+          {t("members.edit_bank_details_mandate_hint")}{" "}
+          <Link to="/abos/sepa-mandates">{t("members.sepa_mandates")}</Link>
         </Text>
         <Form form={form} layout="vertical">
           <StoredOrEditField

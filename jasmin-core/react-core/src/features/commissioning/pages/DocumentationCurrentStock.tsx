@@ -3,7 +3,12 @@ import type { FormInstance } from "antd";
 import dayjs from "dayjs";
 import type { Key } from "react";
 import { useCallback, useMemo, useState } from "react";
-import { dateForWeekDayNumber, isWeekInPast, toApiDate } from "@shared/utils";
+import {
+  dateForWeekDayNumber,
+  editableOnlyOnCreate,
+  isWeekInPast,
+  toApiDate,
+} from "@shared/utils";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import {
@@ -95,16 +100,8 @@ export default function DocumentationCurrentStock() {
   });
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     overrides: {
-      unit: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
-      },
-      size: {
-        disabled: (record: Record<string, unknown>) => {
-          if (record.key != -1) return true;
-        },
-      },
+      unit: { disabled: editableOnlyOnCreate },
+      size: { disabled: editableOnlyOnCreate },
     },
     showAmount: false,
   });
@@ -255,7 +252,7 @@ export default function DocumentationCurrentStock() {
       finalColumn,
       {
         ...shareArticleColumn,
-        disabled: (record: TableRecord) => record.key != -1,
+        disabled: editableOnlyOnCreate,
       },
       ...amountUnitSizeColumns,
       expectedColumn,

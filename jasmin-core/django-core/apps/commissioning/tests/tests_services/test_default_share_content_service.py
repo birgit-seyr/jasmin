@@ -26,6 +26,7 @@ from apps.commissioning.tests.factories import (
     ForecastFactory,
     MemberFactory,
     MovementShareArticleFactory,
+    ResellerFactory,
     ShareArticleFactory,
     ShareContentFactory,
     ShareFactory,
@@ -449,6 +450,104 @@ class TestCreateDefaultShareContent:
         assert TheoreticalHarvest.objects.filter(
             share_content__in=contents.filter(share__delivery_week=10)
         ).exists()
+
+    @staticmethod
+    def _slot_in_week_10():
+        """An article, a size, a delivery station and the size's share there in
+        week 10 of 2030."""
+        article = ShareArticleFactory()
+        variation = ShareTypeVariationFactory()
+        delivery_day = SharesDeliveryDayFactory(day_number=2)
+        station_day = DeliveryStationDayFactory(delivery_day=delivery_day)
+        share, _ = Share.get_or_create_for_delivery(
+            year=2030,
+            delivery_week=10,
+            delivery_day=delivery_day,
+            share_type_variation=variation,
+        )
+        return article, variation, station_day.delivery_station, share
+
+    @staticmethod
+    def _plan_weeks_10_and_11(article, variation, **fields):
+        DefaultShareContentService.create_default_share_content(
+            {
+                "year": 2030,
+                "share_article": str(article.pk),
+                "share_option": "HARVEST_SHARE",
+                "range_1": 10,
+                "range_2": 11,
+                "unit": "KG",
+                "size": "M",
+                f"amount_{variation.pk}": "0.4",
+                **fields,
+            }
+        )
+
+    @pytest.mark.parametrize("stored", [None, Decimal("0")])
+    @time_machine.travel(datetime.datetime(2026, 11, 4, 12, 0), tick=False)
+    def test_a_row_its_forecast_left_empty_takes_the_amount(self, tenant, stored):
+        article, variation, station, share = self._slot_in_week_10()
+        forecast = ForecastFactory(
+            year=2030, delivery_week=10, share_article=article, unit="KG", size="M"
+        )
+        unfilled = ShareContentFactory(
+            share=share,
+            share_article=article,
+            delivery_station=station,
+            amount=stored,
+            forecast=forecast,
+        )
+
+        self._plan_weeks_10_and_11(article, variation)
+
+        unfilled.refresh_from_db()
+        assert unfilled.amount == Decimal("0.4")
+        assert unfilled.forecast_id == forecast.pk
+        assert unfilled.seller_id is None
+        contents = ShareContent.objects.filter(share__year=2030, share_article=article)
+        assert {
+            (content.share.delivery_week, content.amount) for content in contents
+        } == {(10, Decimal("0.4")), (11, Decimal("0.4"))}
+        assert contents.get(share__delivery_week=10) == unfilled
+        assert TheoreticalHarvest.objects.filter(share_content=unfilled).exists()
+
+    @time_machine.travel(datetime.datetime(2026, 11, 4, 12, 0), tick=False)
+    def test_an_empty_row_without_a_forecast_gets_amount_and_seller(self, tenant):
+        article, variation, station, share = self._slot_in_week_10()
+        unfilled = ShareContentFactory(
+            share=share,
+            share_article=article,
+            delivery_station=station,
+            amount=Decimal("0"),
+        )
+        seller = ResellerFactory()
+
+        self._plan_weeks_10_and_11(article, variation, seller=str(seller.pk))
+
+        unfilled.refresh_from_db()
+        assert unfilled.amount == Decimal("0.4")
+        assert unfilled.forecast_id is None
+        assert unfilled.seller_id == seller.pk
+
+    @time_machine.travel(datetime.datetime(2026, 11, 4, 12, 0), tick=False)
+    def test_a_row_with_an_amount_stays_as_planned(self, tenant):
+        article, variation, station, share = self._slot_in_week_10()
+        forecast = ForecastFactory(
+            year=2030, delivery_week=10, share_article=article, unit="KG", size="M"
+        )
+        planned = ShareContentFactory(
+            share=share,
+            share_article=article,
+            delivery_station=station,
+            amount=Decimal("1.5"),
+            forecast=forecast,
+        )
+
+        self._plan_weeks_10_and_11(article, variation)
+
+        planned.refresh_from_db()
+        assert planned.amount == Decimal("1.5")
+        assert planned.forecast_id == forecast.pk
 
 
 # ---------------------------------------------------------------------------
