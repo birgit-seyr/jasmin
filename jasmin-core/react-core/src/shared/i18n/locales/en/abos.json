@@ -89,7 +89,7 @@
     "title": "Hi {{name}}, a spot is available",
     "intro": "A place has opened up for the subscription you're on the waiting list for. Would you like to take it?",
     "variation": "Share",
-    "station": "Pick-up",
+    "station": "Pickup",
     "start": "Starting",
     "quantity": "Quantity",
     "price": "Price per delivery",

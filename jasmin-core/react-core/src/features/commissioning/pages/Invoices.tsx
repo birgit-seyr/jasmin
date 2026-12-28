@@ -19,13 +19,6 @@ import { useResellerDocumentColumns } from "@features/commissioning/hooks/column
 import { useInvoiceDocuments } from "@features/commissioning/hooks/useInvoiceDocuments";
 import { InvoiceModal } from "@features/commissioning/modals";
 import StornoInvoiceModal from "@features/commissioning/modals/StornoInvoiceModal";
-// ``InvoicePDFButton`` is light (no @react-pdf import) — safe to
-// import from the barrel. The barrel re-exports both heavy and light
-// modules though, and Vite's tree-shaking through the barrel isn't
-// perfect for side-effectful files, so for the helper we import it
-// directly from its dedicated file. That file has no top-level
-// @react-pdf static import, which is what keeps the ~450 kB gzip
-// PDF chunk out of Invoices.tsx's eager bundle.
 import { InvoicePDFButton } from "@features/commissioning/pdfs";
 import { generateAndUploadInvoicePDF } from "@features/commissioning/pdfs/forResellers/generateInvoicePDF";
 import {
@@ -108,6 +101,12 @@ function groupSelection(
   };
 }
 
+const deleteInvoices = (payload: { ids: string[] }) =>
+  commissioningBulkDeleteDocumentsCreate({
+    ids: payload.ids,
+    model: "invoice" as const,
+  });
+
 export default function Invoices() {
   const [selectedReseller, setSelectedReseller] = useState<string | null>(null);
   const [groupingMode, setGroupingMode] = useState<GroupingMode>(
@@ -162,29 +161,23 @@ export default function Invoices() {
       query: { enabled: Boolean(selectedReseller) },
     });
 
-  // Derive table rows directly from the query result. The table is
-  // read-only (READ_ONLY_PERMISSION below), so there's no need to mirror
-  // ordersData into local state — that would cost an extra render cycle and
-  // create a stale-state timing trap in tests.
-  const data = useMemo<InvoiceOverviewRow[]>(
-    () =>
-      (ordersData ?? []).map((item) => ({
-        ...item,
-        key: item.id,
-      })),
-    [ordersData],
-  );
+  const orders = useMemo(() => ordersData ?? [], [ordersData]);
 
   // Reset row selection when params change
   useEffect(() => {
     setSelectedRowKeys([]);
   }, [selectedYear, selectedReseller, setSelectedRowKeys]);
 
+  const refreshRows = useCallback(
+    () =>
+      queryClient.invalidateQueries({
+        queryKey: getCommissioningOrdersOverviewListQueryKey(listParams),
+      }),
+    [queryClient, listParams],
+  );
   const invalidateData = useCallback(() => {
-    void queryClient.invalidateQueries({
-      queryKey: getCommissioningOrdersOverviewListQueryKey(listParams),
-    });
-  }, [queryClient, listParams]);
+    void refreshRows();
+  }, [refreshRows]);
   const { onSaveSuccess, onDeleteSuccess } =
     useInvalidateAfterTableMutation(invalidateData);
 
@@ -195,24 +188,55 @@ export default function Invoices() {
     handleInvoicesCreated,
     handleSummaryInvoiceCreated,
     handleInvoicesFinalized,
-  } = useInvoiceDocuments(data, invalidateData);
+    storingInvoiceIds,
+  } = useInvoiceDocuments(orders, refreshRows);
+
+  // Derive table rows directly from the query result. The table is
+  // read-only (READ_ONLY_PERMISSION below), so there's no need to mirror
+  // ordersData into local state — that would cost an extra render cycle and
+  // create a stale-state timing trap in tests.
+  const data = useMemo<InvoiceOverviewRow[]>(
+    () =>
+      orders.map((item) => ({
+        ...item,
+        // An invoice whose PDF is being made right now isn't missing one.
+        ...(item.invoice_id !== null &&
+        storingInvoiceIds.includes(item.invoice_id)
+          ? { invoice_has_file: true }
+          : {}),
+        key: item.id,
+      })),
+    [orders, storingInvoiceIds],
+  );
 
   const filteredData = useMemo(() => {
     return data.filter((item) => item.delivery_note_id !== null);
   }, [data]);
 
+  const selectedRows = useMemo(
+    () => data.filter((item) => selectedRowKeys.includes(item.id)),
+    [data, selectedRowKeys],
+  );
+  const selectionHasFinalizedInvoice = selectedRows.some(
+    (row) => row.has_finalized_invoice,
+  );
+  // A summary invoice spans several rows and counts once.
+  const selectedDraftInvoiceCount = new Set(
+    selectedRows.flatMap((row) =>
+      row.has_invoice && !row.has_finalized_invoice && row.invoice_id
+        ? [row.invoice_id]
+        : [],
+    ),
+  ).size;
+
   // Invoice ids of the selected rows that carry a finalized invoice — the
   // only ones that can have an e-PDF to bundle into the bulk ZIP.
   const selectedFinalizedInvoiceIds = useMemo(
     () =>
-      data.flatMap((item) =>
-        selectedRowKeys.includes(item.id) &&
-        item.has_finalized_invoice &&
-        item.invoice_id
-          ? [item.invoice_id]
-          : [],
+      selectedRows.flatMap((item) =>
+        item.has_finalized_invoice && item.invoice_id ? [item.invoice_id] : [],
       ),
-    [data, selectedRowKeys],
+    [selectedRows],
   );
 
   const handleDownloadBulkZip = useCallback(async () => {
@@ -413,24 +437,25 @@ export default function Invoices() {
                     danger: false,
                     className: "bulk-action-button--flush",
                   }}
+                  confirmMessage={t("commissioning.confirm_finalize_invoices", {
+                    count: 1,
+                  })}
                   onSuccess={handleInvoicesFinalized}
                 />
               )}
               {!record.has_finalized_invoice && record.has_invoice && (
                 <BulkActionButton
                   selectedIds={[record.id]}
-                  apiFunction={(payload) =>
-                    commissioningBulkDeleteDocumentsCreate({
-                      ids: payload.ids,
-                      model: "invoice" as const,
-                    })
-                  }
+                  apiFunction={deleteInvoices}
                   buttonText={t("commissioning.delete_invoice")}
                   buttonProps={{
                     type: "primary",
                     danger: true,
                     className: "bulk-action-button--flush",
                   }}
+                  confirmMessage={t("commissioning.confirm_delete_invoices", {
+                    count: 1,
+                  })}
                   onSuccess={invalidateData}
                 />
               )}
@@ -625,13 +650,7 @@ export default function Invoices() {
           apiFunction={createSummaryInvoice}
           buttonText={t("commissioning.create_summary_invoice_for_selected")}
           buttonProps={{ type: "primary" }}
-          disabled={
-            selectedRowKeys.length < 2 ||
-            data.some(
-              (item) =>
-                selectedRowKeys.includes(item.id) && item.has_finalized_invoice,
-            )
-          }
+          disabled={selectedRowKeys.length < 2 || selectionHasFinalizedInvoice}
           onSuccess={handleSummaryInvoiceCreated}
         />
         <ToolTipIcon title={t("tooltip.create_summary_invoice_for_selected")} />
@@ -641,11 +660,7 @@ export default function Invoices() {
           buttonText={t("commissioning.create_invoice_for_selected")}
           buttonProps={{ type: "primary" }}
           disabled={
-            selectedRowKeys.length === 0 ||
-            data.some(
-              (item) =>
-                selectedRowKeys.includes(item.id) && item.has_finalized_invoice,
-            )
+            selectedRowKeys.length === 0 || selectionHasFinalizedInvoice
           }
           onSuccess={handleInvoicesCreated}
         />
@@ -654,25 +669,17 @@ export default function Invoices() {
       <div className="invoices__button-row">
         <BulkActionButton
           selectedIds={selectedRowKeys}
-          apiFunction={(payload) =>
-            commissioningBulkDeleteDocumentsCreate({
-              ids: payload.ids,
-              model: "invoice" as const,
-            })
-          }
+          apiFunction={deleteInvoices}
           buttonText={t("commissioning.delete_invoices")}
-          buttonProps={{ type: "primary" }}
+          buttonProps={{ type: "primary", danger: true }}
+          confirmMessage={t("commissioning.confirm_delete_invoices", {
+            count: selectedDraftInvoiceCount,
+          })}
           onSuccess={invalidateData}
           disabled={
             selectedRowKeys.length === 0 ||
-            data.some(
-              (item) =>
-                selectedRowKeys.includes(item.id) && item.has_finalized_invoice,
-            ) ||
-            data.some(
-              (item) =>
-                selectedRowKeys.includes(item.id) && item.has_invoice === false,
-            )
+            selectionHasFinalizedInvoice ||
+            selectedRows.some((row) => !row.has_invoice)
           }
         />
         <ToolTipIcon title={t("tooltip.delete_invoices")} />
@@ -681,14 +688,12 @@ export default function Invoices() {
           selectedIds={selectedRowKeys}
           apiFunction={finalizeInvoices}
           buttonText={t("commissioning.finalize_invoices")}
-          buttonProps={{ type: "primary", danger: true }}
+          buttonProps={{ type: "primary" }}
+          confirmMessage={t("commissioning.confirm_finalize_invoices", {
+            count: selectedDraftInvoiceCount,
+          })}
           disabled={
-            selectedRowKeys.length === 0 ||
-            data.some(
-              (item) =>
-                selectedRowKeys.includes(item.id) &&
-                item.has_finalized_invoice === true,
-            )
+            selectedDraftInvoiceCount === 0 || selectionHasFinalizedInvoice
           }
           onSuccess={handleInvoicesFinalized}
         />

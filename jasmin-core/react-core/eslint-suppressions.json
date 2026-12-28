@@ -526,11 +526,6 @@
       "count": 2
     }
   },
-  "src/features/commissioning/pdfs/__tests__/zugferdSchema.test.ts": {
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 12
-    }
-  },
   "src/features/commissioning/pdfs/exports/__tests__/ListPDFGenerator.test.tsx": {
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 1

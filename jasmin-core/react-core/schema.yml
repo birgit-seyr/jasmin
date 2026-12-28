@@ -6625,8 +6625,8 @@ paths:
           type: integer
           minimum: 1900
           maximum: 2100
-        description: Year (YYYY format)
-        required: true
+        description: 'Accepted and ignored: the counts are a snapshot at today''s
+          date.'
         examples:
           '2024':
             value: 2024
@@ -9788,6 +9788,7 @@ paths:
           description: Error response.
     patch:
       operationId: commissioning_harvest_partial_update
+      description: Update a harvest and return its updated summary.
       parameters:
       - in: path
         name: id
@@ -9815,8 +9816,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Harvest'
-          description: ''
+                $ref: '#/components/schemas/DocumentationSummaryRow'
+          description: 'The freshly written row echoed in documentation-summary shape
+            (see the summary action). May be ``{}`` when the row no longer matches
+            the summary filters. Note: two seeded harvest storages add dynamic ``storage_<id>``
+            boolean keys not listed here.'
         '401':
           content:
             application/json:
@@ -16730,6 +16734,7 @@ paths:
           description: Error response.
     patch:
       operationId: commissioning_purchase_partial_update
+      description: Update a purchase and return its updated summary.
       parameters:
       - in: path
         name: id
@@ -16757,8 +16762,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Purchase'
-          description: ''
+                $ref: '#/components/schemas/DocumentationSummaryRow'
+          description: 'The freshly written row echoed in documentation-summary shape
+            (see the summary action). May be ``{}`` when the row no longer matches
+            the summary filters. Note: two seeded harvest storages add dynamic ``storage_<id>``
+            boolean keys not listed here.'
         '401':
           content:
             application/json:
@@ -22192,6 +22200,12 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ShareDayPlanningRow'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '401':
           content:
@@ -27834,8 +27848,9 @@ paths:
     post:
       operationId: notifications_email_templates_test_send
       description: |-
-        Send a real email to the requesting user (or a custom recipient)
-        using the current saved template + sample context.
+        Send a real email with the current saved template + sample context
+        to the requesting user, or to the tenant's contact address when the
+        body names it as ``recipient``.
       parameters:
       - in: query
         name: language
@@ -29712,19 +29727,31 @@ paths:
       security:
       - tenantBoundJwtAuth: []
       responses:
-        '201':
+        '200':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/WeeklyPlanGrid'
           description: ''
-        '401':
+        '400':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
           content:
             application/json:
               schema:
@@ -29767,13 +29794,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/WeeklyPlanCopyResult'
           description: ''
-        '401':
+        '400':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
           content:
             application/json:
               schema:
@@ -31158,7 +31191,12 @@ components:
           type: string
         state:
           type: string
+        contact_kept_for_station:
+          type: boolean
+          description: 'A delivery station runs on the reseller''s contact: the erasure
+            left it in place and cleared only its order email address.'
       required:
+      - contact_kept_for_station
       - request_id
       - state
     AdminPendingDeletion:
@@ -31312,6 +31350,26 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SarInvoiceReseller'
+        reseller_delivery_notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarDeliveryNoteReseller'
+        supplier_purchases:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSupplierPurchase'
+        offer_sendings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarOfferSending'
+        reminder_sendings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarReminderSending'
+        support_tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSupportTicket'
         email_log:
           $ref: '#/components/schemas/SarEmailLogSection'
         deletion_requests:
@@ -31335,12 +31393,17 @@ components:
       - format_version
       - member
       - member_loans
+      - offer_sendings
+      - reminder_sendings
       - reseller
+      - reseller_delivery_notes
       - reseller_invoices
       - reseller_orders
       - share_deliveries
       - subject
       - subscriptions
+      - supplier_purchases
+      - support_tickets
       - user_invitations
     AdminUserCreateRequest:
       type: object
@@ -32721,6 +32784,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        invoice_has_file:
+          type: boolean
+          description: Whether the invoice's PDF is stored. The browser makes it after
+            finalizing, so a finalized invoice can be without one.
         invoice_has_been_sent_to_reseller:
           type: boolean
         invoice_has_been_sent_to_reseller_at:
@@ -32769,6 +32836,7 @@ components:
       - invoice_has_been_sent_to_accounting_at
       - invoice_has_been_sent_to_reseller
       - invoice_has_been_sent_to_reseller_at
+      - invoice_has_file
       - invoice_id
       - invoice_number
       - invoice_storno_id
@@ -35253,6 +35321,10 @@ components:
           type: boolean
         has_reseller:
           type: boolean
+        contact_kept_for_station:
+          type: boolean
+          description: 'A delivery station runs on the reseller''s contact: the erasure
+            leaves it in place and clears only its order email address.'
         can_anonymize_now:
           type: boolean
         retention_blocks:
@@ -35277,6 +35349,7 @@ components:
             $ref: '#/components/schemas/PreviewSideChannel'
       required:
       - can_anonymize_now
+      - contact_kept_for_station
       - field_count
       - has_member
       - has_reseller
@@ -38348,6 +38421,11 @@ components:
         recipient_snapshot:
           readOnly: true
           nullable: true
+        early_payment_discount_until:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
         has_been_sent_to_reseller_at:
           type: string
           format: date-time
@@ -38423,6 +38501,7 @@ components:
       - document_hash
       - document_type
       - due_date
+      - early_payment_discount_until
       - file
       - finalized_at
       - finalized_by
@@ -40250,6 +40329,12 @@ components:
           type: integer
           nullable: true
           readOnly: true
+        name_and_address_locked:
+          type: boolean
+          readOnly: true
+          description: 'True once the customer is in use, for example in an order:
+            the company name, first and last name, address, ZIP code and city are
+            then refused.'
       required:
       - address
       - city
@@ -40262,6 +40347,7 @@ components:
       - first_name
       - iban_stored
       - last_name
+      - name_and_address_locked
       - order_email
       - phone
       - phone_2
@@ -40472,13 +40558,9 @@ components:
     MySubscriptionSubscribeRequest:
       type: object
       description: |-
-        Member self-service subscription ("Abo") input. The member chooses the
-        share-type variation, amount, billing cycle, delivery station+day, and
-        start date; everything authoritative — ``member`` (taken from the token),
-        ``is_trial`` (forced False), ``price_per_delivery`` (derived from the
-        variation), ``admin_confirmed`` (stays False) — is set server-side in
-        :class:`MySubscriptionSubscribeView`. The draft is office-confirmed (and its
-        deliveries materialised) through the existing abo confirmation flow.
+        A subscription someone asks for themselves: the share size, quantity,
+        payment cycle, station day and dates. The server sets the price unless the
+        farm allows solidarity pricing. The result is a draft the office confirms.
       properties:
         share_type_variation:
           type: string
@@ -45846,6 +45928,10 @@ components:
           type: integer
         consent_records_created:
           type: integer
+        subscription_on_waiting_list:
+          type: boolean
+          description: True when the chosen share size or station day was full, so
+            the subscription joined the waiting list.
     Purchase:
       type: object
       description: |-
@@ -47066,10 +47152,10 @@ components:
     SarDeletionRequestSummary:
       type: object
       description: |-
-        ``apps.gdpr.models.DeletionRequest`` row. Token + IP are
-        SKIPPED — neither is meaningful to the data subject in their
-        own SAR (the token is consumed by the time the SAR is read).
-        ``admin_decided_by`` FK skipped (other user's id).
+        ``apps.gdpr.models.DeletionRequest`` row. The token is skipped (it is
+        consumed by the time the SAR is read), and so is the ``admin_decided_by``
+        FK (another user's id). ``requested_ip`` is null on a request the office
+        recorded.
       properties:
         id:
           type: string
@@ -47079,6 +47165,11 @@ components:
         requested_email:
           type: string
           format: email
+        channel:
+          type: string
+        requested_ip:
+          type: string
+          nullable: true
         state:
           type: string
         requires_admin_approval:
@@ -47086,6 +47177,9 @@ components:
         email_confirmed_at:
           type: string
           format: date-time
+          nullable: true
+        email_confirmed_ip:
+          type: string
           nullable: true
         admin_confirmed:
           type: boolean
@@ -47104,13 +47198,62 @@ components:
       - admin_confirmed
       - admin_confirmed_at
       - admin_rejection_reason
+      - channel
       - email_confirmed_at
+      - email_confirmed_ip
       - executed_at
       - id
       - requested_at
       - requested_email
+      - requested_ip
       - requires_admin_approval
       - state
+    SarDeliveryNoteReseller:
+      type: object
+      description: |-
+        ``DeliveryNoteReseller`` header. ``order`` is the order's display
+        number.
+      properties:
+        id:
+          type: string
+        display_number:
+          type: string
+        order:
+          type: string
+        date:
+          type: string
+          format: date
+          nullable: true
+        file:
+          type: string
+          nullable: true
+        has_been_sent_to_reseller_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_cancelled:
+          type: boolean
+        is_finalized:
+          type: boolean
+        finalized_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - date
+      - display_number
+      - file
+      - finalized_at
+      - has_been_sent_to_reseller_at
+      - id
+      - is_cancelled
+      - is_finalized
+      - order
     SarEmailLogEntry:
       type: object
       description: |-
@@ -47246,6 +47389,10 @@ components:
           type: string
           format: date
           nullable: true
+        early_payment_discount_until:
+          type: string
+          format: date
+          nullable: true
         paid_at:
           type: string
           format: date-time
@@ -47267,6 +47414,7 @@ components:
       - document_hash
       - document_type
       - due_date
+      - early_payment_discount_until
       - file
       - finalized_at
       - has_been_paid
@@ -47352,10 +47500,22 @@ components:
           type: string
           format: date-time
           nullable: true
+        consent_withdrawn_at:
+          type: string
+          format: date-time
+          nullable: true
+        membership_paper_received_at:
+          type: string
+          format: date
+          nullable: true
         is_active:
           type: boolean
         is_trial:
           type: boolean
+        trial_converted_at:
+          type: string
+          format: date-time
+          nullable: true
         is_student:
           type: boolean
         entry_date:
@@ -47383,6 +47543,10 @@ components:
         admin_confirmed:
           type: boolean
         admin_confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        admin_rejected_at:
           type: string
           format: date-time
           nullable: true
@@ -47417,6 +47581,7 @@ components:
       - address
       - admin_confirmed
       - admin_confirmed_at
+      - admin_rejected_at
       - admin_rejection_reason
       - birth_date
       - cancellation_reason
@@ -47424,6 +47589,7 @@ components:
       - cancelled_effective_at
       - city
       - company_name
+      - consent_withdrawn_at
       - country
       - created_at
       - email
@@ -47438,6 +47604,7 @@ components:
       - last_name
       - member_id
       - member_number
+      - membership_paper_received_at
       - note
       - notification_expires_at
       - notification_sent_at
@@ -47447,6 +47614,7 @@ components:
       - privacy_consent
       - response_received_at
       - sepa_consent
+      - trial_converted_at
       - waiting_list_position
       - waiting_list_status
       - withdrawal_consent
@@ -47502,6 +47670,30 @@ components:
       - interest_rate
       - paid_back_date
       - start_date
+    SarOfferSending:
+      type: object
+      description: |-
+        One week's offer mailed to the subject. ``offer_group`` is the group's
+        name, or its number where it has none.
+      properties:
+        id:
+          type: string
+        offer_group:
+          type: string
+        year:
+          type: integer
+        delivery_week:
+          type: integer
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - delivery_week
+      - id
+      - offer_group
+      - sent_at
+      - year
     SarOrder:
       type: object
       description: |-
@@ -47588,6 +47780,25 @@ components:
       - link
       - valid_from
       - valid_until
+    SarReminderSending:
+      type: object
+      description: |-
+        A day a payment reminder went to the subject. ``invoice`` is the
+        invoice's display number, null for a reminder recorded for the reseller as
+        a whole.
+      properties:
+        id:
+          type: string
+        invoice:
+          type: string
+          nullable: true
+        sent_on:
+          type: string
+          format: date
+      required:
+      - id
+      - invoice
+      - sent_on
     SarReseller:
       type: object
       description: |-
@@ -47853,6 +48064,141 @@ components:
       - valid_until
       - waiting_list_position
       - waiting_list_status
+    SarSupplierPurchase:
+      type: object
+      description: |-
+        A ``Purchase`` the farm recorded from the subject as its supplier.
+        ``share_article`` is the article's name.
+      properties:
+        id:
+          type: string
+        year:
+          type: integer
+        delivery_week:
+          type: integer
+        day_number:
+          type: integer
+          nullable: true
+        share_article:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
+        unit:
+          type: string
+        size:
+          type: string
+          nullable: true
+        price_per_unit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        amount_per_pu:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,3})?$
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - amount
+      - amount_per_pu
+      - created_at
+      - day_number
+      - delivery_week
+      - id
+      - note
+      - price_per_unit
+      - share_article
+      - size
+      - unit
+      - year
+    SarSupportTicket:
+      type: object
+      description: |-
+        A support ticket the subject opened, with its whole thread, or one a
+        colleague opened that the subject wrote in. The second kind carries only
+        the subject's own messages, and its ``subject``, creator fields and
+        ``client_context`` are empty. ``client_context`` is what the browser sent
+        with the ticket: page, browser, app version, window size and language.
+      properties:
+        id:
+          type: string
+        opened_by_subject:
+          type: boolean
+        subject:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        creator_name:
+          type: string
+        creator_email:
+          type: string
+        creator_roles:
+          type: array
+          items:
+            type: string
+        client_context:
+          type: object
+          additionalProperties: {}
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSupportTicketMessage'
+      required:
+      - client_context
+      - created_at
+      - creator_email
+      - creator_name
+      - creator_roles
+      - id
+      - messages
+      - opened_by_subject
+      - priority
+      - resolved_at
+      - status
+      - subject
+      - updated_at
+    SarSupportTicketMessage:
+      type: object
+      description: |-
+        One message of a support ticket. No author is named:
+        ``written_by_subject`` tells the subject's own from the others.
+      properties:
+        author_kind:
+          type: string
+        written_by_subject:
+          type: boolean
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - author_kind
+      - body
+      - created_at
+      - written_by_subject
     SarUserInvitation:
       type: object
       description: |-
@@ -51510,6 +51856,26 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SarInvoiceReseller'
+        reseller_delivery_notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarDeliveryNoteReseller'
+        supplier_purchases:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSupplierPurchase'
+        offer_sendings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarOfferSending'
+        reminder_sendings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarReminderSending'
+        support_tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSupportTicket'
         email_log:
           $ref: '#/components/schemas/SarEmailLogSection'
         deletion_requests:
@@ -51533,12 +51899,17 @@ components:
       - format_version
       - member
       - member_loans
+      - offer_sendings
+      - reminder_sendings
       - reseller
+      - reseller_delivery_notes
       - reseller_invoices
       - reseller_orders
       - share_deliveries
       - subject
       - subscriptions
+      - supplier_purchases
+      - support_tickets
       - user_invitations
     Subscription:
       type: object

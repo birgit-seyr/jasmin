@@ -44,4 +44,6 @@ export interface MyCustomerDataRead {
   readonly iban_stored: boolean;
   /** @nullable */
   readonly customer_number: number | null;
+  /** True once the customer is in use, for example in an order: the company name, first and last name, address, ZIP code and city are then refused. */
+  readonly name_and_address_locked: boolean;
 }

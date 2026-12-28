@@ -18,7 +18,9 @@ refactors, tests and tooling stay in the commit log.
   of registration codes. It can't be reversed.
 - The first night after the deploy also clears the organic control number of
   resellers already erased, and deletes those organic certificates of theirs that
-  no longer prove a purchase (below). Neither can be reversed.
+  no longer prove a purchase, and clears the notes on their orders, delivery
+  notes and invoices and on the planned amounts of their order lines (below).
+  None of it can be reversed.
 - The first night after the deploy erases the applicants rejected more than six
   months ago, and the trial members whose trial ended more than six months ago
   without them joining (below). It can't be reversed. Whoever should stay
@@ -29,6 +31,15 @@ refactors, tests and tooling stay in the commit log.
   imports and offer PDFs now cover deactivated tenants too. Their first runs
   after the deploy delete what is past its retention period there. It can't be
   reversed.
+- The first night after the deploy deletes the failed sign-ins older than 7
+  days in every tenant, deactivated ones included (below). It can't be
+  reversed.
+- A migration cleans the formatted texts already stored: pickup instructions of
+  station days, share size descriptions, and each farm's privacy policy and
+  legal-notice text. Whatever the editor can't write goes: embedded styles,
+  forms, images, positioning. It can't be reversed except from a backup; texts
+  written in the editor, this one or the earlier one, look as they did.
+  Consent documents are not touched: their text stays as members agreed to it.
 - The backend and the worker no longer print the Redis password when they
   start. Until this release it went into the server's journal at every start:
   set a new `REDIS_PASSWORD` in `.env` once this release runs, and deploy again.
@@ -50,9 +61,105 @@ refactors, tests and tooling stay in the commit log.
 - The frontend runs on React Router 8. A fork's own pages that use only `Routes`,
   `Link` and the hooks stay as they are; one with a data router (loaders,
   actions) checks React Router's changelog for version 8 first.
+- Applicants who registered before this release have their subscription choice
+  only as a "[Subscription intent]" line in the member's note (below). Enter
+  those subscriptions by hand as before; nothing converts them.
+- A server set up with `scripts/bootstrap-server.sh` from this release on
+  reboots by itself at 23:35, the server's own time, in a night a security
+  upgrade needs it (a new kernel, glibc or openssl); the containers come back
+  on their own after a minute or two. A server already running gets the same
+  with one command, as root:
+  `printf 'Unattended-Upgrade::Automatic-Reboot "true";\nUnattended-Upgrade::Automatic-Reboot-Time "23:35";\n' > /etc/apt/apt.conf.d/52jasmin-auto-reboot`.
+  With the server's clock on UTC that is before the nightly jobs (02:15 to
+  07:00 in `TIME_ZONE`) and the backup (02:00 UTC). Pick another time if the
+  server's clock isn't UTC or `BACKUP_SCHEDULE` moved the backup, and the
+  reboot would fall among them. When the backup container comes back after
+  such a reboot it writes one extra dump and media archive, since the last
+  ones are then more than 20 hours old.
+- `docker-compose.yml` defaults `TIME_ZONE` to `Europe/Berlin`, as the settings
+  do; it used to default to UTC. A server whose `.env` sets `TIME_ZONE` is not
+  affected. One that doesn't moves to Berlin time with this deploy: the nightly
+  jobs run at the hours their schedules name, one or two hours earlier than
+  before, and "today" changes at midnight there instead of at 01:00 or 02:00.
+  To stay on UTC, set `TIME_ZONE=UTC` in `.env` before deploying.
+- `scripts/deploy.sh` builds the new images under the release's own tag and
+  moves the tag the services run only after the migration trial and the
+  pre-deploy snapshot have passed, the trial now first. When either fails,
+  nothing has changed: a container restarted afterwards still comes up on the
+  release that was running. A bare `docker compose build` moves that tag at
+  once, so deploy with the script.
+- `deploy.sh` warns when `.env` is readable by more than its owner (`chmod 600
+  .env`) or holds a secret shorter than 32 characters, and goes on. It names the
+  variables only; its warning about a `$` in a value no longer prints the line.
+  A `CHANGE_ME` placeholder stops the deploy in lower case too. Rotate a short
+  secret the documented way, never by overwriting a key that data or backups
+  were sealed with.
+- GlitchTip gets a Redis of its own (`glitchtip-redis`, on a network without
+  the database) and no longer the app's Redis password. An instance already
+  running GlitchTip loses the events queued at that moment, once. What
+  GlitchTip kept in database 2 of the app's Redis stays there; once GlitchTip
+  runs on its own, remove it with
+  `docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -n 2 flushdb'`
+  (the app uses database 0 only).
+- The backup writes a dump or media archive as `<name>.partial` and gives it
+  its name once it is verified, so a file cut short by a crash no longer counts
+  as a backup. A `.partial` a killed run left is removed by the next night's
+  run.
+- With `RCLONE_REMOTE` set, the erasure ledger takes in the off-host copy's
+  entries before it replaces that copy, a host without a ledger starts from
+  the off-host one, and a restore takes them in before it replays the ledger.
+  While the remote can't be read, no ledger is written on a host without one
+  and none is pushed; the backup log says so and the backup monitor turns red.
+  A rebuilt server therefore needs `rclone.conf` in place before the backup
+  container starts, or it reports that error until then. The error names the
+  commands for both cases: starting a ledger from the database alone while the
+  remote can't be reached, and moving a copy whose key is lost aside, which no
+  run replaces by itself. After a change of `BACKUP_ENCRYPTION_KEY` the copy
+  this host pushed last is replaced as before.
+- The command that unpacks a media archive (step 3 in the header of
+  `backups/restore.sh`) runs tar as the service's own user. The one documented
+  before, with `--user root`, could not write into the media volume.
+- The app's own super-admin allowlist (`SUPER_ADMIN_ALLOWED_IPS`) refuses every
+  address when the list is set and no entry in it is valid. Until now such a
+  list switched the check off and left the gateway's allowlist alone.
+- A farm's mail no longer logs in with the platform's own mail account
+  (`EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD`), which carries the operator
+  alerts. Until now a farm whose email settings named the platform's
+  `EMAIL_HOST` and `EMAIL_PORT` and stored no username and no password sent
+  with that login, under any sender address it entered. Such a farm now sends
+  without a login: the mail server refuses its mail, its test email fails, and
+  nothing goes out until it enters a mail account of its own. Before deploying,
+  list the tenants that have a host and no stored login, and look for the
+  platform's `EMAIL_HOST` among them:
+
+      docker compose exec -T backend python manage.py shell -c "from apps.shared.tenants.models import TenantEmailConfig as C; print(list(C.objects.filter(smtp_username__isnull=True, smtp_password__isnull=True).exclude(smtp_host__isnull=True).exclude(smtp_host='').values_list('tenant__schema_name', 'smtp_host')))"
 
 ### Behaviour changes
 
+- The subscription an applicant picks while registering becomes a subscription
+  to confirm, like one a member orders: it shows among the subscriptions
+  awaiting confirmation, holds its place at the station, and the applicant sees
+  it on their page. Until now the choice was a line of ids in the member's
+  note for the office to type in. When the size or the station is full by the
+  time the registration is sent, the subscription joins the waiting list and
+  the closing page says so; without a waiting list the registration is refused
+  with that message and the applicant picks another. Rejecting the applicant
+  rejects the subscription and frees its place.
+- A confirmed subscription that hasn't started can be withdrawn: the cancel
+  dialog also takes the Sunday before its first week. The subscription then
+  never runs, with no delivery and nothing to pay, and keeps its dates in the
+  list beside the cancellation date. Until now the earliest end was the first
+  week's Sunday, so a renewal a member took back before it began still
+  delivered and charged one week.
+- An invoice's payment terms count from the day it is finalized, or from its
+  date when that is still ahead. Until now they always counted from the
+  invoice's date, the delivery day, so an invoice finalized three weeks late
+  with 14 days' terms went out overdue and could be reminded at once. An early
+  payment discount runs from the same day. A finalized invoice and its
+  e-invoice state both as dates ("payable by 18.01.2027", "on payment by
+  11.01.2027: 2% early-payment discount"); a draft still states the days.
+  Invoices already finalized keep their due date, and their PDF stays as it
+  was stored.
 - The management role (a cooperative's board) includes the office: it opens and
   edits every page the office does, the cultivation pages too, and keeps the
   economics pages to itself. Until now it could read the crew's pages without
@@ -93,6 +200,38 @@ refactors, tests and tooling stay in the commit log.
 - A forced membership exit also ends a subscription that was already cancelled
   to a later date, on the exit's date. Cancelling a base share ends an additional
   share that was under notice to a later date with it.
+- A membership can no longer end before a subscription that is under notice
+  has ended: the member's own cancellation, the office's without "Cancel
+  anyway" and a transfer of all cooperative shares are refused with the date
+  the subscription runs until, which is the earliest exit date. An exit in the
+  subscription's last week or later goes through, and the office's "Cancel
+  anyway" still ends the subscription with the membership.
+- A reseller customer can no longer change the company name, first and last
+  name, address, ZIP code and city in "My data" once they are in use, for
+  example in an order, as the office can't either: the fields are greyed out
+  there, and the API answers 409 `reseller.field_locked`. Until now a customer
+  could, and every delivery note of theirs then showed the new name and address.
+- A week of the staff plan that is over can no longer be changed: its grid is
+  read-only for the office too, nothing is copied into it, and its Saturday
+  shift keeps its crosses. It can still be copied from. Until now, an edit of
+  a past week deleted the entries in rows a category had lost since.
+- Formatted texts keep only what the editor writes (headings, bold, italic,
+  underline, strike, lists, colours, links): pickup instructions, share size
+  descriptions, consent documents, the privacy policy and the legal-notice text
+  are cleaned when saved, and the pages that show them to members drop
+  everything else too, images included. Until now the API stored any HTML, and
+  a text sent to it directly could cover a member's page with an invisible link
+  or load an image from another site.
+- A station's info text shows in the member's station dialog as typed, with its
+  line breaks; until now it was read as HTML, which swallowed line breaks and
+  characters like "<".
+- Lists written with the earlier editor show their bullets as bullets on the
+  member pages, not as numbers.
+- Finalizing and deleting invoices and delivery notes, and finalizing offers,
+  ask first: a small question on the button says how many documents it covers
+  and what can't be changed afterwards. Of the buttons for selected invoices
+  and delivery notes, "delete" is now the red one and "finalize" the plain one,
+  as in the rows.
 - Shortening the week range of a long-term plan row clears the planning of the
   weeks it drops, except this week and the next. Until now those weeks kept
   their amounts, planned harvest and stock movements.
@@ -119,6 +258,38 @@ refactors, tests and tooling stay in the commit log.
   certificates once ten years have passed since the end of the year the farm
   last bought from them. A reseller's data export now holds both, with their
   payment terms.
+- Erasing a reseller also clears the notes on their orders and invoices and on
+  the lines of their orders, delivery notes and invoices, finalized ones
+  included, and the copies of an order line's note on the harvesting, purchase,
+  washing and cleaning lists; the approval dialog lists them. An invoice's
+  correction reason stays: it is part of the sealed invoice. A note written
+  on an erased reseller's document afterwards is cleared the following night.
+- A reseller who also hosts a delivery station keeps the contact data the
+  station runs on when they are erased: name, address, phone numbers, email
+  addresses, VAT ID and bank details. The email address for orders goes. The
+  erasure dialogs say so before and after, and the person gets a confirmation
+  mail of its own that names what stays, "Löschung abgeschlossen,
+  Kontaktdaten bleiben" under the email templates. A farm that wrote its own
+  text for the usual confirmation mail may want to adapt this one too. Until
+  now the mail said everything was removed, and the address for orders stayed
+  too.
+- A farm's last active admin can't be erased: approving the request answers
+  that one active admin has to remain, and the request stays open until another
+  admin exists. Until now the erasure deactivated the login and left the farm
+  without an admin.
+- The mail that confirms an erasure no longer leaves the erased person's
+  address in the email log or, when it can't be sent, in the server log.
+- A consent the office records for a member is stored without an IP address
+  and browser. Until now it carried the office's own, as if they were the
+  member's; who recorded it is in the change log.
+- The data export (Art. 15) holds more of what is stored about a person: a
+  reseller's delivery notes, the purchases recorded from them as a supplier,
+  the weeks an offer and the days a payment reminder was mailed to them; a
+  login's support tickets, with the whole thread of those it opened and its own
+  messages in a colleague's; for a member the dates of a withdrawn consent, the
+  membership paper, the end of a trial and a rejection; and for a deletion
+  request how it was made and the person's IP addresses. Its `format_version`
+  is 7.
 - The ZIP downloads of delivery notes and invoices say when a document couldn't be
   loaded, instead of calling it not finalized or packing an unreadable file.
 - Members see this week's amounts as on the station notice: 500 g instead of 0.5 kg.
@@ -219,6 +390,133 @@ refactors, tests and tooling stay in the commit log.
 - The operator gets an email when the files of an erased person can't be deleted
   at the end of their retention period, and an alert that couldn't be sent is
   tried again the next time instead of a day later.
+- The record of processing activities (Configuration → GDPR) lists four more
+  activities: reseller customers, suppliers, delivery-station hosts and support
+  requests. It now says that the content delivery network handles requests in
+  clear, names the processors where it said "no third-country transfers", and
+  gives the audit log's and the failed sign-ins' real retention. A farm that
+  keeps its own copy of the record should bring it in line
+  (`docs/gdpr/processing-activities.md`).
+- Failed sign-ins (address, IP address, browser) are deleted after 7 days.
+  Before, they stayed until the farm's next failed sign-in.
+- The "active subscriptions" tile and the chart of the subscription dashboard
+  count a cancelled subscription until its last day, and the chart keeps it in
+  the months it ran.
+- A member's page shows a subscription that ends with their exit only until the
+  exit date, and no longer lists a rejected or never-confirmed request among
+  the past subscriptions.
+- Sending a member's invitation again mails the address the member has now:
+  a login that was never active takes it over, so correcting a typo on the
+  member is enough. A login that was active once keeps its address. The window
+  shows name and address without letting them be changed, as they come from the
+  member.
+- A rejected applicant no longer counts under "to confirm", and the
+  cooperative shares they asked for no longer count as pending or unpaid. Shares
+  they already paid for stay in the total and the paid figures.
+- The office's "Edit bank details" window says that direct debits are collected
+  from the account of the SEPA mandate, and links to the mandates.
+- A waiting-list entry whose requested start has passed gets the offer button
+  as soon as there is room from the current week on.
+- A finalized invoice whose PDF was never stored (the tab was closed, or the
+  connection dropped, right after finalizing) can get it from its download
+  button: the office is asked first, because storing the PDF sends the invoice
+  to the reseller and to accounting if it hadn't gone out. The invoices and
+  payments pages mark such an invoice "PDF missing" beside its number, and a
+  payment reminder leaves it out ("PDF missing" in the send's results) until
+  the PDF is stored.
+- With billing per delivery, a charge already issued for a period that starts
+  after a cancellation's new end is logged as an error ("EXACT
+  over-collection … settle by hand"), as the other over-collections are, so it
+  reaches the error tracker. The charge itself stays as issued.
+- A test send from the email template editor goes only to the sender's own
+  address or the farm's contact address, like the SMTP test send. Any other
+  recipient is refused.
+- A share import file over 10 MB is refused. Of a file with many faulty rows
+  the first 500 are listed; the count still names all of them.
+- Deleting an applicant whose login was never active deletes the login too, so
+  the address can register or be invited again, and the link in their
+  invitation mail stops working. A login that was in use is deactivated as
+  before, now with its open invitations cancelled.
+- Resetting a super-admin's password from the shell (`createsuperadmin
+  --update-if-exists`) ends that account's sessions at once, in every browser.
+  A super-admin's logout ends the whole sign-in, also from a tab whose session
+  another tab had renewed in the meantime. The lock after failed super-admin
+  sign-ins counts look-alike spellings of an address as one; a lock or a count
+  of failures in force at the deploy starts over once.
+- A consent document whose validity starts in the future is shown only to the
+  office until that day. Before, anyone could read it without signing in.
+- The gateway limits the token refresh on its own, at 120 a minute per
+  address, instead of sharing the login's 10 a minute. Several people behind
+  one address (an office, a market stall) reloading within a minute no longer
+  get "too many requests", on the login either.
+- The API's rate limits and the login lockout count an IPv6 visitor by their
+  line (the first 64 bits of the address), so changing the rest of the address
+  no longer opens a fresh allowance. The failed sign-ins the lockout stores
+  carry that shortened address; the security log keeps the full one. The
+  gateway's own limits still count each full address.
+- A login with only the staff or gardener role gets status 403 from the API
+  for billing profiles, charges, subscriptions and a member's deliveries,
+  where it got an empty list. None of their pages calls these; a member who
+  also packs or gardens still reads their own.
+- A form-encoded or multipart PUT that leaves out a field protected by the
+  password prompt (a billing profile's "active", a member's bank details) now
+  asks for the password. The app itself sends JSON and is not affected.
+- When a member's page or a customer's order page can't be loaded, it says so
+  and offers "Try again", instead of "member not found" or "no offers this
+  week".
+- The waiting-list offer page says "this link is no longer valid" only when it
+  is. A failed load shows an error with "Try again", an accepted offer stays
+  "accepted" after coming back to the tab, and the price is in the farm's
+  number format.
+- The tiles above the members list follow a confirmation, rejection,
+  cancellation, new or deleted member and a change of cooperative shares at
+  once. After cancelling their own membership, a member sees their shares and
+  subscriptions as cancelled without reloading. A subscription added on the
+  subscriptions page counts in "needs attention" at once.
+- On the members list, a count of 0 cooperative shares is red only for a
+  confirmed member who hasn't left.
+- A copy into the staff plan that copied nothing says so, instead of reporting
+  success: the source week has no plan from Monday to Friday, or everyone
+  planned in it is absent or deactivated.
+- A Saturday shift the server refused is unticked again, also when reloading
+  fails too. On the Saturday-shift sheet, a Saturday that falls into the next
+  calendar year is printed with its year.
+- Screen readers announce which side of the office/team and day-grouping
+  switches is active.
+- A new long-term plan row also fills the weeks in which a forecast had already
+  created the article's contents without an amount. Until now those weeks
+  stayed at 0 until the row was saved again; for rows created before this
+  release that save is still needed.
+- A delivery station that joins an already planned week through the long-term
+  plan gets its contents linked to the week's forecast, so its amount is part
+  of the planned harvest. Until now the planned harvest was short by that
+  station's amount until the forecast or the planning row was saved again; for
+  stations added before this release that save is still needed.
+- A forecast's article, unit, size and week are fixed once it is created: an
+  update sent to the API with other values leaves them as they are. Until now
+  such a request moved the forecast and left the old week's contents linked to
+  it. The forecast page never sent such a change.
+- Finalizing or deleting a summary invoice with all its orders selected reports
+  every order as done, no longer all but the first as skipped.
+- The reason for a skipped row of a bulk action (mark as paid or unpaid,
+  finalize or delete delivery notes and invoices, summary invoice, copy
+  forecasts to the next week, stock count) comes in the user's language, no
+  longer as the server's English text.
+- When a payment reminder or a document email fails on an unexpected error, the
+  progress window says that the email was not sent, instead of showing the
+  technical error text; the server log has the details.
+- The API's generic bulk finalize refuses a single line of an order, delivery
+  note or invoice that is still a draft (`finalize.line_of_draft`): a line is
+  finalized with its document. No page sends such a request.
+- Sending an invitation again to a member whose login was active before shows
+  the address it really goes to, the login's, in the window and in the
+  confirmation. Only one confirmation appears.
+- Creating or changing a delivery station through the API with a list filter in
+  the address (such as `?is_active=false`) no longer saves the station and
+  then answers 404 or 400. The filters apply to the list only.
+- `GET /api/commissioning/shares/get_days/` answers 400 when `year` or
+  `delivery_week` is missing, instead of an empty list. The page always sends
+  both.
 
 ## v2026.12.23.2
 

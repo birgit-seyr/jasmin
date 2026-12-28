@@ -41,7 +41,6 @@ from apps.authz.permissions import (
     IsOffice,
     IsOfficeOrMember,
     IsStaff,
-    IsStaffOrMember,
     RolePermissionsMixin,
 )
 from apps.shared.pii_logging import PIIReadLoggingMixin
@@ -253,15 +252,15 @@ def _build_member_queryset(request: Request, *, filtered: bool) -> QuerySet[Memb
         .annotate(latest=Max("payback_due_date"))
         .values("latest")
     )
-    # Count of the member's coop shares still awaiting office confirmation
-    # (unconfirmed, not rejected, not cancelled), the queryset form of
-    # ``AdminConfirmableMixin.is_pending``. Drives the gold "needs
-    # confirmation" badge on the Members table's coop-shares button + the
-    # member-detail card. Subquery so it doesn't fan out / clash with the other
-    # coop-share aggregates.
+    # The member's coop shares awaiting office confirmation, the queryset form
+    # of ``AdminConfirmableMixin.is_pending``; none for a rejected applicant,
+    # whose shares can't be confirmed. Drives the gold "needs confirmation"
+    # badge on the Members table's coop-shares button + the member-detail card.
+    # Subquery so it doesn't fan out / clash with the other coop-share aggregates.
     coop_shares_pending_count_sq = (
         CoopShare.objects.filter(
             member=OuterRef("pk"),
+            member__admin_rejected_at__isnull=True,
             admin_confirmed=False,
             admin_rejected_at__isnull=True,
             cancelled_at__isnull=True,
@@ -1017,7 +1016,7 @@ def _validated_offer_price(raw: Any) -> Any:
 class SubscriptionViewSet(
     RefetchForResponseMixin, RolePermissionsMixin, viewsets.ModelViewSet
 ):
-    read_permission = IsStaffOrMember
+    read_permission = IsOfficeOrMember
     write_permission = IsOffice
     serializer_class = SubscriptionSerializer
     pagination_class = OptionalLimitOffsetPagination

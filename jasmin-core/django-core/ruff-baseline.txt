@@ -52,8 +52,8 @@ apps/commissioning/services/email_dispatch.py: PLR0913 Too many parameters in fu
 apps/commissioning/services/forecast_service.py: C901 `_build_share_content_changes` is too complex (11 > 10)
 apps/commissioning/services/forecast_service.py: PLR0913 Too many parameters in function definition (13 > 5)
 apps/commissioning/services/forecast_service.py: PLR0913 Too many parameters in function definition (6 > 5)
-apps/commissioning/services/invoice_reminder.py: C901 `bulk_send_invoice_reminders` is too complex (18 > 10)
-apps/commissioning/services/invoice_reminder.py: PLR0915 Too many statements (72 > 50)
+apps/commissioning/services/invoice_reminder.py: C901 `bulk_send_invoice_reminders` is too complex (13 > 10)
+apps/commissioning/services/invoice_reminder.py: PLR0915 Too many statements (58 > 50)
 apps/commissioning/services/invoice_service.py: C901 `finalize_invoice` is too complex (16 > 10)
 apps/commissioning/services/member_cancellation.py: N806 Variable `_NON_CANCELLATION_ERRORS` in function should be lowercase
 apps/commissioning/services/member_cancellation.py: PLR0913 Too many parameters in function definition (8 > 5)

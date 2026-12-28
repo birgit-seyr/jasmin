@@ -27,6 +27,7 @@
   "company_name": "Firmenname",
   "coop_shares": "Genossenschaftsanteile",
   "country": "Land",
+  "name_and_address_locked": "Name und Adresse sind schon in Verwendung, zum Beispiel in Bestellungen, und bleiben deshalb unverändert.",
   "customer_data": "Kundendaten",
   "customer_facts": "Kundeninformationen",
   "due_date": "Fällig am",

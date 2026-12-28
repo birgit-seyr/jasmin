@@ -57,6 +57,7 @@
     "payments_sepa_mandate_confirmed": "SEPA-Mandat bestätigt",
     "gdpr_deletion_confirm": "Löschung bestätigen (DSGVO Art. 17)",
     "gdpr_deletion_approved": "Löschung abgeschlossen (DSGVO Art. 17)",
+    "gdpr_deletion_approved_contact_kept": "Löschung abgeschlossen, Kontaktdaten bleiben (DSGVO Art. 17)",
     "gdpr_deletion_rejected": "Löschung abgelehnt (DSGVO Art. 17)",
     "tenants_smtp_test": "SMTP-Test (interne Konfiguration)"
   },
@@ -85,6 +86,7 @@
     "payments_sepa_mandate_confirmed": "Wird gesendet, wenn ein Mitglied ein SEPA-Lastschriftmandat unterschreibt oder das Büro eines einträgt oder ersetzt. Nennt die Mandatsreferenz und die Gläubiger-ID, die IBAN nur verkürzt.",
     "gdpr_deletion_confirm": "Wird gesendet, nachdem jemand seine Daten löschen möchte. Enthält den 24-h-Bestätigungslink, der die Löschung dann tatsächlich auslöst.",
     "gdpr_deletion_approved": "Wird gesendet, nachdem das Büro die Löschanfrage freigegeben und die Anonymisierung ausgeführt wurde.",
+    "gdpr_deletion_approved_contact_kept": "Wird statt „Löschung abgeschlossen“ gesendet, wenn die gelöschte Person auch $t(terms.a_station_accusative) betreut: Die Kundendaten sind gelöscht, die Kontaktdaten bleiben für $t(terms.the_station_accusative) gespeichert. Die E-Mail muss das sagen.",
     "gdpr_deletion_rejected": "Wird gesendet, wenn das Büro die Löschanfrage ablehnt — z. B. wegen offener gesetzlicher Pflichten. Enthält die vom Büro angegebene Begründung.",
     "tenants_smtp_test": "Wird beim Klick auf „Test-E-Mail senden“ unter Konfiguration → E-Mail verschickt und bestätigt nur, dass der Versand klappt."
   }

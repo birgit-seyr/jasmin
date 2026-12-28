@@ -50,8 +50,14 @@ export interface SarMember {
   withdrawal_consent: string | null;
   /** @nullable */
   privacy_consent: string | null;
+  /** @nullable */
+  consent_withdrawn_at: string | null;
+  /** @nullable */
+  membership_paper_received_at: string | null;
   is_active: boolean;
   is_trial: boolean;
+  /** @nullable */
+  trial_converted_at: string | null;
   is_student: boolean;
   /** @nullable */
   entry_date: string | null;
@@ -68,6 +74,8 @@ export interface SarMember {
   admin_confirmed: boolean;
   /** @nullable */
   admin_confirmed_at: string | null;
+  /** @nullable */
+  admin_rejected_at: string | null;
   /** @nullable */
   admin_rejection_reason: string | null;
   /** @nullable */

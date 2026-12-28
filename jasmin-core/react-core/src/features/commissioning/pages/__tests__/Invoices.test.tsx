@@ -27,8 +27,14 @@ import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, fallback?: unknown) =>
-      typeof fallback === "string" ? fallback : key,
+    t: (key: string, options?: unknown) => {
+      if (typeof options === "string") return options;
+      // A confirm prompt names how many documents it acts on.
+      const count = (options as { count?: number } | undefined)?.count;
+      return key.includes(".confirm_") && count !== undefined
+        ? `${key} ${count}`
+        : key;
+    },
     i18n: { language: "de", changeLanguage: () => Promise.resolve() },
   }),
   Trans: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
@@ -198,6 +204,8 @@ vi.mock("@shared/ui", async () => ({
     selectedIds,
     payload,
     buttonText,
+    buttonProps,
+    confirmMessage,
     disabled,
     onSuccess,
   }: {
@@ -205,11 +213,15 @@ vi.mock("@shared/ui", async () => ({
     selectedIds: (string | number)[];
     payload?: Record<string, unknown>;
     buttonText: string;
+    buttonProps?: { danger?: boolean };
+    confirmMessage?: string;
     disabled?: boolean;
     onSuccess?: (res: unknown, ids: (string | number)[]) => void;
   }) => (
     <button
       data-testid={`bulk-${String(buttonText)}`}
+      data-confirm={confirmMessage}
+      data-danger={buttonProps?.danger ? "true" : undefined}
       disabled={disabled}
       onClick={async () => {
         try {
@@ -538,6 +550,61 @@ describe("bulk send by email", () => {
 });
 
 describe("bulk finalize", () => {
+  it("asks before it finalizes or deletes the selected invoices, and only deleting is red", () => {
+    renderPage();
+
+    const finalize = screen.getByTestId("bulk-commissioning.finalize_invoices");
+    const destroy = screen.getByTestId("bulk-commissioning.delete_invoices");
+    expect(finalize).toHaveAttribute("data-confirm", "commissioning.confirm_finalize_invoices 0");
+    expect(finalize).not.toHaveAttribute("data-danger");
+    expect(destroy).toHaveAttribute("data-confirm", "commissioning.confirm_delete_invoices 0");
+    expect(destroy).toHaveAttribute("data-danger", "true");
+  });
+
+  it("has nothing to finalize while no selected order has an invoice", async () => {
+    ordersOverviewHookMock.mockReturnValue({
+      data: [makeRow({ has_invoice: false, has_finalized_invoice: false, invoice_id: null })],
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    await userEvent.click(screen.getByText("select-all"));
+
+    expect(screen.getByTestId("bulk-commissioning.finalize_invoices")).toBeDisabled();
+  });
+
+  it("doesn't call an invoice's PDF missing while it is being made", async () => {
+    const MISSING = "commissioning.invoice_pdf_missing_tag";
+    let rows = [makeRow({ has_finalized_invoice: false, invoice_is_finalized: false })];
+    ordersOverviewHookMock.mockImplementation(() => ({ data: rows, refetch: vi.fn() }));
+    // The server finalizes the invoice; its PDF is stored only afterwards.
+    bulkFinalizeMock.mockImplementation(() => {
+      rows = [makeRow({ invoice_has_file: false })];
+      return Promise.resolve({
+        results: [{ success: true, delivery_note_id: "dn-77", invoice_id: "inv-42" }],
+      });
+    });
+    let failPdf: (reason: Error) => void = () => {};
+    vi.mocked(generateAndUploadInvoicePDF).mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        failPdf = reject;
+      }),
+    );
+    renderPage();
+
+    await userEvent.click(screen.getByText("select-all"));
+    await userEvent.click(screen.getByTestId("bulk-commissioning.finalize_invoices"));
+
+    await waitFor(() => expect(generateAndUploadInvoicePDF).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("row-invoice-number")).not.toHaveTextContent(MISSING);
+
+    failPdf(new Error("render failed"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("row-invoice-number")).toHaveTextContent(MISSING),
+    );
+  });
+
   it("says how many invoice PDFs could not be generated", async () => {
     ordersOverviewHookMock.mockReturnValue({
       data: [
@@ -595,9 +662,14 @@ describe("bulk finalize", () => {
     renderPage();
 
     await userEvent.click(screen.getByText("select-all"));
-    await userEvent.click(
-      screen.getByTestId("bulk-commissioning.finalize_invoices"),
+    // The prompts count the two invoices, not the three rows.
+    const finalize = screen.getByTestId("bulk-commissioning.finalize_invoices");
+    expect(finalize).toHaveAttribute("data-confirm", "commissioning.confirm_finalize_invoices 2");
+    expect(screen.getByTestId("bulk-commissioning.delete_invoices")).toHaveAttribute(
+      "data-confirm",
+      "commissioning.confirm_delete_invoices 2",
     );
+    await userEvent.click(finalize);
 
     await waitFor(() => expect(storedDeliveryNotes()).toEqual(["dn-77", "dn-78"]));
     expect(generateAndUploadInvoicePDF).toHaveBeenCalledTimes(1);

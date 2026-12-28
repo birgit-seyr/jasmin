@@ -13,14 +13,19 @@ import type { SarConsentRecord } from './sarConsentRecord';
 import type { SarCoopShare } from './sarCoopShare';
 import type { SarCoopShareTransfer } from './sarCoopShareTransfer';
 import type { SarDeletionRequestSummary } from './sarDeletionRequestSummary';
+import type { SarDeliveryNoteReseller } from './sarDeliveryNoteReseller';
 import type { SarEmailLogSection } from './sarEmailLogSection';
 import type { SarInvoiceReseller } from './sarInvoiceReseller';
 import type { SarMember } from './sarMember';
 import type { SarMemberLoan } from './sarMemberLoan';
+import type { SarOfferSending } from './sarOfferSending';
 import type { SarOrder } from './sarOrder';
+import type { SarReminderSending } from './sarReminderSending';
 import type { SarReseller } from './sarReseller';
 import type { SarShareDelivery } from './sarShareDelivery';
 import type { SarSubscription } from './sarSubscription';
+import type { SarSupplierPurchase } from './sarSupplierPurchase';
+import type { SarSupportTicket } from './sarSupportTicket';
 import type { SarUserInvitation } from './sarUserInvitation';
 
 /**
@@ -45,6 +50,11 @@ export interface AdminSubjectAccessBundle {
   charge_schedules: SarChargeSchedule[];
   reseller_orders: SarOrder[];
   reseller_invoices: SarInvoiceReseller[];
+  reseller_delivery_notes: SarDeliveryNoteReseller[];
+  supplier_purchases: SarSupplierPurchase[];
+  offer_sendings: SarOfferSending[];
+  reminder_sendings: SarReminderSending[];
+  support_tickets: SarSupportTicket[];
   email_log: SarEmailLogSection;
   deletion_requests: SarDeletionRequestSummary[];
   user_invitations: SarUserInvitation[];

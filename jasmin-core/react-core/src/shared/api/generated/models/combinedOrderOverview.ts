@@ -46,6 +46,8 @@ export interface CombinedOrderOverview {
   has_finalized_invoice: boolean;
   /** @nullable */
   invoice_finalized_at: string | null;
+  /** Whether the invoice's PDF is stored. The browser makes it after finalizing, so a finalized invoice can be without one. */
+  invoice_has_file: boolean;
   invoice_has_been_sent_to_reseller: boolean;
   /** @nullable */
   invoice_has_been_sent_to_reseller_at: string | null;

@@ -25,3 +25,32 @@ GET /api/commissioning/unconfirmed_trial_subscriptions/unconfirmed_count/ API pa
 GET /api/gdpr/admin/pending-deletions/ added the new `open_loans` enum value to the `pending/items/blocker_codes/items/code` response property for the response status `200`
 GET /api/gdpr/admin/pending-deletions/{request_id}/preview/ added the new `open_loans` enum value to the `retention_block_codes/items/code` response property for the response status `200`
 GET /api/gdpr/admin/preview-deletion/{user_id}/ added the new `open_loans` enum value to the `retention_block_codes/items/code` response property for the response status `200`
+
+# PATCH on a harvest or a purchase has always answered the summary row its PUT
+# documents; only the documented shape was the model's, so the answer never
+# carried the fields that now leave the schema.
+PATCH /api/commissioning/harvest/{id}/ removed the enum constraint from the `size` response property for the response status `200`
+PATCH /api/commissioning/harvest/{id}/ removed the enum constraint from the `unit` response property for the response status `200`
+PATCH /api/commissioning/harvest/{id}/ the response property `is_finalized` became nullable for the status `200`
+PATCH /api/commissioning/harvest/{id}/ the response property `share_article` became nullable for the status `200`
+PATCH /api/commissioning/harvest/{id}/ the response property `is_finalized` became optional for the status `200`
+PATCH /api/commissioning/harvest/{id}/ removed the required property `created_at` from the response with the `200` status
+PATCH /api/commissioning/harvest/{id}/ removed the required property `created_by` from the response with the `200` status
+PATCH /api/commissioning/harvest/{id}/ removed the required property `delivery_week` from the response with the `200` status
+PATCH /api/commissioning/harvest/{id}/ removed the required property `finalized_at` from the response with the `200` status
+PATCH /api/commissioning/harvest/{id}/ removed the required property `finalized_by` from the response with the `200` status
+PATCH /api/commissioning/harvest/{id}/ removed the required property `storage` from the response with the `200` status
+PATCH /api/commissioning/harvest/{id}/ removed the required property `year` from the response with the `200` status
+PATCH /api/commissioning/purchase/{id}/ removed the enum constraint from the `size` response property for the response status `200`
+PATCH /api/commissioning/purchase/{id}/ removed the enum constraint from the `unit` response property for the response status `200`
+PATCH /api/commissioning/purchase/{id}/ the response property `share_article` became nullable for the status `200`
+PATCH /api/commissioning/purchase/{id}/ the response property `organic_status` became optional for the status `200`
+PATCH /api/commissioning/purchase/{id}/ removed the required property `created_at` from the response with the `200` status
+PATCH /api/commissioning/purchase/{id}/ removed the required property `created_by` from the response with the `200` status
+PATCH /api/commissioning/purchase/{id}/ removed the required property `delivery_week` from the response with the `200` status
+PATCH /api/commissioning/purchase/{id}/ removed the required property `storage` from the response with the `200` status
+PATCH /api/commissioning/purchase/{id}/ removed the required property `year` from the response with the `200` status
+
+# The weekly plan's save has always answered 200; only the documented status
+# was 201, and the client reads the body of any 2xx.
+POST /api/staff/weekly_plan/ removed the success response with the status `201`

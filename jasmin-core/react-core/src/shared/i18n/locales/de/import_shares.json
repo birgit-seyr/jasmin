@@ -16,6 +16,7 @@
   "batch_title": "{{file}} · KW {{week}}/{{year}}",
   "has_errors": "{{n}} Zeile(n) haben Validierungsfehler. Datei korrigieren und erneut hochladen.",
   "errors": "Fehler",
+  "errors_first_rows": "Fehler (die ersten {{shown}} von {{n}} Zeilen)",
   "diff_summary": "Vorschau: {{a}} hinzugefügt · {{u}} aktualisiert · {{r}} entfernt",
   "added": "Hinzugefügt",
   "updated": "Aktualisiert",

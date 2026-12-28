@@ -502,15 +502,15 @@ allowlist until a follow-up migration explicitly rewrites the function body.
 `FinalizedProtectedMixin` model — adding a field, renaming it, dropping it —
 needs a follow-up migration that rebuilds the trigger function with the matching
 `PROTECTED_TABLES[<table>]["allowed"]` list. Copy the builder of migration
-`0055_finalized_rows_release_deleted_users`, which is self-contained. Give
+`0061_finalized_lines_release_their_notes`, which is self-contained. Give
 the rebuild a real `reverse_sql` that restores the previous function body — a
 trigger-body swap touches no data, so it is genuinely reversible, and 0002,
-0015, 0024 and 0055 each declare one. (The `noop` reverses in 0002 belong to its
-reference-data seeds, which are a different case.) Same column names on both
-sides.
+0015, 0024, 0055 and 0061 each declare one. (The `noop` reverses in 0002 belong
+to its reference-data seeds, which are a different case.) Same column names on
+both sides.
 
-**Any of the ten functions: copy 0055, not 0002 or 0024.**
-`apps/commissioning/migrations/0055_finalized_rows_release_deleted_users.py`
+**Any of the ten functions: copy 0061, not an earlier one.**
+`apps/commissioning/migrations/0061_finalized_lines_release_their_notes.py`
 holds the current bodies of all ten. A rebuild has to keep two parts of them
 that the allowlists don't show:
 
@@ -522,6 +522,10 @@ that the allowlists don't show:
   NULL, because deleting a user empties them. They are deliberately not in
   `ALLOWED_FINALIZED_UPDATES`, which would let them be changed to another person
   (`test_finalized_allowlist_sync.py` and `test_user_deletion.py` beside it).
+  On the six content tables `note` may become NULL as well, because erasing a
+  reseller clears the free text of its documents; the erasure writes through
+  `_base_manager`, as the models' own queryset still refuses
+  (`test_finalized_line_notes.py`).
 
 Symptoms to grep for if you suspect drift:
 
@@ -1485,11 +1489,13 @@ npm run lint:fix                 # Auto-fix issues
 **Build & deploy:** there are no `make prod-*` targets, but there IS a committed
 flow — run `./scripts/deploy.sh` from the repo root on the server. It is
 idempotent: validates `.env`, issues the wildcard cert, pulls the newest build
-of every image tag and builds, tags the build as a release (`<UTC time>-<git
-hash>`, the last five kept), snapshots the database, runs the new migrations on
-a copy of it (`scripts/migration_trial.sh`, which stops the deploy before
-anything changes when one fails), brings the core stack up, waits for backend
-health, migrates.
+of every image tag and builds under a release tag (`<UTC time>-<git hash>`, the
+last five kept), runs the new migrations on a copy of the database
+(`scripts/migration_trial.sh`), snapshots it — a failure of either stops the
+deploy before anything changes, the tag the services run included — then moves
+that tag to the release, brings the core stack up, waits for backend health,
+migrates. A bare `docker compose build` skips all of that and moves the running
+tag at once.
 `scripts/update.sh` is the "I pushed — now what?" wrapper around it, and it
 deploys only a commit CI and E2E passed: before it fast-forwards it asks the
 GitHub API (no token — the repository is public) for the newest CI run and the

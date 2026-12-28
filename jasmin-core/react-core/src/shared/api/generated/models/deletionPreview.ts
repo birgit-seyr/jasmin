@@ -21,6 +21,8 @@ export interface DeletionPreview {
   persona: string;
   has_member: boolean;
   has_reseller: boolean;
+  /** A delivery station runs on the reseller's contact: the erasure leaves it in place and clears only its order email address. */
+  contact_kept_for_station: boolean;
   can_anonymize_now: boolean;
   retention_blocks: string[];
   retention_block_codes: RetentionBlocker[];

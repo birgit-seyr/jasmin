@@ -20,6 +20,7 @@ from typing import Any
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.http import FileResponse
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
@@ -240,6 +241,10 @@ class ConsentDocumentViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             qs = qs.filter(kind=kind)
         if locale:
             qs = qs.filter(locale=locale)
+        # A version that isn't in force yet is the office's draft; everyone
+        # else reads what a visitor can be asked to agree to, now or earlier.
+        if not has_any_role(self.request, *IsOffice.required_roles):
+            qs = qs.filter(valid_from__lte=timezone.localdate())
         return qs
 
     @extend_schema(
@@ -390,11 +395,15 @@ class ConsentRecordViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             Member, target_member_id, "Member", error_cls=MemberNotFound
         )
 
+        # The address and the browser are evidence of the member's own act.
+        # When the office records a consent given on paper, they would be the
+        # office's; the audit log names who recorded it.
+        by_the_member = str(member.pk) == str(own_member_id(request))
         record = ConsentService.record(
             member=member,
             document=document,
-            ip_address=client_ip(request) or None,
-            user_agent=request.headers.get("user-agent", ""),
+            ip_address=(client_ip(request) or None) if by_the_member else None,
+            user_agent=request.headers.get("user-agent", "") if by_the_member else "",
         )
         return Response(
             ConsentRecordSerializer(record).data, status=status.HTTP_201_CREATED

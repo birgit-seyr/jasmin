@@ -81,6 +81,8 @@ export interface InvoiceReseller {
   readonly document_hash: string | null;
   readonly recipient_snapshot: unknown;
   /** @nullable */
+  readonly early_payment_discount_until: string | null;
+  /** @nullable */
   readonly has_been_sent_to_reseller_at: string | null;
   /** @nullable */
   readonly has_been_sent_to_accounting_at: string | null;

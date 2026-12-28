@@ -27,6 +27,7 @@
   "company_name": "Company name",
   "coop_shares": "Cooperative shares",
   "country": "Country",
+  "name_and_address_locked": "The name and address are already in use, for example in orders, and stay as they are.",
   "customer_data": "Customer data",
   "customer_facts": "Customer information",
   "due_date": "Due on",

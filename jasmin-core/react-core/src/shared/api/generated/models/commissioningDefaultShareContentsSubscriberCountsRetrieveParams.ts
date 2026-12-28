@@ -11,9 +11,9 @@ export type CommissioningDefaultShareContentsSubscriberCountsRetrieveParams = {
   /** Share option (e.g. HARVEST_SHARE, CHICKEN_SHARE) */
   share_option?: CommissioningDefaultShareContentsSubscriberCountsRetrieveShareOption;
   /**
-   * Year (YYYY format)
+   * Accepted and ignored: the counts are a snapshot at today's date.
    * @minimum 1900
    * @maximum 2100
    */
-  year: number;
+  year?: number;
 };

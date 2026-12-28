@@ -16,6 +16,21 @@ notice is in `CHANGELOG.md`.
   upload limits don't apply to it. The parser answers a JSON body over 5 MB with
   status 413 before parsing it; a `JSON_BODY_MAX_BYTES` setting changes the
   ceiling. Without the step everything works as before.
+- A share size's `description` and a station day's `special_instructions` are
+  HTML, and jasmin now cleans them when they are written: only headings, bold,
+  italic, underline, strike, lists, colours and links stay. What stays is
+  respelled: a plain `&`, `<` or `>` comes back as `&amp;`, `&lt;` or `&gt;`, a
+  link gains `rel="noopener noreferrer"` and loses its `target`, and a style
+  keeps only its colours, written as `color:rgb(230, 0, 0)`. Nothing is
+  refused. A sync that compares what it sent with what jasmin holds compares
+  against the HTML jasmin returned, or it writes the field again on every run.
+- A tenant's mail no longer logs in with the host's own `EMAIL_HOST_USER` /
+  `EMAIL_HOST_PASSWORD`. Until now it did when the tenant's email settings
+  named the host's `EMAIL_HOST` and `EMAIL_PORT` and stored neither a username
+  nor a password. If a tenant sends that way, store the login in its email
+  settings (`TenantEmailConfig.smtp_username`, `smtp_password`), or its mail
+  goes out without a login and the mail server refuses it. Tenants with a
+  stored login, and hosts that configure `MAILERS`, need nothing.
 
 ## v2026.12.22
 

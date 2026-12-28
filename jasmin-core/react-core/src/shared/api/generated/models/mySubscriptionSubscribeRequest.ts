@@ -7,13 +7,9 @@
  */
 
 /**
- * Member self-service subscription ("Abo") input. The member chooses the
- * share-type variation, amount, billing cycle, delivery station+day, and
- * start date; everything authoritative — ``member`` (taken from the token),
- * ``is_trial`` (forced False), ``price_per_delivery`` (derived from the
- * variation), ``admin_confirmed`` (stays False) — is set server-side in
- * :class:`MySubscriptionSubscribeView`. The draft is office-confirmed (and its
- * deliveries materialised) through the existing abo confirmation flow.
+ * A subscription someone asks for themselves: the share size, quantity,
+ * payment cycle, station day and dates. The server sets the price unless the
+ * farm allows solidarity pricing. The result is a draft the office confirms.
  */
 export interface MySubscriptionSubscribeRequest {
   /** @minLength 1 */

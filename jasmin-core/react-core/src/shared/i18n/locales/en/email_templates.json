@@ -57,6 +57,7 @@
     "payments_sepa_mandate_confirmed": "SEPA mandate confirmed",
     "gdpr_deletion_confirm": "Deletion confirmation (GDPR Art. 17)",
     "gdpr_deletion_approved": "Deletion completed (GDPR Art. 17)",
+    "gdpr_deletion_approved_contact_kept": "Deletion completed, contact details stay (GDPR Art. 17)",
     "gdpr_deletion_rejected": "Deletion rejected (GDPR Art. 17)",
     "tenants_smtp_test": "SMTP test (internal configuration)"
   },
@@ -85,6 +86,7 @@
     "payments_sepa_mandate_confirmed": "Sent when a member signs a SEPA direct debit mandate, or the office enters or replaces one. Names the mandate reference and the creditor identifier, and the IBAN only shortened.",
     "gdpr_deletion_confirm": "Sent after someone requests their data be deleted. Contains the 24-hour confirmation link that actually triggers the deletion.",
     "gdpr_deletion_approved": "Sent after the office approves the deletion request and the anonymization has been executed.",
+    "gdpr_deletion_approved_contact_kept": "Sent instead of \"Deletion completed\" when the erased person also hosts a delivery station: the customer data is deleted, and the contact details stay on file for the station. The email has to say so.",
     "gdpr_deletion_rejected": "Sent when the office rejects the deletion request — e.g. due to open legal obligations. Contains the reason given by the office.",
     "tenants_smtp_test": "Sent when \"Send test email\" is clicked under Configuration → Email; it only confirms that sending works."
   }

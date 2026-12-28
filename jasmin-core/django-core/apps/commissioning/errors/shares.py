@@ -175,6 +175,13 @@ class ForecastNotFound(NotFoundError):
     code = "forecast.not_found"
 
 
+class ForecastAlreadyPlanned(ConflictError):
+    """A forecast copied to the next week is left out when that week already
+    has one for the same article, unit and size."""
+
+    code = "forecast.already_planned"
+
+
 class PlotAlreadyExists(ConflictError):
     """Another active plot has the same name, ignoring upper and lower case:
     forecasts and the harvest lists tell plots apart by name."""
@@ -350,6 +357,13 @@ class ShareImportFileAlreadyUsed(ConflictError):
     new batch. ``details`` carries ``batch_id`` and ``status``."""
 
     code = "share_import.file_already_used"
+
+
+class ShareImportFileTooLarge(BadRequestError):
+    """The uploaded file is larger than the import reads. ``details`` carries
+    ``max_megabytes``."""
+
+    code = "share_import.file_too_large"
 
 
 class ShareImportValidationFailed(BadRequestError):

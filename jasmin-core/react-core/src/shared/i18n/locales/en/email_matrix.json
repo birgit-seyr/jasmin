@@ -39,8 +39,12 @@
     "gdpr": {
         "deletion_confirm": "Deletion confirm",
         "deletion_approved": "Deletion approved",
+        "deletion_approved_contact_kept": "Deletion approved, contact details stay",
         "deletion_rejected": "Deletion rejected",
         "deletion_pending_admin_office": "Deletion request (office notice)"
+    },
+    "tenants": {
+        "smtp_test": "SMTP test"
     },
     "purposes": {
         "invoice_reseller": "Invoice to reseller",

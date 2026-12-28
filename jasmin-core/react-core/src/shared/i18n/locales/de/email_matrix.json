@@ -39,8 +39,12 @@
     "gdpr": {
         "deletion_confirm": "Löschbestätigung",
         "deletion_approved": "Löschung freigegeben",
+        "deletion_approved_contact_kept": "Löschung freigegeben, Kontaktdaten bleiben",
         "deletion_rejected": "Löschung abgelehnt",
         "deletion_pending_admin_office": "Löschantrag (Hinweis ans Büro)"
+    },
+    "tenants": {
+        "smtp_test": "SMTP-Test"
     },
     "purposes": {
         "invoice_reseller": "Rechnung an Wiederverkäufer",

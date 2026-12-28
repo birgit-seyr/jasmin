@@ -21,7 +21,7 @@
     "no_invoice": "No invoice for this delivery note",
     "delivery_note_not_finalized": "Delivery note is not finalized",
     "invoice_not_finalized": "Invoice is not finalized",
-    "invoice_cancelled": "Invoice has been cancelled",
+    "invoice_cancelled": "Invoice has been canceled",
     "invoice_paid": "Invoice is already paid",
     "pdf_missing": "PDF is missing",
     "no_email_address": "No email address on file",

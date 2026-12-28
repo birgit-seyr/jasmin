@@ -47,7 +47,7 @@
       "not_confirmed": "Nur bestätigte Abos können gekündigt werden.",
       "not_sunday": "Das Kündigungsdatum muss auf einen Sonntag fallen (Ende der Lieferwoche).",
       "in_past": "Das Kündigungsdatum darf nicht in der Vergangenheit liegen — frühestens der nächste Sonntag ist möglich.",
-      "before_valid_from": "Das Kündigungsdatum muss am oder nach dem Startdatum des Abos liegen.",
+      "before_valid_from": "Das Kündigungsdatum liegt frühestens am Sonntag vor dem Startdatum des Abos.",
       "after_valid_until": "Das Kündigungsdatum muss am oder vor dem Enddatum des Abos liegen.",
       "no_sunday_remains": "Zwischen heute und dem Abo-Ende liegt kein gültiger Sonntag mehr — das Abo läuft regulär aus.",
       "effective_at_format": "Ungültiges Datumsformat — erwartet wird JJJJ-MM-TT.",
@@ -108,6 +108,7 @@
     "confirmation_date_in_future": "Das Bestätigungsdatum darf nicht in der Zukunft liegen.",
     "confirmation_date_after_exit": "Das Bestätigungsdatum darf nicht nach dem Austrittsdatum des Mitglieds liegen. Bitte ein Datum bis zum Austrittsdatum wählen.",
     "has_active_subscriptions": "Eine Kündigung ist nur möglich, wenn keine aktiven Abos mehr bestehen. Bitte zuerst die Abos kündigen oder auslaufen lassen.",
+    "subscription_under_notice": "Ein Abo läuft noch bis {{runs_until}}. Die Mitgliedschaft kann frühestens zu diesem Datum enden.",
     "not_found": "Mitglied nicht gefunden.",
     "cancel": {
       "effective_at_format": "Ungültiges Datumsformat — erwartet wird JJJJ-MM-TT.",
@@ -282,6 +283,9 @@
   },
   "invoice": {
     "not_found": "Rechnung nicht gefunden.",
+    "already_paid": "Diese Rechnung ist bereits als bezahlt markiert.",
+    "not_paid": "Diese Rechnung ist nicht als bezahlt markiert.",
+    "cancelled_not_payable": "Diese Rechnung wurde storniert und kann nicht als bezahlt markiert werden.",
     "e_invoice_missing": "Für diese Rechnung sind PDF und E-Rechnung nicht gespeichert, daher gibt es keine E-Rechnung zum Herunterladen.",
     "e_invoice_failed": "Die E-Rechnung (PDF) konnte nicht erstellt werden. Bitte später erneut versuchen; das normale PDF lässt sich weiterhin herunterladen.",
     "cannot_cancel_self": "Eine Rechnung kann sich nicht selbst stornieren.",
@@ -582,7 +586,8 @@
     "unsupported_language": "Diese Sprache wird nicht unterstützt. Bitte eine der verfügbaren Sprachen wählen."
   },
   "forecast": {
-    "not_found": "Prognose nicht gefunden."
+    "not_found": "Prognose nicht gefunden.",
+    "already_planned": "Für die nächste Woche gibt es zu diesem Artikel schon eine Ernteprognose."
   },
   "gdpr": {
     "deletion_not_pending_admin": "Diese Löschanfrage wartet nicht auf eine Freigabe und kann nicht bearbeitet werden.",
@@ -650,6 +655,7 @@
   "finalize": {
     "app_label_invalid": "Ungültiges „app_label“ — nur „commissioning“ ist zulässig.",
     "ids_invalid": "„ids“ darf nur Text-IDs enthalten.",
+    "line_of_draft": "Eine einzelne Position lässt sich nicht finalisieren – sie wird mit ihrer Bestellung, ihrem Lieferschein oder ihrer Rechnung finalisiert.",
     "model_invalid": "Dieser Modelltyp existiert nicht oder kann nicht finalisiert werden.",
     "model_required": "Der Parameter „model“ ist erforderlich.",
     "one_way_model": "Finalisierte Belege sind gesetzlich unveränderlich und können nicht wieder entfinalisiert werden. Für eine Rückabwicklung bitte eine Stornierung erstellen, für eine Korrektur ein Korrekturdokument."
@@ -658,6 +664,7 @@
     "apply_failed": "Der Import konnte nicht angewendet werden.",
     "batch_in_terminal_status": "Dieser Import wurde bereits angewendet oder durch einen neueren ersetzt und kann nicht erneut geprüft oder angewendet werden. Bitte eine neue Datei hochladen.",
     "file_already_used": "Diese Datei gilt für diese Woche bereits. Für eine Korrektur bitte eine geänderte oder neu exportierte Datei hochladen.",
+    "file_too_large": "Die Datei ist größer als {{max_megabytes}} MB. Der Export einer Woche ist weit kleiner – bitte prüfen, ob es die richtige Datei ist.",
     "invalid_status": "Der Import-Batch ist in einem Status, der nicht angewendet werden kann (benötigt „preview_ready“ oder „validated“).",
     "mapping_target_missing": "Die interne ID gehört zu keinem Objekt der gewählten Art. Bitte die ID $t(terms.the_station_genitive), der $t(terms.share_variation) bzw. des Liefertags prüfen.",
     "validation_failed": "Einige Zeilen der Datei sind ungültig, der Import wurde nicht angewendet. Die Zeilenprüfung zeigt, welche Zeilen betroffen sind und was zu korrigieren ist."
@@ -709,8 +716,8 @@
     "absence_category_in_use": "Diese Abwesenheitskategorie kann nicht gelöscht werden, weil noch Abwesenheiten auf sie verweisen. Stattdessen deaktivieren.",
     "weekly_plan_category_shrink_blocked": "Die Zeilenzahl kann nicht verringert werden, weil in den wegfallenden Zeilen noch Einträge stehen. Bitte diese Einträge zuerst entfernen.",
     "weekly_plan_category_deactivation_blocked": "Die Kategorie kann nicht deaktiviert werden, solange sie in dieser oder einer späteren Woche noch Einträge hat (KW {{week_list}}). Bitte diese Einträge zuerst in andere Kategorien verschieben oder entfernen.",
-    "weekly_plan_copy_source_rows_out_of_range": "Die Quellwoche enthält Einträge in Zeilen, die es in der Kategorie nicht mehr gibt, weil deren Zeilenzahl inzwischen verringert wurde. Kopiert würden diese Einträge unsichtbar mitwandern und beim nächsten Speichern der Zielwoche gelöscht. Bitte die Zeilenzahl der Kategorie wieder erhöhen oder die betroffenen Einträge in der Quellwoche entfernen.",
-    "weekly_plan_copy_source_category_inactive": "Die Quellwoche enthält Einträge in Kategorien, die deaktiviert sind. Der Wochenplan zeigt nur aktive Kategorien; kopiert würden diese Einträge unsichtbar mitwandern und beim nächsten Speichern der Zielwoche gelöscht. Bitte die Kategorie wieder aktivieren oder die betroffenen Einträge in der Quellwoche entfernen.",
+    "weekly_plan_copy_source_rows_out_of_range": "Die Quellwoche enthält Einträge in Zeilen, die es in der Kategorie nicht mehr gibt, weil deren Zeilenzahl inzwischen verringert wurde. Kopiert würden diese Einträge unsichtbar mitwandern und beim nächsten Speichern der Zielwoche gelöscht. Bitte die Zeilenzahl der Kategorie wieder erhöhen oder, falls die Quellwoche noch nicht vorbei ist, die betroffenen Einträge dort entfernen.",
+    "weekly_plan_copy_source_category_inactive": "Die Quellwoche enthält Einträge in Kategorien, die deaktiviert sind. Der Wochenplan zeigt nur aktive Kategorien; kopiert würden diese Einträge unsichtbar mitwandern und beim nächsten Speichern der Zielwoche gelöscht. Bitte die Kategorie wieder aktivieren oder, falls die Quellwoche noch nicht vorbei ist, die betroffenen Einträge dort entfernen.",
     "employee_short_name_taken": "Eine andere MitarbeiterIn hat bereits diesen Namen für den Wochenplan, auch wenn sie deaktiviert ist.",
     "weekly_plan_category_sort_order_taken": "Eine andere Wochenplankategorie hat bereits diese Reihenfolge, auch wenn sie deaktiviert ist.",
     "absence_category_name_taken": "Eine andere Abwesenheitskategorie hat bereits diese Bezeichnung, auch wenn sie deaktiviert ist.",
@@ -720,6 +727,7 @@
     "employee_absent": "Diese MitarbeiterIn ist an dem Tag abwesend und kann dort nicht eingeplant werden.",
     "employee_inactive": "Diese MitarbeiterIn ist deaktiviert und kann nicht neu eingeplant werden.",
     "weekly_plan_changed_meanwhile": "Diese Woche wurde inzwischen an anderer Stelle geändert. Die Änderung wurde nicht gespeichert; die Woche wird neu geladen.",
+    "weekly_plan_week_past": "Diese Woche ist vorbei und lässt sich nicht mehr ändern.",
     "saturday_shift_no_place": "Am Samstag dieser Woche ist im Wochenplan keine Zeile mehr frei. Bitte einer Kategorie eine Zeile mehr geben oder am Samstag jemanden herausnehmen.",
     "hr_system_not_set_up": "Der Abgleich mit dem externen Zeiterfassungssystem ist nicht eingerichtet. Bitte unter Konfiguration → App → Externes Zeiterfassungssystem einschalten und Adresse und API-Token hinterlegen.",
     "hr_system_token_rejected": "Das externe Zeiterfassungssystem nimmt das hinterlegte API-Token nicht an. Bitte ein gültiges Token unter Konfiguration → App → Externes Zeiterfassungssystem eintragen.",

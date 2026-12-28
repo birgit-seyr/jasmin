@@ -14,4 +14,6 @@
 export interface AdminFiledDeletion {
   request_id: string;
   state: string;
+  /** A delivery station runs on the reseller's contact: the erasure left it in place and cleared only its order email address. */
+  contact_kept_for_station: boolean;
 }

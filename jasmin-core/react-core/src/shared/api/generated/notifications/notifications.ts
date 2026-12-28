@@ -771,8 +771,9 @@ export const useNotificationsEmailTemplatesReset = <TError = ErrorResponse,
       return useMutation(getNotificationsEmailTemplatesResetMutationOptions(options), queryClient);
     }
     /**
- * Send a real email to the requesting user (or a custom recipient)
- * using the current saved template + sample context.
+ * Send a real email with the current saved template + sample context
+ * to the requesting user, or to the tenant's contact address when the
+ * body names it as ``recipient``.
  */
 export const notificationsEmailTemplatesTestSend = (
     slug: string,
@@ -829,8 +830,9 @@ const {mutation: mutationOptions} = options ?
     export type NotificationsEmailTemplatesTestSendMutationVariables = {slug: string;data?: TestSendRequest;params?: NotificationsEmailTemplatesTestSendParams}
 
     /**
- * Send a real email to the requesting user (or a custom recipient)
- * using the current saved template + sample context.
+ * Send a real email with the current saved template + sample context
+ * to the requesting user, or to the tenant's contact address when the
+ * body names it as ``recipient``.
  */
 export const useNotificationsEmailTemplatesTestSend = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsEmailTemplatesTestSend>>, TError,NotificationsEmailTemplatesTestSendMutationVariables, TContext>, }

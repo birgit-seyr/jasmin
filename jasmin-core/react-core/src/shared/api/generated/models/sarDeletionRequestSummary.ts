@@ -7,19 +7,24 @@
  */
 
 /**
- * ``apps.gdpr.models.DeletionRequest`` row. Token + IP are
- * SKIPPED — neither is meaningful to the data subject in their
- * own SAR (the token is consumed by the time the SAR is read).
- * ``admin_decided_by`` FK skipped (other user's id).
+ * ``apps.gdpr.models.DeletionRequest`` row. The token is skipped (it is
+ * consumed by the time the SAR is read), and so is the ``admin_decided_by``
+ * FK (another user's id). ``requested_ip`` is null on a request the office
+ * recorded.
  */
 export interface SarDeletionRequestSummary {
   id: string;
   requested_at: string;
   requested_email: string;
+  channel: string;
+  /** @nullable */
+  requested_ip: string | null;
   state: string;
   requires_admin_approval: boolean;
   /** @nullable */
   email_confirmed_at: string | null;
+  /** @nullable */
+  email_confirmed_ip: string | null;
   admin_confirmed: boolean;
   /** @nullable */
   admin_confirmed_at: string | null;

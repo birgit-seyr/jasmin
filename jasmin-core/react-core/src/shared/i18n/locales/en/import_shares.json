@@ -16,6 +16,7 @@
   "batch_title": "{{file}} · week {{week}}/{{year}}",
   "has_errors": "{{n}} row(s) have validation errors. Fix the file and re-upload.",
   "errors": "Errors",
+  "errors_first_rows": "Errors (the first {{shown}} of {{n}} rows)",
   "diff_summary": "Preview: {{a}} added · {{u}} updated · {{r}} removed",
   "added": "Added",
   "updated": "Updated",

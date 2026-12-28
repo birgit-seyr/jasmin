@@ -8438,7 +8438,7 @@ export const useCommissioningDefaultShareContentsBulkUpdatePartialUpdate = <TErr
  * Active-subscriber snapshot per physical share_type_variation of the share option, keyed by variation id — the same count the forward ``needed_amount`` uses. Read-only; drives the reverse 'total → per-share' planning suggestion (the split math runs client-side).
  */
 export const commissioningDefaultShareContentsSubscriberCountsRetrieve = (
-    params: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams,
+    params?: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams,
  signal?: AbortSignal
 ) => {
 
@@ -8461,7 +8461,7 @@ export const getCommissioningDefaultShareContentsSubscriberCountsRetrieveQueryKe
     }
 
 
-export const getCommissioningDefaultShareContentsSubscriberCountsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError = ErrorResponse>(params: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>>, }
+export const getCommissioningDefaultShareContentsSubscriberCountsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError = ErrorResponse>(params?: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -8485,7 +8485,7 @@ export type CommissioningDefaultShareContentsSubscriberCountsRetrieveQueryError 
 
 /** Active-subscriber snapshot per physical share_type_variation of the share option, keyed by variation id — the same count the forward ``needed_amount`` uses. Read-only; drives the reverse 'total → per-share' planning suggestion (the split math runs client-side). */
 export function useCommissioningDefaultShareContentsSubscriberCountsRetrieve<TData = Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError = ErrorResponse>(
- params: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>> & Pick<
+ params: undefined |  CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>,
           TError,
@@ -8496,7 +8496,7 @@ export function useCommissioningDefaultShareContentsSubscriberCountsRetrieve<TDa
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError> }
 /** Active-subscriber snapshot per physical share_type_variation of the share option, keyed by variation id — the same count the forward ``needed_amount`` uses. Read-only; drives the reverse 'total → per-share' planning suggestion (the split math runs client-side). */
 export function useCommissioningDefaultShareContentsSubscriberCountsRetrieve<TData = Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError = ErrorResponse>(
- params: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>> & Pick<
+ params?: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>,
           TError,
@@ -8507,12 +8507,12 @@ export function useCommissioningDefaultShareContentsSubscriberCountsRetrieve<TDa
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError> }
 /** Active-subscriber snapshot per physical share_type_variation of the share option, keyed by variation id — the same count the forward ``needed_amount`` uses. Read-only; drives the reverse 'total → per-share' planning suggestion (the split math runs client-side). */
 export function useCommissioningDefaultShareContentsSubscriberCountsRetrieve<TData = Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError = ErrorResponse>(
- params: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>>, }
+ params?: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError> }
 /** Active-subscriber snapshot per physical share_type_variation of the share option, keyed by variation id — the same count the forward ``needed_amount`` uses. Read-only; drives the reverse 'total → per-share' planning suggestion (the split math runs client-side). */
 export function useCommissioningDefaultShareContentsSubscriberCountsRetrieve<TData = Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError = ErrorResponse>(
- params: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>>, }
+ params?: CommissioningDefaultShareContentsSubscriberCountsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningDefaultShareContentsSubscriberCountsRetrieve>>, TError> } {
 
@@ -13681,6 +13681,7 @@ export const useCommissioningHarvestUpdate = <TError = ErrorResponse,
       return useMutation(getCommissioningHarvestUpdateMutationOptions(options), queryClient);
     }
     /**
+ * Update a harvest and return its updated summary.
  * @param id Ein eindeutiger Wert, der harvest identifiziert.
  */
 export const commissioningHarvestPartialUpdate = (
@@ -13690,7 +13691,7 @@ export const commissioningHarvestPartialUpdate = (
 ) => {
 
 
-      return axiosService<Harvest>(
+      return axiosService<DocumentationSummaryRow>(
       {url: `/api/commissioning/harvest/${id}/`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: patchedHarvestRequest, signal
@@ -13737,7 +13738,8 @@ const {mutation: mutationOptions} = options ?
 /** Ein eindeutiger Wert, der harvest identifiziert. */
 id: string;data?: PatchedHarvestRequest}
 
-    export const useCommissioningHarvestPartialUpdate = <TError = ErrorResponse,
+    /** Update a harvest and return its updated summary. */
+export const useCommissioningHarvestPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningHarvestPartialUpdate>>, TError,CommissioningHarvestPartialUpdateMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof commissioningHarvestPartialUpdate>>,
@@ -24684,6 +24686,7 @@ export const useCommissioningPurchaseUpdate = <TError = ErrorResponse,
       return useMutation(getCommissioningPurchaseUpdateMutationOptions(options), queryClient);
     }
     /**
+ * Update a purchase and return its updated summary.
  * @param id Ein eindeutiger Wert, der purchase identifiziert.
  */
 export const commissioningPurchasePartialUpdate = (
@@ -24693,7 +24696,7 @@ export const commissioningPurchasePartialUpdate = (
 ) => {
 
 
-      return axiosService<Purchase>(
+      return axiosService<DocumentationSummaryRow>(
       {url: `/api/commissioning/purchase/${id}/`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: patchedPurchaseRequest, signal
@@ -24740,7 +24743,8 @@ const {mutation: mutationOptions} = options ?
 /** Ein eindeutiger Wert, der purchase identifiziert. */
 id: string;data?: PatchedPurchaseRequest}
 
-    export const useCommissioningPurchasePartialUpdate = <TError = ErrorResponse,
+    /** Update a purchase and return its updated summary. */
+export const useCommissioningPurchasePartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningPurchasePartialUpdate>>, TError,CommissioningPurchasePartialUpdateMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof commissioningPurchasePartialUpdate>>,

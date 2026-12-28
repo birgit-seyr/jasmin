@@ -13,4 +13,6 @@ export interface PublicRegisterResponse {
   user_id?: string | null;
   coop_shares_created?: number;
   consent_records_created?: number;
+  /** True when the chosen share size or station day was full, so the subscription joined the waiting list. */
+  subscription_on_waiting_list?: boolean;
 }

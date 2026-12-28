@@ -43,6 +43,8 @@ export interface SarInvoiceReseller {
   /** @nullable */
   due_date: string | null;
   /** @nullable */
+  early_payment_discount_until: string | null;
+  /** @nullable */
   paid_at: string | null;
   has_been_paid: boolean;
   is_finalized: boolean;
