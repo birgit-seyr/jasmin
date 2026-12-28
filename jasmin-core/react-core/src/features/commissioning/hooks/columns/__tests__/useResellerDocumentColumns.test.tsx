@@ -137,6 +137,25 @@ describe("useResellerDocumentColumns", () => {
     );
   });
 
+  it("marks a finalized invoice whose PDF was never stored, and no other", () => {
+    const { result } = renderHook(() => useResellerDocumentColumns());
+    const invoice = { invoice_id: "inv-1", invoice_number: "RE-1" };
+    const cell = (fields: Partial<CombinedOrderOverview>) =>
+      cellText(result.current.invoiceNumber, row({ ...invoice, ...fields }));
+
+    expect(cell({ has_finalized_invoice: true, invoice_has_file: false })).toContain(
+      "commissioning.invoice_pdf_missing_tag",
+    );
+    expect(cell({ has_finalized_invoice: true, invoice_has_file: true })).not.toContain(
+      "commissioning.invoice_pdf_missing_tag",
+    );
+    // A draft has no PDF yet, and a row from a release without the field says nothing.
+    expect(cell({ has_finalized_invoice: false, invoice_has_file: false })).not.toContain(
+      "commissioning.invoice_pdf_missing_tag",
+    );
+    expect(cell({ has_finalized_invoice: true })).not.toContain("commissioning.invoice_pdf_missing_tag");
+  });
+
   it("shows the net total as money, and a missing one as zero", () => {
     const { result } = renderHook(() => useResellerDocumentColumns());
 

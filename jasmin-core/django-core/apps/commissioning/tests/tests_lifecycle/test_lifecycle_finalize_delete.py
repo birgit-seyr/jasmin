@@ -360,30 +360,109 @@ class TestCascadeFinalize:
         terms = invoice.reseller.get_payment_terms_days()
         assert invoice.due_date == invoice.date + datetime.timedelta(days=terms)
 
-    def test_finalizing_dates_the_due_date_from_the_issued_invoice(self, tenant):
-        """A draft whose date or terms changed after it was made is due by the
-        date and terms it is issued with."""
-        _ensure_settings(connection.tenant)
+    def _draft_invoice_dated(self, date, *, terms):
         order = _make_order_with_content()
         dn = DeliveryNoteService.create_from_order(order=order)
         DeliveryNoteService.finalize_delivery_note(dn)
         invoice = InvoiceService.create_from_delivery_note(delivery_note=dn)
-        invoice.date = invoice.date + datetime.timedelta(days=3)
+        invoice.date = date
         invoice.save(update_fields=["date"])
-        invoice.reseller.payment_terms_in_days = 30
+        invoice.reseller.payment_terms_in_days = terms
         invoice.reseller.save(update_fields=["payment_terms_in_days"])
+        return invoice
+
+    def test_the_terms_of_an_invoice_finalized_late_run_from_that_day(self, tenant):
+        """An invoice dated three weeks back (its delivery day) doesn't go out
+        overdue: its terms count from the day it is finalized, with the terms
+        the reseller has then."""
+        _ensure_settings(connection.tenant)
+        today = timezone.localdate()
+        invoice = self._draft_invoice_dated(
+            today - datetime.timedelta(days=21), terms=14
+        )
 
         InvoiceService.finalize_invoice(invoice)
 
         invoice.refresh_from_db()
-        assert invoice.due_date == invoice.date + datetime.timedelta(days=30)
+        assert invoice.due_date == today + datetime.timedelta(days=14)
 
-    def test_a_cancellation_has_no_due_date(self, tenant):
+    def test_the_terms_of_an_invoice_dated_ahead_run_from_its_date(self, tenant):
+        """An invoice finalized before its date, to go out with the goods, is
+        due by its date and terms, never earlier."""
         _ensure_settings(connection.tenant)
-        order = _make_order_with_content()
-        dn = DeliveryNoteService.create_from_order(order=order)
-        DeliveryNoteService.finalize_delivery_note(dn)
-        invoice = InvoiceService.create_from_delivery_note(delivery_note=dn)
+        delivery_day = timezone.localdate() + datetime.timedelta(days=3)
+        invoice = self._draft_invoice_dated(delivery_day, terms=30)
+
+        InvoiceService.finalize_invoice(invoice)
+
+        invoice.refresh_from_db()
+        assert invoice.due_date == delivery_day + datetime.timedelta(days=30)
+
+    def _offer_early_payment_discount(self, invoice, *, percent, days):
+        reseller = invoice.reseller
+        reseller.early_payment_discount_percent = percent
+        reseller.early_payment_discount_days = days
+        reseller.save(
+            update_fields=[
+                "early_payment_discount_percent",
+                "early_payment_discount_days",
+            ]
+        )
+
+    def test_the_early_payment_discount_ends_on_a_date_set_at_finalize(self, tenant):
+        """Like the terms, it runs from the day the invoice is finalized, and
+        a draft has no date yet."""
+        _ensure_settings(connection.tenant)
+        today = timezone.localdate()
+        invoice = self._draft_invoice_dated(
+            today - datetime.timedelta(days=21), terms=14
+        )
+        self._offer_early_payment_discount(invoice, percent=Decimal("2.00"), days=7)
+        assert invoice.early_payment_discount_until is None
+
+        InvoiceService.finalize_invoice(invoice)
+
+        invoice.refresh_from_db()
+        assert invoice.early_payment_discount_until == today + datetime.timedelta(
+            days=7
+        )
+
+    def test_the_early_payment_discount_of_an_invoice_dated_ahead_runs_from_its_date(
+        self, tenant
+    ):
+        _ensure_settings(connection.tenant)
+        delivery_day = timezone.localdate() + datetime.timedelta(days=3)
+        invoice = self._draft_invoice_dated(delivery_day, terms=30)
+        self._offer_early_payment_discount(invoice, percent=Decimal("3.00"), days=10)
+
+        InvoiceService.finalize_invoice(invoice)
+
+        invoice.refresh_from_db()
+        assert invoice.early_payment_discount_until == (
+            delivery_day + datetime.timedelta(days=10)
+        )
+
+    @pytest.mark.parametrize(
+        ("percent", "days"),
+        [(None, None), (None, 7), (Decimal("0.00"), 7), (Decimal("2.00"), None)],
+    )
+    def test_an_invoice_without_an_early_payment_discount_has_no_such_date(
+        self, tenant, percent, days
+    ):
+        _ensure_settings(connection.tenant)
+        invoice = self._draft_invoice_dated(timezone.localdate(), terms=14)
+        self._offer_early_payment_discount(invoice, percent=percent, days=days)
+
+        InvoiceService.finalize_invoice(invoice)
+
+        invoice.refresh_from_db()
+        assert invoice.due_date is not None
+        assert invoice.early_payment_discount_until is None
+
+    def test_a_cancellation_has_no_payment_dates(self, tenant):
+        _ensure_settings(connection.tenant)
+        invoice = self._draft_invoice_dated(timezone.localdate(), terms=14)
+        self._offer_early_payment_discount(invoice, percent=Decimal("2.00"), days=7)
         InvoiceService.finalize_invoice(invoice)
 
         storno = InvoiceService.create_storno(invoice, reason="wrong amount")
@@ -391,6 +470,7 @@ class TestCascadeFinalize:
         storno.refresh_from_db()
         assert storno.is_finalized is True
         assert storno.due_date is None
+        assert storno.early_payment_discount_until is None
 
 
 # ===================================================================

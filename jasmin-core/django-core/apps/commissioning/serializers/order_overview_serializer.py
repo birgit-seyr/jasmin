@@ -38,6 +38,12 @@ class CombinedOrderOverviewSerializer(serializers.Serializer):
     invoice_date = serializers.DateField(allow_null=True)
     has_finalized_invoice = serializers.BooleanField()
     invoice_finalized_at = serializers.DateTimeField(allow_null=True)
+    invoice_has_file = serializers.BooleanField(
+        help_text=(
+            "Whether the invoice's PDF is stored. The browser makes it after "
+            "finalizing, so a finalized invoice can be without one."
+        )
+    )
     invoice_has_been_sent_to_reseller = serializers.BooleanField()
     invoice_has_been_sent_to_reseller_at = serializers.DateTimeField(allow_null=True)
     invoice_has_been_sent_to_accounting = serializers.BooleanField()

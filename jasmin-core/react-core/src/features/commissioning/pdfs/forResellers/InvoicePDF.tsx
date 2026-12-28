@@ -13,6 +13,7 @@ import { getUnitLabelPure } from "@hooks/useUnitOptions";
 import { formatCurrency } from "@shared/utils/currency";
 import { formatNumber } from "@shared/utils/numberFormat";
 import { itemLineNetto } from "@shared/utils/lineNetto";
+import { paymentTermsSentences, type PaymentTerms } from "./paymentTerms";
 import PDFRichText from "./PDFRichText";
 import {
   baseStyles,
@@ -160,18 +161,6 @@ export interface InvoicePDFData {
   totals: Totals;
 }
 
-/**
- * Per-invoice payment terms resolved by the caller (typically via
- * ``Reseller.get_payment_terms_days()`` and the matching Skonto helper
- * on the backend). When the prop is omitted, the PDF falls back to the
- * tenant defaults on ``tenantSettings``.
- */
-export interface InvoicePaymentTerms {
-  days: number;
-  earlyPaymentDiscountPercent?: number | null;
-  earlyPaymentDiscountDays?: number | null;
-}
-
 interface InvoicePDFProps {
   data: InvoicePDFData;
   t: TFunction;
@@ -192,8 +181,11 @@ interface InvoicePDFProps {
    * defaults to ``DD.MM.YYYY``.
    */
   dateFormat?: string;
-  /** Per-invoice resolved payment terms (Reseller override → Tenant default). */
-  paymentTerms?: InvoicePaymentTerms;
+  /**
+   * The invoice's terms from ``resolvePaymentTerms``. Without them (the
+   * configuration preview) the tenant's default days apply, without Skonto.
+   */
+  paymentTerms?: PaymentTerms;
   /**
    * Preview mode: when no logo or QR code is supplied, render bordered
    * ``LOGO`` / ``QR`` placeholders so the layout is visible to the
@@ -215,18 +207,11 @@ export default function InvoicePDF({
   paymentTerms,
   previewMode = false,
 }: InvoicePDFProps) {
-  // Resolve payment terms: per-invoice prop > tenant default > 14, without
-  // Skonto. Same shape ZUGFeRD uses, kept here so the visible PDF and the
-  // embedded XML always print the same terms.
-  const resolvedTerms: InvoicePaymentTerms = paymentTerms ?? {
-    days: tenantSettings.payment_terms_reseller_in_days ?? 14,
-    earlyPaymentDiscountPercent: null,
-    earlyPaymentDiscountDays: null,
-  };
-  const skontoActive =
-    resolvedTerms.earlyPaymentDiscountPercent != null &&
-    resolvedTerms.earlyPaymentDiscountDays != null &&
-    Number(resolvedTerms.earlyPaymentDiscountPercent) > 0;
+  // The same sentences the embedded XML carries.
+  const termsSentences = paymentTermsSentences(
+    paymentTerms ?? { days: tenantSettings.payment_terms_reseller_in_days ?? 14 },
+    t,
+  );
   const { invoice, lineItems, crateItems, taxBreakdown, totals } = data;
   const locale = tenantSettings.number_locale ?? "de-DE";
   const getUnitLabel = (value: string) => getUnitLabelPure(value, t);
@@ -539,18 +524,9 @@ export default function InvoicePDF({
                 <PDFRichText
                   html={lineSettings?.greeting_line_3_invoice_reseller}
                 />
-                <Text>
-                  {t("commissioning.payment_terms_invoice_pdf", {
-                    days: resolvedTerms.days,
-                  })}
-                </Text>
-                {skontoActive && (
-                  <Text>
-                    {t("commissioning.early_payment_discount_invoice_pdf", {
-                      percent: resolvedTerms.earlyPaymentDiscountPercent,
-                      days: resolvedTerms.earlyPaymentDiscountDays,
-                    })}
-                  </Text>
+                <Text>{termsSentences.terms}</Text>
+                {termsSentences.earlyPaymentDiscount && (
+                  <Text>{termsSentences.earlyPaymentDiscount}</Text>
                 )}
               </View>
             </View>

@@ -988,6 +988,10 @@ class InvoiceReseller(
     # FinalizedProtected trigger protects it like every other sealed column.
     recipient_snapshot = models.JSONField(blank=True, null=True)
 
+    # The last day the reseller's Skonto applies, set with ``due_date`` at
+    # finalize. NULL on a draft, a credit note, and where none was offered.
+    early_payment_discount_until = models.DateField(blank=True, null=True)
+
     # Single source of truth for both "sent" states — just the
     # timestamps. Separate booleans would be a drift hazard whenever code
     # forgets to update both. ``has_been_sent_to_reseller`` and

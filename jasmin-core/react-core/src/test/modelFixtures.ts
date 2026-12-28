@@ -184,6 +184,7 @@ export function makeInvoiceReseller(fields: Partial<InvoiceReseller> = {}): Invo
   return {
     id: "invoice-1",
     due_date: null,
+    early_payment_discount_until: null,
     line_items: [],
     crate_items: [],
     sum_netto: "0.00",

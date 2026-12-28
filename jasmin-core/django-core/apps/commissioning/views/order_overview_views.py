@@ -245,6 +245,7 @@ class CombinedOrderOverviewView(APIViewRolePermissionsMixin, APIView):
                 if invoice and invoice.finalized_at
                 else None
             ),
+            "invoice_has_file": bool(invoice and invoice.file),
             "invoice_has_been_sent_to_reseller": (
                 invoice.has_been_sent_to_reseller if invoice else False
             ),

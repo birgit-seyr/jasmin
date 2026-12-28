@@ -183,6 +183,28 @@ def _record_reminders(
         reminded.add(invoice.id)
 
 
+def _why_no_reminder(order, invoice) -> SendFailure | None:
+    """Why ``order`` gets no reminder for ``invoice``; None when it gets one."""
+    if not invoice:
+        return SendFailure.NO_INVOICE
+    if not invoice.is_finalized:
+        return SendFailure.INVOICE_NOT_FINALIZED
+    if invoice.cancelled_by_invoice_id:
+        # A cancelled invoice is no longer an outstanding payable.
+        return SendFailure.INVOICE_CANCELLED
+    if invoice.has_been_paid:
+        # The page disables the button for a paid row; a payment recorded
+        # after the click, or a direct API call, still arrives here.
+        return SendFailure.INVOICE_PAID
+    if not invoice.file:
+        # Storing the PDF is what sends the invoice: without one the
+        # reseller never received what the reminder is about.
+        return SendFailure.PDF_MISSING
+    if not order.reseller.invoice_email:
+        return SendFailure.NO_EMAIL_ADDRESS
+    return None
+
+
 def bulk_send_invoice_reminders(
     *,
     order_ids: list[str],
@@ -201,7 +223,6 @@ def bulk_send_invoice_reminders(
     """
     from apps.commissioning.models import Order
     from apps.commissioning.services import InvoiceService
-    from apps.commissioning.services.bulk_results import format_order_error
 
     orders = Order.objects.filter(id__in=order_ids).select_related(
         "delivery_note", "reseller", "reseller__contact"
@@ -245,35 +266,17 @@ def bulk_send_invoice_reminders(
                 errors.append(order_send_failure(order, SendFailure.NO_DELIVERY_NOTE))
                 continue
             invoice = invoice_by_delivery_note.get(delivery_note.id)
-            if not invoice:
-                errors.append(order_send_failure(order, SendFailure.NO_INVOICE))
-                continue
-            if not invoice.is_finalized:
-                errors.append(
-                    order_send_failure(order, SendFailure.INVOICE_NOT_FINALIZED)
-                )
-                continue
-            if invoice.cancelled_by_invoice_id:
-                # No reminders for a cancelled (storno'd) invoice — it is no
-                # longer an outstanding payable.
-                errors.append(order_send_failure(order, SendFailure.INVOICE_CANCELLED))
-                continue
-            if invoice.has_been_paid:
-                # A paid invoice is no longer an outstanding payable — never dun
-                # it. Defense-in-depth: the UI also disables the send button for
-                # paid rows, but a TOCTOU race or direct API call could slip one
-                # through.
-                errors.append(order_send_failure(order, SendFailure.INVOICE_PAID))
+            refusal = _why_no_reminder(order, invoice)
+            if refusal is not None:
+                errors.append(order_send_failure(order, refusal))
                 continue
             reseller = order.reseller
-            if not reseller.invoice_email:
-                errors.append(order_send_failure(order, SendFailure.NO_EMAIL_ADDRESS))
-                continue
             bucket = by_reseller[str(reseller.id)]
             bucket["reseller"] = reseller
             bucket["invoices"].append((order, invoice))
-        except (DatabaseError, ValueError, TypeError, AttributeError) as exc:
-            errors.append(format_order_error(order, str(exc)))
+        except DatabaseError, ValueError, TypeError, AttributeError:
+            logger.exception("invoice_reminder.order_failed order=%s", order.pk)
+            errors.append(order_send_failure(order, SendFailure.not_sent()))
 
     # Tenant name / language / bank details — passed from the enqueueing
     # view (real Tenant); fall back to the live tenant for synchronous
@@ -333,13 +336,9 @@ def bulk_send_invoice_reminders(
                 related_object_type="reseller",
                 related_object_id=str(reseller.id),
             )
-        except (DatabaseError, ValueError, TypeError, AttributeError) as exc:
-            for order, _inv in invoices_with_orders:
-                errors.append(format_order_error(order, str(exc)))
-            failed_buckets += 1
-            processed += 1
-            _emit_progress()
-            continue
+        except DatabaseError, ValueError, TypeError, AttributeError:
+            logger.exception("invoice_reminder.send_failed reseller=%s", reseller.id)
+            success = False
 
         if success:
             successful_buckets += 1

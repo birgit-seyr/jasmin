@@ -51,7 +51,47 @@ describe("resolvePaymentTerms", () => {
       days: 7,
       earlyPaymentDiscountPercent: 3.5,
       earlyPaymentDiscountDays: 5,
+      payableUntil: null,
+      earlyPaymentDiscountUntil: null,
     });
+  });
+
+  it("states a finalized invoice's stored dates in the tenant's date format", () => {
+    const invoice = makeInvoiceReseller({
+      is_finalized: true,
+      date: "2026-12-28",
+      due_date: "2027-01-18",
+      early_payment_discount_until: "2027-01-04",
+    });
+    const terms = resolvePaymentTerms(invoice, (key) =>
+      key === "date_format" ? "MM/DD/YYYY" : undefined,
+    );
+    expect(terms.payableUntil).toBe("01/18/2027");
+    expect(terms.earlyPaymentDiscountUntil).toBe("01/04/2027");
+  });
+
+  it("states no Skonto date for a finalized invoice that has none", () => {
+    const invoice = makeInvoiceReseller({
+      is_finalized: true,
+      date: "2026-12-28",
+      due_date: "2027-01-18",
+      early_payment_discount_until: null,
+    });
+    const terms = resolvePaymentTerms(invoice, getSetting);
+    expect(terms.payableUntil).toBe("18.01.2027");
+    expect(terms.earlyPaymentDiscountUntil).toBeNull();
+  });
+
+  it("states no dates for a draft, whose dates finalizing sets", () => {
+    const invoice = makeInvoiceReseller({
+      is_finalized: false,
+      date: "2026-12-28",
+      due_date: "2027-01-11",
+    });
+    const terms = resolvePaymentTerms(invoice, getSetting);
+    expect(terms.payableUntil).toBeNull();
+    expect(terms.earlyPaymentDiscountUntil).toBeNull();
+    expect(terms.days).toBe(14);
   });
 
   it("runs the days to the stored due date over the reseller's terms", () => {
@@ -73,6 +113,8 @@ describe("resolvePaymentTerms", () => {
       days: 30,
       earlyPaymentDiscountPercent: null,
       earlyPaymentDiscountDays: null,
+      payableUntil: null,
+      earlyPaymentDiscountUntil: null,
     });
   });
 
@@ -81,6 +123,8 @@ describe("resolvePaymentTerms", () => {
       days: 14,
       earlyPaymentDiscountPercent: null,
       earlyPaymentDiscountDays: null,
+      payableUntil: null,
+      earlyPaymentDiscountUntil: null,
     });
   });
 });

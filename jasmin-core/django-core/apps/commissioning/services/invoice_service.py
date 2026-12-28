@@ -4,7 +4,7 @@ import functools
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any
 
 from django.core.files import File
@@ -31,24 +31,10 @@ from .delivery_note_invoices import current_invoices_by_delivery_note
 from .email_dispatch import load_pdf_attachments, send_document_email
 from .finalize_utils import finalize_children, lock_invoice_numbers, lock_open_document
 from .invoice_hash import compute_document_hash
+from .invoice_payment_dates import payment_due_date, stamp_payment_dates
 from .send_failures import recipient_failure
 
 logger = logging.getLogger(__name__)
-
-
-def _payment_due_date(invoice_date, reseller):
-    """Payment due date for a reseller invoice: issue date + the reseller's
-    payment terms (default 14 days). Returns ``None`` when there is no issue
-    date. Storno / correction credit notes deliberately get no due date."""
-    if invoice_date is None:
-        return None
-    try:
-        terms_days = reseller.get_payment_terms_days()
-    except TypeError:
-        # The tenant-settings lookup refuses a connection tenant without a
-        # ``schema_name``; fall back to the default terms.
-        terms_days = 14
-    return invoice_date + timedelta(days=terms_days)
 
 
 @dataclass(frozen=True)
@@ -251,7 +237,7 @@ class InvoiceService:
         invoice = InvoiceReseller.objects.create(
             date=invoice_date,
             # Provisional: finalizing sets it again from the terms at issue.
-            due_date=_payment_due_date(invoice_date, reseller),
+            due_date=payment_due_date(invoice_date, reseller),
             reseller=reseller,
             created_by=user,
         )
@@ -358,13 +344,8 @@ class InvoiceService:
         # even if the reseller's billing address was edited in between.
         if invoice.recipient_snapshot is None:
             invoice.recipient_snapshot = invoice._live_recipient()
-        # The one due date the PDF, the e-invoice, the email and the reminders
-        # read, from the terms at issue. A credit note has none.
-        invoice.due_date = (
-            None
-            if invoice.document_type in CREDIT_NOTE_TYPES
-            else _payment_due_date(invoice.date, invoice.reseller)
-        )
+        # The dates the PDF, the e-invoice, the email and the reminders read.
+        stamp_payment_dates(invoice)
         invoice.document_hash = compute_document_hash(invoice)
         invoice.save(
             update_fields=[
@@ -373,6 +354,7 @@ class InvoiceService:
                 "number",
                 "prefix",
                 "due_date",
+                "early_payment_discount_until",
             ]
         )
 
@@ -736,7 +718,7 @@ class InvoiceService:
         invoice = InvoiceReseller.objects.create(
             reseller=reseller,
             date=invoice_date,
-            due_date=_payment_due_date(invoice_date, reseller),
+            due_date=payment_due_date(invoice_date, reseller),
             created_by=user,
         )
 

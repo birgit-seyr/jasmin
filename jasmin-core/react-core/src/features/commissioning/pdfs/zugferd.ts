@@ -11,6 +11,10 @@ import {
   type TenantPDFSettings,
   type Totals,
 } from "./forResellers/pdfBase";
+import {
+  paymentTermsSentences,
+  type PaymentTerms,
+} from "./forResellers/paymentTerms";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -369,27 +373,9 @@ function generateTaxBreakdownXML(
 // ─── Main export ────────────────────────────────────────────────────────────
 
 /**
- * Resolved payment terms for this specific invoice.
- *
- *  * ``days`` — net days from invoice_date to due_date (BT-9).
- *  * ``earlyPaymentDiscountPercent`` / ``earlyPaymentDiscountDays`` —
- *    optional Skonto. Both required to render the discount line; if
- *    either is NULL the discount block is omitted.
- *
- * Callers derive these with ``resolvePaymentTerms``: the days fall back
- * from the reseller to the tenant, the Skonto is the reseller's own.
- */
-export interface PaymentTerms {
-  days: number;
-  earlyPaymentDiscountPercent?: number | null;
-  earlyPaymentDiscountDays?: number | null;
-}
-
-/**
- * The BG-20 payment terms: the terms text, with the Skonto line only when both
- * of its halves are set (one without the other would confuse strict
- * validators), and the BT-9 due date. A credit note is not paid, so it says so
- * instead and has no due date.
+ * The BG-20 payment terms: the sentences the PDF prints, the Skonto's only
+ * when it is offered, and the BT-9 due date. A credit note is not paid, so it
+ * says so instead and has no due date.
  */
 function generatePaymentTermsXML(
   invoiceDate: string,
@@ -397,18 +383,12 @@ function generatePaymentTermsXML(
   creditNote: boolean,
   t: TFunction,
 ): string {
-  const days = terms.days;
-  const skontoPct = terms.earlyPaymentDiscountPercent;
-  const skontoDays = terms.earlyPaymentDiscountDays;
-  const termsText = t("commissioning.payment_terms_invoice_pdf", { days });
-  let description = termsText;
+  const sentences = paymentTermsSentences(terms, t);
+  let description = sentences.terms;
   if (creditNote) {
     description = t("commissioning.credit_note_payment_terms_pdf");
-  } else if (skontoPct != null && skontoDays != null && Number(skontoPct) > 0) {
-    description = `${termsText} ${t(
-      "commissioning.early_payment_discount_invoice_pdf",
-      { percent: skontoPct, days: skontoDays },
-    )}`;
+  } else if (sentences.earlyPaymentDiscount) {
+    description = `${sentences.terms} ${sentences.earlyPaymentDiscount}`;
   }
   // BT-9 is optional in EN 16931 but recommended: receivers that schedule
   // payments themselves (DATEV, SAP, Lexware) read it instead of the text.
@@ -416,7 +396,7 @@ function generatePaymentTermsXML(
     ? ""
     : `
         <ram:DueDateDateTime>
-          <udt:DateTimeString format="102">${formatDueDate(invoiceDate, days)}</udt:DateTimeString>
+          <udt:DateTimeString format="102">${formatDueDate(invoiceDate, terms.days)}</udt:DateTimeString>
         </ram:DueDateDateTime>`;
   return `
       <ram:SpecifiedTradePaymentTerms>

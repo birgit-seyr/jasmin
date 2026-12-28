@@ -22,6 +22,7 @@ import type {
 } from "@shared/api/generated/models";
 import type { DeliveryNotePDFData } from "./DeliveryNotePDF";
 import type { InvoicePDFData } from "./InvoicePDF";
+import type { PaymentTerms } from "./paymentTerms";
 import {
   taxBreakdownFromBackend,
   type LineItemBase,
@@ -62,27 +63,29 @@ export function buildBankDetails(
   };
 }
 
-export interface ResolvedPaymentTerms {
-  days: number;
-  earlyPaymentDiscountPercent: number | null;
-  earlyPaymentDiscountDays: number | null;
-}
-
 /**
  * Per-invoice payment terms. The days run to the invoice's stored due date,
  * which the email and the reminders state too; an invoice without one (a
  * draft) takes the reseller's terms, then the tenant setting, then 14. The
- * Skonto is the reseller's own.
+ * Skonto is the reseller's own. A finalized invoice states the two dates
+ * stored with it, in the tenant's date format.
  */
 export function resolvePaymentTerms(
   invoiceRecord: InvoiceReseller | null | undefined,
   getSetting: GetSetting,
-): ResolvedPaymentTerms {
+): PaymentTerms {
   const daysToDueDate =
     invoiceRecord?.due_date && invoiceRecord.date
       ? dayjs(invoiceRecord.due_date).diff(dayjs(invoiceRecord.date), "day")
       : null;
+  const dateFormat = (getSetting("date_format") as string | undefined) || "DD.MM.YYYY";
+  const statedDate = (date: string | null | undefined): string | null =>
+    invoiceRecord?.is_finalized && date ? dayjs(date).format(dateFormat) : null;
   return {
+    payableUntil: statedDate(invoiceRecord?.due_date),
+    earlyPaymentDiscountUntil: statedDate(
+      invoiceRecord?.early_payment_discount_until,
+    ),
     days:
       daysToDueDate ??
       invoiceRecord?.reseller_payment_terms_in_days ??

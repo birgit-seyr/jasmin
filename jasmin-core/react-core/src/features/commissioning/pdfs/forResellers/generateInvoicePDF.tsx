@@ -3,7 +3,7 @@ import { commissioningInvoicesRetrieve } from "@shared/api/generated/commissioni
 import axiosService from "@shared/services/api";
 import { generatePaymentQRCode } from "../qrcodeGenerator";
 import { generateZUGFeRDXML } from "../zugferd";
-import { isCreditNote } from "./pdfBase";
+import { isCreditNote } from "./creditNote";
 import { buildResellerPdfContext } from "./resellerPdfContext";
 import {
   buildBankDetails,
@@ -15,16 +15,11 @@ import {
  * Standalone function to generate invoice PDF + XML and upload both
  * to the backend. Called after finalization succeeds.
  *
- * Lazy-loading note: ``@react-pdf/renderer`` and the ``InvoicePDF``
- * document component are dynamic-imported inside the function body.
- * The exported file therefore does NOT carry @react-pdf at parse time —
- * any consumer that only imports this helper (and not the React-component
- * generator) keeps the ~450 kB gzip PDF chunk OUT of its eager bundle.
- *
- * The React-component generator (``InvoicePDFGenerator``) lives in
- * its own file (``InvoicePDFGenerator.tsx``) and is itself meant to
- * be wrapped with ``React.lazy`` at call sites — same idea, applied
- * at the component level instead of the function level.
+ * ``@react-pdf/renderer`` and the ``InvoicePDF`` document component are
+ * dynamic-imported inside the function body. The module still reaches
+ * ``@react-pdf`` statically, through ``pdfBase`` (the XML builder takes its
+ * helpers from there), so a caller that has to stay light imports this module
+ * dynamically, as ``InvoicePDFButton`` does.
  */
 export async function generateAndUploadInvoicePDF(
   invoiceId: string,

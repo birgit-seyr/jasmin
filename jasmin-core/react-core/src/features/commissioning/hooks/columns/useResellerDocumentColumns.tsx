@@ -192,6 +192,14 @@ export const useResellerDocumentColumns = ({
                 />
               )}
             </span>
+            {record.has_finalized_invoice && record.invoice_has_file === false && (
+              <>
+                <StatusTag state="failed" variant="filled">
+                  {t("commissioning.invoice_pdf_missing_tag")}
+                </StatusTag>
+                <ToolTipIcon title={t("commissioning.invoice_pdf_missing_hint")} />
+              </>
+            )}
             {record.invoice_cancelled_by ? (
               <StatusTag state="cancelled" variant="filled">
                 {t("commissioning.storno_short")}

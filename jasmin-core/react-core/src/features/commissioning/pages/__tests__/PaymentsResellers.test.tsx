@@ -124,6 +124,12 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 
 // ── Sub-component stubs ─────────────────────────────────────────────────────
 
+vi.mock("@features/commissioning/pdfs/forResellers/InvoicePDFButton", () => ({
+  default: ({ ariaLabel }: { ariaLabel?: string }) => (
+    <button type="button" aria-label={ariaLabel} />
+  ),
+}));
+
 vi.mock("@shared/selectors", () => ({
   WeekSelector: ({
     selectedYear,

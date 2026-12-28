@@ -709,6 +709,7 @@ class InvoiceResellerSerializer(
             "date",
             # Set by the service from the reseller's payment terms.
             "due_date",
+            "early_payment_discount_until",
             "file",
             "xml_file",
             "created_by",

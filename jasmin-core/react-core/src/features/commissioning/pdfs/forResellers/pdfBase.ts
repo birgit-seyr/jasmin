@@ -1,6 +1,5 @@
 import { StyleSheet } from "@react-pdf/renderer";
 import "../registerFonts";
-import { DocumentTypeEnum } from "@shared/api/generated/models";
 import { formatNumber } from "@shared/utils/numberFormat";
 import { organicControlNumberOf } from "@shared/utils/organicControlNumber";
 import { decimalsForUnit } from "@shared/utils/amountFormat";
@@ -10,18 +9,7 @@ import {
   type LineNettoInput,
 } from "@shared/utils/lineNetto";
 
-/**
- * A storno or correction is a credit note (ZUGFeRD TypeCode 381, positive
- * amounts, and a reference back to the original invoice). The single predicate
- * for the reseller-document credit-note rule so the visible PDF, the stored
- * filename, and the embedded XML never disagree.
- */
-export function isCreditNote(documentType?: string | null): boolean {
-  return (
-    documentType === DocumentTypeEnum.storno ||
-    documentType === DocumentTypeEnum.correction
-  );
-}
+export { isCreditNote } from "./creditNote";
 
 // ─── Shared types ───────────────────────────────────────────────────────────
 

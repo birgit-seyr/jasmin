@@ -1,14 +1,12 @@
 /**
- * Shared download flows for the stored reseller invoice documents, used by both
- * ``InvoicePDFButton`` (lazy) and ``InvoicePDFGenerator`` (eager). Each
- * component keeps its own loading/error UI; only the download mechanics +
- * filename live here.
+ * The download flow of a stored reseller invoice document and its filename.
+ * ``InvoicePDFButton`` keeps the loading and error UI.
  */
 
 import type { TFunction } from "i18next";
 import { commissioningInvoicesEInvoicePdfRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import { downloadBlob, openStoredPdf } from "@shared/utils";
-import { isCreditNote } from "./pdfBase";
+import { isCreditNote } from "./creditNote";
 
 // Relocated to the shared utils layer (it only opens a stored URL, no
 // @react-pdf deps). Re-exported here so existing reseller-PDF importers keep

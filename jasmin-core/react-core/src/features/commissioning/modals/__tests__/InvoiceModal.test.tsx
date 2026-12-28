@@ -120,7 +120,7 @@ vi.mock("@features/commissioning/components/InvoiceSendStatus", () => ({
   ),
 }));
 
-vi.mock("@features/commissioning/pdfs/forResellers/InvoicePDFGenerator", () => ({
+vi.mock("@features/commissioning/pdfs/forResellers/InvoicePDFButton", () => ({
   default: () => <button type="button">commissioning.download_zugferd</button>,
 }));
 

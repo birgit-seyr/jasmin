@@ -56,6 +56,18 @@ import {
 // fallback names that aren't asserted here.
 const t = ((key: string) => key) as unknown as TFunction;
 
+/** A ``t`` that fills ``{{var}}`` as i18next does: into the key's template
+ * where one is given, into the key itself otherwise. */
+function interpolatingT(templates: Record<string, string> = {}): TFunction {
+  return ((key: string, vars?: Record<string, unknown>) => {
+    const template = templates[key] ?? key;
+    if (!vars) return template;
+    return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
+      vars[name] === undefined ? `{{${name}}}` : String(vars[name]),
+    );
+  }) as unknown as TFunction;
+}
+
 const sampleTenant = {
   name: "Marillenhof CSA",
   address: "Hauptstraße 42",
@@ -439,17 +451,10 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
     // key under test to its real translation template (the stub doesn't
     // load i18n, so without this the generator would emit the bare key
     // and ``{{days}}`` would never appear to be substituted).
-    const I18N_TEMPLATES: Record<string, string> = {
+    const tWithDays = interpolatingT({
       "commissioning.payment_terms_invoice_pdf":
         "payment terms: payment within {{days}} days without deduction.",
-    };
-    const tWithDays = ((key: string, vars?: Record<string, unknown>) => {
-      const template = I18N_TEMPLATES[key] ?? key;
-      if (!vars) return template;
-      return template.replace(/\{\{(\w+)\}\}/g, (_, name) =>
-        vars[name] === undefined ? `{{${name}}}` : String(vars[name]),
-      );
-    }) as unknown as TFunction;
+    });
 
     function paymentTermsDescription(
       paymentTermsDays: number | undefined,
@@ -500,21 +505,14 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
     // ── Per-invoice payment-term override ──────────────────────────
     //
     // The ``paymentTerms`` parameter wins over the tenant default. This
-    // is the path the InvoicePDFGenerator uses for per-reseller terms
+    // is the path the invoice PDF generation uses for per-reseller terms
     // (the backend serializer resolves the per-reseller → tenant
     // fallback, so the generator passes concrete numbers).
     it("paymentTerms override wins over tenant default for the days value", () => {
-      const templates: Record<string, string> = {
+      const tLocal = interpolatingT({
         "commissioning.payment_terms_invoice_pdf":
           "payment terms: payment within {{days}} days without deduction.",
-      };
-      const tLocal = ((key: string, vars?: Record<string, unknown>) => {
-        const template = templates[key] ?? key;
-        if (!vars) return template;
-        return template.replace(/\{\{(\w+)\}\}/g, (_, name) =>
-          vars[name] === undefined ? `{{${name}}}` : String(vars[name]),
-        );
-      }) as unknown as TFunction;
+      });
 
       const xml = generateZUGFeRDXML(
         sampleInput,
@@ -538,19 +536,12 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
     });
 
     it("appends Skonto sentence when paymentTerms carries both discount fields", () => {
-      const templates: Record<string, string> = {
+      const tLocal = interpolatingT({
         "commissioning.payment_terms_invoice_pdf":
           "payment terms: payment within {{days}} days without deduction.",
         "commissioning.early_payment_discount_invoice_pdf":
           "{{percent}}% Skonto bei Zahlung innerhalb {{days}} Tagen.",
-      };
-      const tLocal = ((key: string, vars?: Record<string, unknown>) => {
-        const template = templates[key] ?? key;
-        if (!vars) return template;
-        return template.replace(/\{\{(\w+)\}\}/g, (_, name) =>
-          vars[name] === undefined ? `{{${name}}}` : String(vars[name]),
-        );
-      }) as unknown as TFunction;
+      });
 
       const xml = generateZUGFeRDXML(
         sampleInput,
@@ -573,19 +564,12 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
     });
 
     it("omits Skonto sentence when only one of the discount fields is set", () => {
-      const templates: Record<string, string> = {
+      const tLocal = interpolatingT({
         "commissioning.payment_terms_invoice_pdf":
           "payment terms: payment within {{days}} days without deduction.",
         "commissioning.early_payment_discount_invoice_pdf":
           "{{percent}}% Skonto bei Zahlung innerhalb {{days}} Tagen.",
-      };
-      const tLocal = ((key: string, vars?: Record<string, unknown>) => {
-        const template = templates[key] ?? key;
-        if (!vars) return template;
-        return template.replace(/\{\{(\w+)\}\}/g, (_, name) =>
-          vars[name] === undefined ? `{{${name}}}` : String(vars[name]),
-        );
-      }) as unknown as TFunction;
+      });
 
       // ``percent`` set but ``days`` NULL → no Skonto line.
       const xml = generateZUGFeRDXML(
@@ -606,19 +590,12 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
     });
 
     it("omits Skonto sentence when percent is 0 (treated as 'no discount offered')", () => {
-      const templates: Record<string, string> = {
+      const tLocal = interpolatingT({
         "commissioning.payment_terms_invoice_pdf":
           "payment terms: payment within {{days}} days without deduction.",
         "commissioning.early_payment_discount_invoice_pdf":
           "{{percent}}% Skonto bei Zahlung innerhalb {{days}} Tagen.",
-      };
-      const tLocal = ((key: string, vars?: Record<string, unknown>) => {
-        const template = templates[key] ?? key;
-        if (!vars) return template;
-        return template.replace(/\{\{(\w+)\}\}/g, (_, name) =>
-          vars[name] === undefined ? `{{${name}}}` : String(vars[name]),
-        );
-      }) as unknown as TFunction;
+      });
 
       const xml = generateZUGFeRDXML(
         sampleInput,
@@ -636,18 +613,48 @@ describe("ZUGFeRD / EN 16931 structural conformance", () => {
         ?.getElementsByTagName("ram:Description")[0]?.textContent;
       expect(desc).not.toContain("Skonto");
     });
+
+    it("states a finalized invoice's terms and Skonto as dates, not days", () => {
+      const tLocal = interpolatingT({
+        "commissioning.payment_terms_invoice_pdf": "within {{days}} days.",
+        "commissioning.payment_due_by_invoice_pdf": "payable by {{date}}.",
+        "commissioning.early_payment_discount_invoice_pdf":
+          "{{percent}}% Skonto within {{days}} days.",
+        "commissioning.early_payment_discount_until_invoice_pdf":
+          "{{percent}}% Skonto by {{date}}.",
+      });
+
+      // sampleInput's invoice_date is 2026-05-20, finalized three weeks late.
+      const xml = generateZUGFeRDXML(
+        sampleInput,
+        sampleBankDetails,
+        sampleTenant,
+        tLocal,
+        "EUR",
+        {
+          days: 35,
+          earlyPaymentDiscountPercent: 2,
+          earlyPaymentDiscountDays: 7,
+          payableUntil: "24.06.2026",
+          earlyPaymentDiscountUntil: "17.06.2026",
+        },
+      );
+      const localDoc = parse(xml);
+      const desc = findFirst(localDoc, "ram:SpecifiedTradePaymentTerms")
+        ?.getElementsByTagName("ram:Description")[0]?.textContent;
+      expect(desc).toBe("payable by 24.06.2026. 2% Skonto by 17.06.2026.");
+      // BT-9 names the same day as the sentence.
+      const due = findFirst(localDoc, "ram:DueDateDateTime")
+        ?.getElementsByTagName("udt:DateTimeString")[0]?.textContent;
+      expect(due).toBe("20260624");
+    });
   });
 
   // BT-9 DueDateDateTime is what auto-scheduling receivers (DATEV, SAP,
   // Lexware) actually read. The Description text is there for humans
   // and for receivers that don't process BT-9. We emit both.
   describe("BT-9 DueDateDateTime — machine-readable due date", () => {
-    const tWithDays = ((key: string, vars?: Record<string, unknown>) => {
-      if (!vars) return key;
-      return key.replace(/\{\{(\w+)\}\}/g, (_, name) =>
-        vars[name] === undefined ? `{{${name}}}` : String(vars[name]),
-      );
-    }) as unknown as TFunction;
+    const tWithDays = interpolatingT();
 
     function dueDate(
       paymentTermsDays: number | undefined,

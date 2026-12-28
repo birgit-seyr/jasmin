@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Modal } from "antd";
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   commissioningCrateContentsInvoiceCreate,
@@ -23,16 +23,7 @@ import { useCurrency, useDateFormat, useDefaultTaxRates, useNumberFormat, useTen
 import { useAmountUnitSizeColumns, useLinePriceColumns, useOfferTiers, useShareArticleColumn, useVarietyColumn } from '@features/commissioning/hooks';
 import { useDocumentCrateTable } from "@features/commissioning/hooks/useDocumentCrateTable";
 import { FinalizedNotice, InvoiceSendStatus } from '@features/commissioning/components';
-// InvoicePDFGenerator statically imports @react-pdf/renderer (it
-// renders ``<PDFViewer>`` for inline preview). Lazy-loading it here
-// means the modal-bearing pages (Invoices.tsx, Orders.tsx via
-// OrderInfoPanel) don't pull the ~450 kB gzip PDF chunk into their
-// eager bundles. Vite will emit InvoicePDFGenerator + its transitive
-// deps as a separate chunk that only loads when this Suspense
-// boundary first renders the component.
-const InvoicePDFGenerator = lazy(
-  () => import("../pdfs/forResellers/InvoicePDFGenerator"),
-);
+import InvoicePDFButton from "../pdfs/forResellers/InvoicePDFButton";
 import {
   computeTaxBreakdown,
   taxBreakdownFromBackend,
@@ -293,11 +284,7 @@ export default function InvoiceModal({
       footer={
         <div className="flex-end gap-8">
           {isFinalized && (
-            <Suspense
-              fallback={<Button loading size="medium" type="primary" />}
-            >
-              <InvoicePDFGenerator invoiceId={invoiceId} buttonSize="medium" />
-            </Suspense>
+            <InvoicePDFButton invoiceId={invoiceId} buttonSize="medium" />
           )}
           <Button onClick={onClose} size="medium">
             {t("common.close")}
