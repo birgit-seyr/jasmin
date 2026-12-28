@@ -6,9 +6,10 @@
 #   1. create a non-root sudo user (key-login, passwordless sudo)
 #   2. copy root's SSH key to that user
 #   3. install Docker Engine + compose plugin
-#   4. unattended-upgrades (auto security patches), journald retention for
+#   4. unattended-upgrades (auto security patches, with a reboot at 23:35 in a
+#      night one needs it), journald retention for
 #      container logs (1 year, 4 GB), and optional Ubuntu Pro
-#      Livepatch (live kernel CVE patches, no reboot) when --pro-token is given
+#      Livepatch (live kernel CVE patches, no reboot) when UBUNTU_PRO_TOKEN is set
 #   5. fail2ban (ban brute-force SSH)
 #   6. ufw (allow SSH/80/443, deny the rest) — host ports only; it does not
 #      filter ports Docker publishes, so the Linode Cloud Firewall is the perimeter
@@ -18,7 +19,10 @@
 # Run as root on the box:
 #   ssh root@<server-ip>
 #   git clone <repo> jasmin-platform && cd jasmin-platform    # or scp this file
-#   ./scripts/bootstrap-server.sh --user bia [--pro-token <ubuntu-pro-token>]
+#   ./scripts/bootstrap-server.sh --user bia
+# For Livepatch, hand the Ubuntu Pro token over first, typed at a prompt and
+# not as part of a command, which the shell history would keep:
+#   read -rs UBUNTU_PRO_TOKEN && export UBUNTU_PRO_TOKEN
 #
 # ESCAPE HATCH: if SSH ever breaks, Linode's Lish web console (Cloud Manager →
 # your Linode → "Launch LISH Console") always gets you in to fix it.
@@ -96,6 +100,20 @@ cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
+# A fix to the kernel, glibc or openssl takes effect only after a reboot, which
+# an upgrade asks for through /var/run/reboot-required. Reboot then, at 23:35
+# by this server's clock. With that clock on UTC it is 00:35 or 01:35 in
+# Europe/Berlin: before the nightly jobs (02:15 to 07:00 in TIME_ZONE) and the
+# backup (02:00 UTC), whether TIME_ZONE is Europe/Berlin or UTC, and off the
+# minutes the ten-, fifteen- and thirty-minute jobs start on. The containers
+# come back by themselves (restart: unless-stopped); the outage is a minute or
+# two, and only in a night an upgrade needs it. The backup container writes
+# one extra dump and media archive when it comes back, as its last ones are
+# then more than 20 hours old.
+cat > /etc/apt/apt.conf.d/52jasmin-auto-reboot <<'EOF'
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "23:35";
+EOF
 systemctl enable --now unattended-upgrades >/dev/null 2>&1 || true
 systemctl enable --now fail2ban >/dev/null 2>&1 || true
 
@@ -116,9 +134,10 @@ systemctl restart systemd-journald
 # unattended-upgrades installs kernel security fixes but they only take effect
 # after a reboot; Livepatch applies them to the RUNNING kernel. Optional — needs
 # a free Ubuntu Pro token (covers up to 5 machines):
-# https://ubuntu.com/pro/dashboard . Pass it with --pro-token <token> or the
-# UBUNTU_PRO_TOKEN env var. Skipped (with a note) when absent, so bootstrap still
-# succeeds without one. Idempotent: an already-attached box skips re-attaching.
+# https://ubuntu.com/pro/dashboard . Pass it in UBUNTU_PRO_TOKEN, set as the
+# header shows (--pro-token <token> works too, and stays in the shell history).
+# Skipped (with a note) when absent, so bootstrap still succeeds without one.
+# Idempotent: an already-attached box skips re-attaching.
 if [ -n "$PRO_TOKEN" ]; then
     log "attaching Ubuntu Pro + enabling Livepatch"
     if pro status --format json 2>/dev/null | grep -q '"attached": *true'; then

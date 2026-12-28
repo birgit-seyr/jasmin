@@ -20,18 +20,24 @@
 # that needs one passes here; CI's production-images job catches those.
 #
 # Usage, from the repo root:
-#     scripts/migration_trial.sh <backend image> <postgres container>
+#     scripts/migration_trial.sh <backend image>:<release tag> <postgres container>
 #
-# scripts/deploy.sh runs it between its pre-deploy snapshot and starting the
-# new release. Exit status: 0 once the migrations ran on the copy, non-zero
+# scripts/deploy.sh runs it after the build, before its pre-deploy snapshot
+# and starting the new release. Exit status: 0 once the migrations ran on the copy, non-zero
 # when they failed or the trial couldn't run.
 # =============================================================================
 set -euo pipefail
 
-if [ $# -ne 2 ]; then
-    echo "usage: $0 <backend image> <postgres container>" >&2
+usage() {
+    echo "usage: $0 <backend image>:<release tag> <postgres container>" >&2
     exit 2
-fi
+}
+[ $# -eq 2 ] || usage
+# The tag names the release whose environment compose gives the trial.
+case "$1" in
+    *:*) ;;
+    *) usage ;;
+esac
 IMAGE="$1"
 PG_CONTAINER="$2"
 
@@ -108,8 +114,10 @@ docker exec -e PGOPTIONS="-c search_path=pg_catalog" "$PG_CONTAINER" \
 echo "Running the new release's migrations on the copy..."
 ENV_FILE="$(mktemp)"
 # What the new release's backend will run with; `env` prints it and connects
-# nowhere.
-docker compose run --rm --no-deps -T --entrypoint env backend > "$ENV_FILE"
+# nowhere. Under the image's own tag: the tag the services run still names the
+# release before it, whose image has other values built in.
+IMAGE_TAG="${IMAGE##*:}" docker compose run --rm --no-deps -T \
+    --entrypoint env backend > "$ENV_FILE"
 if output="$(docker run --rm \
         --network "container:${SANDBOX}" \
         --env-file "$ENV_FILE" \

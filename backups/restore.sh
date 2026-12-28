@@ -78,11 +78,13 @@ set -eu
 #        docker compose exec -T backup sh -c \
 #            'printf "%s\n" "$BACKUP_ENCRYPTION_KEY" | gpg --batch --quiet --decrypt --passphrase-fd 0 "/backups/$1" | gunzip' \
 #            sh <db>_media_<timestamp>.tar.gz.gpg \
-#          | docker compose run --rm --no-deps -T --user root --entrypoint tar huey \
-#              --numeric-owner -C /app/media -xf -
+#          | docker compose run --rm --no-deps -T --entrypoint tar huey \
+#              -C /app/media -xf -
 #      The backup service mounts the media volume read-only, so a one-off huey
-#      container unpacks it, as root so every file keeps its owner. tar adds
-#      and overwrites; it deletes nothing.
+#      container unpacks it, as the service's own user: the volume and every
+#      file in it belong to that user, and root has no way in there, since the
+#      service drops all capabilities. tar adds and overwrites; it deletes
+#      nothing.
 #   4. Re-apply the erasures made after the backup — printed at the end.
 #   5. docker compose up -d backend huey && docker compose restart gateway
 #      (nginx resolves the backend once, at startup, and it may come back on
@@ -447,8 +449,11 @@ esac
 if [ ! -f "$LEDGER_FILE" ] && [ "${ALLOW_MISSING_GDPR_LEDGER:-0}" != "1" ]; then
     echo "[$(date)] ERROR: ${LEDGER_FILE} is missing. Without it, erasures made after" >&2
     echo "  this backup can't be re-applied. Restore it from the off-host copy (see the" >&2
-    echo "  header of this script), or set ALLOW_MISSING_GDPR_LEDGER=1 if this" >&2
-    echo "  deployment has never erased anyone." >&2
+    echo "  header of this script). When that copy can't be read, this says how to write" >&2
+    echo "  one from the live database while it still runs, without the erasures only" >&2
+    echo "  the copy holds:" >&2
+    echo "    docker compose exec backup /usr/local/bin/backup.sh ledger --strict" >&2
+    echo "  Or set ALLOW_MISSING_GDPR_LEDGER=1 if this deployment has never erased anyone." >&2
     exit 1
 fi
 if [ -f "$LEDGER_FILE" ]; then

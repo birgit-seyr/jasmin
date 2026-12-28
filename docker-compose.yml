@@ -3,9 +3,12 @@
 #
 # Usage:
 #   cp .env.example .env   # then edit
-#   docker compose pull
-#   docker compose build
-#   docker compose up -d
+#   ./scripts/deploy.sh
+#
+# Not `docker compose build` and `up` by hand: the build moves the tag the
+# services run at once, and the backend then migrates the live database when
+# it starts, with no snapshot and no trial on a copy. deploy.sh builds under a
+# release tag and moves the running tag only after both.
 #
 # Stack:
 #   postgres  - DB (data on named volume)
@@ -15,8 +18,8 @@
 #   frontend  - SPA served by nginx (built at image time)
 #   gateway   - public-facing nginx (TLS, routing)
 #   uptime-kuma - self-hosted uptime monitor (loopback port only; SSH tunnel)
-#   glitchtip-web / -migrate - error tracking (web on a loopback port
-#             only; migrate runs once per start and exits)
+#   glitchtip-web / -migrate / -redis - error tracking (web on a loopback
+#             port only; migrate runs once per start and exits)
 #   certbot   - Let's Encrypt renewal loop
 # =============================================================================
 
@@ -58,7 +61,7 @@ x-backend-env: &backend-env
   SERVER_EMAIL: ${SERVER_EMAIL:-}
   EMAIL_ADMIN: ${EMAIL_ADMIN:-}
   FRONTEND_DOMAIN: ${FRONTEND_DOMAIN:?FRONTEND_DOMAIN is required}
-  TIME_ZONE: ${TIME_ZONE:-UTC}
+  TIME_ZONE: ${TIME_ZONE:-Europe/Berlin}
   # Sentry-compatible DSN. Empty = SDK no-op. After first deploy:
   # ssh-tunnel into the GlitchTip UI, create a project, paste its DSN
   # in .env. The DSN's host should be ``glitchtip-web:8000`` (over
@@ -123,7 +126,7 @@ x-security-opt: &no-new-privileges
 # Per-service resource caps (mem_limit / pids_limit, plus cpus on the
 # non-critical observability stack). Without these every container can consume
 # unbounded host memory/CPU — and because GlitchTip shares the prod postgres
-# (separate ``glitchtip`` DB) and redis (db index 2), a GlitchTip event spike,
+# (separate ``glitchtip`` DB), a GlitchTip event spike,
 # a runaway Huey job, or a heavy WeasyPrint render could OOM the host and take
 # down the single-instance postgres (a SPOF for the whole platform). The caps
 # bound the blast radius: the observability stack (the glitchtip services,
@@ -560,25 +563,27 @@ services:
     networks: [jasmin-net]
 
   # ---- GlitchTip (self-hosted, Sentry-compatible error monitor) -----------
-  # Shares the prod postgres + redis to keep the stack small:
+  # Shares the prod postgres to keep the stack small:
   #   - Separate database ``glitchtip`` on the same postgres instance, owned by
   #     a DEDICATED least-privileged role (NOT the tenant-DB superuser) so a
   #     GlitchTip compromise can't yield the tenant-DB credentials. One-time
-  #     setup before first ``up`` (replace <GLITCHTIP_DB_PASSWORD> with the
-  #     value in .env). The single quotes keep $POSTGRES_USER for the
-  #     container's shell, where it is set; the host shell has no such variable:
-  #         docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres' <<'SQL'
-  #         CREATE ROLE glitchtip LOGIN PASSWORD '<GLITCHTIP_DB_PASSWORD>';
+  #     setup before first ``up``, in a psql session. The single quotes keep
+  #     $POSTGRES_USER for the container's shell, where it is set; the host
+  #     shell has no such variable:
+  #         docker compose exec postgres sh -c 'PGOPTIONS="-c search_path=pg_catalog" psql -U "$POSTGRES_USER" -d postgres'
+  #         CREATE ROLE glitchtip LOGIN;
+  #         \password glitchtip
   #         CREATE DATABASE glitchtip OWNER glitchtip;
-  #         SQL
+  #     \password asks for the value of GLITCHTIP_DB_PASSWORD and sends it
+  #     hashed: a password written into the CREATE ROLE statement would stay
+  #     in the shell history, and in the server log if the statement failed.
   #     scripts/deploy.sh starts glitchtip-web (after glitchtip-migrate) once it
   #     exists. Set GLITCHTIP_DOMAIN with its scheme (http://localhost:8004, the
   #     tunnel URL below) and GLITCHTIP_EMAIL_URL (see EMAIL_URL) first.
-  #   - Redis DB index 2 (Jasmin uses 0). The index separates keys, not memory:
-  #     both share the instance's 384 MB noeviction cap, so a task backlog
-  #     that fills it makes redis refuse Huey's enqueues and the cache writes
-  #     as well. Watch ``redis-cli info memory``; if GlitchTip's share grows,
-  #     give it a redis of its own.
+  #   - A Redis of its own (glitchtip-redis below), never the app's: a Redis
+  #     database index separates keys, not access, and Huey's queue and
+  #     Django's cache on the app's instance unpickle what they read, so
+  #     whoever holds REDIS_PASSWORD can run code in huey and the backend.
   #
   # UI is NOT exposed publicly — the port below binds to the host's loopback
   # only (keep the 127.0.0.1, see uptime-kuma). Reach it via SSH tunnel:
@@ -611,7 +616,7 @@ services:
     logging: *default-logging
     security_opt: *no-new-privileges
     # Non-critical observability — capped (incl. CPU) so an event spike can
-    # never starve the prod postgres/redis it shares.
+    # never starve the prod postgres it shares.
     mem_limit: 768m
     pids_limit: 256
     cpus: 1.0
@@ -628,15 +633,15 @@ services:
       DEFAULT_FROM_EMAIL: ${SERVER_EMAIL:-noreply@jasmin.coop}
       GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:?GLITCHTIP_DOMAIN is required}
       ENABLE_USER_REGISTRATION: "false"
-      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/2
+      REDIS_URL: redis://glitchtip-redis:6379/0
     ports:
       - "127.0.0.1:8004:8000"
     depends_on:
       postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
+      glitchtip-redis: { condition: service_healthy }
       glitchtip-migrate:
         condition: service_completed_successfully
-    networks: [jasmin-net]
+    networks: [jasmin-net, glitchtip-net]
 
   glitchtip-migrate:
     # glitchtip-web skips its database setup (SKIP_INIT): this one-shot run
@@ -653,11 +658,41 @@ services:
     environment:
       DATABASE_URL: postgres://${GLITCHTIP_DB_USER:-glitchtip}:${GLITCHTIP_DB_PASSWORD:?GLITCHTIP_DB_PASSWORD is required (create the dedicated glitchtip DB role — see comment above)}@postgres:5432/glitchtip
       SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?GLITCHTIP_SECRET_KEY is required}
-      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/2
+      REDIS_URL: redis://glitchtip-redis:6379/0
     depends_on:
       postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
-    networks: [jasmin-net]
+      glitchtip-redis: { condition: service_healthy }
+    networks: [jasmin-net, glitchtip-net]
+
+  glitchtip-redis:
+    # GlitchTip's task queue and cache. No password and no volume: only the
+    # two GlitchTip services share its network, and GlitchTip rebuilds what a
+    # restart drops. noeviction, so a full instance refuses writes instead of
+    # dropping queued tasks.
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt: *no-new-privileges
+    mem_limit: 128m
+    pids_limit: 64
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--maxmemory",
+        "96mb",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [glitchtip-net]
 
   certbot:
     # Wildcard certs require DNS-01 validation. We use the Linode DNS plugin.
@@ -702,3 +737,7 @@ volumes:
 networks:
   jasmin-net:
     driver: bridge
+  # GlitchTip and its Redis only; no route out.
+  glitchtip-net:
+    driver: bridge
+    internal: true

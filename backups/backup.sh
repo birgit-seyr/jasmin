@@ -127,13 +127,25 @@ dump_is_complete() {
         | grep -q 'PostgreSQL database dump complete'
 }
 
+# A dump or archive is written as <name>.partial and gets its name only once
+# it is verified: the prune and the stale-backup alert go by the name, and a
+# file a crash cut short must never count as that day's backup. A .partial a
+# killed run left is removed by the next night's run: after twelve hours no run
+# can still be writing it.
+remove_stale_partials() {
+    find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.partial' -mmin +720 \
+        -exec rm -f {} \; 2>/dev/null || true
+}
+
 # $1, optional, labels the file: "predeploy" writes
 # <db>_predeploy_<timestamp>.sql.gz.gpg. The GFS prune reads only the
 # timestamp, so a labelled dump is retained like any other.
 do_backup() {
     TIMESTAMP=$(date +%Y%m%d_%H%M%S)
     FILENAME="${DB_NAME}${1:+_$1}_${TIMESTAMP}.sql.gz.gpg"
-    FILEPATH="${BACKUP_DIR}/${FILENAME}"
+    FINAL_PATH="${BACKUP_DIR}/${FILENAME}"
+    FILEPATH="${FINAL_PATH}.partial"
+    remove_stale_partials
 
     echo "[$(date)] Starting encrypted DB backup → ${FILENAME}"
 
@@ -177,10 +189,15 @@ do_backup() {
         echo "[$(date)] ERROR: ${FILENAME} failed integrity/completion check; discarding" >&2
         return 1
     fi
+    if ! mv "$FILEPATH" "$FINAL_PATH"; then
+        rm -f "$FILEPATH"
+        echo "[$(date)] ERROR: cannot give ${FILENAME} its name; discarding" >&2
+        return 1
+    fi
 
-    SIZE=$(du -h "$FILEPATH" | cut -f1)
+    SIZE=$(du -h "$FINAL_PATH" | cut -f1)
     echo "[$(date)] DB backup complete + verified: ${FILENAME} (${SIZE})"
-    push_offsite "$FILEPATH"
+    push_offsite "$FINAL_PATH"
 }
 
 # ── GDPR deletion ledger ───────────────────────────────────────
@@ -256,10 +273,64 @@ merged_ledger() {
     } | sort -u
 }
 
+# Merges the off-host ledger into this one, through the scratch directory $1,
+# before a new copy replaces it there. A rebuilt host starts with an empty
+# /backups, and a directory brought back from an older copy lacks the newest
+# erasures: pushed as it is, either ledger would take entries out of the only
+# record a restore replays. Fails unless the off-host copy was merged or the
+# remote holds none.
+absorb_offsite_ledger() {
+    [ -n "$RCLONE_REMOTE" ] || return 0
+    offsite_name="$(basename "$LEDGER_FILE").gpg"
+    listing_status=0
+    listing=$(rclone lsf "$RCLONE_REMOTE" --files-only --include "$offsite_name" 2>"$1/lsf.err") \
+        || listing_status=$?
+    # 3 is rclone's "directory not found": nothing was ever pushed there.
+    if [ "$listing_status" -eq 3 ]; then
+        return 0
+    fi
+    if [ "$listing_status" -ne 0 ]; then
+        cat "$1/lsf.err" >&2 2>/dev/null || true
+        return 1
+    fi
+    [ -n "$listing" ] || return 0
+    rclone copyto "${RCLONE_REMOTE}/${offsite_name}" "$1/offsite.gpg" || return 1
+    # The copy this host pushed last holds nothing the ledger lacks, and after
+    # a change of BACKUP_ENCRYPTION_KEY it no longer decrypts: the next push
+    # replaces it with one under the new key.
+    if cmp -s "$1/offsite.gpg" "${LEDGER_FILE}.gpg"; then
+        return 0
+    fi
+    decrypt_gpg "$1/offsite.gpg" > "$1/offsite" || return 1
+    # Like the merge in write_gdpr_ledger: one the disk cut short fails, or
+    # differs from a second one that writes nothing.
+    merged_ledger "$1/offsite" > "$1/absorbed" || return 1
+    merged_ledger "$1/offsite" | cmp -s - "$1/absorbed" || return 1
+    if ! cmp -s "$1/absorbed" "$LEDGER_FILE"; then
+        chmod 644 "$1/absorbed" || return 1
+        mv "$1/absorbed" "$LEDGER_FILE" || return 1
+        echo "[$(date)] GDPR deletion ledger: took in entries only the off-host copy held, now $(wc -l < "$LEDGER_FILE") entries"
+    fi
+}
+
+# Prints the command that moves aside an off-host ledger whose key is lost.
+# No run replaces a copy it can't read, so that one stays until it is moved.
+print_move_aside_command() {
+    offsite_copy="${RCLONE_REMOTE}/$(basename "$LEDGER_FILE").gpg"
+    echo "    docker compose exec backup rclone moveto ${offsite_copy} ${offsite_copy}.unreadable" >&2
+}
+
 # Encrypts the ledger and copies that off-host. The encryption is written in
 # the scratch directory $1 and moved into place only once complete, so a failed
 # one leaves the older copy, which the next run then finds behind the ledger.
 publish_ledger() {
+    if ! absorb_offsite_ledger "$1"; then
+        echo "[$(date)] ERROR: GDPR ledger: cannot read the off-host copy at ${RCLONE_REMOTE} (unreachable, or encrypted with another key); nothing replaces it this run" >&2
+        echo "  Encrypted with a key that is lost: move it aside, and the next run pushes this host's ledger:" >&2
+        print_move_aside_command
+        LEDGER_FAILED=1
+        return 1
+    fi
     if ! encrypt_gpg "$1/ledger.gpg" < "$LEDGER_FILE" \
             || ! chmod 644 "$1/ledger.gpg" \
             || ! mv "$1/ledger.gpg" "${LEDGER_FILE}.gpg"; then
@@ -296,6 +367,30 @@ write_gdpr_ledger() {
     if ! true > "$rows"; then
         echo "[$(date)] ERROR: GDPR ledger: cannot write ${rows}; the ledger stays as it is" >&2
         return 1
+    fi
+    # A host without a ledger starts from the off-host one. While that can't be
+    # read, none is written: restore.sh takes a ledger that is there for the
+    # whole record, and this one would hold only what the database has.
+    if [ ! -f "$LEDGER_FILE" ]; then
+        if ! absorb_offsite_ledger "$1"; then
+            echo "[$(date)] ERROR: GDPR ledger: this host has no ledger, and the off-host copy at ${RCLONE_REMOTE} can't be read (unreachable, or encrypted with another key); none is written." >&2
+            echo "  Unreachable: run again once it answers. To start a ledger from this database alone" >&2
+            echo "  until then, without the erasures only the off-host copy holds:" >&2
+            echo "    docker compose exec -e RCLONE_REMOTE= backup /usr/local/bin/backup.sh ledger --strict" >&2
+            echo "  Once it answers, take the off-host copy in, and run the erasure replay again when" >&2
+            echo "  this reports entries taken in (the scheduled runs do so only with the next erasure):" >&2
+            echo "    docker compose exec backup /usr/local/bin/backup.sh ledger --strict" >&2
+            echo "  Encrypted with a key that is lost: move it aside, then write a ledger from this" >&2
+            echo "  database and push it:" >&2
+            print_move_aside_command
+            echo "    docker compose exec backup /usr/local/bin/backup.sh ledger --strict" >&2
+            return 1
+        fi
+    # A restore replays the ledger as it stands, and one in a directory brought
+    # back from an older copy lacks the newest erasures: its refresh takes the
+    # off-host one in first.
+    elif [ "$2" = "strict" ] && ! absorb_offsite_ledger "$1"; then
+        echo "[$(date)] WARN: GDPR ledger: the off-host copy at ${RCLONE_REMOTE} can't be read; the ledger holds what this host recorded" >&2
     fi
     schemas=$(tenant_schemas_sql | psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
         -q -At -v ON_ERROR_STOP=1) \
@@ -438,11 +533,14 @@ do_media_backup() {
         echo "[$(date)] No media at ${MEDIA_DIR}; skipping media backup"
         return 0
     fi
+    # First, so that the space check counts what a killed run's file frees.
+    remove_stale_partials
     media_space_ok || return 1
 
     TIMESTAMP=$(date +%Y%m%d_%H%M%S)
     FILENAME="${DB_NAME}_media_${TIMESTAMP}.tar.gz.gpg"
-    FILEPATH="${BACKUP_DIR}/${FILENAME}"
+    FINAL_PATH="${BACKUP_DIR}/${FILENAME}"
+    FILEPATH="${FINAL_PATH}.partial"
 
     echo "[$(date)] Starting encrypted media backup → ${FILENAME}"
 
@@ -462,10 +560,15 @@ do_media_backup() {
         echo "[$(date)] ERROR: ${FILENAME} failed integrity check; discarding" >&2
         return 1
     fi
+    if ! mv "$FILEPATH" "$FINAL_PATH"; then
+        rm -f "$FILEPATH"
+        echo "[$(date)] ERROR: cannot give ${FILENAME} its name; discarding" >&2
+        return 1
+    fi
 
-    SIZE=$(du -h "$FILEPATH" | cut -f1)
+    SIZE=$(du -h "$FINAL_PATH" | cut -f1)
     echo "[$(date)] Media backup complete + verified: ${FILENAME} (${SIZE})"
-    push_offsite "$FILEPATH"
+    push_offsite "$FINAL_PATH"
 }
 
 # ── Scheduled startup ──────────────────────────────────────────

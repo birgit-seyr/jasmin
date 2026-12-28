@@ -35,8 +35,10 @@ NEW_ENTRY = '{"id": "new-0001", "schema": "t2"}'
 _HARNESS = """set -eu
 BACKUP_DIR="$1"
 DB_HOST=postgres DB_PORT=5432 DB_USER=backup DB_NAME=jasmin
+RCLONE_REMOTE="${RCLONE_REMOTE:-}"
 OFFSITE_FAILED=0
 encrypt_gpg() { [ ! -f "${BACKUP_DIR}/encrypt.fails" ] && cat > "$1"; }
+decrypt_gpg() { [ ! -f "${BACKUP_DIR}/decrypt.fails" ] && cat "$1"; }
 push_offsite() {
     if [ -f "${BACKUP_DIR}/push.fails" ]; then
         OFFSITE_FAILED=1
@@ -58,8 +60,10 @@ _DISPATCH_HARNESS = """set -eu
 BACKUP_DIR="$1"
 shift
 DB_HOST=postgres DB_PORT=5432 DB_USER=backup DB_NAME=jasmin
+RCLONE_REMOTE=""
 OFFSITE_FAILED=0
 encrypt_gpg() { cat > "$1"; }
+decrypt_gpg() { cat "$1"; }
 push_offsite() { cp "$1" "${BACKUP_DIR}/pushed.gpg"; }
 @LEDGER_SECTION@
 @DISPATCH@"""
@@ -83,6 +87,23 @@ fi
 cat "$bin/$schema.out"
 exit "$(cat "$bin/$schema.status" 2>/dev/null || echo 0)"
 """
+
+# The remote holds what offsite.gpg holds, or no ledger while that file is
+# missing; ``lsf`` exits with the status in lsf.status (0 when there is none).
+_RCLONE = """bin=$(dirname "$0")
+case "$1" in
+    lsf)
+        status=$(cat "$bin/lsf.status" 2>/dev/null || echo 0)
+        if [ "$status" -ne 0 ]; then
+            echo "rclone: lsf said ${status}" >&2
+            exit "$status"
+        fi
+        [ ! -f "$bin/offsite.gpg" ] || echo gdpr-deletion-ledger.jsonl.gpg
+        ;;
+    copyto) cp "$bin/offsite.gpg" "$3" ;;
+esac
+"""
+OFFSITE_ONLY = '{"id": "offsite-0001", "schema": "t1"}'
 
 
 @dataclass
@@ -149,7 +170,7 @@ def _env(backups: Backups, **extra: str) -> dict[str, str]:
         **{
             key: value
             for key, value in os.environ.items()
-            if key not in {"LEDGER_STRICT", "LEDGER_SKIPPED_FILE"}
+            if key not in {"LEDGER_STRICT", "LEDGER_SKIPPED_FILE", "RCLONE_REMOTE"}
         },
         "PATH": f"{backups.bin}{os.pathsep}{os.environ['PATH']}",
         "LC_ALL": "C",
@@ -163,10 +184,13 @@ def run_export(
     *,
     strict: bool = False,
     skipped_file: Path | None = None,
+    remote: str = "",
 ) -> subprocess.CompletedProcess[str]:
     extra = {"LEDGER_STRICT": "1"} if strict else {}
     if skipped_file is not None:
         extra["LEDGER_SKIPPED_FILE"] = str(skipped_file)
+    if remote:
+        extra["RCLONE_REMOTE"] = remote
     return subprocess.run(
         [
             "sh",
@@ -493,4 +517,169 @@ class TestEncryptedCopyRetries:
 
         assert result.returncode == 0, result.stderr
         assert backups.encrypted.read_text() == backups.ledger.read_text()
+        assert backups.pushed.read_text() == backups.ledger.read_text()
+
+
+class TestOffHostCopy:
+    """A new copy never takes entries out of the one off-host: a rebuilt host
+    has no ledger, and a directory brought back from an older copy a short one."""
+
+    REMOTE = "storagebox:jasmin-backups"
+
+    @pytest.fixture
+    def offsite(self, backups) -> Path:
+        backups.stub("rclone", _RCLONE)
+        offsite = backups.bin / "offsite.gpg"
+        offsite.write_text("".join(f"{line}\n" for line in [*SEEDED, OFFSITE_ONLY]))
+        return offsite
+
+    def test_a_host_without_a_ledger_starts_from_the_off_host_one(
+        self, backups, ledger_section, offsite
+    ):
+        backups.ledger.unlink()
+        backups.encrypted.unlink()
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 0, result.stderr
+        everything = sorted([*SEEDED, OFFSITE_ONLY, NEW_ENTRY])
+        assert backups.ledger.read_text().splitlines() == everything
+        assert backups.pushed.read_text() == backups.ledger.read_text()
+        assert backups.leftovers() == []
+
+    @pytest.mark.parametrize("failing", ["lsf.status", "decrypt.fails"])
+    def test_it_writes_no_ledger_while_the_off_host_one_cannot_be_read(
+        self, backups, ledger_section, offsite, failing
+    ):
+        backups.ledger.unlink()
+        backups.encrypted.unlink()
+        if failing == "lsf.status":
+            (backups.bin / failing).write_text("1\n")
+        else:
+            (backups.dir / failing).touch()
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 1
+        assert "this host has no ledger" in result.stderr
+        assert "RCLONE_REMOTE= backup" in result.stderr
+        # A copy whose key is lost has to be moved aside: nothing replaces it.
+        offsite_copy = f"{self.REMOTE}/{backups.ledger.name}.gpg"
+        assert f"rclone moveto {offsite_copy} {offsite_copy}.unreadable" in (
+            result.stderr
+        )
+        assert ("rclone: lsf said 1" in result.stderr) == (failing == "lsf.status")
+        assert not backups.ledger.exists()
+        assert not backups.pushed.exists()
+        assert backups.leftovers() == []
+
+    def test_a_remote_nothing_was_pushed_to_starts_a_new_ledger(
+        self, backups, ledger_section, offsite
+    ):
+        backups.ledger.unlink()
+        backups.encrypted.unlink()
+        offsite.unlink()
+        # rclone's "directory not found".
+        (backups.bin / "lsf.status").write_text("3\n")
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 0, result.stderr
+        assert "rclone: lsf said" not in result.stderr
+        assert backups.ledger.read_text().splitlines() == sorted([SEEDED[0], NEW_ENTRY])
+        assert backups.pushed.read_text() == backups.ledger.read_text()
+
+    def test_a_remote_holding_dumps_but_no_ledger_starts_a_new_ledger(
+        self, backups, ledger_section, offsite
+    ):
+        backups.ledger.unlink()
+        backups.encrypted.unlink()
+        # The directory is there, so the listing succeeds and is empty.
+        offsite.unlink()
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 0, result.stderr
+        assert backups.ledger.read_text().splitlines() == sorted([SEEDED[0], NEW_ENTRY])
+        assert backups.pushed.read_text() == backups.ledger.read_text()
+
+    def test_entries_only_the_off_host_one_holds_are_taken_in_before_a_push(
+        self, backups, ledger_section, offsite
+    ):
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 0, result.stderr
+        everything = sorted([*SEEDED, OFFSITE_ONLY, NEW_ENTRY])
+        assert backups.ledger.read_text().splitlines() == everything
+        assert backups.pushed.read_text() == backups.ledger.read_text()
+
+    def test_its_own_last_copy_is_replaced_after_a_change_of_the_key(
+        self, backups, ledger_section, offsite
+    ):
+        # What this host pushed last, which the new key no longer decrypts.
+        offsite.write_text(backups.encrypted.read_text())
+        (backups.dir / "decrypt.fails").touch()
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 0, result.stderr
+        assert "ledger failed: 0" in result.stdout
+        assert NEW_ENTRY in backups.pushed.read_text()
+        assert backups.pushed.read_text() == backups.ledger.read_text()
+
+    def test_a_restore_takes_in_the_off_host_entries_of_an_unchanged_ledger(
+        self, backups, ledger_section, offsite
+    ):
+        # The database adds nothing, so nothing would be published.
+        backups.tenant_rows("t2", f"{SEEDED[1]}\n")
+
+        nightly = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert nightly.returncode == 0, nightly.stderr
+        assert OFFSITE_ONLY not in backups.ledger.read_text()
+
+        refresh = run_export(backups, ledger_section, strict=True, remote=self.REMOTE)
+
+        assert refresh.returncode == 0, refresh.stderr
+        assert backups.ledger.read_text().splitlines() == sorted(
+            [*SEEDED, OFFSITE_ONLY]
+        )
+
+    def test_a_restore_goes_on_with_its_ledger_while_the_off_host_one_is_unreadable(
+        self, backups, ledger_section, offsite
+    ):
+        backups.tenant_rows("t2", f"{SEEDED[1]}\n")
+        (backups.bin / "lsf.status").write_text("1\n")
+
+        refresh = run_export(backups, ledger_section, strict=True, remote=self.REMOTE)
+
+        assert refresh.returncode == 0, refresh.stderr
+        assert (
+            "can't be read; the ledger holds what this host recorded" in refresh.stderr
+        )
+        assert backups.ledger.read_text().splitlines() == sorted(SEEDED)
+
+    @pytest.mark.parametrize("failing", ["lsf.status", "decrypt.fails"])
+    def test_an_off_host_one_it_cannot_read_is_not_replaced(
+        self, backups, ledger_section, offsite, failing
+    ):
+        flag = (
+            backups.bin / failing if failing == "lsf.status" else backups.dir / failing
+        )
+        flag.write_text("1\n")
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 0, result.stderr
+        assert NEW_ENTRY in backups.ledger.read_text()
+        assert not backups.pushed.exists()
+        assert "ledger failed: 1" in result.stdout
+        flag.unlink()
+        hour_ago = backups.ledger.stat().st_mtime - 3600
+        os.utime(backups.encrypted, (hour_ago, hour_ago))
+
+        retried = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert "ledger failed: 0" in retried.stdout
+        assert OFFSITE_ONLY in backups.pushed.read_text()
         assert backups.pushed.read_text() == backups.ledger.read_text()

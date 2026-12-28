@@ -7,13 +7,13 @@
 #   1. validates .env (exists, no CHANGE_ME left, required vars set) and,
 #      with APP_DB_USER set, that the app's database role owns the database
 #   2. issues the wildcard TLS cert if it isn't in the volume yet
-#   3. pulls the newest build of every image tag, builds the images and tags
-#      them as a release (scripts/rollback.sh)
-#   4. takes an encrypted snapshot of the database before it is migrated, and
-#      runs the new migrations on a copy of it (scripts/migration_trial.sh);
-#      a migration that fails there stops the deploy before anything changes
-#   5. brings up the core stack and Uptime Kuma, and GlitchTip once its
-#      database exists
+#   3. pulls the newest build of every image tag and builds the images under
+#      a release tag (scripts/rollback.sh)
+#   4. runs the new migrations on a copy of the database
+#      (scripts/migration_trial.sh), then takes an encrypted snapshot of it;
+#      a failure of either stops the deploy before anything changes
+#   5. moves the tag the services run to the release, brings up the core
+#      stack and Uptime Kuma, and GlitchTip once its database exists
 #   6. waits for the backend to migrate + report healthy
 #   7. prunes untagged images and build cache unused for 30 days; the release
 #      tags keep the images scripts/rollback.sh switches back to
@@ -57,12 +57,16 @@ docker info >/dev/null 2>&1 || die "can't talk to docker (add your user to the '
 # assignment, and set -e would end the script without a message.
 envval() { grep -E "^$1=" "$ENV_FILE" | head -1 | cut -d= -f2- || true; }
 
+# The checks below name a variable by its line number and name, never by its
+# value: the output lands on the terminal and in a kept deploy log.
+env_names() { cut -d= -f1 | sed 's/^/    /'; }
+
 # 1a. no unfilled placeholders (the platform SMTP is a hard boot requirement).
 # Match "=CHANGE_ME" (value assignments) only — the file's comments mention the
 # token too, and matching those would refuse to launch forever.
-if grep -qE '=CHANGE_ME' "$ENV_FILE"; then
+if grep -qiE '=CHANGE_ME' "$ENV_FILE"; then
     echo "❌ .env still has CHANGE_ME placeholders — fill these first:" >&2
-    grep -nE '=CHANGE_ME' "$ENV_FILE" | sed 's/^/   /' >&2
+    grep -niE '=CHANGE_ME' "$ENV_FILE" | env_names >&2
     exit 1
 fi
 
@@ -72,8 +76,12 @@ fi
 if grep -qE '=([^$]*\$([^$]|$))' "$ENV_FILE"; then
     echo "⚠️  .env has value(s) with a lone '\$' — compose will truncate them." >&2
     echo "    If it's meant literally (common in SMTP tokens), double it to '\$\$':" >&2
-    grep -nE '=([^$]*\$([^$]|$))' "$ENV_FILE" | sed 's/^/    /' >&2
+    grep -nE '=([^$]*\$([^$]|$))' "$ENV_FILE" | env_names >&2
 fi
+
+# 1a-ter. .env holds every secret of the platform.
+[ -n "$(find "$ENV_FILE" -maxdepth 0 \( -perm 600 -o -perm 400 \))" ] || \
+    echo "⚠️  .env is readable by more than its owner — chmod 600 .env" >&2
 
 # 1b. required vars present (compose fails to parse otherwise; the backend
 #     refuses to boot without the email/secret ones)
@@ -87,6 +95,20 @@ for v in $REQUIRED; do
     [ -n "$(envval "$v")" ] || missing="$missing $v"
 done
 [ -z "$missing" ] || die "missing/empty required .env vars:$missing"
+
+# 1b-0. A secret typed by hand is the short one, and the backend's boot guards
+# refuse only the known development values. A warning, not a stop: a key that
+# data or backups were sealed with is rotated, never overwritten.
+# (FIELD_ENCRYPTION_KEY has to be a Fernet key to boot at all.)
+short=""
+for v in DJANGO_SECRET_KEY INVOICE_HASH_KEY POSTGRES_PASSWORD APP_DB_PASSWORD \
+         REDIS_PASSWORD BACKUP_ENCRYPTION_KEY GLITCHTIP_DB_PASSWORD \
+         GLITCHTIP_SECRET_KEY; do
+    value="$(envval "$v")"
+    [ -z "$value" ] || [ "${#value}" -ge 32 ] || short="$short $v"
+done
+[ -z "$short" ] || \
+    echo "⚠️  .env secrets shorter than 32 characters — rotate each the documented way:$short" >&2
 
 # 1b-bis. backend and huey log in as the app's own database role (APP_DB_USER,
 # no superuser) and fall back to the superuser while it is unset. Half a pair
@@ -143,8 +165,10 @@ ADMIN_HOST="$(envval SUPER_ADMIN_SUBDOMAIN)"; ADMIN_HOST="${ADMIN_HOST:-admin}"
 # materialises a missing bind source as a DIRECTORY, silently breaking cert
 # renewals and blocking the later file creation. Checked unconditionally (not
 # just on first issuance) for exactly that reason.
-[ -f certbots/linode.ini ] || die "certbots/linode.ini missing. Create it with your Linode API token:
-   printf 'dns_linode_key = <token>\\ndns_linode_version = 4\\n' > certbots/linode.ini && chmod 600 certbots/linode.ini
+[ -f certbots/linode.ini ] || die "certbots/linode.ini missing. Create it empty with mode 600, then put your Linode API token in with an editor (a command holding the token would stay in the shell history):
+   install -m 600 /dev/null certbots/linode.ini
+   dns_linode_key = <token>
+   dns_linode_version = 4
 (needs your domain's nameservers pointed at Linode: the wildcard certificate is issued through Linode's DNS)."
 
 log "domain=$DOMAIN project=$PROJECT"
@@ -194,26 +218,12 @@ log "building images (first build takes a few minutes)"
 # there's no git checkout.
 VITE_BUILD_ID="$(git rev-parse --short HEAD 2>/dev/null || date -u +%Y%m%d%H%M%S)"
 export VITE_BUILD_ID
-# The release these images are tagged as below. Baked into the backend image
-# too, where error reports (Sentry/GlitchTip) name it.
+# The release these images are built as. Baked into the backend image too,
+# where error reports (Sentry/GlitchTip) name it.
 RELEASE="$(date -u +%Y%m%d-%H%M%S)-${VITE_BUILD_ID}"
 export JASMIN_RELEASE="$RELEASE"
-# --pull and the pull below fetch the newest build of each tag (python:3.14-slim,
-# postgres:18-alpine, …), so OS and library fixes ship with every deploy instead
-# of waiting for someone to pull by hand. A registry hiccup — a Docker Hub rate
-# limit, an outage — must not block a hotfix, so both fall back to the images
-# already on the host and say so.
-if ! docker compose build --pull; then
-    log "WARN: build with --pull failed — retrying with the base images already on this host"
-    docker compose build
-fi
-# The images that come from a registry as published (the others are built
-# above). GlitchTip's is pinned to a patch release, so `up` fetches it once.
-docker compose pull --quiet postgres redis gateway certbot uptime-kuma || \
-    log "WARN: couldn't pull newer postgres/redis/nginx/certbot/uptime-kuma images — keeping the ones on this host"
 
-# Compose always runs the IMAGE_TAG tag, which every build moves. Each release
-# also keeps its images under a release tag, <UTC time>-<build id>, so
+# Each release keeps its images under a release tag, <UTC time>-<build id>, so
 # scripts/rollback.sh can switch back to one of the last KEEP_RELEASES without
 # a rebuild. The time is in the tag because an unchanged image (the backup one,
 # mostly) keeps its old creation time across builds.
@@ -222,12 +232,16 @@ KEEP_RELEASES=5
 release_tags() {
     docker image ls "$1" --format '{{.Tag}}' | grep -E '^[0-9]{8}-[0-9]{6}-' | sort -r || true
 }
+# The images this repo builds, under the tag the services run (IMAGE_TAG).
+JASMIN_IMAGES="$(docker compose config --images | grep '^jasmin/' | sort -u || true)"
+[ -n "$JASMIN_IMAGES" ] || die "can't list the images compose builds (docker compose config --images) - nothing deployed."
 # The release that ran before this one, named if the switch below fails: the
 # release tag of the image the backend container runs. The newest tag can be a
 # release rolled back from, or a build whose migration trial failed; it stands
 # in only when there is no backend container. A stopped one counts (-a):
-# ./scripts/upgrade_postgres.sh leaves it so.
-backend_image="$(docker compose config --images | grep '^jasmin/backend:' | sed -n 1p || true)"
+# ./scripts/upgrade_postgres.sh leaves it so. Read before the build adds this
+# release's own tag.
+backend_image="$(grep '^jasmin/backend:' <<< "$JASMIN_IMAGES" | sed -n 1p || true)"
 PREVIOUS_RELEASE=""
 if [ -n "$backend_image" ]; then
     backend_cid="$(docker compose ps -aq backend 2>/dev/null | sed -n 1p || true)"
@@ -243,9 +257,29 @@ if [ -n "$backend_image" ]; then
         done
     fi
 fi
-for image in $(docker compose config --images | grep '^jasmin/' | sort -u); do
+
+# The build lands on the release tag only. The tag the services run moves in
+# step 5, once the migration trial and the snapshot are through: until then a
+# container started by hand still gets the release that is running, not a
+# build whose migrations nothing has tried. The shell's IMAGE_TAG wins over
+# the one in .env.
+compose_release() { IMAGE_TAG="$RELEASE" docker compose "$@"; }
+# --pull and the pull below fetch the newest build of each tag (python:3.14-slim,
+# postgres:18-alpine, …), so OS and library fixes ship with every deploy instead
+# of waiting for someone to pull by hand. A registry hiccup — a Docker Hub rate
+# limit, an outage — must not block a hotfix, so both fall back to the images
+# already on the host and say so.
+if ! compose_release build --pull; then
+    log "WARN: build with --pull failed — retrying with the base images already on this host"
+    compose_release build
+fi
+# The images that come from a registry as published (the others are built
+# above). GlitchTip's is pinned to a patch release, so `up` fetches it once.
+docker compose pull --quiet postgres redis gateway certbot uptime-kuma || \
+    log "WARN: couldn't pull newer postgres/redis/nginx/certbot/uptime-kuma images — keeping the ones on this host"
+
+for image in $JASMIN_IMAGES; do
     repository="${image%:*}"
-    docker tag "$image" "${repository}:${RELEASE}"
     # The release that ran last stays whatever its age: builds that never went
     # live count among the newest, and rollback.sh switches back to it.
     # Removing a tag deletes the image only when no other tag or container
@@ -258,15 +292,10 @@ for image in $(docker compose config --images | grep '^jasmin/' | sort -u); do
             docker rmi "${repository}:${tag}" >/dev/null 2>&1 || true
         done
 done
-log "release ${RELEASE} tagged (the last ${KEEP_RELEASES} are kept)"
+log "release ${RELEASE} built (the last ${KEEP_RELEASES} are kept)"
 
-# ── 4. snapshot the database, and try the migrations on a copy ──────────────
-# The backend applies migrations when it starts in step 5, so this is the last
-# moment the database matches the running release. The freshly built backup
-# image takes it like its nightly dumps — encrypted, verified, copied off-host
-# — as backups/<db>_predeploy_<timestamp>.sql.gz.gpg, which the GFS prune
-# keeps like any other backup. FAIL-CLOSED: no snapshot, no deploy. Skipped
-# when postgres isn't running yet (a first deploy has no data to lose).
+# ── 4. try the migrations on a copy, then snapshot the database ─────────────
+# Skipped when postgres isn't running yet (a first deploy has no data to lose).
 PG_CID="$(docker compose ps -q postgres 2>/dev/null || true)"
 if [ -n "$PG_CID" ] && \
    [ "$(docker inspect -f '{{.State.Running}}' "$PG_CID" 2>/dev/null)" = "true" ]; then
@@ -274,23 +303,29 @@ if [ -n "$PG_CID" ] && \
     # container this deploy would recreate, with backend and huey stopped on
     # purpose. Busybox's flock can't tell a held lock from one it couldn't
     # check, so both stop the deploy.
-    docker compose run --rm --no-deps -T --entrypoint flock backup \
+    compose_release run --rm --no-deps -T --entrypoint flock backup \
         -n /backups/.restore.lock true >/dev/null 2>&1 \
         || die "a database restore is running (or its lock /backups/.restore.lock couldn't be checked) — not deploying. Let backups/restore.sh finish first."
-    log "snapshotting the database before migrations run"
-    docker compose run --rm --no-deps -T backup predeploy \
-        || die "pre-deploy snapshot FAILED — not deploying. The backup output above says why."
     # CI migrates empty schemas only; this runs the new release's migrations on
     # a copy of the live data first.
     log "trying the new migrations on a copy of the database"
     trial_status=0
     ./scripts/migration_trial.sh "jasmin/backend:${RELEASE}" "$PG_CID" || trial_status=$?
-    trial_remedy="Then fix the migration forward and push."
+    trial_remedy="Fix the migration forward and push."
     if [ "$trial_status" -eq 3 ]; then
         trial_remedy="No migration ran: the disk is too full for the copy (above). Free some space, then deploy again."
     fi
     [ "$trial_status" -eq 0 ] \
-        || die "migration trial FAILED — not deploying. The running containers are untouched (right after ./scripts/upgrade_postgres.sh, backend, huey and backup stay stopped, as it left them), but the image tag compose starts now points at this build: before you start a container by hand, switch back with ./scripts/rollback.sh. ${trial_remedy}"
+        || die "migration trial FAILED — not deploying. Nothing changed: the running containers are untouched (right after ./scripts/upgrade_postgres.sh, backend, huey and backup stay stopped, as it left them) and the services still start the release that ran before. ${trial_remedy}"
+    # The backend applies migrations when it starts in step 5, so this is the
+    # last moment the database matches the running release, which went on
+    # serving through the trial. The freshly built backup image takes the
+    # snapshot like its nightly dumps — encrypted, verified, copied off-host —
+    # as backups/<db>_predeploy_<timestamp>.sql.gz.gpg, which the GFS prune
+    # keeps like any other backup. FAIL-CLOSED: no snapshot, no deploy.
+    log "snapshotting the database before migrations run"
+    compose_release run --rm --no-deps -T backup predeploy \
+        || die "pre-deploy snapshot FAILED — not deploying. Nothing changed; the backup output above says why."
     # backups/restore.sh keeps the database a restore replaced
     # (<db>_pre_restore_<UTC time>), a copy no one confirmed (<db>_restore) and
     # the copy a swap back set aside (<db>_restored_<UTC time>) until someone
@@ -321,8 +356,8 @@ if [ -n "$plain_dumps" ]; then
 fi
 
 # ── 5. bring up the core stack and Uptime Kuma ──────────────────────────────
-# From here on the containers switch to this build, which IMAGE_TAG already
-# names: a step that fails leaves the stack half switched, and the readiness
+# From here on the tag the services run and then the containers switch to this
+# build: a step that fails leaves the stack half switched, and the readiness
 # probe with its advice below never runs.
 stopped_while_switching() {
     echo "❌ The deploy stopped while starting release ${RELEASE}; the step above says why." >&2
@@ -340,6 +375,9 @@ log "refreshing the Bunny edge list"
 ./scripts/refresh_bunny_edge_ips.sh --no-reload \
     || log "WARN: Bunny edge list not refreshed (above) — the gateway keeps the one it has"
 
+for image in $JASMIN_IMAGES; do
+    docker tag "${image%:*}:${RELEASE}" "$image"
+done
 log "starting core services and uptime-kuma"
 docker compose up -d postgres redis backend huey frontend gateway certbot backup uptime-kuma
 

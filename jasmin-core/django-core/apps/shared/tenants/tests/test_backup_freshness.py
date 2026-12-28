@@ -100,6 +100,7 @@ class TestStaleBackupKinds:
             Path("jasmin_backup.sql.gz.gpg"),  # no timestamp
             Path("jasmin_20260603_020000.sql.gz"),  # not encrypted
             Path("jasmin_20261340_020000.sql.gz.gpg"),  # impossible date
+            Path(f"{_name('sql', _ago(1))}.partial"),  # still being written
             Path(_name("tar", _ago(1))),
         ]
         assert stale_backup_kinds(paths, _NOW, _MAX_AGE) == {"sql": None}

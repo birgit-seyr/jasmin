@@ -27,8 +27,10 @@
 #
 # The services that write to the database (backend, huey, glitchtip-web,
 # backup), as far as they run, are stopped from the copy until deploy.sh
-# starts the new release. It snapshots, tries the migrations and runs them
-# first, so build the images beforehand (docker compose build --pull). A
+# starts the new release. It builds, tries the migrations and snapshots
+# first; to shorten that, warm the build cache beforehand under a tag no
+# service runs (IMAGE_TAG=prebuild docker compose build --pull). A bare
+# `docker compose build` moves the running tag to the untried build. A
 # failure before the switch removes the new volume and starts them again on
 # the old server.
 #

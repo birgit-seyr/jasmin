@@ -128,6 +128,18 @@ class TestClassifyBackupsForPruning:
         # The monthly-tier dated file is kept too (only one in its month).
         assert len(delete) == 0
 
+    def test_a_file_still_being_written_neither_goes_nor_replaces_a_backup(self):
+        # backup.sh writes <name>.partial and renames it once verified.
+        anchor = datetime.datetime(2026, 4, 6, 2, 0, 0)  # Monday, ISO week 15
+        complete = _backup(anchor)
+        partials = [
+            _path(f"{_backup(anchor + datetime.timedelta(days=1)).name}.partial"),
+            _path("jasmin_media_20260408_020000.tar.gz.gpg.partial"),
+        ]
+        keep, delete = classify_backups_for_pruning([complete, *partials], _NOW)
+        assert delete == []
+        assert set(keep) == {complete, *partials}
+
     def test_mixed_three_tier_realistic_scenario(self):
         """Simulate a realistic 18-month-old install: 30 daily, 22
         weekly (one per week for ~5 months), 6 monthly. The

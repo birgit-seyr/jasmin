@@ -269,7 +269,8 @@ case "$BACKUP" in
     *.sql.gz.gpg)
         if [ -z "${BACKUP_ENCRYPTION_KEY:-}" ]; then
             echo "ERROR: BACKUP_ENCRYPTION_KEY not set — cannot decrypt $BACKUP" >&2
-            echo "Source .env on the prod host or paste the passphrase from your password manager." >&2
+            echo "Source .env on the prod host, or type it at a prompt, where the shell history doesn't keep it:" >&2
+            echo "    read -rs BACKUP_ENCRYPTION_KEY && export BACKUP_ENCRYPTION_KEY" >&2
             exit 1
         fi
         DUMP_NAME="$(basename "$BACKUP")"
