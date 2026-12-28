@@ -35,6 +35,7 @@ from apps.commissioning.tests.factories import (
     DeliveryStationFactory,
     JasminUserFactory,
     MemberFactory,
+    OrderFactory,
     PaymentCycleFactory,
     ResellerFactory,
     ShareTypeVariationFactory,
@@ -426,6 +427,61 @@ class TestMyCustomerDataPatch:
         assert reseller.customer_number == 4711
         # The allowed field made it through.
         assert ContactEntity.objects.get(pk=contact.pk).company_name == "Brand new"
+
+    def test_a_customer_in_use_can_t_change_name_or_address(self, tenant):
+        """The office's lock on a reseller's name and address holds for the
+        customer's own form too."""
+        customer_user = JasminUserFactory(roles=["customer"])
+        contact = ContactEntityFactory(company_name="Acme GmbH", city="Munich")
+        reseller = ResellerFactory(linked_user=customer_user, contact=contact)
+        OrderFactory(reseller=reseller)
+        client = _client_for(customer_user)
+
+        assert client.get(URL_MY_CUSTOMER).data["name_and_address_locked"] is True
+        resp = client.patch(
+            URL_MY_CUSTOMER,
+            data={"company_name": "Other Firm AG", "phone": "0171 1"},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "reseller.field_locked"
+        assert resp.data["field"] == "company_name"
+        contact.refresh_from_db()
+        assert contact.company_name == "Acme GmbH"
+        assert contact.phone != "0171 1"
+
+    def test_a_customer_in_use_still_saves_the_form_with_its_stored_name(self, tenant):
+        """The form sends every field: the locked ones unchanged don't refuse
+        the save of the others."""
+        customer_user = JasminUserFactory(roles=["customer"])
+        contact = ContactEntityFactory(company_name="Acme GmbH", city="Munich")
+        reseller = ResellerFactory(linked_user=customer_user, contact=contact)
+        OrderFactory(reseller=reseller)
+
+        resp = _client_for(customer_user).patch(
+            URL_MY_CUSTOMER,
+            data={
+                "company_name": "Acme GmbH",
+                "city": "Munich",
+                "country": "AT",
+                "phone": "0171 1",
+            },
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK
+        contact.refresh_from_db()
+        assert contact.phone == "0171 1"
+        assert contact.country == "AT"
+
+    def test_a_customer_not_in_use_is_told_the_name_is_open(self, tenant):
+        customer_user = JasminUserFactory(roles=["customer"])
+        ResellerFactory(linked_user=customer_user)
+
+        resp = _client_for(customer_user).get(URL_MY_CUSTOMER)
+
+        assert resp.data["name_and_address_locked"] is False
 
 
 # ---------------------------------------------------------------------------

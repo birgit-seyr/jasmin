@@ -38,7 +38,11 @@ from apps.shared.audit_log import update_and_log
 from apps.shared.display_formats import DisplayFormats
 from core.tenant_db import connection
 
-from ..errors import MemberAlreadyCancelled, MemberExitBeforeTransfer
+from ..errors import (
+    MemberAlreadyCancelled,
+    MemberExitBeforeTransfer,
+    MemberSubscriptionUnderNotice,
+)
 from ..models import CoopShare, CoopShareTransfer, Member
 
 logger = logging.getLogger(__name__)
@@ -109,6 +113,9 @@ def cancel_member_with_coop_shares(
     office ends the subscriptions first (abo column), or force-cancels — which
     cascades and ends the subscriptions in the same transaction. Member
     self-service always runs with ``force=False`` (no force option for members).
+    A subscription already under notice counts too while it runs past the exit:
+    :class:`MemberSubscriptionUnderNotice` names its end, the earliest date the
+    exit can take.
 
     A member already cancelled is refused with :class:`MemberAlreadyCancelled`,
     and an exit dated before one of the member's coop share transfers, given or
@@ -153,6 +160,7 @@ def cancel_member_with_coop_shares(
 
     if not force:
         _assert_no_active_subscription(member, today=today)
+        _assert_no_notice_runs_past(member, exit_date=effective)
 
     member.cancelled_at = now
     member.cancelled_effective_at = effective
@@ -217,6 +225,25 @@ def _assert_no_active_subscription(member: Member, *, today: date) -> None:
             "force-cancel to end the membership and its subscriptions "
             "together."
         )
+
+
+def _assert_no_notice_runs_past(member: Member, *, exit_date: date) -> None:
+    """Restraint: refuse an unforced exit dated before a subscription under
+    notice ends. The exit week's Sunday is the latest end that still fits,
+    the day a subscription ended with the membership stops on too; a forced
+    exit moves a later end there instead (:func:`_shorten_notices`)."""
+    from ..models import Subscription
+    from ..utils.iso_week_utils import next_sunday
+
+    runs_until = Subscription.objects.filter(
+        member=member,
+        admin_confirmed=True,
+        cancelled_effective_at__gt=next_sunday(exit_date),
+        # Cancelled to a day before it starts, it never runs.
+        cancelled_effective_at__gte=F("valid_from"),
+    ).aggregate(latest=Max("cancelled_effective_at"))["latest"]
+    if runs_until is not None:
+        raise MemberSubscriptionUnderNotice(runs_until=runs_until.isoformat())
 
 
 def _cascade_cancel_coop_shares(
@@ -354,6 +381,7 @@ def _cancel_active_subscriptions(
                     member.id,
                     subscription.id,
                     exc,
+                    exc_info=True,
                 )
         except (JasminError, *_NON_CANCELLATION_ERRORS) as exc:
             # A genuine per-subscription failure must NOT abort the member
@@ -366,6 +394,7 @@ def _cancel_active_subscriptions(
                 member.id,
                 subscription.id,
                 exc,
+                exc_info=True,
             )
 
     return subscriptions_ended, subscriptions_not_ended

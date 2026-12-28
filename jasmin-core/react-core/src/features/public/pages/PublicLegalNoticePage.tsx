@@ -1,5 +1,5 @@
 import { Button, Card, Divider, Typography } from "antd";
-import DOMPurify from "dompurify";
+import { toDisplayHtml } from "@shared/richText/storedHtml";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useTenant } from "@hooks/index";
@@ -234,7 +234,7 @@ export default function PublicLegalNoticePage() {
                 // Admin-authored content from the office Legal-notice card
                 // (same trust boundary + sanitization as privacy_policy_html).
                 dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(extraHtml),
+                  __html: toDisplayHtml(extraHtml),
                 }}
               />
             </>

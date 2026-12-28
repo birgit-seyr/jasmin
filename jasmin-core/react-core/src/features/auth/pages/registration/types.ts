@@ -14,9 +14,8 @@ export interface RegistrationData {
   // consent captured alongside them.
   coop_shares_count?: number;
 
-  // Step 2 — subscription intent (from the public NewSubscriptionModal). We
-  // record the CHOICE only; the office materialises the real (capacity-checked)
-  // Subscription on confirm.
+  // Step 2 — the subscription chosen in the public NewSubscriptionModal. The
+  // final submit turns it into a draft subscription for the office to confirm.
   share_type_variation_id?: string;
   quantity?: number;
   default_delivery_station_day?: string;
@@ -26,8 +25,8 @@ export interface RegistrationData {
   valid_until?: string;
 
   // Trial (Probe-Abo) registration: set from the ``?trial`` entry point.
-  // Trial members skip the coop-shares step and their subscription intent is a
-  // trial bounded by valid_from/valid_until.
+  // Trial members skip the coop-shares step and their subscription is a trial
+  // bounded by valid_from/valid_until.
   is_trial?: boolean;
 
   // Steps 1 + 3 — accepted consents, keyed by ConsentKind → the
@@ -46,6 +45,9 @@ export interface RegistrationData {
 
   // Step 5 — email ownership proven via the code check.
   email_verified?: boolean;
+  // From the final submit: the chosen size or station was full, so the
+  // subscription joined the waiting list.
+  subscription_on_waiting_list?: boolean;
 }
 
 export interface StepProps {

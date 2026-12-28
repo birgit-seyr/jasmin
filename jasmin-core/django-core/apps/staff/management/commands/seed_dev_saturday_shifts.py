@@ -103,7 +103,9 @@ def _seed_shifts(year: int, employee_ids: list[str]) -> tuple[int, int]:
             if set_in_week == wanted:
                 break
             try:
-                set_saturday_shift(year, week, next(turns), on_duty=True)
+                set_saturday_shift(
+                    year, week, next(turns), on_duty=True, past_weeks_too=True
+                )
             except EmployeeAbsent:
                 continue
             except SaturdayShiftNoPlace:

@@ -243,6 +243,7 @@ vi.mock("@shared/tables", async (importOriginal) => {
   };
 });
 
+import i18n from "@shared/i18n";
 import Offers from "../Offers";
 import {
   makeOffer,
@@ -757,6 +758,9 @@ describe("Offers bulk actions", () => {
 
     await userEvent.click(
       screen.getByRole("button", { name: "commissioning.finalize" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: i18n.t("common.yes") }),
     );
 
     await waitFor(() =>

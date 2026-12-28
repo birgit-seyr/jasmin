@@ -39,6 +39,13 @@ _WEEK_MODULO: dict[str, tuple[int, int]] = {
 }
 
 
+def weeks_per_delivery(delivery_cycle: str | None) -> int:
+    """How many calendar weeks one delivery of *delivery_cycle* takes: 1 for
+    ``WEEKLY`` and any unknown value, else the cycle's divisor."""
+    divisor, _remainder = _WEEK_MODULO.get(delivery_cycle or "", (1, 0))
+    return divisor
+
+
 def filter_weeks_by_delivery_cycle(
     weeks: list[YearWeek], delivery_cycle: str | None
 ) -> list[YearWeek]:

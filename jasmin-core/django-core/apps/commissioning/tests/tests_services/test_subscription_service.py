@@ -18,6 +18,10 @@ from apps.commissioning.errors import (
 )
 from apps.commissioning.models import Share, ShareDelivery, Subscription
 from apps.commissioning.services.subscription_service import SubscriptionService
+from apps.commissioning.services.subscription_term import (
+    effective_term_end,
+    subscriptions_running_on,
+)
 from apps.commissioning.tests.factories import (
     DeliveryStationDayFactory,
     JasminUserFactory,
@@ -375,22 +379,61 @@ class TestCancelSubscription:
             )
         assert exc.value.code == "subscription.cancel.in_past"
 
-    def test_refuses_effective_at_before_valid_from(self, confirmed_subscription):
-        """``valid_from`` floor — a Sunday before the term has begun is
-        still refused (only relevant for future-dated subscriptions;
-        here ``valid_from`` is Apr 6, the next-Sunday floor is Apr 5,
-        so Mar 29 would fail the floor first → we pick a future
-        confirmed_subscription via valid_from > floor)."""
-        # The fixture's valid_from is 2026-04-06; next-Sunday floor is
-        # 2026-04-05. Apr 5 sits BETWEEN floor and valid_from, so it
-        # passes the floor but trips valid_from.
+    def test_refuses_a_sunday_more_than_a_day_before_the_start(self, tenant):
+        """Only the Sunday right before the first week withdraws a subscription
+        that hasn't started; an earlier one is refused."""
+        sub = SubscriptionService().create_bare_subscription(
+            {
+                "member": MemberFactory().pk,
+                "share_type_variation": ShareTypeVariationFactory().pk,
+                "valid_from": datetime.date(2026, 4, 20),  # Monday
+                "valid_until": datetime.date(2026, 5, 10),  # Sunday
+                "quantity": 1,
+                "payment_cycle": PaymentCycleFactory(),
+                "default_delivery_station_day": DeliveryStationDayFactory(),
+            }
+        )
+        sub.confirm(admin_user=JasminUserFactory(), save=True)
+
+        # Apr 12 is past the next-Sunday floor (Apr 5) and a week before the
+        # start's eve (Apr 19).
         with pytest.raises(CancellationBeforeValidFrom) as exc:
             SubscriptionService().cancel_subscription(
-                confirmed_subscription,
+                sub,
                 cancelled_by=JasminUserFactory(),
-                effective_at=datetime.date(2026, 4, 5),
+                effective_at=datetime.date(2026, 4, 12),
             )
         assert exc.value.code == "subscription.cancel.before_valid_from"
+
+    def test_a_subscription_that_has_not_started_is_withdrawn_whole(
+        self, confirmed_subscription
+    ):
+        """Cancelled to the Sunday before its first week, a subscription never
+        runs: every delivery goes, and the term keeps its dates because a term
+        can't end before it starts."""
+        assert ShareDelivery.objects.filter(
+            subscription=confirmed_subscription
+        ).exists()
+        eve = datetime.date(2026, 4, 5)  # the fixture starts Monday Apr 6
+
+        SubscriptionService().cancel_subscription(
+            confirmed_subscription,
+            cancelled_by=JasminUserFactory(),
+            effective_at=eve,
+        )
+
+        confirmed_subscription.refresh_from_db()
+        assert confirmed_subscription.cancelled_effective_at == eve
+        assert confirmed_subscription.valid_until == datetime.date(2026, 4, 26)
+        assert effective_term_end(confirmed_subscription) == eve
+        assert not ShareDelivery.objects.filter(
+            subscription=confirmed_subscription
+        ).exists()
+        assert (
+            not subscriptions_running_on(datetime.date(2026, 4, 6))
+            .filter(pk=confirmed_subscription.pk)
+            .exists()
+        )
 
     def test_refuses_effective_at_after_valid_until(self, confirmed_subscription):
         """Sunday after the natural term end — refuse so the office

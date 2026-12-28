@@ -3,6 +3,7 @@ copy)."""
 
 from __future__ import annotations
 
+from functools import cache
 from unittest import mock
 
 import pytest
@@ -662,8 +663,8 @@ def test_copy_same_week_is_rejected(api_client, category):
 def test_copy_takes_the_last_week_of_the_year_before(api_client, category, employees):
     alice, _ = employees
     WeeklyPlan.objects.create(
-        year=YEAR - 1,
-        week=52,
+        year=YEAR,
+        week=53,
         day=0,
         weekly_plan_category=category,
         employee=alice,
@@ -672,14 +673,101 @@ def test_copy_takes_the_last_week_of_the_year_before(api_client, category, emplo
 
     response = api_client.post(
         reverse("weekly_plan-copy"),
-        {"year": YEAR, "from_year": YEAR - 1, "from_week": 52, "to_week": 1},
+        {"year": YEAR + 1, "from_year": YEAR, "from_week": 53, "to_week": 1},
         format="json",
     )
 
     assert response.status_code == status.HTTP_200_OK, response.content
     assert list(
-        WeeklyPlan.objects.filter(year=YEAR, week=1).values_list("employee_id", "day")
+        WeeklyPlan.objects.filter(year=YEAR + 1, week=1).values_list(
+            "employee_id", "day"
+        )
     ) == [(alice.id, 0)]
+
+
+# --------------------------------------------------------------------------- #
+# Past weeks are closed (the suite's clock stands in week 15 of 2026)
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(("year", "week"), [(2026, 14), (2025, 52)])
+def test_saving_a_past_week_is_refused_and_keeps_its_rows(
+    api_client, category, employees, year, week
+):
+    alice, bob = employees
+    WeeklyPlan.objects.create(
+        year=year,
+        week=week,
+        day=0,
+        weekly_plan_category=category,
+        employee=alice,
+        row_index=0,
+    )
+
+    response = api_client.post(
+        reverse("weekly_plan-list"),
+        {"year": year, "week": week, "assignments": [_assign(category, 1, 2, bob)]},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.data["code"] == "staff.weekly_plan_week_past"
+    assert list(
+        WeeklyPlan.objects.filter(year=year, week=week).values_list("employee_id")
+    ) == [(alice.id,)]
+
+
+def test_saving_the_current_week_goes_through(api_client, category, employees):
+    alice, _ = employees
+
+    response = api_client.post(
+        reverse("weekly_plan-list"),
+        {"year": 2026, "week": 15, "assignments": [_assign(category, 0, 0, alice)]},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.content
+
+
+def test_copying_into_a_past_week_is_refused(api_client, category, employees):
+    alice, _ = employees
+    WeeklyPlan.objects.create(
+        year=2026,
+        week=15,
+        day=0,
+        weekly_plan_category=category,
+        employee=alice,
+        row_index=0,
+    )
+
+    response = api_client.post(
+        reverse("weekly_plan-copy"),
+        {"year": 2026, "from_week": 15, "to_week": 14},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.data["code"] == "staff.weekly_plan_week_past"
+    assert not WeeklyPlan.objects.filter(year=2026, week=14).exists()
+
+
+def test_a_past_week_can_still_be_copied_from(api_client, category, employees):
+    alice, _ = employees
+    WeeklyPlan.objects.create(
+        year=2026,
+        week=14,
+        day=0,
+        weekly_plan_category=category,
+        employee=alice,
+        row_index=0,
+    )
+
+    response = api_client.post(
+        reverse("weekly_plan-copy"),
+        {"year": 2026, "from_week": 14, "to_week": 15},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.content
+    assert WeeklyPlan.objects.filter(year=2026, week=15, employee=alice).exists()
 
 
 def test_the_same_week_number_of_another_year_may_be_copied(api_client, category):
@@ -752,6 +840,29 @@ def test_copy_and_save_lock_the_week_they_write(api_client, category):
         )
 
     assert lock.call_args_list == [mock.call(YEAR, WEEK + 1), mock.call(YEAR, WEEK)]
+
+
+# --------------------------------------------------------------------------- #
+# Documented statuses
+# --------------------------------------------------------------------------- #
+@cache
+def _documented_statuses(path: str) -> frozenset[str]:
+    from drf_spectacular.generators import SchemaGenerator
+
+    schema = SchemaGenerator().get_schema(request=None, public=True)
+    return frozenset(schema["paths"][path]["post"]["responses"])
+
+
+def test_the_save_documents_the_statuses_it_answers():
+    documented = _documented_statuses("/api/staff/weekly_plan/")
+
+    assert documented == {"200", "400", "401", "403", "404", "409"}
+
+
+def test_the_copy_documents_the_statuses_it_answers():
+    documented = _documented_statuses("/api/staff/weekly_plan/copy/")
+
+    assert documented == {"200", "400", "401", "403", "409"}
 
 
 # --------------------------------------------------------------------------- #

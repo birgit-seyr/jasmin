@@ -189,6 +189,41 @@ describe("CustomerSection", () => {
     expect(screen.getByRole("button", { name: "profile.set_value" })).toBeInTheDocument();
   });
 
+  it("locks the name and address once the customer is in use", async () => {
+    state.data = { ...customerData, name_and_address_locked: true };
+
+    renderSection();
+
+    for (const label of [
+      "profile.company_name",
+      "profile.first_name",
+      "profile.last_name",
+      "profile.address",
+      "profile.zip_code",
+      "profile.city",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
+    expect(screen.getByLabelText("profile.country")).toBeEnabled();
+    expect(screen.getByText("profile.name_and_address_locked")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("profile.phone"), "0123 456");
+    await save();
+
+    expect(sentData()).toMatchObject({ company_name: "Hofladen GmbH", phone: "0123 456" });
+  });
+
+  it("leaves the name and address open while nothing uses the customer", () => {
+    state.data = { ...customerData, name_and_address_locked: false };
+
+    renderSection();
+
+    expect(screen.getByLabelText("profile.company_name")).toBeEnabled();
+    expect(
+      screen.queryByText("profile.name_and_address_locked"),
+    ).not.toBeInTheDocument();
+  });
+
   it("says the data couldn't be loaded", () => {
     state.data = undefined;
     state.loadError = new Error("boom");

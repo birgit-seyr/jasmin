@@ -101,16 +101,17 @@ import SaturdayShifts from "../SaturdayShifts";
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 
-// The clock stands in ISO week 15 of 2026, a year of 53 weeks.
-const THIS_WEEK = 15;
+// The clock stands in ISO week 2 of 2026, a year of 53 weeks: week 1 is over
+// and closed, every later week takes a cross.
+const THIS_WEEK = 2;
 
-/** Works weeks 3 and 15, and is absent on the Saturday of week 15: a shift
+/** Works this week and week 3, and is absent on this week's Saturday: a shift
  *  set before the absence. */
 const ANNA: SaturdayShiftEmployee = {
   id: "emp-anna",
   short_name_for_weekly_plan: "Anna",
   is_active: true,
-  weeks: [3, THIS_WEEK],
+  weeks: [THIS_WEEK, 3],
   absent_weeks: [THIS_WEEK],
 };
 /** Works week 7, absent on the Saturday of week 20. */
@@ -173,7 +174,7 @@ const noToast = () => undefined as never;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 3, 6, 12));
+  vi.setSystemTime(new Date(2026, 0, 5, 12));
   auth.roles = ["office"];
   served = [ANNA, BEN, CARLA];
   staffApi.fetchYear
@@ -336,6 +337,17 @@ describe("SaturdayShifts", () => {
     expect(cross("Anna", 3).closest(".saturday-shift-conflict")).toBeNull();
   });
 
+  it("closes the weeks that are over, and leaves this week open", async () => {
+    served = [{ ...ANNA, weeks: [1, THIS_WEEK, 3] }, BEN, CARLA];
+    renderPage();
+    await screen.findByText("Anna");
+
+    expect(cross("Anna", 1)).toBeChecked();
+    expect(cross("Anna", 1)).toBeDisabled();
+    expect(cross("Ben", 1)).toBeDisabled();
+    expect(cross("Ben", THIS_WEEK)).toBeEnabled();
+  });
+
   it("lets an inactive employee's shift be taken away, but gives no new one", async () => {
     renderPage();
     await screen.findByText("Anna");
@@ -385,6 +397,21 @@ describe("SaturdayShifts", () => {
     await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(staffApi.fetchYear).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(cross("Ben", 10)).not.toBeChecked());
+  });
+
+  it("takes a refused cross back when the reload fails as well", async () => {
+    vi.spyOn(message, "error").mockImplementation(noToast);
+    staffApi.setShift.mockRejectedValue(new Error("offline"));
+    const { user } = renderPage();
+    await screen.findByText("Anna");
+    staffApi.fetchYear.mockRejectedValue(new Error("offline"));
+
+    await user.click(cross("Ben", 10));
+
+    await waitFor(() => expect(staffApi.fetchYear).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(cross("Ben", 10)).toBeEnabled());
+    expect(cross("Ben", 10)).not.toBeChecked();
+    expect(cross("Ben", 7)).toBeChecked();
   });
 
   it("sorts by a week, those working its Saturday first", async () => {
@@ -457,8 +484,8 @@ describe("SaturdayShifts", () => {
             name: "Anna",
             inactive: false,
             saturdays: [
+              { date: "10.01.", absent: true },
               { date: "17.01.", absent: false },
-              { date: "11.04.", absent: true },
             ],
           },
           {
@@ -475,6 +502,28 @@ describe("SaturdayShifts", () => {
       }),
     );
     expect(pdfButton.props?.filename).toBe("staff.saturday_shifts_2026");
+  });
+
+  it("writes a Saturday that falls in the next calendar year with its year", async () => {
+    // ISO week 53 of 2026 ends on Sunday 3 January 2027.
+    served = [{ ...BEN, weeks: [52, 53] }];
+    renderPage();
+    await screen.findByText("Ben");
+
+    await waitFor(() =>
+      expect(pdfButton.props?.documentProps).toMatchObject({
+        year: 2026,
+        rows: [
+          {
+            name: "Ben",
+            saturdays: [
+              { date: "26.12.", absent: false },
+              { date: "02.01.2027", absent: false },
+            ],
+          },
+        ],
+      }),
+    );
   });
 
   it("finds an employee by name", async () => {

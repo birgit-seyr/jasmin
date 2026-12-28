@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Checkbox, Skeleton, Space, Typography } from "antd";
 import dayjs from "dayjs";
-import DOMPurify from "dompurify";
+import { toDisplayHtml } from "@shared/richText/storedHtml";
 import { useTranslation } from "react-i18next";
 import {
   commissioningConsentDocumentsCurrentRetrieve,
@@ -151,7 +151,7 @@ export default function ConsentBlock({
           char,
       );
     // Body is office-authored HTML — sanitise before injecting.
-    const bodyHtml = DOMPurify.sanitize(document.body);
+    const bodyHtml = toDisplayHtml(document.body);
     const addressHtml = officeAddressLines
       .map((line) => `<div>${escape(line)}</div>`)
       .join("");
@@ -221,7 +221,7 @@ export default function ConsentBlock({
         lang={documentLanguage}
         className="consent-document-box consent-document-block"
         // Body is office-authored HTML; sanitise before rendering.
-        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(document.body) }}
+        dangerouslySetInnerHTML={{ __html: toDisplayHtml(document.body) }}
       />
       <Text type="secondary" className="text-11 d-block mb-8">
         {t("consent.block.version_label")} {document.version}

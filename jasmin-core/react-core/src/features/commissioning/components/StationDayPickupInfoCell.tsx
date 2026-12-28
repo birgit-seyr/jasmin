@@ -1,5 +1,5 @@
 import { Button, Modal } from "antd";
-import DOMPurify from "dompurify";
+import { toDisplayHtml } from "@shared/richText/storedHtml";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EditIcon, ViewIcon } from "@shared/icons";
@@ -55,7 +55,7 @@ export default function StationDayPickupInfoCell({
         onCancel={() => setOpen(false)}
         footer={<ModalCloseFooter onClose={() => setOpen(false)} />}
       >
-        <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />
+        <div dangerouslySetInnerHTML={{ __html: toDisplayHtml(html) }} />
       </Modal>
     </>
   );

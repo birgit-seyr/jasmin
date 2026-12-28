@@ -32,6 +32,7 @@ from ..errors import (
     WeeklyPlanCopySourceCategoryInactive,
     WeeklyPlanCopySourceRowsOutOfRange,
     WeeklyPlanCopyTargetNotEmpty,
+    WeeklyPlanWeekPast,
 )
 from ..models import Absence, Employee, WeeklyPlan, WeeklyPlanCategory
 
@@ -50,6 +51,20 @@ def weekly_plan_lock(year: int, week: int) -> None:
     a copy into it, a Saturday shift — so two never claim the same row at once,
     and a copy's empty-week check still holds when it writes."""
     acquire_advisory_xact_lock(f"weekly_plan:{year}:{week}")
+
+
+def refuse_past_week(year: int, week: int) -> None:
+    """Refuse a write to a week before the current one. The grid shows a week
+    by today's categories and row counts, which may be lowered or switched off
+    over past weeks, so a whole-week save there would delete the rows it
+    hides."""
+    current_year, current_week, _ = timezone.localdate().isocalendar()
+    if (year, week) < (current_year, current_week):
+        raise WeeklyPlanWeekPast(
+            f"Week {week}/{year} of the weekly plan is over.",
+            field="week",
+            details={"year": year, "week": week},
+        )
 
 
 def _week_rows(year: int, week: int) -> list[Mapping[str, Any]]:
@@ -176,7 +191,10 @@ def replace_week(
     until the office resolves it. On an absent day the employee keeps at most
     as many cells as the week held; one more is refused. A deactivated employee
     likewise keeps at most the cells the week held, on whichever days.
+
+    A week before the current one is refused (:func:`refuse_past_week`).
     """
+    refuse_past_week(year, week)
     weekly_plan_lock(year, week)
     rows_before = _week_rows(year, week)
     if base_revision is not None and base_revision != week_revision(rows_before):
@@ -292,8 +310,9 @@ def weeks_stranded_by_shrink(
     the grid is a replace-all surface: the client seeds its cell map purely from
     the grid it was served, so the next edit to ANY cell of such a week posts an
     assignment list without the hidden rows and :func:`replace_week` deletes
-    them for good. Past weeks stay out of the answer — nothing edits them, and
-    counting them would leave a long-lived category permanently unshrinkable.
+    them for good. Past weeks stay out of the answer — they are closed
+    (:func:`refuse_past_week`), and counting them would leave a long-lived
+    category permanently unshrinkable.
 
     A row with a NULL ``row_index`` sits at no grid position at all, so the
     count it is compared against makes no difference to it; it is not reported.
@@ -518,7 +537,8 @@ def copy_week(
     usually hold that day (:func:`_restore_returning_employees`). Returns those
     as ``restored``, and as ``not_restored`` the ones no row was left for.
 
-    Refuses if the target week already holds rows other than Saturday ones
+    Refuses if the target week is before the current one
+    (:func:`refuse_past_week`), or already holds rows other than Saturday ones
     (would silently merge).
 
     Refuses too while the source week holds a row past its category's current
@@ -542,6 +562,7 @@ def copy_week(
         raise InvalidWeeklyPlanAssignment(
             "from_week and to_week must differ", field="to_week"
         )
+    refuse_past_week(year, to_week)
     weekly_plan_lock(year, to_week)
     if (
         WeeklyPlan.objects.filter(year=year, week=to_week)

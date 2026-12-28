@@ -69,7 +69,7 @@ describe("StationDayPickupInfoCell read-only", () => {
     await waitFor(() => expect(screen.queryByText("unter der Matte")).not.toBeVisible());
   });
 
-  it("strips scripts and event handlers from the info", async () => {
+  it("strips scripts, images and event handlers from the info", async () => {
     const malicious =
       '<p>Abholung ab 16 Uhr</p><img src="x" onerror="window.__pwned = true"><script>window.__pwned = true</script>' +
       '<a href="javascript:window.__pwned=true">Link</a>';
@@ -80,7 +80,7 @@ describe("StationDayPickupInfoCell read-only", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Abholung ab 16 Uhr")).toBeInTheDocument();
     expect(dialog.querySelector("script")).toBeNull();
-    expect(dialog.querySelector("img")?.getAttribute("onerror")).toBeNull();
+    expect(dialog.querySelector("img")).toBeNull();
     expect(within(dialog).getByText("Link").getAttribute("href")).toBeNull();
     expect((window as { __pwned?: boolean }).__pwned).toBeUndefined();
   });

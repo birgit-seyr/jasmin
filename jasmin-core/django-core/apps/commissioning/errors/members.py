@@ -62,6 +62,23 @@ class MemberHasActiveSubscriptions(BadRequestError):
     code = "member.has_active_subscriptions"
 
 
+class MemberSubscriptionUnderNotice(BadRequestError):
+    """An unforced exit is dated before a subscription under notice ends: boxes
+    would keep coming, and charges falling due, for someone who is no longer a
+    member. ``details.runs_until`` is the latest such end, the earliest exit
+    date the member can pick; the office can force the exit instead, which ends
+    the subscription with it."""
+
+    code = "member.subscription_under_notice"
+
+    def __init__(self, *, runs_until: str) -> None:
+        super().__init__(
+            f"A subscription of this member still runs until {runs_until}.",
+            field="effective_at",
+            details={"runs_until": runs_until},
+        )
+
+
 class MemberAlreadyCancelled(ConflictError):
     """The membership is already cancelled."""
 

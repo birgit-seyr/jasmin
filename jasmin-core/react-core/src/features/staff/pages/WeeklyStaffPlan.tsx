@@ -1,6 +1,4 @@
 import { Alert } from "antd";
-import dayjs from "dayjs";
-import isoWeek from "dayjs/plugin/isoWeek";
 import {
   useCallback,
   useEffect,
@@ -23,22 +21,26 @@ import { WeekSelector } from "@shared/selectors";
 import {
   AutoSaveIndicator,
   DndGrid,
+  EmptyHint,
   ExplainerText,
   usePastelColorMap,
   PageHeader,
 } from "@shared/ui";
 import type { DndDragPayload, GridPos } from "@shared/ui";
-import { notify } from "@shared/utils";
+import { hasWeekEnded, notify } from "@shared/utils";
+import { useYearWeekState } from "@hooks/index";
 import WeeklyPlanCell from "@features/staff/components/WeeklyPlanCell";
 import WeeklyPlanCopyTools from "@features/staff/components/WeeklyPlanCopyTools";
 import WeeklyPlanImageButton from "@features/staff/components/WeeklyPlanImageButton";
 import WeeklyPlanPalette from "@features/staff/components/WeeklyPlanPalette";
 import WeeklyPlanSizerRow from "@features/staff/components/WeeklyPlanSizerRow";
 import { useSaveWeeklyPlan } from "@features/staff/hooks/useSaveWeeklyPlan";
-import { SATURDAY, STAFF_WEEKDAYS } from "@features/staff/utils/weekdays";
-import { cellKey, cellsFromGrid } from "@features/staff/utils/weeklyPlanCells";
-
-dayjs.extend(isoWeek);
+import { STAFF_WEEKDAYS } from "@features/staff/utils/weekdays";
+import {
+  cellKey,
+  cellsFromGrid,
+  hasNoWorkdayCell,
+} from "@features/staff/utils/weeklyPlanCells";
 
 // Absent on all of them, an employee is left out of the palette.
 const WORKDAYS = [0, 1, 2, 3, 4];
@@ -68,16 +70,16 @@ export default function WeeklyStaffPlan() {
   const { t } = useTranslation();
   const { isOffice } = useRoles();
 
-  const [selectedYear, setSelectedYear] = useState<number>(() =>
-    dayjs().isoWeekYear(),
-  );
-  const [selectedWeek, setSelectedWeek] = useState<number>(() =>
-    dayjs().isoWeek(),
-  );
+  const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
+    useYearWeekState();
   const listParams = useMemo(
-    () => ({ year: selectedYear, week: selectedWeek ?? 1 }),
+    () => ({ year: selectedYear, week: selectedWeek }),
     [selectedYear, selectedWeek],
   );
+  // A week that is over is closed: the server refuses a save or a copy into
+  // it.
+  const weekIsOver = hasWeekEnded(selectedYear, selectedWeek);
+  const canEdit = isOffice && !weekIsOver;
 
   const { saveWeek, isSaving, isSavingWeek, saveFailed } =
     useSaveWeeklyPlan(listParams);
@@ -85,7 +87,7 @@ export default function WeeklyStaffPlan() {
   // Not while a save of this week runs: read before the save lands, the week
   // would come back without it. It is read again once the save is through.
   const { data: grid, isFetching } = useStaffWeeklyPlanGridRetrieve(listParams, {
-    query: { enabled: selectedWeek != null && !isSavingWeek },
+    query: { enabled: !isSavingWeek },
   });
 
   // Editable grid state: filled cells only, keyed by `${category}|${row}|${day}`.
@@ -194,7 +196,7 @@ export default function WeeklyStaffPlan() {
   useEffect(() => {
     if (!userEditedRef.current) return;
     userEditedRef.current = false;
-    if (selectedWeek != null) saveWeek(cells);
+    saveWeek(cells);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- saves only on a user edit, reading the week as of it
   }, [cells]);
 
@@ -266,11 +268,8 @@ export default function WeeklyStaffPlan() {
     });
   }, []);
 
-  // The Saturday holds the Saturday shifts, set on their own page: a copy
-  // leaves it out, so a week planned on the Saturday alone takes one.
-  const currentWeekIsEmpty = Object.keys(cells).every(
-    (key) => Number(key.split("|")[2]) === SATURDAY,
-  );
+  // A week planned on the Saturday alone still takes a copy.
+  const currentWeekIsEmpty = hasNoWorkdayCell(cells);
 
   // Focus the grid region after a copy: the copy tools go once the week is no
   // longer empty, so keyboard focus would otherwise be lost.
@@ -354,7 +353,10 @@ export default function WeeklyStaffPlan() {
           />
         </div>
       )}
-      {isOffice && currentWeekIsEmpty && (
+      {isOffice && weekIsOver && (
+        <p className="color-text-tertiary mt-16">{t("staff.week_is_over")}</p>
+      )}
+      {canEdit && currentWeekIsEmpty && (
         <WeeklyPlanCopyTools
           key={`${selectedYear}-${selectedWeek}`}
           year={selectedYear}
@@ -376,17 +378,15 @@ export default function WeeklyStaffPlan() {
         canPlace={canPlace}
       >
         <div className="weekly-plan-page">
-          {selectedWeek == null ? (
-            <p className="color-text-tertiary">{t("staff.select_week")}</p>
-          ) : !grid ? null : !hasCategories ? (
-            <p className="color-text-tertiary">{t("staff.no_categories")}</p>
+          {!grid ? null : !hasCategories ? (
+            <EmptyHint>{t("staff.no_categories")}</EmptyHint>
           ) : (
             <div className="weekly-plan-layout">
               <WeeklyPlanPalette
                 employees={paletteEmployees}
                 planCountByEmployee={planCountByEmployee}
                 colorMap={colorMap}
-                canDrag={isOffice}
+                canDrag={canEdit}
                 everyoneAbsent={activeEmployees.length > 0}
               />
 
@@ -451,7 +451,7 @@ export default function WeeklyStaffPlan() {
                                   label={label}
                                   color={color}
                                   absent={absent}
-                                  canEdit={isOffice}
+                                  canEdit={canEdit}
                                 />
                               );
                             })}
@@ -463,7 +463,7 @@ export default function WeeklyStaffPlan() {
                   <WeeklyPlanSizerRow
                     labels={allLabels}
                     days={STAFF_WEEKDAYS}
-                    canEdit={isOffice}
+                    canEdit={canEdit}
                   />
                 </table>
               </section>

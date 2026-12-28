@@ -19,7 +19,7 @@ import {
 } from "@shared/utils/stationDayLabel";
 import { safeExternalHref } from "@shared/utils/safeUrl";
 import { Descriptions, Image, Modal, Space, Typography } from "antd";
-import DOMPurify from "dompurify";
+import { toDisplayHtml } from "@shared/richText/storedHtml";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
@@ -183,7 +183,7 @@ export default function DeliveryStationMemberModal({
               {stationDay.special_instructions ? (
                 <span
                   dangerouslySetInnerHTML={{
-                    __html: DOMPurify.sanitize(stationDay.special_instructions),
+                    __html: toDisplayHtml(stationDay.special_instructions),
                   }}
                 />
               ) : null}
@@ -195,11 +195,7 @@ export default function DeliveryStationMemberModal({
 
             <Descriptions.Item label={t("delivery_stations.info")}>
               {station?.info ? (
-                <span
-                  dangerouslySetInnerHTML={{
-                    __html: DOMPurify.sanitize(station.info),
-                  }}
-                />
+                <span className="text-preline">{station.info}</span>
               ) : null}
             </Descriptions.Item>
 

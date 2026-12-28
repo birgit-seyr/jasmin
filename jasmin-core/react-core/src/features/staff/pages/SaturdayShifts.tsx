@@ -23,6 +23,7 @@ import { AutoSaveIndicator, ExplainerText, PageHeader } from "@shared/ui";
 import {
   dateForWeekDayNumber,
   generatePdfFilename,
+  hasWeekEnded,
   notify,
 } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
@@ -90,6 +91,10 @@ export default function SaturdayShifts() {
     [queryClient],
   );
 
+  // Each row's weeks as they were before its unsaved cross, for a refused save
+  // to put back: the reload after it may fail as well.
+  const weeksBeforeCrossRef = useRef(new Map<string, number[]>());
+
   const { mutate: saveShift, isError: saveFailed } =
     useStaffSaturdayShiftsYearCreate({
       mutation: {
@@ -105,6 +110,8 @@ export default function SaturdayShifts() {
         },
         onError: (error, { data }) => {
           notify.error(getErrorMessage(error, t("staff.save_failed")));
+          const weeks = weeksBeforeCrossRef.current.get(data.employee_id);
+          if (weeks) showEmployee(data.year, data.employee_id, { weeks });
           void queryClient.invalidateQueries({
             queryKey: getStaffSaturdayShiftsYearRetrieveQueryKey({
               year: data.year,
@@ -130,6 +137,7 @@ export default function SaturdayShifts() {
       const weeks = onDuty
         ? [...employee.weeks, week].sort((a, b) => a - b)
         : employee.weeks.filter((other) => other !== week);
+      weeksBeforeCrossRef.current.set(employee.id, employee.weeks);
       showEmployee(selectedYear, employee.id, { weeks });
       saveShift({
         data: {
@@ -155,14 +163,19 @@ export default function SaturdayShifts() {
         id: employee.id,
         name: employee.short_name_for_weekly_plan,
         inactive: !employee.is_active,
-        saturdays: employee.weeks.map((week) => ({
-          date:
-            formatDate(
-              dateForWeekDayNumber(year, week, SATURDAY),
-              mobileDateFormat,
-            ) ?? "",
-          absent: employee.absent_weeks.includes(week),
-        })),
+        saturdays: employee.weeks.map((week) => {
+          const saturday = dateForWeekDayNumber(year, week, SATURDAY);
+          return {
+            // The last ISO week's Saturday can fall in January of the next
+            // year, and is then written with its year.
+            date:
+              formatDate(
+                saturday,
+                saturday.year() === year ? mobileDateFormat : undefined,
+              ) ?? "",
+            absent: employee.absent_weeks.includes(week),
+          };
+        }),
       })),
     };
   }, [
@@ -208,14 +221,17 @@ export default function SaturdayShifts() {
       const absent = employee.absent_weeks.includes(week);
       const label = { employee: employee.short_name_for_weekly_plan, week };
       // No new shift on an absent Saturday or for an inactive employee; one
-      // they hold can still be taken away.
+      // they hold can still be taken away. A week that is over is closed.
       const settable = onDuty || (!absent && employee.is_active);
       return (
         <Checkbox
           checked={onDuty}
           className={onDuty && absent ? "saturday-shift-conflict" : undefined}
           disabled={
-            !isOffice || !settable || savingEmployees.includes(employee.id)
+            !isOffice ||
+            !settable ||
+            hasWeekEnded(selectedYear, week) ||
+            savingEmployees.includes(employee.id)
           }
           aria-label={
             absent

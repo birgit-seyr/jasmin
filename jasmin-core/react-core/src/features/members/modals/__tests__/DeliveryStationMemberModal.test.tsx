@@ -101,4 +101,23 @@ describe("DeliveryStationMemberModal", () => {
       screen.queryByText("delivery_stations.self_service"),
     ).not.toBeInTheDocument();
   });
+
+  it("shows the station's info as the plain text it is typed as", () => {
+    loaded.station.info = "Tor & Hof <b>offen</b>\nab 16 Uhr";
+    openModal();
+    expect(rowValue("delivery_stations.info")).toBe(
+      "Tor & Hof <b>offen</b>\nab 16 Uhr",
+    );
+  });
+
+  it("shows the pickup instructions with their formatting and nothing else", () => {
+    loaded.stationDay.special_instructions =
+      '<p>Schlüssel <strong>unter der Matte</strong></p><img src="https://tracker.example/p.gif">';
+    openModal();
+    const row = screen
+      .getByText("delivery_stations.special_instructions")
+      .closest("tr") as HTMLElement;
+    expect(within(row).getByText("unter der Matte").tagName).toBe("STRONG");
+    expect(row.querySelector("img")).toBeNull();
+  });
 });

@@ -1,4 +1,4 @@
-import DOMPurify from "dompurify";
+import { toDisplayHtml } from "@shared/richText/storedHtml";
 import {
   Alert,
   Button,
@@ -68,7 +68,7 @@ const { Text, Paragraph } = Typography;
 // swap those for normal spaces so the text wraps at word boundaries instead of
 // running off as one long line (or being force-broken mid-word).
 const cleanDescriptionHtml = (html: string): string =>
-  DOMPurify.sanitize(html)
+  toDisplayHtml(html)
     .replace(/&nbsp;/gi, " ")
     .replace(/\u00a0/g, " ");
 
@@ -611,9 +611,9 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
         return;
       }
 
-      // Public registration: no write — hand the chosen configuration back to
-      // the wizard as intent. The office materialises the real (capacity-
-      // checked) subscription on confirm.
+      // Public registration: no write here — hand the chosen configuration
+      // back to the wizard, whose final submit creates the draft subscription
+      // (and puts it on the waiting list when the term is full by then).
       if (publicMode) {
         onIntent?.({
           share_type_variation_id: String(selectedVariation.value),

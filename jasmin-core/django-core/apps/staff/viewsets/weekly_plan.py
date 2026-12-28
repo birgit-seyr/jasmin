@@ -7,6 +7,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.authz.permissions import IsOffice, IsStaff, RolePermissionsMixin
+from core.serializers import ErrorResponseSerializer
 
 from ..query_params import validate_query_params
 from ..schemas import catalogue_param
@@ -49,7 +50,12 @@ class WeeklyPlanViewSet(RolePermissionsMixin, viewsets.ViewSet):
 
     @extend_schema(
         request=WeeklyPlanReplaceSerializer,
-        responses=WeeklyPlanGridSerializer,
+        responses={
+            200: WeeklyPlanGridSerializer,
+            400: ErrorResponseSerializer,
+            404: ErrorResponseSerializer,
+            409: ErrorResponseSerializer,
+        },
     )
     def create(self, request: Request) -> Response:
         serializer = WeeklyPlanReplaceSerializer(data=request.data)
@@ -66,7 +72,11 @@ class WeeklyPlanViewSet(RolePermissionsMixin, viewsets.ViewSet):
 
     @extend_schema(
         request=WeeklyPlanCopySerializer,
-        responses=WeeklyPlanCopyResultSerializer,
+        responses={
+            200: WeeklyPlanCopyResultSerializer,
+            400: ErrorResponseSerializer,
+            409: ErrorResponseSerializer,
+        },
     )
     @action(detail=False, methods=["post"], url_path="copy")
     def copy(self, request: Request) -> Response:

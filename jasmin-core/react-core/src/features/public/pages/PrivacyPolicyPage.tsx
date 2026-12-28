@@ -1,5 +1,5 @@
 import { Button, Card } from "antd";
-import DOMPurify from "dompurify";
+import { toDisplayHtml } from "@shared/richText/storedHtml";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useTenant } from "@hooks/index";
@@ -44,7 +44,7 @@ export default function PrivacyPolicyPage() {
           <div
             className="tenant-privacy-policy"
             dangerouslySetInnerHTML={{
-              __html: DOMPurify.sanitize(tenantPolicyHtml),
+              __html: toDisplayHtml(tenantPolicyHtml),
             }}
           />
         ) : (

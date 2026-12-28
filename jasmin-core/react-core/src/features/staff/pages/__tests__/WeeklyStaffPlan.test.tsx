@@ -937,6 +937,34 @@ describe("WeeklyStaffPlan role gating", () => {
     },
   );
 
+  it("shows a week that is over read-only to the office, and says so", async () => {
+    const { user } = renderPlan();
+    await screen.findByText("Harvest", { selector: "th" });
+    expect(screen.queryByText("staff.week_is_over")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "common.previous" }));
+    await waitFor(() =>
+      expect(staffApi.fetchGrid).toHaveBeenLastCalledWith({
+        year: 2026,
+        week: 40,
+      }),
+    );
+
+    expect(await screen.findByText("staff.week_is_over")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryAllByRole("button", { name: "staff.remove_employee" }),
+      ).toHaveLength(0),
+    );
+    expect(
+      screen.queryByRole("button", { name: "staff.copy_into_this_week" }),
+    ).not.toBeInTheDocument();
+    await user.click(paletteChip("Ben"));
+    expect(paletteChip("Ben")).toHaveAttribute("aria-pressed", "false");
+    await flushMicrotasks();
+    expect(staffApi.replaceWeek).not.toHaveBeenCalled();
+  });
+
   it("shows the plan read-only to staff without the office role", async () => {
     auth.roles = ["gardener"];
     const { user } = renderPlan();

@@ -1,5 +1,5 @@
 import { Badge, Card, Col, Flex, Row, Typography } from "antd";
-import DOMPurify from "dompurify";
+import { toDisplayHtml } from "@shared/richText/storedHtml";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrency, useShareTypeVariationSizeOptions } from "@hooks/index";
@@ -12,7 +12,7 @@ const { Title, Text } = Typography;
 // Office-authored rich text often glues words with &nbsp; — swap to normal
 // spaces so it wraps at word boundaries, and sanitise (this renders HTML).
 const cleanDescriptionHtml = (html: string): string =>
-  DOMPurify.sanitize(html)
+  toDisplayHtml(html)
     .replace(/&nbsp;/gi, " ")
     .replace(/\u00a0/g, " ");
 

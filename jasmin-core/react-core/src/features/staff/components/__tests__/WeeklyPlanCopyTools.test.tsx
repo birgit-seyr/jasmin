@@ -21,7 +21,12 @@ vi.mock("react-i18next", () => ({
 
 const { copied, notifyMock } = vi.hoisted(() => ({
   copied: { result: undefined as unknown },
-  notifyMock: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  notifyMock: {
+    success: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+    error: vi.fn(),
+  },
 }));
 
 vi.mock("@shared/utils", async (importOriginal) => ({
@@ -45,16 +50,24 @@ import WeeklyPlanCopyTools from "../WeeklyPlanCopyTools";
 
 const MONDAY = 0;
 const TUESDAY = 1;
+const SATURDAY = 5;
 
+/** A copied week; `harvestDays` is who its first harvest row holds per day. */
 function copyResult(
   restoration: Pick<WeeklyPlanCopyResult, "restored" | "not_restored">,
+  harvestDays: Record<number, string> = { [MONDAY]: "emp-anna" },
 ): WeeklyPlanCopyResult {
   return {
     year: 2026,
     week: 41,
     revision: "copied",
     categories: [
-      { id: "cat-harvest", name: "Harvest", max_lines: 2, rows: [] },
+      {
+        id: "cat-harvest",
+        name: "Harvest",
+        max_lines: 2,
+        rows: [{ row_index: 0, days: harvestDays }],
+      },
       { id: "cat-packing", name: "Packing", max_lines: 1, rows: [] },
     ],
     employees: [
@@ -72,10 +85,12 @@ function copyResult(
   };
 }
 
+const onCopied = vi.fn();
+
 async function copy() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <WeeklyPlanCopyTools year={2026} week={41} onCopied={() => {}} />
+      <WeeklyPlanCopyTools year={2026} week={41} onCopied={onCopied} />
     </QueryClientProvider>,
   );
   await userEvent.click(
@@ -86,6 +101,8 @@ async function copy() {
 beforeEach(() => {
   notifyMock.success.mockReset();
   notifyMock.warning.mockReset();
+  notifyMock.info.mockReset();
+  onCopied.mockReset();
 });
 
 describe("WeeklyPlanCopyTools", () => {
@@ -124,5 +141,19 @@ describe("WeeklyPlanCopyTools", () => {
     expect(notifyMock.warning).toHaveBeenCalledWith(
       "staff.weekly_plan_copy_not_restored: Ben (commissioning.weekdays.1 Packing)",
     );
+    expect(onCopied).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["without anyone", {}],
+    ["planned on the Saturday alone", { [SATURDAY]: "emp-anna" }],
+  ])("says the source week is empty for one %s", async (_case, harvestDays) => {
+    copied.result = copyResult({ restored: [], not_restored: [] }, harvestDays);
+
+    await copy();
+
+    expect(notifyMock.info).toHaveBeenCalledWith("staff.copy_source_empty");
+    expect(notifyMock.success).not.toHaveBeenCalled();
+    expect(onCopied).not.toHaveBeenCalled();
   });
 });

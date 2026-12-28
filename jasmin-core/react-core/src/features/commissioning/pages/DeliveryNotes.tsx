@@ -128,6 +128,14 @@ export default function DeliveryNotes() {
       ),
     [data, selectedRowKeys],
   );
+  // What finalizing the selection acts on: an order without a delivery note
+  // has nothing to finalize.
+  const selectedDraftDeliveryNoteCount = data.filter(
+    (item) =>
+      selectedRowKeys.includes(item.id) &&
+      item.has_delivery_note &&
+      !item.delivery_note_is_finalized,
+  ).length;
 
   const handleDownloadBulkZip = useCallback(async () => {
     // Lazy-load the bulk-ZIP flow (and its fflate dependency) only on click,
@@ -243,6 +251,10 @@ export default function DeliveryNotes() {
                         type: "primary",
                         className: "bulk-action-button--flush",
                       }}
+                      confirmMessage={t(
+                        "commissioning.confirm_finalize_delivery_notes",
+                        { count: 1 },
+                      )}
                       onSuccess={handleDeliveryNotesFinalized}
                     />
                   )}
@@ -259,6 +271,10 @@ export default function DeliveryNotes() {
                         danger: true,
                         className: "bulk-action-button--flush",
                       }}
+                      confirmMessage={t(
+                        "commissioning.confirm_delete_delivery_notes",
+                        { count: 1 },
+                      )}
                       onSuccess={() => refetchOrders()}
                       payload={{ model: "delivery_note" }}
                     />
@@ -328,9 +344,12 @@ export default function DeliveryNotes() {
           selectedIds={selectedRowKeys}
           apiFunction={finalizeDeliveryNotes}
           buttonText={t("commissioning.finalize_delivery_notes")}
-          buttonProps={{ type: "primary", danger: true }}
+          buttonProps={{ type: "primary" }}
+          confirmMessage={t("commissioning.confirm_finalize_delivery_notes", {
+            count: selectedDraftDeliveryNoteCount,
+          })}
           disabled={
-            selectedRowKeys.length === 0 ||
+            selectedDraftDeliveryNoteCount === 0 ||
             data.some(
               (item) =>
                 selectedRowKeys.includes(item.id) &&

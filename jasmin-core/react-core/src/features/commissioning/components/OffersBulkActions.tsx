@@ -79,6 +79,9 @@ export default function OffersBulkActions({
         }}
         buttonText={t("commissioning.finalize")}
         buttonProps={{ type: "primary" }}
+        confirmMessage={t("commissioning.confirm_finalize_offers", {
+          count: selectedRowKeys.length,
+        })}
         disabled={nothingSelected}
         onClearSelection={onClearSelection}
         onSuccess={onInvalidate}

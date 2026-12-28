@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Button } from "antd";
+import { Button, Popconfirm } from "antd";
 import type { ButtonProps } from "antd";
 import i18n from "@shared/i18n";
 import { notify } from '@shared/utils';
@@ -56,6 +56,7 @@ interface BulkActionButtonProps<TPayload extends object, TResponse> {
   onSuccess?: (data: TResponse, selectedIds: (string | number)[]) => void;
   onError?: (error: unknown, selectedIds: (string | number)[]) => void;
   disabled?: boolean;
+  /** Asked before the action runs, in a popover on the button. */
   confirmMessage?: string;
   successMessage?: string;
   errorMessage?: string;
@@ -92,11 +93,6 @@ const BulkActionButton = <
     if (selectedIds.length === 0) {
       notify.warning(i18n.t("table.bulk_select_at_least_one"));
       return;
-    }
-
-    if (confirmMessage) {
-      const confirmed = window.confirm(confirmMessage);
-      if (!confirmed) return;
     }
 
     setLoading(true);
@@ -146,11 +142,12 @@ const BulkActionButton = <
     }
   };
 
-  return (
+  const isDisabled = disabled || selectedIds.length === 0;
+  const button = (
     <Button
-      onClick={handleClick}
+      onClick={confirmMessage ? undefined : handleClick}
       loading={loading}
-      disabled={disabled || selectedIds.length === 0}
+      disabled={isDisabled}
       icon={icon}
       size="small"
       {...buttonProps}
@@ -161,6 +158,19 @@ const BulkActionButton = <
     >
       {buttonText}
     </Button>
+  );
+  if (!confirmMessage) return button;
+  return (
+    <Popconfirm
+      title={confirmMessage}
+      icon={null}
+      okText={i18n.t("common.yes")}
+      cancelText={i18n.t("common.cancel")}
+      onConfirm={() => void handleClick()}
+      disabled={isDisabled || loading}
+    >
+      {button}
+    </Popconfirm>
   );
 };
 

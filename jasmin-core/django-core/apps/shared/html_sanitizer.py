@@ -1,13 +1,14 @@
-"""Sanitisers for HTML the office or a tenant admin writes into an email.
+"""Sanitisers for HTML the office or a tenant admin writes: the texts a page
+shows to members, and the ones that go into an email.
 
-Two allowlists. ``sanitize_rich_text`` keeps what the settings' rich-text
-editor (``RichTextEditorModal``) produces: headings, bold, italic, underline,
-strike, lists, text and background colour and links. ``sanitize_email_html``
-keeps what the shipped email templates use as well, tables and inline styles
-among it, for a tenant's own email template. Both drop scripts, event
-handlers, forms, frames and embedded objects, and keep links to ``http``,
-``https``, ``mailto``, ``tel`` and ``sms`` only (the schemes the editor's link
-format accepts), opening without a referrer.
+Two allowlists. ``sanitize_rich_text`` keeps what the rich-text editor
+(``RichTextEditor``) produces: headings, bold, italic, underline, strike,
+lists, text and background colour and links. ``sanitize_email_html`` keeps
+what the shipped email templates use as well, tables and inline styles among
+it, for a tenant's own email template. Both drop scripts, event handlers,
+forms, frames and embedded objects, and keep links to ``http``, ``https``,
+``mailto``, ``tel`` and ``sms`` only (the schemes the editor's link format
+accepts), opening without a referrer.
 """
 
 from __future__ import annotations
@@ -33,7 +34,22 @@ _RICH_TEXT_CLEANER = nh3.Cleaner(
         "a",
         "span",
     },
-    attributes={"a": {"href"}, "span": {"style"}},
+    # ``start`` is the number a list begins with. ``data-list`` and the indent
+    # class are how texts written with Quill, the earlier editor, mark a list
+    # item's kind and depth; the pages and PDFs that show stored text read them.
+    # A colour sits on a ``span``, and in a Quill text on the bold, italic,
+    # underlined, struck or linked run itself.
+    attributes={
+        "a": {"href", "style"},
+        "span": {"style"},
+        "strong": {"style"},
+        "em": {"style"},
+        "u": {"style"},
+        "s": {"style"},
+        "ol": {"start"},
+        "li": {"data-list"},
+    },
+    allowed_classes={"li": {f"ql-indent-{depth}" for depth in range(1, 9)}},
     filter_style_properties={"color", "background-color"},
     url_schemes=_URL_SCHEMES,
 )
@@ -99,7 +115,7 @@ _EMAIL_HTML_CLEANER = nh3.Cleaner(
 
 
 def sanitize_rich_text(html: str) -> str:
-    """``html`` with only the markup the settings' rich-text editor produces."""
+    """``html`` with only the markup the rich-text editor produces."""
     return _RICH_TEXT_CLEANER.clean(html)
 
 

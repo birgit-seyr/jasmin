@@ -15,7 +15,7 @@ import {
   capacityWindowParams,
   termCapacity,
 } from "@features/abos/utils/stationCapacity";
-import { termWeekKeys } from "@shared/utils/weekRange";
+import { remainingTermWeekKeys } from "@shared/utils/weekRange";
 import { offerErrorMessage } from "@features/abos/utils/offerErrorMessage";
 import { EditableTable, wrapApiFunctions } from "@shared/tables";
 import type {
@@ -149,7 +149,9 @@ export default function WaitingListSubscriptions() {
         return { variationFull: false, stationFull: false, claimable: false };
       }
       const until = parseDateLoose(record.valid_until, dateFormat);
-      const weekKeys = termWeekKeys(from, until);
+      // An entry can wait past its requested start; what counts for an offer
+      // is the room from now on.
+      const weekKeys = remainingTermWeekKeys(from, until);
       const qty = Number(record.quantity) || 1;
       const variation = variationById.get(String(record.share_type_variation));
       const station = stationDayById.get(

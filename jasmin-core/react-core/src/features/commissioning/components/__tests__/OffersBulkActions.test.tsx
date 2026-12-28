@@ -1,7 +1,7 @@
 /**
  * OffersBulkActions: the button row above the offers grid. It finalizes the
  * selected offers, copies them to next week, or copies them into each other
- * offer group of the week — the copies only after the office confirms.
+ * offer group of the week — each only after the office confirms.
  * Rendered with the real BulkActionButton and Popconfirm; the generated
  * commissioning client is the mocking boundary and answers as the backend's
  * bulk views do.
@@ -53,6 +53,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   commissioningBulkCopyOffersToOfferGroupCreate: (payload: unknown) => api.copyToOfferGroup(payload),
 }));
 
+import i18n from "@shared/i18n";
 import OffersBulkActions from "../OffersBulkActions";
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -142,6 +143,13 @@ async function confirm(user: User, name: string, question: string) {
   await user.click(screen.getByRole("button", { name: "common.yes" }));
 }
 
+/** Clicks the finalize button and answers its question with yes. */
+async function finalize(user: User) {
+  await user.click(button(FINALIZE));
+  expect(await screen.findByText("commissioning.confirm_finalize_offers count=2")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: i18n.t("common.yes") }));
+}
+
 // ── Tests ───────────────────────────────────────────────────────────────────
 
 describe("OffersBulkActions buttons", () => {
@@ -181,10 +189,21 @@ describe("OffersBulkActions buttons", () => {
 });
 
 describe("OffersBulkActions finalizing", () => {
-  it("finalizes the selected offers, then clears the selection and refreshes the grid", async () => {
+  it("finalizes nothing until the office confirms", async () => {
     const { user } = renderActions();
 
     await user.click(button(FINALIZE));
+    expect(await screen.findByText("commissioning.confirm_finalize_offers count=2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t("common.cancel") }));
+
+    expect(api.finalize).not.toHaveBeenCalled();
+    expect(onClearSelection).not.toHaveBeenCalled();
+  });
+
+  it("finalizes the selected offers, then clears the selection and refreshes the grid", async () => {
+    const { user } = renderActions();
+
+    await finalize(user);
 
     await waitFor(() => expect(onInvalidate).toHaveBeenCalledTimes(1));
     expect(api.finalize).toHaveBeenCalledTimes(1);
@@ -207,7 +226,7 @@ describe("OffersBulkActions finalizing", () => {
     );
     const { user } = renderActions();
 
-    await user.click(button(FINALIZE));
+    await finalize(user);
 
     await waitFor(() => expect(onInvalidate).toHaveBeenCalledTimes(1));
     expect(notify.warning).toHaveBeenCalledTimes(1);
@@ -223,7 +242,7 @@ describe("OffersBulkActions finalizing", () => {
     );
     const { user } = renderActions();
 
-    await user.click(button(FINALIZE));
+    await finalize(user);
 
     // The error's code carries the office's own words for it.
     await waitFor(() => expect(notify.error).toHaveBeenCalledWith("Datensatz nicht gefunden."));

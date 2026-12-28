@@ -43,7 +43,7 @@ export { downloadBlob } from './downloadBlob';
 export { openStoredPdf } from './openStoredPdf';
 export { zipFilesToBlob } from './zip';
 export type { ZipEntry } from './zip';
-export { activeAtDateForWeek, dateForWeekDayNumber, formatWeekKey, hasWeekBegun, isDayInPast, isoWeekRangeLabel, isWeekInPast, isYearInPast, mondayOfIsoWeek, nextIsoWeek, previousIsoWeek, termWeekKeys, weeksInIsoYear, workDayDate } from './weekRange';
+export { activeAtDateForWeek, dateForWeekDayNumber, formatWeekKey, hasWeekBegun, hasWeekEnded, isDayInPast, isoWeekRangeLabel, isWeekInPast, isYearInPast, mondayOfIsoWeek, nextIsoWeek, previousIsoWeek, termWeekKeys, weeksInIsoYear, workDayDate } from './weekRange';
 export { pickTierPrice } from './tierPrice';
 export { isSepaMandateActiveForTerm } from './sepaMandate';
 export { filterVariationsForTrial } from './trialVariations';

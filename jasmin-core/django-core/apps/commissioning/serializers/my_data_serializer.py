@@ -5,8 +5,11 @@ from rest_framework import serializers
 
 from apps.shared.pii_masking import MaskedIBANFieldMixin
 
-from ..errors import SharedStationIdentityLocked
-from ..models import ContactEntity, CoopShare, DeliveryStation, Member
+from ..errors import ResellerFieldLocked, SharedStationIdentityLocked
+from ..models import ContactEntity, CoopShare, DeliveryStation, Member, Reseller
+from ..utils.deletion_utils import can_delete_instance
+from .resellers_serializer import ResellerSerializer
+from .serializers_mixin import changed_fields
 
 
 class MyDataCoopShareSerializer(serializers.ModelSerializer):
@@ -62,13 +65,9 @@ class MyCoopShareSubscribeSerializer(serializers.ModelSerializer):
 
 
 class MySubscriptionSubscribeSerializer(serializers.Serializer):
-    """Member self-service subscription ("Abo") input. The member chooses the
-    share-type variation, amount, billing cycle, delivery station+day, and
-    start date; everything authoritative — ``member`` (taken from the token),
-    ``is_trial`` (forced False), ``price_per_delivery`` (derived from the
-    variation), ``admin_confirmed`` (stays False) — is set server-side in
-    :class:`MySubscriptionSubscribeView`. The draft is office-confirmed (and its
-    deliveries materialised) through the existing abo confirmation flow."""
+    """A subscription someone asks for themselves: the share size, quantity,
+    payment cycle, station day and dates. The server sets the price unless the
+    farm allows solidarity pricing. The result is a draft the office confirms."""
 
     share_type_variation = serializers.CharField()
     quantity = serializers.IntegerField(min_value=1)
@@ -207,6 +206,17 @@ class MyMemberDataUpdateSerializer(serializers.ModelSerializer):
         return super().validate(attrs)
 
 
+def _name_and_address_locked(reseller: Reseller) -> bool:
+    """The office's rule for a reseller's name and address, which the customer's
+    own form follows: locked while the reseller can't be deleted."""
+    can_delete, _ = can_delete_instance(
+        reseller,
+        exclude_models=list(ResellerSerializer.deletable_exclude),
+        include_hidden=True,
+    )
+    return not can_delete
+
+
 class MyCustomerDataReadSerializer(MaskedIBANFieldMixin, serializers.ModelSerializer):
     """Outgoing shape for ``GET /commissioning/my_customer_data/``.
 
@@ -218,6 +228,11 @@ class MyCustomerDataReadSerializer(MaskedIBANFieldMixin, serializers.ModelSerial
     # ``MASKED_IBAN_SOURCE = "iban"`` matches ``ContactEntity.iban``).
     iban_stored = serializers.SerializerMethodField()
     customer_number = serializers.SerializerMethodField()
+    name_and_address_locked = serializers.SerializerMethodField(
+        help_text="True once the customer is in use, for example in an order: the "
+        "company name, first and last name, address, ZIP code and city are then "
+        "refused."
+    )
 
     class Meta:
         model = ContactEntity
@@ -241,12 +256,16 @@ class MyCustomerDataReadSerializer(MaskedIBANFieldMixin, serializers.ModelSerial
             "iban_stored",
             # ---- Read-only summary ----
             "customer_number",
+            "name_and_address_locked",
         ]
         read_only_fields = fields
 
     def get_customer_number(self, obj: ContactEntity) -> int | None:
         reseller = self.context.get("reseller")
         return reseller.customer_number if reseller else None
+
+    def get_name_and_address_locked(self, obj: ContactEntity) -> bool:
+        return _name_and_address_locked(self.context["reseller"])
 
 
 class MyCustomerDataUpdateSerializer(serializers.ModelSerializer):
@@ -311,5 +330,20 @@ class MyCustomerDataUpdateSerializer(serializers.ModelSerializer):
             raise SharedStationIdentityLocked(
                 "This contact also identifies a delivery station. "
                 f"{', '.join(changed)} can only be changed by the office."
+            )
+        # The office's own edit of the reseller refuses the same fields; the
+        # view passes the reseller in.
+        locked = changed_fields(
+            attrs,
+            {
+                field: getattr(self.instance, field)
+                for field in ResellerSerializer.LOCKED_CONTACT_FIELDS
+            },
+        )
+        if locked and _name_and_address_locked(self.context["reseller"]):
+            raise ResellerFieldLocked(
+                "The name and address can't be changed because the entry is "
+                "already in use.",
+                field=locked[0],
             )
         return attrs

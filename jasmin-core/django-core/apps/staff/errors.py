@@ -42,6 +42,15 @@ class WeeklyPlanChangedMeanwhile(ConflictError):
     code = "staff.weekly_plan_changed_meanwhile"
 
 
+class WeeklyPlanWeekPast(ConflictError):
+    """A week before the current one is closed: no save, no copy into it and no
+    Saturday shift. Its plan stays as it was worked, and the grid shows a past
+    week by today's categories and row counts, so a save would delete the rows
+    those hide."""
+
+    code = "staff.weekly_plan_week_past"
+
+
 class WeeklyPlanCopyTargetNotEmpty(ConflictError):
     """Copy refused because the target week already holds weekly-plan rows —
     copying would silently merge two plans. Clear the target week first."""
@@ -215,6 +224,7 @@ __all__ = [
     "WeeklyPlanCategoryNotFound",
     "InvalidWeeklyPlanAssignment",
     "WeeklyPlanChangedMeanwhile",
+    "WeeklyPlanWeekPast",
     "WeeklyPlanCopyTargetNotEmpty",
     "WeeklyPlanCopySourceRowsOutOfRange",
     "WeeklyPlanCopySourceCategoryInactive",

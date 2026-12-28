@@ -4,6 +4,7 @@ import {
   fromEditorHtml,
   isAllowedLink,
   nestQuillLists,
+  toDisplayHtml,
   toEditorHtml,
 } from "../storedHtml";
 
@@ -66,6 +67,53 @@ describe("nestQuillLists", () => {
         `<ol><li data-list="bullet">${UI}<strong>Fresh</strong> eggs</li></ol>`,
       ),
     ).toBe("<ul><li><strong>Fresh</strong> eggs</li></ul>");
+  });
+});
+
+describe("toDisplayHtml", () => {
+  it("keeps the editor's formatting, colours and links", () => {
+    const html =
+      "<h2>Pickup</h2><p><strong>Bring</strong> <em>a</em> <u>bag</u> <s>today</s></p>" +
+      '<ol start="3"><li>Ring</li></ol><ul><li>Wait</li></ul>' +
+      '<p><span style="color: rgb(230, 0, 0); background-color: rgb(255, 255, 0)">red</span> ' +
+      '<a href="https://example.org/map" rel="noopener noreferrer">Map</a></p>';
+
+    expect(toDisplayHtml(html)).toBe(html);
+  });
+
+  it("drops what loads, runs, collects input or restyles the page", () => {
+    const shown = toDisplayHtml(
+      "<style>p { display: none }</style>" +
+        '<p onclick="window.alert(1)" class="ant-modal-wrap" id="root">Hi</p>' +
+        '<img src="https://tracker.example/pixel.gif">' +
+        '<form action="https://evil.example"><input name="iban"><button>Send</button></form>' +
+        '<iframe src="https://evil.example"></iframe><script>alert(1)</script>' +
+        '<a href="javascript:alert(1)">run</a>',
+    );
+
+    expect(shown).toBe("<p>Hi</p>Send<a>run</a>");
+  });
+
+  it("keeps only the colours of a style, on any element", () => {
+    expect(
+      toDisplayHtml(
+        '<a href="https://evil.example/login" style="position:fixed;inset:0;opacity:0">x</a>' +
+          '<p style="color: red; position: fixed; background-image: url(https://tracker.example/p.gif)">y</p>',
+      ),
+    ).toBe('<a href="https://evil.example/login">x</a><p style="color: red">y</p>');
+  });
+
+  it("shows the earlier editor's bullets as bullets", () => {
+    expect(
+      toDisplayHtml(`<ol><li data-list="bullet">${UI}Bag</li><li data-list="ordered">${UI}Bell</li></ol>`),
+    ).toBe("<ul><li>Bag</li></ul><ol><li>Bell</li></ol>");
+  });
+
+  it("keeps the layout a text written elsewhere brings", () => {
+    const html =
+      '<div><b>Bold</b> <i>italic</i></div><hr><table><tbody><tr><td colspan="2">Cell</td></tr></tbody></table>';
+
+    expect(toDisplayHtml(html)).toBe(html);
   });
 });
 

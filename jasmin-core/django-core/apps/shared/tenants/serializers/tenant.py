@@ -13,6 +13,7 @@ from apps.shared.host_capabilities import (
     share_demand_is_imported,
     terms_in_effect,
 )
+from apps.shared.html_sanitizer import sanitize_rich_text
 from apps.shared.iban_validator import normalized_iban
 from apps.shared.image_upload import normalize_uploaded_picture, strict_image_decoding
 from apps.shared.languages import LanguageChoices
@@ -246,6 +247,13 @@ class TenantSerializer(
 
     def validate_iban(self, value):
         return normalized_iban(value) if value else value
+
+    # The two texts the public privacy and legal-notice pages show as HTML.
+    def validate_privacy_policy_html(self, value):
+        return sanitize_rich_text(value)
+
+    def validate_legal_notice_extra_html(self, value):
+        return sanitize_rich_text(value)
 
     def validate_hr_system_api_token(self, value):
         if value and not _HR_SYSTEM_TOKEN.fullmatch(value):

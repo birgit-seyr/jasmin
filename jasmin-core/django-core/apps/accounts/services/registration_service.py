@@ -1,9 +1,10 @@
 """Public self-registration service.
 
 A registration creates a login without a password and a pending Member row,
-and mails a set-password link. The login is ``pending_invitation`` until the
-applicant follows the link and can sign in from then on, before the office has
-confirmed the member.
+with a draft subscription when the applicant picked one, and mails a
+set-password link. The login is ``pending_invitation`` until the applicant
+follows the link and can sign in from then on, before the office has confirmed
+the member.
 """
 
 from __future__ import annotations
@@ -63,26 +64,61 @@ def _assert_required_consents(
         )
 
 
-def _applicant_note(data: dict[str, Any]) -> str | None:
-    """``Member.note``: the applicant's message and the subscription they chose,
-    for the office to see when reviewing. No Subscription is created here: it
-    needs FKs (payment_cycle, default_delivery_station_day) the wizard doesn't
-    gather, so the office completes it on confirm."""
-    parts = [
-        str(data.get("message") or "").strip(),
-        _format_subscription_intent(data),
-    ]
-    return "\n\n".join(part for part in parts if part) or None
+def _subscription_choice(data: dict[str, Any]) -> dict[str, Any] | None:
+    """The subscription the applicant picked, validated as a member's own
+    subscription request is, or ``None`` when they picked none."""
+    variation_id = str(data.get("share_type_variation_id") or "").strip()
+    if not variation_id:
+        return None
+    from apps.commissioning.serializers import MySubscriptionSubscribeSerializer
+
+    choice = {
+        "share_type_variation": variation_id,
+        "quantity": data.get("quantity") or 1,
+        "payment_cycle": data.get("payment_cycle") or "",
+        "valid_from": data.get("valid_from") or "",
+        "valid_until": data.get("valid_until") or "",
+        "default_delivery_station_day": data.get("default_delivery_station_day") or "",
+    }
+    if data.get("price_per_delivery") not in (None, ""):
+        choice["price_per_delivery"] = data["price_per_delivery"]
+    serializer = MySubscriptionSubscribeSerializer(data=choice)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+def _request_coop_shares(member, coop_shares_count: int, tenant) -> None:
+    """One CoopShare row for the count the applicant asked for, pending
+    (``admin_confirmed=False``) until the office confirms it."""
+    from apps.commissioning.models import CoopShare
+    from apps.shared.tenants.models import TenantSettings
+
+    settings = TenantSettings.get_current_settings(tenant)
+    # Snapshotted from the current settings, so the equity record survives a
+    # later change of the value (GenG §31 — 10-year retention of paid-in
+    # capital). A whole-unit PositiveIntegerField, so nothing to round.
+    share_value = int(settings.value_one_coop_share) if settings else 100
+    # Cap at the tenant maximum — a raw caller could post an absurd count
+    # past the UI's bound. (The GenG MINIMUM is enforced at office confirm
+    # via ``CoopShareService.assert_member_total_within_bounds``.)
+    max_shares = int(settings.max_number_coop_shares) if settings else 100
+    if coop_shares_count > max_shares:
+        raise RegistrationError(
+            "The number of cooperative shares exceeds the maximum.",
+            field="coop_shares_count",
+        )
+    CoopShare.objects.create(
+        member=member,
+        amount_of_coop_shares=coop_shares_count,
+        value_one_coop_share=share_value,
+    )
 
 
 @transaction.atomic
 def register_public_applicant(
     *, data: dict[str, Any], tenant, ip_address: str | None = None, user_agent: str = ""
 ) -> dict:
-    from apps.commissioning.models import (
-        CoopShare,
-        Member,
-    )
+    from apps.commissioning.models import Member
 
     # Honeypot — see ``PublicRegisterRequestSerializer.website``.
     # A non-empty ``website`` is the bot tell. Return a fake-success
@@ -140,10 +176,14 @@ def register_public_applicant(
 
     assert_member_creation_allowed(is_trial=is_trial)
 
+    # Checked before anything is created, so a choice that can't be read
+    # leaves no account behind.
+    subscription_choice = _subscription_choice(data)
+
     _assert_required_consents(
         accepted,
         coop_shares_count=coop_shares_count,
-        wants_subscription=bool(str(data.get("share_type_variation_id") or "").strip()),
+        wants_subscription=subscription_choice is not None,
         as_of=as_of,
     )
 
@@ -187,41 +227,16 @@ def register_public_applicant(
         zip_code=(data.get("zip_code") or "").strip() or None,
         city=(data.get("city") or "").strip() or None,
         country=(data.get("country") or "").strip() or None,
-        note=_applicant_note(data),
+        note=str(data.get("message") or "").strip() or None,
         is_trial=is_trial,
         user=user,
         created_by=user,
     )
 
-    # Cooperative shares — one CoopShare row, quantity = applicant's
-    # requested count. Pending (admin_confirmed=False) until office
-    # confirms. ``value_one_coop_share`` is snapshotted from the
-    # current TenantSettings so the equity record survives later
-    # value changes (GenG §31 — 10-year retention of paid-in capital).
     # Trial members subscribe no coop shares (``coop_shares_count`` computed
     # above already forces 0 for trials).
     if coop_shares_count > 0:
-        from apps.shared.tenants.models import TenantSettings
-
-        settings = TenantSettings.get_current_settings(tenant)
-        # value_one_coop_share is a whole-unit PositiveIntegerField — snapshot
-        # it as-is (no rounding needed) so the equity record survives later
-        # value changes (GenG §31).
-        share_value = int(settings.value_one_coop_share) if settings else 100
-        # Cap at the tenant maximum — a raw caller could post an absurd count
-        # past the UI's bound. (The GenG MINIMUM is enforced at office confirm
-        # via ``CoopShareService.assert_member_total_within_bounds``.)
-        max_shares = int(settings.max_number_coop_shares) if settings else 100
-        if coop_shares_count > max_shares:
-            raise RegistrationError(
-                "The number of cooperative shares exceeds the maximum.",
-                field="coop_shares_count",
-            )
-        CoopShare.objects.create(
-            member=member,
-            amount_of_coop_shares=coop_shares_count,
-            value_one_coop_share=share_value,
-        )
+        _request_coop_shares(member, coop_shares_count, tenant)
 
     # Consent records — one per accepted document. Each posted id is resolved
     # to a real ConsentDocument that is (a) of the claimed kind and (b) CURRENT
@@ -250,6 +265,20 @@ def register_public_applicant(
             )
             consent_records_created += 1
 
+    # The subscription the applicant picked becomes a draft for the office to
+    # confirm, as a member's own request does: it reserves its place, and joins
+    # the waiting list when the size or the station day is full. A choice the
+    # subscription rules refuse fails the registration, which creates nothing.
+    subscription = None
+    if subscription_choice is not None:
+        from apps.commissioning.services.subscription_request import (
+            create_subscription_request,
+        )
+
+        subscription = create_subscription_request(
+            member, subscription_choice, is_trial=is_trial, queue_when_full=True
+        )
+
     # The set-password (``accounts.invitation``) email already went out via
     # ``create_user_with_invitation``. Consume the verified marker so this one
     # email verification can't be replayed for a second registration — but only
@@ -260,11 +289,12 @@ def register_public_applicant(
     _send_application_received(member)
 
     logger.info(
-        "register.public email=%s member=%s coop_shares=%s consents=%s",
+        "register.public email=%s member=%s coop_shares=%s consents=%s subscription=%s",
         email,
         member.id,
         1 if coop_shares_count > 0 else 0,
         consent_records_created,
+        subscription.id if subscription else None,
     )
     return {
         "message": (
@@ -275,6 +305,9 @@ def register_public_applicant(
         "user_id": user.id,
         "coop_shares_created": 1 if coop_shares_count > 0 else 0,
         "consent_records_created": consent_records_created,
+        "subscription_on_waiting_list": bool(
+            subscription and subscription.on_waiting_list
+        ),
     }
 
 
@@ -297,42 +330,3 @@ def _send_application_received(member) -> None:
         log_error_event="registration.received_email_failed",
         log_not_sent_event="registration.received_email_not_sent",
     )
-
-
-def _format_subscription_intent(data: dict[str, Any]) -> str:
-    """Render the wizard's subscription choice as a structured note line.
-
-    Returns an empty string when the applicant didn't pick a variation.
-    Format is deliberately greppable (``[Subscription intent]``) so
-    office tooling can later parse / surface it.
-    """
-    variation_id = (data.get("share_type_variation_id") or "").strip()
-    quantity = data.get("quantity")
-    if not variation_id:
-        return ""
-    label = (
-        "[Trial subscription intent]"
-        if data.get("is_trial")
-        else "[Subscription intent]"
-    )
-    parts = [
-        label,
-        f"share_type_variation_id={variation_id}",
-        f"quantity={quantity or 1}",
-    ]
-    station = str(data.get("default_delivery_station_day") or "").strip()
-    if station:
-        parts.append(f"default_delivery_station_day={station}")
-    price = data.get("price_per_delivery")
-    if price not in (None, ""):
-        parts.append(f"price_per_delivery={price}")
-    payment_cycle = str(data.get("payment_cycle") or "").strip()
-    if payment_cycle:
-        parts.append(f"payment_cycle={payment_cycle}")
-    valid_from = str(data.get("valid_from") or "").strip()
-    if valid_from:
-        parts.append(f"valid_from={valid_from}")
-    valid_until = str(data.get("valid_until") or "").strip()
-    if valid_until:
-        parts.append(f"valid_until={valid_until}")
-    return " ".join(parts)

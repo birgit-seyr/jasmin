@@ -31,7 +31,10 @@ import time_machine
 from django.db import DatabaseError
 from django.utils import timezone
 
-from apps.commissioning.errors import MemberAlreadyCancelled
+from apps.commissioning.errors import (
+    MemberAlreadyCancelled,
+    MemberSubscriptionUnderNotice,
+)
 from apps.commissioning.models import CoopShare, Member, ShareDelivery
 from apps.commissioning.services.member_cancellation import (
     cancel_member_with_coop_shares,
@@ -46,6 +49,14 @@ from apps.commissioning.tests.factories import (
     SharesDeliveryDayFactory,
     ShareTypeVariationFactory,
 )
+
+
+def _logged_traceback(log_error, event: str) -> bool:
+    """Whether the patched ``logger.error`` got ``event`` with its traceback."""
+    return any(
+        call.args[0].startswith(event) and call.kwargs.get("exc_info") is True
+        for call in log_error.call_args_list
+    )
 
 
 @pytest.mark.django_db
@@ -288,18 +299,48 @@ class TestMemberCancellationEndsSubscriptions:
         assert subscription.cancelled_effective_at == datetime.date(2026, 4, 12)
 
     @time_machine.travel(datetime.date(2026, 3, 30), tick=False)  # Monday
-    def test_an_unforced_exit_leaves_a_subscription_under_notice(self, tenant):
+    def test_an_unforced_exit_before_a_notice_ends_is_refused(self, tenant):
+        member = MemberFactory()
+        subscription = self._subscription_under_notice(
+            member, notice_until=datetime.date(2026, 11, 1)
+        )
+
+        with pytest.raises(MemberSubscriptionUnderNotice) as refusal:
+            cancel_member_with_coop_shares(
+                member,
+                cancelled_effective_at=datetime.date(2026, 4, 12),
+                cancelled_by=JasminUserFactory(),
+            )
+
+        assert refusal.value.details == {"runs_until": "2026-11-01"}
+        member.refresh_from_db()
+        assert member.cancelled_at is None
+        subscription.refresh_from_db()
+        assert subscription.cancelled_effective_at == datetime.date(2026, 11, 1)
+
+    @time_machine.travel(datetime.date(2026, 3, 30), tick=False)  # Monday
+    @pytest.mark.parametrize(
+        "exit_date",
+        [
+            datetime.date(2026, 10, 28),  # Wednesday of the notice's last week
+            datetime.date(2026, 11, 1),
+            datetime.date(2026, 12, 31),
+        ],
+    )
+    def test_an_unforced_exit_in_or_after_a_notice_s_last_week_goes_through(
+        self, tenant, exit_date
+    ):
         member = MemberFactory()
         subscription = self._subscription_under_notice(
             member, notice_until=datetime.date(2026, 11, 1)
         )
 
         cancel_member_with_coop_shares(
-            member,
-            cancelled_effective_at=datetime.date(2026, 4, 12),
-            cancelled_by=JasminUserFactory(),
+            member, cancelled_effective_at=exit_date, cancelled_by=JasminUserFactory()
         )
 
+        member.refresh_from_db()
+        assert member.cancelled_effective_at == exit_date
         subscription.refresh_from_db()
         assert subscription.cancelled_effective_at == datetime.date(2026, 11, 1)
 
@@ -430,6 +471,7 @@ class TestMemberCancellationEndsSubscriptions:
                 "_force_end_subscription",
                 side_effect=SubscriptionDeliveryStationDayOutOfRange(),
             ),
+            patch.object(mc.logger, "error") as log_error,
         ):
             # Must NOT raise.
             result = cancel_member_with_coop_shares(
@@ -446,6 +488,9 @@ class TestMemberCancellationEndsSubscriptions:
         assert share.cancelled_at is not None
         # ...and the failed subscription is recorded for manual attention.
         assert sub.id in result.subscriptions_not_ended
+        assert _logged_traceback(
+            log_error, "member_cancel.subscription_force_end_failed"
+        )
 
     @time_machine.travel(datetime.date(2026, 3, 30), tick=False)  # Monday
     def test_draft_subscription_is_wound_down(self, tenant):
@@ -567,11 +612,16 @@ class TestMemberCancellationEndsSubscriptions:
         )
         sub.confirm(admin_user=JasminUserFactory(), save=True)
 
-        with patch.object(
-            SubscriptionService,
-            "cancel_subscription",
-            side_effect=error,
-        ) as cancel_mock:
+        with (
+            patch.object(
+                SubscriptionService,
+                "cancel_subscription",
+                side_effect=error,
+            ) as cancel_mock,
+            patch(
+                "apps.commissioning.services.member_cancellation.logger.error"
+            ) as log_error,
+        ):
             # Must NOT raise — the error is caught at the savepoint and logged.
             # force=True to reach the cascade (the active sub would otherwise
             # refuse the cancel up front).
@@ -595,6 +645,7 @@ class TestMemberCancellationEndsSubscriptions:
         # The failure is surfaced, not silent — the office can see this
         # subscription still holds a live mandate.
         assert sub.id in result.subscriptions_not_ended
+        assert _logged_traceback(log_error, "member_cancel.subscription_not_ended")
 
 
 @pytest.mark.django_db(transaction=True)

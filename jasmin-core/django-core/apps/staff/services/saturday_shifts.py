@@ -28,7 +28,7 @@ from ..errors import (
     StaffError,
 )
 from ..models import Absence, Employee, WeeklyPlan, WeeklyPlanCategory
-from .weekly_plan import SATURDAY, weekly_plan_lock
+from .weekly_plan import SATURDAY, refuse_past_week, weekly_plan_lock
 
 
 def _saturday_shifts(year: int) -> QuerySet[WeeklyPlan]:
@@ -71,21 +71,30 @@ def build_saturday_year(year: int) -> dict[str, Any]:
 
 @transaction.atomic
 def set_saturday_shift(
-    year: int, week: int, employee_id: str, *, on_duty: bool
+    year: int,
+    week: int,
+    employee_id: str,
+    *,
+    on_duty: bool,
+    past_weeks_too: bool = False,
 ) -> None:
     """Give the employee a Saturday shift in ``(year, week)``, or take it away.
     Setting one the employee has, or taking away one they don't, changes
-    nothing."""
+    nothing. A week before the current one is refused, as in the weekly plan;
+    ``past_weeks_too`` is for the dev seed, which fills a whole year."""
     if week > weeks_in_iso_year(year):
         raise StaffError(f"{year} has no ISO week {week}.", field="week")
+    if not past_weeks_too:
+        refuse_past_week(year, week)
     employee = Employee.objects.filter(pk=employee_id).only("is_active").first()
     if employee is None:
         raise EmployeeNotFound(f"Unknown employee: {employee_id}", field="employee_id")
 
     weekly_plan_lock(year, week)
-    saturday_rows = WeeklyPlan.objects.filter(year=year, week=week, day=SATURDAY)
     if not on_duty:
-        saturday_rows.filter(employee_id=employee_id).delete()
+        WeeklyPlan.objects.filter(
+            year=year, week=week, day=SATURDAY, employee_id=employee_id
+        ).delete()
         return
     if _saturday_shifts(year).filter(week=week, employee_id=employee_id).exists():
         return
@@ -102,7 +111,17 @@ def set_saturday_shift(
             details={"employee_id": employee_id, "day": SATURDAY},
         )
 
-    taken = set(saturday_rows.values_list("weekly_plan_category_id", "row_index"))
+    _place_on_free_saturday_row(year, week, employee_id)
+
+
+def _place_on_free_saturday_row(year: int, week: int, employee_id: str) -> None:
+    """Put the employee on the first free Saturday row of the week, the
+    category with the most lines first."""
+    taken = set(
+        WeeklyPlan.objects.filter(year=year, week=week, day=SATURDAY).values_list(
+            "weekly_plan_category_id", "row_index"
+        )
+    )
     for category in WeeklyPlanCategory.objects.filter(is_active=True).order_by(
         "-max_lines", "sort_order", "name"
     ):

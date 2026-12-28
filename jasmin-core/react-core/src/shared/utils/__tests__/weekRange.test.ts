@@ -6,6 +6,7 @@ import {
   dateForWeekDayNumber,
   formatWeekKey,
   hasWeekBegun,
+  hasWeekEnded,
   isDayInPast,
   isoWeekRangeLabel,
   isWeekInPast,
@@ -13,6 +14,7 @@ import {
   mondayOfIsoWeek,
   nextIsoWeek,
   previousIsoWeek,
+  remainingTermWeekKeys,
   termWeekKeys,
   weeksInIsoYear,
   workDayDate,
@@ -207,6 +209,33 @@ describe("hasWeekBegun", () => {
   });
 });
 
+describe("hasWeekEnded", () => {
+  it("counts a week as over from the Monday after it", () => {
+    at("2026-10-11"); // a Sunday, the last day of week 41
+
+    expect(hasWeekEnded(2026, 40)).toBe(true);
+    expect(hasWeekEnded(2026, 41)).toBe(false);
+
+    at("2026-10-12"); // the Monday of week 42
+
+    expect(hasWeekEnded(2026, 41)).toBe(true);
+    expect(hasWeekEnded(2026, 42)).toBe(false);
+  });
+
+  it("finds the week across New Year", () => {
+    at("2027-01-01"); // week 53 of 2026
+
+    expect(hasWeekEnded(2026, 52)).toBe(true);
+    expect(hasWeekEnded(2026, 53)).toBe(false);
+    expect(hasWeekEnded(2027, 1)).toBe(false);
+  });
+
+  it("does not count a missing week as over", () => {
+    expect(hasWeekEnded(2026, null)).toBe(false);
+    expect(hasWeekEnded(null, 41)).toBe(false);
+  });
+});
+
 describe("activeAtDateForWeek", () => {
   it("takes the week's Saturday on New Year's Day", () => {
     at("2027-01-01");
@@ -237,6 +266,36 @@ describe("termWeekKeys", () => {
     expect(keys).toHaveLength(105);
     expect(keys[0]).toBe("2026-15");
     expect(keys.at(-1)).toBe("2028-14");
+  });
+});
+
+describe("remainingTermWeekKeys", () => {
+  // Wednesday of week 43 of 2026.
+  const today = dayjs("2026-10-21");
+
+  it("leaves out the weeks of a term that are over", () => {
+    expect(
+      remainingTermWeekKeys(dayjs("2026-10-05"), dayjs("2026-11-08"), today),
+    ).toEqual(["2026-43", "2026-44", "2026-45"]);
+  });
+
+  it("keeps the current week of a term that started in it", () => {
+    // The week's Monday, two days before today.
+    expect(
+      remainingTermWeekKeys(dayjs("2026-10-19"), dayjs("2026-10-25"), today),
+    ).toEqual(["2026-43"]);
+  });
+
+  it("starts a future term at its own first week", () => {
+    expect(
+      remainingTermWeekKeys(dayjs("2026-11-02"), dayjs("2026-11-15"), today),
+    ).toEqual(["2026-45", "2026-46"]);
+  });
+
+  it("has no week left of a term that has ended", () => {
+    expect(
+      remainingTermWeekKeys(dayjs("2026-09-07"), dayjs("2026-10-11"), today),
+    ).toEqual([]);
   });
 });
 

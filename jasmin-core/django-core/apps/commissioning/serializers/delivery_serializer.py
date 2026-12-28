@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 from apps.authz.permissions import IsStaff, has_any_role
 from apps.shared.host_capabilities import host_capabilities
+from apps.shared.html_sanitizer import sanitize_rich_text
 from apps.shared.image_upload import normalize_uploaded_picture
 
 from ..errors import (
@@ -451,6 +452,10 @@ class DeliveryStationDaySerializer(
         ):
             raise TourNumberBelowOne()
         return attrs
+
+    def validate_special_instructions(self, value):
+        # Members see this text as HTML in their station dialog.
+        return sanitize_rich_text(value) if value else value
 
     def validate_capacity(self, value):
         """Floor a capacity edit at the busiest upcoming week's occupancy.

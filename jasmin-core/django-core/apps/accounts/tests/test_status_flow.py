@@ -47,6 +47,7 @@ from apps.commissioning.models import Member
 from apps.commissioning.models.choices import InvitationStatus
 from apps.commissioning.tests.conftest import make_step_up_token
 from apps.commissioning.tests.factories import JasminUserFactory, MemberFactory
+from apps.shared.errors import InvitationNotAcceptable
 from apps.shared.invitations import (
     accept_invitation,
     create_user_with_invitation,
@@ -366,41 +367,6 @@ class TestSelfRegistration:
         assert not JasminUser.objects.filter(email=payload["email"]).exists()
         assert not Member.objects.filter(email=payload["email"]).exists()
 
-    def test_subscription_choice_requires_contract_consent_when_published(
-        self, tenant, payload
-    ):
-        # The wizard's subscription choice needs the subscription contract the
-        # same way equity needs the coop-share contract.
-        import datetime
-
-        from apps.commissioning.models import ConsentDocument, ConsentRecord
-        from apps.commissioning.models.choices import ConsentKind
-
-        contract = ConsentDocument.objects.create(
-            kind=ConsentKind.SUBSCRIPTION_CONTRACT,
-            locale="de",
-            version="v1",
-            valid_from=datetime.date(2026, 1, 5),
-            body="Abo-Vertrag",
-        )
-        choice = {**payload, "share_type_variation_id": "variation-1"}
-        with pytest.raises(RegistrationError) as exc:
-            register_public_applicant(data=choice, tenant=tenant)
-        assert exc.value.field == "accepted_consent_documents"
-        assert not JasminUser.objects.filter(email=payload["email"]).exists()
-
-        result = register_public_applicant(
-            data={
-                **choice,
-                "accepted_consent_documents": {
-                    ConsentKind.SUBSCRIPTION_CONTRACT: contract.id
-                },
-            },
-            tenant=tenant,
-        )
-        member = Member.objects.get(id=result["member_id"])
-        assert ConsentRecord.objects.filter(member=member, document=contract).exists()
-
     def test_no_subscription_choice_needs_no_subscription_contract(
         self, tenant, payload
     ):
@@ -496,7 +462,7 @@ class TestSelfRegistration:
         self, tenant, payload
     ):
         # Probe-Abo signup: a trial member, no coop shares even if a count leaks
-        # through, and the intent note flags the trial + its term.
+        # through.
         from apps.commissioning.models import CoopShare
 
         result = register_public_applicant(
@@ -504,10 +470,6 @@ class TestSelfRegistration:
                 **payload,
                 "is_trial": True,
                 "coop_shares_count": 3,  # ignored for trials
-                "share_type_variation_id": "stv_probe",
-                "quantity": 1,
-                "valid_from": "2026-08-03",
-                "valid_until": "2026-09-28",
             },
             tenant=tenant,
         )
@@ -515,8 +477,6 @@ class TestSelfRegistration:
         assert member.is_trial is True
         assert CoopShare.objects.filter(member=member).count() == 0
         assert result["coop_shares_created"] == 0
-        assert "[Trial subscription intent]" in (member.note or "")
-        assert "valid_until=2026-09-28" in member.note
 
     def test_creates_consent_records_for_accepted_documents(self, tenant, payload):
         import datetime
@@ -603,28 +563,6 @@ class TestSelfRegistration:
         )
         assert ConsentRecord.objects.filter(member_id=result["member_id"]).count() == 0
         assert result["consent_records_created"] == 0
-
-    def test_subscription_intent_lands_in_member_note(self, tenant, payload):
-        result = register_public_applicant(
-            data={
-                **payload,
-                "share_type_variation_id": "stv_abc",
-                "quantity": 2,
-            },
-            tenant=tenant,
-        )
-        member = Member.objects.get(id=result["member_id"])
-        assert "[Subscription intent]" in (member.note or "")
-        assert "share_type_variation_id=stv_abc" in member.note
-        assert "quantity=2" in member.note
-
-    def test_no_intent_note_when_variation_id_missing(self, tenant, payload):
-        # quantity alone (no variation) should NOT produce an intent block.
-        result = register_public_applicant(
-            data={**payload, "quantity": 2}, tenant=tenant
-        )
-        member = Member.objects.get(id=result["member_id"])
-        assert "[Subscription intent]" not in (member.note or "")
 
 
 # --------------------------------------------------------------------------- #
@@ -765,6 +703,50 @@ class TestMemberRoleSync:
         assert user.roles == []
         assert user.account_status == "inactive"
         assert user.is_active is False
+
+    def test_deleting_an_applicant_who_never_signed_in_deletes_the_login(self, tenant):
+        """The mailed link dies with it and the address is free again."""
+        user, invitation = create_user_with_invitation(
+            email="applicant@example.com", first_name="A", last_name="B"
+        )
+        member = MemberFactory(user=user, email=user.email)
+
+        member.delete()
+
+        assert not JasminUser.objects.filter(email="applicant@example.com").exists()
+        with pytest.raises(InvitationNotAcceptable):
+            accept_invitation(token=str(invitation.token), password="Zx9!kLm2#pQr7vTy")
+
+    def test_deleting_a_reopened_applicant_deletes_the_login_a_rejection_deactivated(
+        self, tenant
+    ):
+        user, _invitation = create_user_with_invitation(
+            email="reopened@example.com", first_name="A", last_name="B"
+        )
+        user.account_status = "inactive"
+        user.save(update_fields=["account_status"])
+        member = MemberFactory(user=user, email=user.email)
+
+        member.delete()
+
+        assert not JasminUser.objects.filter(email="reopened@example.com").exists()
+
+    def test_deleting_a_member_cancels_the_open_invitations_of_a_kept_login(
+        self, tenant
+    ):
+        user, invitation = create_user_with_invitation(
+            email="kept@example.com", first_name="A", last_name="B"
+        )
+        JasminUser.objects.filter(pk=user.pk).update(last_login=timezone.now())
+        user.refresh_from_db()
+        member = MemberFactory(user=user, email=user.email)
+
+        member.delete()
+
+        user.refresh_from_db()
+        assert user.account_status == "inactive"
+        invitation.refresh_from_db()
+        assert invitation.status == InvitationStatus.CANCELLED
 
 
 # --------------------------------------------------------------------------- #

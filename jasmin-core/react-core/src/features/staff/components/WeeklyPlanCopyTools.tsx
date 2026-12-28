@@ -14,6 +14,10 @@ import type {
 } from "@shared/api/generated/models";
 import { notify, previousIsoWeek, weeksInIsoYear } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
+import {
+  cellsFromGrid,
+  hasNoWorkdayCell,
+} from "@features/staff/utils/weeklyPlanCells";
 
 /**
  * "Anna (MO, DI), Ben (FR)": the employees of ``cells`` with their weekdays,
@@ -54,7 +58,7 @@ function describeCells(
 interface WeeklyPlanCopyToolsProps {
   year: number;
   week: number;
-  /** Called once the copy is saved, while the tools are still shown. */
+  /** Called once a copy has filled the week, while the tools are still shown. */
   onCopied: () => void;
 }
 
@@ -66,6 +70,7 @@ interface WeeklyPlanCopyToolsProps {
  *
  * The copy also puts back the employees an absence took out of the source
  * week; the toast names them, and a warning names those no row was left for.
+ * A source week without a plan copies nothing, and the toast says so.
  */
 export default function WeeklyPlanCopyTools({
   year,
@@ -105,6 +110,13 @@ export default function WeeklyPlanCopyTools({
       mutation: {
         meta: { silent: true },
         onSuccess: (copied) => {
+          void queryClient.invalidateQueries({
+            queryKey: getStaffWeeklyPlanGridRetrieveQueryKey({ year, week }),
+          });
+          if (hasNoWorkdayCell(cellsFromGrid(copied))) {
+            notify.info(t("staff.copy_source_empty"));
+            return;
+          }
           notify.success(
             copied.restored.length > 0
               ? t("staff.weekly_plan_copied_with_restored", {
@@ -119,9 +131,6 @@ export default function WeeklyPlanCopyTools({
               }),
             );
           }
-          void queryClient.invalidateQueries({
-            queryKey: getStaffWeeklyPlanGridRetrieveQueryKey({ year, week }),
-          });
           onCopied();
         },
         onError: (error) => {
@@ -150,7 +159,6 @@ export default function WeeklyPlanCopyTools({
             size="small"
             showSearch={{ optionFilterProp: "label" }}
             className="weekly-plan-copy-select"
-            placeholder={t("staff.copy_source_week")}
             value={source}
             onChange={(value) => setPickedSource(value)}
             options={sourceOptions}

@@ -97,6 +97,10 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
     mutate({ data: payload });
   };
 
+  // Once orders or documents use the customer, the server refuses a change
+  // of the name and address, for the office too.
+  const nameAndAddressLocked = data.name_and_address_locked;
+
   return (
     <div>
       <Title level={5} className="mt-0">
@@ -113,8 +117,11 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
         <Form.Item
           name="company_name"
           label={t("profile.company_name")}
+          extra={
+            nameAndAddressLocked ? t("profile.name_and_address_locked") : null
+          }
         >
-          <Input />
+          <Input disabled={nameAndAddressLocked} />
         </Form.Item>
         <Flex gap="medium">
           <Form.Item
@@ -122,19 +129,19 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
             label={t("profile.first_name")}
             className="flex-1"
           >
-            <Input />
+            <Input disabled={nameAndAddressLocked} />
           </Form.Item>
           <Form.Item
             name="last_name"
             label={t("profile.last_name")}
             className="flex-1"
           >
-            <Input />
+            <Input disabled={nameAndAddressLocked} />
           </Form.Item>
         </Flex>
 
         <Form.Item name="address" label={t("profile.address")}>
-          <Input />
+          <Input disabled={nameAndAddressLocked} />
         </Form.Item>
         <Flex gap="medium">
           <Form.Item
@@ -142,14 +149,14 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
             label={t("profile.zip_code")}
             className="flex-1"
           >
-            <Input />
+            <Input disabled={nameAndAddressLocked} />
           </Form.Item>
           <Form.Item
             name="city"
             label={t("profile.city")}
             className="profile-city-field"
           >
-            <Input />
+            <Input disabled={nameAndAddressLocked} />
           </Form.Item>
         </Flex>
         <Form.Item name="country" label={t("profile.country")}>

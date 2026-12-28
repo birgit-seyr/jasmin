@@ -20,6 +20,12 @@ from apps.shared.image_upload import PILLOW_TRUNCATED_IMAGES_LOCK
 # breaks with ``white-space: pre-wrap`` instead of collapsing them.
 _LOOKS_LIKE_HTML = re.compile(r"<[a-zA-Z!/][^>]*>")
 
+
+def body_is_html(body: str) -> bool:
+    """Whether a document's body holds markup, or is plain text."""
+    return _LOOKS_LIKE_HTML.search(body) is not None
+
+
 _PAGE_CSS = """
   @page { size: A4; margin: 2.5cm; }
   body { font-family: sans-serif; font-size: 11pt; line-height: 1.5; color: #111; }
@@ -65,7 +71,7 @@ def _render_consent_pdf(document) -> ContentFile:
     from weasyprint.urls import URLFetcher
 
     body = document.body
-    if _LOOKS_LIKE_HTML.search(body):
+    if body_is_html(body):
         body_block = body
     else:
         body_block = f'<div style="white-space: pre-wrap">{html.escape(body)}</div>'

@@ -236,6 +236,42 @@ class TestSettingAShift:
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
+class TestAPastWeekIsClosed:
+    """The suite's clock stands in week 15 of 2026."""
+
+    @pytest.mark.parametrize("on_duty", [True, False])
+    def test_refuses_to_set_a_shift_or_take_one_away(self, api_client, on_duty):
+        field = _category("Field", 3)
+        anna, ben = _employee("Anna"), _employee("Ben")
+        WeeklyPlan.objects.create(
+            year=2026,
+            week=14,
+            day=SATURDAY,
+            weekly_plan_category=field,
+            employee=anna,
+            row_index=0,
+        )
+
+        response = _set(
+            api_client, anna if not on_duty else ben, on_duty, week=14, year=2026
+        )
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.data["code"] == "staff.weekly_plan_week_past"
+        assert list(
+            WeeklyPlan.objects.filter(year=2026, week=14).values_list("employee_id")
+        ) == [(anna.id,)]
+
+    def test_the_current_week_takes_a_shift(self, api_client):
+        _category("Field", 3)
+        anna = _employee("Anna")
+
+        response = _set(api_client, anna, week=15, year=2026)
+
+        assert response.status_code == status.HTTP_200_OK, response.content
+        assert WeeklyPlan.objects.filter(year=2026, week=15, employee=anna).exists()
+
+
 class TestTakingAShiftAway:
     def test_removes_every_saturday_row_of_the_employee_that_week(self, api_client):
         field, packing = _category("Field", 3), _category("Packing", 3)

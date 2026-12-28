@@ -213,6 +213,9 @@ export function OrderInfoPanel({
                 type: "primary",
                 className: "bulk-action-button--flush",
               }}
+              confirmMessage={t("commissioning.confirm_finalize_delivery_notes", {
+                count: 1,
+              })}
               onSuccess={handleFinalizeDeliveryNotesSuccess}
               payload={{ model: "delivery_note" }}
             />
@@ -229,6 +232,9 @@ export function OrderInfoPanel({
                 danger: true,
                 className: "bulk-action-button--flush",
               }}
+              confirmMessage={t("commissioning.confirm_delete_delivery_notes", {
+                count: 1,
+              })}
               onSuccess={fetchData}
               payload={{ model: "delivery_note" }}
             />
@@ -287,6 +293,9 @@ export function OrderInfoPanel({
                 type: "primary",
                 className: "bulk-action-button--flush",
               }}
+              confirmMessage={t("commissioning.confirm_finalize_invoices", {
+                count: 1,
+              })}
               onSuccess={handleFinalizeInvoicesSuccess}
               payload={{ model: "invoice" }}
             />
@@ -303,6 +312,9 @@ export function OrderInfoPanel({
                 danger: true,
                 className: "bulk-action-button--flush",
               }}
+              confirmMessage={t("commissioning.confirm_delete_invoices", {
+                count: 1,
+              })}
               onSuccess={fetchData}
               payload={{ model: "invoice" }}
             />

@@ -85,6 +85,12 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
 
   const validFrom = subscription.valid_from ? dayjs(subscription.valid_from) : null;
   const validUntil = subscription.valid_until ? dayjs(subscription.valid_until) : null;
+  // The Sunday before the first week: picking it withdraws a subscription that
+  // hasn't started. For one that has, it lies before the next Sunday.
+  const earliest = validFrom ? validFrom.subtract(1, "day") : null;
+  const withdraws = Boolean(
+    effectiveAt && validFrom && effectiveAt.isBefore(validFrom, "day"),
+  );
 
   const handleSubmit = async () => {
     if (!subscription.id || !effectiveAt) return;
@@ -102,7 +108,7 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
       );
       return;
     }
-    if (validFrom && effectiveAt.isBefore(validFrom, "day")) {
+    if (earliest && effectiveAt.isBefore(earliest, "day")) {
       notify.error(
         t("members.cancel_abo_effective_before_start"),
       );
@@ -216,8 +222,9 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
                 // today. Cancellation in the past is nonsense.
                 if (d.isBefore(nextSunday, "day")) return true;
                 // Don't allow extending the term — effective_at must
-                // sit inside the subscription's natural window.
-                if (validFrom && d.isBefore(validFrom, "day")) return true;
+                // sit inside the subscription's natural window, or on the
+                // day before it.
+                if (earliest && d.isBefore(earliest, "day")) return true;
                 if (validUntil && d.isAfter(validUntil, "day")) return true;
                 return false;
               }}
@@ -225,6 +232,14 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
             <Text type="secondary" className="text-12">
               {t("members.cancel_abo_effective_at_hint")}
             </Text>
+            {withdraws && (
+              <Alert
+                type="info"
+                showIcon
+                className="mt-8"
+                title={t("members.cancel_abo_withdraws")}
+              />
+            )}
           </Form.Item>
           <Form.Item
             label={t("members.cancel_abo_reason_label")}

@@ -130,6 +130,11 @@ export const CancelMembershipModal: FC<CancelMembershipModalProps> = ({
         ?.response?.data?.code;
       if (!self && code === "member.has_active_subscriptions") {
         notify.error(t("members.cancel_membership_active_subs_error"));
+      } else if (!self && code === "member.subscription_under_notice") {
+        // The server's message names the date; the office can force instead.
+        notify.error(
+          `${getErrorMessage(err)} ${t("members.cancel_membership_notice_force_hint")}`,
+        );
       } else {
         notify.error(
           getErrorMessage(err, t("members.cancel_membership_error")),

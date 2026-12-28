@@ -13,15 +13,10 @@ from apps.authz.permissions import IsCustomer, IsMember
 from apps.shared.display_formats import DisplayFormats
 from apps.shared.request_utils import auth_user, body, client_ip
 from apps.shared.tenants.models import TenantSettings
-from core.errors import NotFoundError
 from core.serializers import ErrorResponseSerializer
 from core.tenant_db import connection
 
-from ..errors import (
-    CustomerProfileNotLinked,
-    MemberProfileNotLinked,
-    SubscriptionEndBeyondTerm,
-)
+from ..errors import CustomerProfileNotLinked, MemberProfileNotLinked
 from ..models import CoopShare, Member, Reseller
 from ..serializers import (
     MyCoopShareSubscribeSerializer,
@@ -33,28 +28,9 @@ from ..serializers import (
     MySubscriptionSubscribeSerializer,
     SubscriptionSerializer,
 )
-from ..services.subscription_term import compute_term_valid_until
+from ..services.subscription_request import create_subscription_request
 
 logger = logging.getLogger(__name__)
-
-
-def _refuse_end_beyond_term(choice: dict, settings: TenantSettings | None) -> None:
-    """Refuse a member's own subscription request that ends after the term the
-    tenant's rule gives it. An earlier end stays allowed: the subscribe form
-    shortens the term to the share size's own validity. Without a term rule the
-    member picks the end."""
-    if settings is None:
-        return
-    latest = compute_term_valid_until(
-        choice["valid_from"],
-        end_at_end_of_season=settings.subscriptions_end_at_end_of_season,
-        end_after_one_year=settings.subscriptions_end_after_one_year,
-        season_start_week=settings.season_start_week,
-    )
-    if latest is not None and choice["valid_until"] > latest:
-        raise SubscriptionEndBeyondTerm(
-            valid_until=choice["valid_until"], latest=latest
-        )
 
 
 def _notify_office_of_self_cancel(member: Member) -> None:
@@ -252,7 +228,7 @@ class MyCustomerDataView(APIView):
         # iban — raises StepUpRequired only when iban actually changes.
         self.check_object_permissions(request, contact)
         serializer = MyCustomerDataUpdateSerializer(
-            contact, data=request.data, partial=True
+            contact, data=request.data, partial=True, context={"reseller": reseller}
         )
         serializer.is_valid(raise_exception=True)
         contact = serializer.save()
@@ -451,8 +427,7 @@ class MySubscriptionSubscribeView(APIView):
         from django.db import transaction
 
         from ..errors import MemberAlreadyCancelled
-        from ..models import ShareTypeVariationGrossPrice
-        from ..services import ConsentService, SubscriptionService
+        from ..services import ConsentService
 
         member: Member | None = getattr(request.user, "member_profile", None)
         if member is None:
@@ -471,72 +446,11 @@ class MySubscriptionSubscribeView(APIView):
         contract = ConsentService.accepted_subscription_contract(
             choice.get("subscription_contract_document")
         )
-        current_settings = TenantSettings.get_current_settings(connection.tenant)
-        _refuse_end_beyond_term(choice, current_settings)
-
-        # The variation's gross-price window effective AT THE SUBSCRIPTION'S
-        # START (``valid_from``), not today — ``ShareTypeVariationGrossPrice`` is
-        # time-bound and ``valid_from`` is virtually always a future Monday. A
-        # today-anchored lookup would make a future-price-only variation (one the
-        # member picker deliberately surfaces via ``include_future``)
-        # un-subscribable, and would resolve the reference price from the wrong
-        # window. A None result means the variation is unknown or has no priced
-        # window covering ``valid_from``. Newest-effective-wins: the time-bound
-        # window filter alone doesn't order, so pick the row with the latest
-        # ``valid_from`` deterministically instead of relying on table order.
-        gross_price = (
-            ShareTypeVariationGrossPrice.current.active_at_date(
-                choice["valid_from"].isoformat()
-            )
-            .filter(share_type_variation_id=choice["share_type_variation"])
-            .order_by("-valid_from")
-            .first()
-        )
-        if gross_price is None or gross_price.price_per_delivery is None:
-            raise NotFoundError(
-                "No active price for this share-type variation",
-                code="subscription.no_active_price",
-            )
-
-        # Solidarity pricing: the member may choose their own price ONLY when the
-        # tenant enables it (validated against the variation's floor by
-        # SubscriptionSerializer). Otherwise the reference price is forced — the
-        # member never sets their own price.
-        allows_solidarity = bool(
-            current_settings and current_settings.allows_solidarity_pricing
-        )
-        submitted_price = choice.get("price_per_delivery")
-        price_per_delivery = (
-            submitted_price
-            if allows_solidarity and submitted_price is not None
-            else gross_price.price_per_delivery
-        )
-
-        # Authoritative fields are forced here — the member is taken from the
-        # token (NOT the body), is_trial is always False, price is derived, and
-        # admin_confirmed stays False (draft). Everything else goes through the
-        # same SubscriptionSerializer + SubscriptionService the office uses.
-        data = {
-            "member": str(member.id),
-            "share_type_variation": choice["share_type_variation"],
-            "quantity": choice["quantity"],
-            "payment_cycle": choice["payment_cycle"],
-            "valid_from": choice["valid_from"],
-            "valid_until": choice.get("valid_until"),
-            "default_delivery_station_day": choice["default_delivery_station_day"],
-            "is_trial": False,
-            "price_per_delivery": str(price_per_delivery),
-            # Full station-day → waiting-list entry (holds no capacity; the
-            # office promotes it via the normal confirm flow).
-            "on_waiting_list": bool(choice.get("on_waiting_list", False)),
-        }
-        sub_serializer = SubscriptionSerializer(data=data, context={"request": request})
-        sub_serializer.is_valid(raise_exception=True)
-        # The subscription and the contract ConsentRecord are one unit.
+        # The member comes from the token, never the body, and a member's own
+        # request is never a trial. The subscription and the contract
+        # ConsentRecord are one unit.
         with transaction.atomic():
-            subscription = SubscriptionService().create_bare_subscription(
-                sub_serializer.validated_data
-            )
+            subscription = create_subscription_request(member, choice)
             if contract is not None:
                 ConsentService.record(
                     member=member,

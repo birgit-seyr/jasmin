@@ -14,8 +14,11 @@
  * prints stored text shows as an empty line. The editor writes it as an empty
  * ``<p></p>``, which a browser collapses to nothing, and reads ``<p><br></p>``
  * as a line holding a line break, which shows two lines high.
+ *
+ * A page that shows stored HTML to its readers takes it through
+ * ``toDisplayHtml``, which keeps formatting only.
  */
-import DOMPurify from "dompurify";
+import DOMPurify, { type DOMPurify as Purifier } from "dompurify";
 
 const QUILL_INDENT = /\bql-indent-(\d+)\b/;
 
@@ -79,6 +82,63 @@ export function nestQuillLists(html: string): string {
     list.replaceWith(nested);
   }
   return doc.body.innerHTML;
+}
+
+// The tags of the backend's two allowlists (``apps/shared/html_sanitizer.py``):
+// what the editor writes, and the layout a text written elsewhere may bring.
+// No form control, image, frame or ``<style>``.
+const DISPLAY_TAGS = [
+  "p", "br", "hr", "div", "span",
+  "h1", "h2", "h3", "h4", "h5", "h6",
+  "strong", "em", "b", "i", "u", "s",
+  "ol", "ul", "li", "a",
+  "table", "thead", "tbody", "tr", "th", "td",
+];
+const DISPLAY_ATTRIBUTES = ["href", "rel", "style", "start", "colspan", "rowspan"];
+
+/** The text and background colour of a style value, the only declarations a
+ * shown text keeps: any other can move an element over the page around it. */
+function colourDeclarations(style: string, doc: Document): string {
+  const probe = doc.createElement("span");
+  probe.setAttribute("style", style);
+  const { color, backgroundColor } = probe.style;
+  return [
+    color && `color: ${color}`,
+    backgroundColor && `background-color: ${backgroundColor}`,
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
+
+let displayPurifier: Purifier | undefined;
+
+// An instance of its own: a hook on the shared one would run for every other
+// ``DOMPurify.sanitize`` call too.
+function getDisplayPurifier(): Purifier {
+  if (!displayPurifier) {
+    displayPurifier = DOMPurify(window);
+    displayPurifier.addHook("uponSanitizeAttribute", (node, attribute) => {
+      if (attribute.attrName !== "style") return;
+      const kept = colourDeclarations(attribute.attrValue, node.ownerDocument);
+      if (kept) attribute.attrValue = kept;
+      else attribute.keepAttr = false;
+    });
+  }
+  return displayPurifier;
+}
+
+/**
+ * Stored HTML as a page shows it to its readers: formatting and links only.
+ * A stored text may hold more than the editor writes: a consent document's
+ * body is kept as it was agreed to.
+ */
+export function toDisplayHtml(stored: string): string {
+  return getDisplayPurifier().sanitize(nestQuillLists(stored), {
+    ALLOWED_TAGS: DISPLAY_TAGS,
+    ALLOWED_ATTR: DISPLAY_ATTRIBUTES,
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+  });
 }
 
 /** Stored HTML as the editor reads it. */

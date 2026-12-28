@@ -25,6 +25,15 @@ export default function StepDone({ data }: StepProps) {
           <Paragraph type="secondary" className="text-left">
             {t("auth.registration.done.office_review")}
           </Paragraph>
+          {data.share_type_variation_id && (
+            <Paragraph type="secondary" className="text-left">
+              {t(
+                data.subscription_on_waiting_list
+                  ? "auth.registration.done.subscription_waiting_listed"
+                  : "auth.registration.done.subscription_requested",
+              )}
+            </Paragraph>
+          )}
           <Link to="/login">
             <Button type="primary">
               {t("auth.registration.done.to_login")}

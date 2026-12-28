@@ -260,24 +260,20 @@ class PublicRegisterRequestSerializer(serializers.Serializer):
     # state — office reviews when confirming the Member.
     coop_shares_count = serializers.IntegerField(required=False, min_value=0)
 
-    # Subscription intent. We can't create a real Subscription here
-    # because it needs FKs (payment_cycle, default_delivery_station_day)
-    # the wizard doesn't collect — office completes that during confirm.
-    # The service stashes these as a structured note on the Member so
-    # they show up on the admin detail page.
+    # The subscription the applicant picked, all blank when they picked none.
+    # With a share size the service creates a draft subscription from these,
+    # under the rules of a member's own subscription request, so the station
+    # day, the payment cycle and both dates are then required.
     share_type_variation_id = serializers.CharField(required=False, allow_blank=True)
     quantity = serializers.IntegerField(required=False, min_value=1)
-    # Intent extras from the public "new subscription" modal: the applicant's
-    # preferred delivery station-day + (solidarity) price. Recorded as intent
-    # on the Member note for the office to finalise — NOT used to create a real
-    # Subscription here (that needs office-set FKs).
     default_delivery_station_day = serializers.CharField(
         required=False, allow_blank=True
     )
+    # Counts only where the tenant allows solidarity pricing.
     price_per_delivery = serializers.CharField(required=False, allow_blank=True)
     payment_cycle = serializers.CharField(required=False, allow_blank=True)
     # Trial (Probe-Abo) registration: creates a trial Member (no coop shares)
-    # and records a trial subscription intent bounded by valid_from/valid_until.
+    # whose subscription is a trial.
     is_trial = serializers.BooleanField(required=False, default=False)
     valid_from = serializers.CharField(required=False, allow_blank=True)
     valid_until = serializers.CharField(required=False, allow_blank=True)
@@ -323,6 +319,13 @@ class PublicRegisterResponseSerializer(serializers.Serializer):
     user_id = serializers.CharField(required=False, allow_null=True)
     coop_shares_created = serializers.IntegerField(required=False)
     consent_records_created = serializers.IntegerField(required=False)
+    subscription_on_waiting_list = serializers.BooleanField(
+        required=False,
+        help_text=(
+            "True when the chosen share size or station day was full, so the "
+            "subscription joined the waiting list."
+        ),
+    )
 
 
 class RegisterSendCodeRequestSerializer(serializers.Serializer):

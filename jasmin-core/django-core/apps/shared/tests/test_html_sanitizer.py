@@ -65,6 +65,56 @@ def test_the_rich_text_keeps_only_the_editors_formatting():
     )
 
 
+@pytest.mark.parametrize("tag", ["strong", "em", "u", "s"])
+def test_the_rich_text_keeps_the_colour_the_earlier_editor_put_on_a_format(tag):
+    """Quill writes the colour of a bold, italic, underlined or struck run on
+    that run's own element, where Tiptap wraps it in a ``span``."""
+    cleaned = sanitize_rich_text(
+        f'<p><{tag} style="color: rgb(230, 0, 0); position: fixed;">Achtung</{tag}></p>'
+    )
+
+    assert cleaned == f'<p><{tag} style="color:rgb(230, 0, 0)">Achtung</{tag}></p>'
+
+
+def test_the_rich_text_keeps_the_colour_of_a_link_and_rewrites_how_it_opens():
+    cleaned = sanitize_rich_text(
+        '<p><a href="https://hof.example/abholung" rel="noopener noreferrer" '
+        'target="_blank" style="background-color: rgb(255, 255, 0);">Abholung</a></p>'
+    )
+
+    assert cleaned == (
+        '<p><a href="https://hof.example/abholung" '
+        'style="background-color:rgb(255, 255, 0)" '
+        'rel="noopener noreferrer">Abholung</a></p>'
+    )
+
+
+def test_the_rich_text_keeps_a_lists_start_and_the_earlier_editors_list_marks():
+    html = (
+        '<ol start="3"><li data-list="bullet" class="ql-indent-1">Punkt</li>'
+        '<li data-list="ordered">Nummer</li></ol>'
+    )
+
+    assert sanitize_rich_text(html) == html
+
+
+def test_the_rich_text_drops_any_other_class_or_data_attribute():
+    cleaned = sanitize_rich_text(
+        '<ol><li class="ql-indent-1 sticky" data-list="bullet" data-id="7">x</li></ol>'
+        '<p class="ql-indent-1">y</p>'
+    )
+
+    assert cleaned == (
+        '<ol><li class="ql-indent-1" data-list="bullet">x</li></ol><p>y</p>'
+    )
+
+
+def test_cleaning_a_cleaned_rich_text_changes_nothing():
+    cleaned = sanitize_rich_text(_DANGEROUS + "<p>Tom &amp; Jerry &lt;3</p>")
+
+    assert sanitize_rich_text(cleaned) == cleaned
+
+
 @pytest.mark.parametrize("sanitize", [sanitize_rich_text, sanitize_email_html])
 @pytest.mark.parametrize("href", ["tel:+49301234567", "sms:+49301234567"])
 def test_a_phone_link_is_kept(sanitize, href):

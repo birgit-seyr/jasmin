@@ -78,6 +78,22 @@ export function hasWeekBegun(
 }
 
 /**
+ * Is the selected ISO week over — is today past its Sunday?
+ *
+ * Stricter than ``isWeekInPast``, which leaves last week open: the staff plan
+ * refuses a change to a week that is over. A ``null`` week is not over.
+ */
+export function hasWeekEnded(
+  selectedYear: number | null | undefined,
+  selectedWeek: number | null | undefined,
+): boolean {
+  if (!selectedYear || !selectedWeek) return false;
+  return mondayOfIsoWeek(selectedYear, selectedWeek)
+    .add(6, "day")
+    .isBefore(dayjs(), "day");
+}
+
+/**
  * Is the day (``dayNumber`` 0 = Monday … 6 = Sunday) of the selected ISO week
  * before today? Today is not past. A missing year, week or day is not past.
  */
@@ -199,6 +215,19 @@ export function termWeekKeys(
     cursor = cursor.add(1, "week");
   }
   return keys;
+}
+
+/** ``termWeekKeys`` of the part of a term that isn't over: from the ISO week
+ * of ``today`` on. The server checks a term's room for these weeks only; a
+ * past week stays as full as its deliveries left it, so counting it would
+ * call a term full that can still be taken. */
+export function remainingTermWeekKeys(
+  from: dayjs.Dayjs,
+  until: dayjs.Dayjs | null | undefined,
+  today: dayjs.Dayjs = dayjs(),
+): string[] {
+  const thisWeek = today.startOf("isoWeek");
+  return termWeekKeys(from.isBefore(thisWeek) ? thisWeek : from, until);
 }
 
 /** "2026-30" -> "30/2026" for user-facing week labels. */

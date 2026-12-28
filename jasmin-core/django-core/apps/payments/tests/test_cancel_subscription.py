@@ -111,6 +111,36 @@ class TestCancelSubscriptionPreservesLockedCharges:
         locked.refresh_from_db()
         assert locked.status == ChargeStatus.ISSUED
 
+    @time_machine.travel("2025-12-01")
+    def test_a_subscription_withdrawn_before_its_start_plans_nothing_to_collect(
+        self,
+        tenant,
+        tenant_settings,
+        billing_profile,
+        subscription,
+        user,
+    ):
+        subscription.admin_confirmed = True
+        subscription.save()
+        _make_charge(
+            subscription.member, subscription, due_date=datetime.date(2026, 2, 1)
+        )
+        to_collect = ChargeSchedule.objects.filter(
+            subscription=subscription,
+            status=ChargeStatus.PLANNED,
+            expected_amount__gt=Decimal("0"),
+        )
+        assert to_collect.exists()
+
+        SubscriptionService().cancel_subscription(
+            subscription,
+            cancelled_by=user,
+            effective_at=subscription.valid_from - datetime.timedelta(days=1),
+        )
+
+        # The periods stay as rows of 0.00, which no billing run collects.
+        assert not to_collect.exists()
+
 
 @pytest.mark.django_db
 class TestRegenerateForSubscriptionIdempotent:

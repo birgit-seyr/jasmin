@@ -118,8 +118,12 @@ export default function StepConfirmEmail({ data, update, next, back }: StepProps
         });
         verifiedRef.current = true;
       }
-      await register.mutateAsync({ data: buildPayload() });
-      update({ email_verified: true });
+      const registered = await register.mutateAsync({ data: buildPayload() });
+      update({
+        email_verified: true,
+        subscription_on_waiting_list:
+          registered.subscription_on_waiting_list === true,
+      });
       next();
     } catch (err) {
       setError(getErrorMessage(err, t("auth.registration.confirm.error")));

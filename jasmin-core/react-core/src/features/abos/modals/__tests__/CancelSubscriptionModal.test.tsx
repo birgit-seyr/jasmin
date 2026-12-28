@@ -222,6 +222,30 @@ describe("CancelSubscriptionModal", () => {
     expect(cancelCreateMock).not.toHaveBeenCalled();
   });
 
+  it("withdraws a subscription that hasn't started, to the day before its start", async () => {
+    // The term starts on the Monday after the next Sunday.
+    renderModal({
+      subscription: {
+        ...abo,
+        valid_from: nextSunday.add(1, "day").format("YYYY-MM-DD"),
+      } as never,
+    });
+    expect(
+      screen.queryByText("members.cancel_abo_withdraws"),
+    ).not.toBeInTheDocument();
+
+    setDate(nextSunday.format("YYYY-MM-DD"));
+    expect(screen.getByText("members.cancel_abo_withdraws")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("primary"));
+
+    await waitFor(() => expect(cancelCreateMock).toHaveBeenCalledTimes(1));
+    expect(cancelCreateMock).toHaveBeenCalledWith("abo-42", {
+      effective_at: nextSunday.format("YYYY-MM-DD"),
+      reason: undefined,
+    });
+    expect(notifyErrorMock).not.toHaveBeenCalled();
+  });
+
   it("does nothing when no date is picked (primary button is inert)", () => {
     renderModal();
     fireEvent.click(screen.getByTestId("primary"));

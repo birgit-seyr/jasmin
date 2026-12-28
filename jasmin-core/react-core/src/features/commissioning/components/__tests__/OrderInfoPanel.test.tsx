@@ -8,7 +8,7 @@
  * another screen's concern and stand in as stubs showing the document id.
  */
 
-import { act, render, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,6 +59,7 @@ vi.mock("@features/commissioning/pdfs", () => ({
   ),
 }));
 
+import i18n from "@shared/i18n";
 import { OrderInfoPanel } from "../OrderInfoPanel";
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -193,6 +194,12 @@ const buttonNames = (labelKey: string) =>
     .map((each) => each.textContent)
     .filter((name) => name !== "");
 
+/** Clicks a finalize or delete button and answers its question with yes. */
+async function confirmed(user: ReturnType<typeof userEvent.setup>, labelKey: string, name: string) {
+  await user.click(button(labelKey, name));
+  await user.click(await screen.findByRole("button", { name: i18n.t("common.yes") }));
+}
+
 // ── Order, total and markers ────────────────────────────────────────────────
 
 describe("OrderInfoPanel order and total", () => {
@@ -326,7 +333,7 @@ describe("OrderInfoPanel delivery note", () => {
   it("finalizes the delivery note and hands the response to the page", async () => {
     const { user } = renderPanel(NOTED);
 
-    await user.click(button(DELIVERY_NOTE, "commissioning.finalize_delivery_note"));
+    await confirmed(user, DELIVERY_NOTE, "commissioning.finalize_delivery_note");
 
     await waitFor(() => expect(callbacks.handleFinalizeDeliveryNotesSuccess).toHaveBeenCalledTimes(1));
     expect(api.finalize).toHaveBeenCalledWith({ ids: ["order-77"], model: "delivery_note" });
@@ -340,10 +347,21 @@ describe("OrderInfoPanel delivery note", () => {
   it("deletes the draft delivery note and reloads the order", async () => {
     const { user } = renderPanel(NOTED);
 
-    await user.click(button(DELIVERY_NOTE, "commissioning.delete_delivery_note"));
+    await confirmed(user, DELIVERY_NOTE, "commissioning.delete_delivery_note");
 
     await waitFor(() => expect(callbacks.fetchData).toHaveBeenCalledTimes(1));
     expect(api.destroy).toHaveBeenCalledWith({ ids: ["order-77"], model: "delivery_note" });
+  });
+
+  it("asks before it deletes the delivery note, and deletes nothing when that is cancelled", async () => {
+    const { user } = renderPanel(NOTED);
+
+    await user.click(button(DELIVERY_NOTE, "commissioning.delete_delivery_note"));
+    expect(await screen.findByText("commissioning.confirm_delete_delivery_notes")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t("common.cancel") }));
+
+    expect(api.destroy).not.toHaveBeenCalled();
+    expect(callbacks.fetchData).not.toHaveBeenCalled();
   });
 
   it("offers the PDF of a finalized delivery note and nothing that would change it", () => {
@@ -367,7 +385,7 @@ describe("OrderInfoPanel delivery note", () => {
     api.finalize.mockResolvedValue(partial("delivery_note", "Cannot finalize an empty delivery note"));
     const { user } = renderPanel(NOTED);
 
-    await user.click(button(DELIVERY_NOTE, "commissioning.finalize_delivery_note"));
+    await confirmed(user, DELIVERY_NOTE, "commissioning.finalize_delivery_note");
 
     await waitFor(() => expect(callbacks.handleFinalizeDeliveryNotesSuccess).toHaveBeenCalledTimes(1));
     expect(notify.warning).toHaveBeenCalledTimes(1);
@@ -379,7 +397,7 @@ describe("OrderInfoPanel delivery note", () => {
     api.destroy.mockRejectedValue(httpError(400, { code: "required_field_missing", message: "ids is required." }));
     const { user } = renderPanel(NOTED);
 
-    await user.click(button(DELIVERY_NOTE, "commissioning.delete_delivery_note"));
+    await confirmed(user, DELIVERY_NOTE, "commissioning.delete_delivery_note");
 
     await waitFor(() => expect(notify.error).toHaveBeenCalledWith("ids is required."));
     expect(callbacks.fetchData).not.toHaveBeenCalled();
@@ -391,7 +409,7 @@ describe("OrderInfoPanel delivery note", () => {
     api.finalize.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
     const { user } = renderPanel(NOTED);
 
-    await user.click(button(DELIVERY_NOTE, "commissioning.finalize_delivery_note"));
+    await confirmed(user, DELIVERY_NOTE, "commissioning.finalize_delivery_note");
 
     const finalizeButton = () =>
       within(row(DELIVERY_NOTE)).getByRole("button", { name: /commissioning\.finalize_delivery_note/ });
@@ -448,7 +466,7 @@ describe("OrderInfoPanel invoice", () => {
   it("finalizes the invoice and hands the response to the page", async () => {
     const { user } = renderPanel(INVOICED);
 
-    await user.click(button(INVOICE, "commissioning.finalize_invoice"));
+    await confirmed(user, INVOICE, "commissioning.finalize_invoice");
 
     await waitFor(() => expect(callbacks.handleFinalizeInvoicesSuccess).toHaveBeenCalledTimes(1));
     expect(api.finalize).toHaveBeenCalledWith({ ids: ["order-77"], model: "invoice" });
@@ -461,7 +479,7 @@ describe("OrderInfoPanel invoice", () => {
   it("deletes the draft invoice and reloads the order", async () => {
     const { user } = renderPanel(INVOICED);
 
-    await user.click(button(INVOICE, "commissioning.delete_invoice"));
+    await confirmed(user, INVOICE, "commissioning.delete_invoice");
 
     await waitFor(() => expect(callbacks.fetchData).toHaveBeenCalledTimes(1));
     expect(api.destroy).toHaveBeenCalledWith({ ids: ["order-77"], model: "invoice" });
@@ -501,13 +519,14 @@ describe("OrderInfoPanel while the farm's language can't be loaded", () => {
   });
 
   it.each([
-    ["finalizes no delivery note", NOTED, DELIVERY_NOTE, "commissioning.finalize_delivery_note"],
-    ["creates no invoice, which would finalize the delivery note", NOTED, INVOICE, "commissioning.create_invoice"],
-    ["finalizes no invoice", INVOICED, INVOICE, "commissioning.finalize_invoice"],
-  ])("%s and says why", async (_what, orderState, labelKey, name) => {
+    ["finalizes no delivery note", NOTED, DELIVERY_NOTE, "commissioning.finalize_delivery_note", true],
+    ["creates no invoice, which would finalize the delivery note", NOTED, INVOICE, "commissioning.create_invoice", false],
+    ["finalizes no invoice", INVOICED, INVOICE, "commissioning.finalize_invoice", true],
+  ])("%s and says why", async (_what, orderState, labelKey, name, asksFirst) => {
     const { user } = renderPanel(orderState);
 
-    await user.click(button(labelKey, name));
+    if (asksFirst) await confirmed(user, labelKey, name);
+    else await user.click(button(labelKey, name));
 
     await waitFor(() => expect(notify.error).toHaveBeenCalledWith("no farm language"));
     expect(loadTenantLanguageT).toHaveBeenCalledWith({ tenant_language: "fr" });

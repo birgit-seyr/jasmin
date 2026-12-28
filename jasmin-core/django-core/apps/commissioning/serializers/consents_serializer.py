@@ -20,7 +20,10 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.shared.html_sanitizer import sanitize_rich_text
+
 from ..models import ConsentDocument, ConsentRecord
+from ..services.consent_pdf import body_is_html
 from .serializers_mixin import DeletableMixin
 
 
@@ -65,6 +68,12 @@ class ConsentDocumentSerializer(DeletableMixin, serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "body_sha256", "valid_until", "created_at"]
+
+    def validate_body(self, value):
+        # Members read the body as HTML where they consent. One without markup
+        # is plain text, which the PDF prints as typed: cleaning it would
+        # print its "&" as "&amp;".
+        return sanitize_rich_text(value) if body_is_html(value) else value
 
 
 class ConsentDocumentSummarySerializer(serializers.ModelSerializer):

@@ -1,7 +1,14 @@
 import type { WeeklyPlanGrid } from "@shared/api/generated/models";
+import { SATURDAY } from "@features/staff/utils/weekdays";
 
 export const cellKey = (categoryId: string, rowIndex: number, day: number) =>
   `${categoryId}|${rowIndex}|${day}`;
+
+/** Whether `cells` holds no one from Monday to Friday. The Saturday holds the
+ *  Saturday shifts, set on their own page: a copy leaves it out, so a week
+ *  planned on the Saturday alone counts as empty. */
+export const hasNoWorkdayCell = (cells: Record<string, string>) =>
+  Object.keys(cells).every((key) => Number(key.split("|")[2]) === SATURDAY);
 
 /** The filled cells of a week's grid, keyed by `cellKey`. */
 export function cellsFromGrid(grid: WeeklyPlanGrid): Record<string, string> {

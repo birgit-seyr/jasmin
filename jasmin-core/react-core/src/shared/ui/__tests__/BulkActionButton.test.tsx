@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // vi.mock factories are hoisted to the top of the file, so any closed-over
@@ -187,9 +187,8 @@ describe("BulkActionButton", () => {
     });
   });
 
-  it("respects the confirmMessage — cancelling the prompt aborts the call", async () => {
+  it("asks with the confirmMessage first, and calls nothing when that is cancelled", async () => {
     const apiFunction = vi.fn().mockResolvedValue({});
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
 
     render(
       <BulkActionButton
@@ -203,9 +202,33 @@ describe("BulkActionButton", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /delete/i }));
 
-    expect(confirmSpy).toHaveBeenCalledWith("Are you sure?");
+    expect(await screen.findByText("Are you sure?")).toBeInTheDocument();
     expect(apiFunction).not.toHaveBeenCalled();
-    confirmSpy.mockRestore();
+
+    await user.click(screen.getByRole("button", { name: i18n.t("common.cancel") }));
+
+    expect(apiFunction).not.toHaveBeenCalled();
+  });
+
+  it("runs the action once the confirmMessage is answered with yes", async () => {
+    const apiFunction = vi.fn().mockResolvedValue({});
+
+    render(
+      <BulkActionButton
+        selectedIds={["a"]}
+        apiFunction={apiFunction}
+        buttonText="Delete"
+        confirmMessage="Are you sure?"
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /delete/i }));
+    await user.click(
+      await screen.findByRole("button", { name: i18n.t("common.yes") }),
+    );
+
+    await waitFor(() => expect(apiFunction).toHaveBeenCalledWith({ ids: ["a"] }));
   });
 
   it("surfaces a friendly error notification when the API rejects", async () => {

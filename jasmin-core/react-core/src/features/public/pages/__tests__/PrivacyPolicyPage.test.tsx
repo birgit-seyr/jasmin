@@ -105,24 +105,19 @@ describe("PrivacyPolicyPage", () => {
     expect(screen.getByText(TEMPLATE_ONLY_HEADING)).toBeInTheDocument();
   });
 
-  it("strips scripts and inline event handlers out of the tenant override", () => {
+  it("strips scripts, images and inline event handlers out of the tenant override", () => {
     const { container } = renderPage({
       privacy_policy_html:
-        "<p>Contact our data protection officer.</p>" +
+        "<p>Contact our <strong>data protection officer</strong>.</p>" +
         "<script>window.__privacyPolicyXss = true;</script>" +
         '<img src="x" alt="certification seal" onerror="window.__privacyPolicyXss = true">',
     });
 
-    // The benign markup around the payload still reaches the visitor.
-    expect(
-      screen.getByText("Contact our data protection officer."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("img", { name: "certification seal" }),
-    ).toBeInTheDocument();
+    // The formatting around the payload still reaches the visitor.
+    expect(screen.getByText("data protection officer").tagName).toBe("STRONG");
 
     expect(container.querySelector("script")).toBeNull();
-    expect(container.querySelector("img")?.getAttribute("onerror")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
     expect(container.innerHTML).not.toContain("__privacyPolicyXss");
   });
 

@@ -407,6 +407,10 @@ class SubscriptionService:
         - For a base share, ends the member's additional shares it leaves
           uncovered.
         ISSUED/PAID/FAILED/WAIVED charges are NEVER touched.
+
+        ``effective_at`` on the Sunday before ``valid_from`` withdraws a
+        subscription that hasn't started: all of the above with no delivery and
+        no amount left, and ``valid_until`` unchanged.
         """
         # The checks below read the row as it stands under its lock: two cancels
         # of one subscription would otherwise both pass them on what they
@@ -450,12 +454,14 @@ class SubscriptionService:
                 f"({next_sunday_date.isoformat()}). Cancellation cannot "
                 "take effect in the past."
             )
-        # Lower bound 2: still respect valid_from for future-dated
-        # subscriptions (rare — a subscription scheduled to start in two
-        # months can't be cancelled before it has begun).
-        if effective_at < subscription.valid_from:
+        # Lower bound 2: inside the term, with one date before it. A
+        # subscription that hasn't started can be withdrawn whole, to the
+        # Sunday before its first week: it then never runs.
+        withdrawn = effective_at == subscription.valid_from - timedelta(days=1)
+        if effective_at < subscription.valid_from and not withdrawn:
             raise CancellationBeforeValidFrom(
-                "effective_at must be on or after the subscription's valid_from."
+                "effective_at must be on or after the subscription's valid_from, "
+                "or the day before it to withdraw a subscription that hasn't started."
             )
         # Upper bound — cancelling on or before the term's natural end is
         # the only meaningful case. Anything past ``valid_until`` is a
@@ -485,8 +491,13 @@ class SubscriptionService:
         subscription.cancelled_at = timezone.now()
         subscription.cancelled_by = cancelled_by
         subscription.cancelled_effective_at = effective_at
-        # Truncate the term so future logic stops scheduling past this date.
-        if subscription.valid_until is None or subscription.valid_until > effective_at:
+        # Truncate the term so future logic stops scheduling past this date. A
+        # withdrawn subscription keeps its ``valid_until``, which can't lie
+        # before ``valid_from``; ``effective_term_end`` reads its end from
+        # ``cancelled_effective_at``.
+        if not withdrawn and (
+            subscription.valid_until is None or subscription.valid_until > effective_at
+        ):
             subscription.valid_until = effective_at
         subscription.save()
 

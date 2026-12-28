@@ -10,7 +10,7 @@ import {
   Typography,
 } from "antd";
 import dayjs, { Dayjs } from "dayjs";
-import DOMPurify from "dompurify";
+import { toDisplayHtml } from "@shared/richText/storedHtml";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -168,7 +168,7 @@ export default function ConsentDocumentModal({
               className="consent-document-box consent-document-preview mt-8"
               // Body is office-authored HTML; sanitise on render.
               dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(document.body),
+                __html: toDisplayHtml(document.body),
               }}
             />
           </Space>

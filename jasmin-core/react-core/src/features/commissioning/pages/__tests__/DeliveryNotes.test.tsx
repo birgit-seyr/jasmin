@@ -32,8 +32,14 @@ import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, fallback?: unknown) =>
-      typeof fallback === "string" ? fallback : key,
+    t: (key: string, options?: unknown) => {
+      if (typeof options === "string") return options;
+      // A confirm prompt names how many documents it acts on.
+      const count = (options as { count?: number } | undefined)?.count;
+      return key.includes(".confirm_") && count !== undefined
+        ? `${key} ${count}`
+        : key;
+    },
     i18n: { language: "de", changeLanguage: () => Promise.resolve() },
   }),
   Trans: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
@@ -179,6 +185,8 @@ vi.mock("@shared/ui", async () => ({
     selectedIds,
     payload,
     buttonText,
+    buttonProps,
+    confirmMessage,
     disabled,
     onSuccess,
   }: {
@@ -186,11 +194,15 @@ vi.mock("@shared/ui", async () => ({
     selectedIds: (string | number)[];
     payload?: Record<string, unknown>;
     buttonText: string;
+    buttonProps?: { danger?: boolean };
+    confirmMessage?: string;
     disabled?: boolean;
     onSuccess?: (res: unknown, ids: (string | number)[]) => void;
   }) => (
     <button
       data-testid={`bulk-${String(buttonText)}`}
+      data-confirm={confirmMessage}
+      data-danger={buttonProps?.danger ? "true" : undefined}
       disabled={disabled}
       onClick={async () => {
         try {
@@ -379,6 +391,44 @@ describe("bulk finalize button", () => {
 
   it("is disabled until at least one row is selected", () => {
     renderPage();
+    expect(screen.getByTestId(FINALIZE_BUTTON_TESTID)).toBeDisabled();
+  });
+
+  it("asks before it finalizes the selected delivery notes, and isn't red", () => {
+    renderPage();
+
+    const finalize = screen.getByTestId(FINALIZE_BUTTON_TESTID);
+    expect(finalize).toHaveAttribute("data-confirm", "commissioning.confirm_finalize_delivery_notes 0");
+    expect(finalize).not.toHaveAttribute("data-danger");
+  });
+
+  it("counts the delivery notes in the prompt, not the orders without one", async () => {
+    ordersOverviewListHookMock.mockReturnValue({
+      data: [
+        makeRow(),
+        makeRow({ id: "ord-2", has_delivery_note: false, delivery_note_id: null }),
+      ],
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    await userEvent.click(screen.getByText("select-all"));
+
+    expect(screen.getByTestId(FINALIZE_BUTTON_TESTID)).toHaveAttribute(
+      "data-confirm",
+      "commissioning.confirm_finalize_delivery_notes 1",
+    );
+  });
+
+  it("has nothing to finalize while no selected order has a delivery note", async () => {
+    ordersOverviewListHookMock.mockReturnValue({
+      data: [makeRow({ has_delivery_note: false, delivery_note_id: null })],
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    await userEvent.click(screen.getByText("select-all"));
+
     expect(screen.getByTestId(FINALIZE_BUTTON_TESTID)).toBeDisabled();
   });
 
