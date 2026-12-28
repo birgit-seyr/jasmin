@@ -1,18 +1,24 @@
 from __future__ import annotations
 
+from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import FileExtensionValidator
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.shared.query_params import IsoWeekBodyMixin
 
-from ..errors import ExternalCodeMappingTargetMissing
+from ..errors import ExternalCodeMappingTargetMissing, ShareImportFileTooLarge
 from ..models import (
     ExternalCodeMapping,
     ExternalShareDemand,
     ShareImportBatch,
 )
 from ..services.share_import_service import RowError, stored_row_errors
+
+# The upload is read whole, parsed and reported on inside a worker every tenant
+# shares. A week's demand is a few hundred kilobytes, and the gateway's 50 MB
+# body limit alone is far too coarse.
+_MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
 class ExternalCodeMappingSerializer(serializers.ModelSerializer):
@@ -147,6 +153,15 @@ class ShareImportUploadSerializer(IsoWeekBodyMixin):
     )
     year = serializers.IntegerField(min_value=2000, max_value=2100)
     delivery_week = serializers.IntegerField(min_value=1, max_value=53)
+
+    def validate_file(self, value: UploadedFile) -> UploadedFile:
+        if (value.size or 0) > _MAX_UPLOAD_BYTES:
+            raise ShareImportFileTooLarge(
+                "The file exceeds the upload limit.",
+                field="file",
+                details={"max_megabytes": _MAX_UPLOAD_BYTES // (1024 * 1024)},
+            )
+        return value
 
 
 class ExternalShareDemandSerializer(serializers.ModelSerializer):

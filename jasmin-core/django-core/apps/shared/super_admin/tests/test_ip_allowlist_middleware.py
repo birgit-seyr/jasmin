@@ -114,6 +114,21 @@ def test_malformed_entry_is_skipped_not_fail_open():
     assert allowed is sentinel
 
 
+@override_settings(SUPER_ADMIN_ALLOWED_IPS=["203.0.113.42/33"])
+def test_a_list_without_one_valid_entry_admits_nobody():
+    """A configured list whose every entry is malformed refuses the super-admin
+    API to everyone and leaves the tenant API alone."""
+    middleware, sentinel = _build()
+    blocked = middleware(
+        RequestFactory().get(SUPER_ADMIN_PATH, REMOTE_ADDR="203.0.113.42")
+    )
+    assert blocked.status_code == 403
+    tenant_call = middleware(
+        RequestFactory().get("/api/members/", REMOTE_ADDR="203.0.113.42")
+    )
+    assert tenant_call is sentinel
+
+
 @pytest.mark.django_db
 @override_settings(SUPER_ADMIN_ALLOWED_IPS=["203.0.113.0/24"])
 def test_end_to_end_blocks_real_super_admin_login(_tenant_schema):

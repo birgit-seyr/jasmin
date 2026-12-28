@@ -17,6 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.commissioning.errors import (
     ShareImportBatchInTerminalStatus,
     ShareImportFileAlreadyUsed,
+    ShareImportFileTooLarge,
 )
 from apps.commissioning.models import (
     ExternalCodeMapping,
@@ -1947,3 +1948,51 @@ class TestAReplacedFileComesBack:
         _import(empty, week=15)
 
         assert _demand(15) == []
+
+
+@pytest.mark.django_db
+class TestOversizedFiles:
+    def test_the_upload_refuses_a_file_over_the_limit(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from apps.commissioning.serializers.imports_serializer import (
+            ShareImportUploadSerializer,
+        )
+
+        def upload(size: int) -> ShareImportUploadSerializer:
+            return ShareImportUploadSerializer(
+                data={
+                    "file": SimpleUploadedFile("week.csv", b"x" * size),
+                    "year": 2026,
+                    "delivery_week": 15,
+                }
+            )
+
+        limit = 10 * 1024 * 1024
+        assert upload(limit).is_valid()
+        with pytest.raises(ShareImportFileTooLarge) as exc_info:
+            upload(limit + 1).is_valid()
+        assert exc_info.value.details == {"max_megabytes": 10}
+
+    def test_a_file_wrong_in_every_row_keeps_its_first_errors_and_counts_all(
+        self, import_world
+    ):
+        rows = [
+            {
+                "year": 2026,
+                "delivery_week": 15,
+                "delivery_station_code": f"NO-STATION-{line}",
+                "delivery_day_code": "WED",
+                "variation_code": "VEG-M",
+                "quantity": 1,
+            }
+            for line in range(1, 503)
+        ]
+        batch = _ingest(_csv_bytes(rows), week=15)
+
+        outcome = ShareImportService.parse_and_validate(batch)
+
+        batch.refresh_from_db()
+        assert not outcome.is_ok
+        assert batch.error_count == 502
+        assert list(batch.validation_report) == [str(line) for line in range(1, 501)]

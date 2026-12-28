@@ -9,8 +9,10 @@ from unittest.mock import patch
 
 import pytest
 from django.db import connection
+from rest_framework.test import APIRequestFactory
 from rest_framework.throttling import ScopedRateThrottle
 
+from apps.shared.request_utils import rate_limit_address
 from core.throttling import TenantScopedRateThrottle
 
 
@@ -33,3 +35,33 @@ class TestTenantScopedRateThrottle:
         throttle = TenantScopedRateThrottle()
         with patch.object(ScopedRateThrottle, "get_cache_key", return_value=None):
             assert throttle.get_cache_key(request=None, view=None) is None
+
+    def test_an_ipv6_client_is_counted_under_its_64(self):
+        throttle = TenantScopedRateThrottle()
+        factory = APIRequestFactory()
+        first = factory.get("/", REMOTE_ADDR="2001:db8:12:34::1")
+        second = factory.get("/", REMOTE_ADDR="2001:db8:12:34:a:b:c:d")
+        elsewhere = factory.get("/", REMOTE_ADDR="2001:db8:12:35::1")
+
+        assert throttle.get_ident(first) == "2001:db8:12:34::"
+        assert throttle.get_ident(second) == throttle.get_ident(first)
+        assert throttle.get_ident(elsewhere) != throttle.get_ident(first)
+
+
+class TestRateLimitAddress:
+    @pytest.mark.parametrize(
+        ("address", "counted_under"),
+        [
+            ("198.51.100.23", "198.51.100.23"),
+            ("2001:db8:12:34:a:b:c:d", "2001:db8:12:34::"),
+            ("2001:db8::1", "2001:db8::"),
+            # An IPv4 client written as IPv6 stays one client.
+            ("::ffff:198.51.100.23", "::ffff:198.51.100.23"),
+            ("", ""),
+            ("not-an-address", "not-an-address"),
+        ],
+    )
+    def test_only_an_ipv6_address_is_reduced_to_its_network(
+        self, address, counted_under
+    ):
+        assert rate_limit_address(address) == counted_under

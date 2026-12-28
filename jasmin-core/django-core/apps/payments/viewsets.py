@@ -23,7 +23,7 @@ from rest_framework.response import Response
 
 from apps.authz.permissions import (
     IsOffice,
-    IsStaffOrMember,
+    IsOfficeOrMember,
     RolePermissionsMixin,
 )
 from apps.authz.scoping import enforce_owner, is_privileged, scope_by_user_attr
@@ -156,7 +156,7 @@ class BillingProfileViewSet(
     silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
     """
 
-    read_permission = IsStaffOrMember
+    read_permission = IsOfficeOrMember
     write_permission = IsOffice
     serializer_class = BillingProfileSerializer
 
@@ -207,7 +207,7 @@ class BillingProfileViewSet(
         return perms
 
     def get_serializer_class(self):
-        # ``read_permission = IsStaffOrMember`` lets a member GET their OWN
+        # ``read_permission = IsOfficeOrMember`` lets a member GET their OWN
         # profile (queryset scoped to it). The office serializer exposes the
         # internal ``notes`` field — ``read_only_fields`` guards writes, not
         # reads — so serve every caller the queryset scopes to their own profile
@@ -410,7 +410,7 @@ class ChargeScheduleViewSet(RolePermissionsMixin, viewsets.ReadOnlyModelViewSet)
 
     pagination_class = OptionalLimitOffsetPagination
 
-    read_permission = IsStaffOrMember
+    read_permission = IsOfficeOrMember
     write_permission = IsOffice  # unused; ReadOnly viewset
     serializer_class = ChargeScheduleSerializer
 

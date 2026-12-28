@@ -1,7 +1,8 @@
 """Tiny request-scoped helpers shared across apps.
 
 Exposes :func:`client_ip`, which extracts the originating client IP from a
-DRF / Django ``HttpRequest``, :func:`body`, the typed accessor for an
+DRF / Django ``HttpRequest``, :func:`rate_limit_address`, the form of it that
+throttles and the lockout count under, :func:`body`, the typed accessor for an
 object-shaped JSON request body, :func:`auth_user`, the typed accessor for the
 authenticated user behind a permission-gated endpoint, and
 :func:`request_tenant`, the typed accessor for the tenant django-tenants
@@ -10,6 +11,7 @@ resolved from the subdomain.
 
 from __future__ import annotations
 
+import ipaddress
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
@@ -127,8 +129,8 @@ def client_ip(request) -> str:
     leftmost entry let an attacker forge the IP recorded in the
     security / consent / GDPR audit trails. This mirrors DRF's
     ``NUM_PROXIES`` (both driven by ``TRUSTED_PROXY_COUNT``), and axes keys
-    the lockout on this very helper (``AXES_CLIENT_IP_CALLABLE``), so the
-    recorded forensic IP matches the value used for throttle / lockout keying.
+    the lockout on it through :func:`lockout_client_ip`, so the recorded
+    forensic IP is the client the throttles and the lockout count.
 
     Falls back to ``REMOTE_ADDR`` and finally to an empty string if the
     request is missing (e.g. when an auditlog signal fires outside an HTTP
@@ -143,3 +145,27 @@ def client_ip(request) -> str:
             proxy_count = getattr(settings, "TRUSTED_PROXY_COUNT", 1) or 1
             return parts[-min(proxy_count, len(parts))]
     return request.META.get("REMOTE_ADDR", "")
+
+
+def rate_limit_address(address: str) -> str:
+    """The address a throttle or a lockout counts a client under: an IPv6
+    address as its /64 network, anything else unchanged.
+
+    An IPv6 line is handed a whole /64 and the client picks the other 64 bits
+    itself, so a bucket per full address is a new bucket per request. Records
+    of who did what (the security log, consents, the audit log) keep the full
+    address from :func:`client_ip`.
+    """
+    try:
+        parsed = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(parsed, ipaddress.IPv4Address) or parsed.ipv4_mapped is not None:
+        return address
+    return str(ipaddress.ip_network((parsed, 64), strict=False).network_address)
+
+
+def lockout_client_ip(request) -> str:
+    """:func:`client_ip` as the login lockout keys and stores it
+    (``AXES_CLIENT_IP_CALLABLE``)."""
+    return rate_limit_address(client_ip(request))

@@ -237,6 +237,18 @@ class TestLogin:
         assert _login(APIClient(REMOTE_ADDR=OTHER_IP), PASSWORD).status_code == 200
         assert _login(client, PASSWORD, email="other@example.com").status_code == 200
 
+    def test_ipv6_addresses_of_one_line_share_the_lock(self, tenant):
+        """A line's /64 is one client, whichever of its addresses it sends from."""
+        _user()
+        for host in range(1, 6):
+            _login(APIClient(REMOTE_ADDR=f"2001:db8:12:34::{host:x}"), WRONG)
+
+        same_line = APIClient(REMOTE_ADDR="2001:db8:12:34:ffff:ffff:ffff:ffff")
+        other_line = APIClient(REMOTE_ADDR="2001:db8:12:35::1")
+        assert _login(same_line, PASSWORD).status_code == 429
+        assert _login(other_line, PASSWORD).status_code == 200
+        assert _failures(ip="2001:db8:12:34::") == 5
+
     def test_case_variants_of_the_address_fill_one_bucket(self, tenant):
         user = _user("Casey.Case@Example.com")
         client = APIClient()

@@ -1729,7 +1729,7 @@ class TestCustomer_CannotAccessMemberEndpoints:
         resp = customer_caller_client.get(
             "/api/commissioning/share_delivery/?year=2026"
         )
-        # ShareDelivery requires IsStaffOrMember.
+        # ShareDelivery requires IsOfficeOrMember.
         assert resp.status_code == status.HTTP_403_FORBIDDEN
 
     def test_abos_list_forbidden(self, customer_caller_client, tenant):

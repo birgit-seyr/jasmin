@@ -99,14 +99,18 @@ def _ended_sign_in_key(sign_in_id: str) -> str:
     return f"super_admin:ended-sign-in:{sign_in_id}"
 
 
-def _end_sign_in_if_replayed(raw_token: str) -> None:
+def _end_sign_in_if_replayed(
+    raw_token: str, *, grace: timedelta = REFRESH_REPLAY_GRACE
+) -> None:
     """End the token's sign-in when a refresh token blacklisted more than
-    ``REFRESH_REPLAY_GRACE`` ago is sent again.
+    ``grace`` ago is sent again.
 
     Only one party can hold the current token of a sign-in, so the old one
     coming back means a copy may be in other hands. Ending the sign-in ends
     that copy either way, and the owner signs in again. Within the grace it is
-    taken for a tab that raced its own refresh, or lost the answer to one.
+    taken for a tab that raced its own refresh, or lost the answer to one. A
+    logout passes no grace: it means to end the sign-in whoever holds its
+    current token.
     """
     try:
         claims = token_backend.decode(encoded_token(raw_token), verify=True)
@@ -121,7 +125,7 @@ def _end_sign_in_if_replayed(raw_token: str) -> None:
             .values_list("blacklisted_at", flat=True)
             .first()
         )
-    if blacklisted_at is None or timezone.now() - blacklisted_at < REFRESH_REPLAY_GRACE:
+    if blacklisted_at is None or timezone.now() - blacklisted_at < grace:
         return
     cache.set(
         _ended_sign_in_key(sign_in_id),
@@ -129,7 +133,9 @@ def _end_sign_in_if_replayed(raw_token: str) -> None:
         timeout=int(settings.SESSION_MAX_AGE.total_seconds()),
     )
     logger.warning(
-        "superadmin.session.ended user=%s reason=replayed", claims.get("email", "-")
+        "superadmin.session.ended user=%s reason=%s",
+        claims.get("email", "-"),
+        "replayed" if grace else "logout",
     )
 
 
@@ -161,10 +167,10 @@ def _why_session_ends(token: SuperAdminRefreshToken) -> str | None:
         account = SuperAdmin.objects.filter(id=token.get("user_id")).first()
     if account is None or not account.is_active:
         return "account_missing_or_inactive"
-    # In whole seconds, like the tenant realm: a login right after the reset
-    # keeps its session.
+    # ``iat`` is in whole seconds, so a token of the reset's own second counts
+    # as earlier: a rotation just before the stamp must not outlive it.
     revoked_at = account.sessions_revoked_at
-    if revoked_at is not None and int(token.get("iat", 0)) < int(
+    if revoked_at is not None and int(token.get("iat", 0)) <= int(
         revoked_at.timestamp()
     ):
         return "session_revoked"
@@ -290,19 +296,6 @@ def super_admin_login_view(request: Request) -> Response:
     email = credentials.validated_data["email"]
     password = credentials.validated_data["password"]
 
-    # Per-account brute-force lock (checked before any DB/password work so a
-    # locked account is refused regardless of source IP — the per-IP throttle
-    # alone can't stop a distributed guessing attack on this credential).
-    if is_locked(email):
-        logger.warning(
-            "superadmin.login.locked user=%s ip=%s reason=too_many_failures",
-            email,
-            client_ip(request),
-        )
-        raise SuperAdminAccountLocked(
-            "Too many failed attempts; this account is temporarily locked"
-        )
-
     with schema_context("public"):
         # ``iexact``: an account stored with an uppercase local part must still
         # authenticate against the lowercased submission above. Uniqueness is
@@ -314,8 +307,28 @@ def super_admin_login_view(request: Request) -> Response:
             SuperAdmin.objects.filter(email=email).first()
             or SuperAdmin.objects.filter(email__iexact=email).order_by("email").first()
         )
+    # The lock is the account's, not the spelling's: ``iexact`` also matches a
+    # dotless i or a long s, and a bucket per spelling would never fill. The
+    # lockout folds its key the same way, so such a spelling of an address
+    # without an account shares that address's bucket too.
+    account_key = user.email if user is not None else email
+
+    # Per-account brute-force lock (checked before any password work so a
+    # locked account is refused regardless of source IP — the per-IP throttle
+    # alone can't stop a distributed guessing attack on this credential).
+    if is_locked(account_key):
+        logger.warning(
+            "superadmin.login.locked user=%s ip=%s reason=too_many_failures",
+            email,
+            client_ip(request),
+        )
+        raise SuperAdminAccountLocked(
+            "Too many failed attempts; this account is temporarily locked"
+        )
+
+    with schema_context("public"):
         if user is None:
-            register_failure(email)
+            register_failure(account_key)
             logger.warning(
                 "superadmin.login.failed user=%s ip=%s reason=user_not_found",
                 email,
@@ -324,7 +337,7 @@ def super_admin_login_view(request: Request) -> Response:
             raise SuperAdminInvalidCredentials("Invalid credentials")
 
         if not user.check_password(password):
-            register_failure(email)
+            register_failure(account_key)
             logger.warning(
                 "superadmin.login.failed user=%s ip=%s reason=invalid_password",
                 email,
@@ -340,7 +353,7 @@ def super_admin_login_view(request: Request) -> Response:
             )
             raise SuperAdminAccountDisabled("Account is disabled")
 
-        reset_failures(email)
+        reset_failures(account_key)
         logger.info(
             "superadmin.login.success user=%s ip=%s",
             user.email,
@@ -398,6 +411,9 @@ def super_admin_logout_view(request: Request) -> Response:
             "superadmin.logout.failed ip=%s reason=invalid_token",
             client_ip(request),
         )
+        # A cookie that was already rotated: whoever rotated it holds the
+        # sign-in's current token, which this logout has to end as well.
+        _end_sign_in_if_replayed(refresh_token, grace=timedelta(0))
         return response
 
     _blacklist_super_admin_token(token.payload, reason="logout")
@@ -408,6 +424,10 @@ def super_admin_logout_view(request: Request) -> Response:
         client_ip(request),
     )
     return response
+
+
+# Anonymous and it writes a blacklist row: anti-flood, as on the tenant logout.
+set_throttle_scope(super_admin_logout_view, "session")
 
 
 @extend_schema(

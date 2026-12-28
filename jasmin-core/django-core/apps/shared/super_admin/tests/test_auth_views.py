@@ -326,6 +326,33 @@ class TestLogout:
             pass
         assert SUPER_ADMIN_REFRESH_COOKIE in response.cookies
 
+    def test_a_logout_with_a_rotated_cookie_ends_the_sign_in(
+        self, factory, super_admin, settings
+    ):
+        """Whoever rotated the cookie first holds the current token; the
+        logout ends that one too, without the replay grace."""
+        settings.SIMPLE_JWT = {
+            **settings.SIMPLE_JWT,
+            "ROTATE_REFRESH_TOKENS": True,
+            "BLACKLIST_AFTER_ROTATION": True,
+        }
+
+        def post(view, token):
+            request = factory.post("/auth/")
+            request.COOKIES[SUPER_ADMIN_REFRESH_COOKIE] = str(token)
+            return view(request)
+
+        old = SuperAdminRefreshToken()
+        old["user_id"] = super_admin.id
+        old["email"] = super_admin.email
+        old["is_super_admin"] = True
+        old["sid"] = uuid.uuid4().hex
+        current = _refresh_cookie_value(post(super_admin_token_refresh_view, old))
+
+        assert post(super_admin_logout_view, old).status_code == 200
+
+        assert post(super_admin_token_refresh_view, current).status_code == 401
+
     def test_invalid_token_does_not_crash(self, factory, _tenant_schema):
         """Garbled cookie → log + 200 + cleared cookie (don't 500)."""
         request = factory.post("/auth/logout/")
@@ -379,9 +406,12 @@ class TestRefresh:
                     update_if_exists=True,
                     stdout=StringIO(),
                 )
+            same_second = self._build_refresh(super_admin)
+        with time_machine.travel(datetime(2026, 6, 22, 12, 5, 1), tick=False):
             after = self._build_refresh(super_admin)
 
             assert refresh_with(before).status_code == 401
+            assert refresh_with(same_second).status_code == 401
             assert refresh_with(after).status_code == 200
 
     def test_refreshing_never_carries_a_session_past_its_max_age(
@@ -635,6 +665,36 @@ class TestSuperAdminJWTAuthentication:
                 super_admin.is_active = True
                 super_admin.save(update_fields=["is_active"])
 
+    def test_get_user_refuses_a_token_from_before_a_shell_password_reset(
+        self, super_admin
+    ):
+        from rest_framework.exceptions import AuthenticationFailed
+
+        from apps.shared.super_admin.views.authentication import (
+            SuperAdminJWTAuthentication,
+        )
+
+        with time_machine.travel(datetime(2026, 6, 22, 12, 0), tick=False):
+            before = self._token(super_admin)
+        with time_machine.travel(datetime(2026, 6, 22, 12, 5), tick=False):
+            with schema_context("public"):
+                call_command(
+                    "createsuperadmin",
+                    email=super_admin.email,
+                    password="a-long-enough-password",
+                    update_if_exists=True,
+                    stdout=StringIO(),
+                )
+            same_second = self._token(super_admin)
+        with time_machine.travel(datetime(2026, 6, 22, 12, 5, 1), tick=False):
+            after = self._token(super_admin)
+
+            with pytest.raises(AuthenticationFailed):
+                SuperAdminJWTAuthentication().get_user(before)
+            with pytest.raises(AuthenticationFailed):
+                SuperAdminJWTAuthentication().get_user(same_second)
+            assert SuperAdminJWTAuthentication().get_user(after).id == super_admin.id
+
     def test_get_user_returns_active_account(self, super_admin):
         from apps.shared.super_admin.views.authentication import (
             SuperAdminJWTAuthentication,
@@ -665,6 +725,11 @@ class TestRateLimitWiring:
 
         assert super_admin_login_view.cls.throttle_scope == "super_admin_login"
         assert super_admin_step_up_view.cls.throttle_scope == "super_admin_login"
+
+    def test_the_anonymous_logout_is_throttled(self):
+        from apps.shared.super_admin.views.auth_views import super_admin_logout_view
+
+        assert super_admin_logout_view.cls.throttle_scope == "session"
 
     def test_scope_has_a_rate_configured(self):
         from django.conf import settings
@@ -782,6 +847,18 @@ class TestLoginAccountLockout:
                 _login(factory, email=SUPER_ADMIN_EMAIL, password="wrong").status_code
                 == 400
             )
+
+    def test_a_spelling_that_signs_in_to_the_account_spends_its_budget(
+        self, factory, super_admin
+    ):
+        """The lookup's ``iexact`` takes a long s for an s, so the spelling
+        finds the real account and must not get a failure budget of its own."""
+        for _ in range(3):
+            response = _login(factory, email="auth-teſt@example.com", password="wrong")
+            assert response.status_code == 400
+
+        resp = _login(factory, email=SUPER_ADMIN_EMAIL, password=SUPER_ADMIN_PASSWORD)
+        assert resp.status_code == 429
 
     def test_lock_is_per_account(self, factory, super_admin):
         # Lock a different account...

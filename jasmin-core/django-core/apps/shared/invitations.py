@@ -383,14 +383,25 @@ def accept_invitation(*, token: str, password: str) -> JasminUser:
     # takes them: member, then login, then invitation. A reject committed while
     # the password was checked has cancelled this invitation and deactivated or
     # unlinked the login; writing back the rows read above would undo all of it.
+    # It may also have deleted the member, a login that never was active, and
+    # the invitation with them.
+    member_id = invitation.member_id
     member = (
-        Member.objects.select_for_update().get(pk=invitation.member_id)
-        if invitation.member_id
+        Member.objects.select_for_update().filter(pk=member_id).first()
+        if member_id
         else None
     )
-    user = get_user_model().objects.select_for_update().get(pk=user.pk)
-    invitation = UserInvitation.objects.select_for_update().get(pk=invitation.pk)
-    if invitation.status != InvitationStatus.SENT or invitation.is_expired:
+    user = get_user_model().objects.select_for_update().filter(pk=user.pk).first()
+    invitation = (
+        UserInvitation.objects.select_for_update().filter(pk=invitation.pk).first()
+    )
+    if (
+        user is None
+        or invitation is None
+        or (member_id and member is None)
+        or invitation.status != InvitationStatus.SENT
+        or invitation.is_expired
+    ):
         raise InvitationNotAcceptable(
             "This invitation link is invalid or expired.", field="token"
         )

@@ -6,6 +6,7 @@ from typing import Any
 
 from rest_framework.throttling import ScopedRateThrottle
 
+from apps.shared.request_utils import rate_limit_address
 from core.tenant_db import connection
 
 
@@ -26,7 +27,13 @@ class TenantScopedRateThrottle(ScopedRateThrottle):
     so they never collided; the prefix is harmless there. Super-admin scopes run
     on the public schema, so they keep a single global bucket (the schema name
     is the constant public schema) — which is the desired platform-wide limit.
+
+    An anonymous IPv6 client is counted under its /64, see
+    ``rate_limit_address``.
     """
+
+    def get_ident(self, request):
+        return rate_limit_address(super().get_ident(request))
 
     def get_cache_key(self, request, view):
         key = super().get_cache_key(request, view)

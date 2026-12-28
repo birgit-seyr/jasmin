@@ -5,7 +5,7 @@ NOT PII the application itself put into a log message or an exception. INFO/
 WARNING log lines become breadcrumbs on the next ERROR event (and the event's
 own message), which land in the monitoring store beyond the reach of the GDPR
 erasure pipeline. These hooks scrub email-, IPv4- and IBAN-shaped substrings
-from breadcrumbs (their message and data), the event's log entry (the
+and the row values of a database error from breadcrumbs (their message and data), the event's log entry (the
 template, the formatted text and every string argument), its exception values
 and its ``extra`` — defence-in-depth on top of logging stable PKs (not emails)
 at the call sites. The secret token of a mailed link (an invitation, a password
@@ -44,6 +44,15 @@ _SECRET_PATH_RE = re.compile(
 )
 _RESET_PASSWORD_PATH_RE = re.compile(r"(/reset-password/)[^/?#\s]+/[^/?#\s]+")
 
+# Postgres appends the offending values to a constraint violation:
+# ``DETAIL:  Key (email)=(…) already exists.`` for a unique or foreign key,
+# ``DETAIL:  Failing row contains (…).`` with the whole row for NOT NULL and
+# CHECK. Names, addresses and notes there have no shape the patterns above
+# would catch.
+_ROW_DETAIL_RE = re.compile(
+    r"(DETAIL:\s+)(?:Key \(|Failing row contains \().*", re.DOTALL
+)
+
 # Matched in lower case. The gateway drops X-Origin-Secret before proxying (the
 # origin gate, nginx/render_config.sh), so this only matters should a location
 # miss it.
@@ -59,13 +68,22 @@ def scrub_secret_paths(text):
     return _RESET_PASSWORD_PATH_RE.sub(r"\1<token>", text)
 
 
-def scrub_pii(text):
-    """Replace email-, IPv4- and IBAN-shaped substrings and the token in a
-    mailed link's URL path with placeholders. Non-strings pass through
-    unchanged."""
+def scrub_row_values(text):
+    """Replace the row values Postgres quotes in an error's ``DETAIL`` line
+    with ``<row values>``. The constraint's name, in the line before it, stays.
+    Non-strings pass through unchanged."""
     if not isinstance(text, str):
         return text
-    text = scrub_secret_paths(text)
+    return _ROW_DETAIL_RE.sub(r"\1<row values>", text)
+
+
+def scrub_pii(text):
+    """Replace email-, IPv4- and IBAN-shaped substrings, the token in a
+    mailed link's URL path and the row values of a database error with
+    placeholders. Non-strings pass through unchanged."""
+    if not isinstance(text, str):
+        return text
+    text = scrub_row_values(scrub_secret_paths(text))
     text = _EMAIL_RE.sub("<email>", text)
     text = _IBAN_RE.sub("<iban>", text)
     return _IPV4_RE.sub("<ip>", text)

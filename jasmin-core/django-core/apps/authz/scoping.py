@@ -22,8 +22,9 @@ from .roles import Role
 # The OWNER-BYPASS set: who may read rows they do not own. Deliberately NOT
 # ``IsStaff``. The crew tier (gardener, staff) has no ``member_profile`` and no
 # ``linked_reseller``, so on member-owned data it fails closed to an empty
-# queryset instead of seeing everyone's — the intended direction for
-# subscriptions, billing profiles and share deliveries.
+# queryset instead of seeing everyone's. Subscriptions, billing profiles and
+# share deliveries refuse the crew at their read gate already; this default is
+# what holds for a viewset that lets them in.
 #
 # Catalogue- and business-shaped data is the other case: there the read gate is
 # the whole internal tier, and those call sites pass

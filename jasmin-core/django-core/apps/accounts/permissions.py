@@ -16,6 +16,7 @@ from collections.abc import Iterable
 from django.apps import apps as django_apps
 from django.conf import settings
 from rest_framework.permissions import BasePermission
+from rest_framework.utils.html import is_html_input
 
 from apps.accounts.errors import SelfRegistrationDisabled, StepUpRequired
 
@@ -213,7 +214,18 @@ def requires_step_up_for_fields(
             method = (getattr(request, "method", "") or "").upper()
             if method in {"GET", "HEAD", "OPTIONS"}:
                 return True
-            data = getattr(request, "data", None) or {}
+            submitted = getattr(request, "data", None)
+            data = submitted or {}
+
+            # A form or multipart PUT saves ``False`` for a boolean it leaves
+            # out and an empty list for a multiple choice, so there a field
+            # that isn't in the body can change as well.
+            if (
+                method == "PUT"
+                and is_html_input(submitted)
+                and any(field not in data for field in sensitive)
+            ):
+                return super().has_permission(request, view)
 
             # Only trigger step-up when a sensitive field is actually
             # changing — i.e. the submitted value differs from the stored one.

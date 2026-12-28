@@ -113,8 +113,7 @@ class TestPendingOptinEndpoint:
 
     @pytest.mark.parametrize("role", ["staff", "gardener"])
     def test_the_crew_tier_cannot_read_a_members_list(self, tenant, role):
-        """Member-owned data: the crew tier passes the read gate but is not in
-        the bypass set and has no member of its own."""
+        """Member-owned data: the read gate refuses the crew tier."""
         owner, _delivery, _ = _make_member_with_onoff_delivery()
         client = APIClient()
         client.force_authenticate(user=JasminUserFactory(roles=[role]))

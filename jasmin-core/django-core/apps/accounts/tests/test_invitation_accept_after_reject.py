@@ -61,3 +61,32 @@ class TestAcceptingAfterTheMemberWasRejected:
         assert member.admin_confirmed is False
         assert user.account_status == "inactive"
         assert invitation.status == InvitationStatus.CANCELLED
+
+    def test_a_delete_between_reading_and_writing_refuses_the_link(self, tenant):
+        office = JasminUserFactory(roles=[Role.OFFICE])
+        member = MemberFactory(
+            user=None,
+            email="deleted.applicant@example.org",
+            admin_confirmed=False,
+            is_trial=False,
+        )
+        with mock.patch("apps.shared.invitations._send_invitation_email"):
+            user, invitation = create_user_with_invitation(
+                email=member.email,
+                first_name="Pat",
+                last_name="Pending",
+                roles=[Role.MEMBER],
+                member=member,
+                created_by=office,
+            )
+        read_before_the_delete = invitations.get_invitation(str(invitation.token))
+        # Deletes the login with the member: it never was active.
+        member.refresh_from_db()
+        member.delete()
+        assert not type(user).objects.filter(pk=user.pk).exists()
+
+        with mock.patch.object(
+            invitations, "get_invitation", return_value=read_before_the_delete
+        ):
+            with pytest.raises(InvitationNotAcceptable):
+                accept_invitation(token=str(invitation.token), password=PASSWORD)

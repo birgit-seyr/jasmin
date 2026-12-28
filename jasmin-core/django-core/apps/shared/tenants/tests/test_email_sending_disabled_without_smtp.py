@@ -15,9 +15,9 @@ Three guards enforce this and are pinned here:
   * ``_get_connection`` hands Django an empty username or password where
     the config stores none, never ``None``, which Django would replace with
     ``settings.EMAIL_HOST_USER`` / ``EMAIL_HOST_PASSWORD`` and log in to the
-    tenant's host with. The one exception is the platform's own SMTP server
-    (``EMAIL_HOST`` / ``EMAIL_PORT``): a config that names it and stores
-    neither logs in there with the platform's account, over TLS or SSL only.
+    tenant's host with. That holds for the platform's own SMTP server
+    (``EMAIL_HOST`` / ``EMAIL_PORT``) too: a config that names it sends there
+    with its own login or with none.
 """
 
 from __future__ import annotations
@@ -142,8 +142,8 @@ def _logins(connection) -> list:
 @pytest.mark.usefixtures("platform_account")
 class TestNoPlatformCredentials:
     """The tenant chooses the host, so the platform account logs in to no
-    host but the platform's own SMTP server — not even to fill a username or
-    password the config lacks."""
+    host a tenant names, not even to fill a username or password the config
+    lacks."""
 
     @pytest.mark.parametrize(
         ("username", "password"),
@@ -254,9 +254,9 @@ class TestConnectionSettings:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("platform_account")
 class TestPlatformSmtpServer:
-    """A config may name the platform's own SMTP server, which already holds
-    the platform's account: a config storing neither a username nor a password
-    logs in there with the platform's."""
+    """Naming the platform's own SMTP server gives a tenant nothing of the
+    platform's account: a config without credentials sends there without a
+    login, as on any other host."""
 
     @pytest.mark.parametrize(
         "host",
@@ -267,29 +267,16 @@ class TestPlatformSmtpServer:
             f"{PLATFORM_HOST}.",
         ],
     )
-    def test_a_config_without_credentials_logs_in_with_the_platform_account(
-        self, tenant, host
+    @pytest.mark.parametrize("port", [PLATFORM_PORT, None])
+    def test_a_config_without_credentials_gets_no_platform_login(
+        self, tenant, host, port
     ):
-        _config(tenant, smtp_host=host, smtp_port=PLATFORM_PORT)
+        _config(tenant, smtp_host=host, smtp_port=port)
 
         connection = _connection(tenant)
 
-        assert (connection.username, connection.password) == (
-            PLATFORM_USER,
-            PLATFORM_PASSWORD,
-        )
-        assert _logins(connection) == [mock.call(PLATFORM_USER, PLATFORM_PASSWORD)]
-
-    def test_a_config_without_a_port_connects_to_the_platform_port(self, tenant):
-        _config(tenant, smtp_host=PLATFORM_HOST, smtp_port=None)
-
-        connection = _connection(tenant)
-
-        assert connection.port == PLATFORM_PORT
-        assert (connection.username, connection.password) == (
-            PLATFORM_USER,
-            PLATFORM_PASSWORD,
-        )
+        assert (connection.username, connection.password) == ("", "")
+        assert _logins(connection) == []
 
     def test_stored_credentials_log_in_unchanged(self, tenant):
         _config(
@@ -325,45 +312,17 @@ class TestPlatformSmtpServer:
         assert PLATFORM_PASSWORD not in (connection.username, connection.password)
         assert _logins(connection) == []
 
-    def test_the_platform_login_is_not_sent_without_tls_or_ssl(self, tenant):
-        _config(
-            tenant,
-            smtp_host=PLATFORM_HOST,
-            smtp_use_tls=False,
-            smtp_use_ssl=False,
-        )
-
-        with pytest.raises(ValueError, match="TLS or SSL"):
-            _connection(tenant)
-
-    def test_a_config_without_a_login_connects_without_tls(self, tenant):
+    @pytest.mark.parametrize("credential", [None, ""])
+    def test_a_config_without_a_login_connects_without_tls(self, tenant, credential):
         """Dev's MailHog: the platform's own server, plain, and no login."""
         _config(
             tenant,
             smtp_host=PLATFORM_HOST,
-            smtp_username="",
-            smtp_password="",
+            smtp_username=credential,
+            smtp_password=credential,
             smtp_use_tls=False,
             smtp_use_ssl=False,
         )
-
-        connection = _connection(tenant)
-
-        assert (connection.username, connection.password) == ("", "")
-        assert _logins(connection) == []
-
-    def test_a_platform_without_a_login_connects_without_tls(self, tenant, settings):
-        settings.EMAIL_HOST_USER = ""
-        settings.EMAIL_HOST_PASSWORD = ""
-        _config(tenant, smtp_host=PLATFORM_HOST, smtp_use_tls=False, smtp_use_ssl=False)
-
-        assert _logins(_connection(tenant)) == []
-
-    def test_an_empty_credential_is_not_filled_in(self, tenant):
-        """Only a credential the config does not store (``None``) is the
-        platform's, the one Django's backend would fill in. An empty one is
-        stored, so the config sends without a login here too."""
-        _config(tenant, smtp_host=PLATFORM_HOST, smtp_username="", smtp_password="")
 
         connection = _connection(tenant)
 

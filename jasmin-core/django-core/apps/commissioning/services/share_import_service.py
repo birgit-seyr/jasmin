@@ -98,6 +98,11 @@ REQUIRED_COLUMNS = {
 # column name and blows up the row normalisation in ``parse_and_validate``.
 _EXTRA_CELLS_KEY = "__extra_cells__"
 
+# How many rows' errors a batch keeps. A file that is wrong in every row would
+# store an entry per row; the first ones show what is wrong with it, and
+# ``error_count`` still counts them all.
+_MAX_STORED_ROW_ERRORS = 500
+
 
 def _delimiter_of(header_line: str) -> str:
     """The delimiter of a file whose header row is ``header_line``: a
@@ -933,7 +938,9 @@ class ShareImportService:
     ) -> None:
         batch.row_count = len(outcome.rows) + len(outcome.errors)
         batch.error_count = len(outcome.errors)
-        batch.validation_report = outcome.errors
+        batch.validation_report = dict(
+            itertools.islice(outcome.errors.items(), _MAX_STORED_ROW_ERRORS)
+        )
         batch.status = (
             ShareImportBatch.STATUS_VALIDATED if ok else ShareImportBatch.STATUS_FAILED
         )

@@ -40,17 +40,18 @@ _ESCAPED_RE = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
 # this renderer. They are NEVER tenant input, so this is no riskier than the
 # ``{{{ raw }}}`` syntax already supported below. ``find_undeclared_placeholders``
 # also treats these as always-allowed (they are declared on the one spec that
-# builds them, but the renderer trusts them regardless).
+# builds them, but the renderer trusts them regardless). Their plain-text
+# counterparts (``invoices_text``, ``renewal_failures_text``) are not escaped
+# by their builders and so are not on the list: a text body escapes nothing
+# anyway, and in an HTML body they are escaped like any other value.
 RAW_KEYS: frozenset[str] = frozenset(
     {
         "invoices_table",
-        "invoices_text",
         # Daily-renewal office digest: the failed-subscription rows are
         # pre-flattened + escaped in Python (see the daily task), same pattern
         # as the invoice-reminder table — no Django ``{% for %}`` (the Mustache
         # override renderer can't reproduce it).
         "renewal_failures_html",
-        "renewal_failures_text",
     }
 )
 

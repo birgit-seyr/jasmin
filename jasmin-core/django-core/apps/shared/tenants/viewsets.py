@@ -894,23 +894,12 @@ class TenantEmailConfigViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
                 "from-address before sending a test."
             )
 
-        # A hijacked session must not be able to use the tenant's SMTP as
-        # a spam relay: test sends only go to the requesting user's own
-        # email or the tenant's contact address. ``from_email`` /
-        # ``reply_to_email`` are deliberately NOT in this set — the same
-        # caller rewrites them via ``save_config``, so allowing them would
-        # reduce the lock to a two-request bypass (PATCH reply_to, then
-        # POST test). The contact address is the tenant's published one,
-        # on its documents and legal notice, not a field of this config.
-        allowed_recipients = {
-            address.strip().lower()
-            for address in (
-                auth_user(request).email,
-                config.tenant.email,
-            )
-            if address
-        }
-        if to_email.lower() not in allowed_recipients:
+        from .email_service import EmailService, allowed_test_recipients
+        from .onboarding_emails import EmailCategory
+
+        if to_email.lower() not in allowed_test_recipients(
+            auth_user(request).email, config.tenant.email
+        ):
             logger.warning(
                 "email_config.test_recipient_rejected tenant=%s actor=%s recipient=%s",
                 config.tenant_id,
@@ -928,9 +917,6 @@ class TenantEmailConfigViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
             request.user.pk,
             to_email,
         )
-
-        from .email_service import EmailService
-        from .onboarding_emails import EmailCategory
 
         # Route the test send through ``EmailService.send_email`` so
         # it gets a proper EmailLog row (recipient + subject + status

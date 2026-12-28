@@ -759,9 +759,9 @@ AXES_VERBOSE = True
 # keys on) read it, so throttle/lockout keys and logged IPs stay in sync.
 TRUSTED_PROXY_COUNT = int(os.environ.get("TRUSTED_PROXY_COUNT", "1"))
 # django-ipware isn't installed, so axes would key on REMOTE_ADDR, the gateway.
-# The proxy-aware helper keys the lockout on the address the throttles and the
-# logs use; axes calls it with the request alone, which ``client_ip`` accepts.
-AXES_CLIENT_IP_CALLABLE = "apps.shared.request_utils.client_ip"
+# The proxy-aware helper keys the lockout as the throttles count (an IPv6
+# client's /64); axes calls it with the request alone and stores its answer.
+AXES_CLIENT_IP_CALLABLE = "apps.shared.request_utils.lockout_client_ip"
 
 # ---- Super-admin IP allowlist (app-layer defense-in-depth) ----------------
 # The nginx gateway restricts the super-admin HOST to an IP allowlist (see the

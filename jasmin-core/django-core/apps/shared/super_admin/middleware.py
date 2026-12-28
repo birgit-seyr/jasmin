@@ -42,7 +42,7 @@ SUPER_ADMIN_PATH_PREFIX = "/api/super-admin/"
 
 def _parse_networks(entries) -> list:
     """Parse allowlist strings into ``ip_network`` objects, skipping (with a
-    loud log) any malformed entry so one typo can't silently open the gate."""
+    loud log) any malformed entry."""
     networks = []
     for entry in entries or []:
         try:
@@ -75,13 +75,15 @@ class SuperAdminIPAllowlistMiddleware:
 
     def __init__(self, get_response):
         self.get_response = get_response
-        self.networks = _parse_networks(
-            getattr(settings, "SUPER_ADMIN_ALLOWED_IPS", [])
-        )
+        entries = getattr(settings, "SUPER_ADMIN_ALLOWED_IPS", [])
+        self.networks = _parse_networks(entries)
+        # A list whose every entry is malformed still gates: it admits nobody,
+        # where an empty one would admit everyone.
+        self.configured = bool(entries)
 
     def __call__(self, request):
         # Fast path: not configured, or not a super-admin request.
-        if self.networks and request.path.startswith(SUPER_ADMIN_PATH_PREFIX):
+        if self.configured and request.path.startswith(SUPER_ADMIN_PATH_PREFIX):
             ip = client_ip(request)
             if not _ip_in_networks(ip, self.networks):
                 logger.warning(

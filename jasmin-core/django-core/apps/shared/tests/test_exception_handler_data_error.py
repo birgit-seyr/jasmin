@@ -3,14 +3,15 @@
 A value the database refuses for its column (too long, out of range, not
 castable) is almost always client input the request validation let through.
 The response carries a stable code and a generic message: the database text
-can quote the rejected value, so it must never reach the client.
+can quote the rejected value, so it must never reach the client. The log line
+of an ``IntegrityError`` leaves the quoted row out as well.
 """
 
 from __future__ import annotations
 
 import logging
 
-from django.db import DataError
+from django.db import DataError, IntegrityError
 
 from core import exception_handler
 from core.exception_handler import jasmin_exception_handler
@@ -53,3 +54,22 @@ def test_data_error_is_logged_at_error_level_with_the_traceback():
     record = handler.records[0]
     assert record.levelno == logging.ERROR
     assert record.exc_info is not None
+
+
+def test_an_integrity_error_is_logged_with_its_constraint_but_without_the_row():
+    exc = IntegrityError(
+        'duplicate key value violates unique constraint "member_email_uniq"\n'
+        "DETAIL:  Key (email)=(ada@example.org) already exists."
+    )
+    handler = _RecordingHandler()
+    exception_handler.logger.addHandler(handler)
+    try:
+        response = jasmin_exception_handler(exc, {})
+    finally:
+        exception_handler.logger.removeHandler(handler)
+
+    assert response is not None
+    assert response.status_code == 409
+    logged = handler.records[0].getMessage()
+    assert "member_email_uniq" in logged
+    assert "ada@example.org" not in logged

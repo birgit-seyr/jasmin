@@ -32,7 +32,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.authz.permissions import IsAdmin, IsOffice, RolePermissionsMixin
-from apps.shared.request_utils import auth_user
+from apps.shared.request_utils import auth_user, request_tenant
 from core.errors import NotFoundError
 from core.pagination import OptionalLimitOffsetPagination
 from core.serializers import ErrorResponseSerializer
@@ -367,8 +367,9 @@ class EmailTemplateViewSet(RolePermissionsMixin, viewsets.ViewSet):
         throttle_classes=[EmailTestSendThrottle],
     )
     def test_send(self, request: Request, slug: str) -> Response:
-        """Send a real email to the requesting user (or a custom recipient)
-        using the current saved template + sample context."""
+        """Send a real email with the current saved template + sample context
+        to the requesting user, or to the tenant's contact address when the
+        body names it as ``recipient``."""
         try:
             spec = get_spec(slug)
         except KeyError as exc:
@@ -378,14 +379,27 @@ class EmailTemplateViewSet(RolePermissionsMixin, viewsets.ViewSet):
 
         serializer = TestSendSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        recipient = (
-            serializer.validated_data.get("recipient") or auth_user(request).email
-        )
+        user = auth_user(request)
+        recipient = serializer.validated_data.get("recipient") or user.email
         if not recipient:
             raise TestSendNoRecipient("No recipient available.")
 
-        from apps.shared.tenants.email_service import EmailService
+        from apps.shared.tenants.email_service import (
+            EmailService,
+            allowed_test_recipients,
+        )
+        from apps.shared.tenants.errors import TestEmailRecipientNotAllowed
         from apps.shared.tenants.onboarding_emails import EmailCategory
+
+        # The template's body is the caller's to write, so any other recipient
+        # would make this a way to mail anyone from the tenant's domain.
+        if recipient.strip().lower() not in allowed_test_recipients(
+            user.email, request_tenant(request).email
+        ):
+            raise TestEmailRecipientNotAllowed(
+                "Test emails can only be sent to your own account email "
+                "or the tenant contact email."
+            )
 
         # A test send goes out in onboarding mode too, whatever the slug.
         ok = EmailService().send_email(

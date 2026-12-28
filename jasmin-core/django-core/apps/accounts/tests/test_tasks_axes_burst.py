@@ -1,4 +1,5 @@
-"""Tests for ``apps.accounts.tasks.alert_on_axes_bursts``.
+"""Tests for ``apps.accounts.tasks.alert_on_axes_bursts`` and
+``prune_old_sign_in_failures``.
 
 The per-IP alert window lives in the cache, which the accounts conftest clears
 around every test.
@@ -10,11 +11,14 @@ import datetime
 from unittest.mock import patch
 
 import pytest
-from axes.models import AccessAttempt
+from axes.models import AccessAttempt, AccessLog
 from django.core.cache import cache
 from django.utils import timezone
 
 from apps.accounts import tasks as axes_tasks
+from apps.shared.retention import SIGN_IN_FAILURE_RETENTION_DAYS
+
+ONE_HOUR = datetime.timedelta(hours=1)
 
 
 def _alerted(ip: str) -> bool:
@@ -149,3 +153,29 @@ class TestAlertOnAxesBursts:
         body = mock_mail.call_args.args[1]
         assert "1.2.3.4" in body
         assert "5.6.7.8" in body
+
+
+@pytest.mark.django_db
+class TestPruneOldSignInFailures:
+    def test_rows_past_the_window_go_and_newer_ones_stay(self, tenant):
+        window = datetime.timedelta(days=SIGN_IN_FAILURE_RETENTION_DAYS)
+        old = _attempt("1.2.3.4", username="old", age=window + ONE_HOUR)
+        recent = _attempt("1.2.3.4", username="recent", age=window - ONE_HOUR)
+
+        axes_tasks.prune_old_sign_in_failures.call_local()
+
+        assert not AccessAttempt.objects.filter(pk=old.pk).exists()
+        assert AccessAttempt.objects.filter(pk=recent.pk).exists()
+
+    def test_a_stray_success_row_goes_too(self, tenant):
+        row = AccessLog.objects.create(
+            username="old", ip_address="1.2.3.4", user_agent="ua", path_info="/"
+        )
+        AccessLog.objects.filter(pk=row.pk).update(
+            attempt_time=timezone.now()
+            - datetime.timedelta(days=SIGN_IN_FAILURE_RETENTION_DAYS + 1)
+        )
+
+        axes_tasks.prune_old_sign_in_failures.call_local()
+
+        assert not AccessLog.objects.filter(pk=row.pk).exists()

@@ -253,34 +253,6 @@ def _resolve_template(
     return default_subject, html, text, slug
 
 
-def _comparable_smtp_host(host: str | None) -> str:
-    """``host`` for comparing with another host name: without surrounding
-    whitespace or the trailing dot of a fully qualified name, and in lower
-    case, as DNS ignores case. A non-ASCII host becomes ``""``, since
-    lower-casing turns some non-ASCII letters (the Kelvin sign) into ASCII
-    ones."""
-    host = host or ""
-    if not host.isascii():
-        return ""
-    return host.strip().lower().removesuffix(".")
-
-
-def _is_platform_smtp_server(host: str | None, port: int | None) -> bool:
-    """Whether a tenant's SMTP ``host`` and ``port`` are the platform's own
-    ``EMAIL_HOST`` and ``EMAIL_PORT``. A missing port counts as ``EMAIL_PORT``,
-    the port Django's backend connects to when given none. False where the
-    platform has no such account: a host that configures ``MAILERS`` has none
-    of the ``EMAIL_*`` settings."""
-    from django.conf import settings
-
-    platform_host = _comparable_smtp_host(getattr(settings, "EMAIL_HOST", ""))
-    return (
-        bool(platform_host)
-        and _comparable_smtp_host(host) == platform_host
-        and (port or settings.EMAIL_PORT) == settings.EMAIL_PORT
-    )
-
-
 class EmailService:
     """Service for sending emails in multi-tenant environment.
 
@@ -382,9 +354,9 @@ class EmailService:
             logger.error("email.not_sent_no_config tenant=%s", self.schema_name)
             return False
 
-        # A tenant with no SMTP host of its own has email sending disabled —
-        # we do NOT fall back to the platform ``EMAIL_*`` account (reserved for
-        # ops alerts). Skip before rendering/logging; nothing goes out.
+        # A tenant with no SMTP host has email sending disabled: the platform
+        # ``EMAIL_*`` account carries the operator alerts only. Skip before
+        # rendering/logging; nothing goes out.
         if not self.config.has_smtp_configured:
             logger.warning(
                 "Email sending disabled for tenant %s: no SMTP host configured",
@@ -773,16 +745,15 @@ class EmailService:
 
         backend_settings = self.config.get_backend_settings()
 
-        # No platform fallback. Django's SMTP backend, given no host, would
-        # silently fall back to ``settings.EMAIL_HOST`` (the platform account,
-        # reserved for ops alerts) — refuse instead. ``send_email`` already
-        # guards on ``has_smtp_configured`` before reaching here; this is the
-        # authoritative backstop so no internal caller can reintroduce the
-        # fallback. Caught by the send paths' except blocks → logged, False.
+        # No host, no connection: given none, Django's SMTP backend connects
+        # to ``settings.EMAIL_HOST``, the platform's server. ``send_email``
+        # already guards on ``has_smtp_configured``; this is the backstop for
+        # any other caller. Caught by the send paths' except blocks → logged,
+        # False.
         if not (backend_settings["EMAIL_HOST"] or "").strip():
             raise ValueError(
-                "No SMTP host configured for this tenant; refusing to fall "
-                "back to the platform email account."
+                "No SMTP host configured for this tenant; refusing to connect "
+                "to the platform's SMTP server instead."
             )
 
         # Authoritative SSRF guard: re-check the tenant-supplied host at
@@ -800,38 +771,14 @@ class EmailService:
             pinning["connect_address"] = connect_address
 
         # Django's backend replaces a ``None`` username or password with the
-        # platform's ``EMAIL_HOST_USER`` / ``EMAIL_HOST_PASSWORD``, and the
-        # tenant chooses the host it logs in to. Only the platform's own SMTP
-        # server may receive them, and only as a pair, for a config that
-        # stores neither: half of each would log in as the platform's user
-        # with the tenant's password, and a run of such failures can lock the
-        # platform account that the operator alerts go out through. Any other
-        # host, or a config storing one of the two, gets an empty one, never
-        # ``None``, and Django logs in only when both are non-empty, so such a
-        # config sends without a login.
+        # platform's ``EMAIL_HOST_USER`` / ``EMAIL_HOST_PASSWORD``, the login
+        # the operator alerts go out through, and the tenant chooses the host
+        # it logs in to and the sender it names. So a missing one is handed
+        # over empty, never ``None``, also for the platform's own SMTP server:
+        # Django logs in only when both are non-empty, and such a config sends
+        # without a login.
         username = backend_settings["EMAIL_HOST_USER"]
         password = backend_settings["EMAIL_HOST_PASSWORD"]
-        if (
-            username is None
-            and password is None
-            and _is_platform_smtp_server(
-                backend_settings["EMAIL_HOST"], backend_settings["EMAIL_PORT"]
-            )
-        ):
-            username = settings.EMAIL_HOST_USER
-            password = settings.EMAIL_HOST_PASSWORD
-            # The platform's login goes out only encrypted: a server that offers
-            # AUTH before STARTTLS would otherwise take it in the clear. Without
-            # a platform login (dev's MailHog) there is nothing to protect.
-            if (
-                username
-                and password
-                and not (
-                    backend_settings["EMAIL_USE_TLS"]
-                    or backend_settings["EMAIL_USE_SSL"]
-                )
-            ):
-                raise ValueError("The platform's login is sent only over TLS or SSL.")
 
         # Not through ``get_connection``: a host on Django 6.1 that configures
         # ``MAILERS`` may not name a backend there. The alias tells 6.1's SMTP
@@ -851,6 +798,22 @@ class EmailService:
             # hang the worker (no timeout = block forever).
             timeout=getattr(settings, "EMAIL_TIMEOUT", 10),
         )
+
+
+def allowed_test_recipients(
+    user_email: str | None, tenant_email: str | None
+) -> set[str]:
+    """The addresses a test email may go to, lower-cased: the caller's own and
+    the tenant's contact address.
+
+    A hijacked session must not be able to use the tenant's SMTP as a spam
+    relay. The email config's ``from_email`` / ``reply_to_email`` are
+    deliberately not in the set: the same caller rewrites them, so allowing
+    them would reduce the lock to two requests. The contact address is the
+    tenant's published one, on its documents and legal notice."""
+    return {
+        address.strip().lower() for address in (user_email, tenant_email) if address
+    }
 
 
 def assert_tenant_can_send_email() -> None:

@@ -92,7 +92,7 @@ MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/members/", "get", "gardener", "deny"),
     ("/api/commissioning/members/", "post", "staff", "deny"),
     ("/api/commissioning/members/", "post", "gardener", "deny"),
-    # ------- Subscriptions / Abos (StaffOrMember read, Office write) -------
+    # ------- Subscriptions / Abos (OfficeOrMember read, Office write) -------
     ("/api/commissioning/abos/", "get", "anon", "deny"),
     # Members CAN list abos — the queryset is row-scoped to their own
     # subscriptions by ``apps.authz.scoping`` (verified elsewhere).
@@ -100,31 +100,28 @@ MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/abos/", "get", "office", "ok"),
     ("/api/commissioning/abos/", "get", "management", "ok"),
     ("/api/commissioning/abos/", "get", "customer", "deny"),
-    # The crew tier passes the read gate but is outside the owner bypass of
-    # ``apps.authz.scoping``, so its 200 carries no one's subscriptions.
-    ("/api/commissioning/abos/", "get", "staff", "ok"),
-    ("/api/commissioning/abos/", "get", "gardener", "ok"),
+    # Member-owned data: the crew tier, without a member profile, has none.
+    ("/api/commissioning/abos/", "get", "staff", "deny"),
+    ("/api/commissioning/abos/", "get", "gardener", "deny"),
     ("/api/commissioning/abos/", "post", "staff", "deny"),
     ("/api/commissioning/abos/", "post", "gardener", "deny"),
     ("/api/commissioning/abos/", "post", "office", "4xx"),
-    # ------- Billing profiles (StaffOrMember read, Office write) -------
+    # ------- Billing profiles (OfficeOrMember read, Office write) -------
     ("/api/payments/billing_profiles/", "get", "anon", "deny"),
     ("/api/payments/billing_profiles/", "get", "member", "ok"),
     ("/api/payments/billing_profiles/", "get", "office", "ok"),
     ("/api/payments/billing_profiles/", "post", "member", "deny"),
     ("/api/payments/billing_profiles/", "post", "office", "4xx"),
-    # Scoped like the subscriptions above: the crew tier's 200 lists no
-    # member's billing profile.
-    ("/api/payments/billing_profiles/", "get", "staff", "ok"),
-    ("/api/payments/billing_profiles/", "get", "gardener", "ok"),
+    ("/api/payments/billing_profiles/", "get", "staff", "deny"),
+    ("/api/payments/billing_profiles/", "get", "gardener", "deny"),
     ("/api/payments/billing_profiles/", "post", "staff", "deny"),
     ("/api/payments/billing_profiles/", "post", "gardener", "deny"),
-    # ------- Charge schedules (StaffOrMember read; ReadOnlyModelViewSet) -------
+    # ------- Charge schedules (OfficeOrMember read; ReadOnlyModelViewSet) -------
     ("/api/payments/charge_schedules/", "get", "anon", "deny"),
     ("/api/payments/charge_schedules/", "get", "member", "ok"),
     ("/api/payments/charge_schedules/", "get", "office", "ok"),
-    ("/api/payments/charge_schedules/", "get", "staff", "ok"),
-    ("/api/payments/charge_schedules/", "get", "gardener", "ok"),
+    ("/api/payments/charge_schedules/", "get", "staff", "deny"),
+    ("/api/payments/charge_schedules/", "get", "gardener", "deny"),
     # POST on the list is method-not-allowed (405) — categorised as "4xx"
     # because the failure is not a permission denial.
     ("/api/payments/charge_schedules/", "post", "office", "4xx"),
@@ -197,7 +194,12 @@ MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/packing_list/boxes_matrix/", "get", "gardener", "4xx"),
     ("/api/commissioning/packing_list/member_amounts/", "get", "staff", "4xx"),
     ("/api/commissioning/share_delivery_details/matrix/", "get", "staff", "4xx"),
-    ("/api/commissioning/shares/get_days/", "get", "staff", "ok"),
+    (
+        "/api/commissioning/shares/get_days/?year=2026&delivery_week=15",
+        "get",
+        "staff",
+        "ok",
+    ),
     ("/api/commissioning/shares/export_csv/", "get", "staff", "4xx"),
     ("/api/commissioning/default_share_contents/bulk_list/", "get", "staff", "4xx"),
     # "ok" rather than "4xx": this one needs no query params, so staff get a
@@ -208,10 +210,10 @@ MATRIX: list[tuple[str, str, str, str]] = [
         "staff",
         "ok",
     ),
-    # box_combination_matrix is the one whose viewset read gate is
-    # IsStaffOrMember, so the mixin admits a member and the action's own
-    # ``enforce_privileged`` is the only thing keeping the whole-tenant
-    # tour/station x box matrix away from them. Pin both sides.
+    # box_combination_matrix has a gate of its own: the crew reads the
+    # whole-tenant tour/station x box matrix, which the viewset's read gate
+    # (office or member) would refuse them, and a member doesn't, whom that
+    # gate would admit. Pin both sides.
     (
         "/api/commissioning/share_delivery/box_combination_matrix/",
         "get",

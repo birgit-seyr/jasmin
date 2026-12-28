@@ -76,6 +76,16 @@ class TestRenderRaw:
         )
         assert out == "<x>-&lt;y&gt;"
 
+    @pytest.mark.parametrize("key", ["renewal_failures_text", "invoices_text"])
+    def test_a_digests_text_lines_are_escaped_in_an_html_body(self, key):
+        """The text variants carry members' names as typed: an HTML body
+        escapes them, a text body leaves them alone."""
+        context = {key: "- <a href='https://x.test'>Ada</a>"}
+        template = "{{ " + key + " }}"
+
+        assert "<a" not in render(template, context)
+        assert render(template, context, plain_text=True) == context[key]
+
 
 class TestRenderRefusesUnsafeSyntax:
     def test_django_tag_passes_through_untouched(self):
@@ -232,7 +242,7 @@ class TestFindUndeclaredPlaceholders:
 
     def test_raw_keys_always_allowed(self):
         declared = frozenset({"tenant_name"})
-        tpl = "{{ invoices_table }}{{ invoices_text }}"
+        tpl = "{{ invoices_table }}{{ renewal_failures_html }}"
         assert find_undeclared_placeholders(tpl, declared) == []
         # And the default raw_keys arg is RAW_KEYS.
         assert "invoices_table" in RAW_KEYS

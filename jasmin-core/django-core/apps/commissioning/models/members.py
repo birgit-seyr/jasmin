@@ -229,7 +229,7 @@ class Member(
 
             ensure_member_role(self.user)
         # The previously-linked user, if no longer linked to ANY member, loses
-        # the role (retract_member_role also deactivates a now-role-less user).
+        # the role; retract_member_role deactivates or deletes a role-less one.
         if (
             prev_user_id
             and prev_user_id != self.user_id

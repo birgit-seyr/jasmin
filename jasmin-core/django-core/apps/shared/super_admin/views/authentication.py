@@ -51,6 +51,16 @@ class SuperAdminJWTAuthentication(JWTAuthentication):
         if not user.is_active:
             raise AuthenticationFailed("User account is disabled")
 
+        # A password reset from the shell ends every token minted before it,
+        # the access and step-up tokens too. ``iat`` is in whole seconds, so a
+        # token of the reset's own second counts as earlier: a refresh that
+        # rotated just before the stamp must not outlive it.
+        revoked_at = user.sessions_revoked_at
+        if revoked_at is not None and int(validated_token.get("iat", 0)) <= int(
+            revoked_at.timestamp()
+        ):
+            raise AuthenticationFailed("Session revoked")
+
         # Derive privilege from the fetched row, not the token claim.
         # ``user`` IS a ``SuperAdmin`` (we loaded it from that table), so the
         # answer is unconditionally True — trusting the claim would let any

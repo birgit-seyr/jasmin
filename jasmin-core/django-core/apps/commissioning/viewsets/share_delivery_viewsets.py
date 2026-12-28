@@ -16,7 +16,6 @@ from apps.authz.permissions import (
     IsOffice,
     IsOfficeOrMember,
     IsStaff,
-    IsStaffOrMember,
     RolePermissionsMixin,
 )
 from apps.shared.iso_week_filters import iso_week_bound
@@ -193,19 +192,14 @@ class ShareDeliveryViewSet(
     member-facing opt-in actions. Writes re-plan charges and rebuild the
     week's planning data."""
 
-    read_permission = IsStaffOrMember
-    # Read-only GETs routed through ``read_permission``, which admits members:
-    #   * ``box_combination_matrix`` sits behind an isStaff-gated page; its own
-    #     ``enforce_privileged`` is what excludes members, so that call is
-    #     required, not redundant.
-    #   * ``pending_optin`` / ``exception_gaps`` show one member's deliveries.
-    #     They scope in their bodies like the share-delivery list does: the
-    #     default bypass set (office, admin, management) reads any member, a
-    #     member only themselves, and the crew tier — no member profile — is
-    #     refused, on purpose, as for all member-owned data.
-    read_actions = frozenset(
-        {"box_combination_matrix", "pending_optin", "exception_gaps"}
-    )
+    # Member-owned data: the office reads any member's deliveries, a member
+    # their own, and the crew tier — no member profile — none.
+    read_permission = IsOfficeOrMember
+    # Read-only GETs routed through ``read_permission``. ``pending_optin`` and
+    # ``exception_gaps`` show one member's deliveries and scope in their bodies
+    # like the share-delivery list does: the default bypass set (office, admin,
+    # management) reads any member, a member only themselves.
+    read_actions = frozenset({"pending_optin", "exception_gaps"})
     # Members may ONLY reach the opt-in actions (see get_permissions). All
     # standard CRUD + the office @actions require IsOffice. IsOfficeOrMember on
     # every write verb would let a member POST/PATCH/DELETE arbitrary
@@ -223,9 +217,13 @@ class ShareDeliveryViewSet(
     _MEMBER_ACTIONS = frozenset({"toggle_optin", "member_change"})
 
     def get_permissions(self):
+        base = [permission() for permission in self.permission_classes]
         if self.action in self._MEMBER_ACTIONS:
-            base = [permission() for permission in self.permission_classes]
             return [*base, IsOfficeOrMember()]
+        if self.action == "box_combination_matrix":
+            # The packing page's whole-tenant matrix: the crew reads it, and a
+            # member doesn't — neither of the viewset's two gates fits.
+            return [*base, IsStaff()]
         return super().get_permissions()
 
     @extend_schema(
@@ -474,16 +472,6 @@ class ShareDeliveryViewSet(
     )
     @action(detail=False, methods=["get"], pagination_class=None)
     def box_combination_matrix(self, request: Request) -> Response:
-        # Load-bearing, not redundant: this action is named in ``read_actions``,
-        # so the mixin applies ``read_permission = IsStaffOrMember`` and a
-        # member clears that gate. This check is what keeps the whole-tenant
-        # matrix — every tour/station × box combination, unscoped — off a
-        # member's screen. The default privileged set excludes staff and
-        # gardener, who are exactly the roles this page is gated for, so it
-        # takes the full internal set instead.
-        enforce_privileged(
-            request, "Staff only.", privileged_roles=IsStaff.required_roles
-        )
         params = validate_query_params(
             request,
             required=["year", "delivery_week"],

@@ -364,11 +364,10 @@ CREW_MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/shares/unknown/", "patch", "staff", "deny"),
     ("/api/commissioning/shares/unknown/", "patch", "gardener", "deny"),
     ("/api/commissioning/shares/unknown/", "patch", "office", "4xx"),
-    # ------- Share deliveries (StaffOrMember read, Office write) -------
-    # The crew tier's 200 lists no member's deliveries: it is outside the owner
-    # bypass of ``apps.authz.scoping``.
-    (f"/api/commissioning/share_delivery/?{YEAR}", "get", "staff", "ok"),
-    (f"/api/commissioning/share_delivery/?{YEAR}", "get", "gardener", "ok"),
+    # ------- Share deliveries (OfficeOrMember read, Office write) -------
+    # Member-owned data: the crew tier, without a member profile, has none.
+    (f"/api/commissioning/share_delivery/?{YEAR}", "get", "staff", "deny"),
+    (f"/api/commissioning/share_delivery/?{YEAR}", "get", "gardener", "deny"),
     ("/api/commissioning/share_delivery/", "post", "staff", "deny"),
     ("/api/commissioning/share_delivery/", "post", "gardener", "deny"),
     ("/api/commissioning/share_delivery/", "post", "office", "4xx"),

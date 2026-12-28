@@ -215,9 +215,9 @@ def _rotate_email_creds(*, dry_run: bool) -> RotationResult:
     # Selected and cleared without decrypting a row, so a password that no
     # configured key decrypts is cleared too. ``""`` is stored encrypted like
     # any other value, so every non-NULL row counts, a cleared one included.
-    # Clearing writes ``""``, not ``None``: on the platform's own SMTP host a
-    # config storing neither username nor password sends with the platform's
-    # account (see ``EmailService``).
+    # A cleared config has no login to send with (``EmailService`` never
+    # hands a tenant the platform's) and is unverified, so no mail goes out
+    # until the office enters a new password.
     configs = TenantEmailConfig.objects.filter(smtp_password__isnull=False)
     affected = list(configs.values_list("tenant_id", flat=True))
     count = len(affected)

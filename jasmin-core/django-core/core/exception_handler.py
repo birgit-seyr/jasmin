@@ -48,6 +48,7 @@ from .errors import (
     taken_value_field,
 )
 from .middleware import get_current_request_id
+from .sentry_scrub import scrub_row_values
 
 logger = logging.getLogger("jasmin.errors")
 
@@ -80,11 +81,13 @@ def jasmin_exception_handler(
 
     if isinstance(exc, IntegrityError):
         # Almost always a unique/FK violation. Log it because they often
-        # indicate a race condition or missing validation upstream.
+        # indicate a race condition or missing validation upstream. The
+        # constraint's name is enough for that; the values Postgres quotes
+        # after it are a person's row.
         logger.warning(
             "IntegrityError in %s: %s",
             view_name,
-            exc,
+            scrub_row_values(str(exc)),
             extra={"request_id": request_id},
         )
         # The finalized-protection Postgres triggers raise check_violation with a

@@ -13,11 +13,13 @@ gunicorn worker in prod (and survives restarts on the appendonly volume) — the
 same store DRF throttles already rely on. No migration; entries auto-expire via
 TTL, so a lockout self-heals after the window.
 
-The account key is the submitted email, normalised. Failures are counted even
-for a non-existent email so the lock behaves identically whether or not the
-account exists (no enumeration oracle). The trade-off — an attacker can lock a
-known super-admin's login for the cooldown by feeding wrong passwords — is
-acceptable: it is per-account and self-healing, the primary control is still
+The account key is the account's address — the submitted one where no account
+matches — folded to upper case, as the login's case-insensitive lookup folds
+it. Every spelling that reaches one account shares its lock, and failures are
+counted for an address without an account under the same fold, so the lock
+answers alike whether or not the account exists. The trade-off — an attacker
+can lock a known super-admin's login for the cooldown by feeding wrong
+passwords — is acceptable: it is per-account and self-healing, the primary control is still
 the nginx IP allowlist, and refusing an online password-guessing attack against
 the platform-root credential outweighs a self-clearing login denial.
 """
@@ -36,8 +38,10 @@ def _normalise(email: object) -> str:
 
     Takes any payload value, not just a string: the caller is an anonymous
     endpoint, so a malformed submission has to key a bucket rather than raise.
+    Upper case, not lower: it is what the lookup's ``iexact`` compares, and it
+    maps a dotless i and a long s onto the letters they match there.
     """
-    return str(email or "").strip().lower()
+    return str(email or "").strip().upper()
 
 
 def is_locked(email: str | None) -> bool:

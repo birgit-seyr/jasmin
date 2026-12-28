@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from urllib.parse import urlencode
 from xml.etree import ElementTree as ET
 
 import pytest
@@ -185,6 +186,26 @@ class TestBillingProfileViewSet:
         assert resp.status_code == status.HTTP_403_FORBIDDEN
         billing_profile.refresh_from_db()
         assert billing_profile.is_active is True  # unchanged
+
+    @pytest.mark.parametrize("body_format", ["multipart", None])
+    def test_a_form_put_that_leaves_is_active_out_requires_step_up(
+        self, api_client, tenant, billing_profile, body_format
+    ):
+        """A form body without the field is saved as ``is_active=False``."""
+        body = {"member": billing_profile.member_id, "notes": "x"}
+        url = f"{self.URL}{billing_profile.pk}/"
+        if body_format:
+            resp = api_client.put(url, body, format=body_format)
+        else:
+            resp = api_client.put(
+                url,
+                urlencode(body),
+                content_type="application/x-www-form-urlencoded",
+            )
+
+        assert resp.status_code == status.HTTP_403_FORBIDDEN, resp.data
+        billing_profile.refresh_from_db()
+        assert billing_profile.is_active is True
 
     def test_office_edit_reads_the_profile_under_lock(
         self, api_client, tenant, billing_profile

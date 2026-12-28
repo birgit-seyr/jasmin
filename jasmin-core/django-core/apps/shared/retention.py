@@ -53,3 +53,8 @@ UNRESOLVED_NOTIFICATION_LOG_RETENTION_DAYS = 365
 # Resolved and closed support tickets, half a year after the last activity:
 # their free text can name members, and an erasure doesn't reach it.
 SUPPORT_TICKET_RETENTION_DAYS = 180
+
+# A failed sign-in's row (address, client IP, browser) counts toward a lockout
+# for an hour. A week leaves the operator time to look at the rows behind a
+# burst alert; the security log keeps the event itself.
+SIGN_IN_FAILURE_RETENTION_DAYS = 7

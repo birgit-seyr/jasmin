@@ -109,8 +109,12 @@ http {
     #                 saturating the backend.
     # `csp_report_zone` - the anonymous CSP report endpoint, whose every report
     #                 becomes a line in the security log. A page sends a few.
+    # `refresh_zone` - the tenant token refresh, which every page load makes
+    #                 and a whole office or market stall sends from one address.
+    #                 Django's `session` throttle allows the same 120 a minute.
     # 429 responses are returned when limits are exceeded (instead of 503).
     limit_req_zone $binary_remote_addr zone=login_zone:10m rate=10r/m;
+    limit_req_zone $binary_remote_addr zone=refresh_zone:10m rate=120r/m;
     limit_req_zone $binary_remote_addr zone=api_zone:10m   rate=60r/s;
     limit_req_zone $binary_remote_addr zone=csp_report_zone:10m rate=1r/s;
     limit_req_status 429;
@@ -291,10 +295,11 @@ http {
             proxy_set_header X-Origin-Secret   "";
         }
 
-        # JWT refresh — bot-replays a stolen token; harder to mass-spam but
-        # still credential-adjacent, so we cap it on the login_zone.
+        # JWT refresh — credential-adjacent, so it has a cap of its own, but
+        # not the login's: the people of one office reloading within a minute
+        # would use that up and lock each other out of the login too.
         location = /api/auth/refresh/ {
-            limit_req zone=login_zone burst=5 nodelay;
+            limit_req zone=refresh_zone burst=20 nodelay;
             proxy_pass http://jasmin_backend;
             proxy_set_header Host              $host;
             proxy_set_header X-Real-IP         $remote_addr;

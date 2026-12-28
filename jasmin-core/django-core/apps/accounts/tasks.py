@@ -4,6 +4,8 @@
     django-axes (cross-tenant aggregation).
   - ``clear_expired_sessions`` — daily housekeeping; drops rows from
     ``django_session``.
+  - ``prune_old_sign_in_failures`` — daily housekeeping; drops the rows
+    django-axes keeps of failed sign-ins.
   - ``send_sign_in_email`` — the password-reset, registration-code and
     two-factor-enrolled mails.
 
@@ -26,6 +28,7 @@ from huey import crontab
 from huey.contrib.djhuey import db_periodic_task, db_task
 
 from apps.shared.ops_alerts import alert_operator, first_alert_in_window
+from apps.shared.retention import SIGN_IN_FAILURE_RETENTION_DAYS
 from apps.shared.tenants.sweep import for_each_tenant
 
 log = logging.getLogger("django.security")
@@ -157,6 +160,42 @@ def clear_expired_sessions() -> None:
     """
     call_command("clearsessions", verbosity=0)
     ops_log.info("housekeeping.sessions_cleared")
+
+
+@db_periodic_task(crontab(hour="2", minute="35"), retries=2, retry_delay=300)
+def prune_old_sign_in_failures() -> None:
+    """Delete django-axes' rows older than ``SIGN_IN_FAILURE_RETENTION_DAYS``.
+
+    A row holds the address, client IP and browser of a failed sign-in. axes
+    deletes the lapsed ones itself, but only when the tenant's next sign-in
+    fails, so without this a quiet tenant keeps them without limit. The two log
+    tables go the same way: nothing here writes them (no view calls Django's
+    ``login()``), and a row that got there some other way has no other end.
+    """
+    from axes.models import AccessAttempt, AccessFailureLog, AccessLog
+
+    cutoff = timezone.now() - datetime.timedelta(days=SIGN_IN_FAILURE_RETENTION_DAYS)
+    counters = {"deleted": 0}
+
+    def prune(tenant) -> None:
+        for model in (AccessAttempt, AccessFailureLog, AccessLog):
+            deleted, _ = model.objects.filter(attempt_time__lt=cutoff).delete()
+            counters["deleted"] += deleted
+
+    # ``include_inactive=True``: the retention period also ends for a tenant
+    # that is deactivated but kept.
+    for_each_tenant(
+        prune,
+        label="housekeeping.sign_in_failures_pruned",
+        logger=ops_log,
+        include_inactive=True,
+    )
+
+    ops_log.info(
+        "housekeeping.sign_in_failures_pruned total_deleted=%s retention_days=%s",
+        counters["deleted"],
+        SIGN_IN_FAILURE_RETENTION_DAYS,
+    )
 
 
 @db_task(retries=0)

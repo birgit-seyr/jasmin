@@ -66,6 +66,32 @@ class TestScrubPii:
             == "password_reset.request unknown"
         )
 
+    @pytest.mark.parametrize(
+        "detail",
+        [
+            "Key (last_name)=(Lovelace) already exists.",
+            "Key (member_id)=(Ada Lovelace) is not present in table "
+            '"commissioning_member".',
+            "Failing row contains (m1, Ada, Lovelace, Hauptstr. 5, null).",
+        ],
+    )
+    def test_scrubs_the_row_values_of_a_database_error(self, detail):
+        """Postgres quotes the offending row after the constraint's name, and a
+        name or an address has no shape the other patterns catch."""
+        violation = 'violates unique constraint "member_name_uniq"'
+
+        scrubbed = scrub_pii(f"{violation}\nDETAIL:  {detail}")
+
+        assert scrubbed == f"{violation}\nDETAIL:  <row values>"
+
+    def test_leaves_a_detail_without_row_values_alone(self):
+        text = (
+            "numeric field overflow\nDETAIL:  A field with precision 10, scale 2 "
+            "must round to an absolute value less than 10^8."
+        )
+
+        assert scrub_pii(text) == text
+
 
 class TestBeforeBreadcrumb:
     def test_scrubs_breadcrumb_message(self):

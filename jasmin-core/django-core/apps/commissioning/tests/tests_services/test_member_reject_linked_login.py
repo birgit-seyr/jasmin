@@ -153,6 +153,34 @@ class TestRejectKeepsALoginWithOtherRoles:
         assert reseller.linked_user_id == login.pk
         assert member.user_id is None
 
+    def test_a_never_active_customer_login_is_kept_for_its_reseller(self, tenant, user):
+        login = JasminUserFactory(
+            roles=[Role.CUSTOMER], account_status="pending_invitation"
+        )
+        reseller = ResellerFactory(linked_user=login)
+        member = MemberFactory(user=login, admin_confirmed=False)
+
+        _reject(member, office=user)
+
+        login.refresh_from_db()
+        reseller.refresh_from_db()
+        assert login.roles == [Role.CUSTOMER]
+        assert login.account_status == "pending_invitation"
+        assert reseller.linked_user_id == login.pk
+
+    def test_deleting_the_member_keeps_a_never_active_login_of_a_reseller(self, tenant):
+        login = JasminUserFactory(roles=[], account_status="pending_invitation")
+        reseller = ResellerFactory(linked_user=login)
+        member = MemberFactory(user=login, admin_confirmed=False)
+
+        member.delete()
+
+        login.refresh_from_db()
+        reseller.refresh_from_db()
+        assert login.roles == []
+        assert login.account_status == "pending_invitation"
+        assert reseller.linked_user_id == login.pk
+
     def test_an_inactive_staff_login_is_unlinked_and_stays_inactive(self, tenant, user):
         login = JasminUserFactory(roles=[Role.STAFF], account_status="inactive")
         member = MemberFactory(user=login, admin_confirmed=False)
