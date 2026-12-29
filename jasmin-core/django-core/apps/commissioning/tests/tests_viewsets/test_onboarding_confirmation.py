@@ -589,23 +589,42 @@ EARLIER_CONFIRMATION = timezone.make_aware(datetime.datetime(2023, 5, 2, 9, 0))
 
 
 @pytest.mark.django_db
-class TestCoopShareConfirmOnlyPendingWhileOn:
-    def test_confirmed_share_is_restamped_while_off(
-        self, api_client, user, onboarding_mode_off
+class TestCoopShareConfirmOnlyPending:
+    def test_confirmed_share_is_refused_while_off(
+        self, api_client, onboarding_mode_off
     ):
+        original_confirmer = JasminUserFactory(roles=["office"])
         share = CoopShareFactory(
             member=MemberFactory(admin_confirmed=True),
             admin_confirmed=True,
             admin_confirmed_at=EARLIER_CONFIRMATION,
-            admin_confirmed_by=JasminUserFactory(roles=["office"]),
+            admin_confirmed_by=original_confirmer,
         )
 
         resp = api_client.post(_share_confirm_url(share))
 
-        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "coop_share.not_pending"
         share.refresh_from_db()
-        assert share.admin_confirmed_at == timezone.now()
-        assert share.admin_confirmed_by_id == user.pk
+        assert share.admin_confirmed_at == EARLIER_CONFIRMATION
+        assert share.admin_confirmed_by_id == original_confirmer.pk
+
+    def test_cancelled_unconfirmed_share_is_refused_while_off(
+        self, api_client, onboarding_mode_off
+    ):
+        share = CoopShareFactory(
+            member=MemberFactory(admin_confirmed=True),
+            admin_confirmed=False,
+            cancelled_at=timezone.make_aware(datetime.datetime(2026, 6, 1, 9, 0)),
+            cancelled_effective_at=datetime.date(2026, 6, 30),
+        )
+
+        resp = api_client.post(_share_confirm_url(share))
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "coop_share.not_pending"
+        share.refresh_from_db()
+        assert share.admin_confirmed is False
 
     def test_confirmed_cancelled_share_of_a_departed_member_is_refused(
         self, api_client, onboarding_mode

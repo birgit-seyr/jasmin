@@ -271,6 +271,7 @@ class MyCoopShareSubscribeView(APIView):
     """
 
     permission_classes = [IsMember]
+    throttle_scope = "self_subscribe"
 
     @extend_schema(
         tags=["commissioning"],
@@ -412,6 +413,7 @@ class MySubscriptionSubscribeView(APIView):
     """
 
     permission_classes = [IsMember]
+    throttle_scope = "self_subscribe"
 
     @extend_schema(
         tags=["commissioning"],
@@ -534,7 +536,10 @@ class MyMembershipCancelView(APIView):
             )
 
         effective = parse_body_date(
-            request, "effective_at", code_prefix="member.cancel"
+            request,
+            "effective_at",
+            required_code="member.cancel.effective_at_required",
+            format_code="member.cancel.effective_at_format",
         )
 
         # A member may NOT backdate their own exit — a past effective_at would

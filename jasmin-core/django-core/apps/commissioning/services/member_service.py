@@ -83,8 +83,8 @@ class MemberService:
         """
         if user.account_status in BLOCKED_LINK_STATUSES:
             raise UserInBlockedStatus(
-                f"A user with email {user.email} already exists in "
-                f"status '{user.account_status}'."
+                "A user with this email address already exists in status "
+                f"'{user.account_status}'."
             )
         if getattr(user, "member_profile", None):
             raise UserAlreadyLinked("This user is already linked to a member.")

@@ -19,7 +19,9 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 
+from apps.commissioning.errors import UserInBlockedStatus
 from apps.commissioning.models import Member
+from apps.commissioning.services import MemberService
 from apps.commissioning.tests.factories import JasminUserFactory
 from apps.shared.tenants.models import TenantSettings
 
@@ -95,3 +97,15 @@ class TestMemberCreateLinksAnExistingLogin:
 
         assert resp.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
         assert not Member.objects.filter(email=EMAIL).exists()
+
+    def test_a_blocked_login_is_refused_without_its_address(self, tenant):
+        blocked = JasminUserFactory(
+            email="blocked@example.org", account_status="inactive"
+        )
+
+        with pytest.raises(UserInBlockedStatus) as excinfo:
+            MemberService.assert_user_can_be_linked(blocked)
+
+        assert excinfo.value.code == "member.user_in_blocked_status"
+        assert "inactive" in excinfo.value.message
+        assert "blocked@example.org" not in excinfo.value.message

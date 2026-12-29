@@ -166,8 +166,9 @@ class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             "not in the future) dates the confirmation; no email is sent; and a "
             "share of a member who has already left can be confirmed on a day "
             "up to the exit date, after which it is cancelled with that exit "
-            "date. In onboarding mode only a pending share can be confirmed, "
-            "and a departed member's share is refused when the member can't be "
+            "date. Only a pending share (not confirmed, not cancelled) can be "
+            "confirmed (409 coop_share.not_pending). In onboarding mode a "
+            "departed member's share is refused when the member can't be "
             "admitted (coop shares out of range). Sending ``confirmed_at`` "
             "while the mode is off is refused (400)."
         ),
@@ -196,11 +197,12 @@ class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         In onboarding mode the confirmation date, the email suppression and the
         departed-member admission reach the share and the member cascade alike.
         Once a departed member is admitted, their open shares (this one
-        included) are cancelled with the member's exit date. Onboarding mode
-        refuses a share that is not pending, so a manual date never re-stamps an
-        existing confirmation, and it refuses a departed member's share when the
-        member can't be admitted: that share could never be cancelled with the
-        exit date and would stay open on a closed membership."""
+        included) are cancelled with the member's exit date. A share that is not
+        pending (confirmed or cancelled) is refused in both modes, so an existing
+        confirmation is never re-stamped. Onboarding mode also refuses a departed
+        member's share when the member can't be admitted: that share could never
+        be cancelled with the exit date and would stay open on a closed
+        membership."""
         from django.db import transaction
 
         from ..errors import (
@@ -224,18 +226,13 @@ class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             # Re-fetch under a row lock: two concurrent confirms would both
             # see the pre-confirm state on the unlocked instance and run the
             # confirm side-effects (trial conversion, member admission
-            # cascade + email) twice. The second request blocks here and then
-            # operates on the already-confirmed row.
+            # cascade + email) twice. The second request blocks here and is
+            # then refused.
             coop_share = CoopShare.objects.select_for_update().get(pk=coop_share.pk)
-            if onboarding and (
-                coop_share.admin_confirmed or coop_share.cancelled_at is not None
-            ):
+            if coop_share.admin_confirmed or coop_share.cancelled_at is not None:
                 raise CoopShareNotPending()
-            emails_shares = (
-                not coop_share.admin_confirmed
-                and self._emails_further_shares(
-                    coop_share.member, onboarding=onboarding
-                )
+            emails_shares = self._emails_further_shares(
+                coop_share.member, onboarding=onboarding
             )
             coop_share.confirm(
                 request.user,

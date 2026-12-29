@@ -1,6 +1,8 @@
 /**
- * ShareDeliveries: the station picker's capacity comes from one station-day
- * window covering the selected year, so a 53-week year must ask for 53 weeks.
+ * ShareDeliveries: the list is asked for the selected week, and every row
+ * brings its subscription's joker counts for the orange mark. The station
+ * picker's capacity comes from one station-day window covering the selected
+ * year, so a 53-week year must ask for 53 weeks.
  * The generated client, the data hooks and the selectors are the mocking
  * boundary.
  */
@@ -8,6 +10,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -42,6 +46,7 @@ vi.mock("@hooks/index", async (importOriginal) => ({
   },
 }));
 
+const listCalls = vi.hoisted(() => [] as unknown[]);
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   getCommissioningShareDeliveryOverviewListQueryKey: (params?: unknown) => [
     "share-delivery-overview",
@@ -49,20 +54,31 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   ],
   getCommissioningDeliveryStationsDaysListQueryKey: () => ["station-days"],
   getCommissioningShareTypeVariationsListQueryKey: () => ["variations"],
-  useCommissioningShareDeliveryOverviewList: () => ({
-    data: [],
-    isFetching: false,
-  }),
+  useCommissioningShareDeliveryOverviewList: (params: unknown) => {
+    listCalls.push(params);
+    return { data: [], isFetching: false };
+  },
   commissioningShareDeliveryOverviewCreate: vi.fn(),
   commissioningShareDeliveryOverviewPartialUpdate: vi.fn(),
   commissioningShareDeliveryOverviewDestroy: vi.fn(),
 }));
 
 vi.mock("@shared/selectors", () => ({
-  WeekSelector: ({ setSelectedYear }: { setSelectedYear: (year: number) => void }) => (
-    <button type="button" onClick={() => setSelectedYear(2027)}>
-      pick 2027
-    </button>
+  WeekSelector: ({
+    setSelectedYear,
+    setSelectedWeek,
+  }: {
+    setSelectedYear: (year: number) => void;
+    setSelectedWeek: (week: number | null) => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => setSelectedYear(2027)}>
+        pick 2027
+      </button>
+      <button type="button" onClick={() => setSelectedWeek(null)}>
+        all weeks
+      </button>
+    </>
   ),
   MemberSelector: () => null,
 }));
@@ -72,14 +88,22 @@ vi.mock("@features/commissioning/selectors", () => ({
 }));
 
 const table = vi.hoisted(() => ({
+  columns: [] as {
+    key?: string;
+    render?: (value: unknown, record: Record<string, unknown>) => React.ReactNode;
+  }[],
   onSaveSuccess: undefined as
-    | ((saved: { key: string; id: string }, action: "create" | "update") => void)
+    | ((
+        saved: Record<string, unknown> & { key: string; id: string },
+        action: "create" | "update",
+      ) => void)
     | undefined,
   onDeleteSuccess: undefined as (() => void) | undefined,
 }));
 vi.mock("@shared/tables", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@shared/tables")>()),
   EditableTable: (props: typeof table) => {
+    table.columns = props.columns;
     table.onSaveSuccess = props.onSaveSuccess;
     table.onDeleteSuccess = props.onDeleteSuccess;
     return null;
@@ -88,12 +112,16 @@ vi.mock("@shared/tables", async (importOriginal) => ({
 
 import ShareDeliveries from "../ShareDeliveries";
 
-function renderPage() {
+function renderPage(
+  wrap: (node: React.ReactNode) => React.ReactNode = (node) => node,
+) {
   const queryClient = new QueryClient();
   render(
-    <QueryClientProvider client={queryClient}>
-      <ShareDeliveries />
-    </QueryClientProvider>,
+    wrap(
+      <QueryClientProvider client={queryClient}>
+        <ShareDeliveries />
+      </QueryClientProvider>,
+    ),
   );
   return queryClient;
 }
@@ -101,6 +129,7 @@ function renderPage() {
 describe("ShareDeliveries", () => {
   beforeEach(() => {
     stationDayParams.length = 0;
+    listCalls.length = 0;
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 5, 15, 12));
   });
@@ -108,6 +137,87 @@ describe("ShareDeliveries", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
+
+  it("does not re-render in a loop on mount", async () => {
+    const profiler = profileRenders();
+
+    renderPage((node) => profiler.wrap(node));
+    await screen.findByRole("button", { name: "pick 2027" });
+    await flushMicrotasks();
+
+    expect(profiler.onRender).toHaveBeenCalled();
+    expect(profiler.onRender.mock.calls.length).toBeLessThan(80);
+  });
+
+  it("opens on the current week and asks the server for it", () => {
+    renderPage();
+
+    expect(listCalls.at(-1)).toEqual({ year: 2026, delivery_week: 25 });
+  });
+
+  it("asks for the whole year once all weeks is picked", () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "all weeks" }));
+
+    expect(listCalls.at(-1)).toEqual({ year: 2026 });
+  });
+
+  it("writes an edited delivery's joker counts onto its subscription's other rows", () => {
+    const queryClient = renderPage();
+    const key = ["share-delivery-overview", { year: 2026, delivery_week: 25 }];
+    queryClient.setQueryData(key, [
+      { id: "d-1", subscription: "s-1", joker_taken: false, jokers_taken: 1 },
+      { id: "d-2", subscription: "s-1", joker_taken: true, jokers_taken: 1 },
+      { id: "d-3", subscription: "s-2", joker_taken: false, jokers_taken: 0 },
+    ]);
+
+    table.onSaveSuccess!(
+      {
+        key: "d-1",
+        id: "d-1",
+        subscription: "s-1",
+        joker_taken: true,
+        jokers_taken: 2,
+        donation_jokers_taken: 0,
+      },
+      "update",
+    );
+
+    expect(queryClient.getQueryData(key)).toEqual([
+      expect.objectContaining({ id: "d-1", joker_taken: true, jokers_taken: 2 }),
+      expect.objectContaining({ id: "d-2", jokers_taken: 2 }),
+      expect.objectContaining({ id: "d-3", jokers_taken: 0 }),
+    ]);
+  });
+
+  it.each([
+    [3, true],
+    [2, false],
+  ])(
+    "marks a taken joker as over the allowance when the subscription took %i of 2",
+    (taken, flagged) => {
+      renderPage();
+      const column = table.columns.find((c) => c.key === "joker_taken")!;
+
+      const { container } = render(
+        <>
+          {column.render!(true, {
+            key: "d-1",
+            id: "d-1",
+            subscription: "s-1",
+            joker_taken: true,
+            jokers_taken: taken,
+            amount_of_jokers: 2,
+          })}
+        </>,
+      );
+
+      expect(container.querySelector(".over-limit-checkbox") !== null).toBe(
+        flagged,
+      );
+    },
+  );
 
   it("asks for the capacity of every week of the year, week 53 included", () => {
     renderPage();

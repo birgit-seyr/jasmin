@@ -67,6 +67,16 @@ PRICE_CHANGE_MONDAY = date(2025, 12, 29)
 
 _ACTIONS = {"post": "create", "patch": "partial_update", "delete": "destroy"}
 
+# What the sync sends with every station day: the location's first opening
+# time, its tour and stop, and the end its delivery day allows.
+STATION_DAY_FIELDS = {
+    "pickup_time_begin": time(14, 0),
+    "pickup_time_end": time(18, 0),
+    "tour_number": 1,
+    "stop_order": 1,
+    "valid_until": None,
+}
+
 
 @pytest.fixture(autouse=True)
 def _clock():
@@ -166,26 +176,19 @@ def synced(sync) -> dict[str, str]:
         SharesDeliveryDayViewSet, {"day_number": 3, "valid_from": NEXT_MONDAY}
     )
     sync.update(SharesDeliveryDayViewSet, ids["day"], {"valid_from": THIS_MONDAY})
-    station_day_fields = {
-        "pickup_time_begin": time(14, 0),
-        "pickup_time_end": time(18, 0),
-        "tour_number": 1,
-        "stop_order": 1,
-        "valid_until": None,
-    }
     ids["station_day"] = sync.create(
         DeliveryStationDayViewSet,
         {
             "delivery_station": ids["station"],
             "delivery_day": ids["day"],
             "valid_from": NEXT_MONDAY,
-            **station_day_fields,
+            **STATION_DAY_FIELDS,
         },
     )
     sync.update(
         DeliveryStationDayViewSet,
         ids["station_day"],
-        {"valid_from": THIS_MONDAY, **station_day_fields},
+        {"valid_from": THIS_MONDAY, **STATION_DAY_FIELDS},
     )
     for kind, external_code, internal_id in (
         (ExternalCodeMapping.KIND_STATION, "Hofladen", ids["station"]),
@@ -232,6 +235,37 @@ def _import_week(sync: Sync, data: bytes) -> ShareImportBatch:
     assert outcome.is_ok, outcome.errors
     ShareImportService.build_preview(batch, outcome.rows)
     return ShareImportService.apply(batch, outcome.rows, applied_by=sync.user)
+
+
+def _later_size(sync: Sync, synced: dict[str, str]) -> str:
+    """A second size of the synced share type that starts next week."""
+    return sync.create(
+        ShareTypeVariationViewSet,
+        {
+            "share_type": synced["share_type"],
+            "variation_type": ShareTypeVariation.VariationType.PHYSICAL,
+            "size": ShareTypeVariationSizeOptions.L,
+            "valid_from": NEXT_MONDAY,
+            "description": "L-Ernteanteil",
+        },
+    )
+
+
+def _later_day_with_station_day(sync: Sync, synced: dict[str, str]) -> tuple[str, str]:
+    """A second delivery day that starts next week, with the station on it."""
+    day = sync.create(
+        SharesDeliveryDayViewSet, {"day_number": 4, "valid_from": NEXT_MONDAY}
+    )
+    station_day = sync.create(
+        DeliveryStationDayViewSet,
+        {
+            "delivery_station": synced["station"],
+            "delivery_day": day,
+            "valid_from": NEXT_MONDAY,
+            **STATION_DAY_FIELDS,
+        },
+    )
+    return day, station_day
 
 
 @pytest.mark.django_db
@@ -390,6 +424,112 @@ class TestTheHostsSync:
         assert not ShareTypeVariationGrossPrice.objects.filter(
             pk=synced["price"]
         ).exists()
+
+    def test_it_deletes_a_size_that_never_started(self, sync, synced):
+        later_size = _later_size(sync, synced)
+
+        sync.destroy(ShareTypeVariationViewSet, later_size)
+
+        assert not ShareTypeVariation.objects.filter(pk=later_size).exists()
+
+    def test_it_deletes_a_station_day_that_never_started(self, sync, synced):
+        _, later_station_day = _later_day_with_station_day(sync, synced)
+
+        sync.destroy(DeliveryStationDayViewSet, later_station_day)
+
+        assert not DeliveryStationDay.objects.filter(pk=later_station_day).exists()
+
+    def test_it_deletes_a_delivery_day_that_never_started(self, sync, synced):
+        """Its station days go first: the sync ends them before the day."""
+        later_day, later_station_day = _later_day_with_station_day(sync, synced)
+        sync.destroy(DeliveryStationDayViewSet, later_station_day)
+
+        sync.destroy(SharesDeliveryDayViewSet, later_day)
+
+        assert not SharesDeliveryDay.objects.filter(pk=later_day).exists()
+
+    def test_it_ends_after_its_first_week_what_it_may_not_delete(self, sync, synced):
+        """Where jasmin refuses the delete, as for a size with a price, the
+        sync ends the row with the week it starts in."""
+        first_sunday = NEXT_MONDAY + datetime.timedelta(days=6)
+        later_size = _later_size(sync, synced)
+        sync.create(
+            ShareTypeVariationGrossPriceViewSet,
+            {
+                "share_type_variation": later_size,
+                "valid_from": NEXT_MONDAY,
+                "valid_until": None,
+                "price_per_delivery": Decimal("27.00"),
+                "tax_rate": Decimal("7.00"),
+            },
+        )
+        later_day, later_station_day = _later_day_with_station_day(sync, synced)
+
+        for viewset, pk in (
+            (ShareTypeVariationViewSet, later_size),
+            (DeliveryStationDayViewSet, later_station_day),
+            (SharesDeliveryDayViewSet, later_day),
+        ):
+            sync.update(viewset, pk, {"valid_until": first_sunday})
+
+        assert ShareTypeVariation.objects.get(pk=later_size).valid_until == first_sunday
+        assert (
+            DeliveryStationDay.objects.get(pk=later_station_day).valid_until
+            == first_sunday
+        )
+        assert SharesDeliveryDay.objects.get(pk=later_day).valid_until == first_sunday
+
+    def test_it_reactivates_a_station_that_is_back_and_reopens_its_day(
+        self, sync, synced
+    ):
+        last_sunday = NEXT_MONDAY - datetime.timedelta(days=1)
+        sync.update(DeliveryStationViewSet, synced["station"], {"is_active": False})
+        sync.update(
+            DeliveryStationDayViewSet,
+            synced["station_day"],
+            {"valid_until": last_sunday},
+        )
+
+        sync.update(DeliveryStationViewSet, synced["station"], {"is_active": True})
+        sync.update(
+            DeliveryStationDayViewSet, synced["station_day"], STATION_DAY_FIELDS
+        )
+
+        assert DeliveryStation.objects.get(pk=synced["station"]).is_active
+        assert (
+            DeliveryStationDay.objects.get(pk=synced["station_day"]).valid_until is None
+        )
+
+    def test_it_creates_a_station_day_that_ends_with_its_delivery_day(
+        self, sync, synced
+    ):
+        day_ends = date(2026, 3, 22)
+        for viewset, pk in (
+            (DeliveryStationDayViewSet, synced["station_day"]),
+            (SharesDeliveryDayViewSet, synced["day"]),
+        ):
+            sync.update(viewset, pk, {"valid_until": day_ends})
+        other_station = sync.create(DeliveryStationViewSet, {"short_name": "Markt"})
+        fields = {**STATION_DAY_FIELDS, "stop_order": 2, "valid_until": day_ends}
+
+        station_day = sync.create(
+            DeliveryStationDayViewSet,
+            {
+                "delivery_station": other_station,
+                "delivery_day": synced["day"],
+                "valid_from": NEXT_MONDAY,
+                **fields,
+            },
+        )
+        sync.update(
+            DeliveryStationDayViewSet,
+            station_day,
+            {"valid_from": THIS_MONDAY, **fields},
+        )
+
+        assert DeliveryStationDay.objects.filter(pk=station_day).values_list(
+            "valid_from", "valid_until"
+        ).get() == (THIS_MONDAY, day_ends)
 
     def test_it_imports_the_weeks_amounts(self, sync, synced):
         batch = _import_week(sync, _deliveries_csv(12))

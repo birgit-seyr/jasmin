@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 import {
   ChargeScheduleStatusEnum,
   type ChargeSchedule,
@@ -72,11 +73,15 @@ function twoChargesEach(count: number): ChargeSchedule[] {
   }).flat();
 }
 
-function renderPage() {
+function renderPage(
+  wrap: (node: React.ReactNode) => React.ReactNode = (node) => node,
+) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ChargesSubscriptions />
-    </QueryClientProvider>,
+    wrap(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChargesSubscriptions />
+      </QueryClientProvider>,
+    ),
   );
 }
 
@@ -84,6 +89,18 @@ function renderPage() {
 const rowWith = (text: string) => screen.getByText(text).closest("tr")!;
 
 describe("ChargesSubscriptions", () => {
+  it("does not re-render in a loop on mount", async () => {
+    charges.rows = twoChargesEach(1);
+    const profiler = profileRenders();
+
+    renderPage((node) => profiler.wrap(node));
+    await screen.findByText("Member 001");
+    await flushMicrotasks();
+
+    expect(profiler.onRender).toHaveBeenCalled();
+    expect(profiler.onRender.mock.calls.length).toBeLessThan(80);
+  });
+
   it("shows a size without a name in the reader's language", () => {
     const [charge] = twoChargesEach(1);
     charges.rows = [{ ...charge, subscription_label: "Vegetables - HALF" }];

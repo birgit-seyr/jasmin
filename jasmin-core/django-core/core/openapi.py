@@ -198,6 +198,8 @@ SOMETIMES_ABSENT_FIELDS: dict[str, tuple[str, ...]] = {
         "quantity",
         "share_type_variation_string",
         "delivery_week",
+        "jokers_taken",
+        "donation_jokers_taken",
     ),
 }
 

@@ -18,7 +18,6 @@ from .share_type_variation_amounts import (
     get_physical_share_type_variation_totals,
     get_total_quantity_of_share_type_variations,
     get_variation_quantities_by_station_day,
-    get_variation_quantity_for_station_day,
 )
 from .sort_order import sort_share_articles
 from .storage_fields import (

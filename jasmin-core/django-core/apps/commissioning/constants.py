@@ -90,8 +90,9 @@ def get_offer_price_tiers() -> list[float | None]:
 
 def get_min_weeks_from_creation_to_start_delivery() -> int:
     """Lead time in weeks before a subscription may start, measured from
-    "now". Falls back to 0 (no lead-time enforcement) when there's no tenant
-    context — e.g. test setup. Mirrors the office UI's ``valid_from`` date
+    "now". Falls back to 0 when there's no tenant context — e.g. test setup.
+    With 0 the office may enter any start; a member's own request still
+    starts no earlier than the coming Monday. Mirrors the ``valid_from`` date
     picker floor (see ``useSubscriptionTerm`` on the frontend)."""
     value = _resolve_tenant_setting("min_weeks_from_creation_to_start_delivery")
     return int(value) if value is not None else 0

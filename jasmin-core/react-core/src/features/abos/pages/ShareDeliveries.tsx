@@ -41,14 +41,16 @@ import {
   useTableRowSelection,
   useTenant,
   useVariationLabel,
+  useYearWeekState,
 } from "@hooks/index";
 import type { ShareDeliveryRecord } from "./types";
 
 /**
- * The table's `onSaveSuccess` and `onDeleteSuccess`. The joker counts are taken
- * from the cached list, so a saved delivery goes into it: a new one through a
- * refetch, an edited one written in place. Every change can free or take a
- * place at a station.
+ * The table's `onSaveSuccess` and `onDeleteSuccess`. Every row carries its
+ * subscription's joker counts, so an edited delivery is written into the
+ * cached list together with the counts its answer brings for the
+ * subscription's other rows; a new one arrives through a refetch. Every change
+ * can free or take a place at a station.
  */
 function useDeliveryListCache(
   listParams: CommissioningShareDeliveryOverviewListParams,
@@ -71,19 +73,39 @@ function useDeliveryListCache(
         invalidateData();
         return;
       }
+      const edited = saved as Partial<ShareDeliveryOverview>;
       queryClient.setQueryData<ShareDeliveryOverview[]>(
         getCommissioningShareDeliveryOverviewListQueryKey(listParams),
         (cached) =>
-          cached?.map((row) =>
-            row.id === saved.id
-              ? { ...row, ...(saved as Partial<ShareDeliveryOverview>) }
-              : row,
-          ),
+          cached?.map((row) => {
+            if (row.id === saved.id) return { ...row, ...edited };
+            if (!edited.subscription || row.subscription !== edited.subscription)
+              return row;
+            return {
+              ...row,
+              jokers_taken: edited.jokers_taken,
+              donation_jokers_taken: edited.donation_jokers_taken,
+            };
+          }),
       );
     },
     [invalidateData, refreshCapacity, queryClient, listParams],
   );
   return { onSaveSuccess, onDeleteSuccess };
+}
+
+/**
+ * Whether a subscription took more (donation) jokers than its share type
+ * grants. Both numbers ride on every row: the subscription's count over its
+ * whole term and the share type's allowance. A warning, never a block — the
+ * office may over-grant for special reasons.
+ */
+function overAllowance(taken: number | undefined, allowed: number | undefined) {
+  return {
+    over: (taken ?? 0) > (allowed ?? 0),
+    taken: taken ?? 0,
+    allowed: allowed ?? 0,
+  };
 }
 
 export default function ShareDeliveries() {
@@ -92,11 +114,10 @@ export default function ShareDeliveries() {
   const [selectedDeliveryStation, setSelectedDeliveryStation] = useState<
     string | null
   >(null);
-  const [selectedYear, setSelectedYear] = useState(dayjs().year());
-  // ``null`` = "all weeks" (the WeekSelector null option). When set, rows are
-  // filtered client-side — the overview list endpoint only filters by
-  // year + member, not week.
-  const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
+  // Opens on the current ISO week; ``null`` is the selector's "all weeks" and
+  // asks for the whole year.
+  const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
+    useYearWeekState({ allWeeks: true });
 
   const { t } = useTranslation();
   const { isOffice } = useRoles();
@@ -184,6 +205,7 @@ export default function ShareDeliveries() {
   const listParams = useMemo<CommissioningShareDeliveryOverviewListParams>(
     () => ({
       year: selectedYear,
+      ...(selectedWeek != null ? { delivery_week: selectedWeek } : {}),
       ...(selectedMember ? { member: selectedMember } : {}),
       // The selector's "all stations" option yields ``"none"``/null — only send
       // the (backend-filtered) param for a real station.
@@ -191,29 +213,26 @@ export default function ShareDeliveries() {
         ? { delivery_station: selectedDeliveryStation }
         : {}),
     }),
-    [selectedYear, selectedMember, selectedDeliveryStation],
+    [selectedYear, selectedWeek, selectedMember, selectedDeliveryStation],
   );
 
-  // Enabled on year alone — no member required. With no member selected the
-  // backend returns every member's deliveries for the year; the week selector
-  // (incl. "all weeks") then narrows client-side.
-  // ``isFetching`` (not ``isLoading``): year/member changes the query key, and
-  // with the global ``staleTime: 0`` a revisited (cached) year would have
-  // ``isLoading === false`` → no spinner. ``isFetching`` shows the overlay on
-  // every filter change so the office sees the table refresh.
+  // The server narrows by year, week, member and station; "all weeks" without
+  // a member is every member's deliveries of the year.
+  // ``isFetching`` (not ``isLoading``): each selector changes the query key,
+  // and with the global ``staleTime: 0`` a revisited (cached) key would have
+  // ``isLoading === false`` → no spinner.
   const { data: rawData, isFetching } =
     useCommissioningShareDeliveryOverviewList(listParams, {
       query: { enabled: !!selectedYear },
     });
 
-  const data = useMemo(() => {
-    // Single directional cast at the generated-client boundary: the overview
-    // rows flow into the table as ``ShareDeliveryRecord`` (the ``key`` field
-    // is injected by EditableTable itself).
-    const all = (rawData ?? []) as unknown as ShareDeliveryRecord[];
-    if (selectedWeek == null) return all;
-    return all.filter((row) => row.delivery_week === selectedWeek);
-  }, [rawData, selectedWeek]);
+  // Single directional cast at the generated-client boundary: the overview
+  // rows flow into the table as ``ShareDeliveryRecord`` (the ``key`` field
+  // is injected by EditableTable itself).
+  const data = useMemo(
+    () => (rawData ?? []) as unknown as ShareDeliveryRecord[],
+    [rawData],
+  );
 
   const variationColumnWidth = useMemo(
     () =>
@@ -225,47 +244,6 @@ export default function ShareDeliveries() {
         { maxWidth: MAX_VARIATION_WIDTH },
       ),
     [data],
-  );
-
-  // Per-subscription joker usage, counted across the FULL fetched set (not the
-  // week-filtered ``data``) so the "over allowance" warning is accurate no
-  // matter which week is shown. Keyed by subscription id.
-  const { jokerCounts, donationJokerCounts } = useMemo(() => {
-    const jokers = new Map<string, number>();
-    const donations = new Map<string, number>();
-    for (const row of (rawData ?? []) as unknown as ShareDeliveryRecord[]) {
-      const subscription = row.subscription;
-      if (!subscription) continue;
-      if (row.joker_taken)
-        jokers.set(subscription, (jokers.get(subscription) ?? 0) + 1);
-      if (row.donation_joker_taken)
-        donations.set(subscription, (donations.get(subscription) ?? 0) + 1);
-    }
-    return { jokerCounts: jokers, donationJokerCounts: donations };
-  }, [rawData]);
-
-  // "Has this subscription taken more (donation-)jokers than its share type
-  // grants?" ``amount_of_jokers`` rides on every row (share-type allowance).
-  // A warning, never a block — the office may over-grant for special reasons.
-  const jokerOverLimit = useCallback(
-    (record: ShareDeliveryRecord) => {
-      const subscription = record.subscription;
-      const taken = subscription ? (jokerCounts.get(subscription) ?? 0) : 0;
-      const allowed = Number(record.amount_of_jokers ?? 0);
-      return { over: !!subscription && taken > allowed, taken, allowed };
-    },
-    [jokerCounts],
-  );
-  const donationJokerOverLimit = useCallback(
-    (record: ShareDeliveryRecord) => {
-      const subscription = record.subscription;
-      const taken = subscription
-        ? (donationJokerCounts.get(subscription) ?? 0)
-        : 0;
-      const allowed = Number(record.amount_of_donation_jokers ?? 0);
-      return { over: !!subscription && taken > allowed, taken, allowed };
-    },
-    [donationJokerCounts],
   );
 
   // Display-mode checkbox for the joker columns: mirrors EditableTable's default
@@ -418,7 +396,7 @@ export default function ShareDeliveries() {
               render: (_: unknown, record: ShareDeliveryRecord) =>
                 renderJokerCheckbox(
                   Boolean(record.joker_taken),
-                  jokerOverLimit(record),
+                  overAllowance(record.jokers_taken, record.amount_of_jokers),
                 ),
             },
             {
@@ -435,7 +413,10 @@ export default function ShareDeliveries() {
               render: (_: unknown, record: ShareDeliveryRecord) =>
                 renderJokerCheckbox(
                   Boolean(record.donation_joker_taken),
-                  donationJokerOverLimit(record),
+                  overAllowance(
+                    record.donation_jokers_taken,
+                    record.amount_of_donation_jokers,
+                  ),
                 ),
             },
           ] satisfies EditableColumnConfig<ShareDeliveryRecord>[])
@@ -478,8 +459,6 @@ export default function ShareDeliveries() {
       variationLabel,
       variationColumnWidth,
       renderJokerCheckbox,
-      jokerOverLimit,
-      donationJokerOverLimit,
     ],
   );
 

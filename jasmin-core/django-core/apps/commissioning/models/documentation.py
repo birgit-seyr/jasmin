@@ -395,6 +395,24 @@ class AdditionalTheoreticalPurchase(
                 condition=models.Q(day_number__isnull=False, seller__isnull=False),
                 name="addtheoreticalpurchase_unique_full",
             ),
+            # The upsert of an additional amount without a supplier looks its
+            # row up on exactly these fields, and two at once would otherwise
+            # both insert. ``nulls_distinct=False`` covers rows without a
+            # weekday.
+            models.UniqueConstraint(
+                fields=[
+                    "year",
+                    "delivery_week",
+                    "day_number",
+                    "share_article",
+                    "unit",
+                    "size",
+                    "storage",
+                ],
+                condition=models.Q(seller__isnull=True),
+                name="addtheoreticalpurchase_unique_no_seller",
+                nulls_distinct=False,
+            ),
         ]
         indexes = documentation_year_week_indexes()
 

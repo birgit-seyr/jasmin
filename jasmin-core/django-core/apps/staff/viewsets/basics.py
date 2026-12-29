@@ -10,8 +10,6 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.authz.permissions import IsOffice, IsStaff, RolePermissionsMixin
-from apps.commissioning.schemas import catalogue_param
-from apps.commissioning.utils.query_params import validate_query_params
 from apps.commissioning.viewsets.base_viewsets import CanBeDeletedDestroyMixin
 from apps.shared.request_utils import request_tenant
 from core.serializers import ErrorResponseSerializer
@@ -23,6 +21,8 @@ from ..errors import (
     WeeklyPlanCategoryInUse,
 )
 from ..models import AbsenceCategory, Employee, WeeklyPlanCategory
+from ..query_params import validate_query_params
+from ..schemas import catalogue_param
 from ..serializers import (
     AbsenceCategorySerializer,
     EmployeeSerializer,

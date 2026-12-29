@@ -97,6 +97,7 @@ def _correction_ref(share_article_id, unit, size, storage_id, movement_type):
         size=size,
         storage_id=storage_id,
         movement_type=movement_type,
+        date=datetime.datetime(2026, 4, 6, 12, tzinfo=datetime.UTC),
     )
 
 

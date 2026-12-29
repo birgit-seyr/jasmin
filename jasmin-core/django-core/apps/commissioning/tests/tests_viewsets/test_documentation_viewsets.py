@@ -1114,16 +1114,15 @@ class TestBulkSetAsExpected:
     def test_purchase_empty_body_does_not_500(self, api_client, tenant):
         """Service tolerates empty payload (no theoretical rows to flip)."""
         resp = api_client.post(
-            URL_PURCHASE_BULK_SET_EXPECTED, {"ids": []}, format="json"
+            URL_PURCHASE_BULK_SET_EXPECTED, {"selectedData": []}, format="json"
         )
-        # Service may return 204 (no content) or 200, but not 500.
-        assert resp.status_code < 500
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
 
     def test_harvest_empty_body_does_not_500(self, api_client, tenant):
         resp = api_client.post(
-            URL_HARVEST_BULK_SET_EXPECTED, {"ids": []}, format="json"
+            URL_HARVEST_BULK_SET_EXPECTED, {"selectedData": []}, format="json"
         )
-        assert resp.status_code < 500
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
 
     def test_harvest_valid_payload_creates_harvest(self, api_client, tenant):
         article = ShareArticleFactory()

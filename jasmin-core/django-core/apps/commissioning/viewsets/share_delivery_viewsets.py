@@ -3,8 +3,17 @@ from __future__ import annotations
 from typing import Any
 
 from django.db import models, transaction
-from django.db.models import CharField, F, QuerySet, Value
-from django.db.models.functions import Concat
+from django.db.models import (
+    CharField,
+    Count,
+    F,
+    IntegerField,
+    OuterRef,
+    QuerySet,
+    Subquery,
+    Value,
+)
+from django.db.models.functions import Coalesce, Concat
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
 from rest_framework import status, viewsets
@@ -730,12 +739,38 @@ def _set_default_station_day(subscription, station_day) -> None:
     models.Model.save(subscription, update_fields=["default_delivery_station_day"])
 
 
+def _subscription_joker_counts() -> dict[str, Coalesce]:
+    """Annotations for a delivery row: how many deliveries of its subscription
+    carry each joker flag, in any week and at any station, as the member's own
+    limit counts them. The office grid compares them with the share type's
+    allowance, and a list narrowed to one week has no other rows to count
+    from. A delivery without a subscription counts 0."""
+
+    def taken(flag: str) -> Coalesce:
+        per_subscription = (
+            ShareDelivery.objects.filter(
+                subscription_id=OuterRef("subscription_id"), **{flag: True}
+            )
+            .order_by()
+            .values("subscription_id")
+            .annotate(taken=Count("pk"))
+            .values("taken")
+        )
+        return Coalesce(Subquery(per_subscription, output_field=IntegerField()), 0)
+
+    return {
+        "jokers_taken": taken("joker_taken"),
+        "donation_jokers_taken": taken("donation_joker_taken"),
+    }
+
+
 class ShareDeliveryOverviewViewSet(
     _ShareDeliveryWriteChoreographyMixin, RolePermissionsMixin, viewsets.ModelViewSet
 ):
     """Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
-    member/year filters and full CRUD, including moving a delivery to another
-    share/week. Writes re-plan charges and rebuild the week's planning data."""
+    year, week, member and station filters and full CRUD, including moving a
+    delivery to another share/week. Writes re-plan charges and rebuild the
+    week's planning data."""
 
     read_permission = IsStaff
     write_permission = IsOffice
@@ -744,6 +779,7 @@ class ShareDeliveryOverviewViewSet(
     @extend_schema(
         parameters=[
             catalogue_param("year", required=False),
+            catalogue_param("delivery_week", required=False),
             catalogue_param("member"),
             catalogue_param("delivery_station", required=False),
         ],
@@ -792,20 +828,35 @@ class ShareDeliveryOverviewViewSet(
             # edits on the Abos > ShareDeliveries grid leave planning stale.
             # recompute_shares drops None + dedups, so {old, new} is safe.
             recompute_shares({old_share_id, instance.share_id})
+            # The answer is built from ``instance``, whose joker counts were
+            # read before the save.
+            counts = (
+                ShareDelivery.objects.filter(pk=instance.pk)
+                .annotate(**_subscription_joker_counts())
+                .values("jokers_taken", "donation_jokers_taken")
+                .get()
+            )
+            for name, taken in counts.items():
+                setattr(instance, name, taken)
 
     def get_queryset(self) -> QuerySet[ShareDelivery]:
         queryset = ShareDelivery.objects.all()
         params = validate_query_params(
-            self.request, optional=["year", "member", "delivery_station"]
+            self.request,
+            optional=["year", "delivery_week", "member", "delivery_station"],
         )
         year = params["year"]
+        delivery_week = params["delivery_week"]
         member = params["member"]
         delivery_station = params["delivery_station"]
 
         # Filter each param independently so the view works with year alone
-        # (all members for that year), year + member (one member), or neither.
+        # (all members for that year), narrowed to a week, a member or a
+        # station, or with none of them.
         if year:
             queryset = queryset.filter(share__year=year)
+        if delivery_week:
+            queryset = queryset.filter(share__delivery_week=delivery_week)
         if member:
             queryset = queryset.filter(subscription__member=member)
         if delivery_station:
@@ -833,6 +884,7 @@ class ShareDeliveryOverviewViewSet(
                 ),
                 quantity=F("subscription__quantity"),
                 delivery_week=F("share__delivery_week"),
+                **_subscription_joker_counts(),
             )
             .order_by("share__delivery_week")
         )

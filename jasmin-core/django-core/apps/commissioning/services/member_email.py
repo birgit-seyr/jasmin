@@ -24,6 +24,8 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from django.db.models import Q
+
 from apps.shared.deferred_email import schedule_deferred_email
 from apps.shared.tenants.onboarding_emails import EmailCategory
 
@@ -79,3 +81,42 @@ def schedule_member_email(
         log_ref=f"member={member_id}",
         post_send_callback=post_send_callback,
     )
+
+
+def member_email_log_filter(member: Member) -> Q:
+    """The email-log rows of ``member``.
+
+    Those logged for the member, its login or one of its subscriptions,
+    whatever address they went to, and those sent to the member's or the
+    login's address in any spelling. A row logged for another member, another
+    member's login or another member's subscription is left out even when the
+    address matches, since two members may share one inbox. Rows of every other
+    kind follow the address alone.
+    """
+    from ..models import Member, Subscription
+
+    user = member.user
+    own_subscriptions = Subscription.objects.filter(member=member).values("pk")
+    own = Q(related_object_type="member", related_object_id=str(member.pk)) | Q(
+        related_object_type="subscription", related_object_id__in=own_subscriptions
+    )
+    addresses = {member.email}
+    if user is not None:
+        own |= Q(related_object_type="user", related_object_id=str(user.pk))
+        addresses.add(user.email)
+    addressed = Q()
+    for address in addresses:
+        if address:
+            addressed |= Q(recipient__iexact=address)
+    # An empty Q matches every row, so without an address only the links count.
+    if not addressed:
+        return own
+    other_members_logins = (
+        Member.objects.exclude(pk=member.pk)
+        .filter(user__isnull=False)
+        .values("user_id")
+    )
+    another_persons = (
+        Q(related_object_type__in=["member", "subscription"]) & ~own
+    ) | Q(related_object_type="user", related_object_id__in=other_members_logins)
+    return own | (addressed & ~another_persons)

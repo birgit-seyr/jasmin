@@ -537,6 +537,9 @@ class ShareDeliverySerializer(ReadOnlyOnUpdateMixin, serializers.ModelSerializer
 class ShareDeliveryOverviewSerializer(
     ReadOnlyOnUpdateMixin, serializers.ModelSerializer
 ):
+    """``jokers_taken`` and ``donation_jokers_taken`` count the deliveries of
+    the row's subscription, in any week and at any station."""
+
     # See ``ShareDeliverySerializer.READ_ONLY_ON_UPDATE``.
     READ_ONLY_ON_UPDATE = ("subscription",)
 
@@ -547,6 +550,8 @@ class ShareDeliveryOverviewSerializer(
     quantity = serializers.IntegerField(read_only=True)
     share_type_variation_string = serializers.CharField(read_only=True)
     delivery_week = serializers.IntegerField(read_only=True)
+    jokers_taken = serializers.IntegerField(read_only=True)
+    donation_jokers_taken = serializers.IntegerField(read_only=True)
     delivery_date = serializers.SerializerMethodField()
     # Per-share-type joker allowances, so the office grid can flag a
     # subscription that has taken MORE jokers / donation-jokers than its share

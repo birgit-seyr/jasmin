@@ -1,8 +1,8 @@
 """SubscriptionViewSet (office abos) — quantity / price bounds, and the
 solidarity-price floor re-checked on PATCH when the variation, start date or
 trial flag changes without re-sending the price, plus the waiting-list offer
-price, which reaches the endpoint outside any serializer, and the share sizes a
-trial may take.
+price, which reaches the endpoint outside any serializer, the share sizes a
+trial may take, and the trial length, which doesn't bind the office.
 
 The clock is frozen to 2026-07-20 (a Monday) so ``VALID_FROM`` (2026-09-07)
 stays beyond the subscription lead time forever; the floor itself is resolved at
@@ -439,3 +439,31 @@ class TestTrialShareSizes:
         )
 
         assert resp.status_code == status.HTTP_200_OK, resp.data
+
+
+@pytest.mark.django_db
+class TestOfficeTrialLength:
+    """The tenant's trial length binds a person's own request; the office books
+    a trial of any length."""
+
+    def test_the_office_books_a_trial_longer_than_the_setting(
+        self, api_client, tenant, dsd
+    ):
+        _settings(
+            tenant,
+            allows_trial_subscriptions=True,
+            allowed_trial_subscription_duration=1,
+        )
+
+        resp = api_client.post(
+            ABOS_URL,
+            _payload(
+                _variation(allowed_for_trial_subscription=True), dsd, is_trial=True
+            ),
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        subscription = Subscription.objects.get()
+        assert subscription.is_trial is True
+        assert subscription.valid_until == VALID_UNTIL

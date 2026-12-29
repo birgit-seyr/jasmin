@@ -23,6 +23,7 @@ from apps.commissioning.errors import (
 )
 from apps.commissioning.utils.validation_utils import (
     MAX_BULK_IDS,
+    parse_body_date,
     parse_body_int_fields,
     parse_bulk_ids,
     validate_bulk_document_request,
@@ -149,6 +150,53 @@ class TestParseBodyIntFields:
             parse_body_int_fields(request, ["year", "delivery_week"])
         assert excinfo.value.field == "delivery_week"
         assert excinfo.value.details == {"delivery_week": "53", "year": "2027"}
+
+
+# ---------------------------------------------------------------------------
+# parse_body_date
+# ---------------------------------------------------------------------------
+class TestParseBodyDate:
+    def test_a_missing_required_date_carries_the_required_code(self):
+        request = _make_post_request({})
+        with pytest.raises(CommissioningError) as excinfo:
+            parse_body_date(
+                request,
+                "effective_at",
+                required_code="member.cancel.effective_at_required",
+                format_code="member.cancel.effective_at_format",
+            )
+        assert excinfo.value.http_status == status.HTTP_400_BAD_REQUEST
+        assert excinfo.value.field == "effective_at"
+        assert excinfo.value.code == "member.cancel.effective_at_required"
+
+    def test_a_malformed_date_carries_the_format_code(self):
+        request = _make_post_request({"effective_at": "10.04.2026"})
+        with pytest.raises(CommissioningError) as excinfo:
+            parse_body_date(
+                request,
+                "effective_at",
+                required_code="member.cancel.effective_at_required",
+                format_code="member.cancel.effective_at_format",
+            )
+        assert excinfo.value.field == "effective_at"
+        assert excinfo.value.code == "member.cancel.effective_at_format"
+
+    def test_an_absent_optional_date_is_none(self):
+        request = _make_post_request({})
+        parsed = parse_body_date(
+            request, "effective_at", format_code="member.cancel.effective_at_format"
+        )
+        assert parsed is None
+
+    def test_a_valid_date_is_parsed(self):
+        request = _make_post_request({"effective_at": "2026-04-12"})
+        parsed = parse_body_date(
+            request,
+            "effective_at",
+            required_code="member.cancel.effective_at_required",
+            format_code="member.cancel.effective_at_format",
+        )
+        assert parsed == datetime.date(2026, 4, 12)
 
 
 # ---------------------------------------------------------------------------

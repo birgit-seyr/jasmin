@@ -12,6 +12,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 import type { BillingProfile } from "@shared/api/generated/models";
 
 const state = vi.hoisted(() => ({
@@ -147,11 +148,13 @@ function profile(overrides: Partial<BillingProfile>): BillingProfile {
   } as BillingProfile;
 }
 
-function renderPage() {
+function renderPage(wrap: (node: ReactNode) => ReactNode = (node) => node) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <SepaMandates />
-    </QueryClientProvider>,
+    wrap(
+      <QueryClientProvider client={new QueryClient()}>
+        <SepaMandates />
+      </QueryClientProvider>,
+    ),
   );
 }
 
@@ -175,6 +178,18 @@ beforeEach(() => {
 });
 
 describe("SepaMandates", () => {
+  it("does not re-render in a loop on mount", async () => {
+    state.profiles = [profile({})];
+    const profiler = profileRenders();
+
+    renderPage((node) => profiler.wrap(node));
+    await screen.findByText("Ada Acker");
+    await flushMicrotasks();
+
+    expect(profiler.onRender).toHaveBeenCalled();
+    expect(profiler.onRender.mock.calls.length).toBeLessThan(80);
+  });
+
   it("lists SEPA profiles and withdrawn mandates, not plain bank transfers", () => {
     state.profiles = [
       profile({ id: "bp-1", member_string: "On SEPA" }),

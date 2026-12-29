@@ -526,6 +526,8 @@ class ShareContentFrontendData(ShareContentStock):
                     share_option=share_option,
                 )
             )
+            # One list: a stock-only row stands where its planned row will.
+            rows = sort_share_articles(rows)
 
         add_available_stock(rows, share_option)
         add_other_demand(rows, share_option)

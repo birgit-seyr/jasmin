@@ -949,7 +949,7 @@ class BulkCreateSummaryInvoiceFromOrdersView(APIViewRolePermissionsMixin, APIVie
         # nobody asked for — on a document that is legally immutable once
         # finalized. Absent / empty still means "derive it".
         date = parse_body_date(
-            request, "date", required=False, code_prefix="summary_invoice"
+            request, "date", format_code="summary_invoice.date_format"
         )
 
         # Fetch all orders at once

@@ -57,7 +57,7 @@ from typing import Any, TypedDict
 
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from isoweek import Week
 
@@ -584,6 +584,10 @@ class ShareImportService:
         applied_by,
     ) -> ShareImportBatch:
         cls._lock_week_and_reread_status(batch)
+        # The seed below replaces the next week's demand, so that week is locked
+        # too: after the own one, the order in which every apply takes the two.
+        next_year, next_week = cls._next_iso_week(batch.year, batch.delivery_week)
+        acquire_advisory_xact_lock(f"share_import:{next_year}:{next_week}")
         if batch.status not in {
             ShareImportBatch.STATUS_PREVIEW_READY,
             ShareImportBatch.STATUS_VALIDATED,
@@ -618,14 +622,14 @@ class ShareImportService:
         batch.applied_by = applied_by
         batch.save(update_fields=["status", "applied_at", "applied_by"])
 
-        cls._recompute_week(batch.year, batch.delivery_week, batch=batch)
-
-        # Forward-seed the NEXT week with a copy of these amounts as an
-        # estimate, so a workflow that runs ahead of next week's real
-        # upload already has a number to plan against. The real upload,
-        # when it lands, replaces the estimate (apply() is a full-week
-        # delete-then-insert). Done inside the same atomic block.
-        cls._seed_next_week_estimate(batch=batch, rows=rows)
+        # Forward-seed the NEXT week with a copy of these amounts as an estimate,
+        # so a workflow that runs ahead of next week's real upload already has a
+        # number to plan against. The real upload, when it lands, replaces the
+        # estimate (apply() is a full-week delete-then-insert). Same atomic block.
+        weeks = [(batch.year, batch.delivery_week)]
+        if cls._seed_next_week_estimate(batch=batch, rows=rows):
+            weeks.append((next_year, next_week))
+        cls._recompute_weeks(weeks, batch=batch)
         return batch
 
     # ---- helpers ---------------------------------------------------------
@@ -670,32 +674,32 @@ class ShareImportService:
         )
 
     @staticmethod
-    def _recompute_week(
-        year: int, week: int, *, batch: ShareImportBatch | None = None
+    def _recompute_weeks(
+        weeks: list[tuple[int, int]], *, batch: ShareImportBatch | None = None
     ) -> None:
-        """Propagate the week's new demand into every downstream
-        ShareContent / theoretical / movement.
+        """Propagate the new demand of the ``(year, week)`` pairs into every
+        downstream ShareContent / theoretical / movement.
 
         Without this, a re-import that corrected wrong quantities would
         silently leave the planning view at the OLD numbers.
-        ``recompute_shares`` is idempotent and
-        short-circuits on an empty id set, so weeks with no live Shares
-        cost nothing. Called inside the caller's ``@transaction.atomic`` so a
-        recompute failure rolls the whole change back rather than leaving a
-        half-applied state where demand changed but planning didn't.
+        ``recompute_shares`` is idempotent and short-circuits on an empty id
+        set, so weeks with no live Shares cost nothing. One call for all the
+        weeks, so it takes its locks in a single sorted pass. Called inside the
+        caller's ``@transaction.atomic`` so a recompute failure rolls the whole
+        change back rather than leaving demand changed but planning not.
         """
         from .recompute import recompute_shares
 
-        share_ids = list(
-            Share.objects.filter(year=year, delivery_week=week).values_list(
-                "id", flat=True
-            )
-        )
+        if not weeks:
+            return
+        in_weeks = Q()
+        for year, week in weeks:
+            in_weeks |= Q(year=year, delivery_week=week)
+        share_ids = list(Share.objects.filter(in_weeks).values_list("id", flat=True))
         logger.info(
-            "share_import.apply.recompute batch=%s year=%s week=%s shares=%s",
+            "share_import.apply.recompute batch=%s weeks=%s shares=%s",
             batch.pk if batch else None,
-            year,
-            week,
+            weeks,
             len(share_ids),
         )
         recompute_shares(share_ids)
@@ -711,13 +715,13 @@ class ShareImportService:
     @classmethod
     def _seed_next_week_estimate(
         cls, *, batch: ShareImportBatch, rows: list[ParsedRow]
-    ) -> None:
+    ) -> bool:
         """Seed the next ISO week with an estimate copy of ``rows``.
 
         Skips entirely when an import of next week is applied — a correction
         of this week must never clobber what that import says, also when it has
         no rows because nothing is delivered then. Otherwise a prior estimate
-        is replaced with the fresh copy.
+        is replaced with the fresh copy; ``True`` then, for the caller's recompute.
         """
         next_year, next_week = cls._next_iso_week(batch.year, batch.delivery_week)
 
@@ -733,7 +737,7 @@ class ShareImportService:
                 next_year,
                 next_week,
             )
-            return
+            return False
 
         # Only the versions still running next week: copying a variation or
         # station-day replaced from next week on would put the estimate on the
@@ -784,7 +788,7 @@ class ShareImportService:
             next_week,
             len(next_rows),
         )
-        cls._recompute_week(next_year, next_week, batch=batch)
+        return True
 
     @classmethod
     @transaction.atomic
@@ -805,12 +809,11 @@ class ShareImportService:
             ),
             is_estimate=True,
         )
-        for year, week in list(
-            outdated.values_list("year", "delivery_week").distinct()
-        ):
+        weeks = list(outdated.values_list("year", "delivery_week").distinct())
+        for year, week in weeks:
             outdated.filter(year=year, delivery_week=week).delete()
             logger.info("share_import.estimate.dropped year=%s week=%s", year, week)
-            cls._recompute_week(year, week)
+        cls._recompute_weeks(weeks)
 
     @staticmethod
     def _read_file(batch: ShareImportBatch) -> tuple[list[str], list[dict[str, str]]]:

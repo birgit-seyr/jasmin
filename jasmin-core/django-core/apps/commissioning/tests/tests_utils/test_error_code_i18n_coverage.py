@@ -105,8 +105,17 @@ REQUIRED_LANGS = ("de", "en")
 # code, exactly like constructing the error directly). Kept as a small explicit
 # allowlist because they can't be discovered from errors.py.
 _CODE_FORWARDING_HELPERS = frozenset(
-    {"assert_not_finalized", "parse_composite_id", "parse_composite_pk"}
+    {
+        "assert_not_finalized",
+        "parse_body_date",
+        "parse_composite_id",
+        "parse_composite_pk",
+    }
 )
+
+# The keywords a wire code travels under: ``code=`` on an error class or a
+# helper, and the two codes ``parse_body_date`` takes.
+_CODE_KEYWORDS = frozenset({"code", "required_code", "format_code"})
 
 # Codes that intentionally pass through to DRF/Django's server-side
 # translations and shouldn't be translated again on the frontend.
@@ -207,7 +216,7 @@ def _collect_inline_codes() -> set[str]:
                 continue
             for kw in node.keywords:
                 if (
-                    kw.arg == "code"
+                    kw.arg in _CODE_KEYWORDS
                     and isinstance(kw.value, ast.Constant)
                     and isinstance(kw.value.value, str)
                 ):
@@ -276,8 +285,10 @@ def test_every_bulk_send_failure_has_i18n_entry(lang: str) -> None:
 def test_no_error_code_is_built_at_runtime() -> None:
     """A wire code put together from pieces (an f-string, ``+``, ``%`` or
     ``.format``) is invisible to the coverage test above, so its translation
-    can be missing without anything failing. A code is a literal, a class
-    attribute, or a variable a code-forwarding helper hands on."""
+    can be missing without anything failing. So is a code picked with ``or``
+    or ``if``, whose literals sit one level below the keyword. A code is a
+    literal, a class attribute, or a variable a code-forwarding helper hands
+    on."""
     callees = _jasmin_error_callees()
     built: list[str] = []
     for path in _app_modules():
@@ -286,8 +297,8 @@ def test_no_error_code_is_built_at_runtime() -> None:
                 continue
             for kw in node.keywords:
                 value = kw.value
-                if kw.arg == "code" and (
-                    isinstance(value, (ast.JoinedStr, ast.BinOp))
+                if kw.arg in _CODE_KEYWORDS and (
+                    isinstance(value, (ast.JoinedStr, ast.BinOp, ast.BoolOp, ast.IfExp))
                     or (
                         isinstance(value, ast.Call)
                         and isinstance(value.func, ast.Attribute)

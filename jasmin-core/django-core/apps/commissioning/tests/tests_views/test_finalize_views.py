@@ -262,6 +262,25 @@ class TestBulkFinalizeView:
         line.refresh_from_db()
         assert line.is_finalized is False
 
+    def test_the_documents_of_many_lines_are_read_in_one_query(
+        self, api_client, tenant
+    ):
+        lines = [DeliveryNoteContentFactory() for _ in range(4)]
+        note_table = type(lines[0].delivery_note)._meta.db_table
+
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self._finalize_lines(api_client, "DeliveryNoteContent", *lines)
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert len(resp.data["errors"]) == 4
+        note_reads = [
+            query["sql"]
+            for query in ctx.captured_queries
+            if query["sql"].startswith("SELECT")
+            and f'FROM "{note_table}"' in query["sql"]
+        ]
+        assert len(note_reads) == 1
+
     def test_a_draft_line_of_a_finalized_document_is_finalized(
         self, api_client, tenant
     ):

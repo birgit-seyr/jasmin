@@ -18,7 +18,7 @@ WEEK = 30
 
 
 def test_catalogue_holds_only_the_query_params_staff_endpoints_read():
-    assert set(STAFF_PARAM_CATALOGUE) == {"year", "week"}
+    assert set(STAFF_PARAM_CATALOGUE) == {"year", "week", "is_active"}
 
 
 @pytest.mark.django_db

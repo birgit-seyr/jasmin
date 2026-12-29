@@ -105,6 +105,11 @@ MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/abos/", "get", "gardener", "deny"),
     ("/api/commissioning/abos/", "post", "staff", "deny"),
     ("/api/commissioning/abos/", "post", "gardener", "deny"),
+    # Office-only writes: a member reads their own subscriptions and changes
+    # none. The detail rows name an unknown pk; permissions run before the lookup.
+    ("/api/commissioning/abos/", "post", "member", "deny"),
+    ("/api/commissioning/abos/unknown/", "patch", "member", "deny"),
+    ("/api/commissioning/abos/unknown/", "delete", "member", "deny"),
     ("/api/commissioning/abos/", "post", "office", "4xx"),
     # ------- Billing profiles (OfficeOrMember read, Office write) -------
     ("/api/payments/billing_profiles/", "get", "anon", "deny"),

@@ -4,6 +4,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import DatabaseError, transaction
+from django.db.models import prefetch_related_objects
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.request import Request
@@ -239,6 +240,12 @@ class BulkFinalizeView(APIViewRolePermissionsMixin, APIView):
         errors: list[dict[str, str]] = []
 
         reservations = self._reserve(objects, user)
+
+        # ``_refuse_line_of_draft_document`` reads every line's parents: load
+        # them in one query per parent field, not one per line.
+        parent_fields = getattr(objects[0], "PARENT_FK_FIELDS", ())
+        if parent_fields:
+            prefetch_related_objects(objects, *parent_fields)
 
         def finalize_one(obj: Any) -> None:
             nonlocal finalized_count, already_finalized_count

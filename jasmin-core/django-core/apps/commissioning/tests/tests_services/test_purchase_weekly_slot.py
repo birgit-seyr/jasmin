@@ -538,3 +538,29 @@ class TestAdditionalAmountOnTheSlot:
             share_article=article, seller=seller, amount=Decimal("3")
         ).exists()
         assert _slot(article).count() == 1
+
+    def test_without_a_supplier_a_second_amount_replaces_the_first(
+        self, tenant, article, storage
+    ):
+        with mock.patch.object(
+            DocumentationSummaryService, "_get_short_term_storage", return_value=storage
+        ):
+            for amount in (3, 5):
+                DocumentationSummaryService.add_additional_theoretical_amount(
+                    {
+                        "share_article": article.id,
+                        "year": YEAR,
+                        "delivery_week": WEEK,
+                        "unit": "KG",
+                        "size": "M",
+                        "amount": amount,
+                    },
+                    "purchase",
+                )
+
+        additional = AdditionalTheoreticalPurchase.objects.get(share_article=article)
+        assert (additional.seller_id, additional.amount) == (None, Decimal("5"))
+        planned = MovementShareArticle.objects.filter(
+            share_article=article, movement_type="PURCHASE", is_theoretical=True
+        )
+        assert [movement.amount for movement in planned] == [Decimal("5")]

@@ -78,6 +78,32 @@ class TestMemberViewSet:
         row = next(m for m in resp.data if m["id"] == str(member.id))
         assert row["coop_shares_pending_count"] == 0
 
+    def test_a_rejected_member_sorts_after_the_pending_with_or_without_a_reason(
+        self, api_client, tenant
+    ):
+        from django.utils import timezone
+
+        # Created first: among rows of one priority the newer one leads.
+        pending = MemberFactory(admin_confirmed=False, member_number=None)
+        without_reason = MemberFactory(
+            admin_confirmed=False,
+            member_number=None,
+            admin_rejected_at=timezone.now(),
+            admin_rejection_reason=None,
+        )
+        with_reason = MemberFactory(
+            admin_confirmed=False,
+            member_number=None,
+            admin_rejected_at=timezone.now(),
+            admin_rejection_reason="Outside the delivery area",
+        )
+
+        resp = api_client.get(self.URL)
+
+        ids = [row["id"] for row in resp.data]
+        assert ids.index(str(pending.id)) < ids.index(str(without_reason.id))
+        assert ids.index(str(pending.id)) < ids.index(str(with_reason.id))
+
     def test_coop_shares_total_excludes_cancelled(self, api_client, tenant):
         # coop_shares_total must count only LIVE shares (cancelled /
         # divested = 0 equity), matching the enforced min-equity invariant.

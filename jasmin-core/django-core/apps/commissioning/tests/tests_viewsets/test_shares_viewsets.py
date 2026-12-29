@@ -2397,6 +2397,136 @@ class TestShareDeliveryOverviewFilter:
             rows = rows.get("results", [])
         assert {row["id"] for row in rows} == {d1.id}
 
+    def test_list_filters_by_delivery_week(self, api_client, tenant):
+        day = SharesDeliveryDayFactory()
+        station_day = DeliveryStationDayFactory(delivery_day=day)
+        variation = ShareTypeVariationFactory()
+        subscription = SubscriptionFactory(
+            share_type_variation=variation, default_delivery_station_day=station_day
+        )
+
+        def _delivery(week):
+            return ShareDeliveryFactory(
+                share=ShareFactory(
+                    year=2026,
+                    delivery_week=week,
+                    delivery_day=day,
+                    share_type_variation=variation,
+                ),
+                subscription=subscription,
+                delivery_station_day=station_day,
+            )
+
+        week_15 = _delivery(15)
+        week_16 = _delivery(16)
+        # Scoped to this test's station: rows other tests committed stay out.
+        scope = {"year": 2026, "delivery_station": station_day.delivery_station_id}
+
+        one_week = api_client.get(
+            reverse("share_delivery_overview-list"), {**scope, "delivery_week": 15}
+        )
+        whole_year = api_client.get(reverse("share_delivery_overview-list"), scope)
+
+        assert one_week.status_code == status.HTTP_200_OK
+        assert {row["id"] for row in one_week.json()} == {week_15.id}
+        assert {row["id"] for row in whole_year.json()} == {week_15.id, week_16.id}
+
+    def test_week_53_of_a_52_week_year_is_refused(self, api_client, tenant):
+        resp = api_client.get(
+            reverse("share_delivery_overview-list"),
+            {"year": 2027, "delivery_week": 53},
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.json()["code"] == "query.invalid_param"
+
+
+@pytest.mark.django_db
+class TestShareDeliveryOverviewJokerCounts:
+    """Each overview row carries the joker counts of its whole subscription,
+    whichever year and week the list is narrowed to."""
+
+    def _setup(self):
+        day = SharesDeliveryDayFactory()
+        station_day = DeliveryStationDayFactory(delivery_day=day)
+        variation = ShareTypeVariationFactory()
+
+        def subscription():
+            return SubscriptionFactory(
+                share_type_variation=variation,
+                default_delivery_station_day=station_day,
+            )
+
+        def delivery(year, week, subscription=None, **flags):
+            share, _ = Share.objects.get_or_create(
+                year=year,
+                delivery_week=week,
+                delivery_day=day,
+                share_type_variation=variation,
+            )
+            return ShareDeliveryFactory(
+                share=share,
+                subscription=subscription,
+                delivery_station_day=station_day,
+                **flags,
+            )
+
+        return station_day, subscription, delivery
+
+    def test_a_week_carries_the_counts_of_the_whole_subscription(
+        self, api_client, tenant
+    ):
+        station_day, subscription, delivery = self._setup()
+        with_jokers = subscription()
+        delivery(2026, 14, with_jokers, joker_taken=True)
+        listed = delivery(2026, 15, with_jokers)
+        delivery(2026, 16, with_jokers, donation_joker_taken=True)
+        delivery(2026, 17, with_jokers, joker_taken=True)
+        # A term across the turn of the year is still one allowance.
+        delivery(2027, 1, with_jokers, joker_taken=True)
+        without_jokers = delivery(2026, 15, subscription())
+        without_subscription = delivery(2026, 15)
+
+        resp = api_client.get(
+            reverse("share_delivery_overview-list"),
+            {
+                "year": 2026,
+                "delivery_week": 15,
+                "delivery_station": station_day.delivery_station_id,
+            },
+        )
+
+        assert resp.status_code == status.HTTP_200_OK
+        counts = {
+            row["id"]: (row["jokers_taken"], row["donation_jokers_taken"])
+            for row in resp.json()
+        }
+        assert counts == {
+            listed.id: (3, 1),
+            without_jokers.id: (0, 0),
+            without_subscription.id: (0, 0),
+        }
+
+    def test_an_update_answers_with_the_new_count(self, api_client, tenant):
+        _, subscription, delivery = self._setup()
+        with_jokers = subscription()
+        delivery(2026, 16, with_jokers, joker_taken=True)
+        week_17 = delivery(2026, 17, with_jokers)
+
+        with (
+            mock.patch("apps.shared.subscription_hooks.notify_subscription_changed"),
+            mock.patch("apps.commissioning.services.recompute.recompute_shares"),
+        ):
+            resp = api_client.patch(
+                reverse("share_delivery_overview-detail", kwargs={"pk": week_17.pk}),
+                {"joker_taken": True},
+                format="json",
+            )
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.json()["jokers_taken"] == 2
+        assert resp.json()["donation_jokers_taken"] == 0
+
 
 @pytest.mark.django_db
 class TestShareDeliveryCreateCapacity:

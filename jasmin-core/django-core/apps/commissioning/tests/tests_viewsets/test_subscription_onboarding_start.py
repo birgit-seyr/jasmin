@@ -4,7 +4,8 @@
 time (``subscription.start_too_soon``). While ``TenantSettings.onboarding_mode``
 is on, ``SubscriptionViewSet`` lets office writes skip only that check, so the
 office can enter subscriptions that are already running. Member self-service
-keeps the lead time, and the end-date requirement stays.
+keeps the lead time, and the end-date requirement stays. With a lead time of 0
+the office may enter any start, and anyone else none before the coming Monday.
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ def _frozen_clock():
         yield
 
 
-def _set_tenant_settings(tenant, *, onboarding_mode: bool) -> None:
+def _set_tenant_settings(tenant, *, onboarding_mode: bool, min_weeks: int = 2) -> None:
     row = TenantSettings.objects.filter(tenant=tenant, valid_until__isnull=True).first()
     if row is None:
         row = TenantSettings(
@@ -62,7 +63,7 @@ def _set_tenant_settings(tenant, *, onboarding_mode: bool) -> None:
         # back so ``get_current_settings`` sees it.
         row.valid_from = timezone.now() - datetime.timedelta(days=365)
     row.onboarding_mode = onboarding_mode
-    row.min_weeks_from_creation_to_start_delivery = 2
+    row.min_weeks_from_creation_to_start_delivery = min_weeks
     row.save()
 
 
@@ -74,6 +75,11 @@ def onboarding_mode(tenant):
 @pytest.fixture()
 def onboarding_mode_off(tenant):
     _set_tenant_settings(tenant, onboarding_mode=False)
+
+
+@pytest.fixture()
+def no_lead_time(tenant):
+    _set_tenant_settings(tenant, onboarding_mode=False, min_weeks=0)
 
 
 @pytest.fixture()
@@ -238,6 +244,38 @@ class TestSerializerLeadTimeSkip:
             data=_payload(variation, station_day),
             context={"request": _request_for(JasminUserFactory(roles=["office"]))},
         )
+        with pytest.raises(SubscriptionStartTooSoon):
+            serializer.is_valid()
+
+
+@pytest.mark.django_db
+class TestStartWithoutALeadTime:
+    """With a lead time of 0 the office may enter any start; anyone else
+    starts on the coming Monday at the earliest."""
+
+    def test_the_office_may_enter_a_past_start(
+        self, api_client, no_lead_time, variation, station_day
+    ):
+        resp = api_client.post(
+            ABOS_URL, _payload(variation, station_day), format="json"
+        )
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert Subscription.objects.get(id=resp.data["id"]).valid_from == PAST_MONDAY
+
+    def test_a_member_request_is_refused_a_past_start(
+        self, no_lead_time, variation, station_day
+    ):
+        serializer = SubscriptionSerializer(
+            data=_payload(variation, station_day),
+            context={"request": _request_for(JasminUserFactory(roles=["member"]))},
+        )
+        with pytest.raises(SubscriptionStartTooSoon):
+            serializer.is_valid()
+
+    def test_a_request_without_a_caller_is_refused_a_past_start(
+        self, no_lead_time, variation, station_day
+    ):
+        serializer = SubscriptionSerializer(data=_payload(variation, station_day))
         with pytest.raises(SubscriptionStartTooSoon):
             serializer.is_valid()
 

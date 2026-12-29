@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 import type { CommissioningAbosListParams } from "@shared/api/generated/models";
 
 vi.mock("react-i18next", () => ({
@@ -115,15 +116,34 @@ const entry = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-function renderPage() {
+function renderPage(
+  wrap: (node: React.ReactNode) => React.ReactNode = (node) => node,
+) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <WaitingListSubscriptions />
-    </QueryClientProvider>,
+    wrap(
+      <QueryClientProvider client={new QueryClient()}>
+        <WaitingListSubscriptions />
+      </QueryClientProvider>,
+    ),
   );
 }
 
 describe("WaitingListSubscriptions", () => {
+  it("does not re-render in a loop on mount", async () => {
+    rows.queued = [
+      entry({ id: "q1", member_string: "Queued first", waiting_list_position: 4 }),
+    ];
+    rows.declinedOrExpired = [];
+    const profiler = profileRenders();
+
+    renderPage((node) => profiler.wrap(node));
+    await screen.findByText("Queued first");
+    await flushMicrotasks();
+
+    expect(profiler.onRender).toHaveBeenCalled();
+    expect(profiler.onRender.mock.calls.length).toBeLessThan(80);
+  });
+
   it("lists the declined and expired offers below the queue, without a position", () => {
     // The declined and expired offers held lower positions than the entries
     // still queued.

@@ -8,7 +8,6 @@ from typing import Any
 
 from ..models import (
     DeliveryStation,
-    DeliveryStationDay,
     SharesDeliveryDay,
     ShareType,
     ShareTypeVariation,
@@ -389,54 +388,14 @@ def get_physical_share_type_variation_totals(
     ]
 
 
-def get_variation_quantity_for_station_day(
-    station_day: DeliveryStationDay,
-    year: int,
-    delivery_week: int,
-    variation: ShareTypeVariation,
-) -> int:
-    """
-    Get total quantity for a variation at a specific station on a specific day.
-
-    Filters by DeliveryStationDay (not just DeliveryStation).
-    Excludes joker deliveries (cancelled/skipped).
-    Does NOT include virtual variation components - counts direct subscriptions only.
-
-    Args:
-        station_day: DeliveryStationDay instance (specific station on specific day)
-        year: Delivery year
-        delivery_week: Delivery week number
-        variation: ShareTypeVariation instance
-
-    Returns:
-        Total quantity of subscriptions
-
-    Example:
-        >>> get_variation_quantity_for_station_day(
-        ...     station_day_obj,
-        ...     2024,
-        ...     10,
-        ...     medium_veg_variation
-        ... )
-        12
-    """
-    # Routes through ``ShareDemandService`` so external-CSV tenants get
-    # their counts from ``ExternalShareDemand`` instead of ``ShareDelivery``.
-    return _demand_service().quantity_for_station_day(
-        station_day_id=station_day.id,
-        year=year,
-        delivery_week=delivery_week,
-        variation_id=variation.id,
-    )
-
-
 def get_variation_quantities_by_station_day(
     *, year: int, delivery_week: int, variation_ids: list[str]
 ) -> dict[tuple[str, str], int]:
-    """Batch counterpart of :func:`get_variation_quantity_for_station_day`: the
-    whole ``(station_day_id, variation_id) -> quantity`` grid in ONE query
-    (routed through ``ShareDemandService`` so external-CSV tenants are covered).
-    Backs the delivery stations/tours overview grid.
+    """How many shares of each of ``variation_ids`` every station day gets in
+    the week: the whole ``(station_day_id, variation_id) -> quantity`` grid in
+    ONE query (routed through ``ShareDemandService`` so external-CSV tenants are
+    covered). Jokered and donated deliveries don't count. Backs the delivery
+    stations/tours overview grid.
 
     ``variation_ids`` are the PHYSICAL overview columns. A virtual-variation
     subscription's demand is recorded against the VIRTUAL variation, but it packs

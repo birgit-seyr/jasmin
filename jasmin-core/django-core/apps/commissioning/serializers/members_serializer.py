@@ -723,10 +723,13 @@ class SubscriptionSerializer(
         # next Monday (valid_from is always a Monday). Only enforced when
         # valid_from is being set or changed — re-saving an existing draft
         # whose (once-valid) start has since slipped into the lead window
-        # shouldn't be blocked. Mirrors the office UI date-picker floor
-        # (``useSubscriptionTerm`` on the frontend). Skipped for an office write
-        # while the tenant is in onboarding mode (see
-        # ``_skips_start_lead_time``); the other checks still apply.
+        # shouldn't be blocked. Mirrors the date-picker floor
+        # (``useSubscriptionTerm`` on the frontend). With a lead time of 0 the
+        # office may enter any start, a past one too; a member's own request
+        # and a registration carry no office request and start on the coming
+        # Monday at the earliest. Skipped for an office write while the tenant
+        # is in onboarding mode (see ``_skips_start_lead_time``); the other
+        # checks still apply.
         valid_from = attrs.get("valid_from")
         if (
             valid_from is not None
@@ -744,7 +747,10 @@ class SubscriptionSerializer(
             from apps.commissioning.utils.iso_week_utils import next_monday
 
             min_weeks = get_min_weeks_from_creation_to_start_delivery()
-            if min_weeks:
+            by_office = has_any_role(
+                self.context.get("request"), *IsOffice.required_roles
+            )
+            if min_weeks or not by_office:
                 base = timezone.localdate() + timedelta(weeks=min_weeks)
                 earliest = next_monday(base)
                 if valid_from < earliest:

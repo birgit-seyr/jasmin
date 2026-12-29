@@ -415,12 +415,12 @@ class MemberEmailAlreadyHasUser(MemberInvitationError):
                 bit for bit in (holder.first_name, holder.last_name) if bit
             ).strip()
             holder_number = holder.member_number
+        # Every JasminError message is logged, so it names nobody: the address
+        # and the holder are in ``details``.
         message = (
-            f"The address {email} already has a user account"
-            + (f" belonging to {holder_name}" if holder_name else "")
-            + (f" (#{holder_number})" if holder_number else "")
-            + ". An email can hold only one login — invite that member, or "
-            "give this one their own address."
+            "This email address already has a user account belonging to "
+            "another member. An email can hold only one login — invite that "
+            "member, or give this one their own address."
         )
         # ``context`` selects the i18next variant
         # (``errors.member.email_already_has_user_<context>``) so the localized

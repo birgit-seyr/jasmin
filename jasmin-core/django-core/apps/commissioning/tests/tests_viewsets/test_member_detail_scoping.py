@@ -110,6 +110,25 @@ class TestMemberDetail_MemberRoleScoping:
         assert resp.data["id"] == my_member.id
         assert resp.data["first_name"] == my_member.first_name
 
+    @pytest.mark.parametrize("crew_role", ["gardener", "staff"])
+    def test_a_member_with_a_crew_role_gets_no_office_fields_either(
+        self, member_caller_client, member_caller, crew_role
+    ):
+        user, my_member = member_caller
+        user.roles = ["member", crew_role]
+        user.save(update_fields=["roles"])
+        my_member.note = "internal office note about this member"
+        my_member.save(update_fields=["note"])
+
+        detail = member_caller_client.get(f"/api/commissioning/members/{my_member.id}/")
+        listing = member_caller_client.get("/api/commissioning/members/")
+
+        assert detail.status_code == status.HTTP_200_OK
+        assert "note" not in detail.data
+        assert "linked_user_info" not in detail.data
+        assert [row["id"] for row in listing.data] == [my_member.id]
+        assert "note" not in listing.data[0]
+
     def test_office_read_still_exposes_internal_fields(self, api_client, member_caller):
         """The narrowing is member-only — office/staff keep the full
         serializer, so the office UI is unaffected."""
@@ -219,12 +238,31 @@ class TestAbos_MemberRoleScoping:
     def test_create_subscription_forbidden(self, member_caller_client):
         # write_permission = IsOffice -> members can never create.
         resp = member_caller_client.post("/api/commissioning/abos/", {}, format="json")
-        assert resp.status_code in (
-            status.HTTP_400_BAD_REQUEST,
-            status.HTTP_403_FORBIDDEN,
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+
+    def test_partial_update_own_subscription_forbidden(
+        self, member_caller_client, member_caller
+    ):
+        _user, my_member = member_caller
+        my_sub = SubscriptionFactory(member=my_member)
+        resp = member_caller_client.patch(
+            f"/api/commissioning/abos/{my_sub.id}/",
+            {"quantity": 5},
+            format="json",
         )
-        # If the perm class lets it through it must be 400, never 201.
-        assert resp.status_code != status.HTTP_201_CREATED
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        my_sub.refresh_from_db()
+        assert my_sub.quantity == 1
+
+    def test_destroy_own_subscription_forbidden(
+        self, member_caller_client, member_caller
+    ):
+        _user, my_member = member_caller
+        my_sub = SubscriptionFactory(member=my_member)
+        resp = member_caller_client.delete(f"/api/commissioning/abos/{my_sub.id}/")
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        # Raises if the row is gone.
+        my_sub.refresh_from_db()
 
 
 # --- ShareDeliveryViewSet ------------------------------------------------

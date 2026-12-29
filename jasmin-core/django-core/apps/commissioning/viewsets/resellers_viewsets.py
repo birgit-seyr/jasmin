@@ -268,7 +268,12 @@ class ResellerViewSet(PIIReadLoggingMixin, RolePermissionsMixin, viewsets.ModelV
         ],
     )
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        return super().list(request, *args, **kwargs)
+        response = super().list(request, *args, **kwargs)
+        # The crew's list carries each reseller's whole contact. A customer
+        # gets only their own reseller, which is no bulk read.
+        if is_privileged(request, privileged_roles=IsStaff.required_roles):
+            self._log_pii_list_response(request, response)
+        return response
 
     def _base_queryset(self) -> QuerySet[Reseller]:
         """Every reseller row this caller may reach, carrying the joins and

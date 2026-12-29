@@ -17,7 +17,6 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from django.db import transaction
-from django.db.models import Q
 
 from ..constants import PURCHASE_DAY
 from ..models import (
@@ -803,22 +802,6 @@ def _correction_order(movement: MovementShareArticle) -> tuple[str, str]:
     return (str(movement.harvest_id or movement.purchase_id or ""), str(movement.pk))
 
 
-def _dimension_filter(
-    share_article_id: str,
-    unit: str | None,
-    size: str | None,
-    storage_id: str | None,
-    movement_type: str | None,
-) -> Q:
-    """The movements of one stock dimension and movement type; an empty
-    storage matches NULL."""
-    q = Q(share_article_id=share_article_id, movement_type=movement_type)
-    q &= Q(unit=unit)
-    q &= Q(size=size)
-    q &= Q(storage_id=storage_id) if storage_id else Q(storage__isnull=True)
-    return q
-
-
 def _renet_corrections(
     actual_corrections: list[MovementShareArticle],
     theoretical_movements: Sequence[tuple[Any, Decimal]],
@@ -865,6 +848,56 @@ def _renet_corrections(
     return changed
 
 
+def _read_reference_days(
+    dates_by_dimension: dict[DimensionKey, set[Any]], movement_types: set[str]
+) -> tuple[
+    dict[DimensionKey, list[MovementShareArticle]],
+    dict[DimensionKey, list[tuple[Any, Decimal]]],
+]:
+    """The corrections each dimension has on its reference days, and the
+    theoretical ``(date, amount)`` pairs of the dimensions that have any: two
+    reads for all dimensions, the second only when there is a correction. They
+    also return the other units, sizes and storages the same articles have on
+    those days; the grouping by dimension drops them."""
+    on_reference_days = MovementShareArticle.objects.filter(
+        share_article_id__in={key[0] for key in dates_by_dimension},
+        movement_type__in=movement_types,
+        date__in={day for days in dates_by_dimension.values() for day in days},
+    )
+    counted = on_reference_days.filter(
+        is_theoretical=False, counted_amount__isnull=False
+    )
+    corrections_by_dimension: dict[DimensionKey, list[MovementShareArticle]] = {}
+    for correction in counted.order_by("date", "pk"):
+        key = correction_dimension(correction)
+        if correction.date in dates_by_dimension.get(key, ()):
+            corrections_by_dimension.setdefault(key, []).append(correction)
+    theoreticals_by_dimension: dict[DimensionKey, list[tuple[Any, Decimal]]] = {}
+    if not corrections_by_dimension:
+        return corrections_by_dimension, theoreticals_by_dimension
+
+    theoreticals = on_reference_days.filter(is_theoretical=True).values_list(
+        "share_article_id",
+        "unit",
+        "size",
+        "storage_id",
+        "movement_type",
+        "date",
+        "amount",
+    )
+    for article_id, unit, size, storage_id, movement_type, day, amount in theoreticals:
+        key = (
+            str(article_id),
+            unit,
+            size,
+            str(storage_id) if storage_id else None,
+            movement_type,
+        )
+        if key in corrections_by_dimension:
+            theoreticals_by_dimension.setdefault(key, []).append((day, amount))
+    return corrections_by_dimension, theoreticals_by_dimension
+
+
 @transaction.atomic
 def recalculate_actual_corrections(
     reference_movements: list[MovementShareArticle],
@@ -872,15 +905,19 @@ def recalculate_actual_corrections(
     *,
     collect_movements: list[MovementShareArticle] | None = None,
 ) -> None:
-    """Recalculate all actual correction movements whose dimensions overlap
-    with the given reference movements.
+    """Recalculate the actual correction movements on the dimensions and days
+    of the given reference movements.
 
     For each actual movement (``is_theoretical=False`` + ``counted_amount IS NOT NULL``)
-    matching the same (share_article, unit, size, storage, movement_type):
+    matching the same (share_article, unit, size, storage, movement_type) and
+    date as a reference movement:
         new_amount = counted_amount − Σ(theoretical amounts for same dimension & date)
     for one actual movement per date, the carrier, and
     new_amount = counted_amount for any other actual movement of that date
-    (see ``_renet_corrections``).
+    (see ``_renet_corrections``). Netting is day-scoped, so a reference
+    movement can change no correction of another day, and only the reference
+    days are read. ``movement_types`` narrows the corrections read to those
+    types; the reference movements' own by default.
 
     ``collect_movements``: when given, the mutated corrections are appended to
     it instead of cascaded here — the caller runs one union cascade at the end
@@ -889,44 +926,34 @@ def recalculate_actual_corrections(
     """
     from .snapshot_service import SnapshotService
 
+    if not reference_movements:
+        return
     if movement_types is None:
         movement_types = {movement.movement_type for movement in reference_movements}
 
-    dimension_keys = {
-        correction_dimension(movement) for movement in reference_movements
-    }
-
-    cascaded_movements: list[MovementShareArticle] = []
+    dates_by_dimension: dict[DimensionKey, set[Any]] = {}
+    for movement in reference_movements:
+        dimension = correction_dimension(movement)
+        dates_by_dimension.setdefault(dimension, set()).add(movement.date)
 
     # Serialize per-dimension with the count-entry path: a
     # concurrent recompute and an actual-count entry must net against the SAME
     # theoretical set, else write-skew leaves the correction permanently off.
     # Taken BEFORE the current_balance cascade below, preserving the global
     # theoretical_sum → current_balance order.
-    lock_theoretical_sums(dimension_keys)
-    for share_article_id, unit, size, storage_id, movement_type in sorted(
-        dimension_keys,
+    lock_theoretical_sums(dates_by_dimension)
+
+    corrections_by_dimension, theoreticals_by_dimension = _read_reference_days(
+        dates_by_dimension, movement_types
+    )
+    cascaded_movements: list[MovementShareArticle] = []
+    for key in sorted(
+        corrections_by_dimension,
         key=lambda k: (k[0], k[1] or "", k[2] or "", k[3] or "", k[4] or ""),
     ):
-        dimension = _dimension_filter(
-            share_article_id, unit, size, storage_id, movement_type
-        )
-        actual_corrections = list(
-            MovementShareArticle.objects.filter(
-                dimension, is_theoretical=False, counted_amount__isnull=False
-            ).order_by("date")
-        )
-        if not actual_corrections:
-            continue
-
-        # Batch-fetch all theoretical movements for this dimension (one query)
-        theoretical_movements = list(
-            MovementShareArticle.objects.filter(dimension, is_theoretical=True)
-            .order_by("date")
-            .values_list("date", "amount")
-        )
+        theoreticals = theoreticals_by_dimension.get(key, [])
         cascaded_movements.extend(
-            _renet_corrections(actual_corrections, theoretical_movements)
+            _renet_corrections(corrections_by_dimension[key], theoreticals)
         )
 
     if cascaded_movements:

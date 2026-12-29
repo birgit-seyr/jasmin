@@ -5,6 +5,7 @@ import {
   useCommissioningAbosList,
   useCommissioningShareTypeVariationsList,
 } from "@shared/api/generated/commissioning/commissioning";
+import { SUBSCRIPTION_LIST_PARAMS } from "@features/abos/hooks/useSubscriptionListData";
 import {
   useSubscriptionVariationStats,
   type StatusSummary,
@@ -18,9 +19,10 @@ import { useTenant } from "@hooks/index";
  * until the catalogue has variations.
  *
  * Self-contained on purpose:
- * - Fetches the FULL subscription set (all statuses, ``{}``). The table's own
- *   query is filtered to ``on_waiting_list=false``, so the waiting-list tile
- *   can't be derived from the page's rows — it would always read 0.
+ * - Reads the table's own query for the active and future tiles and the
+ *   waiting-list query for the waiting tile: the table's rows leave the waiting
+ *   list out, and the rows it leaves out besides are unconfirmed drafts, which
+ *   count in no tile.
  * - Fetches the canonical variation catalogue through the SAME query the
  *   dashboard graph uses, so a variation keeps the same colour across both views.
  */
@@ -30,7 +32,15 @@ export default function SubscriptionStatsCards() {
   const allowsWaitingList = Boolean(
     getSetting("allows_waiting_list_for_subscriptions", true),
   );
-  const { data: subscriptions } = useCommissioningAbosList({});
+  const { data: listed } = useCommissioningAbosList(SUBSCRIPTION_LIST_PARAMS);
+  const { data: waiting } = useCommissioningAbosList(
+    { on_waiting_list: true },
+    { query: { enabled: allowsWaitingList } },
+  );
+  const subscriptions = useMemo(
+    () => [...(listed ?? []), ...(waiting ?? [])],
+    [listed, waiting],
+  );
   // Every physical size, ended ones too — the catalogue the dashboard reads,
   // so both give each size the same colour.
   const { data: variations } = useCommissioningShareTypeVariationsList({

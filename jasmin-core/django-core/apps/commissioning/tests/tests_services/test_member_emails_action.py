@@ -16,24 +16,19 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.commissioning.tests.factories import MemberFactory
+from apps.commissioning.tests.factories import (
+    JasminUserFactory,
+    MemberFactory,
+    SubscriptionFactory,
+)
 from apps.notifications.models import EmailLog
 
 
-def _log(
-    recipient: str,
-    purpose: str,
-    sent_at: datetime.datetime | None = None,
-    status: str = "sent",
-    subject: str = "x",
-) -> EmailLog:
+def _log(recipient: str, purpose: str, **fields: object) -> EmailLog:
     return EmailLog.objects.create(
         recipient=recipient,
-        subject=subject,
-        template="t",
         purpose=purpose,
-        status=status,
-        sent_at=sent_at,
+        **{"subject": "x", "template": "t", "status": "sent", **fields},
     )
 
 
@@ -78,6 +73,119 @@ class TestMemberEmailsAction:
         response = api_client.get(_url(member.id))
         assert response.status_code == 200
         assert response.json() == []
+
+    def test_a_member_without_an_address_still_lists_its_linked_mails(
+        self, tenant, api_client
+    ):
+        member = MemberFactory(email="")
+        linked = _log(
+            "old@hof.example",
+            "accounts.application_approved",
+            related_object_type="member",
+            related_object_id=str(member.id),
+        )
+        _log("", "accounts.welcome_user")
+
+        response = api_client.get(_url(member.id))
+
+        assert [row["id"] for row in response.json()] == [linked.id]
+
+    def test_a_mail_under_another_spelling_is_listed(self, tenant, api_client):
+        member = MemberFactory(email="Anna@Hof.example")
+        row = _log("anna@hof.example", "accounts.invitation")
+
+        response = api_client.get(_url(member.id))
+
+        assert [entry["id"] for entry in response.json()] == [row.id]
+
+    def test_a_mail_to_the_logins_address_is_listed(self, tenant, api_client):
+        user = JasminUserFactory(email="login-of-anna@hof.example")
+        member = MemberFactory(user=user, email="anna-private@hof.example")
+        row = _log("login-of-anna@hof.example", "accounts.password_reset")
+
+        response = api_client.get(_url(member.id))
+
+        assert [entry["id"] for entry in response.json()] == [row.id]
+
+    def test_a_mail_logged_for_the_member_outlives_a_corrected_address(
+        self, tenant, api_client
+    ):
+        member = MemberFactory(email="new@hof.example")
+        row = _log(
+            "old@hof.example",
+            "accounts.application_approved",
+            related_object_type="member",
+            related_object_id=str(member.id),
+        )
+
+        response = api_client.get(_url(member.id))
+
+        assert [entry["id"] for entry in response.json()] == [row.id]
+
+    def test_a_shared_inbox_keeps_two_members_apart(self, tenant, api_client):
+        anna = MemberFactory(email="family@hof.example")
+        bert_login = JasminUserFactory(email="family@hof.example")
+        bert = MemberFactory(user=bert_login, email="family@hof.example")
+        annas = _log(
+            "family@hof.example",
+            "accounts.application_approved",
+            related_object_type="member",
+            related_object_id=str(anna.id),
+        )
+        berts = _log(
+            "family@hof.example",
+            "accounts.invitation",
+            related_object_type="user",
+            related_object_id=str(bert_login.id),
+        )
+        unlinked = _log("family@hof.example", "commissioning.invoice")
+
+        annas_list = api_client.get(_url(anna.id)).json()
+        berts_list = api_client.get(_url(bert.id)).json()
+
+        assert {row["id"] for row in annas_list} == {annas.id, unlinked.id}
+        assert {row["id"] for row in berts_list} == {berts.id, unlinked.id}
+
+    def test_a_subscription_mail_belongs_to_its_member_alone(self, tenant, api_client):
+        anna = MemberFactory(email="family@hof.example")
+        bert = MemberFactory(email="family@hof.example")
+        berts_subscription = SubscriptionFactory(member=bert)
+        # Sent before Bert's address was corrected to the shared one.
+        offer = _log(
+            "bert.old@hof.example",
+            "commissioning.waiting_list_offer",
+            related_object_type="subscription",
+            related_object_id=str(berts_subscription.id),
+        )
+        reminder = _log(
+            "family@hof.example",
+            "commissioning.waiting_list_offer",
+            related_object_type="subscription",
+            related_object_id=str(berts_subscription.id),
+        )
+
+        annas_list = api_client.get(_url(anna.id)).json()
+        berts_list = api_client.get(_url(bert.id)).json()
+
+        assert annas_list == []
+        assert {row["id"] for row in berts_list} == {offer.id, reminder.id}
+
+    def test_a_login_of_no_other_member_follows_the_address(self, tenant, api_client):
+        """A staff login unlinked from the member, or one that never had a
+        member, is nobody else's: its mails to the member's address stay
+        listed."""
+        member = MemberFactory(email="anna@hof.example")
+        staff_login = JasminUserFactory(email="anna@hof.example")
+        invitation = _log(
+            "anna@hof.example",
+            "accounts.invitation",
+            related_object_type="user",
+            related_object_id=str(staff_login.id),
+        )
+
+        response = api_client.get(_url(member.id))
+
+        assert [row["id"] for row in response.json()] == [invitation.id]
 
     def test_projects_audit_relevant_columns(self, tenant, api_client):
         member = MemberFactory(email="m@example.com")

@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import datetime as _dt
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.commissioning.models import (
@@ -31,8 +33,10 @@ from apps.commissioning.services.snapshot_service import SnapshotService
 from apps.commissioning.services.theoretical_objects import (
     TheoreticalSourceData,
     create_theoretical_objects,
+    recalculate_actual_corrections,
 )
 from apps.commissioning.tests.factories import (
+    HarvestFactory,
     ShareArticleFactory,
     ShareContentFactory,
     StorageFactory,
@@ -165,6 +169,102 @@ class TestDayScopedTheoreticalSum:
                 up_to=day1,
             )
         assert total_day1 == Decimal("30")
+
+
+def _harvest_correction(article, storage, *, counted, amount, day):
+    """An entered harvest's correction movement on that day of week 15, carrying
+    ``amount``."""
+    harvest = HarvestFactory(
+        share_article=article, storage=storage, day_number=day, amount=Decimal(counted)
+    )
+    return MovementShareArticle.objects.create(
+        movement_type="HARVEST",
+        is_theoretical=False,
+        harvest=harvest,
+        share_article=article,
+        unit="KG",
+        size="M",
+        storage=storage,
+        counted_amount=Decimal(counted),
+        amount=Decimal(amount),
+        date=make_noon_datetime(2026, 15, day),
+    )
+
+
+def _reads_of_a_renet(reference_movements):
+    """The SELECTs one re-net runs, without its locks. Its savepoint and the
+    search path a tenant connection sets around it are no reads."""
+    with (
+        patch("core.db_locks.acquire_advisory_xact_lock"),
+        CaptureQueriesContext(connection) as captured,
+    ):
+        recalculate_actual_corrections(reference_movements, collect_movements=[])
+    return [
+        query["sql"]
+        for query in captured.captured_queries
+        if query["sql"].startswith("SELECT")
+    ]
+
+
+@pytest.mark.django_db
+class TestRenetIsBoundedToTheReferenceDays:
+    def test_a_day_whose_theoretical_was_deleted_is_renetted(self, tenant):
+        """A correction takes back the whole count once its day's plan is gone."""
+        article = ShareArticleFactory()
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        old_movement = _theoretical_harvest_movement(
+            article, storage, amount="30", day=1
+        )
+        correction = _harvest_correction(
+            article, storage, counted="40", amount="10", day=1
+        )
+        old_movement.theoretical_harvest.delete()
+        assert not MovementShareArticle.objects.filter(pk=old_movement.pk).exists()
+
+        recalculate_actual_corrections([old_movement], collect_movements=[])
+
+        correction.refresh_from_db()
+        assert correction.amount == Decimal("40")
+
+    def test_a_correction_of_another_day_is_left_alone(self, tenant):
+        """A reference movement reaches only the corrections of its own day."""
+        article = ShareArticleFactory()
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        tuesday_plan = _theoretical_harvest_movement(
+            article, storage, amount="30", day=1
+        )
+        thursday = _harvest_correction(
+            article, storage, counted="40", amount="7", day=3
+        )
+
+        recalculate_actual_corrections([tuesday_plan], collect_movements=[])
+
+        thursday.refresh_from_db()
+        assert thursday.amount == Decimal("7")
+
+    def test_reads_do_not_grow_with_the_dimensions(self, tenant):
+        """Corrections and theoreticals are each read once for all dimensions."""
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        references = []
+        for _ in range(3):
+            article = ShareArticleFactory()
+            references.append(
+                _theoretical_harvest_movement(article, storage, amount="30", day=1)
+            )
+            _harvest_correction(article, storage, counted="40", amount="10", day=1)
+
+        assert len(_reads_of_a_renet(references)) == 2
+
+    def test_without_corrections_the_theoreticals_are_not_read(self, tenant):
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        references = [
+            _theoretical_harvest_movement(
+                ShareArticleFactory(), storage, amount="30", day=1
+            )
+            for _ in range(3)
+        ]
+
+        assert len(_reads_of_a_renet(references)) == 1
 
 
 @pytest.mark.django_db

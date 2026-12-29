@@ -16,8 +16,10 @@ from __future__ import annotations
 import pytest
 from django.db import IntegrityError, transaction
 
-from apps.commissioning.models import Purchase
+from apps.commissioning.constants import PURCHASE_DAY
+from apps.commissioning.models import AdditionalTheoreticalPurchase, Purchase
 from apps.commissioning.tests.factories import (
+    AdditionalTheoreticalPurchaseFactory,
     PurchaseFactory,
     ResellerFactory,
     ShareArticleFactory,
@@ -157,6 +159,54 @@ class TestPurchaseNoSellerUniqueConstraint:
                 year=2026, delivery_week=23, day_number=1, share_article=article
             ).count()
             == 2
+        )
+
+
+@pytest.mark.django_db
+class TestAdditionalPurchaseNoSellerUniqueConstraint:
+    """An additional planned purchase without a supplier is one row per weekly
+    slot and storage. ``save()`` validates the constraint itself, so the
+    database's own refusal is reached through ``bulk_create``."""
+
+    @staticmethod
+    def _slot(article, storage, day_number=PURCHASE_DAY):
+        return {
+            "year": 2026,
+            "delivery_week": 15,
+            "day_number": day_number,
+            "share_article": article,
+            "unit": "KG",
+            "size": "M",
+            "storage": storage,
+            "seller": None,
+        }
+
+    @pytest.mark.parametrize("day_number", [PURCHASE_DAY, None])
+    def test_a_second_row_without_a_supplier_is_refused(self, tenant, day_number):
+        article = ShareArticleFactory(is_purchased=True)
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        slot = self._slot(article, storage, day_number)
+        AdditionalTheoreticalPurchaseFactory(**slot)
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            AdditionalTheoreticalPurchase.objects.bulk_create(
+                [AdditionalTheoreticalPurchase(**slot, amount=3)]
+            )
+
+    def test_another_storage_or_a_supplier_keeps_its_own_row(self, tenant):
+        article = ShareArticleFactory(is_purchased=True)
+        slot = self._slot(article, StorageFactory(is_short_term_harvest_storage=True))
+        long_term = StorageFactory(
+            is_short_term_harvest_storage=False, is_long_term_harvest_storage=True
+        )
+
+        AdditionalTheoreticalPurchaseFactory(**slot)
+        AdditionalTheoreticalPurchaseFactory(**{**slot, "storage": long_term})
+        AdditionalTheoreticalPurchaseFactory(**{**slot, "seller": ResellerFactory()})
+
+        assert (
+            AdditionalTheoreticalPurchase.objects.filter(share_article=article).count()
+            == 3
         )
 
 

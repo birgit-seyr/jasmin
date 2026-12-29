@@ -40,7 +40,6 @@ from rest_framework.response import Response
 from apps.authz.permissions import (
     IsOffice,
     IsOfficeOrMember,
-    IsStaff,
     RolePermissionsMixin,
 )
 from apps.shared.pii_logging import PIIReadLoggingMixin
@@ -74,7 +73,7 @@ from ..schemas import (
     EXPORT_DATE_RANGE_PARAMETERS,
     catalogue_param,
 )
-from ..scoping import enforce_privileged, scope_to_member
+from ..scoping import enforce_privileged, is_privileged, scope_to_member
 from ..serializers import (
     AdminConfirmationRequestSerializer,
     MemberCreateRequestSerializer,
@@ -86,6 +85,7 @@ from ..serializers import (
     SubscriptionSerializer,
 )
 from ..services import ConsentService, MemberService, SubscriptionService
+from ..services.member_email import member_email_log_filter
 from ..services.onboarding_policy import (
     assert_departed_member_subscription_confirmable,
     assert_member_email_action_allowed,
@@ -301,7 +301,7 @@ def _build_member_queryset(request: Request, *, filtered: bool) -> QuerySet[Memb
         priority=Case(
             When(
                 admin_confirmed=False,
-                admin_rejection_reason__isnull=True,
+                admin_rejected_at__isnull=True,
                 then=0,
             ),
             default=1,
@@ -324,7 +324,12 @@ def _parse_required_effective_at(request: Request):
     """Parse + validate a required ``effective_at`` (YYYY-MM-DD) from the body,
     raising the project's ``CommissioningError`` envelope on missing/bad input.
     Shared by the office + member cancellation flows."""
-    return parse_body_date(request, "effective_at", code_prefix="member.cancel")
+    return parse_body_date(
+        request,
+        "effective_at",
+        required_code="member.cancel.effective_at_required",
+        format_code="member.cancel.effective_at_format",
+    )
 
 
 @extend_schema_view(
@@ -380,16 +385,17 @@ class MemberViewSet(
         # ``MemberSerializer`` exposes ``__all__`` + office-internal fields
         # (free-text ``note``, the admin confirm/reject audit trail,
         # ``linked_user_info``) — ``read_only_fields`` guards writes, not
-        # reads. So serve member-role callers a narrowed self-read serializer
-        # on the read actions; staff keep the office serializer. Writes are
-        # office-only, and anonymous / schema-generation falls through to the
-        # office serializer (the documented response shape).
+        # reads. So every caller without an office role, a member who also
+        # packs or gardens included, gets a narrowed self-read serializer on
+        # the read actions. Writes are office-only, and anonymous / schema
+        # generation falls through to the office serializer (the documented
+        # response shape).
         request = self.request
         if (
             self.action in {"list", "retrieve"}
             and getattr(request, "user", None)
             and request.user.is_authenticated
-            and not IsStaff().has_permission(request, self)
+            and not is_privileged(request)
         ):
             return MemberSelfReadSerializer
         # Office writes while the tenant is in onboarding mode may set the
@@ -435,7 +441,12 @@ class MemberViewSet(
         responses={200: MemberSerializer(many=True)},
     )
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        return super().list(request, *args, **kwargs)
+        response = super().list(request, *args, **kwargs)
+        # The office's list carries each member's whole record. A member gets
+        # only their own row, which is no bulk read.
+        if is_privileged(request):
+            self._log_pii_list_response(request, response)
+        return response
 
     def get_queryset(self) -> QuerySet[Member]:
         return _build_member_queryset(self.request, filtered=self.action == "list")
@@ -781,13 +792,12 @@ class MemberViewSet(
 
     @extend_schema(
         description=(
-            "Every EmailLog row whose recipient matches this member's "
-            "email address — projected to the audit-relevant columns "
-            "(purpose, subject, status, sent_at, delivered_at). Used by "
-            "the office UI's per-member 'Sent emails' modal to answer "
-            '"did this member receive the application_approved mail?". '
-            "Returns the empty list when the member has no email on "
-            "file."
+            "The EmailLog rows of this member: those logged for the member "
+            "or its login, and those sent to the member's or the login's "
+            "address in any spelling, leaving out rows logged for another "
+            "member or login. Projected to the audit-relevant columns "
+            "(purpose, subject, status, sent_at, delivered_at) for the "
+            "office's 'Sent emails' modal."
         ),
         responses={200: MemberEmailLogSerializer(many=True)},
     )
@@ -797,15 +807,8 @@ class MemberViewSet(
         member: Member = self.get_object()
         from apps.notifications.models import EmailLog
 
-        if not member.email:
-            return Response([], status=status.HTTP_200_OK)
-
-        # ``recipient`` is a plain CharField mirroring whatever
-        # ``email_service.send_email`` wrote — equality match is
-        # correct, no case-folding (the service stores the raw value
-        # from the Member.email column).
         rows = (
-            EmailLog.objects.filter(recipient=member.email)
+            EmailLog.objects.filter(member_email_log_filter(member))
             .order_by("-created_at")
             .values(
                 "id",
@@ -1424,7 +1427,10 @@ class SubscriptionViewSet(
             )
 
         effective_at = parse_body_date(
-            request, "effective_at", code_prefix="subscription.cancel"
+            request,
+            "effective_at",
+            required_code="subscription.cancel.effective_at_required",
+            format_code="subscription.cancel.effective_at_format",
         )
 
         cancel_and_notify(
@@ -1503,8 +1509,6 @@ class SubscriptionViewSet(
         new_valid_until = parse_body_date(
             request,
             "valid_until",
-            required=False,
-            code_prefix="subscription.bulk_renew",
             format_code="subscription.bulk_renew.invalid_valid_until",
         )
 

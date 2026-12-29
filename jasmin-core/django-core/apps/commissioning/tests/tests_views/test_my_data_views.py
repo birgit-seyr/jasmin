@@ -15,6 +15,7 @@ from decimal import Decimal
 
 import pytest
 import time_machine
+from django.conf import settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -41,6 +42,10 @@ from apps.commissioning.tests.factories import (
     ShareTypeVariationFactory,
     ShareTypeVariationGrossPriceFactory,
     SubscriptionFactory,
+)
+from apps.commissioning.views.my_data_views import (
+    MyCoopShareSubscribeView,
+    MySubscriptionSubscribeView,
 )
 
 URL_MY_MEMBER = reverse("my_member_data")
@@ -679,7 +684,7 @@ class TestMySubscriptionSubscribe:
             "share_type_variation": str(variation.id),
             "quantity": 1,
             "payment_cycle": str(payment_cycle.id),
-            "valid_from": "2026-01-05",  # a Monday
+            "valid_from": "2026-04-06",  # the suite's Monday
             "valid_until": "2026-12-27",  # a Sunday (term end; no open-ended subs)
             "default_delivery_station_day": str(dsd.id),
         }
@@ -719,6 +724,50 @@ class TestMySubscriptionSubscribe:
         sub = Subscription.objects.get(member=member)
         assert sub.admin_confirmed is False
         assert sub.is_trial is False
+
+    # ---- Start without a lead time ----
+    def _no_lead_time(self, tenant):
+        from django.utils import timezone
+
+        from apps.shared.tenants.models import TenantSettings
+
+        return TenantSettings.objects.create(
+            tenant=tenant,
+            valid_from=timezone.now() - datetime.timedelta(seconds=1),
+            min_weeks_from_creation_to_start_delivery=0,
+        )
+
+    def test_a_past_start_is_refused_without_a_lead_time(self, member_user, tenant):
+        self._no_lead_time(tenant)
+        MemberFactory(user=member_user)
+        variation, payment_cycle, dsd = self._setup()
+
+        resp = _client_for(member_user).post(
+            URL_SUB_SUBSCRIBE,
+            self._payload(variation, payment_cycle, dsd, valid_from="2026-03-30"),
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+        assert resp.data["code"] == "subscription.start_too_soon"
+        assert resp.data["details"]["earliest"] == "2026-04-06"
+        assert Subscription.objects.count() == 0
+
+    def test_this_monday_is_accepted_without_a_lead_time(self, member_user, tenant):
+        self._no_lead_time(tenant)
+        member = MemberFactory(user=member_user)
+        variation, payment_cycle, dsd = self._setup()
+
+        resp = _client_for(member_user).post(
+            URL_SUB_SUBSCRIBE,
+            self._payload(variation, payment_cycle, dsd),
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert Subscription.objects.get(member=member).valid_from == datetime.date(
+            2026, 4, 6
+        )
 
     # ---- Term end ----
     def _one_year_terms(self, tenant):
@@ -1296,6 +1345,46 @@ class TestMySubscriptionSubscribe:
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert resp.data["code"] == "subscription.contract_agreement_required"
         assert ConsentRecord.objects.count() == 0
+
+
+@pytest.mark.django_db
+class TestSelfSubscribeRateLimit:
+    """A member's own subscription and cooperative-share requests share one
+    hourly budget per login."""
+
+    # The hourly rate of the ``self_subscribe`` scope.
+    BUDGET = 20
+
+    @pytest.mark.parametrize(
+        "view", [MyCoopShareSubscribeView, MySubscriptionSubscribeView]
+    )
+    def test_both_views_run_under_the_scope(self, view):
+        assert view.throttle_scope == "self_subscribe"
+        rates = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+        assert rates["self_subscribe"] == f"{self.BUDGET}/hour"
+
+    def test_the_request_after_the_budget_is_refused(self, member_user, tenant):
+        client = _client_for(member_user)
+        # Without a member record each request answers 404 and still counts.
+        for _ in range(self.BUDGET):
+            resp = client.post(URL_SUB_SUBSCRIBE, {}, format="json")
+            assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+        resp = client.post(URL_COOP_SUBSCRIBE, {}, format="json")
+
+        assert resp.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert resp.data["code"] == "throttled"
+        assert "Retry-After" in resp.headers
+
+    def test_another_login_keeps_its_own_budget(self, member_user, tenant):
+        client = _client_for(member_user)
+        for _ in range(self.BUDGET):
+            client.post(URL_SUB_SUBSCRIBE, {}, format="json")
+
+        other = _client_for(JasminUserFactory(roles=["member"]))
+        resp = other.post(URL_SUB_SUBSCRIBE, {}, format="json")
+
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
 
 
 # ---------------------------------------------------------------------------

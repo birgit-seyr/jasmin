@@ -50,6 +50,22 @@ class TestCreateShareArticleSorter:
         assert result[0]["share_article_name"] == "Apple"
         assert result[1]["share_article_name"] == "Tomato"
 
+    def test_names_sort_by_their_letters_whatever_case_and_accents(self):
+        names = ["Zwiebeln", "apfel", "Äpfel", "Straße", "Strasse", "Birnen", "Öl"]
+        articles = [
+            {"share_article_name": name, "unit": "KG", "size": "M"} for name in names
+        ]
+
+        assert [row["share_article_name"] for row in sort_share_articles(articles)] == [
+            "apfel",
+            "Äpfel",
+            "Birnen",
+            "Öl",
+            "Strasse",
+            "Straße",
+            "Zwiebeln",
+        ]
+
     def test_sorts_by_unit_within_same_name(self):
         unit_order = [c[0] for c in UnitOptions.choices]
         articles = [

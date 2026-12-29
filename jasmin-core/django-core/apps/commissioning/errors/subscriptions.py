@@ -178,8 +178,7 @@ class CoopShareConfirmedFieldsLocked(ConflictError):
 
 
 class CoopShareNotPending(ConflictError):
-    """An onboarding-mode confirm of a coop share that is already confirmed or
-    cancelled. A manual confirmation date may only date a pending share, so an
+    """A confirm of a coop share that is already confirmed or cancelled. An
     existing confirmation or cancellation is never re-stamped."""
 
     code = "coop_share.not_pending"
@@ -423,14 +422,14 @@ class SubscriptionStartTooSoon(BadRequestError):
     """``valid_from`` is earlier than the tenant's required lead time
     (``min_weeks_from_creation_to_start_delivery`` weeks from now, snapped to
     the next Monday). The office UI's date picker already floors the choice;
-    this is the backstop for direct API calls."""
+    this is the backstop for direct API calls. ``min_weeks`` is 0 on a farm
+    without a lead time, where only the coming Monday is the floor."""
 
     code = "subscription.start_too_soon"
 
     def __init__(self, *, valid_from, earliest, min_weeks: int) -> None:
         super().__init__(
-            f"Subscription cannot start before {earliest} "
-            f"({min_weeks} week(s) lead time required).",
+            f"Subscription cannot start before {earliest}.",
             field="valid_from",
             details={
                 "valid_from": str(valid_from),
@@ -441,9 +440,11 @@ class SubscriptionStartTooSoon(BadRequestError):
 
 
 class SubscriptionEndBeyondTerm(BadRequestError):
-    """A member's own subscription request ends after the term the tenant's
-    rule gives it (end of season, or one year). The subscribe form fills the
-    end in itself; this is the backstop for direct API calls."""
+    """A subscription someone asks for themselves ends after the term the
+    tenant's rules give it: the trial length for a trial, else the end of the
+    season or of one year. The subscribe form fills the end in itself; this is
+    the backstop for direct API calls. The office's own create is not held to
+    it."""
 
     code = "subscription.end_beyond_term"
 

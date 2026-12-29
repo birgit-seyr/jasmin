@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable, Iterable
 from typing import Any
 
@@ -48,10 +49,22 @@ def size_order_annotation():
     return Case(*whens, default=Value(UNKNOWN_SORT_ORDER), output_field=IntegerField())
 
 
+def alphabetical_key(name: str) -> tuple[str, str]:
+    """A name's place in a list people read: by its letters, whatever their
+    case and accents, so "Äpfel" stands with "Apfel" and not after "Zwiebeln",
+    and "ß" counts as "ss". The name as written settles a tie."""
+    letters = "".join(
+        character
+        for character in unicodedata.normalize("NFKD", name.casefold())
+        if not unicodedata.combining(character)
+    )
+    return (letters, name)
+
+
 def create_share_article_sorter(
     unit_choices: type[TextChoices] | None = None,
     size_choices: type[TextChoices] | None = None,
-) -> Callable[[dict[str, Any]], tuple[str, int, int]]:
+) -> Callable[[dict[str, Any]], tuple[tuple[str, str], int, int]]:
     """
     Create a sorting function for share articles.
 
@@ -75,11 +88,11 @@ def create_share_article_sorter(
     unit_order = {choice[0]: idx for idx, choice in enumerate(unit_choices.choices, 1)}
     size_order = {choice[0]: idx for idx, choice in enumerate(size_choices.choices, 1)}
 
-    def get_sort_key(item: dict[str, Any]) -> tuple[str, int, int]:
+    def get_sort_key(item: dict[str, Any]) -> tuple[tuple[str, str], int, int]:
         """
         Custom sorting function for share articles.
 
-        Sorts by: share_article_name -> unit -> size
+        Sorts by: share_article_name (alphabetically) -> unit -> size
         """
         share_article_name = item.get("share_article_name") or ""
         unit = item.get("unit") or ""
@@ -89,7 +102,11 @@ def create_share_article_sorter(
         unit_order_value = unit_order.get(unit, UNKNOWN_SORT_ORDER)
         size_order_value = size_order.get(size, UNKNOWN_SORT_ORDER)
 
-        return (share_article_name, unit_order_value, size_order_value)
+        return (
+            alphabetical_key(share_article_name),
+            unit_order_value,
+            size_order_value,
+        )
 
     return get_sort_key
 

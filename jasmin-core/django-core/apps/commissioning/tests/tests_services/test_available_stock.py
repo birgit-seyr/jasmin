@@ -719,6 +719,38 @@ class TestTheStockAtTheStartOfTheWeek:
         assert row["current_stock_begin_of_week"] == 6.0
         assert row["harvested_this_week"] == 6.0
 
+    def test_an_unplanned_row_stands_in_the_alphabet_among_the_planned(self, tenant):
+        basil = ShareArticleFactory(name="Basilikum im Bund")
+        mushrooms = ShareArticleFactory(name="Champignons braun")
+        cucumbers = ShareArticleFactory(name="Gurken lang")
+        line = self._planned(basil)
+        ShareContentFactory(
+            share=line.share,
+            share_article=cucumbers,
+            delivery_station=line.delivery_station,
+            amount=Decimal("3"),
+            unit="KG",
+            size="M",
+        )
+        field = StorageFactory(is_short_term_harvest_storage=True)
+        _harvest_movement(mushrooms, 9, "6", field, entered=True)
+
+        with _stock_on({}):
+            rows = ShareContentService().get_share_content_for_week(
+                year=2026, delivery_week=WEEK, share_option="HARVEST_SHARE"
+            )
+
+        ours = {basil.id, mushrooms.id, cucumbers.id}
+        assert [
+            (row["share_article_name"], row.get("is_stock_only", False))
+            for row in rows
+            if row["share_article"] in ours
+        ] == [
+            ("Basilikum im Bund", False),
+            ("Champignons braun", True),
+            ("Gurken lang", False),
+        ]
+
     def test_takes_in_the_purchases_entered_this_week(self, tenant):
         carrots = ShareArticleFactory()
         line = self._planned(carrots)

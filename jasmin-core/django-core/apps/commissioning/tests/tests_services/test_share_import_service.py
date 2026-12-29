@@ -846,31 +846,36 @@ class TestApplyTriggersRecompute:
     transaction.
     """
 
-    def _do_apply(self, world, *, quantity: int = 9) -> ShareImportBatch:
+    def _previewed(self, *, quantity: int = 9, week: int = 15):
+        """A batch of ``week`` ready to apply, with its rows and its uploader."""
         user = JasminUserFactory(roles=["office"])
-        data = _csv_bytes(
-            [
-                {
-                    "year": 2026,
-                    "delivery_week": 15,
-                    "delivery_station_code": "STN-1",
-                    "delivery_day_code": "WED",
-                    "variation_code": "VEG-M",
-                    "quantity": quantity,
-                }
-            ]
-        )
         batch = ShareImportService.ingest_upload(
-            file_bytes=data,
+            file_bytes=_week_csv(quantity, week=week),
             original_filename=f"q{quantity}.csv",
             year=2026,
-            delivery_week=15,
+            delivery_week=week,
             uploaded_by=user,
         )
         outcome = ShareImportService.parse_and_validate(batch)
         ShareImportService.build_preview(batch, outcome.rows)
-        ShareImportService.apply(batch, outcome.rows, applied_by=user)
+        return batch, outcome.rows, user
+
+    def _do_apply(self, world, *, quantity: int = 9) -> ShareImportBatch:
+        batch, rows, user = self._previewed(quantity=quantity)
+        ShareImportService.apply(batch, rows, applied_by=user)
         return batch
+
+    def _weeks_locked_by_apply(self, monkeypatch, *, week: int) -> list[str]:
+        """The ``share_import`` locks an apply of ``week`` takes, in order."""
+        batch, rows, user = self._previewed(week=week)
+        locked: list[str] = []
+        monkeypatch.setattr(
+            "apps.commissioning.services.share_import_service"
+            ".acquire_advisory_xact_lock",
+            locked.append,
+        )
+        ShareImportService.apply(batch, rows, applied_by=user)
+        return locked
 
     def test_apply_invokes_recompute_with_week_share_ids(
         self, import_world, monkeypatch
@@ -886,11 +891,10 @@ class TestApplyTriggersRecompute:
 
         self._do_apply(import_world)
 
-        # apply() recomputes the imported week, then forward-seeds the
-        # next week (a copy flagged as an estimate) and recomputes that
-        # too — two calls, imported week first.
-        assert len(captured) == 2
-        # First call carries the ids of every Share for the imported week.
+        # apply() forward-seeds the next week (a copy flagged as an
+        # estimate) and recomputes both weeks in one call, so the recompute
+        # takes its locks in a single sorted pass.
+        assert len(captured) == 1
         expected_ids = {
             str(s)
             for s in Share.objects.filter(year=2026, delivery_week=15).values_list(
@@ -898,8 +902,6 @@ class TestApplyTriggersRecompute:
             )
         }
         assert expected_ids
-        assert captured[0] == expected_ids
-        # Second call carries the forward-seeded next week's Shares.
         seeded_ids = {
             str(s)
             for s in Share.objects.filter(year=2026, delivery_week=16).values_list(
@@ -907,7 +909,23 @@ class TestApplyTriggersRecompute:
             )
         }
         assert seeded_ids
-        assert captured[1] == seeded_ids
+        assert captured[0] == expected_ids | seeded_ids
+
+    def test_apply_locks_its_week_and_the_next(self, import_world, monkeypatch):
+        """The seed replaces the next week's demand, so an apply holds that
+        week's lock too, after its own."""
+        assert self._weeks_locked_by_apply(monkeypatch, week=15) == [
+            "share_import:2026:15",
+            "share_import:2026:16",
+        ]
+
+    def test_the_last_week_of_a_year_locks_the_first_of_the_next(
+        self, import_world, monkeypatch
+    ):
+        assert self._weeks_locked_by_apply(monkeypatch, week=53) == [
+            "share_import:2026:53",
+            "share_import:2027:1",
+        ]
 
     def test_reimport_recomputes_again_on_second_apply(self, import_world, monkeypatch):
         """The whole motivation for this wiring: a corrected reimport
@@ -925,10 +943,9 @@ class TestApplyTriggersRecompute:
         self._do_apply(import_world, quantity=9)
         self._do_apply(import_world, quantity=12)
 
-        # Each apply recomputes twice: the imported week plus the
-        # forward-seeded next week. Two applies → four calls. The point
-        # of the test stands — a corrected reimport recomputes again.
-        assert call_count["n"] == 4
+        # Each apply recomputes once, the imported week together with the
+        # forward-seeded next week. Two applies → two calls.
+        assert call_count["n"] == 2
 
     def test_recompute_failure_rolls_back_the_import(self, import_world, monkeypatch):
         """If recompute raises, the whole atomic block must unwind:

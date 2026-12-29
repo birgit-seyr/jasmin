@@ -39,7 +39,7 @@ import { useShareTypes } from "@hooks/useShareTypes";
 // WaitingListed drafts are excluded — they live on the WaitingListSubscriptions page
 // until the office promotes them via confirm — and so are the drafts of
 // offers declined or expired, which that page shows for deleting.
-const LIST_PARAMS = {
+export const SUBSCRIPTION_LIST_PARAMS = {
   on_waiting_list: false,
   waiting_list_offer_declined_or_expired: false,
 };
@@ -111,7 +111,7 @@ export function useSubscriptionListData() {
   // ``isLoading``) so the grid overlay shows on every refetch — with the
   // global ``staleTime: 0`` a cached remount has ``isLoading === false``.
   const { data: subscriptionsData, isFetching } =
-    useCommissioningAbosList(LIST_PARAMS);
+    useCommissioningAbosList(SUBSCRIPTION_LIST_PARAMS);
 
   const data = useMemo(
     () => (subscriptionsData ?? []) as unknown as SubscriptionRecord[],
@@ -144,7 +144,7 @@ export function useSubscriptionListData() {
       if (!record.on_waiting_list) {
         writeSavedRowIntoQuery(
           queryClient,
-          getCommissioningAbosListQueryKey(LIST_PARAMS),
+          getCommissioningAbosListQueryKey(SUBSCRIPTION_LIST_PARAMS),
           record,
           action,
         );

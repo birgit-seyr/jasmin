@@ -188,11 +188,19 @@ class TestCoopShareEmails:
         assert context["amount_of_coop_shares"] == "3"
         assert "300" in context["total_value"]
 
-    def test_confirming_again_sends_nothing(self, api_client, tenant):
+    def test_confirming_again_is_refused_and_sends_nothing(self, api_client, tenant):
         share = CoopShareFactory(member=MemberFactory(admin_confirmed=True))
         self._confirm(api_client, share)
 
-        assert _sent(self._confirm(api_client, share), self.CONFIRMED) == []
+        with (
+            patch(_SEND, return_value=True) as send,
+            TestCase.captureOnCommitCallbacks(execute=True),
+        ):
+            response = api_client.post(reverse("coop_shares-confirm", args=[share.pk]))
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.data["code"] == "coop_share.not_pending"
+        assert _sent(send, self.CONFIRMED) == []
 
     @pytest.mark.parametrize(
         "member_fields",

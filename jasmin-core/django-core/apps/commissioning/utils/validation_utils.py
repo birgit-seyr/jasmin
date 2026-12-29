@@ -10,7 +10,7 @@ directly — callers don't need any error handling.
 from __future__ import annotations
 
 import datetime
-from typing import Any, Literal, overload
+from typing import Any, overload
 
 from rest_framework.request import Request
 
@@ -81,10 +81,8 @@ def parse_body_date(
     request: Request,
     field: str,
     *,
-    required: Literal[True] = True,
-    code_prefix: str,
-    required_code: str | None = None,
-    format_code: str | None = None,
+    format_code: str,
+    required_code: str,
 ) -> datetime.date: ...
 
 
@@ -93,10 +91,8 @@ def parse_body_date(
     request: Request,
     field: str,
     *,
-    required: Literal[False],
-    code_prefix: str,
-    required_code: str | None = None,
-    format_code: str | None = None,
+    format_code: str,
+    required_code: None = None,
 ) -> datetime.date | None: ...
 
 
@@ -104,30 +100,28 @@ def parse_body_date(
     request: Request,
     field: str,
     *,
-    required: bool = True,
-    code_prefix: str,
+    format_code: str,
     required_code: str | None = None,
-    format_code: str | None = None,
 ) -> datetime.date | None:
     """Parse an ISO ``YYYY-MM-DD`` date from the request BODY.
 
-    Returns the parsed :class:`datetime.date`; ``None`` when the field is
-    absent/empty and ``required=False`` (e.g. an optional ``valid_until``).
+    The field is required exactly when ``required_code`` is given; without it
+    an absent or empty field returns ``None`` (e.g. an optional
+    ``valid_until``).
 
-    Raises :class:`apps.commissioning.errors.CommissioningError` (HTTP 400) with
-    a stable per-case ``code`` on missing/malformed input. The codes default to
-    ``<code_prefix>.<field>_required`` / ``<code_prefix>.<field>_format``; pass
-    ``required_code`` / ``format_code`` to preserve a pre-existing non-standard
-    code (so consolidating the call site doesn't change the wire contract).
+    Raises :class:`apps.commissioning.errors.CommissioningError` (HTTP 400)
+    with ``required_code`` on a missing and ``format_code`` on a malformed
+    value. The caller writes both codes out as literals, which is where the
+    i18n coverage test reads them.
     """
     raw = body(request).get(field)
     if not raw:
-        if not required:
+        if required_code is None:
             return None
         raise CommissioningError(
             "This field is required.",
             field=field,
-            code=required_code or f"{code_prefix}.{field}_required",
+            code=required_code,
         )
     try:
         return datetime.date.fromisoformat(str(raw))
@@ -135,7 +129,7 @@ def parse_body_date(
         raise CommissioningError(
             "Expected YYYY-MM-DD.",
             field=field,
-            code=format_code or f"{code_prefix}.{field}_format",
+            code=format_code,
         ) from exc
 
 
@@ -206,12 +200,7 @@ def validate_bulk_document_request(request: Request) -> dict[str, Any]:
     # issue a delivery note or invoice carrying a date nobody asked for — on a
     # document that is legally immutable once finalized. Absent / empty still
     # means "derive it", which is what the office UI sends.
-    date = parse_body_date(
-        request,
-        "date",
-        required=False,
-        code_prefix="bulk_documents",
-    )
+    date = parse_body_date(request, "date", format_code="bulk_documents.date_format")
 
     if model not in ["delivery_note", "invoice"]:
         raise CommissioningError(

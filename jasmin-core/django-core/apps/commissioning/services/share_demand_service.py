@@ -41,7 +41,6 @@ from ..models import (
 
 DemandByVariation = dict[str, int]  # {variation_id: qty}
 DemandByStation = dict[str, int]  # {delivery_station_id: qty}
-DemandByStationDay = dict[str, int]  # {delivery_station_day_id: qty}
 
 # A station day's capacity is taken by the main share types; an additional
 # share rides along in a member's box.
@@ -62,15 +61,6 @@ class _DemandBackend(Protocol):
     def quantity_by_station(self, share: Share) -> DemandByStation: ...
 
     def variation_totals(self, year: int, delivery_week: int) -> DemandByVariation: ...
-
-    def quantity_for_station_day(
-        self,
-        *,
-        station_day_id: str,
-        year: int,
-        delivery_week: int,
-        variation_id: str,
-    ) -> int: ...
 
     def aggregated_rows(
         self,
@@ -147,27 +137,6 @@ class SubscriptionDemandBackend:
             .annotate(n=Sum("subscription__quantity"))
         )
         return {r["share__share_type_variation_id"]: int(r["n"] or 0) for r in rows}
-
-    def quantity_for_station_day(
-        self,
-        *,
-        station_day_id: str,
-        year: int,
-        delivery_week: int,
-        variation_id: str,
-    ) -> int:
-        return (
-            ShareDelivery.objects.shippable()
-            .filter(
-                delivery_station_day_id=station_day_id,
-                share__year=year,
-                share__delivery_week=delivery_week,
-                share__share_type_variation_id=variation_id,
-            )
-            .aggregate(n=Sum("subscription__quantity"))
-            .get("n")
-            or 0
-        )
 
     def aggregated_rows(
         self,
@@ -272,7 +241,7 @@ class SubscriptionDemandBackend:
     ) -> int:
         # Capacity is in SHARES, so weight by subscription quantity (a
         # quantity=3 subscription occupies 3 slots), matching this backend's
-        # quantity_for_station_day, the external backend, and the
+        # ``aggregated_rows``, the external backend, and the
         # DeliveryStationDay.capacity docstring. Counting rows would under-occupy
         # multi-quantity subscriptions and let a capped station-day overfill.
         # A subscription holds its slot whatever its joker or opt-in state, so
@@ -442,26 +411,6 @@ class ExternalDemandBackend:
             .annotate(n=Sum("quantity"))
         )
         return {r["share_type_variation_id"]: int(r["n"]) for r in rows}
-
-    def quantity_for_station_day(
-        self,
-        *,
-        station_day_id: str,
-        year: int,
-        delivery_week: int,
-        variation_id: str,
-    ) -> int:
-        return (
-            ExternalShareDemand.objects.filter(
-                year=year,
-                delivery_week=delivery_week,
-                delivery_station_day_id=station_day_id,
-                share_type_variation_id=variation_id,
-            )
-            .aggregate(n=Sum("quantity"))
-            .get("n")
-            or 0
-        )
 
     def aggregated_rows(
         self,
@@ -649,22 +598,6 @@ class ShareDemandService:
     @classmethod
     def variation_totals(cls, year: int, delivery_week: int) -> DemandByVariation:
         return _resolve_backend().variation_totals(year, delivery_week)
-
-    @classmethod
-    def quantity_for_station_day(
-        cls,
-        *,
-        station_day_id: str,
-        year: int,
-        delivery_week: int,
-        variation_id: str,
-    ) -> int:
-        return _resolve_backend().quantity_for_station_day(
-            station_day_id=station_day_id,
-            year=year,
-            delivery_week=delivery_week,
-            variation_id=variation_id,
-        )
 
     @classmethod
     def aggregated_rows(

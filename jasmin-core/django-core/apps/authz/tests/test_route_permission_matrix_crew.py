@@ -548,6 +548,9 @@ CREW_MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/staff/weekly_plan/", "post", "staff", "deny"),
     ("/api/staff/weekly_plan/", "post", "gardener", "deny"),
     ("/api/staff/weekly_plan/", "post", "office", "4xx"),
+    ("/api/staff/weekly_plan/copy/", "post", "staff", "deny"),
+    ("/api/staff/weekly_plan/copy/", "post", "gardener", "deny"),
+    ("/api/staff/weekly_plan/copy/", "post", "office", "4xx"),
     # ------- Absences -------
     # Without year and week the read is refused only after the role gate.
     ("/api/staff/absences/week/", "get", "staff", "4xx"),
