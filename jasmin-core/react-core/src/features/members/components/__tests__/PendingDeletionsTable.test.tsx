@@ -30,6 +30,7 @@ vi.mock("@hooks/index", async () => {
   const tenant = makeUseTenantMock();
   return {
     useTenant: () => tenant,
+    useDateFormat: () => ({ formatDate: (value: string) => value }),
     useTimeFormat: () => ({ formatDateTime: (value: string) => value }),
   };
 });
@@ -69,6 +70,7 @@ function row(overrides: Partial<AdminPendingDeletion>): AdminPendingDeletion {
     reseller_id: null,
     channel: "self_service",
     requested_at: "2026-10-01T10:00:00Z",
+    due_on: "2999-01-01",
     email_confirmed_at: "2026-10-01T10:05:00Z",
     current_user_email: "self@example.com",
     blockers: [],
@@ -106,6 +108,32 @@ describe("PendingDeletionsTable", () => {
     expect(
       screen.getAllByText("gdpr.filed_by_office:gdpr.channel.letter"),
     ).toHaveLength(1);
+  });
+
+  it("shows the due date", () => {
+    rows.pending = [row({})];
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PendingDeletionsTable onRejectRequested={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText("2999-01-01")).toBeInTheDocument();
+    expect(screen.queryByText("gdpr.overdue")).not.toBeInTheDocument();
+  });
+
+  it("marks a request past its due date", () => {
+    rows.pending = [row({ due_on: "2020-01-01" })];
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PendingDeletionsTable onRejectRequested={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText("2020-01-01")).toBeInTheDocument();
+    expect(screen.getByText("gdpr.overdue")).toBeInTheDocument();
   });
 
   it("words what still blocks a request and can't approve it", () => {

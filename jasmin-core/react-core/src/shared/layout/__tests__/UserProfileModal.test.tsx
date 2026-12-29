@@ -48,10 +48,21 @@ vi.mock("@shared/profile/TwoFactorPanel", () => ({
   default: () => <div data-testid="two-factor-panel" />,
 }));
 vi.mock("../MyDataTab", () => ({
-  default: ({ onRequestDeletion }: { onRequestDeletion: () => void }) => (
-    <button type="button" onClick={onRequestDeletion}>
-      request-deletion
-    </button>
+  default: ({
+    onRequestDeletion,
+    onLeave,
+  }: {
+    onRequestDeletion: () => void;
+    onLeave?: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={onRequestDeletion}>
+        request-deletion
+      </button>
+      <button type="button" onClick={onLeave}>
+        follow-link
+      </button>
+    </>
   ),
 }));
 
@@ -207,6 +218,17 @@ describe("UserProfileModal layout", () => {
     await userEvent.click(await screen.findByRole("button", { name: "request-deletion" }));
 
     expect(await screen.findByRole("alert")).toHaveClass("mb-16");
+  });
+});
+
+describe("UserProfileModal link out of my data", () => {
+  it("closes when a link in my data is followed", async () => {
+    const onClose = vi.fn();
+    render(<UserProfileModal open onClose={onClose} initialTab="my_data" />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "follow-link" }));
+
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });
 

@@ -261,3 +261,62 @@ describe("AdminConfirmationModalMembers for a rejected member", () => {
     );
   });
 });
+
+describe("AdminConfirmationModalMembers login hint", () => {
+  const INACTIVE = "members.confirm_member_login_inactive";
+  const NO_LOGIN = "members.confirm_member_no_login";
+  const inactiveLogin: MemberRecord["linked_user_info"] = {
+    id: "user-1",
+    account_status: "inactive",
+  };
+
+  it("says that a deactivated login stays closed", () => {
+    renderModal(
+      pendingMember({ email: "ada@example.org", linked_user_info: inactiveLogin }),
+    );
+
+    expect(screen.getByText(INACTIVE)).toBeInTheDocument();
+    expect(screen.queryByText(NO_LOGIN)).not.toBeInTheDocument();
+  });
+
+  it("promises no approval email to a deactivated login without an address", () => {
+    renderModal(pendingMember({ linked_user_info: inactiveLogin }));
+
+    expect(screen.getByText(`${INACTIVE}_no_email`)).toBeInTheDocument();
+    expect(screen.queryByText(INACTIVE)).not.toBeInTheDocument();
+  });
+
+  it("says that a member with an address has no login", () => {
+    renderModal(pendingMember({ email: "ada@example.org" }));
+
+    expect(screen.getByText(NO_LOGIN)).toBeInTheDocument();
+    expect(screen.queryByText(INACTIVE)).not.toBeInTheDocument();
+  });
+
+  it("stays quiet for an invited login", () => {
+    renderModal(
+      pendingMember({
+        email: "ada@example.org",
+        linked_user_info: { id: "user-1", account_status: "pending_invitation" },
+      }),
+    );
+
+    expect(screen.getByText("members.confirm_member_intro")).toBeInTheDocument();
+    expect(screen.queryByText(INACTIVE)).not.toBeInTheDocument();
+    expect(screen.queryByText(NO_LOGIN)).not.toBeInTheDocument();
+  });
+
+  it("stays quiet for a member without a login and without an address", () => {
+    renderModal(pendingMember());
+
+    expect(screen.getByText("members.confirm_member_intro")).toBeInTheDocument();
+    expect(screen.queryByText(NO_LOGIN)).not.toBeInTheDocument();
+  });
+
+  it("stays quiet in onboarding mode, which sends no approval email", () => {
+    tenantState.onboardingMode = true;
+    renderModal(pendingMember({ linked_user_info: inactiveLogin }));
+
+    expect(screen.queryByText(INACTIVE)).not.toBeInTheDocument();
+  });
+});

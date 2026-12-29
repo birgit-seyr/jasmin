@@ -50,8 +50,8 @@ const CUSTOMER_EDITABLE_FIELDS = [
  * invoice_*, *_via_email channel flags) stay office-only and
  * appear here only as read-only "Stammdaten".
  *
- * IBAN is the only encrypted field on this surface; treatment matches
- * the member side ({@link StoredOrEditField}).
+ * IBAN is the only encrypted field on this surface: it shows as stored or
+ * not, never as a value ({@link StoredOrEditField}).
  */
 export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
   const { t } = useTranslation();

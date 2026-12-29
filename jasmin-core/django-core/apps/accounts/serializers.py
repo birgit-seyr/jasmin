@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.accounts.choices import ThemeChoices
+from apps.accounts.choices import MembershipStatus, ThemeChoices
 from apps.shared.languages import LanguageChoices
 
 # Column widths the request payloads are written into: ``JasminUser.first_name``
@@ -386,9 +386,15 @@ class AdminUserRowSerializer(serializers.Serializer):
 
 
 class AdminUserListRowSerializer(AdminUserRowSerializer):
-    """One row of the users page, with whether the user has 2FA on."""
+    """One row of the users page, with whether the user has 2FA on and, for a
+    member's login, the member and its confirmation. Both member fields are
+    null for a login without a member."""
 
     has_two_factor = serializers.BooleanField()
+    member_id = serializers.CharField(allow_null=True)
+    membership_status = serializers.ChoiceField(
+        choices=MembershipStatus.choices, allow_null=True
+    )
 
 
 class AdminUserCreateRequestSerializer(serializers.Serializer):

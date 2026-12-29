@@ -1,17 +1,16 @@
 /**
- * "My data" for a member: the encrypted IBAN and account owner are sent only
- * when the member opened their edit, so saving the address never clears a
- * stored value the member can't see.
+ * "My data" for a member: name and address are edited here, the bank account
+ * is not. Direct debits use the account of the SEPA mandate, so the section
+ * links to the mandate on the member's own page and never sends bank details.
  *
- * The step-up password prompt lives in the API client's interceptor: a
- * cancelled prompt hands the save the original 403
- * ``auth.step_up_required``. The generated hooks are mocked here, and the
- * update hook runs the section's own ``onSuccess`` / ``onError``.
+ * The generated hooks are mocked here, and the update hook runs the section's
+ * own ``onSuccess`` / ``onError``.
  */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Dayjs } from "dayjs";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 interface UpdateOptions {
@@ -22,6 +21,7 @@ const state = vi.hoisted(() => ({
   data: undefined as unknown,
   isLoading: false,
   loadError: null as unknown,
+  memberId: "m1" as string | null,
   update: vi.fn(),
   updateError: null as unknown,
   notify: { success: vi.fn(), error: vi.fn() },
@@ -44,6 +44,10 @@ vi.mock("@hooks/index", () => ({
     formatDateForAPI: (value: Dayjs | null) =>
       value ? value.format("YYYY-MM-DD") : null,
   }),
+}));
+
+vi.mock("@shared/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "login", member_id: state.memberId } }),
 }));
 
 vi.mock("@shared/utils", async (importOriginal) => ({
@@ -83,15 +87,20 @@ const memberData = {
   city: "Hof",
   country: "DE",
   birth_date: "1990-05-17",
-  admin_confirmed: false,
+  admin_confirmed: true,
   iban_stored: true,
   account_owner_stored: true,
 };
 
 function renderSection() {
   const onSaved = vi.fn();
-  render(<MemberSection onSaved={onSaved} />);
-  return { onSaved };
+  const onLeave = vi.fn();
+  render(
+    <MemoryRouter>
+      <MemberSection onSaved={onSaved} onLeave={onLeave} />
+    </MemoryRouter>,
+  );
+  return { onSaved, onLeave };
 }
 
 function sentData() {
@@ -107,6 +116,7 @@ beforeEach(() => {
   state.data = { ...memberData };
   state.isLoading = false;
   state.loadError = null;
+  state.memberId = "m1";
   state.update.mockReset();
   state.updateError = null;
   state.notify.success.mockReset();
@@ -114,7 +124,7 @@ beforeEach(() => {
 });
 
 describe("MemberSection", () => {
-  it("saves the address without touching the stored bank details", async () => {
+  it("saves the address and sends no bank details", async () => {
     const { onSaved } = renderSection();
 
     const address = screen.getByLabelText("profile.address");
@@ -134,111 +144,72 @@ describe("MemberSection", () => {
     expect(onSaved).toHaveBeenCalledOnce();
   });
 
-  it("sends a new IBAN once the member opened its edit, then closes the edit", async () => {
-    const { onSaved } = renderSection();
+  it("offers no bank fields", () => {
+    renderSection();
 
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "profile.change_value" })[0]!,
-    );
-    await userEvent.type(screen.getByLabelText("IBAN"), "DE89370400440532013000");
-    await save();
-
-    expect(sentData()).toMatchObject({ iban: "DE89370400440532013000" });
-    expect(sentData()).not.toHaveProperty("account_owner");
-    expect(onSaved).toHaveBeenCalledOnce();
     expect(screen.queryByLabelText("IBAN")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "profile.change_value" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "profile.set_value" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("sends the account owner only when its own edit is open", async () => {
+  it("links to the SEPA mandate on the member's own page", async () => {
+    const { onLeave } = renderSection();
+
+    const link = screen.getByRole("link", { name: "profile.open_sepa_mandate" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/members/members/m1?sepa_mandate=open",
+    );
+    expect(screen.getByText(/profile\.bank_details_in_mandate/)).toBeInTheDocument();
+
+    await userEvent.click(link);
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the membership awaits approval", { admin_confirmed: false }, "m1"],
+    ["the login has no member", {}, null],
+  ])("says where the bank details are without a link while %s", (_case, data, memberId) => {
+    state.data = { ...memberData, ...data };
+    state.memberId = memberId;
+
     renderSection();
 
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "profile.change_value" })[1]!,
-    );
-    await userEvent.type(
-      screen.getByLabelText("profile.account_owner"),
-      "Ada Acker",
-    );
-    await save();
-
-    expect(sentData()).toMatchObject({ account_owner: "Ada Acker" });
-    expect(sentData()).not.toHaveProperty("iban");
+    expect(screen.getByText(/profile\.bank_details_in_mandate/)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("drops a typed IBAN when the member cancels its edit", async () => {
-    renderSection();
-
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "profile.change_value" })[0]!,
-    );
-    await userEvent.type(screen.getByLabelText("IBAN"), "DE00");
-    await userEvent.click(screen.getByRole("button", { name: "common.cancel" }));
-    await save();
-
-    expect(sentData()).not.toHaveProperty("iban");
-  });
-
-  it("keeps the IBAN edit open with its value when the step-up is cancelled", async () => {
+  it("shows the server's reason when a save is refused", async () => {
     state.updateError = {
       isAxiosError: true,
-      response: {
-        status: 403,
-        data: {
-          code: "auth.step_up_required",
-          message: "Please confirm your password.",
-          details: { ttl_seconds: 300 },
-        },
-      },
+      response: { status: 400, data: { zip_code: ["Too long."] } },
     };
     const { onSaved } = renderSection();
 
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "profile.change_value" })[0]!,
-    );
-    await userEvent.type(screen.getByLabelText("IBAN"), "DE89370400440532013000");
     await save();
 
-    expect(sentData()).toMatchObject({ iban: "DE89370400440532013000" });
-    expect(state.notify.error).toHaveBeenCalledOnce();
-    expect(state.notify.error.mock.calls[0]![0]).toEqual(expect.any(String));
+    expect(state.notify.error).toHaveBeenCalledWith("Too long.");
     expect(state.notify.success).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("IBAN")).toHaveValue("DE89370400440532013000");
-  });
-
-  it("shows the server's reason when the IBAN is refused", async () => {
-    state.updateError = {
-      isAxiosError: true,
-      response: { status: 400, data: { iban: ["Invalid IBAN checksum."] } },
-    };
-    renderSection();
-
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "profile.change_value" })[0]!,
-    );
-    await userEvent.type(screen.getByLabelText("IBAN"), "DE00");
-    await save();
-
-    expect(state.notify.error).toHaveBeenCalledWith("Invalid IBAN checksum.");
-  });
-
-  it("offers to set bank details that aren't stored yet", () => {
-    state.data = { ...memberData, iban_stored: false, account_owner_stored: false };
-
-    renderSection();
-
-    expect(screen.getAllByText("profile.not_stored")).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "profile.set_value" })).toHaveLength(2);
-    expect(screen.queryByText("gdpr.stored")).not.toBeInTheDocument();
   });
 
   it("locks the birth date once the membership is confirmed", () => {
-    state.data = { ...memberData, admin_confirmed: true };
-
     renderSection();
 
     expect(screen.getByLabelText("profile.birth_date")).toBeDisabled();
     expect(screen.getByText("profile.birth_date_locked")).toBeInTheDocument();
+  });
+
+  it("leaves the birth date open while the membership awaits approval", () => {
+    state.data = { ...memberData, admin_confirmed: false };
+
+    renderSection();
+
+    expect(screen.getByLabelText("profile.birth_date")).toBeEnabled();
   });
 
   it("says the data couldn't be loaded", () => {

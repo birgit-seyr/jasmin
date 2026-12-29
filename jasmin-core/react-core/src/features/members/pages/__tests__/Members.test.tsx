@@ -16,6 +16,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 
 import { profileRenders, flushMicrotasks } from "@/test/profileRenders";
 
@@ -34,6 +35,9 @@ vi.mock("react-i18next", () => ({
 // EditableTable stub.
 const pageState = vi.hoisted(() => ({
   onboardingMode: false,
+  // The members the list endpoint answers, and the rows the page hands on.
+  members: [] as Array<Record<string, unknown>>,
+  rows: [] as Array<Record<string, unknown>>,
   columns: [] as Array<Record<string, unknown>>,
   invitationDisabledReason: undefined as string | null | undefined,
   // What the cancel, confirm and reject modals call once the server answered.
@@ -134,7 +138,7 @@ vi.mock("@shared/auth", () => ({
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   // Mount data hook — must return an array under ``data`` (page coerces to []).
   useCommissioningMembersList: () => ({
-    data: [],
+    data: pageState.members,
     isLoading: false,
     isFetching: false,
     isError: false,
@@ -164,8 +168,15 @@ vi.mock("@shared/api/generated/auth/auth", () => ({
 // wrapApiFunctions inside a useMemo — both must be callable, so we return plain
 // functions rather than testid stubs.
 vi.mock("@shared/tables", () => ({
-  EditableTable: ({ columns }: { columns: Array<Record<string, unknown>> }) => {
+  EditableTable: ({
+    columns,
+    initialData,
+  }: {
+    columns: Array<Record<string, unknown>>;
+    initialData: Array<Record<string, unknown>>;
+  }) => {
     pageState.columns = columns;
+    pageState.rows = initialData;
     return <div data-testid="editable-table" />;
   },
   gatedByPermission: () => ({}),
@@ -223,8 +234,25 @@ vi.mock("@features/members/modals", () => ({
     pageState.onCancelled = onCancelled;
     return isOpen ? <div data-testid="cancel-membership-modal" /> : null;
   },
-  MemberBankDetailsModal: ({ open }: { open?: boolean }) =>
-    open ? <div data-testid="member-bank-details-modal" /> : null,
+}));
+// The office records a member's SEPA mandate from the list.
+vi.mock("@features/members/modals/SepaSetupModal", () => ({
+  default: ({
+    open,
+    memberId,
+    officeMode,
+  }: {
+    open?: boolean;
+    memberId?: string;
+    officeMode?: boolean;
+  }) =>
+    open ? (
+      <div
+        data-testid="sepa-setup-modal"
+        data-member={memberId}
+        data-office={String(Boolean(officeMode))}
+      />
+    ) : null,
 }));
 // Imported from source modules directly (named exports) to dodge a chunk cycle.
 vi.mock("@features/members/modals/AdminConfirmationModalMembers", () => ({
@@ -315,10 +343,14 @@ function makeQueryClient() {
   });
 }
 
-function renderMembers() {
+function renderMembers(
+  client = makeQueryClient(),
+  page: React.ReactNode = <Members />,
+  url = "/members/members",
+) {
   render(
-    <QueryClientProvider client={makeQueryClient()}>
-      <Members />
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[url]}>{page}</MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -338,6 +370,8 @@ type FieldChange = (
 
 beforeEach(() => {
   pageState.onboardingMode = false;
+  pageState.members = [];
+  pageState.rows = [];
   pageState.columns = [];
   pageState.invitationDisabledReason = undefined;
   pageState.onSendInvitation = undefined;
@@ -431,6 +465,32 @@ describe("Members invitation in onboarding mode", () => {
   });
 });
 
+describe("Members bank details", () => {
+  it("lists no bank columns", async () => {
+    renderMembers();
+    await screen.findByTestId("editable-table");
+
+    const keys = pageState.columns.map((col) => col.key);
+    expect(keys).not.toContain("iban_masked");
+    expect(keys).not.toContain("account_owner_masked");
+  });
+
+  it("opens the row's SEPA mandate in office mode", async () => {
+    renderMembers();
+    await screen.findByTestId("editable-table");
+
+    const cell = column("sepa_mandate").render as (
+      value: unknown,
+      record: Record<string, unknown>,
+    ) => React.ReactElement<{ onClick: () => void }>;
+    act(() => cell(null, { key: "m-1", id: "m-1" }).props.onClick());
+
+    const dialog = await screen.findByTestId("sepa-setup-modal");
+    expect(dialog).toHaveAttribute("data-member", "m-1");
+    expect(dialog).toHaveAttribute("data-office", "true");
+  });
+});
+
 describe("Members cooperative-share count", () => {
   const member = {
     key: "m-1",
@@ -477,11 +537,7 @@ describe("Members tiles", () => {
   it("reload after a cancellation, a confirmation and a rejection", async () => {
     const client = makeQueryClient();
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    render(
-      <QueryClientProvider client={client}>
-        <Members />
-      </QueryClientProvider>,
-    );
+    renderMembers(client);
     await screen.findByTestId("editable-table");
 
     pageState.onCancelled!();
@@ -497,14 +553,36 @@ describe("Members tiles", () => {
   });
 });
 
+describe("Members attention link", () => {
+  const MEMBERS = [
+    { key: "a", id: "a", admin_confirmed: true },
+    { key: "b", id: "b", admin_confirmed: false },
+  ];
+
+  it("opens on the members awaiting approval when the link asks for them", async () => {
+    pageState.members = MEMBERS;
+    renderMembers(
+      undefined,
+      undefined,
+      "/members/members?attention=members",
+    );
+    await screen.findByTestId("editable-table");
+
+    expect(pageState.rows.map((row) => row.id)).toEqual(["b"]);
+  });
+
+  it("opens on every member without the parameter", async () => {
+    pageState.members = MEMBERS;
+    renderMembers();
+    await screen.findByTestId("editable-table");
+
+    expect(pageState.rows.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+});
+
 describe("Members (render-loop smoke test)", () => {
   it("renders without crashing", async () => {
-    const client = makeQueryClient();
-    render(
-      <QueryClientProvider client={client}>
-        <Members />
-      </QueryClientProvider>,
-    );
+    renderMembers();
 
     expect(await screen.findByText("members.list_members")).toBeInTheDocument();
     expect(screen.getByTestId("editable-table")).toBeInTheDocument();
@@ -516,13 +594,8 @@ describe("Members (render-loop smoke test)", () => {
   // (10× headroom) that still catches the bug.
   it("does not re-render in a loop on initial mount (Profiler smoke test)", async () => {
     const profiler = profileRenders();
-    const client = makeQueryClient();
 
-    render(
-      <QueryClientProvider client={client}>
-        {profiler.wrap(<Members />, "members")}
-      </QueryClientProvider>,
-    );
+    renderMembers(undefined, profiler.wrap(<Members />, "members"));
 
     await screen.findByText("members.list_members");
     await flushMicrotasks(50);

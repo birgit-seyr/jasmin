@@ -206,6 +206,7 @@ export default function UserProfileModal({
                   children: (
                     <MyDataTab
                       onRequestDeletion={() => setDeleteConfirmVisible(true)}
+                      onLeave={onClose}
                     />
                   ),
                 },

@@ -10,6 +10,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dayjs from "dayjs";
+import { MemoryRouter, useLocation } from "react-router";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -58,17 +59,31 @@ vi.mock("@hooks/index", () => ({
 
 vi.mock("@shared/auth", () => ({ useMemberSelfService: () => false }));
 
-vi.mock("@features/members/modals/SepaSetupModal", () => ({ default: () => null }));
+vi.mock("@features/members/modals/SepaSetupModal", () => ({
+  default: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
+    open ? (
+      <button type="button" onClick={onClose}>
+        close-sepa-dialog
+      </button>
+    ) : null,
+}));
 
 import PaymentsCard from "../PaymentsCard";
 
-function renderCard(props: { memberId: string }) {
+function LocationProbe() {
+  return <span data-testid="search">{useLocation().search}</span>;
+}
+
+function renderCard(props: { memberId: string }, url = "/members/members/m1") {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   return render(
     <QueryClientProvider client={qc}>
-      <PaymentsCard {...props} />
+      <MemoryRouter initialEntries={[url]}>
+        <PaymentsCard {...props} />
+        <LocationProbe />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -312,6 +327,41 @@ describe("PaymentsCard", () => {
 
     expect(screen.getByText("sepa.status_revoked")).toBeInTheDocument();
     expect(screen.getByText("DE89 •••• 3000")).toBeInTheDocument();
+  });
+
+  it("opens the mandate dialog when the link asks for it, and drops the parameter on close", async () => {
+    renderCard(
+      { memberId: "m1" },
+      "/members/members/m1?sepa_mandate=open&tab=x",
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "close-sepa-dialog" }),
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "close-sepa-dialog" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("search")).toHaveTextContent("?tab=x");
+  });
+
+  it("keeps the mandate dialog closed until its button is clicked", async () => {
+    renderCard({ memberId: "m1" });
+    expect(
+      screen.queryByRole("button", { name: "close-sepa-dialog" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "sepa.setup_action" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "close-sepa-dialog" }),
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "close-sepa-dialog" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("search")).toBeEmptyDOMElement();
   });
 
   it("skips a date paid ahead of time and one whose charges are all waived", () => {

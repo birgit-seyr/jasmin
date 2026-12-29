@@ -108,17 +108,8 @@ are required (an active SEPA mandate needs them).
 | `sepa_mandate_signed_at`         | required — signed date                    |
 | `sepa_mandate_paper_received_at` | optional — paper mandate received date    |
 
-`iban` + `account_holder` are written to **two** places: the `BillingProfile`
-(which is what the pain.008 debtor block reads, i.e. what actually collects
-money) and, mirrored, the member's own `Member.iban` / `Member.account_owner`
-columns (which is what the office members grid shows). Both are separate
-`EncryptedCharField`s with no syncing between them, so without the mirror an
-onboarded member's grid row would show a blank IBAN.
-
-The mirror is **fill-only**: a value already on the member is never overwritten,
-because silently rewriting a stored IBAN is exactly what the UI gates behind
-step-up auth. In practice the member is always blank here — the import is
-create-only, so it never runs for someone who already has a profile.
+`iban` + `account_holder` are written to the `BillingProfile` only, which is
+what the pain.008 debtor block reads. The member record is not touched.
 
 ## `coop_shares_sample.csv` — Members page → "import cooperative shares"
 

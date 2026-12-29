@@ -15,9 +15,10 @@ import type {
   AdminPendingDeletion,
   RetentionBlocker,
 } from "@shared/api/generated/models";
-import { useTimeFormat } from "@hooks/index";
+import { useDateFormat, useTimeFormat } from "@hooks/index";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
+import { todayApiDate } from "@shared/utils/apiDate";
 
 import ApproveDeletionModal from "../modals/ApproveDeletionModal";
 import { retentionBlockerText } from "../utils/retentionBlockers";
@@ -42,6 +43,7 @@ export default function PendingDeletionsTable({
   onRejectRequested,
 }: PendingDeletionsTableProps) {
   const { t } = useTranslation();
+  const { formatDate } = useDateFormat();
   const { formatDateTime } = useTimeFormat();
   const queryClient = useQueryClient();
 
@@ -104,6 +106,19 @@ export default function PendingDeletionsTable({
         dataIndex: "requested_at",
         key: "requested_at",
         render: (val: string) => formatDateTime(val) ?? "—",
+      },
+      {
+        title: t("gdpr.due_on"),
+        dataIndex: "due_on",
+        key: "due_on",
+        render: (dueOn: string) => (
+          <Space orientation="vertical" size={0}>
+            <span>{formatDate(dueOn)}</span>
+            {dueOn < todayApiDate() && (
+              <StatusTag state="failed">{t("gdpr.overdue")}</StatusTag>
+            )}
+          </Space>
+        ),
       },
       {
         title: t("gdpr.email_confirmed_at"),
@@ -175,7 +190,7 @@ export default function PendingDeletionsTable({
         },
       },
     ],
-    [t, formatDateTime, onRejectRequested],
+    [t, formatDate, formatDateTime, onRejectRequested],
   );
 
   return (

@@ -226,12 +226,12 @@ class BillingProfileViewSet(
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
-        # Unlike the name/member_number/status lists that PIIReadLoggingMixin
-        # deliberately skips, the billing-profile list carries a masked bank
-        # identifier for every member (country code + last 4, holder initials).
-        # A bulk read of that still needs an Art. 5(2) accountability trail —
-        # the decrypted values are write-only and never echoed — so log it
-        # explicitly here (the mixin only auto-logs the detail retrieve()).
+        # The billing-profile list carries a masked bank identifier for every
+        # member (country code + last 4, holder initials); the decrypted values
+        # are write-only and never echoed. A bulk read of that still needs an
+        # Art. 5(2) accountability trail, like the member and reseller lists,
+        # so log it explicitly here (the mixin only auto-logs the detail
+        # retrieve()).
         if status.is_success(response.status_code):
             member = validate_query_params(
                 request, PARAM_CATALOGUE, optional=["member"]

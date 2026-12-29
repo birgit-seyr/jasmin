@@ -882,6 +882,10 @@ class TestInviteOnASharedEmail:
         assert details["holder_member_number"] == 501
         assert details["context"] == "named_numbered"
         assert excinfo.value.code == "member.email_already_has_user"
+        message = excinfo.value.message
+        assert "shared@example.org" not in message
+        assert "Mueller" not in message
+        assert "501" not in message
 
     def test_the_holders_account_is_left_untouched(self, tenant):
         """A pending holder is the dangerous case — that is the branch the

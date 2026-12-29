@@ -85,7 +85,7 @@ PROCESSORS: list[dict[str, str]] = [
         ),
     },
     {
-        "role": "Encrypted off-site backups (sub-processor)",
+        "role": "Encrypted off-site backups and log copies (sub-processor)",
         "party": "Hetzner Online GmbH (Germany), Storage Box in the EU",
     },
     {
@@ -104,15 +104,28 @@ PROCESSORS: list[dict[str, str]] = [
         "role": "Bot protection on public forms, only where enabled (sub-processor)",
         "party": "Friendly Captcha GmbH (Germany)",
     },
+    {
+        "role": (
+            "Map tiles of the delivery-station map, loaded on a click "
+            "(a recipient of its own, not a processor)"
+        ),
+        "party": (
+            "OpenStreetMap Foundation, United Kingdom — the visitor's browser "
+            "fetches the tiles from its servers, which see the IP address, the "
+            "browser and the tenant's web address"
+        ),
+    },
 ]
 
 
 # The transfers every activity shares: its data lies with the platform's
-# processors and with nobody else abroad.
+# processors and with nobody else abroad. The station map's tiles are the one
+# request a browser sends to another party.
 PROCESSOR_TRANSFERS = (
-    "None beyond the processors listed above: the hosting provider is a US "
+    "None beyond the parties listed above: the hosting provider is a US "
     "company and the content delivery network has edge servers outside the "
-    "EU, each with the safeguard named there"
+    "EU, each with the safeguard named there; a visitor who loads the station "
+    "map fetches its tiles from the United Kingdom"
 )
 
 
@@ -146,8 +159,9 @@ ACTIVITIES: list[Activity] = [
             "station, optional message, consents with IP address and browser; "
             "in the member record also optional company name, pickup name, "
             "birth date, and an IBAN and account holder of the record's own, "
-            "which the member or the office enters; direct debit reads only "
-            "those of the SEPA mandate"
+            "which no page shows or edits and only the API and the member "
+            "import still accept; direct debit reads only those of the SEPA "
+            "mandate"
         ),
         source=(
             "Self-submitted via the public registration wizard; the member "
@@ -494,7 +508,9 @@ TOMS: list[dict[str, str]] = [
         "value": (
             "AES-256 GPG-encrypted pg_dump; the DeletionLog is also kept "
             "outside the database, with an encrypted off-host copy, and a "
-            "restore replays it so anonymised PII doesn't resurrect"
+            "restore replays it so anonymised PII doesn't resurrect; each "
+            "day's application log is copied encrypted beside the backups "
+            "and off-host, and deleted after one year"
         ),
     },
     {

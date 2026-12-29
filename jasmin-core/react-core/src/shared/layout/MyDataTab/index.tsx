@@ -47,9 +47,14 @@ const { Title, Paragraph } = Typography;
  */
 export type MyDataTabProps = {
   onRequestDeletion: () => void;
+  /** Runs when a link in the tab leads to another page. */
+  onLeave?: () => void;
 };
 
-export default function MyDataTab({ onRequestDeletion }: MyDataTabProps) {
+export default function MyDataTab({
+  onRequestDeletion,
+  onLeave,
+}: MyDataTabProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { hasMemberRole, hasCustomerRole, isStaff } = useRoles();
@@ -68,6 +73,7 @@ export default function MyDataTab({ onRequestDeletion }: MyDataTabProps) {
     >
       {showMember ? (
         <MemberSection
+          onLeave={onLeave}
           onSaved={() => {
             void queryClient.invalidateQueries({
               queryKey: getCommissioningMyMemberDataRetrieveQueryKey(),

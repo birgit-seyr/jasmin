@@ -21,12 +21,12 @@ import { useRejectMemberModal } from "@features/members/hooks/modals/useRejectMe
 import {
   CancelMembershipModal,
   CoopSharesModal,
-  MemberBankDetailsModal,
   MemberEmailsModal,
 } from "@features/members/modals";
 import { AdminConfirmationModalMembers } from "@features/members/modals/AdminConfirmationModalMembers";
 import ExportCsvMemberRegister from "@features/members/modals/ExportCsvMemberRegister";
 import { RejectMemberModal } from "@features/members/modals/RejectMemberModal";
+import SepaSetupModal from "@features/members/modals/SepaSetupModal";
 import {
   useContactColumns,
   useDateFormat,
@@ -130,7 +130,9 @@ export default function Members() {
   const [exportCsvVisible, setExportCsvVisible] = useState(false);
   const [emailsRecord, setEmailsRecord] = useState<MemberRecord | null>(null);
   const [cancelRecord, setCancelRecord] = useState<MemberRecord | null>(null);
-  const [bankRecord, setBankRecord] = useState<MemberRecord | null>(null);
+  const [sepaSetupMemberId, setSepaSetupMemberId] = useState<string | null>(
+    null,
+  );
   const [coopSharesRecord, setCoopSharesRecord] = useState<MemberRecord | null>(
     null,
   );
@@ -202,7 +204,8 @@ export default function Members() {
     rejectMember,
   } = useRejectMemberModal();
 
-  const { data: rawData, isLoading } = useCommissioningMembersList();
+  const membersList = useCommissioningMembersList();
+  const { data: rawData, isLoading } = membersList;
   // ONE directional boundary cast: the generated ``Member`` rows lack the
   // table-only ``key`` / index-signature surface EditableTable requires.
   // Everything downstream reads the checked ``MemberRecord`` fields.
@@ -211,7 +214,7 @@ export default function Members() {
     [rawData],
   );
 
-  const attention = useMemberAttentionFilter(data);
+  const attention = useMemberAttentionFilter(data, membersList);
 
   // Total Einlagen (coop-share equity) across the rows currently in
   // view. Only shown when the tenant has coop shares enabled — for
@@ -524,27 +527,6 @@ export default function Members() {
         width: "8em",
         disabled: (record: MemberRecord) => Boolean(record.is_trial),
       },
-      {
-        title: <>{t("members.account_owner")}</>,
-        // Decrypted bank data is never echoed in the bulk grid — the office
-        // serializer returns only a masked representation. ``readOnly`` also
-        // keeps the field out of the row save payload, so editing an
-        // unrelated cell can't blank the stored value. Full editing happens
-        // on the dedicated SEPA surface, not inline here.
-        dataIndex: "account_owner_masked",
-        key: "account_owner_masked",
-        readOnly: true,
-        width: "14em",
-        align: "left",
-      },
-      {
-        title: <>{t("members.iban")}</>,
-        dataIndex: "iban_masked",
-        key: "iban_masked",
-        readOnly: true,
-        width: "16em",
-        align: "left",
-      },
       noteColumn,
       {
         title: "",
@@ -591,23 +573,22 @@ export default function Members() {
       },
       {
         title: "",
-        dataIndex: "bank_details",
-        key: "bank_details",
+        dataIndex: "sepa_mandate",
+        key: "sepa_mandate",
         width: "3em",
         align: "center",
         readOnly: true,
         disabled: true,
         render: (_: unknown, record: MemberRecord) => {
-          // Office edit of the member's stored bank details (Member.iban /
-          // account_owner). The grid shows only the masked companions, so the
-          // full value is set here — works for members with no linked user
-          // (who can't self-edit via MyDataTab). Placeholder rows excluded.
+          // The member's bank account is the one of the SEPA mandate, which
+          // the office records here from the signed form — also for a member
+          // without a login. Placeholder rows excluded.
           if (isNewRow(record)) return null;
           return (
             <StatusButton
               variant="bankDetails"
-              onClick={() => setBankRecord(record)}
-              tooltip={t("members.edit_bank_details")}
+              onClick={() => setSepaSetupMemberId(String(record.id))}
+              tooltip={t("sepa.setup_action")}
               showTooltip
             />
           );
@@ -907,13 +888,11 @@ export default function Members() {
         }}
       />
 
-      <MemberBankDetailsModal
-        open={bankRecord !== null}
-        memberId={bankRecord?.id ?? null}
-        ibanMasked={bankRecord?.iban_masked}
-        accountOwnerMasked={bankRecord?.account_owner_masked}
-        onClose={() => setBankRecord(null)}
-        onSaved={invalidateMembersList}
+      <SepaSetupModal
+        open={sepaSetupMemberId !== null}
+        memberId={sepaSetupMemberId ?? ""}
+        officeMode
+        onClose={() => setSepaSetupMemberId(null)}
       />
 
       <ExplainerText title={t("common.info")}>

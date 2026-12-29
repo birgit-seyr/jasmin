@@ -1,6 +1,7 @@
 import { Button, Card, Space, Typography } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import { usePaymentsBillingProfilesList } from "@shared/api/generated/payments-—-billing-profiles/payments-—-billing-profiles";
 import { usePaymentsChargeSchedulesList } from "@shared/api/generated/payments-—-charge-schedule/payments-—-charge-schedule";
 import { PaymentMethodEnum } from "@shared/api/generated/models";
@@ -38,6 +39,22 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
   const selfService = useMemberSelfService(memberId);
   const [sepaModalOpen, setSepaModalOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  // A link elsewhere ("My data") opens the page on the mandate through the
+  // ``sepa_mandate=open`` URL parameter, which closing the dialog removes.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const mandateAsked = searchParams.get("sepa_mandate") === "open";
+  const closeSepaModal = () => {
+    setSepaModalOpen(false);
+    if (mandateAsked) {
+      setSearchParams(
+        (params) => {
+          params.delete("sepa_mandate");
+          return params;
+        },
+        { replace: true },
+      );
+    }
+  };
 
   const { data: chargesData } = usePaymentsChargeSchedulesList({
     member: memberId,
@@ -65,10 +82,10 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
   return (
     <Card title={t("members.payments")} className="section-card">
       <SepaSetupModal
-        open={sepaModalOpen}
+        open={sepaModalOpen || mandateAsked}
         memberId={memberId}
         officeMode={!selfService}
-        onClose={() => setSepaModalOpen(false)}
+        onClose={closeSepaModal}
       />
 
       <div className="payments-summary">

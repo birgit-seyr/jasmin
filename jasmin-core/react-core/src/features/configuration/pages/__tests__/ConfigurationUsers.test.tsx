@@ -5,7 +5,9 @@
 // resend shows the server's reason. Without an SMTP host of the tenant's own,
 // no invitation can be sent or re-sent at all. An open invitation can be
 // cancelled, after a confirmation. Another user's two-factor auth can be
-// reset, after a confirmation; the admin's own can't.
+// reset, after a confirmation; the admin's own can't. A member's login states
+// where the member's approval stands, and one awaiting it links to the
+// members list.
 
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +29,7 @@ vi.mock("react-i18next", () => ({
 const hookState = vi.hoisted(() => ({
   onboardingMode: false,
   smtpConfigured: true as boolean | undefined,
+  importedShares: false,
 }));
 const api = vi.hoisted(() => ({
   users: [] as Record<string, unknown>[],
@@ -37,11 +40,21 @@ const api = vi.hoisted(() => ({
 const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const apiError = vi.hoisted(() => ({ getErrorMessage: vi.fn() }));
 
-vi.mock("@hooks/index", () => ({
-  useDateFormat: () => ({ formatDate: (value: string) => value }),
-  useOnboardingMode: () => hookState.onboardingMode,
-  useTenantSmtpConfigured: () => hookState.smtpConfigured,
-}));
+vi.mock("@hooks/index", async () => {
+  const { makeUseTenantMock } = await import("../../../../test/tenantMock");
+  const tenant = makeUseTenantMock({
+    getSetting: (key, defaultValue) =>
+      key === "uploads_weekly_share_amount"
+        ? hookState.importedShares
+        : defaultValue,
+  });
+  return {
+    useDateFormat: () => ({ formatDate: (value: string) => value }),
+    useOnboardingMode: () => hookState.onboardingMode,
+    useTenant: () => tenant,
+    useTenantSmtpConfigured: () => hookState.smtpConfigured,
+  };
+});
 
 vi.mock("@shared/api/generated/auth/auth", () => ({
   authAdminUsersCancelInvitationCreate: (id: string) => api.cancel(id),
@@ -159,6 +172,7 @@ function resendButton(userId: string) {
 beforeEach(() => {
   hookState.onboardingMode = false;
   hookState.smtpConfigured = true;
+  hookState.importedShares = false;
   api.users = [
     pendingLogin("office-login", ["office"]),
     pendingLogin("customer-login", ["customer", "member"]),
@@ -267,6 +281,75 @@ describe("ConfigurationUsers status", () => {
         name: "users.status_inactive_description",
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("ConfigurationUsers membership", () => {
+  function memberLogin(id: string, membershipStatus: string | null) {
+    return {
+      ...pendingLogin(id, ["member"]),
+      account_status: "active",
+      member_id: membershipStatus ? `member-of-${id}` : null,
+      membership_status: membershipStatus,
+    };
+  }
+
+  it("links a member awaiting approval to the members list's filter for them", () => {
+    api.users = [memberLogin("pending-login", "pending")];
+    renderPage();
+
+    const row = within(screen.getByTestId("user-row-pending-login"));
+    expect(
+      row.getByRole("link", { name: "members.admin_pending" }),
+    ).toHaveAttribute("href", "/members/members?attention=members");
+    expect(
+      row.getByRole("img", { name: "users.membership_pending_description" }),
+    ).toBeInTheDocument();
+  });
+
+  it("states a member awaiting approval without a link where the members list is unavailable", () => {
+    hookState.importedShares = true;
+    api.users = [memberLogin("pending-login", "pending")];
+    renderPage();
+
+    const row = within(screen.getByTestId("user-row-pending-login"));
+    expect(row.getByText("members.admin_pending")).toBeInTheDocument();
+    expect(row.queryByRole("link")).toBeNull();
+  });
+
+  it.each([
+    ["confirmed", "members.admin_confirmed"],
+    ["rejected", "members.admin_rejected"],
+  ])("states a %s member without a link", (status, label) => {
+    api.users = [memberLogin("member-login", status)];
+    renderPage();
+
+    const row = within(screen.getByTestId("user-row-member-login"));
+    expect(row.getByText(label)).toBeInTheDocument();
+    expect(row.queryByRole("link")).toBeNull();
+    expect(
+      row.getByRole("img", { name: `users.membership_${status}_description` }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows nothing for a login without a member", () => {
+    api.users = [
+      { ...pendingLogin("office-login", ["office"]), account_status: "active" },
+      memberLogin("unlinked-login", null),
+    ];
+    renderPage();
+
+    for (const userId of ["office-login", "unlinked-login"]) {
+      const row = within(screen.getByTestId(`user-row-${userId}`));
+      for (const label of [
+        "members.admin_pending",
+        "members.admin_confirmed",
+        "members.admin_rejected",
+      ]) {
+        expect(row.queryByText(label)).toBeNull();
+      }
+      expect(row.queryByRole("link")).toBeNull();
+    }
   });
 });
 

@@ -28,23 +28,51 @@ vi.mock("@shared/api/generated/gdpr/gdpr", () => ({
   useGdprMyDeletionStatusRetrieve: () => ({ data: undefined }),
 }));
 vi.mock("@shared/utils", () => ({ downloadBlob, notify }));
+const roles = vi.hoisted(() => ({ hasMemberRole: false }));
 vi.mock("@shared/auth/useRoles", () => ({
-  useRoles: () => ({ hasMemberRole: false, hasCustomerRole: false, isStaff: false }),
+  useRoles: () => ({
+    hasMemberRole: roles.hasMemberRole,
+    hasCustomerRole: false,
+    isStaff: false,
+  }),
 }));
 vi.mock("@hooks/index", () => ({
   useTimeFormat: () => ({ formatDateTimeWithFallback: () => "" }),
 }));
 vi.mock("../ConsentsSection", () => ({ default: () => null }));
+vi.mock("../MemberSection", () => ({
+  default: ({ onLeave }: { onLeave?: () => void }) => (
+    <button type="button" onClick={onLeave}>
+      follow-link
+    </button>
+  ),
+}));
 
 import MyDataTab from "../index";
 
-function renderTab() {
+function renderTab(onLeave?: () => void) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MyDataTab onRequestDeletion={() => {}} />
+      <MyDataTab onRequestDeletion={() => {}} onLeave={onLeave} />
     </QueryClientProvider>,
   );
 }
+
+beforeEach(() => {
+  roles.hasMemberRole = false;
+});
+
+describe("MyDataTab member section", () => {
+  it("tells its dialog when a member follows a link out of it", async () => {
+    roles.hasMemberRole = true;
+    const onLeave = vi.fn();
+    renderTab(onLeave);
+
+    await userEvent.click(screen.getByRole("button", { name: "follow-link" }));
+
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
+});
 
 describe("MyDataTab export", () => {
   beforeEach(() => {

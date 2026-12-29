@@ -11,6 +11,15 @@ class ThemeChoices(models.TextChoices):
     DARK = "dark", "Dark"
 
 
+class MembershipStatus(models.TextChoices):
+    """Where the office's confirmation of a login's member stands — what the
+    member's own pages check after sign-in, apart from the login's status."""
+
+    CONFIRMED = "confirmed", "Confirmed"
+    PENDING = "pending", "Pending"
+    REJECTED = "rejected", "Rejected"
+
+
 class EditModeChoices(models.TextChoices):
     INLINE = "inline", "Inline Editing"
     MODAL = "modal", "Modal Editing"

@@ -279,9 +279,8 @@ class TestBillingProfileViewSet:
         assert str(billing_profile.sepa_mandate_paper_received_at) == "2026-06-30"
 
     def test_list_logs_pii_read(self, api_client, tenant, billing_profile):
-        # The billing-profile list decrypts IBAN / account holder, so a
-        # bulk read must emit an Art. 5(2) accountability line (unlike the
-        # name/number/status lists the mixin deliberately skips).
+        # A bulk read of the billing profiles emits an Art. 5(2)
+        # accountability line.
         from unittest.mock import patch
 
         from apps.payments.viewsets import BillingProfileViewSet
@@ -569,17 +568,21 @@ class TestBillingRunViewSet:
     def test_create_run_with_no_charges_returns_400(
         self, api_client, tenant, tenant_settings, billing_profile
     ):
+        # A collection date after the suite's day, so the run gets past the date
+        # guard to the charge lookup. September, because the concurrency tests
+        # commit February charges that outlive them.
         resp = api_client.post(
             self.URL,
             {
-                "period_start": "2026-02-01",
-                "period_end": "2026-02-28",
-                "collection_date": "2026-03-05",
+                "period_start": "2026-09-01",
+                "period_end": "2026-09-30",
+                "collection_date": "2026-10-05",
                 "payment_method": PaymentMethodOptions.SEPA_DIRECT_DEBIT,
             },
             format="json",
         )
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "billing_run.no_eligible_charges"
 
     @time_machine.travel("2026-02-15")
     def test_export_action(

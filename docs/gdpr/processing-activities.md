@@ -2,7 +2,7 @@
 
 **Legal basis:** GDPR Art. 30
 **Status:** Template — each tenant fills in its own copy
-**Last reviewed:** 2026-12-28
+**Last reviewed:** 2026-12-29
 
 Art. 30 requires every data controller to maintain a written record
 of all processing activities. This document is the per-tenant
@@ -44,11 +44,12 @@ them with its own providers.
 | Platform operation                              | [the platform operator]                                                                            | [AVV yes/no]     |
 | Hosting: servers, database, DNS †               | Akamai Technologies (Linode), servers in Frankfurt am Main — US company, EU-U.S. Data Privacy Framework | operator's AVV   |
 | Content delivery network †                      | BunnyWay d.o.o. (bunny.net), Slovenia — edge servers worldwide, standard contractual clauses outside the EU | operator's AVV   |
-| Encrypted off-site backups †                    | Hetzner Online GmbH (Germany), Storage Box in the EU                                               | operator's AVV   |
+| Encrypted off-site backups and log copies †     | Hetzner Online GmbH (Germany), Storage Box in the EU                                               | operator's AVV   |
 | Operator alerts by email †                      | [the operator's SMTP provider, named in the AVV]                                                   | operator's AVV   |
 | Email to members, customers, resellers          | [fill in: your mail provider — Configuration → Email]                                              | [AVV yes/no]     |
 | Payment / SEPA                                  | [fill in: your bank]                                                                               | [AVV yes/no]     |
 | Bot protection on public forms, if enabled †    | Friendly Captcha GmbH (Germany)                                                                    | operator's AVV   |
+| Map tiles of the delivery-station map, loaded on a click | OpenStreetMap Foundation (United Kingdom) — a recipient of its own, not a processor: the visitor's browser fetches the tiles from its servers, which see the IP address, the browser and the Solawi's web address | none needed      |
 
 Error tracking (GlitchTip) and uptime monitoring run on the platform's own
 server and add no party.
@@ -71,10 +72,10 @@ implements all of them — paths refer to `apps/` packages.
 | Purpose                     | Onboarding new cooperative members; KYC; consent capture                                                                           |
 | Legal basis                 | Art. 6(1)(b) contract performance; Art. 6(1)(c) GenG §15                                                                           |
 | Categories of data subjects | Applicants, members                                                                                                                |
-| Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name, birth date, and an IBAN and account holder of the record's own, which the member or the office enters; direct debit reads only those of the SEPA mandate |
+| Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name, birth date, and an IBAN and account holder of the record's own, which no page shows or edits and only the API and the member import still accept; direct debit reads only those of the SEPA mandate |
 | Source                      | Self-submitted via the public registration wizard; the member record is completed by the office and the member                     |
 | Recipients                  | Office staff (role `office`); the board (role `management`); admin users (role `admin`)                                            |
-| Third-country transfers     | None beyond the processors of section 2: the hosting provider is a US company and the content delivery network has edge servers outside the EU, each with the safeguard named there. The same holds for every activity below; 3.3 adds the mail provider |
+| Third-country transfers     | None beyond the parties of section 2: the hosting provider is a US company and the content delivery network has edge servers outside the EU, each with the safeguard named there; a visitor who loads the station map fetches its tiles from the United Kingdom. The same holds for every activity below; 3.3 adds the mail provider |
 | Retention                   | Active membership + 10 years post-cancellation (GenG §31); rejected applicants and trial members who never join: 6 months after the rejection or the end of the trial, 10 years if they were charged, paid for a cooperative share or had a regular subscription; then anonymisation |
 | Security measures           | Field-level encryption for IBAN; TLS in transit; per-tenant schema isolation; role-based access; auditlog on writes; rate-limiting |
 | Code locations              | `apps/accounts/`, `apps/commissioning/`, `apps/authz/`                                                                             |
@@ -213,7 +214,9 @@ Concrete platform measures that satisfy Art. 32 — all already in code:
   via class attribute
 - **Backups:** AES-256 GPG-encrypted `pg_dump`; the `DeletionLog` is also
   kept outside the database, with an encrypted off-host copy, and a restore
-  replays it so anonymised PII doesn't resurrect
+  replays it so anonymised PII doesn't resurrect; each day's application log
+  is copied encrypted beside the backups and off-host, and deleted after one
+  year
 - **Brute-force protection:** per-endpoint throttle scopes; failed
   sign-ins recorded per email and IP address (`django-axes`), with a
   lockout after 5 that each deployment switches on (off by default)
@@ -233,3 +236,4 @@ appends a row below.
 |------------|----------------|--------------------------------|
 | 2026-06-02 | Initial draft  | Extracted from codebase state  |
 | 2026-12-28 | Codebase review | Activities 3.6 to 3.9 added; transfers, sign-in and audit-log retention, TLS at the content delivery network and bot protection corrected |
+| 2026-12-29 | Codebase review | OpenStreetMap Foundation named as recipient of the station map's tile requests; the off-site backup storage also holds an encrypted copy of each day's application log, for one year |

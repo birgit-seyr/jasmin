@@ -691,18 +691,22 @@ def test_resellers_list_with_linked_delivery_station_is_scale_invariant(
 
 def test_admin_users_list_is_scale_invariant(tenant, office_client):
     """``office_client`` carries the ``admin`` role, so it can hit the
-    admin-only endpoint. Seed a mix of plain and reseller-linked users to
-    exercise both the present and absent reverse-OneToOne paths."""
+    admin-only endpoint. Seed a mix of plain, reseller-linked and member-linked
+    users to exercise both the present and absent reverse-OneToOne paths."""
     for i in range(2):
         user = JasminUserFactory()
         if i % 2 == 0:
             ResellerFactory(linked_user=user)
+        else:
+            MemberFactory(user=user)
     small = _count_queries_on(office_client, "/api/auth/admin/users/")
 
     for i in range(8):
         user = JasminUserFactory()
         if i % 2 == 0:
             ResellerFactory(linked_user=user)
+        else:
+            MemberFactory(user=user)
     large = _count_queries_on(office_client, "/api/auth/admin/users/")
 
     assert large - small <= 3, (

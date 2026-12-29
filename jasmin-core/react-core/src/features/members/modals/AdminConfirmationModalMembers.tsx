@@ -1,5 +1,13 @@
 import type { FC } from "react";
-import { Button, Modal, Checkbox, Typography, Descriptions, Tag } from "antd";
+import {
+  Alert,
+  Button,
+  Modal,
+  Checkbox,
+  Typography,
+  Descriptions,
+  Tag,
+} from "antd";
 import { usePaperReceivedToggle } from "@hooks/usePaperReceivedToggle";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,6 +34,24 @@ import { useOnboardingConfirmationDate } from "@features/members/hooks/useOnboar
 import type { MemberRecord } from "@features/members/pages/types";
 
 const { Title } = Typography;
+
+/** Warns before an approval that leaves the member without portal access:
+ *  approving neither re-activates a deactivated login nor creates a missing
+ *  one, while the approval email goes out to a member who has an address. */
+function LoginHint({ member }: { member: MemberRecord }) {
+  const { t } = useTranslation();
+  const login = member.linked_user_info;
+  let text: string | null = null;
+  if (login?.account_status === "inactive") {
+    text = member.email
+      ? t("members.confirm_member_login_inactive")
+      : t("members.confirm_member_login_inactive_no_email");
+  } else if (!login && member.email) {
+    text = t("members.confirm_member_no_login");
+  }
+  if (!text) return null;
+  return <Alert type="warning" showIcon className="mb-20" title={text} />;
+}
 
 interface AdminConfirmationModalMembersProps {
   isOpen: boolean;
@@ -178,7 +204,10 @@ export const AdminConfirmationModalMembers: FC<
           />
         )}
         {!isTerminal && !onboardingMode && (
-          <p className="modal-intro">{t("members.confirm_member_intro")}</p>
+          <>
+            <p className="modal-intro">{t("members.confirm_member_intro")}</p>
+            <LoginHint member={member} />
+          </>
         )}
 
         <Descriptions

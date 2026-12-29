@@ -34,6 +34,7 @@ from apps.accounts.services.user_admin_service import (
 from apps.authz.roles import Role
 from apps.commissioning.tests.factories import (
     JasminUserFactory,
+    MemberFactory,
     ResellerFactory,
 )
 
@@ -195,6 +196,40 @@ class TestListActiveUsers:
         # Must include all three, sorted alphabetically.
         first_three = [n for n in names if n in {"Alice", "Bob", "Charlie"}]
         assert first_three == sorted(first_three)
+
+    @staticmethod
+    def _row_of(user) -> dict:
+        return next(row for row in list_active_users() if row["id"] == user.id)
+
+    def test_a_login_without_a_member_has_no_membership(self, tenant):
+        row = self._row_of(JasminUserFactory(roles=[Role.OFFICE]))
+        assert row["member_id"] is None
+        assert row["membership_status"] is None
+
+    def test_a_members_login_awaiting_confirmation_is_pending(self, tenant):
+        user = JasminUserFactory(roles=[Role.MEMBER])
+        member = MemberFactory(user=user)
+        row = self._row_of(user)
+        assert row["member_id"] == member.id
+        assert row["membership_status"] == "pending"
+
+    def test_a_confirmed_members_login_is_confirmed(self, tenant):
+        user = JasminUserFactory(roles=[Role.MEMBER])
+        MemberFactory(user=user).confirm(JasminUserFactory(roles=[Role.OFFICE]))
+        assert self._row_of(user)["membership_status"] == "confirmed"
+
+    def test_a_rejected_members_login_is_rejected(self, tenant):
+        user = JasminUserFactory(roles=[Role.MEMBER])
+        MemberFactory(user=user).reject(JasminUserFactory(roles=[Role.OFFICE]))
+        assert self._row_of(user)["membership_status"] == "rejected"
+
+    def test_a_reconfirmed_member_is_confirmed_again(self, tenant):
+        office = JasminUserFactory(roles=[Role.OFFICE])
+        user = JasminUserFactory(roles=[Role.MEMBER])
+        member = MemberFactory(user=user)
+        member.reject(office)
+        member.confirm(office)
+        assert self._row_of(user)["membership_status"] == "confirmed"
 
 
 class TestCreateUserWithInviteValidation:

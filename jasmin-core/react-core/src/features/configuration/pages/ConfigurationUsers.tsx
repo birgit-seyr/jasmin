@@ -1,4 +1,5 @@
 import { Badge, Button, Popconfirm, Space, Typography } from "antd";
+import type { TFunction } from "i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +25,7 @@ import { getErrorMessage } from "@shared/utils/apiError";
 import {
   useDateFormat,
   useOnboardingMode,
+  useTenant,
   useTenantSmtpConfigured,
 } from "@hooks/index";
 import {
@@ -74,6 +76,54 @@ const STATUS_BADGE_COLOR: Record<UserRow["account_status"], string> = {
   pending_invitation: "processing",
   inactive: "default",
 };
+
+// The members list's own words and colours for a member's confirmation.
+const MEMBERSHIP_BADGE: Record<
+  NonNullable<UserRow["membership_status"]>,
+  { color: "success" | "warning" | "error"; labelKey: string }
+> = {
+  confirmed: { color: "success", labelKey: "members.admin_confirmed" },
+  pending: { color: "warning", labelKey: "members.admin_pending" },
+  rejected: { color: "error", labelKey: "members.admin_rejected" },
+};
+
+/**
+ * Where the approval of a login's member stands. The login's status says
+ * whether the person can sign in; this says whether the member's own pages
+ * open afterwards. Empty for a login without a member.
+ */
+function membershipColumn(
+  t: TFunction,
+  membersListOpen: boolean,
+): EditableColumnConfig<TableRecord> {
+  return {
+    title: <>{t("users.membership")}</>,
+    dataIndex: "membership_status",
+    key: "membership_status",
+    inputType: "text",
+    width: "13em",
+    sortable: true,
+    readOnly: true,
+    render: (s: unknown) => {
+      const status = s as UserRow["membership_status"];
+      if (!status) return null;
+      const { color, labelKey } = MEMBERSHIP_BADGE[status];
+      const badge = <Badge status={color} text={t(labelKey)} />;
+      return (
+        <>
+          {status === "pending" && membersListOpen ? (
+            // Opens the members list on the members awaiting approval, where
+            // the office approves or rejects them.
+            <Link to="/members/members?attention=members">{badge}</Link>
+          ) : (
+            badge
+          )}
+          <ToolTipIcon title={t(`users.membership_${status}_description`)} />
+        </>
+      );
+    },
+  };
+}
 
 // Display order for the status sorter: pending items first (need
 // attention), then active, then inactive (no work needed).
@@ -142,6 +192,10 @@ export default function ConfigurationUsers() {
   // the tenant has no SMTP host of its own — so gate the invite and resend
   // buttons on it and explain why. ``undefined`` while the settings load.
   const smtpConfigured = useTenantSmtpConfigured();
+
+  // A farm on imported share amounts has no members list to link to.
+  const { getSetting } = useTenant();
+  const membersListOpen = !getSetting("uploads_weekly_share_amount", false);
 
   // React Query — failures route through the global queryCache.onError
   // toast. Writes call `fetchUsers()` to invalidate and refetch.
@@ -301,6 +355,7 @@ export default function ConfigurationUsers() {
           );
         },
       },
+      membershipColumn(t, membersListOpen),
       {
         title: <>{t("users.roles")}</>,
         dataIndex: "roles",
@@ -481,6 +536,7 @@ export default function ConfigurationUsers() {
       currentUser?.id,
       onboardingMode,
       smtpConfigured,
+      membersListOpen,
       handleResend,
       handleCancelInvitation,
       handleResetTwoFactor,

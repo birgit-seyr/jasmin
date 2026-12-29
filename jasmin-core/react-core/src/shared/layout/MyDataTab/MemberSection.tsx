@@ -11,8 +11,8 @@ import {
   Typography,
 } from "antd";
 import dayjs from "dayjs";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import {
   useCommissioningMyMemberDataPartialUpdate,
   useCommissioningMyMemberDataRetrieve,
@@ -22,16 +22,20 @@ import type {
   MyMemberDataRead,
   PatchedMyMemberDataUpdateRequest,
 } from "@shared/api/generated/models";
+import { useAuth } from "@shared/contexts/AuthContext";
 import { useDateFormat } from "@hooks/index";
 import { LoadingState, StatusTag } from "@shared/ui";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
-import StoredOrEditField from "./StoredOrEditField";
 
 const { Title, Paragraph } = Typography;
 
-/** The form's values: the birth-date picker holds a dayjs instance. */
-type MemberDataFormValues = Omit<PatchedMyMemberDataUpdateRequest, "birth_date"> & {
+/** The form's values: the birth-date picker holds a dayjs instance. The bank
+ *  fields the endpoint still accepts are not part of the form. */
+type MemberDataFormValues = Omit<
+  PatchedMyMemberDataUpdateRequest,
+  "birth_date" | "iban" | "account_owner"
+> & {
   birth_date?: dayjs.Dayjs | null;
 };
 
@@ -50,21 +54,27 @@ const MEMBER_EDITABLE_FIELDS = [
  * Member-self-edit surface backed by ``commissioning/my_member_data/``.
  *
  * Layout: Stammdaten (member_number / is_trial / entry_date) on top,
- * then the coop-share holdings, then the editable form (address,
- * payment, IBAN / account_owner via {@link StoredOrEditField}).
+ * then the coop-share holdings, then the editable form (name and address).
  *
- * Encrypted fields are never echoed as plaintext — IBAN and
- * ``account_owner`` come back as ``*_stored`` booleans and an empty
- * input on submit is dropped from the payload so saving the form with
- * the IBAN tab still closed doesn't accidentally clear it.
+ * The bank account is not edited here: direct debits are collected from the
+ * account of the SEPA mandate, which is set up on the member's own page (a
+ * member signs it there; an office login that is also a member gets the
+ * office's form, as on every member page). The section links there;
+ * ``onLeave`` runs when the link is followed, so the dialog around this
+ * section can close.
  */
-export default function MemberSection({ onSaved }: { onSaved: () => void }) {
+export default function MemberSection({
+  onSaved,
+  onLeave,
+}: {
+  onSaved: () => void;
+  onLeave?: () => void;
+}) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { dateFormat, formatDateWithFallback, formatDateForAPI } =
     useDateFormat();
   const [form] = Form.useForm();
-  const [editingIban, setEditingIban] = useState(false);
-  const [editingAccountOwner, setEditingAccountOwner] = useState(false);
 
   const { data, isLoading, error } = useCommissioningMyMemberDataRetrieve();
 
@@ -73,8 +83,6 @@ export default function MemberSection({ onSaved }: { onSaved: () => void }) {
       meta: { silent: true },
       onSuccess: () => {
         notify.success(t("profile.saved"));
-        setEditingIban(false);
-        setEditingAccountOwner(false);
         onSaved();
       },
       onError: (error) => {
@@ -102,17 +110,21 @@ export default function MemberSection({ onSaved }: { onSaved: () => void }) {
     : null;
 
   const onFinish = (values: MemberDataFormValues) => {
-    // Strip empty IBAN/account_owner unless the user explicitly opened
-    // the edit — prevents "save" from clearing a previously-set value
-    // the user can't currently see.
-    const payload: PatchedMyMemberDataUpdateRequest = {
-      ...values,
-      birth_date: formatDateForAPI(values.birth_date ?? null),
-    };
-    if (!editingIban) delete payload.iban;
-    if (!editingAccountOwner) delete payload.account_owner;
-    mutate({ data: payload });
+    mutate({
+      data: {
+        ...values,
+        birth_date: formatDateForAPI(values.birth_date ?? null),
+      },
+    });
   };
+
+  // The member's own page, opened on its SEPA mandate. A member awaiting
+  // approval has no such page yet, so there is nothing to link.
+  const memberId = user?.member_id;
+  const mandatePath =
+    memberId && data.admin_confirmed
+      ? `/members/members/${memberId}?sepa_mandate=open`
+      : null;
 
   return (
     <div>
@@ -204,29 +216,6 @@ export default function MemberSection({ onSaved }: { onSaved: () => void }) {
           />
         </Form.Item>
 
-        <StoredOrEditField
-          name="iban"
-          label="IBAN"
-          stored={Boolean(data.iban_stored)}
-          editing={editingIban}
-          onStartEdit={() => setEditingIban(true)}
-          onCancelEdit={() => {
-            form.setFieldValue("iban", "");
-            setEditingIban(false);
-          }}
-        />
-        <StoredOrEditField
-          name="account_owner"
-          label={t("profile.account_owner")}
-          stored={Boolean(data.account_owner_stored)}
-          editing={editingAccountOwner}
-          onStartEdit={() => setEditingAccountOwner(true)}
-          onCancelEdit={() => {
-            form.setFieldValue("account_owner", "");
-            setEditingAccountOwner(false);
-          }}
-        />
-
         <Form.Item>
           <Button
             type="primary"
@@ -238,6 +227,20 @@ export default function MemberSection({ onSaved }: { onSaved: () => void }) {
           </Button>
         </Form.Item>
       </Form>
+      <Divider />
+
+      <Title level={5}>{t("profile.bank_details")}</Title>
+      <Paragraph>
+        {t("profile.bank_details_in_mandate")}
+        {mandatePath && (
+          <>
+            {" "}
+            <Link to={mandatePath} onClick={onLeave}>
+              {t("profile.open_sepa_mandate")}
+            </Link>
+          </>
+        )}
+      </Paragraph>
       <Divider />
     </div>
   );

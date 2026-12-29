@@ -60,6 +60,7 @@ const request: AdminPendingDeletion = {
   reseller_id: null,
   channel: "letter",
   requested_at: "2026-10-01T10:00:00Z",
+  due_on: "2026-11-01",
   email_confirmed_at: null,
   current_user_email: null,
   blockers: [],

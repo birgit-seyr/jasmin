@@ -23,11 +23,12 @@ from typing import TYPE_CHECKING, Any
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import F, Prefetch
 
 from apps.authz.roles import VALID_ROLES, Role, validate_role_combination
 from core.db_locks import acquire_advisory_xact_lock
 
+from ..choices import MembershipStatus
 from ..errors import AdminUserError, AdminUserRolesRequired
 
 if TYPE_CHECKING:
@@ -78,14 +79,30 @@ def serialize_user_row(user: JasminUser) -> dict:
     }
 
 
+def _membership(user: Any) -> dict:
+    """The member of a login and where its confirmation stands, read from the
+    annotations of ``list_active_users``; both ``None`` without a member."""
+    if user.member_id is None:
+        return {"member_id": None, "membership_status": None}
+    if user.member_admin_confirmed:
+        status = MembershipStatus.CONFIRMED
+    elif user.member_admin_rejected_at is not None:
+        status = MembershipStatus.REJECTED
+    else:
+        status = MembershipStatus.PENDING
+    return {"member_id": user.member_id, "membership_status": status.value}
+
+
 def list_active_users() -> list[dict]:
     # Mirror the commissioning members/resellers viewsets that serve the same
     # ``serialize_user_row``: select_related the reverse ``linked_reseller``
     # OneToOne and Prefetch only the sent invitations under the attr the
     # serializer reads — otherwise each row fires a fresh invitation query
     # (``.filter()`` on a plain prefetch bypasses the cache) plus a
-    # reverse-OneToOne lookup. Local import keeps the accounts→commissioning
-    # dependency off the module-load path.
+    # reverse-OneToOne lookup. The member comes as three annotated columns, not
+    # as a joined row: the row holds encrypted personal data this list has no
+    # use for. Local import keeps the accounts→commissioning dependency off the
+    # module-load path.
     from apps.commissioning.models.choices import InvitationStatus
     from apps.commissioning.models.members import UserInvitation
 
@@ -103,9 +120,14 @@ def list_active_users() -> list[dict]:
                 to_attr="_prefetched_sent_invitations",
             )
         )
+        .annotate(
+            member_id=F("member_profile__id"),
+            member_admin_confirmed=F("member_profile__admin_confirmed"),
+            member_admin_rejected_at=F("member_profile__admin_rejected_at"),
+        )
         .order_by("first_name", "last_name")
     )
-    return [serialize_user_row(user) for user in qs]
+    return [{**serialize_user_row(user), **_membership(user)} for user in qs]
 
 
 # --------------------------------------------------------------------------- #

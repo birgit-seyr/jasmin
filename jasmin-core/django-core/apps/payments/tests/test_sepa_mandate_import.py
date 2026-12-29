@@ -198,14 +198,11 @@ class TestSepaMandateImport:
 
 
 @pytest.mark.django_db
-class TestSepaMandateMirrorsToMember:
-    """The mandate's IBAN / holder are also written to the member's OWN
-    encrypted columns.
+class TestSepaMandateLeavesTheMemberRecordAlone:
+    """The mandate's IBAN and holder are written to the billing profile only.
 
-    ``Member.iban`` / ``Member.account_owner`` are a separate pair from
-    ``BillingProfile.iban`` / ``account_holder`` with no syncing between them.
-    Only the BillingProfile copy drives collection; the Member copy is what the
-    office grid shows, so without this an onboarded member looks half-migrated.
+    ``Member.iban`` / ``Member.account_owner`` are a separate pair that
+    collection never reads; an import neither fills nor changes them.
     """
 
     IBAN = "CH9300762011623852957"
@@ -227,7 +224,7 @@ class TestSepaMandateMirrorsToMember:
             format="multipart",
         )
 
-    def test_iban_and_holder_land_on_the_member(self, step_up_client, tenant):
+    def test_the_member_record_gets_no_bank_details(self, step_up_client, tenant):
         member = MemberFactory(member_number=4001)
         assert not member.iban
 
@@ -236,15 +233,13 @@ class TestSepaMandateMirrorsToMember:
         assert resp.json()["successful"] == 1, resp.json()["errors"]
 
         member.refresh_from_db()
-        assert member.iban == self.IBAN
-        assert member.account_owner == "Ada Lovelace"
-        # ...and the mandate copy that actually drives collection is set too.
+        assert not member.iban
+        assert not member.account_owner
         profile = BillingProfile.objects.get(member=member)
         assert profile.iban == self.IBAN
+        assert profile.account_holder == "Ada Lovelace"
 
-    def test_an_existing_member_iban_is_never_overwritten(self, step_up_client, tenant):
-        """The mandate import fills the member's IBAN only; it never rewrites a
-        stored one."""
+    def test_a_stored_member_iban_stays_as_it_is(self, step_up_client, tenant):
         existing = "DE89370400440532013000"
         member = MemberFactory(member_number=4002, iban=existing)
 
@@ -258,9 +253,7 @@ class TestSepaMandateMirrorsToMember:
         # differ here, and the mandate is the one the bank sees.
         assert BillingProfile.objects.get(member=member).iban == self.IBAN
 
-    def test_values_are_encrypted_at_rest(self, step_up_client, tenant):
-        """Both copies are ``EncryptedCharField`` — the raw column must not
-        contain the plaintext IBAN."""
+    def test_the_imported_iban_is_encrypted_at_rest(self, step_up_client, tenant):
         from django.db import connection
 
         member = MemberFactory(member_number=4003)
@@ -268,18 +261,13 @@ class TestSepaMandateMirrorsToMember:
 
         with connection.cursor() as cur:
             cur.execute(
-                "SELECT iban FROM commissioning_member WHERE id = %s", [member.pk]
-            )
-            raw_member = cur.fetchone()[0]
-            cur.execute(
                 "SELECT iban FROM payments_billingprofile WHERE member_id = %s",
                 [member.pk],
             )
             raw_profile = cur.fetchone()[0]
 
-        for raw in (raw_member, raw_profile):
-            assert raw, "column should not be empty"
-            assert self.IBAN not in str(raw), "plaintext IBAN found in the column!"
+        assert raw_profile, "column should not be empty"
+        assert self.IBAN not in str(raw_profile), "plaintext IBAN found in the column!"
 
 
 @pytest.mark.django_db
@@ -369,8 +357,6 @@ class TestSepaMandateImportIban:
 
         profile = BillingProfile.objects.get(member=member)
         assert profile.iban == "DE89370400440532013000"
-        member.refresh_from_db()
-        assert member.iban == "DE89370400440532013000"
 
     def test_invalid_iban_is_a_coded_row_error(self, step_up_client):
         MemberFactory(member_number=5001)
