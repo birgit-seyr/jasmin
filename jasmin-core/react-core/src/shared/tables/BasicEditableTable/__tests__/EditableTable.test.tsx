@@ -80,6 +80,40 @@ describe("EditableTable", () => {
   });
 });
 
+describe("EditableTable load failure", () => {
+  it("shows the load-failed banner and retries on click", async () => {
+    const onRetry = vi.fn();
+    render(
+      <EditableTable<Row> columns={COLUMNS} initialData={[]} loadError onRetry={onRetry} />,
+    );
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the banner while the retry is loading", () => {
+    render(
+      <EditableTable<Row>
+        columns={COLUMNS}
+        initialData={[]}
+        loading
+        loadError
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+
+  it("shows no banner without a load error", async () => {
+    renderTable();
+
+    expect(await screen.findByText("Carrots")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+});
+
 describe("EditableTable select search", () => {
   // Options may carry formatted labels — a weekday with a status dot and its
   // dates, say; the search reads their text.

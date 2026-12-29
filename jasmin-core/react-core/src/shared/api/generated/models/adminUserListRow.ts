@@ -5,9 +5,12 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
+import type { MembershipStatusEnum } from './membershipStatusEnum';
 
 /**
- * One row of the users page, with whether the user has 2FA on.
+ * One row of the users page, with whether the user has 2FA on and, for a
+ * member's login, the member and its confirmation. Both member fields are
+ * null for a login without a member.
  */
 export interface AdminUserListRow {
   id: string;
@@ -33,4 +36,7 @@ export interface AdminUserListRow {
   /** @nullable */
   reseller_id: string | null;
   has_two_factor: boolean;
+  /** @nullable */
+  member_id: string | null;
+  membership_status: MembershipStatusEnum | null;
 }

@@ -126,6 +126,7 @@ export default function Offers() {
     otherOfferGroups,
     data,
     isFetching,
+    isError,
     invalidateData,
     onSaveSuccess,
     onDeleteSuccess,
@@ -372,6 +373,8 @@ export default function Offers() {
         focusIndex="share_article_name"
         initialData={data}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         customSave={customSave}
         customEdit={customEdit}
         keyboardAddShortcut={true}

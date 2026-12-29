@@ -1,4 +1,5 @@
 import { ConfigProvider, theme } from "antd";
+import { useEffect, useMemo } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import SuperAdminDashboard from "@features/platform/pages/SuperAdminDashboard";
 import SuperAdminLoginPage from "@features/platform/pages/SuperAdminLoginPage";
@@ -8,15 +9,23 @@ import TenantDetail from "@features/platform/pages/TenantDetail";
 import { useAuth } from "@shared/contexts/AuthContext";
 import { useIsDarkTheme } from "@shared/contexts/LocaleContext";
 import LoadingState from "@shared/ui/LoadingState";
+import { setToastTheme } from "./toastTheme";
 
 export default function SuperAdminApp() {
   const isDark = useIsDarkTheme();
+  const antdTheme = useMemo(
+    () => ({
+      algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+    }),
+    [isDark],
+  );
+
+  useEffect(() => {
+    setToastTheme({ theme: antdTheme });
+  }, [antdTheme]);
+
   return (
-    <ConfigProvider
-      theme={{
-        algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-      }}
-    >
+    <ConfigProvider theme={antdTheme}>
       <SuperAdminRoutes />
     </ConfigProvider>
   );

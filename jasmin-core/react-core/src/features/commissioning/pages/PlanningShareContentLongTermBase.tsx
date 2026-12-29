@@ -360,7 +360,7 @@ export default function PlanningShareContentLongTermBase({
     [selectedYear, shareOption],
   );
 
-  const { data: rawData, isFetching } =
+  const { data: rawData, isFetching, isError } =
     useCommissioningDefaultShareContentsBulkListList(listParams);
   const data = useMemo(
     () => (rawData ?? []) as unknown as TableRecord[],
@@ -857,6 +857,8 @@ export default function PlanningShareContentLongTermBase({
         focusIndex="share_article_name"
         initialData={data}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         customSave={customSave}

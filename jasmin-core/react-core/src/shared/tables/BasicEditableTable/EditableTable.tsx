@@ -40,6 +40,7 @@ import EditableCell from "./EditableCell";
 import { inputAriaLabel } from "./inputAriaLabel";
 import EditableModal from "./EditableModal";
 import MobileCardList from "./MobileCardList";
+import TableLoadFailed from "./TableLoadFailed";
 import TableSearchInput from "./TableSearchInput";
 import {
   allowsRow,
@@ -211,6 +212,8 @@ const EditableTable = <T extends TableRecord = TableRecord>({
   // data-fetch loading is OR-ed with the table's own save/delete loading
   // below, instead of silently overriding it via the prop spread.
   loading: loadingProp = false,
+  loadError,
+  onRetry,
   onDataChange,
   permissions = {},
   size = "small",
@@ -872,6 +875,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
 
   return (
     <div>
+      <TableLoadFailed failed={loadError} loading={loadingProp} onRetry={onRetry} />
       {saveErrorMessage && (
         // Banner shown when a save was rejected by a unique-check or by the
         // backend. Sticks until the user starts editing again, cancels, or

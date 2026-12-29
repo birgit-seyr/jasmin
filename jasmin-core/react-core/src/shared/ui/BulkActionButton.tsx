@@ -61,7 +61,6 @@ interface BulkActionButtonProps<TPayload extends object, TResponse> {
   successMessage?: string;
   errorMessage?: string;
   payload?: TPayload;
-  refreshData?: () => Promise<void> | void;
   icon?: ReactNode;
   style?: CSSProperties;
   onClearSelection?: () => void;
@@ -82,7 +81,6 @@ const BulkActionButton = <
   successMessage,
   errorMessage,
   payload,
-  refreshData,
   icon,
   style,
   onClearSelection,
@@ -126,9 +124,6 @@ const BulkActionButton = <
 
       if (onSuccess) {
         await onSuccess(responseData, selectedIds);
-      }
-      if (refreshData && typeof refreshData === "function") {
-        await refreshData();
       }
     } catch (error: unknown) {
       notify.error(

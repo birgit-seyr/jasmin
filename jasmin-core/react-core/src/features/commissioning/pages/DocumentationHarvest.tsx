@@ -130,6 +130,7 @@ export default function DocumentationHarvest() {
     setSelectedDay,
     isPast,
     isFetching,
+    isError,
     invalidateData,
     onSaveSuccess,
     onDeleteSuccess,
@@ -337,6 +338,8 @@ export default function DocumentationHarvest() {
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         customSave={customSave}
         customEdit={customEdit}
         keyboardAddShortcut={true}

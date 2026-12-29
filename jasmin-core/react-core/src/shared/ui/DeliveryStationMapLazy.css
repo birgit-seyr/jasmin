@@ -1,0 +1,18 @@
+/* The prompt shown in the map's place until the visitor asks for the map.
+ * DeliveryStationMap.css loads with the map's own chunk, so the prompt's
+ * styles live here. */
+.jasmin-station-map-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  /* The height is the map's: padding and border stay inside it. */
+  box-sizing: border-box;
+  padding: 16px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}

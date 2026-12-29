@@ -98,6 +98,7 @@ describe("DefaultPrivacyPolicyTemplate", () => {
 
     expect(screen.getByText("privacy.third_parties_text")).toBeInTheDocument();
     expect(screen.getByText("privacy.third_parties_transfers")).toBeInTheDocument();
+    expect(screen.getByText("privacy.third_parties_map")).toBeInTheDocument();
     expect(screen.queryByText("privacy.third_parties_captcha")).not.toBeInTheDocument();
 
     rerender(
@@ -107,6 +108,7 @@ describe("DefaultPrivacyPolicyTemplate", () => {
     );
 
     expect(screen.getByText("privacy.third_parties_captcha")).toBeInTheDocument();
+    expect(screen.getByText("privacy.third_parties_map")).toBeInTheDocument();
   });
 
   it("says how sign-ins are logged, next to the security measures", () => {

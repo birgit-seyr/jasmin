@@ -414,6 +414,7 @@ export * from './memberLinkedUserInfo';
 export * from './memberLoan';
 export * from './memberLoanRequest';
 export * from './memberRequest';
+export * from './membershipStatusEnum';
 export * from './messageResponse';
 export * from './modelEnum';
 export * from './myCoopShareSubscribeRequest';

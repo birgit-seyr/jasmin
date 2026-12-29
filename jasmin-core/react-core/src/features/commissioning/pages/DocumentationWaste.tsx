@@ -72,6 +72,8 @@ export default function DocumentationWaste() {
     setSelectedDay,
     isPast,
     isFetching,
+    isError,
+    invalidateData,
     onSaveSuccess,
     onDeleteSuccess,
     selectedStorage,
@@ -161,6 +163,8 @@ export default function DocumentationWaste() {
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         customSave={customSave}
         customEdit={customEdit}
         permissions={permissions}

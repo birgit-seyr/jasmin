@@ -82,7 +82,7 @@ export function useOffersData({
   // ``isFetching`` (not ``isLoading``) so the grid overlay shows on
   // every refetch — with the global ``staleTime: 0`` a revisited
   // year/week/offer-group key has ``isLoading === false``.
-  const { data: offersData, isFetching } = useCommissioningOffersList(
+  const { data: offersData, isFetching, isError } = useCommissioningOffersList(
     offersListParams,
     {
       query: { enabled: !!selectedOfferGroup },
@@ -176,6 +176,9 @@ export function useOffersData({
     otherOfferGroups,
     data,
     isFetching,
+    // A query that is switched off still reports the failure its key had,
+    // and a retry would not run it.
+    isError: isError && !!selectedOfferGroup,
     invalidateData,
     onSaveSuccess,
     onDeleteSuccess,

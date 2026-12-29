@@ -145,19 +145,24 @@ const NO_ORDER_STATE: OrderState = {
 // the invoice's other delivery notes.
 const NO_OVERVIEW_ROWS: CombinedOrderOverview[] = [];
 
-/** The editable draft a fetched order list seeds. */
-function draftFromOrderData(rawOrderData: OrderContentListResponse) {
-  const data: OrderContentRow[] = rawOrderData.items;
-  const defaults = rawOrderData.orders_delivery_day_defaults;
+/**
+ * The editable draft a fetched order list seeds. A selection without loaded
+ * data (still loading, failed, or no reseller chosen) seeds an empty one, so
+ * the rows and the order of the selection before are never shown, or edited,
+ * under the new one.
+ */
+function draftFromOrderData(rawOrderData: OrderContentListResponse | undefined) {
+  const data: OrderContentRow[] = rawOrderData?.items ?? [];
+  const defaults = rawOrderData?.orders_delivery_day_defaults;
   const oddDefaults: OddDefaults = {
-    default_harvesting_day: defaults.default_harvesting_day ?? null,
-    default_packing_day: defaults.default_packing_day ?? null,
-    default_washing_day: defaults.default_washing_day ?? null,
-    default_cleaning_day: defaults.default_cleaning_day ?? null,
+    default_harvesting_day: defaults?.default_harvesting_day ?? null,
+    default_packing_day: defaults?.default_packing_day ?? null,
+    default_washing_day: defaults?.default_washing_day ?? null,
+    default_cleaning_day: defaults?.default_cleaning_day ?? null,
   };
   // Seed from the top-level ``order`` block (present for crates-only orders
   // too), NOT ``items[0]`` — see ``hasOrder`` in ``useOrdersData``.
-  const order = rawOrderData.order;
+  const order = rawOrderData?.order;
   if (!order?.order_id) {
     return {
       data,
@@ -451,12 +456,12 @@ export function useOrdersData() {
 
   // --- Data fetching (React Query) ---
 
-  const { data: rawOrderData, isFetching: orderFetching } = useCommissioningOrderContentsList(
-    listParams,
-    { query: { enabled: !!selectedReseller } },
-  );
+  const { data: rawOrderData, isFetching: orderFetching, isError: orderFailed } =
+    useCommissioningOrderContentsList(listParams, {
+      query: { enabled: !!selectedReseller },
+    });
 
-  const { data: rawDaysData, isFetching: daysFetching } =
+  const { data: rawDaysData, isFetching: daysFetching, isError: daysFailed } =
     useCommissioningDaysWithOrdersRetrieve(listParams);
 
   // Read the top-level ``order`` block, NOT ``items[0]`` — a crates-only
@@ -464,10 +469,10 @@ export function useOrdersData() {
   // order exists. The crates query + order state below both gate on this.
   const hasOrder = !!rawOrderData?.order?.order_id;
 
-  const { data: rawCratesData, isFetching: cratesFetching } = useCommissioningCrateContentsList(
-    listParams,
-    { query: { enabled: hasOrder } },
-  );
+  const { data: rawCratesData, isFetching: cratesFetching, isError: cratesFailed } =
+    useCommissioningCrateContentsList(listParams, {
+      query: { enabled: hasOrder },
+    });
 
   // ``isFetching`` (not ``isLoading``): the Orders page is filter-driven
   // (year/week/day/reseller). With the global ``staleTime: 0`` a revisited
@@ -493,16 +498,14 @@ export function useOrdersData() {
     useState<OrderContentListResponse>();
   if (rawOrderData !== seededOrderData) {
     setSeededOrderData(rawOrderData);
-    if (rawOrderData) {
-      const draft = draftFromOrderData(rawOrderData);
-      setData(draft.data);
-      setOddDefaults(draft.oddDefaults);
-      setOrderState(draft.orderState);
-      setSeededNote({ note: draft.orderNote });
-      setOrderNote(draft.orderNote);
-      setOrderDays(draft.orderDays);
-      if (!draft.orderState.orderId) setDataCrates([]);
-    }
+    const draft = draftFromOrderData(rawOrderData);
+    setData(draft.data);
+    setOddDefaults(draft.oddDefaults);
+    setOrderState(draft.orderState);
+    setSeededNote({ note: draft.orderNote });
+    setOrderNote(draft.orderNote);
+    setOrderDays(draft.orderDays);
+    if (!draft.orderState.orderId) setDataCrates([]);
   }
 
   // Sync crates data from query to local state
@@ -849,6 +852,9 @@ export function useOrdersData() {
     dataCratesCount: dataCrates.length,
     daysWithOrders,
     loading, cratesLoading,
+    // A query that is switched off still reports the failure its key had.
+    loadFailed:
+      (!!selectedReseller && orderFailed) || daysFailed || (hasOrder && cratesFailed),
 
     // Order state
     orderState,

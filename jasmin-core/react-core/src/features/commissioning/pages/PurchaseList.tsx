@@ -316,6 +316,13 @@ export default function PurchaseList() {
       const rawAmount = amountPerPu > 0 ? manualAmountPu * amountPerPu : 0;
       const calculatedAmount = Math.round(rawAmount * 100) / 100;
 
+      const seller = selectedReseller ?? (transformedData.seller || null);
+      // A new line names its supplier. A line already there keeps the one it
+      // has, also none: its supplier cell is locked.
+      if (isNewRow(record) && !seller) {
+        throw new Error(t("commissioning.seller_required_for_purchase"));
+      }
+
       const payload = {
         ...transformedData,
         amount: calculatedAmount,
@@ -323,7 +330,7 @@ export default function PurchaseList() {
         delivery_week: selectedWeek,
         size: transformedData.size || "M",
         model: "purchase",
-        seller: selectedReseller ?? (transformedData.seller || null),
+        seller,
       };
       if (!isNextWeekOnlyRowKey(record.key)) return payload;
       // A next-week-only row creates the week's entry for its line. A blank
@@ -335,7 +342,7 @@ export default function PurchaseList() {
         note: typeof note === "string" && note.trim() ? note : null,
       };
     },
-    [selectedYear, selectedWeek, selectedReseller],
+    [selectedYear, selectedWeek, selectedReseller, t],
   );
 
   const customEdit = useCallback((record: TableRecord, form: FormInstance) => {

@@ -238,6 +238,7 @@ describe("useStorageDocumentationPage", () => {
         { id: "w2", storage_barn: true, amount: 2 },
       ],
       isFetching: false,
+      isError: false,
     }));
     const listQuery = { useList: wasteList, getQueryKey: (params: unknown) => ["waste", params] };
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");

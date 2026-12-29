@@ -6,11 +6,17 @@
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * ``jokers_taken`` and ``donation_jokers_taken`` count the deliveries of
+ * the row's subscription, in any week and at any station.
+ */
 export interface ShareDeliveryOverview {
   readonly id: string;
   readonly quantity?: number;
   readonly share_type_variation_string?: string;
   readonly delivery_week?: number;
+  readonly jokers_taken?: number;
+  readonly donation_jokers_taken?: number;
   /**
      * ISO-8601 (``YYYY-MM-DD``) delivery date via the shared resolver.
      *

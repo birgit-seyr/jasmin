@@ -88,12 +88,14 @@ refactors, tests and tooling stay in the commit log.
   nothing has changed: a container restarted afterwards still comes up on the
   release that was running. A bare `docker compose build` moves that tag at
   once, so deploy with the script.
-- `deploy.sh` warns when `.env` is readable by more than its owner (`chmod 600
-  .env`) or holds a secret shorter than 32 characters, and goes on. It names the
-  variables only; its warning about a `$` in a value no longer prints the line.
-  A `CHANGE_ME` placeholder stops the deploy in lower case too. Rotate a short
-  secret the documented way, never by overwriting a key that data or backups
-  were sealed with.
+- `deploy.sh` stops when `.env` holds a secret shorter than 32 characters, and
+  names the variables only. Rotate each the documented way, never by
+  overwriting a key that data or backups were sealed with;
+  `ALLOW_SHORT_SECRETS=1 ./scripts/deploy.sh` (or `update.sh`) deploys before
+  the rotation is done, with a warning. It also warns when `.env` is readable
+  by more than its owner (`chmod 600 .env`) and goes on; its warning about a
+  `$` in a value no longer prints the line. A `CHANGE_ME` placeholder stops the
+  deploy in lower case too.
 - GlitchTip gets a Redis of its own (`glitchtip-redis`, on a network without
   the database) and no longer the app's Redis password. An instance already
   running GlitchTip loses the events queued at that moment, once. What
@@ -133,6 +135,118 @@ refactors, tests and tooling stay in the commit log.
   platform's `EMAIL_HOST` among them:
 
       docker compose exec -T backend python manage.py shell -c "from apps.shared.tenants.models import TenantEmailConfig as C; print(list(C.objects.filter(smtp_username__isnull=True, smtp_password__isnull=True).exclude(smtp_host__isnull=True).exclude(smtp_host='').values_list('tenant__schema_name', 'smtp_host')))"
+- After deploying, list the members whose record still holds bank details that
+  differ from their SEPA mandate, or who have no mandate at all (below: bank
+  details are now only those of the mandate):
+
+      docker compose exec -T backend python manage.py report_member_record_bank_details
+
+  It prints member numbers with masked IBANs and changes nothing. Where a member
+  entered the other account to move their debit, the office records a new
+  mandate for it from the members list.
+- A migration allows only one additional purchase without a supplier per
+  article, unit, size, storage and week. It stops where two such rows already
+  exist, which only two requests at the same moment could have made; the
+  deploy's migration trial then fails before anything changes and names the
+  doubled row. Delete the surplus one in that tenant's shell
+  (`AdditionalTheoreticalPurchase.objects.get(pk=…).delete()`), not in SQL, so
+  that its planned stock movement goes with it, then run
+  `reconcile_current_stock --fix` for the tenant and deploy again.
+- `scripts/restore_drill.sh` unpacks the media archive the way a real restore
+  does, in the app's image as its own user, into a docker volume it removes
+  again. It therefore needs the huey container (running or stopped) and room
+  in docker's storage for one unpacked copy of the media, no longer under
+  `$TMPDIR`. Without that container the log reports the erasure replay and the
+  media archive as skipped, which means unverified. The ops checklist's drill
+  item says so after the deploy.
+- The readiness probe at the end of `scripts/deploy.sh` and
+  `scripts/rollback.sh` verifies the certificate. With an expired certificate,
+  or one for another name, the script reports "HTTP 000" and exits 1, where it
+  reported ready before. Let's Encrypt sends no expiry emails any more: give
+  the HTTPS monitors in Uptime Kuma their certificate-expiry notification.
+- After `backups/restore.sh` has swapped a restored database in, backend and
+  huey refuse to start on it until the erasure replay it prints has run for
+  real (a `--dry-run` doesn't count), and `scripts/deploy.sh` and
+  `scripts/rollback.sh` stop with that message. Run the replay before `docker
+  compose up -d backend huey`, as the restore procedure says; a `docker
+  compose up -d` given earlier waits without an answer, and `docker compose
+  logs backend` says why. A restore without a ledger
+  (`ALLOW_MISSING_GDPR_LEDGER=1`) is not held back. The mark is a comment on
+  the database; step 4 in the header of `restore.sh` has the command that
+  removes it by hand. The printed replay reads the ledger from its file
+  (`--ledger /backups/gdpr-deletion-ledger.jsonl`), no longer through a pipe: a
+  real run that gets nothing on stdin now stops and leaves the database
+  closed, since a failed `cat` looks the same as an empty ledger.
+- The backup container takes no database dump when it starts while the
+  database holds no tenant, as on a new or rebuilt server before its restore:
+  that dump went off-host under a newer name than every real one. The nightly
+  run and the pre-deploy snapshot are unchanged and dump whatever the database
+  holds: restore a rebuilt server before its first nightly run, or leave
+  `RCLONE_REMOTE` empty until then. A new instance gets its first dump with the
+  next nightly run, or at once with `docker compose exec backup
+  /usr/local/bin/backup.sh now`. A start that can't read the tenants, because
+  the database isn't answering yet, takes no dump and sends no heartbeat to the
+  backup monitor; the nightly run reports.
+- The backend and the worker also write their log lines to one file per day on
+  the logs volume, and the nightly backup run keeps an encrypted copy of each
+  finished day in `backups/logs/` and, with `RCLONE_REMOTE` set, under `logs/`
+  on the remote, until the day is a year old. The journal, which a flood at the
+  gateway can push the same lines out of and which is lost with the server,
+  stays as it is.
+  - With a remote, its credentials have to be allowed to list and delete below
+    `logs/`: the copies of days a year old are the first files a release
+    deletes there, and only ones named `app_*.log.gz.gpg`. A refused delete
+    shows only once a copy is that old.
+  - The morning after the deploy, `docker compose exec backup ls /backups/logs`
+    shows the first copy, and `docker compose run --rm --entrypoint rclone
+    backup lsf <remote>/logs` the same on the remote.
+  - The backup monitor in Uptime Kuma also turns "down" with "app log copy
+    failed": a copy or a push failed, a day's file reached its limit of 200 MB,
+    or the app wrote no file. `docker compose logs backup` says which.
+  - The days are UTC. The command that reads one is in the "App log copy"
+    section of `backups/backup.sh`.
+  - After a rollback to the release before this one, the last day's file waits
+    on the logs volume in plain text until the next deploy.
+- The server's journald settings name their rate limit. The values are
+  journald's defaults, so nothing changes; until the file has them, every
+  deploy prints a warning. On a server already running, once as root:
+
+      printf '[Journal]\nStorage=persistent\nSystemMaxUse=4G\nMaxRetentionSec=1year\nRateLimitIntervalSec=30s\nRateLimitBurst=10000\n' > /etc/systemd/journald.conf.d/90-jasmin.conf && systemctl restart systemd-journald
+- `scripts/rollback.sh` no longer stops when a container of the earlier
+  release fails to start. It still recreates the gateway and probes readiness,
+  then says that the switch did not finish, what to look at and which command
+  finishes it, and exits 1.
+- `DJANGO_SUPERUSER_PASSWORD` is needed only until the first super-admin
+  exists. The deploy's closing notes and the backend's start log say so while
+  it is still set, and the start log names the super-admin it still signs in.
+  Sign in, change that password, then empty the line in `.env`.
+- `scripts/bootstrap-server.sh` writes its SSH hardening as
+  `00-jasmin-hardening.conf`, so no other drop-in is read before it, and stops
+  with an error unless sshd itself reports password and root login as off. On
+  a server set up earlier, run `sudo sshd -T | grep -Ei
+  'passwordauthentication|permitrootlogin'`; if either line doesn't end in
+  `no`, re-run the script as root (it replaces the old `99-…` file).
+- With the origin gate on (`BUNNY_ORIGIN_SECRET`), `nginx/bunny_edges` is
+  mounted writable into the gateway, which fetches Bunny's edge list itself
+  every 12 hours (below). After the deploy, run `docker compose exec gateway sh
+  /etc/nginx/refresh_bunny_edges.sh` once: it prints one line with the number
+  of edges when the gateway reaches Bunny's API, and an error when it doesn't.
+- The breach runbook (`docs/gdpr/breach-runbook.md`) now has the operator's
+  24-hour notice to each affected farm with its text, the commands that
+  contain an incident, one ordered list of every credential with what to revoke
+  at the provider first, and a section for a provider's own breach. Print the
+  new version for the offline incident file, with the list of each farm's
+  data-protection contact. After a leak of the secret key,
+  `rotate_django_secret` says to leave the fallback empty, and
+  `rotate_email_creds` says to change the password at the mail provider first.
+- A farm with a privacy text of its own adds the paragraph on the map tiles
+  (below: the delivery-station map); the built-in text has it.
+- A mail configuration stored with neither STARTTLS nor SSL keeps sending
+  unencrypted, password included; the API only refuses new ones (below). List
+  such tenants, and have each pick its port again on the email settings page,
+  which switches it to STARTTLS (587) or SSL (465):
+
+      docker compose exec -T backend python manage.py shell -c "from apps.shared.tenants.models import TenantEmailConfig as C; print(list(C.objects.filter(smtp_use_tls=False, smtp_use_ssl=False).exclude(smtp_host__isnull=True).exclude(smtp_host='').values_list('tenant__schema_name', 'smtp_host', 'smtp_port')))"
 
 ### Behaviour changes
 
@@ -413,8 +527,26 @@ refactors, tests and tooling stay in the commit log.
 - A rejected applicant no longer counts under "to confirm", and the
   cooperative shares they asked for no longer count as pending or unpaid. Shares
   they already paid for stay in the total and the paid figures.
-- The office's "Edit bank details" window says that direct debits are collected
-  from the account of the SEPA mandate, and links to the mandates.
+- A member's bank details are those of the SEPA mandate, and nothing else is
+  shown or edited any more. The members list loses its IBAN and account holder
+  columns, and its bank button opens the member's SEPA mandate, where the office
+  records the signed form. "My data" no longer asks a member for IBAN and
+  account holder; it links to the SEPA mandate on the member's own page instead.
+  Until now both places edited a second copy on the member record that no
+  direct debit reads, so a member who entered a new IBAN there was still debited
+  from the old account. An imported SEPA mandate no longer fills that copy
+  either. The copies already stored stay where they are (see the command under
+  "Before or after deploying").
+- Configuration → Users has a "Membership" column for the logins that belong to
+  a member: approved, approval pending or rejected, in the members list's own
+  words. A login can be active while its member still awaits approval, and that
+  member then only reaches the page saying the application is being reviewed.
+  "Approval pending" links to the members list filtered to those members
+  (no link on a farm with imported share amounts, which has no members list).
+- The members list keeps its "needs attention" filter in the address: a link
+  can open the list on one, and a reload or the back button returns to it. A
+  filter whose last member was dealt with shows the whole list again instead of
+  an empty one.
 - A waiting-list entry whose requested start has passed gets the offer button
   as soon as there is room from the current week on.
 - A finalized invoice whose PDF was never stored (the tab was closed, or the
@@ -517,6 +649,99 @@ refactors, tests and tooling stay in the commit log.
 - `GET /api/commissioning/shares/get_days/` answers 400 when `year` or
   `delivery_week` is missing, instead of an empty list. The page always sends
   both.
+- Thirteen commissioning pages (forecast, both planning pages, share days, the
+  documentation pages, stock, offers, orders, delivery notes, invoices) show
+  "Loading failed" with a "Try again" button when their data can't be loaded.
+  Until now a failed load looked like an empty week.
+- The orders page shows an empty table while another reseller, day or week
+  loads, and no longer the rows of the selection before, which could be edited
+  and saved under the new one.
+- A member's "Sent emails" window lists the emails logged for that member, its
+  login and its subscriptions, whatever address they went to, so the ones from
+  before a corrected address are there too. It also lists emails to the login's
+  address, and no longer the emails of another member who shares the inbox.
+- The window that approves a member says beforehand when no approval email will
+  let the member in: the member has no login yet, or its login is deactivated
+  and stays so.
+- In the members list a member rejected without a reason sorts with the
+  rejected ones, not among those awaiting approval.
+- Confirming a cooperative share that is already confirmed or cancelled is
+  refused (409 `coop_share.not_pending`). Until now a second confirm, from a tab
+  left open, moved the date the share counts from.
+- Share planning shows one alphabetical list. An article that is there only
+  because stock is left stands where its name belongs, no longer below the
+  planned ones, and stays there once it gets an amount.
+- Lists sorted by article name (planning, forecast, harvest and purchase lists,
+  packing lists) ignore case and accents: "Äpfel" stands with "Apfel", no
+  longer after "Zwiebeln".
+- A new line on the purchase list needs a supplier: the one the list is
+  narrowed to, or the one picked in the line. Lines already there without a
+  supplier stay and can still be changed.
+- Two requests that add an additional purchase without a supplier for the same
+  article and week at the same moment make one row. Until now they made two,
+  and the week's purchase list then answered an error.
+- Applying a weekly share import while someone applies the next week's can no
+  longer overwrite that week's imported amounts with an estimate.
+- The short confirmations and error messages at the top of the page (toasts)
+  follow the dark theme and the farm's colours, as does the summary window
+  after a bulk action; until now they stayed light.
+- The delivery-station map loads only after a click on "Load map", because its
+  tiles come from the OpenStreetMap Foundation's servers, which see the
+  visitor's IP address. The built-in privacy text and the processing record
+  name that recipient.
+- The share-deliveries page opens on the current week and loads only the
+  selected week; "all weeks" still shows the whole year. The orange joker mark
+  counts a subscription's jokers over its whole term and at every delivery
+  station, as the member's own limit does, whichever week is shown. Before, it
+  counted only the rows on the page, so a term across the turn of the year
+  started at zero in the new year's view.
+- On a farm without a lead time, a member's own subscription request and a
+  registration can no longer start before the coming Monday; the office can
+  still enter an earlier start. A login can send 20 subscription or
+  cooperative-share requests within an hour; further ones are refused.
+- A request the API's rate limit refuses says "Too many requests — please wait
+  a moment and try again" in the user's language.
+- The office's list of pending deletion requests shows each request's due
+  date, one month after it was made, and marks an overdue one. The operator
+  gets an email, at most once a day per farm, while a request has waited three
+  weeks or longer for the office's decision.
+- Loading the member list as office staff, or the reseller list as office or
+  crew staff, writes one `pii.read` line to the GDPR log, as opening a single
+  record already did.
+- When an admin changes a farm's IBAN, its SEPA creditor data or its mail
+  server (host, user name or password), the platform operator gets an email
+  at `EMAIL_ADMIN` and the security log keeps the change: bank values masked,
+  the mail server's old and new host, never a password or a user name.
+- The operator's alert on failed sign-ins also reports a login that is guessed
+  from several addresses (10 failures within an hour) and guessing spread
+  thinly over many addresses and logins (50 within an hour), which the
+  per-address count missed.
+- `createsuperadmin --list` shows every super-admin account with its state and
+  last sign-in, and `createsuperadmin --deactivate --email <email>` closes
+  one. Creating, resetting or deactivating an account from the shell writes a
+  log line and sends the operator an email; the mail names no account. The
+  last sign-in is recorded from this release on: an account shows "never"
+  until it next signs in with its password, however often it was used before.
+- After a restore, replaying the erasures no longer erases a staff or member
+  login that the retention sweep had kept when it erased the reseller linked
+  to it; the login is released from the reseller and stays as it is.
+- The gateway drops a connection that hasn't sent its request header within 10
+  seconds or pauses a body for 15, runs one nginx worker per CPU, and accepts
+  request bodies over 1 MB only under `/api/` (50 MB there, as before).
+- With the origin gate on, the gateway fetches Bunny's edge list itself every
+  12 hours, so visitors routed through a newly added edge keep their own
+  address for the rate limits and the consent records without waiting for the
+  next deploy.
+- A frontend file that was only half copied onto the assets volume (a full
+  disk, a kill during a deploy) is replaced at the next start of the frontend
+  container. Until now it was served broken until a later release changed it.
+- The API refuses to switch a farm's mail configuration to neither STARTTLS nor
+  SSL, or to create one that way (400 `email_config.encryption_required`). The
+  settings page never sent that; a deployment that allows private mail hosts
+  (`SMTP_ALLOW_PRIVATE_HOSTS`) is exempt.
+- A member who also holds the staff or gardener role reads their own member
+  record without the office's internal fields (the note, the approval trail),
+  like every other member.
 
 ## v2026.12.23.2
 

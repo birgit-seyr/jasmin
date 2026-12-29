@@ -228,7 +228,7 @@ export default function Forecast() {
     [selectedYear, selectedWeek, isPast],
   );
 
-  const { data: rawData, isFetching } = useCommissioningForecastList(
+  const { data: rawData, isFetching, isError } = useCommissioningForecastList(
     listParams,
     { query: { enabled: columnsReady } },
   );
@@ -531,6 +531,8 @@ export default function Forecast() {
         onSelectedRowsChange={handleRowSelectionChange}
         selectedRowKeys={selectedRowKeys}
         loading={isFetching || !columnsReady}
+        loadError={isError && columnsReady}
+        onRetry={invalidateData}
         keyboardAddShortcut={true}
         renderMobileCard={(
           record: TableRecord,

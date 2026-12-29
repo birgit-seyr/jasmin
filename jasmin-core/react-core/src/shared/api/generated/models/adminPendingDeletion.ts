@@ -20,6 +20,8 @@ export interface AdminPendingDeletion {
   reseller_id: string | null;
   channel: string;
   requested_at: string;
+  /** Last day to approve or reject the request: one month after it was made (Art. 12(3) GDPR). */
+  due_on: string;
   /** @nullable */
   email_confirmed_at: string | null;
   /** @nullable */

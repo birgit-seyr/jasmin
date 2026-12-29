@@ -28,7 +28,7 @@
   },
   "subscription": {
     "contract_agreement_required": "Die Zustimmung zum Abovertrag fehlt — ohne sie kann das Abo nicht angelegt werden.",
-    "start_too_soon": "Das Abo kann frühestens am {{earliest}} starten ({{min_weeks}} Woche(n) Vorlauf).",
+    "start_too_soon": "Das Abo kann frühestens am {{earliest}} starten.",
     "end_beyond_term": "Das Abo kann spätestens am {{latest}} enden, am Ende seiner Laufzeit.",
     "additional_requires_base": "Dies ist ein Zusatzanteil und kann nur hinzugefügt werden, wenn das Mitglied im selben Zeitraum bereits einen Basisanteil hat.",
     "additional_exceeds_base": "Ein Zusatzanteil kann nicht länger laufen als der Basisanteil, in den er gepackt wird. Bitte das Enddatum auf {{suggested_valid_until}} (Ende des Basisanteils) setzen.",
@@ -441,6 +441,7 @@
   "not_found": "Datensatz nicht gefunden.",
   "conflict": "Aktion nicht möglich — anderer Datensatz blockiert sie.",
   "rate_limited": "Zu viele Anfragen — bitte einen Moment warten und erneut versuchen.",
+  "throttled": "Zu viele Anfragen — bitte einen Moment warten und erneut versuchen.",
   "ratelimit": {
     "action_exceeded": "Sicherheitslimit erreicht: Zum Schutz können vorübergehend keine weiteren dieser Aktionen ausgeführt werden. Bitte später erneut versuchen oder eine Plattformadministrator:in kontaktieren, wenn das Limit angehoben werden soll."
   },
@@ -743,7 +744,8 @@
     "test_send_failed": "Die Test-E-Mail konnte nicht gesendet werden. Bitte SMTP-Host, Port und Zugangsdaten prüfen und erneut versuchen.",
     "smtp_host_not_allowed": "Bitte einen öffentlich erreichbaren SMTP-Host angeben. Private, lokale und reservierte Adressen sind nicht erlaubt.",
     "smtp_port_invalid": "Bitte eine gültige Portnummer zwischen 1 und 65535 angeben.",
-    "tls_ssl_conflict": "Bitte entweder STARTTLS oder SSL wählen, nicht beides."
+    "tls_ssl_conflict": "Bitte entweder STARTTLS oder SSL wählen, nicht beides.",
+    "encryption_required": "Bitte STARTTLS oder SSL wählen: Ohne Verschlüsselung gehen das Passwort und jede E-Mail im Klartext an den Mailserver."
   },
   "support": {
     "ticket_not_found": "Support-Anfrage nicht gefunden.",

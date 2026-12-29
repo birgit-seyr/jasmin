@@ -20,6 +20,7 @@ import type {
 import {
   ExplainerText,
   LabeledSwitch,
+  LoadFailedAlert,
   ToolTipIcon,
   PageHeader,
 } from "@shared/ui";
@@ -93,6 +94,7 @@ export default function Orders() {
     calculatePricePerUnit,
     data,
     loading,
+    loadFailed,
     cratesLoading,
     summaryColumns,
     summaryDataOffers,
@@ -269,6 +271,7 @@ export default function Orders() {
         ),
         children:
           !loading &&
+          !loadFailed &&
           !showOnlyOrderedOffers &&
           filteredDataOffers.length === 0 ? (
             <Alert
@@ -424,6 +427,7 @@ export default function Orders() {
       filteredDataArticlesCount,
       dataCratesCount,
       loading,
+      loadFailed,
       cratesLoading,
       handleDataChange,
       handleCratesDataChange,
@@ -500,6 +504,9 @@ export default function Orders() {
         onOrderNoteChange={setOrderNote}
       />
 
+      {loadFailed && !loading && !cratesLoading && (
+        <LoadFailedAlert onRetry={fetchData} />
+      )}
       <div className="section-divider--lg">
         <Tabs
           type="card"

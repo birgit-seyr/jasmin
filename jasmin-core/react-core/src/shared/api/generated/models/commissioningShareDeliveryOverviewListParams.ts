@@ -9,6 +9,12 @@
 export type CommissioningShareDeliveryOverviewListParams = {
   /** Delivery station ID (Jasmin ID format) */
   delivery_station?: string;
+  /**
+   * ISO week number (1-53). Week 53 is accepted only for a year that has one; sent with a 52-week year it is refused.
+   * @minimum 1
+   * @maximum 53
+   */
+  delivery_week?: number;
   /** Member ID (Jasmin ID format) */
   member?: string;
   /**

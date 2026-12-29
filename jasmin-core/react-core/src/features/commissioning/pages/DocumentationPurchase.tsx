@@ -130,6 +130,7 @@ export default function DocumentationPurchase() {
     setSelectedWeek,
     isPast,
     isFetching,
+    isError,
     invalidateData,
     onSaveSuccess,
     onDeleteSuccess,
@@ -345,7 +346,6 @@ export default function DocumentationPurchase() {
                   ),
               )
             }
-            refreshData={invalidateData}
             onSuccess={invalidateData}
           />
         </div>
@@ -360,6 +360,8 @@ export default function DocumentationPurchase() {
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         customSave={customSave}
         customEdit={customEdit}
         permissions={permissions}

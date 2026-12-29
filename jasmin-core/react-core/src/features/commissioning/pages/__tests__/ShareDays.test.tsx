@@ -465,6 +465,20 @@ describe("ShareDays loading", () => {
 
     expect(deliveryDays()).toEqual([shown(TUESDAY), shown(FRIDAY)]);
   });
+
+  it("shows the retry banner when the days cannot be loaded, and loads them on retry", async () => {
+    api.days.mockRejectedValueOnce(new Error("Network Error"));
+    renderPage();
+
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+    expect(bodyRows()).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(deliveryDays()).toEqual([shown(TUESDAY), shown(FRIDAY)]));
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+    expect(listRequests()).toHaveLength(2);
+  });
 });
 
 // ── Choosing the week ───────────────────────────────────────────────────────

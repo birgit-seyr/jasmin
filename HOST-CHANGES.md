@@ -16,6 +16,13 @@ notice is in `CHANGELOG.md`.
   upload limits don't apply to it. The parser answers a JSON body over 5 MB with
   status 413 before parsing it; a `JSON_BODY_MAX_BYTES` setting changes the
   ceiling. Without the step everything works as before.
+- Migration `commissioning.0063` allows only one additional purchase without a
+  supplier per article, unit, size, storage and week, and stops where two such
+  rows already exist, which only two requests at the same moment could have
+  made. The error names the doubled row. Delete the surplus one in a shell
+  (`AdditionalTheoreticalPurchase.objects.get(pk=…).delete()`), not in SQL, so
+  that its planned stock movement goes with it, run `manage.py
+  reconcile_current_stock --fix`, and migrate again.
 - A share size's `description` and a station day's `special_instructions` are
   HTML, and jasmin now cleans them when they are written: only headings, bold,
   italic, underline, strike, lists, colours and links stay. What stays is

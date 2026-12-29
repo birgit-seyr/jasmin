@@ -65,6 +65,7 @@ const ordersState = vi.hoisted(() => ({
   activeTab: "offers",
   dataCrates: [] as Record<string, unknown>[],
   loading: false,
+  loadFailed: false,
   cratesLoading: false,
   selectedReseller: null as string | null,
   orderDays: {
@@ -101,6 +102,7 @@ vi.mock("@features/commissioning/hooks/useOrdersData", () => ({
     dataCratesCount: ordersState.dataCrates.length,
     daysWithOrders: [],
     loading: ordersState.loading,
+    loadFailed: ordersState.loadFailed,
     cratesLoading: ordersState.cratesLoading,
 
     // Order state
@@ -245,6 +247,7 @@ beforeEach(() => {
   ordersState.activeTab = "offers";
   ordersState.dataCrates = [];
   ordersState.loading = false;
+  ordersState.loadFailed = false;
   ordersState.cratesLoading = false;
   ordersState.selectedReseller = null;
   ordersState.orderDays = {
@@ -328,6 +331,28 @@ describe("Orders crate lines", () => {
     renderOrders();
     await screen.findByText("commissioning.orders");
     expect(crateTable().loading).toBe(true);
+  });
+});
+
+describe("Orders load failure", () => {
+  const NO_OFFERS_HINT = "commissioning.no_released_offers_for_reseller";
+
+  it("says that no offers are released when the load found none", async () => {
+    renderOrders();
+    await screen.findByText("commissioning.orders");
+
+    expect(screen.getByText(NO_OFFERS_HINT)).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+
+  it("shows the retry banner for a failed load, not the no-offers hint", async () => {
+    ordersState.loadFailed = true;
+    renderOrders();
+    await screen.findByText("commissioning.orders");
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "table.retry" })).toBeInTheDocument();
+    expect(screen.queryByText(NO_OFFERS_HINT)).not.toBeInTheDocument();
   });
 });
 

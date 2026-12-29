@@ -79,7 +79,7 @@ export default function ShareDays() {
   const { isOffice } = useRoles();
   const queryClient = useQueryClient();
 
-  const { data: rawData, isFetching } =
+  const { data: rawData, isFetching, isError } =
     useCommissioningSharesGetDaysList(listParams);
   const data = useMemo(
     () => (rawData ?? []) as unknown as TableRecord[],
@@ -262,6 +262,8 @@ export default function ShareDays() {
         focusIndex="delivery_day"
         initialData={data}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         customUpdate={customUpdate}

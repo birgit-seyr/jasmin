@@ -136,7 +136,7 @@ export default function DocumentationCurrentStock() {
 
   // React Query — failures route through the global queryCache.onError
   // toast. Writes call `invalidateData()` to trigger a refetch.
-  const { data: rawData, isFetching } =
+  const { data: rawData, isFetching, isError } =
     useCommissioningCurrentStockComparisonList(listParams);
   const data = useMemo<TableRecord[]>(
     () => (rawData ?? []).map((item) => ({ ...item, key: item.id })),
@@ -271,20 +271,6 @@ export default function DocumentationCurrentStock() {
         inputType: "checkbox",
         required: false,
       },
-      // {
-      //   title: <>{t("commissioning.washed")}</>,
-      //   dataIndex: "washed",
-      //   key: "washed",
-      //   inputType: "checkbox",
-      //   required: false,
-      // },
-      // {
-      //   title: <>{t("commissioning.cleaned")}</>,
-      //   dataIndex: "cleaned",
-      //   key: "cleaned",
-      //   inputType: "checkbox",
-      //   required: false,
-      // },
       noteColumn,
     ],
     [
@@ -400,6 +386,8 @@ export default function DocumentationCurrentStock() {
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         customSave={customSave}
         customEdit={customEdit}
         customUpdate={customUpdate}

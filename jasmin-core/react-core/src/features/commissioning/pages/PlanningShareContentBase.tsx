@@ -718,7 +718,7 @@ export default function PlanningShareContentBase({
     [],
   );
 
-  const { data: rawData, isFetching } =
+  const { data: rawData, isFetching, isError } =
     useCommissioningHarvestSharePlanningList(listParams, {
       // Don't fetch the planning grid when there are no variation columns
       // (no share-type variations / delivery-station days) — the banner shows
@@ -1086,36 +1086,36 @@ export default function PlanningShareContentBase({
       )}
 
       {canFinalize && showGrid && (
-        <div className="bulk-actions-header">
-          <strong>{t("commissioning.for_selected")}</strong>
-        </div>
-      )}
-      {canFinalize && showGrid && (
-        <div className="button-row-spaced">
-          <BulkActionButton
-            selectedIds={selectedRowKeys}
-            apiFunction={(payload) =>
-              commissioningBulkFinalizeShareContentCreate({
-                ids: payload.ids,
-              })
-            }
-            buttonText={t("commissioning.finalize")}
-            buttonProps={{ type: "primary" }}
-            disabled={selectedRowKeys.length === 0}
-            onSuccess={invalidateData}
-          />
-          <BulkActionButton
-            selectedIds={selectedRowKeys}
-            apiFunction={(payload) =>
-              commissioningBulkUnfinalizeShareContentCreate({
-                ids: payload.ids,
-              })
-            }
-            buttonText={t("commissioning.unfinalize")}
-            disabled={selectedRowKeys.length === 0}
-            onSuccess={invalidateData}
-          />
-        </div>
+        <>
+          <div className="bulk-actions-header">
+            <strong>{t("commissioning.for_selected")}</strong>
+          </div>
+          <div className="button-row-spaced">
+            <BulkActionButton
+              selectedIds={selectedRowKeys}
+              apiFunction={(payload) =>
+                commissioningBulkFinalizeShareContentCreate({
+                  ids: payload.ids,
+                })
+              }
+              buttonText={t("commissioning.finalize")}
+              buttonProps={{ type: "primary" }}
+              disabled={selectedRowKeys.length === 0}
+              onSuccess={invalidateData}
+            />
+            <BulkActionButton
+              selectedIds={selectedRowKeys}
+              apiFunction={(payload) =>
+                commissioningBulkUnfinalizeShareContentCreate({
+                  ids: payload.ids,
+                })
+              }
+              buttonText={t("commissioning.unfinalize")}
+              disabled={selectedRowKeys.length === 0}
+              onSuccess={invalidateData}
+            />
+          </div>
+        </>
       )}
 
       {showGrid ? (
@@ -1127,6 +1127,8 @@ export default function PlanningShareContentBase({
           focusIndex="share_article_name"
           initialData={filteredData}
           loading={isFetching}
+          loadError={isError && hasVariationColumns}
+          onRetry={invalidateData}
           onDataChange={setLiveData}
           onSaveSuccess={handleSaveSuccess}
           onDeleteSuccess={handleDeleteSuccess}

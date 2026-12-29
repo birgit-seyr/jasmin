@@ -8,7 +8,7 @@ const { Title, Paragraph, Text } = Typography;
 
 // Last revision of this static policy template. Rendered in the tenant's
 // date format; bump when the template's wording materially changes.
-const LAST_UPDATED = "2026-12-10";
+const LAST_UPDATED = "2026-12-29";
 
 type TenantInfo = Partial<
   Pick<
@@ -141,6 +141,7 @@ export default function DefaultPrivacyPolicyTemplate({ tenant }: Props) {
       <Title level={4}>{t("privacy.third_parties_title")}</Title>
       <Paragraph>{t("privacy.third_parties_text")}</Paragraph>
       <Paragraph>{t("privacy.third_parties_transfers")}</Paragraph>
+      <Paragraph>{t("privacy.third_parties_map")}</Paragraph>
       {tenant?.friendly_captcha_sitekey && (
         <Paragraph>{t("privacy.third_parties_captcha")}</Paragraph>
       )}

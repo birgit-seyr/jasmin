@@ -23,7 +23,7 @@ export interface DocumentationListQuery {
   useList: (
     params: any,
     options: { query: { enabled: boolean } },
-  ) => { data?: unknown; isFetching: boolean };
+  ) => { data?: unknown; isFetching: boolean; isError: boolean };
   getQueryKey: (params: any) => readonly unknown[];
 }
 
@@ -80,7 +80,7 @@ export function useDocumentationListPage({
   // ``isFetching`` (not ``isLoading``) so a revisited cached year/week/day
   // key still shows the grid overlay on refetch — with the global
   // ``staleTime: 0`` a cached remount has ``isLoading === false``.
-  const { data: rawData, isFetching } = listQuery.useList(listParams, {
+  const { data: rawData, isFetching, isError } = listQuery.useList(listParams, {
     query: { enabled: queryEnabled },
   });
 
@@ -109,6 +109,9 @@ export function useDocumentationListPage({
     listParams,
     rawData,
     isFetching,
+    // A query that is switched off still reports the failure its key had,
+    // and a retry would not run it.
+    isError: isError && queryEnabled,
     invalidateData,
     onSaveSuccess,
     onDeleteSuccess,

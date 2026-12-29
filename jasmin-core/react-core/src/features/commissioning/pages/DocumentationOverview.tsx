@@ -61,7 +61,7 @@ export default function DocumentationOverview() {
     ...(dayFilter != null ? { day_number: dayFilter } : {}),
   };
 
-  const { data: rawData, isFetching } =
+  const { data: rawData, isFetching, isError, refetch } =
     useCommissioningDocumentationOverviewList(params, {
       query: { enabled: !!selectedShareArticle },
     });
@@ -136,6 +136,8 @@ export default function DocumentationOverview() {
         columns={columns}
         initialData={data}
         loading={isFetching}
+        loadError={isError && !!selectedShareArticle}
+        onRetry={() => void refetch()}
         permissions={READ_ONLY_PERMISSION}
         pagination={false}
         className="custom-jasmin-table w-max"

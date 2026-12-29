@@ -27,6 +27,7 @@ import DeletionConfirmPage from "@features/public/pages/DeletionConfirmPage";
 import PrivacyPolicyPage from "@features/public/pages/PrivacyPolicyPage";
 import PublicLegalNoticePage from "@features/public/pages/PublicLegalNoticePage";
 import WaitingListOfferPage from "@features/public/pages/WaitingListOfferPage";
+import { setToastTheme } from "./toastTheme";
 
 const MemberDetail = lazy(() => import("@features/members/pages/MemberDetail"));
 const CustomerOrderPage = lazy(
@@ -67,8 +68,6 @@ export default function JasminApp() {
   const deletionConfirmation = useMatch("/gdpr/confirm-deletion/:token");
   const waitingListOffer = useMatch("/waiting-list-offer/:token");
 
-  const { defaultAlgorithm, darkAlgorithm } = theme;
-
   // Keyed on i18next's language rather than the context's, so AntD's chrome
   // turns over in the same paint as the translated text. The context flips as
   // soon as the profile PATCH resolves, which is one fetch earlier.
@@ -78,15 +77,22 @@ export default function JasminApp() {
   );
 
   const isDark = userTheme === "dark";
-  const antdTheme = {
-    algorithm: isDark ? darkAlgorithm : defaultAlgorithm,
-    token: {
-      ...themeTokens,
-      fontFamily:
-        "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif",
-    },
-    components: componentTokens,
-  };
+  const antdTheme = useMemo(
+    () => ({
+      algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+      token: {
+        ...themeTokens,
+        fontFamily:
+          "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif",
+      },
+      components: componentTokens,
+    }),
+    [isDark, themeTokens, componentTokens],
+  );
+
+  useEffect(() => {
+    setToastTheme({ theme: antdTheme, locale: antdLocale });
+  }, [antdTheme, antdLocale]);
 
   useEffect(() => {
     if (language) void activateLanguage(language);

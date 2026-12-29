@@ -16,7 +16,6 @@ import { itemLineNetto } from "@shared/utils/lineNetto";
 import { paymentTermsSentences, type PaymentTerms } from "./paymentTerms";
 import PDFRichText from "./PDFRichText";
 import {
-  baseStyles,
   formatAmount,
   type FooterSettings,
   isCreditNote,
@@ -26,6 +25,7 @@ import {
   type TenantPDFSettings,
   type Totals,
 } from "./pdfBase";
+import { baseStyles } from "./pdfStyles";
 import {
   PDFEntryLines,
   PDFFooter,

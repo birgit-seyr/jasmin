@@ -5,7 +5,6 @@ import { getVegetableSizeLabelPure } from "@hooks/useVegetableSizeOptions";
 import { getUnitLabelPure } from "@hooks/useUnitOptions";
 import { formatNumber } from "@shared/utils/numberFormat";
 import {
-  baseStyles,
   type FooterSettings,
   type LineItemBase,
   organicMarker,
@@ -13,6 +12,7 @@ import {
   type ResellerInfo,
   type TenantPDFSettings,
 } from "./pdfBase";
+import { baseStyles } from "./pdfStyles";
 import {
   PDFEntryLines,
   PDFFooter,

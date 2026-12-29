@@ -203,6 +203,13 @@ export interface EditableTableProps<T extends TableRecord = TableRecord> {
    * to the inner AntD Table via prop spread.
    */
   loading?: boolean;
+  /**
+   * The page query's `isError` and its retry. The table then shows the
+   * load-failed banner above the grid, so a failed load never reads as an
+   * empty list.
+   */
+  loadError?: boolean;
+  onRetry?: () => void;
   onDataChange?: (data: T[]) => void;
   permissions?: TablePermissions<T>;
   size?: "small" | "medium" | "large";

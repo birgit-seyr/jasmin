@@ -42,9 +42,8 @@ describe("BulkActionButton", () => {
     expect(apiFunction).not.toHaveBeenCalled();
   });
 
-  it("calls the apiFunction with { ids, ...payload }, fires success notify, clears selection and refreshes data", async () => {
+  it("calls the apiFunction with { ids, ...payload }, fires success notify and clears selection", async () => {
     const apiFunction = vi.fn().mockResolvedValue({ ok: true });
-    const refreshData = vi.fn().mockResolvedValue(undefined);
     const onClearSelection = vi.fn();
     const onSuccess = vi.fn();
 
@@ -57,7 +56,6 @@ describe("BulkActionButton", () => {
         payload={{ reason: "manual" }}
         onSuccess={onSuccess}
         onClearSelection={onClearSelection}
-        refreshData={refreshData}
       />,
     );
 
@@ -72,7 +70,6 @@ describe("BulkActionButton", () => {
     expect(notify.success).toHaveBeenCalledWith("Done!");
     expect(onSuccess).toHaveBeenCalledWith({ ok: true }, ["a", "b"]);
     expect(onClearSelection).toHaveBeenCalledTimes(1);
-    expect(refreshData).toHaveBeenCalledTimes(1);
   });
 
   it("warns about the ids a partial-success body reports under `errors`", async () => {

@@ -44,6 +44,11 @@
   "status_inactive_description": "This user account is deactivated and cannot sign in.",
   "status_no_user_description": "No user account is linked. You can send an invitation to create one.",
 
+  "membership": "Membership",
+  "membership_confirmed_description": "The member is approved and can use their member page.",
+  "membership_pending_description": "The member isn't approved yet. Their member page only says that the application is being reviewed. The office approves it in the members list.",
+  "membership_rejected_description": "The application was rejected. The member page only shows that notice.",
+
   "role_admin": "Admin",
   "role_management": "Management",
   "role_office": "Office",

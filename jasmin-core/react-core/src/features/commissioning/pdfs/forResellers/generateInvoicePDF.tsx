@@ -16,10 +16,7 @@ import {
  * to the backend. Called after finalization succeeds.
  *
  * ``@react-pdf/renderer`` and the ``InvoicePDF`` document component are
- * dynamic-imported inside the function body. The module still reaches
- * ``@react-pdf`` statically, through ``pdfBase`` (the XML builder takes its
- * helpers from there), so a caller that has to stay light imports this module
- * dynamically, as ``InvoicePDFButton`` does.
+ * dynamic-imported inside the function body.
  */
 export async function generateAndUploadInvoicePDF(
   invoiceId: string,
@@ -53,7 +50,7 @@ export async function generateAndUploadInvoicePDF(
   const dateFormat = (getSetting("date_format") as string) || "DD.MM.YYYY";
 
   // Per-invoice payment terms (per-reseller → tenant → hard-coded fallback).
-  const paymentTerms = resolvePaymentTerms(invoiceData, getSetting);
+  const paymentTerms = resolvePaymentTerms(invoiceData, getSetting, dateFormat);
 
   const qrCode = await generatePaymentQRCode(
     {

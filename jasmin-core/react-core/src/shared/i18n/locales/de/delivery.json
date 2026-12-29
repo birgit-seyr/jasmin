@@ -20,5 +20,7 @@
     "filter_by_day": "Liefertag",
     "free_spots_remaining": "noch {{count}} freie Plätze",
     "free_spots_of_total": "freie Plätze ({{free}}/{{total}})",
-    "map_pick_hint": "Oder auf der Karte auswählen"
+    "map_pick_hint": "Oder auf der Karte auswählen",
+    "map_load": "Karte laden",
+    "map_load_hint": "Die Karte kommt von OpenStreetMap. Beim Laden wird die IP-Adresse an die Server von OpenStreetMap übertragen."
   }

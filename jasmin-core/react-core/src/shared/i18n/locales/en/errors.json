@@ -28,7 +28,7 @@
   },
   "subscription": {
     "contract_agreement_required": "The subscription contract hasn't been accepted — the subscription can't be created without it.",
-    "start_too_soon": "The subscription can't start before {{earliest}} ({{min_weeks}} week(s) lead time).",
+    "start_too_soon": "The subscription can't start before {{earliest}}.",
     "end_beyond_term": "The subscription can't end after {{latest}}, the end of its term.",
     "additional_requires_base": "This is an additional share and can only be added when the member already has a base share active for the same period.",
     "additional_exceeds_base": "An additional share cannot run longer than the base share it is packed into. Set the end date to {{suggested_valid_until}} (the base share's end) to continue.",
@@ -441,6 +441,7 @@
   "not_found": "Record not found.",
   "conflict": "Cannot perform action — another record is blocking it.",
   "rate_limited": "Too many requests — please wait a moment and try again.",
+  "throttled": "Too many requests — please wait a moment and try again.",
   "ratelimit": {
     "action_exceeded": "Safety limit reached: for protection, no more of this action can be performed right now. Please try again later, or contact a platform administrator if the limit needs raising."
   },
@@ -743,7 +744,8 @@
     "test_send_failed": "The test email could not be sent. Please check the SMTP host, port and credentials, then try again.",
     "smtp_host_not_allowed": "Please enter a public SMTP host. Private, loopback, link-local and reserved addresses are not allowed.",
     "smtp_port_invalid": "Please enter a valid port number between 1 and 65535.",
-    "tls_ssl_conflict": "Choose either STARTTLS or SSL, not both."
+    "tls_ssl_conflict": "Choose either STARTTLS or SSL, not both.",
+    "encryption_required": "Choose STARTTLS or SSL: without encryption the password and every email reach the mail server in clear text."
   },
   "support": {
     "ticket_not_found": "Support ticket not found.",

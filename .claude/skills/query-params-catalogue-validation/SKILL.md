@@ -62,9 +62,6 @@ the `required`-int `@extend_schema` contract.
   - `bool` — strict `true`/`false` (a typo'd `?flag=ture` 400s, never silently `False`).
   - `choice` — checked against an allowed set.
   - `str` — passthrough (FK ids are STR; a bad value yields an empty filter, not a 500).
-- **`validate_week_scope(request)`** — convenience wrapper returning the recurring
-  `(year, delivery_week, day_number, is_past)` bundle. Use it for the common
-  week-scoped list endpoint instead of re-listing those four names.
 - Raised error: **`InvalidQueryParam`** (`core.errors`, code `query.invalid_param`,
   → 400 with `field`). Don't hand-build a `Response(status=400)`.
 
@@ -79,9 +76,9 @@ the `required`-int `@extend_schema` contract.
 - **`validate_query_params` only inspects `request.query_params`**, never the
   body. For POST/PATCH-body int parsing use
   `parse_body_int_fields(request, ["year", "delivery_week"])` in
-  `apps/commissioning/utils/validation_utils.py`. A DELETE/endpoint that read
-  query-OR-body can drop the body source (backward-compat is not required) and
-  go query-only to match its siblings.
+  `apps/commissioning/utils/validation_utils.py`. An endpoint that reads
+  query-OR-body keeps both sources while a live client may still send the body
+  (production is live); a new one is query-only like its siblings.
 - **Keep `@extend_schema` honest.** If you validate a param as `required`, the
   schema's `catalogue_param(name, required=True)` should agree (and vice-versa).
   The param's description lives on its `ParamSpec`; pass `description=` only

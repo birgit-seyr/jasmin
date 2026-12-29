@@ -44,6 +44,11 @@
   "status_inactive_description": "Dieses Benutzerkonto ist deaktiviert und kann sich nicht anmelden.",
   "status_no_user_description": "Es ist kein Benutzerkonto verknüpft. Mit einer Einladung lässt sich eines anlegen.",
 
+  "membership": "Mitgliedschaft",
+  "membership_confirmed_description": "Das Mitglied ist freigegeben und kann seine Mitgliederseite nutzen.",
+  "membership_pending_description": "Das Mitglied ist noch nicht freigegeben. Seine Mitgliederseite zeigt nur den Hinweis, dass die Aufnahme geprüft wird. Die Freigabe erfolgt in der Mitgliederliste.",
+  "membership_rejected_description": "Die Aufnahme wurde abgelehnt. Die Mitgliederseite zeigt nur den Hinweis darauf.",
+
   "role_admin": "Admin",
   "role_management": "Vorstand",
   "role_office": "Büro",

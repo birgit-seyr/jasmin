@@ -25,6 +25,7 @@ import {
 } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 import i18n from "@shared/i18n";
 
 // ── Mocks ───────────────────────────────────────────────────────────────────
@@ -216,15 +217,19 @@ function rejection(data: unknown) {
 
 import ImportShares from "../ImportShares";
 
-function renderPage() {
+function renderPage(
+  wrap: (node: React.ReactNode) => React.ReactNode = (node) => node,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries");
   render(
-    <QueryClientProvider client={queryClient}>
-      <ImportShares />
-    </QueryClientProvider>,
+    wrap(
+      <QueryClientProvider client={queryClient}>
+        <ImportShares />
+      </QueryClientProvider>,
+    ),
   );
   return { invalidateQueries };
 }
@@ -376,6 +381,17 @@ describe("ImportShares batch on screen", () => {
     vi.clearAllMocks();
     retrieveMock.mockResolvedValue(selectableBatch);
     isWeekInPastMock.mockReturnValue(false);
+  });
+
+  it("does not re-render in a loop on mount", async () => {
+    const profiler = profileRenders();
+
+    renderPage((node) => profiler.wrap(node));
+    await screen.findByText("week15.csv");
+    await flushMicrotasks();
+
+    expect(profiler.onRender).toHaveBeenCalled();
+    expect(profiler.onRender.mock.calls.length).toBeLessThan(80);
   });
 
   it("loads an earlier import's report when it is opened", async () => {

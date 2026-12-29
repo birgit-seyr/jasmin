@@ -178,12 +178,14 @@ vi.mock("@shared/tables", async () => {
   const { wrapApiFunctions } = await import(
     "@shared/tables/BasicEditableTable/wrapApiFunctions"
   );
+  const { isNewRow } = await import("@shared/tables/newRow");
   return {
     EditableTable: (props: EditableTableProps) => {
       table.props = props;
       return <div data-testid="editable-table" />;
     },
     wrapApiFunctions,
+    isNewRow,
   };
 });
 
@@ -717,12 +719,13 @@ describe("PurchaseList saves", () => {
       unit: "KG",
       amount_per_pu: "1",
       additional_theoretical_purchase: "3",
+      seller: "seller-suggested",
     };
 
     expect(grid().customSave!({ ...typed, size: "L" }, newRow)).toMatchObject({
       size: "L",
       amount: 3,
-      seller: null,
+      seller: "seller-suggested",
     });
     expect(grid().customSave!({ ...typed, size: "" }, newRow)).toMatchObject({
       size: "M",
@@ -741,14 +744,35 @@ describe("PurchaseList saves", () => {
       (grid().customSave!({ ...typed, seller }, { key: -1 }) as TableRecord).seller;
 
     expect(savedSeller("seller-suggested")).toBe("seller-suggested");
-    // The select's blank option.
-    expect(savedSeller("")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "pick supplier" }));
     expect(savedSeller("seller-suggested")).toBe("seller-picked");
+    // The list's supplier stands in for the row's blank one.
+    expect(savedSeller("")).toBe("seller-picked");
   });
 
-  it("refuses a second row of an article, unit and size for one supplier, or for none", async () => {
+  it("refuses a new row without a supplier, and still saves a row that has none", () => {
+    renderPage();
+    const typed = {
+      share_article: "art-x",
+      unit: "KG",
+      amount_per_pu: "1",
+      additional_theoretical_purchase: "3",
+    };
+
+    // The select's blank option.
+    expect(() => grid().customSave!({ ...typed, seller: "" }, { key: -1 })).toThrow(
+      "commissioning.seller_required_for_purchase",
+    );
+    expect(() => grid().customSave!(typed, { key: -1 })).toThrow(
+      "commissioning.seller_required_for_purchase",
+    );
+    expect(
+      grid().customSave!({ ...typed, seller: null }, { key: "row-held", id: "row-held" }),
+    ).toMatchObject({ seller: null, amount: 3 });
+  });
+
+  it("refuses a second row of an article, unit and size for one supplier", async () => {
     renderPage();
     await includeNextWeek();
     const { duplicateErrors } = await import(
@@ -769,8 +793,6 @@ describe("PurchaseList saves", () => {
     const beans = { share_article: "art-b", size: "L" };
     expect(refusal({ ...beans, seller: "seller-next" })).toEqual(refused);
     expect(refusal({ ...beans, seller: "seller-other" })).toEqual({});
-    // The apples are planned without a supplier.
-    expect(refusal({ share_article: "art-a", seller: "" })).toEqual(refused);
   });
 
   it("refreshes both weeks after a save", () => {

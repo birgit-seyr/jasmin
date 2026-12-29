@@ -661,10 +661,13 @@ failures land in the same logs as the rest of the app; and there is no host
 crontab, which nothing commits and every redeploy can drift from. Three jobs stay
 outside Huey on purpose:
 
-- the database dump, on the backup sidecar's own cron (`backups/backup.sh`), so
+- the database dump, with the media archive and the copy of the app's log, on
+  the backup sidecar's own cron (`backups/backup.sh`), so
   a dead worker can't silently stop the backups;
 - certificate renewal, in certbot's renewal loop, with the gateway's 12-hourly
-  nginx reload that picks the renewed certificate up;
+  nginx reload that picks the renewed certificate up. The same loop refreshes
+  Bunny's edge list before each reload (`nginx/refresh_bunny_edges.sh`), where
+  nginx can check the new list;
 - the worker's own liveness, through the `huey` container's heartbeat
   healthcheck (`docker-compose.yml`) and the Uptime Kuma push monitor the same
   heartbeat feeds (`KUMA_PUSH_HUEY_URL`), since a dead Huey can't report
@@ -1037,7 +1040,7 @@ vi.mock("react-i18next", () => ({
 - **`getErrorMessage` only inspects errors that look like axios errors** — mocks
   must include `isAxiosError: true` alongside `response.data`.
 - **Render-loop smoke test pattern:** use `profileRenders()` from
-  `src/test/profileRenders.tsx` — 12 suites already do — rather than hand-rolling
+  `src/test/profileRenders.tsx`, as the page suites do, rather than hand-rolling
   a `<Profiler>`, and assert a LOOSE upper bound on the commit count. Healthy baselines so far:
   LoginPage ~6, MemberDetail ~5 commits on initial mount; bounds set to 50 / 80
   (10× headroom). A real setState-in-render loop produces thousands of commits,
@@ -1479,7 +1482,8 @@ npm run lint:fix                 # Auto-fix issues
 - `mutation.yml` runs on a schedule, not on pushes: Stryker and mutmut on the
   1st of January, April, July and October, or on demand. It opens one issue
   with both scores and the surviving mutants, also when a job failed;
-  surviving mutants never fail it
+  surviving mutants never fail it; the issue also lists the tool versions
+  pinned outside Dependabot's reach
 - `coverage.yml` runs nightly and on demand: vitest and pytest coverage, the
   totals in the step summary and the HTML reports as artifacts. Report-only: a
   number never fails it
@@ -1488,7 +1492,8 @@ npm run lint:fix                 # Auto-fix issues
 
 **Build & deploy:** there are no `make prod-*` targets, but there IS a committed
 flow — run `./scripts/deploy.sh` from the repo root on the server. It is
-idempotent: validates `.env`, issues the wildcard cert, pulls the newest build
+idempotent: validates `.env` (a secret under 32 characters stops it;
+`ALLOW_SHORT_SECRETS=1` in the environment deploys anyway), issues the wildcard cert, pulls the newest build
 of every image tag and builds under a release tag (`<UTC time>-<git hash>`, the
 last five kept), runs the new migrations on a copy of the database
 (`scripts/migration_trial.sh`), snapshots it — a failure of either stops the
@@ -1515,7 +1520,10 @@ failed probe stops nothing, but makes the script exit 1 at the very end.
 push scaffold; deploy.sh adds a DB-only `predeploy` dump before every deploy.
 `BACKUP_ENCRYPTION_KEY` is required; compose refuses to start without it.
 Don't hand-roll `pg_dump`; that skips the encrypted path. The restore procedure
-is in the header of `backups/restore.sh`.
+is in the header of `backups/restore.sh`. The nightly run also keeps an
+encrypted copy of each finished day of the app's log in `backups/logs/`, and
+off-host under `logs/`, for a year; `backup.sh` alone writes and prunes that
+directory, and its "App log copy" section has the command that reads a day.
 
 **Database roles:** backend and huey log in as the app's own role,
 `APP_DB_USER`, which owns the database and everything in it but is no
@@ -1572,15 +1580,16 @@ their schemas themselves. In production, run them in the backend container
 
 | Command | Where | What it does, and when to run it |
 | ------- | ----- | -------------------------------- |
-| `createsuperadmin` | both | Creates a platform super-admin login in the public schema, asking for the password; `--update-if-exists` resets an existing one's password and re-activates it — the only way to do that from the shell. `make dev-superuser EMAIL=…` in dev. Every backend/huey start runs `--bootstrap` from `DJANGO_SUPERUSER_*`, which creates one only while none exists and never touches an existing account. |
+| `createsuperadmin` | both | Creates a platform super-admin login in the public schema, asking for the password; `--update-if-exists` resets an existing one's password and re-activates it — the only way to do that from the shell. `--list` prints every account with its state and last sign-in, `--deactivate --email …` closes one; creating, resetting or deactivating an account from the shell mails the operator. `make dev-superuser EMAIL=…` in dev. Every backend/huey start runs `--bootstrap` from `DJANGO_SUPERUSER_*`, which creates one only while none exists and never touches an existing account. |
 | `check_invoice_hashes` | prod | Checks one tenant's finalized invoices against their sealed hashes; exits 1 on drift and logs `invoice.hash_drift` to the security log. Huey's `nightly_invoice_hash_check` checks every tenant at 03:00 and emails the operator, so run this for an on-demand check. |
 | `reconcile_current_stock` | prod | Compares one tenant's stock balances and snapshots with the movement ledger; `--fix` rebuilds the rows that drifted. Run when stock figures look wrong. |
 | `normalize_ibans` | prod, once after its deploy | Rewrites every billing profile's IBAN into the canonical form the SEPA export needs (no spaces, upper-case), in all active tenants or in `--tenant <schema>`; preview with `--dry-run`. Idempotent. An IBAN that is invalid even then is left unchanged and listed by member number for the office to correct. Run it once after the deploy that brought it; afterwards only when stored IBANs look wrong. |
+| `report_member_record_bank_details` | prod | Lists, by member number and with IBANs masked, the member records whose own stored IBAN names another account than the member's SEPA mandate, has no billing profile beside it, or sits beside a profile without an IBAN. Changes nothing; all active tenants or `--tenant <schema>`. Run it once after the deploy that took bank details off the member record's pages, so the office can record a mandate where a member meant to move their debit. |
 | `regenerate_charge_schedules` | prod | Re-plans every billable subscription's charges, in all active tenants or in `--tenant <schema>`. A subscription change re-plans its own charges and the office can regenerate its tenant's; run this when every tenant needs it, e.g. after a billing change. |
 | `recompute_virtual_size_shares` | prod | Recomputes the writable-week shares of every virtual size and of every physical size it packs as, along its succession chain, so stored theoreticals and movements carry a virtual size's demand once, on the member running each week. Run it once after the deploy that brought the recompute of the virtual size itself; afterwards only when a virtual size's demand is counted twice or shows on a succeeded size. Idempotent; `--tenant <schema>` for one tenant. |
 | `clear_legacy_crate_notes` | prod, one-shot | Clears the "+N" / "-N" notes the crate amount adjustment used to write on order, delivery-note and invoice crate rows, which the crate summaries would now show as the office's own. Only a note that is exactly a sign and a number goes; a finalized row, or one of a finalized document, keeps its note and is counted. Idempotent; `--dry-run`, `--tenant <schema>` for one tenant. |
 | `prune_orphan_support_tickets` | prod | Deletes the support tickets of tenants that no longer exist. Huey runs it nightly at 04:45; run it by hand right after a tenant teardown. |
-| `replay_gdpr_deletions` | prod, after a restore | Re-applies the GDPR erasures a backup restore undid, from the deletion ledger kept outside the database (`--ledger`, `--dry-run`). Run it after the restore and before the app serves requests again; the module docstring has the command line. |
+| `replay_gdpr_deletions` | prod, after a restore | Re-applies the GDPR erasures a backup restore undid, from the deletion ledger kept outside the database (`--ledger`, `--dry-run`). Run it after the restore: backend and huey refuse to start on the restored database until a real run (no `--dry-run`) has finished; the module docstring has the command line. |
 | `rotate_django_secret`, `rotate_db_password` | prod | Generate a new secret and print the steps to apply it; they change nothing themselves. |
 | `rotate_email_creds` | prod | Clears every tenant's stored SMTP password, so each office has to re-enter it before mail goes out again. Preview with `--dry-run`. |
 | `rotate_bunny_token` | prod | Prints the rotation steps for the Bunny account's API key and for the origin secret (`BUNNY_ORIGIN_SECRET`); both are changed by hand. |
@@ -1647,7 +1656,10 @@ e.g. `MemberFactory(user=user)` creates a Member with a linked `JasminUser`.
 - JWT: token lifetime (access 15m, refresh 7d), rotation enabled
 - Logging: on bare metal, three rotating files — `app.log`, `auth.log`,
   `security.log` (the `tenants` logger writes into `app.log`); in any container
-  every logger writes to stdout only
+  every logger in `LOGGING` writes to stdout, and in production also to one file
+  per UTC day on the logs volume (`core/day_log_file.py`), which the backup
+  container copies off-host. gunicorn's own lines and the entrypoint's go to
+  stdout only
 
 **Frontend config** — `jasmin-core/react-core/vite.config.js` (plugins, aliases,
 dev server); `vite.config.production.js` extends it with the build settings
@@ -1734,7 +1746,8 @@ python manage.py tenant_command showmigrations --schema=test
 - **Backend**: on bare metal, logs in `jasmin-core/django-core/logs/` (app.log,
   auth.log, security.log); in Docker, container stdout — `make dev-logs` in dev,
   and in prod the host's journal (`docker compose logs backend`, or
-  `journalctl CONTAINER_NAME=<container>` for older entries)
+  `sudo journalctl CONTAINER_NAME=<container>` for older entries). Past days of
+  the app's own lines are also in the encrypted copies under `backups/logs/`
 - **Frontend**: browser console + Vite HMR logs
 - **Docker Compose**: `make dev-logs` tails all services
 - **Database**: `docker exec -it jasmin-postgres-1 psql -U jasmin -d jasmin`

@@ -6,6 +6,10 @@
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * ``jokers_taken`` and ``donation_jokers_taken`` count the deliveries of
+ * the row's subscription, in any week and at any station.
+ */
 export interface ShareDeliveryOverviewRequest {
   joker_taken?: boolean;
   donation_joker_taken?: boolean;

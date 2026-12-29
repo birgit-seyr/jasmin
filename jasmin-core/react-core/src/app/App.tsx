@@ -29,6 +29,8 @@ import notify from "@shared/utils/notify";
 import { getErrorMessage } from "@shared/utils/apiError";
 import { clearCacheOnSessionEnd } from "./clearCacheOnSessionEnd";
 import { shouldRetryQuery } from "./queryRetry";
+// Registers the toasts' theme wrapper before the first toast can open.
+import "./toastTheme";
 
 // Global error fallbacks for React Query. Any useQuery/useMutation that
 // doesn't handle its own error path will surface a toast with a sensible

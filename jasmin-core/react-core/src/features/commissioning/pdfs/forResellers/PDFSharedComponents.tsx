@@ -4,13 +4,13 @@ import dayjs from "dayjs";
 import type { TFunction } from "i18next";
 import PDFRichText from "./PDFRichText";
 import {
-  baseStyles as styles,
   type FooterSettings,
   type LineItemBase,
   organicMarksPresent,
   type ResellerInfo,
   type TenantPDFSettings,
 } from "./pdfBase";
+import { baseStyles as styles } from "./pdfStyles";
 
 // ─── Logo ───────────────────────────────────────────────────────────────────
 

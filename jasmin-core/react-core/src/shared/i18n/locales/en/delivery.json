@@ -19,5 +19,7 @@
   "filter_by_day": "Delivery day",
   "free_spots_remaining": "{{count}} spots still free",
   "free_spots_of_total": "free spots ({{free}}/{{total}})",
-  "map_pick_hint": "Or pick on the map"
+  "map_pick_hint": "Or pick on the map",
+  "map_load": "Load map",
+  "map_load_hint": "The map comes from OpenStreetMap. Loading it sends your IP address to OpenStreetMap's servers."
 }

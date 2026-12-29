@@ -6,13 +6,13 @@ import { getUnitLabelPure } from "@hooks/useUnitOptions";
 import { formatCurrency } from "@shared/utils/currency";
 import { formatNumber } from "@shared/utils/numberFormat";
 import {
-  baseStyles,
   formatAmount,
   type FooterSettings,
   type LineItemBase,
   organicMarker,
   type TenantPDFSettings,
 } from "./pdfBase";
+import { baseStyles } from "./pdfStyles";
 import {
   PDFEntryLines,
   PDFFooter,

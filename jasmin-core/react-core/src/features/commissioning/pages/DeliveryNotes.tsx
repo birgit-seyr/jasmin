@@ -66,6 +66,7 @@ export default function DeliveryNotes() {
   const {
     data: ordersData,
     isFetching,
+    isError,
     refetch: refetchOrders,
   } = useCommissioningOrdersOverviewList(listParams);
 
@@ -182,7 +183,7 @@ export default function DeliveryNotes() {
                 {record.has_delivery_note && (
                   <ViewDetailsButton
                     onClick={() => handleOpenModal(record)}
-                    label={t("commissioning.view_details_invoice")}
+                    label={t("commissioning.view_details_delivery_note")}
                   />
                 )}
                 {record.delivery_note_is_finalized && (
@@ -386,6 +387,8 @@ export default function DeliveryNotes() {
         columns={columns}
         initialData={data}
         loading={isFetching}
+        loadError={isError}
+        onRetry={refreshOrders}
         permissions={READ_ONLY_PERMISSION}
         rowSelection={rowSelectionConfig}
         onSelectedRowsChange={handleRowSelectionChange}

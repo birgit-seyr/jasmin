@@ -68,17 +68,17 @@ export function buildBankDetails(
  * which the email and the reminders state too; an invoice without one (a
  * draft) takes the reseller's terms, then the tenant setting, then 14. The
  * Skonto is the reseller's own. A finalized invoice states the two dates
- * stored with it, in the tenant's date format.
+ * stored with it, in the date format the caller prints the invoice in.
  */
 export function resolvePaymentTerms(
   invoiceRecord: InvoiceReseller | null | undefined,
   getSetting: GetSetting,
+  dateFormat = "DD.MM.YYYY",
 ): PaymentTerms {
   const daysToDueDate =
     invoiceRecord?.due_date && invoiceRecord.date
       ? dayjs(invoiceRecord.due_date).diff(dayjs(invoiceRecord.date), "day")
       : null;
-  const dateFormat = (getSetting("date_format") as string | undefined) || "DD.MM.YYYY";
   const statedDate = (date: string | null | undefined): string | null =>
     invoiceRecord?.is_finalized && date ? dayjs(date).format(dateFormat) : null;
   return {

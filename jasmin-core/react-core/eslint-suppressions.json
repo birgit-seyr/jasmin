@@ -719,11 +719,6 @@
       "count": 1
     }
   },
-  "src/features/members/modals/MemberBankDetailsModal.tsx": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    }
-  },
   "src/features/members/modals/__tests__/CoopShareTransferModal.test.tsx": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -731,11 +726,6 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 4
     },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
-  "src/features/members/modals/__tests__/MemberBankDetailsModal.test.tsx": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     }

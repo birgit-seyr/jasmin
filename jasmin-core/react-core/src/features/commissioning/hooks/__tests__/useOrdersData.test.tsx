@@ -548,6 +548,34 @@ describe("useOrdersData offer and article tables", () => {
   });
 });
 
+describe("useOrdersData failed load", () => {
+  const failure = { isAxiosError: true, response: { status: 500, data: {} } };
+
+  it("shows nothing of the reseller before when the next one's order cannot be loaded", async () => {
+    const { result } = await renderLoadedOrder();
+    expect(result.current.orderState.orderId).toBe("order-1");
+    expect(result.current.loadFailed).toBe(false);
+    api.orderContents.mockRejectedValue(failure);
+
+    act(() => result.current.setSelectedReseller("reseller-2"));
+
+    await waitFor(() => expect(result.current.loadFailed).toBe(true));
+    expect(result.current.filteredDataOffers).toEqual([]);
+    expect(result.current.dataCrates).toEqual([]);
+    expect(result.current.orderState.orderId).toBeNull();
+  });
+
+  it("counts an order's crate lines that cannot be loaded as a failed load", async () => {
+    api.crateContents.mockRejectedValue(failure);
+    const { result } = renderOrders();
+
+    act(() => result.current.setSelectedReseller("reseller-1"));
+
+    await waitFor(() => expect(result.current.loadFailed).toBe(true));
+    expect(result.current.orderState.orderId).toBe("order-1");
+  });
+});
+
 // An offer nobody has ordered from yet, shown as a placeholder line.
 const CARROTS_OFFER_UNORDERED = {
   ...CARROTS_OFFER,

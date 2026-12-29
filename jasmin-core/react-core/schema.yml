@@ -3616,10 +3616,11 @@ paths:
         the tenant's onboarding mode is on, ``confirmed_at`` (YYYY-MM-DD, not in the
         future) dates the confirmation; no email is sent; and a share of a member
         who has already left can be confirmed on a day up to the exit date, after
-        which it is cancelled with that exit date. In onboarding mode only a pending
-        share can be confirmed, and a departed member's share is refused when the
-        member can't be admitted (coop shares out of range). Sending ``confirmed_at``
-        while the mode is off is refused (400).
+        which it is cancelled with that exit date. Only a pending share (not confirmed,
+        not cancelled) can be confirmed (409 coop_share.not_pending). In onboarding
+        mode a departed member's share is refused when the member can't be admitted
+        (coop shares out of range). Sending ``confirmed_at`` while the mode is off
+        is refused (400).
       parameters:
       - in: path
         name: id
@@ -13227,11 +13228,11 @@ paths:
   /api/commissioning/members/{id}/emails/:
     get:
       operationId: commissioning_members_emails_list
-      description: Every EmailLog row whose recipient matches this member's email
-        address — projected to the audit-relevant columns (purpose, subject, status,
-        sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal
-        to answer "did this member receive the application_approved mail?". Returns
-        the empty list when the member has no email on file.
+      description: 'The EmailLog rows of this member: those logged for the member
+        or its login, and those sent to the member''s or the login''s address in any
+        spelling, leaving out rows logged for another member or login. Projected to
+        the audit-relevant columns (purpose, subject, status, sent_at, delivered_at)
+        for the office''s ''Sent emails'' modal.'
       parameters:
       - in: path
         name: id
@@ -19640,14 +19641,33 @@ paths:
       operationId: commissioning_share_delivery_overview_list
       description: |-
         Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
-        member/year filters and full CRUD, including moving a delivery to another
-        share/week. Writes re-plan charges and rebuild the week's planning data.
+        year, week, member and station filters and full CRUD, including moving a
+        delivery to another share/week. Writes re-plan charges and rebuild the
+        week's planning data.
       parameters:
       - in: query
         name: delivery_station
         schema:
           type: string
         description: Delivery station ID (Jasmin ID format)
+      - in: query
+        name: delivery_week
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 53
+        description: ISO week number (1-53). Week 53 is accepted only for a year that
+          has one; sent with a 52-week year it is refused.
+        examples:
+          Week1:
+            value: 1
+            summary: Week 1
+          Week26:
+            value: 26
+            summary: Week 26
+          Week52:
+            value: 52
+            summary: Week 52
       - in: query
         name: member
         schema:
@@ -19688,8 +19708,9 @@ paths:
       operationId: commissioning_share_delivery_overview_create
       description: |-
         Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
-        member/year filters and full CRUD, including moving a delivery to another
-        share/week. Writes re-plan charges and rebuild the week's planning data.
+        year, week, member and station filters and full CRUD, including moving a
+        delivery to another share/week. Writes re-plan charges and rebuild the
+        week's planning data.
       tags:
       - commissioning
       requestBody:
@@ -19736,8 +19757,9 @@ paths:
       operationId: commissioning_share_delivery_overview_retrieve
       description: |-
         Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
-        member/year filters and full CRUD, including moving a delivery to another
-        share/week. Writes re-plan charges and rebuild the week's planning data.
+        year, week, member and station filters and full CRUD, including moving a
+        delivery to another share/week. Writes re-plan charges and rebuild the
+        week's planning data.
       parameters:
       - in: path
         name: id
@@ -19772,8 +19794,9 @@ paths:
       operationId: commissioning_share_delivery_overview_update
       description: |-
         Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
-        member/year filters and full CRUD, including moving a delivery to another
-        share/week. Writes re-plan charges and rebuild the week's planning data.
+        year, week, member and station filters and full CRUD, including moving a
+        delivery to another share/week. Writes re-plan charges and rebuild the
+        week's planning data.
       parameters:
       - in: path
         name: id
@@ -19832,8 +19855,9 @@ paths:
       operationId: commissioning_share_delivery_overview_partial_update
       description: |-
         Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
-        member/year filters and full CRUD, including moving a delivery to another
-        share/week. Writes re-plan charges and rebuild the week's planning data.
+        year, week, member and station filters and full CRUD, including moving a
+        delivery to another share/week. Writes re-plan charges and rebuild the
+        week's planning data.
       parameters:
       - in: path
         name: id
@@ -19891,8 +19915,9 @@ paths:
       operationId: commissioning_share_delivery_overview_destroy
       description: |-
         Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
-        member/year filters and full CRUD, including moving a delivery to another
-        share/week. Writes re-plan charges and rebuild the week's planning data.
+        year, week, member and station filters and full CRUD, including moving a
+        delivery to another share/week. Writes re-plan charges and rebuild the
+        week's planning data.
       parameters:
       - in: path
         name: id
@@ -31220,6 +31245,11 @@ components:
         requested_at:
           type: string
           format: date-time
+        due_on:
+          type: string
+          format: date
+          description: 'Last day to approve or reject the request: one month after
+            it was made (Art. 12(3) GDPR).'
         email_confirmed_at:
           type: string
           format: date-time
@@ -31241,6 +31271,7 @@ components:
       - blockers
       - channel
       - current_user_email
+      - due_on
       - email_confirmed_at
       - id
       - member_id
@@ -31439,7 +31470,10 @@ components:
       - last_name
     AdminUserListRow:
       type: object
-      description: One row of the users page, with whether the user has 2FA on.
+      description: |-
+        One row of the users page, with whether the user has 2FA on and, for a
+        member's login, the member and its confirmation. Both member fields are
+        null for a login without a member.
       properties:
         id:
           type: string
@@ -31488,6 +31522,13 @@ components:
           nullable: true
         has_two_factor:
           type: boolean
+        member_id:
+          type: string
+          nullable: true
+        membership_status:
+          allOf:
+          - $ref: '#/components/schemas/MembershipStatusEnum'
+          nullable: true
       required:
       - account_status
       - activated_at
@@ -31502,6 +31543,8 @@ components:
       - is_invitation_expired
       - last_login
       - last_name
+      - member_id
+      - membership_status
       - reseller_id
       - roles
       - user_language
@@ -40216,6 +40259,16 @@ components:
         note:
           type: string
           nullable: true
+    MembershipStatusEnum:
+      enum:
+      - confirmed
+      - pending
+      - rejected
+      type: string
+      description: |-
+        * `confirmed` - Confirmed
+        * `pending` - Pending
+        * `rejected` - Rejected
     MessageResponse:
       type: object
       description: 'Generic ``{"message": "..."}`` payload used by several views.'
@@ -44846,6 +44899,9 @@ components:
           minLength: 1
     PatchedShareDeliveryOverviewRequest:
       type: object
+      description: |-
+        ``jokers_taken`` and ``donation_jokers_taken`` count the deliveries of
+        the row's subscription, in any week and at any station.
       properties:
         joker_taken:
           type: boolean
@@ -49936,6 +49992,9 @@ components:
           writeOnly: true
     ShareDeliveryOverview:
       type: object
+      description: |-
+        ``jokers_taken`` and ``donation_jokers_taken`` count the deliveries of
+        the row's subscription, in any week and at any station.
       properties:
         id:
           type: string
@@ -49947,6 +50006,12 @@ components:
           type: string
           readOnly: true
         delivery_week:
+          type: integer
+          readOnly: true
+        jokers_taken:
+          type: integer
+          readOnly: true
+        donation_jokers_taken:
           type: integer
           readOnly: true
         delivery_date:
@@ -50004,6 +50069,9 @@ components:
       - share
     ShareDeliveryOverviewRequest:
       type: object
+      description: |-
+        ``jokers_taken`` and ``donation_jokers_taken`` count the deliveries of
+        the row's subscription, in any week and at any station.
       properties:
         joker_taken:
           type: boolean

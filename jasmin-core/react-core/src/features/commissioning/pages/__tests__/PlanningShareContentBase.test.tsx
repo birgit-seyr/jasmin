@@ -356,6 +356,21 @@ describe("PlanningShareContentBase", () => {
     });
   });
 
+  it("reports a failed load of the grid", () => {
+    api.planningList.mockReturnValue({ ...settled(undefined), isError: true });
+    renderPage();
+
+    expect(grid().loadError).toBe(true);
+  });
+
+  it("holds back a failure cached for the week while the columns still load", () => {
+    api.variationsList.mockReturnValue({ ...settled(undefined), isLoading: true });
+    api.planningList.mockReturnValue({ ...IDLE, isError: true });
+    renderPage();
+
+    expect(grid().loadError).toBe(false);
+  });
+
   it("adds up the week's buy-in cost of purchased articles in the tenant's currency", () => {
     renderPage();
 

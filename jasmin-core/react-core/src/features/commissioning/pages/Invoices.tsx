@@ -38,6 +38,7 @@ import type {
 import {
   BulkActionButton,
   ExplainerText,
+  LoadFailedAlert,
   ToolTipIcon,
   ViewDetailsButton,
   PageHeader,
@@ -154,7 +155,7 @@ export default function Invoices() {
     [selectedYear, selectedReseller],
   );
 
-  const { data: ordersData, isFetching: loading } =
+  const { data: ordersData, isFetching: loading, isError } =
     useCommissioningOrdersOverviewList(listParams, {
       // Only fetch once a reseller is chosen — don't load the full
       // all-reseller overview on mount / before a selection.
@@ -723,6 +724,7 @@ export default function Invoices() {
         />
       </div>
 
+      {isError && !loading && selectedReseller && <LoadFailedAlert onRetry={invalidateData} />}
       {groupingMode === GROUPING_MODES.NONE
         ? renderTableView()
         : renderGroupedView()}

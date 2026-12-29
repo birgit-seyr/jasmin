@@ -56,16 +56,14 @@ describe("resolvePaymentTerms", () => {
     });
   });
 
-  it("states a finalized invoice's stored dates in the tenant's date format", () => {
+  it("states a finalized invoice's stored dates in the format handed in", () => {
     const invoice = makeInvoiceReseller({
       is_finalized: true,
       date: "2026-12-28",
       due_date: "2027-01-18",
       early_payment_discount_until: "2027-01-04",
     });
-    const terms = resolvePaymentTerms(invoice, (key) =>
-      key === "date_format" ? "MM/DD/YYYY" : undefined,
-    );
+    const terms = resolvePaymentTerms(invoice, getSetting, "MM/DD/YYYY");
     expect(terms.payableUntil).toBe("01/18/2027");
     expect(terms.earlyPaymentDiscountUntil).toBe("01/04/2027");
   });

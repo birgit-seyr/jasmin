@@ -4197,7 +4197,7 @@ id: string}
       return useMutation(getCommissioningCoopSharesDestroyMutationOptions(options), queryClient);
     }
     /**
- * Office-confirm a pending coop share. The body is optional. While the tenant's onboarding mode is on, ``confirmed_at`` (YYYY-MM-DD, not in the future) dates the confirmation; no email is sent; and a share of a member who has already left can be confirmed on a day up to the exit date, after which it is cancelled with that exit date. In onboarding mode only a pending share can be confirmed, and a departed member's share is refused when the member can't be admitted (coop shares out of range). Sending ``confirmed_at`` while the mode is off is refused (400).
+ * Office-confirm a pending coop share. The body is optional. While the tenant's onboarding mode is on, ``confirmed_at`` (YYYY-MM-DD, not in the future) dates the confirmation; no email is sent; and a share of a member who has already left can be confirmed on a day up to the exit date, after which it is cancelled with that exit date. Only a pending share (not confirmed, not cancelled) can be confirmed (409 coop_share.not_pending). In onboarding mode a departed member's share is refused when the member can't be admitted (coop shares out of range). Sending ``confirmed_at`` while the mode is off is refused (400).
  * @param id Ein eindeutiger Wert, der coop share identifiziert.
  */
 export const commissioningCoopSharesConfirmCreate = (
@@ -4254,7 +4254,7 @@ const {mutation: mutationOptions} = options ?
 /** Ein eindeutiger Wert, der coop share identifiziert. */
 id: string;data?: AdminConfirmationRequest}
 
-    /** Office-confirm a pending coop share. The body is optional. While the tenant's onboarding mode is on, ``confirmed_at`` (YYYY-MM-DD, not in the future) dates the confirmation; no email is sent; and a share of a member who has already left can be confirmed on a day up to the exit date, after which it is cancelled with that exit date. In onboarding mode only a pending share can be confirmed, and a departed member's share is refused when the member can't be admitted (coop shares out of range). Sending ``confirmed_at`` while the mode is off is refused (400). */
+    /** Office-confirm a pending coop share. The body is optional. While the tenant's onboarding mode is on, ``confirmed_at`` (YYYY-MM-DD, not in the future) dates the confirmation; no email is sent; and a share of a member who has already left can be confirmed on a day up to the exit date, after which it is cancelled with that exit date. Only a pending share (not confirmed, not cancelled) can be confirmed (409 coop_share.not_pending). In onboarding mode a departed member's share is refused when the member can't be admitted (coop shares out of range). Sending ``confirmed_at`` while the mode is off is refused (400). */
 export const useCommissioningCoopSharesConfirmCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningCoopSharesConfirmCreate>>, TError,CommissioningCoopSharesConfirmCreateMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
@@ -19238,7 +19238,7 @@ export const useCommissioningMembersConfirmCreate = <TError = ErrorResponse,
       return useMutation(getCommissioningMembersConfirmCreateMutationOptions(options), queryClient);
     }
     /**
- * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * The EmailLog rows of this member: those logged for the member or its login, and those sent to the member's or the login's address in any spelling, leaving out rows logged for another member or login. Projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at) for the office's 'Sent emails' modal.
  * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export const commissioningMembersEmailsList = (
@@ -19291,7 +19291,7 @@ export type CommissioningMembersEmailsListQueryError = ErrorResponse
 
 
 /**
- * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * The EmailLog rows of this member: those logged for the member or its login, and those sent to the member's or the login's address in any spelling, leaving out rows logged for another member or login. Projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at) for the office's 'Sent emails' modal.
  * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError = ErrorResponse>(
@@ -19306,7 +19306,7 @@ export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typ
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError> }
 /**
- * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * The EmailLog rows of this member: those logged for the member or its login, and those sent to the member's or the login's address in any spelling, leaving out rows logged for another member or login. Projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at) for the office's 'Sent emails' modal.
  * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError = ErrorResponse>(
@@ -19321,7 +19321,7 @@ export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typ
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError> }
 /**
- * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * The EmailLog rows of this member: those logged for the member or its login, and those sent to the member's or the login's address in any spelling, leaving out rows logged for another member or login. Projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at) for the office's 'Sent emails' modal.
  * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError = ErrorResponse>(
@@ -19330,7 +19330,7 @@ export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typ
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError> }
 /**
- * Every EmailLog row whose recipient matches this member's email address — projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at). Used by the office UI's per-member 'Sent emails' modal to answer "did this member receive the application_approved mail?". Returns the empty list when the member has no email on file.
+ * The EmailLog rows of this member: those logged for the member or its login, and those sent to the member's or the login's address in any spelling, leaving out rows logged for another member or login. Projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at) for the office's 'Sent emails' modal.
  * @param id Ein eindeutiger Wert, der member identifiziert.
  */
 export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typeof commissioningMembersEmailsList>>, TError = ErrorResponse>(
@@ -29172,8 +29172,9 @@ export function useCommissioningShareDeliveryDetailsMatrixRetrieve<TData = Await
 
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export const commissioningShareDeliveryOverviewList = (
     params?: CommissioningShareDeliveryOverviewListParams,
@@ -29223,8 +29224,9 @@ export type CommissioningShareDeliveryOverviewListQueryError = ErrorResponse
 
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export function useCommissioningShareDeliveryOverviewList<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError = ErrorResponse>(
  params: undefined |  CommissioningShareDeliveryOverviewListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError, TData>> & Pick<
@@ -29238,8 +29240,9 @@ export function useCommissioningShareDeliveryOverviewList<TData = Awaited<Return
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError> }
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export function useCommissioningShareDeliveryOverviewList<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError = ErrorResponse>(
  params?: CommissioningShareDeliveryOverviewListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError, TData>> & Pick<
@@ -29253,8 +29256,9 @@ export function useCommissioningShareDeliveryOverviewList<TData = Awaited<Return
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError> }
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export function useCommissioningShareDeliveryOverviewList<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError = ErrorResponse>(
  params?: CommissioningShareDeliveryOverviewListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError, TData>>, }
@@ -29262,8 +29266,9 @@ export function useCommissioningShareDeliveryOverviewList<TData = Awaited<Return
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError> }
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export function useCommissioningShareDeliveryOverviewList<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError = ErrorResponse>(
  params?: CommissioningShareDeliveryOverviewListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewList>>, TError, TData>>, }
@@ -29284,8 +29289,9 @@ export function useCommissioningShareDeliveryOverviewList<TData = Awaited<Return
 
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export const commissioningShareDeliveryOverviewCreate = (
     shareDeliveryOverviewRequest: ShareDeliveryOverviewRequest,
@@ -29340,8 +29346,9 @@ const {mutation: mutationOptions} = options ?
 
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export const useCommissioningShareDeliveryOverviewCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewCreate>>, TError,CommissioningShareDeliveryOverviewCreateMutationVariables, TContext>, }
@@ -29355,8 +29362,9 @@ export const useCommissioningShareDeliveryOverviewCreate = <TError = ErrorRespon
     }
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryOverviewRetrieve = (
@@ -29406,8 +29414,9 @@ export type CommissioningShareDeliveryOverviewRetrieveQueryError = ErrorResponse
 
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError = ErrorResponse>(
@@ -29422,8 +29431,9 @@ export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<Re
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError> }
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError = ErrorResponse>(
@@ -29438,8 +29448,9 @@ export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<Re
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError> }
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError = ErrorResponse>(
@@ -29448,8 +29459,9 @@ export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<Re
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError> }
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<ReturnType<typeof commissioningShareDeliveryOverviewRetrieve>>, TError = ErrorResponse>(
@@ -29471,8 +29483,9 @@ export function useCommissioningShareDeliveryOverviewRetrieve<TData = Awaited<Re
 
 /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryOverviewUpdate = (
@@ -29531,8 +29544,9 @@ id: string;data: ShareDeliveryOverviewRequest}
 
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export const useCommissioningShareDeliveryOverviewUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewUpdate>>, TError,CommissioningShareDeliveryOverviewUpdateMutationVariables, TContext>, }
@@ -29546,8 +29560,9 @@ export const useCommissioningShareDeliveryOverviewUpdate = <TError = ErrorRespon
     }
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryOverviewPartialUpdate = (
@@ -29606,8 +29621,9 @@ id: string;data?: PatchedShareDeliveryOverviewRequest}
 
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export const useCommissioningShareDeliveryOverviewPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewPartialUpdate>>, TError,CommissioningShareDeliveryOverviewPartialUpdateMutationVariables, TContext>, }
@@ -29621,8 +29637,9 @@ export const useCommissioningShareDeliveryOverviewPartialUpdate = <TError = Erro
     }
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  * @param id Ein eindeutiger Wert, der share delivery identifiziert.
  */
 export const commissioningShareDeliveryOverviewDestroy = (
@@ -29678,8 +29695,9 @@ id: string}
 
     /**
  * Office grid over ShareDeliveries (Abos > ShareDeliveries): list with
- * member/year filters and full CRUD, including moving a delivery to another
- * share/week. Writes re-plan charges and rebuild the week's planning data.
+ * year, week, member and station filters and full CRUD, including moving a
+ * delivery to another share/week. Writes re-plan charges and rebuild the
+ * week's planning data.
  */
 export const useCommissioningShareDeliveryOverviewDestroy = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningShareDeliveryOverviewDestroy>>, TError,CommissioningShareDeliveryOverviewDestroyMutationVariables, TContext>, }

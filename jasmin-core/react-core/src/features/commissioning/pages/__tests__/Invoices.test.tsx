@@ -18,7 +18,7 @@
 
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
@@ -67,33 +67,12 @@ vi.mock("@shared/services/api", () => ({
   default: vi.fn(),
 }));
 
+// The stubs of the hook barrel, the UI barrel and the table are shared with
+// the grouped-view tests. Each factory loads them when the mocked module is
+// first imported, so nothing here reads the helpers at hoisting time.
 vi.mock("@hooks/index", async () => {
-  const { makeUseTenantMock } = await import("@/test/tenantMock");
-  // Real implementation — it's a pure React-state hook (no API/tenant deps),
-  // and these tests exercise actual row-selection behaviour.
-  const { useTableRowSelection } = await import(
-    "@hooks/useTableRowSelection"
-  );
-  const tenant = makeUseTenantMock({
-    tenant: { tenant_language: "fr" },
-    logoUrl: "https://example.test/logo.png",
-  });
-  return {
-    useTenant: () => tenant,
-    useDateFormat: () => ({ formatDate: (iso?: string | null) => iso ?? "" }),
-    useCurrency: () => ({
-      currencySymbol: "€",
-      formatCurrency: (amount: number) => `${amount.toFixed(2)} €`,
-    }),
-    useNumberFormat: () => ({ format: (n: number, d: number) => n.toFixed(d) }),
-    useTableRowSelection,
-    // No-op stub: the page uses the helper to gate list-query
-    // invalidation, but in tests we don't care about cache refresh.
-    useInvalidateAfterTableMutation: () => ({
-      onSaveSuccess: () => {},
-      onDeleteSuccess: () => {},
-    }),
-  };
+  const { hooksStubs } = await import("./invoices.helpers");
+  return hooksStubs();
 });
 
 // ── Generated API mocks ─────────────────────────────────────────────────────
@@ -183,182 +162,25 @@ vi.mock("@shared/selectors", () => ({
   },
 }));
 
-vi.mock("@shared/ui", async () => ({
-  PageHeader: (
-    await vi.importActual<typeof import("@shared/ui/PageHeader")>(
-      "@shared/ui/PageHeader",
-    )
-  ).default,
-  StatusTag: (
-    await vi.importActual<typeof import("@shared/ui/StatusTag")>(
-      "@shared/ui/StatusTag",
-    )
-  ).default,
-  ExplainerText: ({ children }: { children?: React.ReactNode }) => (
-    <div data-testid="explainer">{children}</div>
-  ),
-  ViewDetailsButton: () => <button>view-details</button>,
-  ToolTipIcon: () => null,
-  BulkActionButton: ({
-    apiFunction,
-    selectedIds,
-    payload,
-    buttonText,
-    buttonProps,
-    confirmMessage,
-    disabled,
-    onSuccess,
-  }: {
-    apiFunction?: (payload: Record<string, unknown>) => Promise<unknown>;
-    selectedIds: (string | number)[];
-    payload?: Record<string, unknown>;
-    buttonText: string;
-    buttonProps?: { danger?: boolean };
-    confirmMessage?: string;
-    disabled?: boolean;
-    onSuccess?: (res: unknown, ids: (string | number)[]) => void;
-  }) => (
-    <button
-      data-testid={`bulk-${String(buttonText)}`}
-      data-confirm={confirmMessage}
-      data-danger={buttonProps?.danger ? "true" : undefined}
-      disabled={disabled}
-      onClick={async () => {
-        try {
-          const res = await apiFunction!({
-            ids: selectedIds,
-            ...(payload ?? {}),
-          });
-          notifyMock.success("done");
-          await onSuccess?.(res, selectedIds);
-        } catch (err) {
-          const e = err as { response?: { data?: { message?: string } } };
-          notifyMock.error(e?.response?.data?.message ?? "Action failed");
-        }
-      }}
-    >
-      {buttonText}
-    </button>
-  ),
-}));
+vi.mock("@shared/ui", async () => {
+  const { sharedUiStubs } = await import("./invoices.helpers");
+  return sharedUiStubs(notifyMock);
+});
 
-// EditableTable stub: renders the FIRST row's actions column so the
-// per-row Storno button (and any other row-level controls) are reachable
-// from the test. Also exposes a "select-all" button for bulk wiring tests.
 vi.mock("@shared/tables", async () => {
-  // wrapApiFunctions is pure (type-only deps) — use the real one. So is the
-  // selection hook, which drops the ticks a table has no row for.
-  const { wrapApiFunctions } = await import(
-    "@shared/tables/BasicEditableTable/wrapApiFunctions"
-  );
-  const { useRowSelectionState } = await import(
-    "@shared/tables/BasicEditableTable/useRowSelectionState"
-  );
-  return {
-    READ_ONLY_PERMISSION: {},
-    wrapApiFunctions,
-    EditableTable: ({
-      columns,
-      initialData,
-      onSelectedRowsChange,
-      selectedRowKeys,
-    }: {
-      columns?: Array<{
-        key?: string;
-        render?: (
-          v: unknown,
-          record: Record<string, unknown>,
-        ) => React.ReactNode;
-      }>;
-      initialData?: Array<Record<string, unknown> & { key: string }>;
-      onSelectedRowsChange?: (ids: React.Key[]) => void;
-      selectedRowKeys?: React.Key[];
-    }) => {
-      const rows = initialData ?? [];
-      const { selectedKeys, changeSelection } = useRowSelectionState({
-        rows,
-        selectedRowKeys,
-        onSelectedRowsChange: onSelectedRowsChange ?? null,
-      });
-      const actionsCol = columns?.find((c) => c.key === "actions");
-      const invoiceNumberCol = columns?.find((c) => c.key === "invoice_number");
-      return (
-        <div data-testid="editable-table">
-          <button
-            onClick={() =>
-              changeSelection(
-                rows.map((r) => r.key),
-                rows,
-              )
-            }
-          >
-            select-all
-          </button>
-          <span data-testid="ticked">{selectedKeys.join(",")}</span>
-          <span data-testid="row-count">{rows.length}</span>
-          {/* Render the per-row actions cell so the Storno trigger button
-              shows up in the DOM under a recognisable wrapper. */}
-          {rows[0] && actionsCol?.render && (
-            <div data-testid="row-actions">
-              {actionsCol.render(undefined, rows[0])}
-            </div>
-          )}
-          {rows[0] && invoiceNumberCol?.render && (
-            <div data-testid="row-invoice-number">
-              {invoiceNumberCol.render(rows[0].invoice_number, rows[0])}
-            </div>
-          )}
-        </div>
-      );
-    },
-  };
+  const { sharedTablesStubs } = await import("./invoices.helpers");
+  return sharedTablesStubs();
 });
 
 import { generateAndUploadDeliveryNotePDF } from "@features/commissioning/pdfs/forResellers/generateDeliveryNotePDF";
 import { generateAndUploadInvoicePDF } from "@features/commissioning/pdfs/forResellers/generateInvoicePDF";
 import Invoices from "../Invoices";
+import { makeQueryClient, makeRow } from "./invoices.helpers";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function makeRow(overrides: Partial<Record<string, unknown>> = {}) {
-  return {
-    id: "ord-9",
-    order_date: "2026-05-20",
-    order_number: "BE-2026-001",
-    order_is_finalized: true,
-    reseller_name: "Acme Co",
-    has_invoice: true,
-    has_finalized_invoice: true,
-    invoice_is_finalized: true,
-    invoice_cancelled_by: null,
-    invoice_id: "inv-42",
-    invoice_date: "2026-05-21",
-    invoice_number: "RE-2026-001",
-    invoice_storno_id: null,
-    invoice_storno_number: null,
-    // delivery_note_id is REQUIRED — the page's filteredData useMemo
-    // drops rows where this is null, so with a null id the table never
-    // sees the row.
-    delivery_note_id: "dn-77",
-    delivery_note_date: "2026-05-21",
-    delivery_note_number: "LS-2026-001",
-    delivery_note_is_finalized: true,
-    sum_netto: "120.00",
-    ...overrides,
-  };
-}
-
 const storedDeliveryNotes = () =>
   vi.mocked(generateAndUploadDeliveryNotePDF).mock.calls.map(([id]) => id);
-
-function makeQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: 0, staleTime: 0 },
-      mutations: { retry: false },
-    },
-  });
-}
 
 function renderPage(client = makeQueryClient()) {
   return render(
@@ -445,75 +267,6 @@ describe("Invoices mount", () => {
     // ``data`` is derived via useMemo from ``ordersData``, so the rows
     // are present on the first render — no waiting needed.
     expect(screen.getByTestId("row-count").textContent).toBe("2");
-  });
-});
-
-// ── Grouped by week ─────────────────────────────────────────────────────────
-
-describe("grouped by week", () => {
-  it("counts each delivery of a summary invoice once in the week's sum", async () => {
-    // One summary invoice of 50 € over two deliveries of 25 € in one week.
-    ordersOverviewHookMock.mockReturnValue({
-      data: [
-        makeRow({
-          id: "ord-1",
-          delivery_note_id: "dn-1",
-          delivery_note_date: "2026-05-18",
-          sum_netto: "50.00",
-          delivery_sum_netto: "25.00",
-        }),
-        makeRow({
-          id: "ord-2",
-          delivery_note_id: "dn-2",
-          delivery_note_date: "2026-05-20",
-          sum_netto: "50.00",
-          delivery_sum_netto: "25.00",
-        }),
-      ],
-      refetch: vi.fn(),
-    });
-    renderPage();
-
-    await userEvent.click(screen.getByText("commissioning.group_by_week"));
-
-    expect(screen.getByText("50.00 €")).toBeInTheDocument();
-    expect(screen.queryByText("100.00 €")).not.toBeInTheDocument();
-  });
-
-  it("keeps the days around New Year in one week", async () => {
-    ordersOverviewHookMock.mockReturnValue({
-      data: [
-        makeRow({ id: "ord-1", delivery_note_date: "2026-12-31" }),
-        makeRow({ id: "ord-2", delivery_note_date: "2027-01-01" }),
-      ],
-      refetch: vi.fn(),
-    });
-    renderPage();
-    await userEvent.click(screen.getByText("commissioning.group_by_week"));
-
-    expect(screen.getAllByText("select-all")).toHaveLength(1);
-    expect(screen.getByText("commissioning.week 53, 2026")).toBeInTheDocument();
-  });
-
-  it("keeps the ticks of every week", async () => {
-    ordersOverviewHookMock.mockReturnValue({
-      data: [
-        makeRow({ id: "ord-1", delivery_note_date: "2026-05-18" }),
-        makeRow({ id: "ord-2", delivery_note_date: "2026-05-25" }),
-      ],
-      refetch: vi.fn(),
-    });
-    renderPage();
-    await userEvent.click(screen.getByText("commissioning.group_by_week"));
-    const ticked = () =>
-      screen.getAllByTestId("ticked").map((node) => node.textContent);
-
-    const [newerWeek, olderWeek] = screen.getAllByText("select-all");
-    await userEvent.click(newerWeek!);
-    expect(ticked()).toEqual(["ord-2", ""]);
-
-    await userEvent.click(olderWeek!);
-    expect(ticked()).toEqual(["ord-2", "ord-1"]);
   });
 });
 
