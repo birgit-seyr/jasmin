@@ -14,7 +14,8 @@
 #     Bunny customer's pull zone;
 #   * take the client's IP from X-Forwarded-For when the request comes from a
 #     Bunny edge (/etc/nginx/bunny_edges/*.conf, which
-#     scripts/refresh_bunny_edge_ips.sh writes).
+#     scripts/refresh_bunny_edge_ips.sh and nginx/refresh_bunny_edges.sh
+#     write).
 # The two are switched on together: trusting Bunny's edges without the secret
 # would let anyone's pull zone choose the client IP the rate limits, the login
 # lockout and the audit records key on. nginx resolves the client IP before the

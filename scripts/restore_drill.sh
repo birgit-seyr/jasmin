@@ -3,7 +3,8 @@
 # backups/restore.sh itself and writes a per-table row-count comparison vs
 # the live prod DB, dry-runs the GDPR erasure replay against the restored
 # data, restores the backup once more over a migrated copy of it, then
-# unpacks the chosen media archive to prove that half restores too.
+# unpacks the chosen media archive the way a real restore does, as the app's
+# own user, to prove that half restores too.
 #
 # Usage:
 #     ./scripts/restore_drill.sh                       # newest file in ./backups/
@@ -57,7 +58,9 @@
 #       stages in its container's own filesystem, and under $TMPDIR for the
 #       drill's encrypted copy of a plain .sql dump (point TMPDIR elsewhere if
 #       /tmp is small)
-#     - for the media archive: gpg + tar on the host, and room under $TMPDIR
+#     - for the media archive: the huey container, running or stopped (its
+#       image unpacks the archive, as a real restore does), and room in
+#       docker's storage
 #       for one unpacked copy of the media tree (the media tree is PDFs and
 #       images, not rows)
 #
@@ -81,9 +84,9 @@
 #     looks names up in pg_catalog only and reads plain tables only, under
 #     quoted names: the app owns its database and may have put operators,
 #     functions or views there, which must not run with a superuser's
-#     rights. The dump is staged and the media
-#     archive unpacked in throwaway mktemp dirs, removed by the exit
-#     trap, and NEVER in ./backups or media_volume, which hold the real
+#     rights. The dump is staged in a throwaway mktemp dir and the media
+#     archive unpacked into a throwaway docker volume, both removed by the
+#     exit trap, and NEVER in ./backups or media_volume, which hold the real
 #     backups and the live uploads. The drill writes only its log, under
 #     backups/restore-drills/; no backup artifact is moved or deleted.
 
@@ -107,8 +110,9 @@ OUTPUT_DIR="backups/restore-drills"
 # One file per run: a rerun on the same day keeps the earlier log.
 OUTPUT_FILE="${OUTPUT_DIR}/$(date +%Y-%m-%d_%H%M%S).md"
 # Media-verification state. Declared up front because the exit trap reads
-# MEDIA_EXTRACT_DIR under ``set -u``, and it must be empty until mktemp runs.
-MEDIA_EXTRACT_DIR=""
+# MEDIA_SCRATCH_VOLUME under ``set -u``, and it must be empty until the volume
+# is created.
+MEDIA_SCRATCH_VOLUME=""
 MEDIA_STATUS="not run"
 MEDIA_FAILED=0
 # Erasure-replay state; APP_ENV_FILE holds the app's secrets while it exists,
@@ -220,9 +224,17 @@ cleanup() {
     # Extend this function rather than adding a second ``trap ... EXIT``: a
     # second trap on the same signal REPLACES this one, silently leaving the
     # sandbox container running.
-    if [ -n "$MEDIA_EXTRACT_DIR" ] && [ -d "$MEDIA_EXTRACT_DIR" ]; then
-        echo "Removing media scratch dir ($MEDIA_EXTRACT_DIR)..."
-        rm -rf "$MEDIA_EXTRACT_DIR"
+    if [ -n "$MEDIA_SCRATCH_VOLUME" ]; then
+        echo "Removing media scratch volume ($MEDIA_SCRATCH_VOLUME)..."
+        # A run ended by a signal can leave the unpacking containers behind,
+        # and docker removes no volume a container still mounts.
+        docker ps -aq --filter "label=jasmin-restore-drill=$$" \
+            | xargs -r docker rm -f > /dev/null 2>&1 || true
+        if ! docker volume rm "$MEDIA_SCRATCH_VOLUME" > /dev/null 2>&1; then
+            echo "WARNING: could not remove the docker volume $MEDIA_SCRATCH_VOLUME." >&2
+            echo "  It holds a decrypted copy of the media archive. Remove it with:" >&2
+            echo "    docker volume rm $MEDIA_SCRATCH_VOLUME" >&2
+        fi
     fi
     if [ -n "$APP_ENV_FILE" ]; then
         rm -f "$APP_ENV_FILE"
@@ -492,7 +504,13 @@ done < <(awk -F '\t' -v OFS='\t' '
 # nothing of the running stack. It logs in as the sandbox's app role, as huey
 # logs in as the live one.
 LEDGER_FILE="backups/gdpr-deletion-ledger.jsonl"
-HUEY_CONTAINER="$(docker compose ps -q huey 2>/dev/null || true)"
+# Only the container's image and environment are read, so a stopped one will
+# do. The running one first, and one id only: ``ps -a`` also lists what a
+# ``docker compose run huey`` left behind.
+HUEY_CONTAINER="$(docker compose ps -q huey 2>/dev/null | head -n 1 || true)"
+if [ -z "$HUEY_CONTAINER" ]; then
+    HUEY_CONTAINER="$(docker compose ps -aq huey 2>/dev/null | head -n 1 || true)"
+fi
 
 {
     echo ""
@@ -509,10 +527,10 @@ if [ ! -f "$LEDGER_FILE" ]; then
         echo "  \`docker compose logs backup\`."
     } >> "$OUTPUT_FILE"
 elif [ -z "$HUEY_CONTAINER" ]; then
-    REPLAY_STATUS="SKIPPED (huey not running)"
+    REPLAY_STATUS="SKIPPED (no huey container)"
     echo "WARNING: huey container not found — skipping the erasure replay." >&2
     {
-        echo "- **Result:** SKIPPED — the huey container isn't running, so there"
+        echo "- **Result:** SKIPPED — there is no huey container, so there"
         echo "  is no app image and environment to run the replay with."
     } >> "$OUTPUT_FILE"
 else
@@ -665,9 +683,10 @@ fi
 # listing). This step actually unpacks it, so a drill produces evidence that
 # BOTH halves of a backup restore — the DB and the uploaded documents.
 #
-# The extract target is a throwaway mktemp dir removed by the exit trap. It is
-# never media_volume: that holds the live uploads, and the drill must not be
-# able to write anywhere near them. ./backups/ is read-only here too.
+# The extract target is a throwaway docker volume removed by the exit trap. It
+# is never media_volume: that holds the live uploads, and the drill must not be
+# able to write anywhere near them. The archive is mounted read-only, and
+# neither container has a network.
 MEDIA_ARCHIVE="${MEDIA_ARCHIVE:-$(ls -t backups/*_media_*.tar.gz.gpg 2>/dev/null | pick_artifact || true)}"
 
 {
@@ -700,37 +719,67 @@ elif [ -z "${BACKUP_ENCRYPTION_KEY:-}" ]; then
         echo "- The media half of this backup is therefore **unverified**. Re-run with"
         echo "  the passphrase exported to get a complete drill."
     } >> "$OUTPUT_FILE"
-elif ! command -v gpg > /dev/null 2>&1; then
-    MEDIA_STATUS="SKIPPED (gpg not installed)"
-    echo "WARNING: gpg not installed on this host — cannot verify $MEDIA_ARCHIVE" >&2
+elif [ -z "$HUEY_CONTAINER" ]; then
+    MEDIA_STATUS="SKIPPED (no huey container)"
+    echo "WARNING: huey container not found — cannot verify $MEDIA_ARCHIVE" >&2
     {
-        echo "- **Result:** SKIPPED — \`gpg\` is not installed on this host."
+        echo "- **Result:** SKIPPED — there is no huey container, so there is"
+        echo "  no app image to unpack the archive with."
         echo "- The media half of this backup is therefore **unverified**."
     } >> "$OUTPUT_FILE"
 else
     MEDIA_MTIME=$(date -r "$MEDIA_ARCHIVE" '+%Y-%m-%d %H:%M:%S')
-    MEDIA_EXTRACT_DIR="$(mktemp -d)"
+    MEDIA_APP_IMAGE="$(docker inspect -f '{{.Config.Image}}' "$HUEY_CONTAINER")"
+    MEDIA_NAME="$(basename "$MEDIA_ARCHIVE")"
+    MEDIA_SOURCE="$(cd "$(dirname "$MEDIA_ARCHIVE")" && pwd)/${MEDIA_NAME}"
+    MEDIA_SCRATCH_VOLUME="jasmin-restore-drill-media-$$"
     echo "Verifying media archive: $MEDIA_ARCHIVE"
-    echo "  unpacking into $MEDIA_EXTRACT_DIR (removed on exit)"
+    echo "  unpacking into the docker volume $MEDIA_SCRATCH_VOLUME (removed on exit)"
+    docker volume create "$MEDIA_SCRATCH_VOLUME" > /dev/null
 
-    # The passphrase goes in on a pipe: on gpg's command line ``ps`` shows it.
-    if printf '%s\n' "$BACKUP_ENCRYPTION_KEY" \
-         | gpg --batch --quiet --decrypt --passphrase-fd 0 "$MEDIA_ARCHIVE" \
-         | gunzip \
-         | tar -C "$MEDIA_EXTRACT_DIR" -xf -; then
-        media_files=$(find "$MEDIA_EXTRACT_DIR" -type f | wc -l | tr -d ' ' || true)
-        # BSD du right-pads its size column; strip so the report reads cleanly.
-        media_size=$(du -sh "$MEDIA_EXTRACT_DIR" | cut -f1 | tr -d ' ' || true)
-        # backup.sh runs ``tar -C /app/media -cf - .``, so the immediate
-        # subdirectories of the extract root are the per-tenant media roots.
-        media_top_dirs=$(find "$MEDIA_EXTRACT_DIR" -mindepth 1 -maxdepth 1 -type d \
-            -exec basename {} \; | sort | tr '\n' ' ' | sed 's/ *$//' || true)
+    # Step 3 in the header of backups/restore.sh, with a scratch volume in
+    # place of media_volume: the backup image decrypts, and tar runs in the
+    # app's image as its own user with every capability dropped, as the huey
+    # service runs. A new volume takes /app/media's owner from the image, as
+    # media_volume did. The passphrase reaches docker through its environment
+    # and gpg on a pipe: on a command line ``ps`` shows it. The containers log
+    # nothing: the first one's output is the decrypted archive, which docker's
+    # log driver would otherwise keep a copy of. Their label lets the exit trap
+    # find them.
+    if BACKUP_ENCRYPTION_KEY="$BACKUP_ENCRYPTION_KEY" docker run --rm --network none \
+            --log-driver none --label "jasmin-restore-drill=$$" \
+            -e BACKUP_ENCRYPTION_KEY \
+            -v "${MEDIA_SOURCE}:/backups/${MEDIA_NAME}:ro" \
+            --entrypoint sh "$BACKUP_IMAGE" -c \
+            'set -o pipefail; printf "%s\n" "$BACKUP_ENCRYPTION_KEY" | gpg --batch --quiet --decrypt --passphrase-fd 0 "/backups/$1" | gunzip' \
+            sh "$MEDIA_NAME" \
+         | docker run --rm -i --network none --cap-drop ALL \
+            --log-driver none --label "jasmin-restore-drill=$$" \
+            --security-opt no-new-privileges \
+            -v "${MEDIA_SCRATCH_VOLUME}:/app/media" \
+            --entrypoint tar "$MEDIA_APP_IMAGE" -C /app/media -xf -; then
+        # The host's user cannot read a docker volume, so one read-only
+        # container reports on it: the file count, the size, then the
+        # top-level directories, one line each. backup.sh runs
+        # ``tar -C /app/media -cf - .``, so the immediate subdirectories of
+        # the extract root are the per-tenant media roots.
+        media_report="$(docker run --rm --network none --cap-drop ALL \
+            --label "jasmin-restore-drill=$$" \
+            -v "${MEDIA_SCRATCH_VOLUME}:/app/media:ro" \
+            --entrypoint sh "$MEDIA_APP_IMAGE" -c \
+            'find /app/media -type f | wc -l; du -sh /app/media | cut -f1; find /app/media -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort | tr "\n" " "' \
+            || true)"
+        media_files="$(sed -n 1p <<< "$media_report" | tr -d ' ')"
+        media_size="$(sed -n 2p <<< "$media_report" | tr -d ' ')"
+        media_top_dirs="$(sed -n '3s/ *$//p' <<< "$media_report")"
         [ -n "$media_top_dirs" ] || media_top_dirs="(none — archive has no top-level directories)"
 
         MEDIA_STATUS="PASS"
         echo "  decrypted + unpacked OK — $media_files files"
         {
-            echo "- **Result:** PASS — decrypts, gunzips and untars cleanly."
+            echo "- **Result:** PASS — decrypts, gunzips and untars cleanly, as the app's"
+            echo "  own user with all capabilities dropped (step 3 in the header of"
+            echo "  backups/restore.sh)."
             echo "- **Archive:** \`$MEDIA_ARCHIVE\`"
             echo "- **Archive mtime:** $MEDIA_MTIME"
             echo "- **Files extracted:** $media_files"

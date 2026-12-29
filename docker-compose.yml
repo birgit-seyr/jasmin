@@ -108,8 +108,11 @@ x-backend-env: &backend-env
 # containers a deploy recreates (json-file logs are deleted with them). Age and
 # size are capped by journald, not here: scripts/bootstrap-server.sh installs a
 # drop-in keeping one year, at most 4 GB. Read them with ``docker compose logs``
-# or ``journalctl CONTAINER_NAME=<container>``. Referenced
-# (``logging: *default-logging``) by every service below.
+# or ``sudo journalctl CONTAINER_NAME=<container>``. That journal is shared
+# with the gateway's access log and lost with the host, so backend and huey
+# also write their own lines to a file per day on ``logs_volume``, which the
+# backup service copies off-host. Referenced (``logging: *default-logging``) by
+# every service below.
 x-logging: &default-logging
   driver: journald
   options:
@@ -355,11 +358,12 @@ services:
     networks: [jasmin-net]
 
   # Nightly encrypted backup: pg_dump | gzip | gpg(AES256), plus a media
-  # archive, into the shared ./backups volume on BACKUP_SCHEDULE (cron, one
-  # dump on startup then on schedule). This is the WRITER that the huey
-  # ``prune_old_backups`` task and ``scripts/restore_drill.sh`` assume — without
-  # it there are ZERO backups behind a complete-looking façade. The off-host
-  # copy is opt-in through RCLONE_REMOTE below.
+  # archive and a copy of each finished day of the app's log, into the shared
+  # ./backups volume on BACKUP_SCHEDULE (cron, one dump on startup, unless the
+  # database holds no tenant yet, then on schedule). This is the WRITER that
+  # the huey ``prune_old_backups`` task and ``scripts/restore_drill.sh``
+  # assume — without it there are ZERO backups behind a complete-looking
+  # façade. The off-host copy is opt-in through RCLONE_REMOTE below.
   backup:
     build:
       context: ./backups
@@ -401,13 +405,18 @@ services:
       RCLONE_CONFIG: ${RCLONE_CONFIG:-}
       # Uptime Kuma push URL (http://uptime-kuma:3001/api/push/<token>) that
       # backup.sh calls after each nightly run: "up" once the dump is verified
-      # and every off-host push went through, "down" when a push failed. No
-      # push when the run fails. Empty = no push.
+      # and the ledger export, every off-host push and the app log copy went
+      # through, "down" when one of those failed. No push when the run fails.
+      # Empty = no push.
       KUMA_PUSH_BACKUP_URL: ${KUMA_PUSH_BACKUP_URL:-}
     volumes:
       - ./backups:/backups:rw
       # Read-only source for the media archive step in backup.sh.
       - media_volume:/app/media:ro
+      # The app's log, a file per day written by backend and huey. backup.sh
+      # copies each finished day into /backups/logs and then removes it here,
+      # hence writable.
+      - logs_volume:/app/logs
       # This mount also carries the rclone config for the off-host push. Create
       # it with
       #   docker compose run --rm --entrypoint rclone backup --config /backups/rclone.conf config
@@ -474,7 +483,9 @@ services:
     volumes:
       - ./nginx/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
       - ./nginx/render_config.sh:/etc/nginx/render_config.sh:ro
-      - ./nginx/bunny_edges:/etc/nginx/bunny_edges:ro
+      - ./nginx/refresh_bunny_edges.sh:/etc/nginx/refresh_bunny_edges.sh:ro
+      # Writable: the 12-hourly loop below rewrites edges.conf in it.
+      - ./nginx/bunny_edges:/etc/nginx/bunny_edges
       # The directory, not the file: a file bind-mount pins the inode, so an
       # edit that replaces the file (vim, sed -i, cp) would stay invisible to
       # `nginx -s reload` until the container restarts.
@@ -494,6 +505,9 @@ services:
     # is zero-downtime. ``exec`` keeps nginx as PID 1 for graceful shutdown;
     # the reload loop is disowned via ``( … & )`` and its first reload only
     # fires after the initial 12h sleep, by which point nginx is up.
+    # Before each reload the loop refreshes the Bunny edge list
+    # (nginx/refresh_bunny_edges.sh; a no-op while the origin gate is off). A
+    # refresh that fails leaves the list as it was, and the reload still runs.
     # YAML folding gotcha: with ``>``, continuation lines MUST keep the same
     # indent as the first content line — deeper-indented lines keep their
     # literal newlines, and sh then chokes on a line-leading ``&&``
@@ -502,7 +516,7 @@ services:
     command: >
       /bin/sh -c "sh /etc/nginx/render_config.sh &&
       nginx -t &&
-      (while :; do sleep 12h & wait $${!}; nginx -s reload; done &) &&
+      (while :; do sleep 12h & wait $${!}; sh /etc/nginx/refresh_bunny_edges.sh; nginx -s reload; done &) &&
       exec nginx -g 'daemon off;'"
     depends_on:
       - backend
@@ -539,6 +553,11 @@ services:
     # while the backend also reaches the database and Redis takes writes.
     # ``/health/`` is the containers' liveness check and stays 200 through
     # an outage of either.
+    #
+    # Turn on each HTTPS monitor's certificate-expiry notification: nothing
+    # else reports a renewal that keeps failing — certbot only logs it, and
+    # Let's Encrypt sends no expiry mail. A monitor on the apex sees the
+    # origin's wildcard certificate, one on a tenant host the CDN's.
     #
     # backup.sh and huey push heartbeats to it over jasmin-net
     # (KUMA_PUSH_BACKUP_URL, KUMA_PUSH_HUEY_URL). Kuma runs on the same VM,

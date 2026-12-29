@@ -374,12 +374,14 @@ jobs:
         # (nginx/render_config.sh), syntax-check it on the exact prod image and
         # serve it with the origin gate off and on, so a broken template, or a
         # gate that refuses every tenant or lets anyone in, is caught here
-        # rather than in production.
+        # rather than in production. The image is the gateway's in
+        # docker-compose.yml, the file's only nginx tag.
         run: |
+          image="$(grep -m1 -oE 'nginx:[0-9.]+-alpine' docker-compose.yml)"
           docker run --rm \
             -v "$PWD/nginx:/work:ro" \
             -v "$PWD/scripts/check_gateway_config.sh:/check.sh:ro" \
-            nginx:1.31-alpine sh /check.sh
+            "$image" sh /check.sh
 
       - name: Lint the shell scripts, Dockerfiles and workflows
         # shellcheck (warnings and errors) over every *.sh and hadolint over
@@ -510,6 +512,27 @@ jobs:
           done
           exit "$status"
 
+      - name: Vulnerabilities in the images run as published (weekly, report only)
+        # postgres, redis, nginx, certbot, Uptime Kuma and GlitchTip run as their
+        # registries publish them. The tables go into the run's summary and fail
+        # nothing: a fix means moving the tag, or waiting for the image's next
+        # build, which the deploy pulls for the floating tags. Their libraries
+        # are scanned as well: nothing else audits Uptime Kuma's npm or
+        # GlitchTip's Python packages. Same Trivy as the step above.
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: |
+          for image in $($COMPOSE config --images | grep -v '^jasmin/' | sort -u); do
+            {
+              echo "### $image"
+              echo '```'
+              docker run --rm -v trivy-cache:/root/.cache \
+                aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+                image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress "$image" || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+
       - name: Boot backend, huey and frontend on production settings
         # --wait returns once each service's healthcheck passes and fails the
         # step if one doesn't within the timeout: the backend after its
@@ -541,15 +564,42 @@ jobs:
       - name: The frontend serves the app
         run: $COMPOSE exec -T frontend sh -c 'wget -qO- http://127.0.0.1/ | grep -q "id=\"root\""'
 
+      - name: A half-copied asset on the volume is repaired at the next start
+        # keep-release-assets.sh runs from the image's entrypoint on every
+        # start, before nginx; --wait returns once nginx answers the
+        # healthcheck.
+        run: |
+          asset="$($COMPOSE exec -T frontend sh -c 'cd /srv/jasmin-frontend/assets && find . -type f -name "*.js" | head -n 1')"
+          [ -n "$asset" ]
+          $COMPOSE exec -T frontend sh -c "printf x > '/srv/jasmin-frontend/assets/$asset'"
+          $COMPOSE restart frontend
+          $COMPOSE up -d --no-build --wait --wait-timeout 120 frontend
+          $COMPOSE exec -T frontend cmp "/opt/jasmin/dist/assets/$asset" "/srv/jasmin-frontend/assets/$asset"
+
       - name: The backup container boots and writes an encrypted dump
         # Started only now, once the database is migrated: its start-up run
         # dumps the database once before it installs its cron schedule, and
         # backup.sh discards a dump under its size floor, which an empty
-        # database's would be. The backup service has no healthcheck, so the
-        # dump file itself is the check.
+        # database's would be. It takes no start-up dump either while the
+        # database holds no tenant; a step above created one. The backup service
+        # has no healthcheck, so the dump file itself is the check.
         run: |
           $COMPOSE up -d --no-build backup
           timeout 300 sh -c 'until $COMPOSE exec -T backup sh -c "ls /backups/*.sql.gz.gpg" 2>/dev/null; do sleep 5; done'
+
+      - name: The nightly run copies a finished day of the app's log
+        # On production settings backend and huey also write their log lines to
+        # a file per day on the logs volume. Today's exists because a step above
+        # created a tenant, which logs ``tenant.created``: the listing shows
+        # that the app's user can write the volume and the backup container
+        # reads it. The nightly run then has to turn a finished day into an
+        # encrypted copy that unpacks to the same bytes, and remove the file.
+        run: |
+          day="$(date -u -d '2 days ago' +%Y%m%d)"
+          $COMPOSE exec -T backup sh -c 'ls -l /app/logs/app_*.log'
+          $COMPOSE exec -T backend sh -c "echo 'a finished day' > /app/logs/app_${day}.log"
+          $COMPOSE exec -T backup /usr/local/bin/backup.sh now
+          $COMPOSE exec -T backup sh -c "ls -l /backups/logs/app_${day}.log.gz.gpg && [ ! -e /app/logs/app_${day}.log ]"
 
       - name: The pre-deploy dump works
         # deploy.sh takes this dump before every migration and stops the deploy
@@ -559,13 +609,17 @@ jobs:
 
       - name: A restore swaps in a copy the app's role owns
         # restore.sh loads the dump as the app's role, which so owns the copy
-        # it swaps in; the app then serves it, the tenant created above
-        # included.
+        # it swaps in, and marks that copy: backend and huey refuse to start on
+        # it until the erasure replay has run. The app then serves it, the
+        # tenant created above included.
         run: |
           $COMPOSE stop backend huey
           dump="$($COMPOSE exec -T backup sh -c 'ls -t /backups/*_predeploy_*.sql.gz.gpg | head -1')"
           $COMPOSE exec -T -e CONFIRM_SWAP=1 backup sh /backups/restore.sh "$dump"
           $COMPOSE exec -T postgres /docker-entrypoint-initdb.d/app_db_role.sh --check
+          refusal="$(timeout 120 $COMPOSE run --rm --no-deps -T huey 2>&1 || true)"
+          grep -q "replay_gdpr_deletions" <<< "$refusal"
+          $COMPOSE run --rm --no-deps -T -e SKIP_MIGRATIONS=0 huey manage replay_gdpr_deletions --ledger /backups/gdpr-deletion-ledger.jsonl
           $COMPOSE up -d --no-build --wait --wait-timeout 300 backend huey
           $COMPOSE exec -T backend python manage.py shell -c "from apps.shared.tenants.models import Tenant; assert Tenant.objects.filter(schema_name='ci').exists(), 'the restored database has no ci tenant'"
           $COMPOSE exec -T backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health/ready/', timeout=10).read().decode())"

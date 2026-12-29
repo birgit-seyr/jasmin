@@ -33,6 +33,7 @@ from apps.commissioning.tests.factories import (
     ResellerFactory,
 )
 from apps.gdpr.management.commands.replay_gdpr_deletions import (
+    REPLAY_PENDING_MARK,
     email_sha256,
     read_ledger,
 )
@@ -68,6 +69,25 @@ def _replay(ledger: str, *flags: str) -> str:
     out = io.StringIO()
     call_command("replay_gdpr_deletions", "--ledger", ledger, *flags, stdout=out)
     return out.getvalue()
+
+
+def _database_comment() -> str | None:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_catalog.shobj_description(oid, 'pg_database') "
+            "FROM pg_catalog.pg_database "
+            "WHERE datname = pg_catalog.current_database()"
+        )
+        return cursor.fetchone()[0]
+
+
+def _comment_on_database(text: str) -> None:
+    """Comment on the test database, as the restore's swap does. The comment
+    is transactional, so it goes with the test's rollback."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_catalog.current_database()")
+        database = connection.ops.quote_name(cursor.fetchone()[0])
+        cursor.execute(f"COMMENT ON DATABASE {database} IS %s", [text])
 
 
 @pytest.mark.django_db
@@ -219,6 +239,54 @@ class TestReplayAfterRestore:
         assert (log.user_pk, log.member_pk) == ("", member.pk)
         assert "1 erased again" in output
 
+    def test_a_reseller_erased_without_its_login_spares_the_login_again(
+        self, tenant, tmp_path
+    ):
+        """The retention sweep erases a reseller alone when its login is also
+        a member's or holds a staff role, and releases the login. The backup
+        has them linked."""
+        login = JasminUserFactory(email="kept.office@example.com", roles=[Role.OFFICE])
+        member = MemberFactory(user=login, first_name="Linked")
+        reseller = ResellerFactory(
+            linked_user=login, invoice_email="billing@shop.example"
+        )
+        entry = _entry(tenant, "LoGkEpTrEsL1", reseller_pk=reseller.pk)
+
+        output = _replay(_ledger(tmp_path, entry))
+
+        login.refresh_from_db()
+        member.refresh_from_db()
+        reseller.refresh_from_db()
+        assert login.email == "kept.office@example.com"
+        assert login.account_status == "active"
+        assert sorted(login.roles) == sorted([Role.OFFICE, Role.MEMBER])
+        assert member.first_name == "Linked"
+        assert member.user_id == login.pk
+        assert reseller.name_for_member_pages == "Gelöscht"
+        assert reseller.invoice_email is None
+        assert reseller.linked_user_id is None
+        log = DeletionLog.objects.get(pk="LoGkEpTrEsL1")
+        assert (log.user_pk, log.reseller_pk) == ("", reseller.pk)
+        assert "1 erased again" in output
+
+    def test_a_reseller_erased_with_its_login_takes_the_login_again(
+        self, tenant, tmp_path
+    ):
+        login = JasminUserFactory(email="shop@example.com", roles=[Role.CUSTOMER])
+        reseller = ResellerFactory(linked_user=login)
+        entry = _entry(
+            tenant, "LoGrEsLoGiN1", user_pk=login.pk, reseller_pk=reseller.pk
+        )
+
+        _replay(_ledger(tmp_path, entry))
+
+        login.refresh_from_db()
+        reseller.refresh_from_db()
+        assert login.email.endswith("@deleted.invalid")
+        assert reseller.name_for_member_pages == "Gelöscht"
+        log = DeletionLog.objects.get(pk="LoGrEsLoGiN1")
+        assert (log.user_pk, log.reseller_pk) == (login.pk, reseller.pk)
+
 
 @pytest.mark.django_db
 class TestEntriesWithoutSubjectIds:
@@ -262,6 +330,73 @@ class TestEntriesWithoutSubjectIds:
         member.refresh_from_db()
         assert member.first_name == "Newcomer"
         assert "1 subject not in the restored data" in output
+
+
+@pytest.mark.django_db
+class TestTheRestoreMark:
+    """``backups/restore.sh`` marks the database it swaps in with a comment,
+    and backend and huey start on it only once a real run has removed it."""
+
+    def test_a_real_run_removes_it(self, tenant, tmp_path):
+        _comment_on_database(REPLAY_PENDING_MARK)
+
+        output = _replay(_ledger(tmp_path))
+
+        assert _database_comment() is None
+        assert "released" in output
+
+    def test_a_dry_run_leaves_it(self, tenant, tmp_path):
+        _comment_on_database(REPLAY_PENDING_MARK)
+
+        output = _replay(_ledger(tmp_path), "--dry-run")
+
+        assert _database_comment() == REPLAY_PENDING_MARK
+        assert "released" not in output
+
+    def test_a_ledger_it_cannot_read_leaves_it(self, tenant, tmp_path):
+        _comment_on_database(REPLAY_PENDING_MARK)
+        ledger = tmp_path / "gdpr-deletion-ledger.jsonl"
+        ledger.write_text("not json\n")
+
+        with pytest.raises(CommandError):
+            _replay(str(ledger))
+
+        assert _database_comment() == REPLAY_PENDING_MARK
+
+    def test_a_real_run_with_nothing_on_stdin_leaves_it(self, tenant, monkeypatch):
+        """A pipe whose left side failed hands over nothing, like an empty ledger."""
+        _comment_on_database(REPLAY_PENDING_MARK)
+        monkeypatch.setattr("sys.stdin", io.StringIO(""))
+
+        with pytest.raises(CommandError, match="Nothing arrived on stdin"):
+            _replay("-")
+
+        assert _database_comment() == REPLAY_PENDING_MARK
+
+    def test_a_dry_run_with_nothing_on_stdin_only_reports(self, tenant, monkeypatch):
+        monkeypatch.setattr("sys.stdin", io.StringIO(""))
+
+        assert "0 ledger entries" in _replay("-", "--dry-run")
+
+    def test_another_comment_on_the_database_stays(self, tenant, tmp_path):
+        _comment_on_database("the farm's database")
+
+        output = _replay(_ledger(tmp_path))
+
+        assert _database_comment() == "the farm's database"
+        assert "released" not in output
+
+    def test_a_run_with_a_blocked_subject_still_removes_it(self, tenant, tmp_path):
+        _comment_on_database(REPLAY_PENDING_MARK)
+        blocked = MemberFactory(user=None, first_name="Blocked")
+        # A retention obligation is the lawful outcome, not a failed replay.
+        CoopShareFactory(member=blocked)
+        entry = _entry(tenant, "LoGbLoCkEd02", member_pk=blocked.pk)
+
+        output = _replay(_ledger(tmp_path, entry))
+
+        assert "1 blocked by a retention obligation" in output
+        assert _database_comment() is None
 
 
 class TestReadLedger:

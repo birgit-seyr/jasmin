@@ -96,8 +96,9 @@ certbots/*.ini
 !certbots/*.ini.example
 
 # Backups — nothing written into backups/ is ever committed: dumps, media
-# archives, the GDPR deletion ledger, restore-drill logs and the off-host
-# credentials (rclone config, Storage Box key). Only the image's files are.
+# archives, the GDPR deletion ledger, the app log copies, restore-drill logs and
+# the off-host credentials (rclone config, Storage Box key). Only the image's
+# files are.
 backups/*
 !backups/*.sh
 !backups/Dockerfile

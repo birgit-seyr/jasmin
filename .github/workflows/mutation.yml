@@ -3,7 +3,8 @@ name: Mutation testing
 # Once a quarter and on demand: Stryker and mutmut over the money, ISO-week and
 # tier-price cores, and an issue with both results, so the owner gets them by
 # mail. A surviving mutant is either a missing test or a change no input can
-# observe; it is reported, not failed on.
+# observe; it is reported, not failed on. The issue also lists the tool
+# versions pinned where Dependabot doesn't read, to be checked by hand.
 on:
   schedule:
     - cron: "0 6 1 1,4,7,10 *"
@@ -170,8 +171,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       issues: write # gh issue create
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Open the issue
         # Assigned to the owner, which notifies them even when they don't
         # watch the repository.
@@ -196,6 +203,18 @@ jobs:
               echo
             fi
           }
+          # The versions named inside shell commands, workflow steps and the
+          # pre-commit config, which Dependabot doesn't read, with the number
+          # of places that name each.
+          pins() {
+            {
+              git grep -hoE '[A-Za-z0-9./_-]+:v?[0-9][0-9.]*@sha256' -- scripts .github/workflows | sed 's/@sha256$//' || true
+              git grep -hoE '(nginx|postgres):[0-9.]+-alpine' -- scripts .github/workflows || true
+              git grep -hoE 'poetry==[0-9.]+' -- .github/workflows || true
+              git grep -hoE 'POETRY_VERSION=[0-9.]+' -- jasmin-core/django-core/Dockerfile || true
+              git grep -hoE 'rev: v?[0-9.]+' -- .pre-commit-config.yaml || true
+            } | sort | uniq -c
+          }
           {
             echo "Run: $RUN_URL (Stryker's HTML report is its \`stryker-report\` artifact)."
             echo
@@ -203,5 +222,12 @@ jobs:
             echo
             section "Frontend (Stryker)" "$FRONTEND_RESULT" "$FRONTEND_SUMMARY"
             section "Backend (mutmut)" "$BACKEND_RESULT" "$BACKEND_SUMMARY"
+            echo "## Pinned tools Dependabot doesn't read"
+            echo
+            echo "Check each for a newer release. One named in several places (the number) moves in all of them; the postgres tag follows docker-compose.yml, Poetry follows poetry.lock, and the pre-commit revs follow the gitleaks image and the ruff in poetry.lock."
+            echo
+            echo '```'
+            pins
+            echo '```'
           } > "$RUNNER_TEMP/issue.md"
           gh issue create --title "Mutation testing, $(date -u +%F)" --body-file "$RUNNER_TEMP/issue.md" --assignee "$GITHUB_REPOSITORY_OWNER"

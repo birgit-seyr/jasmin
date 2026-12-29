@@ -7,9 +7,11 @@ into a new database, ``<db>_restore``, drops it again when the restore fails,
 and only on an explicit confirmation swaps the names, both renames in one
 transaction, keeping the replaced database. It refuses the swap while client
 sessions are connected to the live database or keep connecting to it, and
-refreshes the GDPR deletion ledger once more right before it. It runs one at a
-time and refuses a dump that creates its own database, a copy the disk has no
-room for and a copy without tables.
+refreshes the GDPR deletion ledger once more right before it. With a ledger to
+replay, the swap marks the copy it puts in place, and backend and huey stay off
+it until the replay has run. It runs one at a time and refuses a dump that
+creates its own database, a copy the disk has no room for and a copy without
+tables.
 
 These tests run a copy of the script under ``sh`` with psql, gpg and sleep
 stubbed on the PATH and backup.sh replaced by a stub. The psql stub records
@@ -30,7 +32,9 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[5]
+DJANGO_CORE = Path(__file__).resolve().parents[3]
 RESTORE_SH = REPO_ROOT / "backups" / "restore.sh"
+RESTORE_DRILL_SH = REPO_ROOT / "scripts" / "restore_drill.sh"
 # Where the backup image installs backup.sh, which restore.sh runs for the
 # ledger refreshes. The copy under test runs the stub instead.
 BACKUP_SH_IN_IMAGE = "/usr/local/bin/backup.sh"
@@ -205,6 +209,9 @@ DUMP_END = b"\n--\n-- PostgreSQL database dump complete\n--\n\n\\unrestrict key\
 
 LIVE = "jasmin"
 RESTORE = "jasmin_restore"
+# The comment the swap puts on the restored copy while a ledger waits for its
+# replay.
+MARK = "jasmin:erasure-replay-pending"
 SESSION = "4242 | jasmin | gunicorn | 172.18.0.5 | idle"
 AUTOVACUUM = "266 |  | - | local socket | active"
 
@@ -248,6 +255,10 @@ class Restore:
     @property
     def dump(self) -> Path:
         return self.dir / "backups" / "jasmin_20261012_020000.sql.gz.gpg"
+
+    @property
+    def ledger(self) -> Path:
+        return self.dir / "backup_dir" / "gdpr-deletion-ledger.jsonl"
 
     def databases(self) -> set[str]:
         return set((self.stub / "databases").read_text().split())
@@ -391,13 +402,53 @@ def restore(tmp_path: Path) -> Restore:
     [
         REPO_ROOT / "backups" / "backup.sh",
         RESTORE_SH,
-        REPO_ROOT / "scripts" / "restore_drill.sh",
+        RESTORE_DRILL_SH,
     ],
     ids=lambda path: path.name,
 )
 def test_no_script_puts_the_passphrase_on_gpgs_command_line(script):
     # ps shows every process's arguments; --passphrase-fd reads it from a pipe.
     assert "--passphrase " not in script.read_text()
+
+
+def test_the_drill_unpacks_media_with_the_documented_command():
+    # Step 3 in the header of restore.sh and the drill's media step are two
+    # copies of one command: the backup image decrypts and the app's image
+    # unpacks as its own user, because the service drops every capability and
+    # root has no way into the volume.
+    if not RESTORE_SH.is_file() or not RESTORE_DRILL_SH.is_file():
+        pytest.skip("restore.sh or restore_drill.sh is not in this checkout")
+    procedure = RESTORE_SH.read_text()
+    drill = RESTORE_DRILL_SH.read_text()
+    decrypt = 'gpg --batch --quiet --decrypt --passphrase-fd 0 "/backups/$1" | gunzip'
+
+    for script in (procedure, drill):
+        assert decrypt in script
+        assert "-C /app/media -xf -" in script
+        assert "--user root" not in script
+    assert "--entrypoint tar huey" in procedure
+    assert "--entrypoint tar" in drill
+    assert "--cap-drop ALL" in drill
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        RESTORE_SH,
+        DJANGO_CORE / "docker_entrypoint.sh",
+        DJANGO_CORE / "apps/gdpr/management/commands/replay_gdpr_deletions.py",
+        REPO_ROOT / "scripts" / "deploy.sh",
+        REPO_ROOT / "scripts" / "rollback.sh",
+    ],
+    ids=lambda path: path.name,
+)
+def test_every_script_spells_the_restore_mark_alike(path):
+    # The restore sets the mark, the entrypoint and the deploy scripts look for
+    # it and the replay removes it: one copy spelt otherwise would open the
+    # database before its replay, or never.
+    if not path.is_file():
+        pytest.skip(f"{path.name} is not in this checkout")
+    assert MARK in path.read_text()
 
 
 class TestTheDecryptedCopy:
@@ -839,3 +890,50 @@ class TestTheLedgerBeforeTheSwap:
         assert result.returncode == 0, result.stderr
         assert "could not refresh the ledger (above)" in result.stderr
         assert len(restore.renames()) == 1
+
+
+class TestTheRestoredCopyIsMarked:
+    """With a ledger to replay, the swap marks the copy it puts in place, and
+    backend and huey stay off it until the replay has removed the mark."""
+
+    def test_the_swap_marks_the_copy_in_the_same_transaction(self, restore):
+        restore.ledger.write_text("")
+
+        result = restore.run(CONFIRM_SWAP="1")
+
+        assert result.returncode == 0, result.stderr
+        [swap] = restore.renames()
+        assert (
+            swap.sql.index("BEGIN;")
+            < swap.sql.index("COMMENT ON DATABASE")
+            < swap.sql.index("COMMIT;")
+        )
+        assert f"mark={MARK}" in swap.args
+        assert "marked=1" in swap.args
+        assert "refuse to start" in result.stdout
+
+    def test_without_a_ledger_the_copy_is_not_marked(self, restore):
+        result = restore.run(CONFIRM_SWAP="1")
+
+        assert result.returncode == 0, result.stderr
+        [swap] = restore.renames()
+        assert "marked=0" in swap.args
+        assert "refuse to start" not in result.stdout
+
+    def test_an_unconfirmed_copy_is_not_marked(self, restore):
+        restore.ledger.write_text("")
+
+        result = restore.run()
+
+        assert result.returncode == 0, result.stderr
+        assert restore.renames() == []
+        assert not any("COMMENT ON DATABASE" in call.sql for call in restore.calls())
+
+    def test_the_printed_swap_back_marks_the_database_it_brings_back(self, restore):
+        restore.ledger.write_text("")
+
+        result = restore.run(CONFIRM_SWAP="1")
+
+        assert result.returncode == 0, result.stderr
+        assert f'COMMENT ON DATABASE "{LIVE}_pre_restore_' in result.stdout
+        assert f"$${MARK}$$" in result.stdout

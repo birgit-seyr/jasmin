@@ -15,6 +15,10 @@
 #   :443  -> TLS termination, routes /api /static /media to Django
 #            and everything else to the SPA nginx container
 # =============================================================================
+# One worker per CPU: a single worker's 2048 connections are all one client
+# has to hold to keep everyone else out.
+worker_processes auto;
+
 events {
     worker_connections 2048;
 }
@@ -33,7 +37,18 @@ http {
     map_hash_bucket_size 128;
     server_tokens off;
 
-    client_max_body_size 50M;
+    # A request's header, and the TLS handshake before it, has ten seconds in
+    # all, and a body may pause fifteen between two reads. limit_conn counts a
+    # connection only once its header is read, so until then these timeouts
+    # are what frees a connection a client opens and leaves idle.
+    client_header_timeout 10s;
+    client_body_timeout   15s;
+
+    # Only the API takes uploads: its /api/ locations raise this to 50M, the
+    # size Django reads up to (DATA_UPLOAD_MAX_MEMORY_SIZE). nginx spools a
+    # body to disk before it proxies, so everywhere else a megabyte is the
+    # most an anonymous client can make it write.
+    client_max_body_size 1m;
 
     # A mailed link (an invitation, a password reset, a waiting-list offer, a
     # deletion confirmation) carries its token in the URL path: of the page it
@@ -377,6 +392,7 @@ http {
         # ------- Backend ----------------------------------------------------
         location /api/ {
             limit_req zone=api_zone burst=120 nodelay;
+            client_max_body_size 50M;
             proxy_pass http://jasmin_backend;
             proxy_set_header Host              $host;
             proxy_set_header X-Real-IP         $remote_addr;
@@ -541,6 +557,7 @@ http {
         # ------- Backend ----------------------------------------------------
         location /api/ {
             limit_req zone=api_zone burst=120 nodelay;
+            client_max_body_size 50M;
             proxy_pass http://jasmin_backend;
             proxy_set_header Host              $host;
             proxy_set_header X-Real-IP         $remote_addr;

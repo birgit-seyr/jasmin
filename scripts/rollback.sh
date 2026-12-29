@@ -29,6 +29,9 @@
 # probe stops nothing: it is reported with what to check next, and the script
 # exits 1 at the very end, after every step has run. A release older than that
 # probe only has /health/ (liveness), which is checked instead, with a note.
+# A container that doesn't start stops nothing either: the gateway is still
+# recreated and the probe still runs, and the script says at the end that the
+# switch did not finish and exits 1.
 # =============================================================================
 set -euo pipefail
 
@@ -113,6 +116,19 @@ docker compose run --rm --no-deps -T --entrypoint flock backup \
 # file. While its new Postgres major still waits for the data to be copied,
 # that would be an empty database the old release migrates into and serves.
 ./scripts/upgrade_postgres.sh --check || die "not rolling back."
+
+# A database backups/restore.sh swapped in stays closed to backend and huey
+# until the erasure replay ran (docker_entrypoint.sh): the switch below would
+# wait for a backend that never turns healthy. A rollback that undoes a deploy
+# comes before the restore and never meets the mark.
+replay_pending="$(docker compose exec -T -e PGOPTIONS="-c search_path=pg_catalog" postgres sh -c \
+    'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -At -v db="$POSTGRES_DB"' <<'SQL'
+SELECT 1 FROM pg_database
+WHERE datname = :'db'
+  AND starts_with(shobj_description(oid, 'pg_database'), 'jasmin:erasure-replay-pending');
+SQL
+)" || die "can't read whether the database waits for the erasure replay (is postgres running?). Nothing changed."
+[ -z "$replay_pending" ] || die "the database was restored from a backup and its erasure replay hasn't run: backend and huey refuse to start on it until then. Run the replay (step 4 in the header of backups/restore.sh) first. Nothing changed."
 
 # ── migrations ───────────────────────────────────────────────────────────────
 # The release's own code compares its migrations with what every schema has
@@ -208,13 +224,17 @@ esac
 for image in $IMAGES; do
     docker tag "${image%:*}:${RELEASE}" "$image"
 done
+# From here the tag the services run points at ${RELEASE}. A step that fails is
+# recorded and the rest still runs: the gateway has to follow whichever
+# containers were recreated, and the probe says what the stack serves.
+switched=1
 log "recreating the containers on ${RELEASE} (up -d waits until the backend is healthy)"
-docker compose up -d --no-build backend huey frontend backup
+docker compose up -d --no-build backend huey frontend backup || switched=0
 # nginx resolves the upstreams once, at startup — see deploy.sh. Recreated, not
 # restarted: a restart renders the checkout's template but keeps the mounts the
 # container was created with, and nginx doesn't start when the template includes
 # a file they lack.
-docker compose up -d --no-build --no-deps --force-recreate gateway
+docker compose up -d --no-build --no-deps --force-recreate gateway || switched=0
 
 # ── readiness smoke test ─────────────────────────────────────────────────────
 # /health/ready/ answers 200 only while the backend reaches the database and
@@ -225,10 +245,12 @@ docker compose up -d --no-build --no-deps --force-recreate gateway
 # Prints the HTTP code of URL $1. No answer yet (000, the gateway restarted a
 # moment ago) and 5xx are retried a few times; --max-time keeps a hung backend
 # from stalling the rollback. curl prints 000 itself when it gets no answer.
+# The certificate is verified: an expired one, or one for another name, counts
+# as no answer.
 probe() {
     local attempt code
     for attempt in 1 2 3 4 5 6; do
-        code="$(curl -ksS -o /dev/null --max-time 10 -w '%{http_code}' "$1" 2>/dev/null || true)"
+        code="$(curl -sS -o /dev/null --max-time 10 -w '%{http_code}' "$1" 2>/dev/null || true)"
         code="${code:-000}"
         case "$code" in
             000 | 5??) ;;
@@ -246,7 +268,7 @@ warn_not_ready() {
     case "$2" in
         503) meaning="The backend answers but can't reach the database or can't write to Redis." ;;
         502 | 504) meaning="The gateway can't reach the backend." ;;
-        000) meaning="No answer: the gateway is down, TLS or DNS fails, or the backend hangs." ;;
+        000) meaning="No answer: the gateway is down, its certificate is expired or doesn't match, DNS fails, or the backend hangs." ;;
         *) meaning="The readiness probe never answers that: is this the right host and release?" ;;
     esac
     cat >&2 <<EOF
@@ -264,7 +286,8 @@ warn_not_ready() {
 ⚠️    docker compose logs --tail=100 postgres redis gateway
 ⚠️    docker compose exec redis sh -c 'REDISCLI_AUTH="\$REDIS_PASSWORD" redis-cli info memory'
 ⚠️        # used_memory over maxmemory: Redis refuses writes
-⚠️  Check again with: curl -k $1
+⚠️  Check again with: curl -sS $1
+⚠️      # a certificate problem is named in curl's error
 ⚠️  If ${RELEASE} itself is the cause, ./scripts/rollback.sh lists the other releases.
 ⚠️  ==========================================================================
 EOF
@@ -295,13 +318,30 @@ if [ "$ready_code" != "200" ]; then
 fi
 
 echo ""
-echo "✅ Running ${RELEASE}. The checkout is still at $(git rev-parse --short HEAD): revert"
-echo "   or fix the change, push, then ./scripts/update.sh. Until then don't re-run"
-echo "   update.sh — it would rebuild and deploy HEAD again."
+if [ "$switched" -eq 1 ]; then
+    echo "✅ Running ${RELEASE}. The checkout is still at $(git rev-parse --short HEAD): revert"
+    echo "   or fix the change, push, then ./scripts/update.sh. Until then don't re-run"
+    echo "   update.sh — it would rebuild and deploy HEAD again."
+else
+    cat >&2 <<EOF
+❌ The switch to ${RELEASE} did NOT finish: docker compose reported an error above.
+   The tag the services run points at ${RELEASE}. Backend, huey, frontend or
+   backup may be still starting, stopped, or on the release before; the gateway
+   was recreated unless the error above names it.
+   Next:
+     docker compose ps                            # what runs, what is unhealthy
+     docker compose logs --tail=200 backend huey
+     ./scripts/rollback.sh ${RELEASE}   # once the cause is gone: finishes the switch
+     ./scripts/rollback.sh                        # or pick another release
+   Don't run update.sh until then — it would rebuild and deploy HEAD again.
+EOF
+fi
 
-# The readiness verdict, after every step has run.
+# The verdict, after every step has run.
 if [ "$ready" -ne 1 ]; then
     echo "" >&2
-    echo "❌ ${RELEASE} is running but NOT READY: ${READY_URL} answered HTTP ${ready_code} (see the warning above)." >&2
+    echo "❌ ${RELEASE} is NOT READY: ${READY_URL} answered HTTP ${ready_code} (see the warning above)." >&2
+fi
+if [ "$switched" -ne 1 ] || [ "$ready" -ne 1 ]; then
     exit 1
 fi

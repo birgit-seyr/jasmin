@@ -292,9 +292,12 @@ knip:
 # The dev container sets NODE_ENV=development for Vite's dev server; vitest only
 # sets "test" when nothing is set, and under "development" AntD's styles build
 # selectors jsdom rejects. CI sets nothing, so pin the value it effectively runs.
+# Two workers instead of the config's four: four overload the container beside
+# the rest of the dev stack, and a worker the system kills mid-file fails the
+# whole run.
 .PHONY: test-frontend
 test-frontend:
-	$(COMPOSE_DEV) exec -e NODE_ENV=test frontend npm run test:run
+	$(COMPOSE_DEV) exec -e NODE_ENV=test frontend npm run test:run -- --maxWorkers=2
 
 # Mutation testing of the money, ISO-week and tier-price helpers
 # (stryker.config.js); not part of `check`. .github/workflows/mutation.yml runs

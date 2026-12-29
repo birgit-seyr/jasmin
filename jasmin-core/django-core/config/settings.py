@@ -152,7 +152,7 @@ SILENCED_SYSTEM_CHECKS = ["security.W008", "security.W021"]
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Upload size limits — must align with nginx `client_max_body_size`.
-# Defaults match the 50 MB ceiling configured in nginx/nginx.conf.template.
+# Defaults match the 50 MB ceiling nginx/nginx.conf.template sets for /api/.
 # A request exceeding DATA_UPLOAD_MAX_MEMORY_SIZE is rejected before being read
 # into memory. FILE_UPLOAD_MAX_MEMORY_SIZE controls when uploads spill to disk.
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(
@@ -188,7 +188,7 @@ if not DEBUG:
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
 
-LOGGING = {
+LOGGING: dict = {
     "version": 1,
     "disable_existing_loggers": False,
     "filters": {
@@ -316,6 +316,12 @@ LOGGING = {
             "level": "WARNING",
             "propagate": False,
         },
+        # The worker's own lines, a crashed task's traceback among them.
+        "huey": {
+            "handlers": ["app_file", "console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         # Project-wide DRF exception handler (core.exception_handler).
         # Logs every API error with a consistent format + request_id.
         "jasmin.errors": {
@@ -326,26 +332,29 @@ LOGGING = {
     },
 }
 
-# Container logging is stdout-only. Python's RotatingFileHandler is not
-# multi-process/multi-container safe: in prod the 4 gunicorn workers AND the
-# huey container all mount the same ``/app/logs`` volume, so a 50 MB rollover
-# in one process renames the active file out from under the others and silently
-# drops / truncates lines — including the auth.log / security.log forensics you
-# can least afford to lose. In production the containers' log driver keeps
-# stdout in the host's journal (docker-compose.yml), so in any container we
-# route every logger to the console handler only and drop the file handlers
-# entirely (an unreferenced FileHandler would still open its file at
-# dictConfig time). Bare-metal local dev (no RUNNING_IN_DOCKER) keeps the
-# rotating files under ./logs for convenience.
+# In a container these loggers write to stdout, which the log driver keeps in
+# the host's journal (docker-compose.yml), and in production also to one file
+# per UTC day on the logs volume, which the backup container copies off-host
+# (core/day_log_file.py). The rotating files are dropped: the gunicorn workers
+# and huey share ``/app/logs``, and a rollover in one would rename the file
+# out from under the others (an unreferenced FileHandler would still open its
+# file at dictConfig time). A dev container has no backup service to empty the
+# volume and keeps stdout only; bare metal keeps the rotating files in ./logs.
 if RUNNING_IN_DOCKER:
-    _file_handlers = {"app_file", "auth_file", "security_file"}
-    for _handler_name in _file_handlers:
+    for _handler_name in ("app_file", "auth_file", "security_file"):
         LOGGING["handlers"].pop(_handler_name, None)
+    _container_handlers = ["console"]
+    if not DEBUG:
+        LOGGING["handlers"]["day_file"] = {
+            "class": "core.day_log_file.DayFileHandler",
+            "directory": LOG_DIR,
+            "formatter": "verbose",
+            "filters": ["request_id"],
+            "level": "INFO",
+        }
+        _container_handlers.append("day_file")
     for _logger in LOGGING["loggers"].values():
-        _kept_handlers = [h for h in _logger["handlers"] if h not in _file_handlers]
-        if "console" not in _kept_handlers:
-            _kept_handlers.append("console")
-        _logger["handlers"] = _kept_handlers
+        _logger["handlers"] = list(_container_handlers)
 
 # EMAIL SETTINGS
 ADMINS = [("Admin", os.environ.get("EMAIL_ADMIN", "admin@jasmin.coop"))]
@@ -867,6 +876,11 @@ REST_FRAMEWORK = {
         # rather than anti-enumeration — keyed by IP. Generous for a real
         # invitee (one verify on page load, one accept).
         "invitation": "20/minute",
+        # A member's own subscription and cooperative-share requests. Each one
+        # creates a draft that reserves capacity and waits for the office, so
+        # a looping client fills the office's queue. Keyed per authenticated
+        # user; both views draw on the one bucket.
+        "self_subscribe": "20/hour",
         # Support tickets: an authenticated/stolen staff token could loop
         # create → flood the public table AND email-bomb the platform admin
         # over live SMTP (create fires mail_admins). Reply is cheaper but still

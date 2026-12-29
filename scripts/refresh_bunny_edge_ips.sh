@@ -5,8 +5,10 @@
 #
 # While the origin gate is on (nginx/render_config.sh), the tenant hosts take
 # the client's IP from X-Forwarded-For only when the request comes from an
-# address in this file. deploy.sh runs it before starting the stack; run it by
-# hand when enabling the gate, and from the repo root:
+# address in this file. deploy.sh runs it before starting the stack, and the
+# running gateway refreshes the same file every 12 hours
+# (nginx/refresh_bunny_edges.sh); run it by hand when enabling the gate, and
+# from the repo root:
 #
 #   ./scripts/refresh_bunny_edge_ips.sh              # refresh, reload a running gateway
 #   ./scripts/refresh_bunny_edge_ips.sh --no-reload  # refresh the file only

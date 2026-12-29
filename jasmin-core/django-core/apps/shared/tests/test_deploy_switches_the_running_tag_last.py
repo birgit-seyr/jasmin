@@ -20,13 +20,16 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[5]
 DEPLOY_SH = REPO_ROOT / "scripts" / "deploy.sh"
 
-# A server whose postgres and backend run, with a certificate in place.
+# A server whose postgres and backend run, with a certificate in place. Its
+# database carries the mark of a restore while REPLAY_PENDING is set.
 _DOCKER = """#!/bin/sh
 echo "IMAGE_TAG=${IMAGE_TAG:-} docker $*" >> "$CALLS"
 case "$*" in
     "compose config --images")
         printf 'jasmin/backend:latest\\njasmin/backup:latest\\n'
-        printf 'jasmin/frontend:latest\\npostgres:18-alpine\\n' ;;
+        printf 'jasmin/frontend:latest\\npostgres:18-alpine\\n'
+        printf 'certbot/dns-linode:v5.12.1\\n' ;;
+    *'-v db="$POSTGRES_DB"'*) [ -z "${REPLAY_PENDING:-}" ] || echo 1 ;;
     "compose ps -q postgres" | "compose ps -q --status running postgres") echo pg ;;
     "compose ps -aq backend" | "compose ps -q backend") echo be ;;
     inspect*State.Running*) echo true ;;
@@ -49,8 +52,14 @@ def _executable(path: Path, body: str) -> None:
     path.chmod(0o755)
 
 
-def _deploy(tmp_path: Path, extra_env_lines: str = "", **environment: str):
-    """Run deploy.sh in a stubbed server; returns the result and the calls."""
+def _deploy(
+    tmp_path: Path,
+    extra_env_lines: str = "",
+    secrets: dict[str, str] | None = None,
+    **environment: str,
+):
+    """Run deploy.sh in a stubbed server; returns the result and the calls.
+    ``secrets`` replaces values of the .env, which are 40 characters long."""
     if not DEPLOY_SH.is_file():
         pytest.skip("scripts/deploy.sh is not in this checkout")
     script = DEPLOY_SH.read_text(encoding="utf-8")
@@ -67,7 +76,7 @@ def _deploy(tmp_path: Path, extra_env_lines: str = "", **environment: str):
     values = dict.fromkeys(required.group(1).replace("\\", " ").split(), "x" * 40)
     values["COMPOSE_PROJECT_NAME"] = "jasmin-platform"
     values["FRONTEND_DOMAIN"] = "farm.example"
-    values["REDIS_PASSWORD"] = "short-redis-secret"
+    values.update(secrets or {})
     env_file = root / ".env"
     env_file.write_text(
         "".join(f"{key}={value}\n" for key, value in values.items()) + extra_env_lines,
@@ -86,7 +95,11 @@ def _deploy(tmp_path: Path, extra_env_lines: str = "", **environment: str):
         ["bash", "scripts/deploy.sh"],
         cwd=root,
         env={
-            **os.environ,
+            **{
+                key: value
+                for key, value in os.environ.items()
+                if key not in {"ALLOW_SHORT_SECRETS", "REPLAY_PENDING"}
+            },
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "CALLS": str(calls),
             **environment,
@@ -129,6 +142,23 @@ def test_the_running_tag_moves_after_the_trial_and_the_snapshot(tmp_path: Path) 
         _position(
             calls, rf"docker tag jasmin/{repository}:{tag} jasmin/{repository}:latest$"
         )
+    # The certificate is looked for in compose's certbot image, off the network.
+    _position(
+        calls,
+        r"docker run --rm --network none .* --entrypoint test certbot/dns-linode:\S+ ",
+    )
+    assert not any("busybox" in call for call in calls)
+    assert "DJANGO_SUPERUSER_PASSWORD" not in result.stdout
+
+
+def test_a_leftover_first_password_is_named_without_its_value(tmp_path: Path) -> None:
+    result, _calls = _deploy(
+        tmp_path, extra_env_lines="DJANGO_SUPERUSER_PASSWORD=the-first-password\n"
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "DJANGO_SUPERUSER_PASSWORD is still set" in result.stdout
+    assert "the-first-password" not in result.stdout + result.stderr
 
 
 @pytest.mark.parametrize(
@@ -157,7 +187,11 @@ def test_a_failed_trial_takes_no_snapshot(tmp_path: Path) -> None:
 
 
 def test_the_env_warnings_name_variables_without_their_values(tmp_path: Path) -> None:
-    result, _calls = _deploy(tmp_path, extra_env_lines="SMTP_PASSWORD=ab$cd-the-rest\n")
+    result, _calls = _deploy(
+        tmp_path,
+        extra_env_lines="SMTP_PASSWORD=ab$cd-the-rest\n",
+        secrets={"REDIS_PASSWORD": "short-redis-secret"},
+    )
 
     assert "SMTP_PASSWORD" in result.stderr
     assert "the-rest" not in result.stdout + result.stderr
@@ -167,6 +201,38 @@ def test_the_env_warnings_name_variables_without_their_values(tmp_path: Path) ->
     assert "chmod 600 .env" in result.stderr
 
 
+def test_a_short_secret_stops_the_deploy(tmp_path: Path) -> None:
+    result, calls = _deploy(tmp_path, secrets={"REDIS_PASSWORD": "short-redis-secret"})
+
+    assert result.returncode == 1
+    assert "shorter than 32 characters" in result.stderr
+    assert "REDIS_PASSWORD" in result.stderr
+    assert "ALLOW_SHORT_SECRETS=1" in result.stderr
+    assert "short-redis-secret" not in result.stdout + result.stderr
+    assert not any("compose build" in call for call in calls)
+
+
+def test_allow_short_secrets_deploys_with_a_warning(tmp_path: Path) -> None:
+    result, calls = _deploy(
+        tmp_path,
+        secrets={"REDIS_PASSWORD": "short-redis-secret"},
+        ALLOW_SHORT_SECRETS="1",
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "shorter than 32 characters" in result.stderr
+    assert "REDIS_PASSWORD" in result.stderr
+    _position(calls, r"docker compose build")
+
+
+def test_a_secret_that_is_not_set_is_not_short(tmp_path: Path) -> None:
+    # The .env names no APP_DB_PASSWORD, which the check reads as well.
+    result, _calls = _deploy(tmp_path)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "shorter than 32 characters" not in result.stderr
+
+
 def test_a_placeholder_in_any_case_stops_the_deploy(tmp_path: Path) -> None:
     result, calls = _deploy(tmp_path, extra_env_lines="EMAIL_HOST_PASSWORD=Change_Me\n")
 
@@ -174,3 +240,14 @@ def test_a_placeholder_in_any_case_stops_the_deploy(tmp_path: Path) -> None:
     assert "EMAIL_HOST_PASSWORD" in result.stderr
     assert "Change_Me" not in result.stderr
     assert not any("compose build" in call for call in calls)
+
+
+def test_a_restored_database_waiting_for_its_erasure_replay_stops_the_deploy(
+    tmp_path: Path,
+) -> None:
+    result, calls = _deploy(tmp_path, REPLAY_PENDING="1")
+
+    assert result.returncode == 1
+    assert "erasure replay" in result.stderr
+    assert not any("compose build" in call for call in calls)
+    assert not any("compose up" in call for call in calls)

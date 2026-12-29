@@ -168,7 +168,9 @@ measures, including:
   isolation
 - **Integrity:** auditlog on all writes; signed JWTs
 - **Availability:** AES-256 GPG-encrypted backups (daily); the
-  DeletionLog is kept outside the database too and replayed on restore
+  DeletionLog is kept outside the database too and replayed on restore;
+  each day's application log is copied encrypted beside the backups and
+  off-site, and deleted after one year
 - **Resilience:** containerised deployment with health checks
 - **Regular testing:** pytest + ESLint + automated CI on every
   push (`.github/workflows/ci.yml`)
@@ -190,7 +192,7 @@ Current sub-processors:
 |---------------------------------------------|----------------------------------------------|-----------------------------------------------------------------------------------|
 | Akamai Technologies, Inc. (Linode)          | Hosting: servers, database, DNS              | Servers in Frankfurt am Main, Germany; US company — EU-U.S. Data Privacy Framework |
 | BunnyWay d.o.o. (bunny.net)                 | Content delivery network for the tenant hosts | Slovenia; edge servers worldwide — standard contractual clauses outside the EU     |
-| Hetzner Online GmbH                         | Encrypted off-site backups (Storage Box)     | Germany; data centre in the EU                                                    |
+| Hetzner Online GmbH                         | Encrypted off-site backups and log copies (Storage Box) | Germany; data centre in the EU                                                    |
 | [Platform SMTP provider]                    | Operator alerts by email                     | [country]                                                                         |
 | Friendly Captcha GmbH (only where enabled)  | Bot protection on public forms               | Germany                                                                           |
 
@@ -198,6 +200,10 @@ Email to the Controller's members, customers and resellers goes out
 through the Controller's own mail server, under the Controller's own
 contract with its mail provider; SEPA direct debits through the
 Controller's own bank. Neither is a sub-processor of the Processor.
+The delivery-station map's tiles are fetched by the visitor's own
+browser from the OpenStreetMap Foundation (United Kingdom) once the
+visitor loads the map; the Foundation receives the IP address as a
+controller of its own and is no sub-processor either.
 
 The Processor informs the Controller of any intended changes
 to the sub-processor list with at least 30 days' notice. The
@@ -244,9 +250,16 @@ Controller's choice the Processor:
 (b) deletes all personal data unless Union or Member State law
     requires further storage.
 
-Backup tapes containing the data are retained for the standard
-backup-retention period (currently 90 days) then destroyed; the
-Controller is informed of the final destruction date.
+Two kinds of copies outlive this deletion, because they hold the data
+of all Controllers in one encrypted file and cannot be cut for a
+single one:
+
+- Backups follow the schedule in
+  [retention-policy.md](retention-policy.md): daily ones are kept for
+  30 days, weekly ones for 12 months, monthly ones for at least 10
+  years.
+- The server's log and its encrypted daily copies are deleted after
+  one year at the latest.
 
 The DeletionLog audit-trail rows that **do not contain personal
 data** (admin id, timestamp, request id) are retained indefinitely

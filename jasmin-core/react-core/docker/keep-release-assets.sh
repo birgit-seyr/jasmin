@@ -21,13 +21,17 @@ mkdir -p "$STORE/assets" "$STORE/releases"
 release=$(sha1sum "$DIST/index.html" | cut -c1-16)
 (cd "$DIST/assets" && find . -type f) > "$STORE/releases/$release"
 
-# Asset names carry their content hash, so a file of that name is already the
-# right one and stays as it is. File by file: busybox's ``cp -Rn`` skips a
-# directory that exists, contents and all.
+# Asset names carry their content hash, so a file of that name with the same
+# bytes stays as it is. One that differs was cut short by a full disk or a
+# kill and is replaced. Each copy lands under a temporary name and is renamed
+# into place, so nginx never serves a half-written file under its final name.
+# File by file: busybox's ``cp -Rn`` skips a directory that exists, contents
+# and all.
 while read -r asset; do
-  if [ ! -e "$STORE/assets/$asset" ]; then
+  if ! cmp -s "$DIST/assets/$asset" "$STORE/assets/$asset"; then
     mkdir -p "$(dirname "$STORE/assets/$asset")"
-    cp "$DIST/assets/$asset" "$STORE/assets/$asset"
+    cp "$DIST/assets/$asset" "$STORE/assets/$asset.partial"
+    mv "$STORE/assets/$asset.partial" "$STORE/assets/$asset"
   fi
 done < "$STORE/releases/$release"
 

@@ -1,5 +1,5 @@
-# Image for the nightly encrypted backup container (database dump and media
-# archive).
+# Image for the nightly encrypted backup container (database dump, media
+# archive and the copies of the app's log).
 #
 # postgres:18-alpine provides the pg_dump client (matching the 18 server) plus
 # busybox crond/gzip/coreutils; gnupg adds the AES256 symmetric encryption that

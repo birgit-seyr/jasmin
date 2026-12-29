@@ -201,8 +201,8 @@ class TestAJobAfterTheSweep:
     def test_huey_logs_the_skipped_job_as_a_cancelled_task(self, tenant, caplog):
         """Huey logs the skip as a one-line warning instead of an error with its
         traceback, and doesn't retry it even for a task that allows retries.
-        The ``tasks`` logger doesn't propagate to the root logger caplog listens
-        on, so caplog's handler is attached to it."""
+        Neither logger propagates to the root logger caplog listens on, so
+        caplog's handler is attached to both."""
         from huey import MemoryHuey
 
         from apps.notifications.jobs import run_job
@@ -216,13 +216,15 @@ class TestAJobAfterTheSweep:
                 ran.append(True)
 
         job = _job(status=BackgroundJob.STATUS_FAILED)
-        tasks_logger = logging.getLogger("tasks")
-        tasks_logger.addHandler(caplog.handler)
+        loggers = [logging.getLogger(name) for name in ("tasks", "huey")]
+        for logger in loggers:
+            logger.addHandler(caplog.handler)
         try:
             with caplog.at_level(logging.WARNING, logger="huey"):
                 job_task(tenant.schema_name, job.pk)
         finally:
-            tasks_logger.removeHandler(caplog.handler)
+            for logger in loggers:
+                logger.removeHandler(caplog.handler)
 
         records = [r for r in caplog.records if r.name in ("tasks", "huey")]
         assert ran == []

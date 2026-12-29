@@ -25,8 +25,9 @@ class TenantsConfig(AppConfig):
     # ``tenant.admin_created`` / ``user.roles_changed`` lines (``super_admin``
     # logger), a tenant admin's ``tenant.updated`` (``apps.shared.tenants``)
     # and ``email_config.updated`` (``authz``). In a container they go to
-    # stdout like every logger; on bare metal to auth.log, app.log and
-    # security.log respectively.
+    # stdout like every logger, and in production also to the day's log file
+    # the backup container copies off-host; on bare metal to auth.log, app.log
+    # and security.log respectively.
 
     def ready(self):
         # Registered here because a host application that embeds jasmin

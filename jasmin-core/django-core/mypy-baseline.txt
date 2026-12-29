@@ -2,7 +2,7 @@
 # Managed by scripts/mypy_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/mypy_baseline.py freeze
-# 170 finding(s).
+# 168 finding(s).
 
 apps/accounts/services/auth_service.py: Argument 1 to "update_last_login" has incompatible type "None"; expected "type[JasminUser]"  [arg-type]
 apps/commissioning/management/commands/seed_test_users.py: Argument 1 to "_seed_one" of "Command" has incompatible type "object"; expected "dict[str, Any]"  [arg-type]
@@ -169,8 +169,6 @@ apps/shared/tenants/models.py: Couldn't resolve related manager 'domains' for re
 apps/shared/tenants/services.py: Unexpected keyword argument "force_drop" for "delete" of "Model"  [call-arg]
 apps/shared/tenants/viewsets.py: Argument 1 to "int" has incompatible type "Any | None"; expected "str | Buffer | SupportsInt | SupportsIndex"  [arg-type]
 apps/shared/tenants/viewsets.py: Item "ForeignObjectRel" of "Field[Any, Any] | ForeignObjectRel" has no attribute "get_default"  [union-attr]
-config/settings.py: "object" has no attribute "pop"  [attr-defined]
-config/settings.py: "object" has no attribute "values"  [attr-defined]
 config/urls.py: Function "django.urls.conf.path" is not valid as a type  [valid-type]
 core/lookup.py: "type[M]" has no attribute "DoesNotExist"  [attr-defined]
 core/lookup.py: "type[M]" has no attribute "objects"  [attr-defined]

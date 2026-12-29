@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.6
 # =============================================================================
 # Jasmin Django backend - multi-stage build
 #   Stages:

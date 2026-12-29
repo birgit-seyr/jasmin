@@ -1,7 +1,7 @@
 # Data retention policy
 
 **Owner:** Operations
-**Last reviewed:** 2026-12-28
+**Last reviewed:** 2026-12-29
 **Next review:** 2027-06-03 (annual)
 
 This policy defines how long each data category is retained on the
@@ -34,7 +34,7 @@ answer to audit questions like:
 | Capacity reservations (`CapacityReservation`) | **Until they expire**, removed by the following Sunday | `cleanup_expired_capacity_reservations` (`apps/commissioning/tasks.py`, Sundays 02:30) | The hold of a subscription draft that was never confirmed |
 | Failed sign-ins (`axes.AccessAttempt`: address, IP address, browser) | **7 days** | `prune_old_sign_in_failures` (`apps/accounts/tasks.py`, daily 02:35) | Counted toward the lockout for an hour; a week for the operator to look into a burst alert. The event itself stays in the auth log below |
 | Change history (`auditlog_logentry`) | **Forever** | Default django-auditlog behaviour (no pruning) | Small row size, high audit value; documents survive even after their source row is deleted (generic FK) |
-| Auth events (`authentication` / `axes` loggers) | **1 year** rolling window | Container logs in the host's systemd journal, age- and size-capped by journald | Industry baseline for security forensics |
+| Auth events (`authentication` / `axes` loggers) | **1 year** rolling window | Container logs in the host's systemd journal, age- and size-capped by journald; an encrypted copy of each day beside the backups and off-host, deleted after a year by `backups/backup.sh` | Industry baseline for security forensics |
 | Security events (`django.security` logger) | **1 year** rolling window | Same | Same |
 | App logs (all other loggers) | **1 year** rolling window | Same — one journal holds every container's log | Operational; kept as long as the auth and security events they sit next to |
 | GDPR deletion stubs (`DeletionLog`) | **Forever** | Default behaviour | Required as the audit trail of erasure requests, and to repeat them after a backup restore; keeps the person's email address and record ids for that, nothing else about them |
@@ -98,14 +98,42 @@ recreates. The one-year window above is enforced there:
   `/etc/systemd/journald.conf.d/90-jasmin.conf` with
   `Storage=persistent`, `MaxRetentionSec=1year` and `SystemMaxUse=4G`;
   journald deletes archived entries older than a year, or earlier when
-  the journal reaches 4 GB. `scripts/deploy.sh` warns when the drop-in
-  is missing.
+  the journal reaches 4 GB. It also names journald's rate limit
+  (10 000 lines in 30 seconds, for all containers together), past which
+  journald drops lines and notes how many. `scripts/deploy.sh` warns
+  when the drop-in is missing or names no rate limit.
 
-The policy windows above are the source of truth; the journald
-configuration is the current enforcement mechanism. If log volume ever
-outgrows the size cap, raise it or ship the logs off-box and treat the
-central store as authoritative. Bare-metal local development keeps
-size-rotated files under `logs/` instead.
+That journal is shared with the gateway's access log and is lost with
+the host, so the application's own lines (every logger configured in the
+settings of the backend and the worker: sign-ins, security events, GDPR
+and tenant events, errors, the worker's tasks) are kept a second way.
+The web server's own lines (gunicorn) and the start-up output are in the
+journal only.
+
+- **The day's file.** In production the backend and the worker also
+  append each line to `app_<YYYYMMDD>.log` on the logs volume
+  (`core/day_log_file.py`), one file per UTC day, readable by the
+  application's user only. It holds what the journal holds for these
+  loggers, and the lines of commands run in the container by hand, which
+  the journal does not get: sign-in addresses, IP addresses, user and
+  record ids, request paths, the names of changed settings. It stays in
+  plain text until the next nightly backup run, about a day; after a
+  rollback to a release without this copy it waits there until the next
+  deploy.
+- **The encrypted copy.** The nightly run of `backups/backup.sh`
+  encrypts each finished day with `BACKUP_ENCRYPTION_KEY` into
+  `backups/logs/`, removes the day's file once the copy unpacks to the
+  same bytes, pushes the copies to `logs/` on the off-site backup
+  storage, and deletes a copy in both places in the night before its day
+  is a year old, going by the day and not by when it was copied. A failed
+  copy, push or deletion turns the backup monitor "down".
+
+An erasure does not reach the journal or these copies; they age out
+within the year.
+
+The policy windows above are the source of truth; journald and the
+backup script are the current enforcement mechanism. Bare-metal local
+development keeps size-rotated files under `logs/` instead.
 
 ## Review cadence
 

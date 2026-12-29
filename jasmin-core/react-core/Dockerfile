@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.6
 # =============================================================================
 # Jasmin React frontend - multi-stage build
 #   Stages:

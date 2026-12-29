@@ -4,8 +4,9 @@
 # on the server, as the non-root user (must be in the 'docker' group).
 #
 # It:
-#   1. validates .env (exists, no CHANGE_ME left, required vars set) and,
-#      with APP_DB_USER set, that the app's database role owns the database
+#   1. validates .env (exists, no CHANGE_ME left, required vars set, no secret
+#      under 32 characters) and, with APP_DB_USER set, that the app's database
+#      role owns the database
 #   2. issues the wildcard TLS cert if it isn't in the volume yet
 #   3. pulls the newest build of every image tag and builds the images under
 #      a release tag (scripts/rollback.sh)
@@ -97,8 +98,9 @@ done
 [ -z "$missing" ] || die "missing/empty required .env vars:$missing"
 
 # 1b-0. A secret typed by hand is the short one, and the backend's boot guards
-# refuse only the known development values. A warning, not a stop: a key that
-# data or backups were sealed with is rotated, never overwritten.
+# refuse only the known development values. A key that data or backups were
+# sealed with is rotated, never overwritten, and a rotation has steps of its
+# own: ALLOW_SHORT_SECRETS=1 in the environment deploys before it is done.
 # (FIELD_ENCRYPTION_KEY has to be a Fernet key to boot at all.)
 short=""
 for v in DJANGO_SECRET_KEY INVOICE_HASH_KEY POSTGRES_PASSWORD APP_DB_PASSWORD \
@@ -107,8 +109,13 @@ for v in DJANGO_SECRET_KEY INVOICE_HASH_KEY POSTGRES_PASSWORD APP_DB_PASSWORD \
     value="$(envval "$v")"
     [ -z "$value" ] || [ "${#value}" -ge 32 ] || short="$short $v"
 done
-[ -z "$short" ] || \
-    echo "⚠️  .env secrets shorter than 32 characters — rotate each the documented way:$short" >&2
+if [ -n "$short" ]; then
+    if [ "${ALLOW_SHORT_SECRETS:-0}" = "1" ]; then
+        echo "⚠️  .env secrets shorter than 32 characters, deploying anyway (ALLOW_SHORT_SECRETS=1) — rotate each the documented way:$short" >&2
+    else
+        die ".env secrets shorter than 32 characters:$short — rotate each the documented way (never overwrite a key that data or backups were sealed with), then deploy again. To deploy before the rotation: ALLOW_SHORT_SECRETS=1 ./scripts/deploy.sh (or update.sh)."
+    fi
+fi
 
 # 1b-bis. backend and huey log in as the app's own database role (APP_DB_USER,
 # no superuser) and fall back to the superuser while it is unset. Half a pair
@@ -187,20 +194,41 @@ if [ -z "$(docker compose ps -q --status running postgres)" ] && \
     die "postgres isn't running, but its data volume exists — not deploying without a snapshot of it. Start it with: docker compose up -d --wait postgres (docker compose logs postgres says why it stopped), then deploy again."
 fi
 
+# 1f. backups/restore.sh marks the database it swaps in, and backend and huey
+# refuse to start on it until the erasure replay has removed the mark
+# (docker_entrypoint.sh): step 5 would wait for a backend that never turns
+# healthy. A first deploy has no postgres to ask.
+if [ -n "$(docker compose ps -q --status running postgres)" ]; then
+    replay_pending="$(docker compose exec -T -e PGOPTIONS="-c search_path=pg_catalog" postgres sh -c \
+        'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -At -v db="$POSTGRES_DB"' <<'SQL'
+SELECT 1 FROM pg_database
+WHERE datname = :'db'
+  AND starts_with(shobj_description(oid, 'pg_database'), 'jasmin:erasure-replay-pending');
+SQL
+)" || die "can't read whether the database waits for the erasure replay — not deploying."
+    [ -z "$replay_pending" ] || die "the database was restored from a backup and its erasure replay hasn't run — not deploying: backend and huey refuse to start on it until then. Run the replay (step 4 in the header of backups/restore.sh), then deploy again."
+fi
+
 # Container logs go to the systemd journal (docker-compose.yml); without the
-# retention drop-in from bootstrap-server.sh journald keeps its own defaults.
-[ -f /etc/systemd/journald.conf.d/90-jasmin.conf ] || \
-    log "WARN: no journald retention drop-in — run the '4a. journald' step of scripts/bootstrap-server.sh"
+# drop-in from bootstrap-server.sh journald keeps its own defaults, and one
+# written by an older release names no rate limit.
+grep -qs '^RateLimitBurst=' /etc/systemd/journald.conf.d/90-jasmin.conf || \
+    log "WARN: the journald drop-in is missing or names no rate limit — run the '4a. journald' step of scripts/bootstrap-server.sh"
 
 # ── 2. wildcard TLS cert (issue once) ────────────────────────────────────────
 # Inspect-first: a bare `docker run -v name:/...` would AUTO-CREATE the named
 # volume without compose's ownership labels, and newer compose versions then
 # refuse to reuse it at `up`. No volume yet ⇒ definitely no cert.
 CERT_VOL="${PROJECT}_certbot_conf"
+# Probed with the certbot image compose pins, which reads this volume anyway,
+# and without a network: the volume holds the private key.
+CERT_PROBE_IMAGE="$(docker compose config --images | grep -E '^certbot/' | head -n 1 || true)"
+[ -n "$CERT_PROBE_IMAGE" ] || die "can't read the certbot image from the compose file (docker compose config --images)."
 have_cert=0
 if docker volume inspect "$CERT_VOL" >/dev/null 2>&1; then
-    if docker run --rm -v "${CERT_VOL}:/etc/letsencrypt:ro" busybox \
-           test -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" 2>/dev/null; then
+    if docker run --rm --network none -v "${CERT_VOL}:/etc/letsencrypt:ro" \
+           --entrypoint test "$CERT_PROBE_IMAGE" \
+           -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" 2>/dev/null; then
         have_cert=1
     fi
 fi
@@ -441,10 +469,12 @@ docker builder prune -f --filter until=720h \
 # Prints the HTTP code of URL $1. No answer yet (000, the gateway restarted a
 # moment ago) and 5xx are retried a few times; --max-time keeps a hung backend
 # from stalling the deploy. curl prints 000 itself when it gets no answer.
+# The certificate is verified: an expired one, or one for another name, counts
+# as no answer.
 probe() {
     local attempt code
     for attempt in 1 2 3 4 5 6; do
-        code="$(curl -ksS -o /dev/null --max-time 10 -w '%{http_code}' "$1" 2>/dev/null || true)"
+        code="$(curl -sS -o /dev/null --max-time 10 -w '%{http_code}' "$1" 2>/dev/null || true)"
         code="${code:-000}"
         case "$code" in
             000 | 5??) ;;
@@ -462,7 +492,7 @@ warn_not_ready() {
     case "$2" in
         503) meaning="The backend answers but can't reach the database or can't write to Redis." ;;
         502 | 504) meaning="The gateway can't reach the backend." ;;
-        000) meaning="No answer: the gateway is down, TLS or DNS fails, or the backend hangs." ;;
+        000) meaning="No answer: the gateway is down, its certificate is expired or doesn't match, DNS fails, or the backend hangs." ;;
         *) meaning="The readiness probe never answers that: is this the right host and release?" ;;
     esac
     cat >&2 <<EOF
@@ -480,7 +510,8 @@ warn_not_ready() {
 ⚠️    docker compose logs --tail=100 postgres redis gateway
 ⚠️    docker compose exec redis sh -c 'REDISCLI_AUTH="\$REDIS_PASSWORD" redis-cli info memory'
 ⚠️        # used_memory over maxmemory: Redis refuses writes
-⚠️  Check again with: curl -k $1
+⚠️  Check again with: curl -sS $1
+⚠️      # a certificate problem is named in curl's error
 ⚠️  If this release is the cause: ./scripts/rollback.sh
 ⚠️  ==========================================================================
 EOF
@@ -504,7 +535,13 @@ echo "      pull zone first: the gateway gives a host that bypasses Bunny no ans
 echo "   3. Configure EACH tenant's own SMTP before inviting its users."
 echo "   4. Wire off-host backups (RCLONE_REMOTE in .env), then run scripts/restore_drill.sh."
 echo "   5. Uptime Kuma: ssh -L 3001:localhost:3001 <host>, open http://localhost:3001"
-echo "      and add the monitors; set KUMA_PUSH_BACKUP_URL / KUMA_PUSH_HUEY_URL in .env."
+echo "      and add the monitors (the HTTPS ones with certificate-expiry notification);"
+echo "      set KUMA_PUSH_BACKUP_URL / KUMA_PUSH_HUEY_URL in .env."
+if [ -n "$(envval DJANGO_SUPERUSER_PASSWORD)" ]; then
+    echo "   6. DJANGO_SUPERUSER_PASSWORD is still set in .env. It is read only while no"
+    echo "      super-admin exists: sign in, change that password, then empty the line."
+    echo "      The next deploy takes it out of the backend and huey containers."
+fi
 
 # The readiness verdict, after every step has run.
 if [ "$ready_code" != "200" ]; then

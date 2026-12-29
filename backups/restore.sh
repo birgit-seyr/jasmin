@@ -76,7 +76,7 @@ set -eu
 #      taken with that backup (<db>_media_<timestamp>.tar.gz.gpg), BEFORE
 #      step 4 — the erasure replay deletes the files of everyone erased since:
 #        docker compose exec -T backup sh -c \
-#            'printf "%s\n" "$BACKUP_ENCRYPTION_KEY" | gpg --batch --quiet --decrypt --passphrase-fd 0 "/backups/$1" | gunzip' \
+#            'set -o pipefail; printf "%s\n" "$BACKUP_ENCRYPTION_KEY" | gpg --batch --quiet --decrypt --passphrase-fd 0 "/backups/$1" | gunzip' \
 #            sh <db>_media_<timestamp>.tar.gz.gpg \
 #          | docker compose run --rm --no-deps -T --entrypoint tar huey \
 #              -C /app/media -xf -
@@ -85,7 +85,14 @@ set -eu
 #      file in it belong to that user, and root has no way in there, since the
 #      service drops all capabilities. tar adds and overwrites; it deletes
 #      nothing.
-#   4. Re-apply the erasures made after the backup — printed at the end.
+#   4. Re-apply the erasures made after the backup — printed at the end. The
+#      swap marks the restored database with a comment, and backend and huey
+#      refuse to start on it until a real run of the replay, not a --dry-run,
+#      has removed the mark. Without a ledger (ALLOW_MISSING_GDPR_LEDGER=1)
+#      there is nothing to replay and no mark. A replay run by a release that
+#      doesn't know the mark leaves it; remove it by hand then:
+#        docker compose exec -e PGOPTIONS='-c search_path=pg_catalog' postgres sh -c \
+#            'psql -U "$POSTGRES_USER" -d postgres -c "COMMENT ON DATABASE \"$POSTGRES_DB\" IS NULL"'
 #   5. docker compose up -d backend huey && docker compose restart gateway
 #      (nginx resolves the backend once, at startup, and it may come back on
 #      a new address).
@@ -154,6 +161,11 @@ if ! flock -n 8; then
     echo "[$(date)] ERROR: another restore is running (it holds ${RESTORE_LOCK}); nothing done." >&2
     exit 1
 fi
+
+# The comment the swap puts on the restored copy. While a database carries it,
+# backend and huey refuse to start on it (docker_entrypoint.sh), and a real run
+# of replay_gdpr_deletions removes it. One word: it travels as a psql variable.
+REPLAY_PENDING_MARK="jasmin:erasure-replay-pending"
 
 # ── Helpers ────────────────────────────────────────────────────
 # psql on the database $1, without a psqlrc or a pager, stopping at the first
@@ -380,11 +392,16 @@ SQL
 }
 
 # Both renames in one transaction: either the restored copy is <db> and the
-# old database is REPLACED_DB, or nothing changed.
+# old database is REPLACED_DB, or nothing changed. With $1 = 1 the copy gets
+# its mark in the same transaction, so it never is <db> without it.
 swap_databases() {
-    admin_psql -v live="$DB_NAME" -v restore="$RESTORE_DB" -v replaced="$REPLACED_DB" <<'SQL'
+    admin_psql -v live="$DB_NAME" -v restore="$RESTORE_DB" -v replaced="$REPLACED_DB" \
+        -v mark="$REPLAY_PENDING_MARK" -v marked="$1" <<'SQL'
 SELECT count(*) > 0 AS live_found FROM pg_database WHERE datname = :'live' \gset
 BEGIN;
+\if :marked
+COMMENT ON DATABASE :"restore" IS :'mark';
+\endif
 \if :live_found
 ALTER DATABASE :"live" RENAME TO :"replaced";
 \endif
@@ -715,12 +732,19 @@ EOF
     fi
 fi
 
+# With a ledger there are erasures to replay, and the app stays off the copy
+# until they are. Without one (ALLOW_MISSING_GDPR_LEDGER=1) nothing is replayed.
+replay_pending=0
+if [ -f "$LEDGER_FILE" ]; then
+    replay_pending=1
+fi
+
 if [ "$live_found" = "1" ]; then
     echo "[$(date)] Swapping: ${DB_NAME} -> ${REPLACED_DB}, ${RESTORE_DB} -> ${DB_NAME}"
 else
     echo "[$(date)] Renaming ${RESTORE_DB} to ${DB_NAME}"
 fi
-if ! swap_databases; then
+if ! swap_databases "$replay_pending"; then
     echo "[$(date)] ERROR: the swap failed and changed nothing: ${DB_NAME} is as it was," >&2
     echo "  and ${RESTORE_DB} keeps the restored copy until the next run drops it." >&2
     exit 1
@@ -745,16 +769,20 @@ echo " that first (step 3 in the header of backups/restore.sh). Then,"
 echo " with backend and huey still stopped, run from the repo root"
 echo " (migrates first, then replays the ledger):"
 echo ""
-echo "     docker compose exec -T backup cat ${LEDGER_FILE} \\"
-echo "       | docker compose run --rm --no-deps -T -e SKIP_MIGRATIONS=0 \\"
-echo "           huey manage replay_gdpr_deletions --ledger -"
+echo "     docker compose run --rm --no-deps -T -e SKIP_MIGRATIONS=0 \\"
+echo "         huey manage replay_gdpr_deletions --ledger ${LEDGER_FILE}"
 echo ""
 echo " Only then start the app again:"
 echo ""
 echo "     docker compose up -d backend huey"
 echo "     docker compose restart gateway"
 echo ""
-echo " Starting it first serves the re-materialised personal data."
+if [ "$replay_pending" = "1" ]; then
+    echo " Until that run has finished, backend and huey refuse to start on"
+    echo " this database; a --dry-run doesn't count."
+else
+    echo " Starting it first serves the re-materialised personal data."
+fi
 if [ "$live_found" = "1" ]; then
     echo ""
     echo " The database as it was before the restore is kept, a full"
@@ -765,9 +793,10 @@ if [ "$live_found" = "1" ]; then
     echo ""
     echo " To go back to it instead: stop backend and huey, refresh the"
     echo " ledger with the erasures made on the restored data, swap the"
-    echo " names back (both renames in one transaction; the restored copy"
-    echo " is kept under a name no restore drops), and then, before"
-    echo " starting the app, run the replay above again:"
+    echo " names back (one transaction, which also marks the database"
+    echo " brought back, so the app stays off it until the replay ran; the"
+    echo " restored copy is kept under a name no restore drops), and then,"
+    echo " before starting the app, run the replay above again:"
     echo ""
     echo "     docker compose stop backend huey"
     echo "     docker compose exec backup /usr/local/bin/backup.sh ledger --strict"
@@ -778,6 +807,6 @@ if [ "$live_found" = "1" ]; then
     echo ""
     echo "     docker compose exec -e PGOPTIONS='-c search_path=pg_catalog' postgres \\"
     echo "       psql -U ${DB_USER} -d ${ADMIN_DB} -c \\"
-    echo "       'ALTER DATABASE \"${DB_NAME}\" RENAME TO \"${SWAPPED_BACK_DB}\"; ALTER DATABASE \"${REPLACED_DB}\" RENAME TO \"${DB_NAME}\"'"
+    echo "       'COMMENT ON DATABASE \"${REPLACED_DB}\" IS \$\$${REPLAY_PENDING_MARK}\$\$; ALTER DATABASE \"${DB_NAME}\" RENAME TO \"${SWAPPED_BACK_DB}\"; ALTER DATABASE \"${REPLACED_DB}\" RENAME TO \"${DB_NAME}\"'"
 fi
 echo "============================================================"

@@ -6,11 +6,17 @@ outside the database (``backups/backup.sh ledger`` writes
 ``/backups/gdpr-deletion-ledger.jsonl``); this command reads that copy and
 erases every subject that has personal data again.
 
+A real run also removes the mark ``backups/restore.sh`` put on the restored
+database; until then ``docker_entrypoint.sh`` starts neither gunicorn nor huey
+on it. ``--dry-run`` leaves it.
+
 Usage, after the restore and before the app serves requests again:
 
-    docker compose exec -T backup cat /backups/gdpr-deletion-ledger.jsonl \\
-      | docker compose run --rm --no-deps -T -e SKIP_MIGRATIONS=0 \\
-          huey manage replay_gdpr_deletions --ledger -
+    docker compose run --rm --no-deps -T -e SKIP_MIGRATIONS=0 \\
+        huey manage replay_gdpr_deletions --ledger /backups/gdpr-deletion-ledger.jsonl
+
+The ledger is read from its file, which the huey service mounts: on a pipe, a
+failed ``cat`` on the left would look like an empty ledger.
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
+from django.db import connection
 from django.utils.dateparse import parse_datetime
 from django_tenants.utils import schema_context
 
@@ -38,6 +45,9 @@ REPLAYED_DESCRIPTION = (
     "Re-applied after a backup restore, from the deletion ledger kept outside "
     "the database."
 )
+# The comment ``backups/restore.sh`` puts on the database it swaps in. While it
+# is there, ``docker_entrypoint.sh`` starts neither gunicorn nor huey.
+REPLAY_PENDING_MARK = "jasmin:erasure-replay-pending"
 
 
 @dataclass(frozen=True)
@@ -124,6 +134,15 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         dry_run: bool = options["dry_run"]
         entries = self._load(options["ledger"])
+        if not entries and options["ledger"] == "-" and not dry_run:
+            # A pipe whose left side failed hands over the same nothing as an
+            # empty ledger, and this run would release the database.
+            raise CommandError(
+                "Nothing arrived on stdin, so nothing was replayed and a "
+                "restored database stays closed. Pass the ledger's path "
+                "(--ledger /backups/gdpr-deletion-ledger.jsonl): an empty "
+                "ledger read from its file does release it."
+            )
         tenant_schemas = set(
             Tenant.objects.exclude(schema_name="public").values_list(
                 "schema_name", flat=True
@@ -147,6 +166,8 @@ class Command(BaseCommand):
                 outcomes["log_restored"] += replay.logs_written
 
         self._report(outcomes, total=len(entries), dry_run=dry_run)
+        if not dry_run:
+            self._release_restored_database()
 
     def _load(self, source: str) -> list[LedgerEntry]:
         if source == "-":
@@ -174,6 +195,26 @@ class Command(BaseCommand):
         if outcomes["log_restored"]:
             lines.append(f"  {outcomes['log_restored']} deletion-log rows written back")
         self.stdout.write(self.style.SUCCESS("\n".join(lines)))
+
+    def _release_restored_database(self) -> None:
+        """Remove the mark of a restored database, so backend and huey start
+        on it. Any other comment on the database stays."""
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT pg_catalog.current_database(), "
+                "pg_catalog.shobj_description(oid, 'pg_database') "
+                "FROM pg_catalog.pg_database "
+                "WHERE datname = pg_catalog.current_database()"
+            )
+            row = cursor.fetchone()
+            if row is None or not (row[1] or "").startswith(REPLAY_PENDING_MARK):
+                return
+            cursor.execute(
+                f"COMMENT ON DATABASE {connection.ops.quote_name(row[0])} IS NULL"
+            )
+        self.stdout.write(
+            "The restored database is released: backend and huey start on it again."
+        )
 
 
 class _SchemaReplay:

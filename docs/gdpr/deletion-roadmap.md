@@ -110,10 +110,12 @@ logged erasures removed. The backup container therefore keeps a copy outside
 the database: `backups/backup.sh ledger` merges every tenant's log into one
 ledger every 10 minutes (an email address only as its SHA-256), never drops an
 entry, and pushes an encrypted copy off-host. After the database restore,
-`replay_gdpr_deletions --ledger -` re-runs the erasure for every subject the
-restored data holds again and writes the log rows back. A log row without a
-login names a member erased without one, so a login the restored member is
-linked to is released again, not erased. The whole procedure is
+`replay_gdpr_deletions` reads that ledger from its file and re-runs the erasure
+for every subject the restored data holds again and writes the log rows back.
+The restore marks the database it puts in place, and backend and huey start on
+it only once a real run of the replay has removed that mark. A log row without
+a login names a member or a reseller erased without one, so a login the
+restored member or reseller is linked to is released again, not erased. The whole procedure is
 in the header of `backups/restore.sh`; `scripts/restore_drill.sh` dry-runs the
 replay on every drill. A subject whose retention obligation came back with the
 restore is listed instead of erased, for the office to re-enter what the

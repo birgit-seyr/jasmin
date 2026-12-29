@@ -36,6 +36,49 @@ if [[ -n "${POSTGRES_HOST:-}" ]]; then
 fi
 
 # -----------------------------------------------------------------------------
+# A restored database stays closed until its erasures are replayed
+#
+# backups/restore.sh marks the database it swaps in with a comment, and a real
+# run of ``manage.py replay_gdpr_deletions`` removes it. Until then the data
+# holds the people erased since the backup: nothing serves it and no task mails
+# them. ``manage`` goes through, since the replay runs that way. Checked before
+# the migrations: the restart policy starts a refused container again and
+# again, and each start does only this.
+# -----------------------------------------------------------------------------
+case "${1:-gunicorn}" in
+    gunicorn | huey)
+        if [[ -n "${POSTGRES_HOST:-}" ]]; then
+            database_comment="$(PGPASSWORD="${POSTGRES_PASSWORD:-}" psql -X -At \
+                    -h "${POSTGRES_HOST}" \
+                    -p "${POSTGRES_PORT:-5432}" \
+                    -U "${POSTGRES_USER}" \
+                    -d "${POSTGRES_DB}" \
+                    -c "SELECT pg_catalog.shobj_description(oid, 'pg_database') FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database()")" \
+                || { echo "NOT STARTING: cannot read whether ${POSTGRES_DB} waits for the erasure replay." >&2; exit 1; }
+            if [[ "$database_comment" == "jasmin:erasure-replay-pending"* ]]; then
+                cat >&2 <<EOF
+============================================================
+ NOT STARTING: ${POSTGRES_DB} was restored from a backup, and the
+ GDPR erasures made since that backup have not been replayed.
+ It holds the personal data of people erased since. From the
+ repo root on the host:
+
+     docker compose stop backend huey
+     docker compose run --rm --no-deps -T -e SKIP_MIGRATIONS=0 \\
+         huey manage replay_gdpr_deletions --ledger /backups/gdpr-deletion-ledger.jsonl
+     docker compose up -d backend huey
+     docker compose restart gateway
+
+ Step 4 in the header of backups/restore.sh has the details.
+============================================================
+EOF
+                exit 1
+            fi
+        fi
+        ;;
+esac
+
+# -----------------------------------------------------------------------------
 # Wait for Redis (optional)
 # -----------------------------------------------------------------------------
 if [[ -n "${REDIS_URL:-}" ]]; then

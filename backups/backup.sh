@@ -20,7 +20,9 @@ SELF="/usr/local/bin/backup.sh"
 # rule (daily 30d / weekly 52w / monthly forever) for BOTH the
 # ``*.sql.gz.gpg`` DB dumps and the ``*.tar.gz.gpg`` media archives
 # written here. Keeping pruning out of this script avoids the
-# two-systems-fighting-over-the-same-files failure mode.
+# two-systems-fighting-over-the-same-files failure mode. The one exception is
+# ${BACKUP_DIR}/logs, the app log copies: that task reads only the top level,
+# so this script prunes them itself (the "App log copy" section).
 
 DB_HOST="${POSTGRES_HOST:-postgres}"
 DB_PORT="${POSTGRES_PORT:-5432}"
@@ -61,6 +63,8 @@ OFFSITE_FAILED=0
 # Set when a backup run's GDPR-ledger export or its encryption fails; a "down"
 # heartbeat too, since a restore replays erasures from that ledger.
 LEDGER_FAILED=0
+# Set when a nightly run could not copy the app's log, or push the copies.
+APP_LOG_FAILED=0
 
 # Optional Uptime Kuma push monitor, e.g. http://uptime-kuma:3001/api/push/<token>
 # (any query string is dropped and rebuilt). Unset -> no heartbeat.
@@ -98,18 +102,22 @@ push_offsite() {
 }
 
 # Heartbeat to the Uptime Kuma push monitor: "up" after a verified backup
-# whose ledger export and off-host pushes all went through, "down" when one of
-# them failed. A
-# failed run sends nothing (set -e ends a nightly run first; the startup run
-# reports only when it wrote a dump or archive and every step succeeded), so
-# the monitor alerts once its interval passes. The push itself is best-effort: a short
-# timeout, and a failure is a warning, never a failed backup.
+# whose ledger export, off-host pushes and app log copy all went through,
+# "down" when one of them failed. A failed run sends nothing (set -e ends a
+# nightly run first; the startup run reports only after a dump or the media
+# step, with the tenants read and every step succeeded), so the monitor alerts
+# once its interval passes. The startup run copies no app log, so its "up" says
+# nothing about one: a copy that failed reports "down" again the next night.
+# The push itself is best-effort: a short timeout, and a failure is a warning,
+# never a failed backup.
 report_to_monitor() {
     [ -n "$KUMA_PUSH_BACKUP_URL" ] || return 0
     if [ "$LEDGER_FAILED" -ne 0 ]; then
         query="status=down&msg=GDPR%20ledger%20export%20failed"
     elif [ "$OFFSITE_FAILED" -ne 0 ]; then
         query="status=down&msg=off-host%20push%20failed"
+    elif [ "$APP_LOG_FAILED" -ne 0 ]; then
+        query="status=down&msg=app%20log%20copy%20failed"
     else
         query="status=up&msg=OK"
     fi
@@ -237,6 +245,12 @@ DO $$ BEGIN RAISE EXCEPTION 'public.tenants_tenant is not a table'; END $$;
 \endif
 COMMIT;
 SQL
+}
+
+# Prints the tenant schemas, one per line; fails when they can't be listed.
+tenant_schemas() {
+    tenant_schemas_sql | psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
+        -q -At -v ON_ERROR_STOP=1
 }
 
 ledger_sql() {
@@ -392,8 +406,7 @@ write_gdpr_ledger() {
     elif [ "$2" = "strict" ] && ! absorb_offsite_ledger "$1"; then
         echo "[$(date)] WARN: GDPR ledger: the off-host copy at ${RCLONE_REMOTE} can't be read; the ledger holds what this host recorded" >&2
     fi
-    schemas=$(tenant_schemas_sql | psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
-        -q -At -v ON_ERROR_STOP=1) \
+    schemas=$(tenant_schemas) \
         || { echo "[$(date)] ERROR: GDPR ledger: cannot list tenant schemas" >&2; return 1; }
     while read -r schema; do
         [ -n "$schema" ] || continue
@@ -571,6 +584,153 @@ do_media_backup() {
     push_offsite "$FINAL_PATH"
 }
 
+# ── App log copy ───────────────────────────────────────────────
+# In production backend and huey write their log lines to one file per UTC day
+# on the logs volume as well (core/day_log_file.py), mounted here at
+# APP_LOG_DIR. The journal that holds the same lines is capped, shared with the
+# gateway's access log and lost with the host, so every finished day is kept
+# for a year as ${APP_LOG_COPY_DIR}/app_<YYYYMMDD>.log.gz.gpg, and off-host
+# under logs/. To read a day:
+#   docker compose exec -T backup sh -c 'printf "%s\n" "$BACKUP_ENCRYPTION_KEY" \
+#       | gpg --batch --quiet --decrypt --passphrase-fd 0 "/backups/logs/$1" \
+#       | gunzip' sh app_<YYYYMMDD>.log.gz.gpg
+APP_LOG_DIR="${APP_LOG_DIR:-/app/logs}"
+APP_LOG_COPY_DIR="${BACKUP_DIR}/logs"
+
+# Succeeds when the copy $1 decrypts with the current key and unpacks to
+# exactly the day file $2.
+app_log_copy_matches() {
+    decrypt_gpg "$1" 2>/dev/null | gunzip 2>/dev/null | cmp -s - "$2"
+}
+
+# The oldest day whose copy is kept. Counted from the day in the name, not from
+# when the copy was written: the privacy text promises that sign-in lines go
+# after a year at the latest, also those of a day that was copied late.
+oldest_kept_app_log_day() {
+    date -u -d "@$(($(date -u +%s) - 363 * 86400))" +%Y%m%d
+}
+
+# Succeeds when the copy named $1 holds a day before $2.
+app_log_copy_is_older_than() {
+    copy_day=${1#app_}
+    copy_day=${copy_day%%[!0-9]*}
+    [ "${#copy_day}" -eq 8 ] && [ "$copy_day" -lt "$2" ]
+}
+
+# Encrypts every finished day on the volume and removes its file once the copy
+# unpacks to the same bytes. A night that was missed needs no catching up: the
+# next run takes every finished day it finds. Called with ``||``, so ``set -e``
+# is off in here and every step checks its own status.
+copy_app_log() {
+    if [ ! -d "$APP_LOG_DIR" ]; then
+        echo "[$(date)] No app log at ${APP_LOG_DIR}; skipping its copy"
+        return 0
+    fi
+    if ! mkdir -p "$APP_LOG_COPY_DIR"; then
+        echo "[$(date)] ERROR: cannot create ${APP_LOG_COPY_DIR}" >&2
+        return 1
+    fi
+    app_log_status=0
+    # A killed run's. A run started by hand beside the nightly one can take its
+    # .partial away: both then fail their check, the day's file stays, and the
+    # next run copies it.
+    rm -f "${APP_LOG_COPY_DIR}"/*.partial
+    # UTC, as in the files' names.
+    today=$(date -u +%Y%m%d)
+    for day_file in "${APP_LOG_DIR}"/app_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].log; do
+        [ -f "$day_file" ] || continue
+        day=${day_file##*/app_}
+        day=${day%.log}
+        # Today's file is still being written.
+        [ "$day" -lt "$today" ] || continue
+        copy="${APP_LOG_COPY_DIR}/app_${day}.log.gz.gpg"
+        # The mark the app writes when a day's file is full; another of its
+        # processes may still have added lines after it, a traceback's say.
+        if grep -qxF 'day file full: the later lines of this day are in the journal only' "$day_file"; then
+            echo "[$(date)] ERROR: the app log of ${day} reached its size limit; its later lines are in the journal only" >&2
+            app_log_status=1
+        fi
+        if [ -f "$copy" ]; then
+            # A run that was killed between naming the copy and removing the
+            # file left both. A copy of anything else is never replaced.
+            if ! app_log_copy_matches "$copy" "$day_file"; then
+                echo "[$(date)] ERROR: $(basename "$copy") does not unpack to ${day_file} (other lines, or written with another BACKUP_ENCRYPTION_KEY); both stay. Rename the copy, and the next run copies the day again. Under this name it is still pushed, and deleted after a year:" >&2
+                echo "    docker compose exec backup mv -n /backups/logs/app_${day}.log.gz.gpg /backups/logs/app_${day}_1.log.gz.gpg" >&2
+                app_log_status=1
+                continue
+            fi
+        elif ! gzip -c "$day_file" | encrypt_gpg "${copy}.partial" \
+                || ! app_log_copy_matches "${copy}.partial" "$day_file" \
+                || ! mv "${copy}.partial" "$copy"; then
+            rm -f "${copy}.partial"
+            echo "[$(date)] ERROR: cannot copy the app log of ${day}; its file stays on the volume" >&2
+            app_log_status=1
+            continue
+        fi
+        # The check read the copy from memory; a crash after the next line must
+        # not leave the day in neither place.
+        if ! sync "$copy" || ! rm -f "$day_file"; then
+            echo "[$(date)] ERROR: the app log of ${day} is copied, but its file stays on the volume" >&2
+            app_log_status=1
+        fi
+    done
+    if oldest_day=$(oldest_kept_app_log_day) && [ -n "$oldest_day" ]; then
+        for copy in "${APP_LOG_COPY_DIR}"/app_*.log.gz.gpg; do
+            [ -f "$copy" ] || continue
+            if app_log_copy_is_older_than "$(basename "$copy")" "$oldest_day"; then
+                rm -f "$copy" || app_log_status=1
+            fi
+        done
+    else
+        echo "[$(date)] ERROR: cannot tell which app log copies are older than a year" >&2
+        app_log_status=1
+    fi
+    # huey writes a line every hour (disk.space), so a healthy volume holds
+    # today's file, or right after midnight UTC the copy just made of
+    # yesterday's. Neither means the app's user cannot write the volume, or the
+    # settings no longer name the file.
+    if [ ! -f "${APP_LOG_DIR}/app_${today}.log" ] \
+        && [ -z "$(find "$APP_LOG_COPY_DIR" -maxdepth 1 -type f -name 'app_*.log.gz.gpg' -mmin -1200)" ]; then
+        echo "[$(date)] ERROR: backend and huey write no app log to ${APP_LOG_DIR}" >&2
+        app_log_status=1
+    fi
+    return "$app_log_status"
+}
+
+# Sends the copies the remote lacks, so a push that failed heals the next
+# night, and deletes the remote ones older than a year: the only thing this
+# script ever deletes off-host, and only below logs/.
+push_app_log() {
+    [ -n "$RCLONE_REMOTE" ] || return 0
+    [ -d "$APP_LOG_COPY_DIR" ] || return 0
+    if ! rclone copy --include 'app_*.log.gz.gpg' "$APP_LOG_COPY_DIR" "${RCLONE_REMOTE}/logs"; then
+        echo "[$(date)] WARN: off-host push of the app log copies failed" >&2
+        return 1
+    fi
+    listing_status=0
+    listing=$(rclone lsf --files-only --include 'app_*.log.gz.gpg' "${RCLONE_REMOTE}/logs") \
+        || listing_status=$?
+    # 3 is rclone's "directory not found": no day is finished yet, so nothing
+    # was ever pushed there.
+    if [ "$listing_status" -eq 3 ]; then
+        return 0
+    fi
+    push_status=0
+    if [ "$listing_status" -ne 0 ] || ! oldest_day=$(oldest_kept_app_log_day) || [ -z "$oldest_day" ]; then
+        push_status=1
+    else
+        for name in $listing; do
+            if app_log_copy_is_older_than "$name" "$oldest_day"; then
+                rclone deletefile "${RCLONE_REMOTE}/logs/${name}" || push_status=1
+            fi
+        done
+    fi
+    if [ "$push_status" -ne 0 ]; then
+        echo "[$(date)] WARN: cannot delete the app log copies older than a year from ${RCLONE_REMOTE}/logs" >&2
+    fi
+    return "$push_status"
+}
+
 # ── Scheduled startup ──────────────────────────────────────────
 # After a host reboot the Docker daemon starts the containers on its own,
 # without compose's depends_on, so the database may still be starting. Fails
@@ -627,8 +787,14 @@ chmod 2770 "$BACKUP_DIR"
 
 case "${1:-scheduled}" in
     now)
-        # Run a single backup immediately
+        # Run a single backup immediately. The app log's days are encrypted
+        # first: a failed dump ends the run, and their plaintext must not wait
+        # on the volume for as many nights as that goes on. They are pushed
+        # after the dump, which a slow remote must not hold up, and before the
+        # media archive, which ends the run while the disk has no room for it.
+        copy_app_log || APP_LOG_FAILED=1
         do_backup
+        push_app_log || APP_LOG_FAILED=1
         do_media_backup
         export_gdpr_ledger || LEDGER_FAILED=1
         report_to_monitor
@@ -653,18 +819,29 @@ case "${1:-scheduled}" in
         do_backup predeploy
         ;;
     scheduled)
-        # One backup on startup, then cron. No startup step may end the
-        # script: the restart policy would rerun it in a loop, a full dump on
-        # every pass, and crond, with the nightly backup and the ledger export,
-        # would never start. The scheduled run retries a failed step instead.
+        # One backup on startup, then cron; no dump while the database holds no
+        # tenant. No startup step may end the script: the restart policy would
+        # rerun it in a loop, a full dump on every pass, and crond, with the
+        # nightly backup and the ledger export, would never start. The scheduled
+        # run retries a failed step instead.
         wait_for_db \
             || echo "[$(date)] WARN: ${DB_HOST}:${DB_PORT} still refuses connections; trying the startup backup anyway" >&2
         ok=1
         wrote=0
+        dump_unknown=0
         # A restart or a deploy adds no copy of what a backup from the last 20
         # hours already holds; a deploy's predeploy dump counts as one.
         if recent=$(recent_backup "${DB_NAME}_*.sql.gz.gpg" dump_is_complete); then
             echo "[$(date)] $(basename "$recent") is recent and verifies; no startup DB dump"
+        # A database without a tenant is a new host's, or a rebuilt one's before
+        # its restore: its dump would go off-host under a newer name than every
+        # real one. Tenants that can't be listed mean a database the backend has
+        # not migrated yet, or one no dump could read either.
+        elif ! tenants=$(tenant_schemas); then
+            dump_unknown=1
+            echo "[$(date)] WARN: cannot list the tenants of ${DB_NAME} (above): a new database has no such table until the backend has migrated it, and one that holds tenants is not answering. No startup DB dump and no heartbeat; the run at '${SCHEDULE}' dumps it" >&2
+        elif [ -z "$tenants" ]; then
+            echo "[$(date)] ${DB_NAME} holds no tenant yet; no startup DB dump"
         else
             wrote=1
             do_backup || ok=0
@@ -679,8 +856,8 @@ case "${1:-scheduled}" in
         if [ "$ok" -eq 1 ]; then
             # A pass that only reused recent backups has nothing to report:
             # an "up" would cover a failed off-host push of the run that wrote
-            # them.
-            [ "$wrote" -eq 0 ] || report_to_monitor
+            # them. Neither has one that could not tell whether a dump was due.
+            [ "$wrote" -eq 0 ] || [ "$dump_unknown" -eq 1 ] || report_to_monitor
         else
             echo "[$(date)] ERROR: startup backup FAILED (see above); starting cron anyway, the run at '${SCHEDULE}' tries again" >&2
         fi

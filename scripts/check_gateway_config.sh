@@ -6,13 +6,15 @@
 #
 #   docker run --rm -v "$PWD/nginx:/work:ro" \
 #     -v "$PWD/scripts/check_gateway_config.sh:/check.sh:ro" \
-#     nginx:1.31-alpine sh /check.sh
+#     <the gateway's image in docker-compose.yml> sh /check.sh
 #
 # It renders the config through nginx/render_config.sh, as the gateway does,
 # with the origin gate off and on, runs `nginx -t` on each, and serves both:
 # which tenant requests get through, which client IP the backend sees, that
-# the origin secret never reaches it, and that the access log masks the token
-# of a mailed link. A throwaway self-signed certificate
+# the origin secret never reaches it, that only the API takes a large body,
+# and that the access log masks the token of a mailed link. Last it runs the
+# gateway's refresh of the edge list (nginx/refresh_bunny_edges.sh) on answers
+# read from files. A throwaway self-signed certificate
 # satisfies the ssl_certificate paths, and the hosts entry lets nginx resolve
 # the upstream names.
 # =============================================================================
@@ -82,6 +84,14 @@ upstream_headers -H 'X-Origin-Secret: anything' > /tmp/off
 grep -qx 'X-Real-IP: 127.0.0.1' /tmp/off || { echo "FAIL: with the gate off the client IP came from X-Forwarded-For"; cat /tmp/off; exit 1; }
 grep -qE '^X-Forwarded-For: .*, 127\.0\.0\.1$' /tmp/off || { echo "FAIL: with the gate off X-Forwarded-For doesn't end with the peer"; cat /tmp/off; exit 1; }
 echo "ok: gate off keeps the peer's address"
+# A body over the default limit is refused everywhere but under /api/ (no
+# backend runs here, so the API answers 502 once nginx has taken the body).
+head -c 2097152 /dev/zero > /tmp/two_megabytes
+outside=$(code $tenant / -X POST --data-binary @/tmp/two_megabytes)
+[ "$outside" = 413 ] || { echo "FAIL: a 2 MB body to / answered $outside, expected 413"; exit 1; }
+inside=$(code $tenant /api/ -X POST --data-binary @/tmp/two_megabytes --max-time 10)
+[ "$inside" != 413 ] || { echo "FAIL: a 2 MB body to /api/ was refused"; exit 1; }
+echo "ok: bodies over 1 MB pass only under /api/"
 # The access log masks the token of a mailed link, in the request line and in
 # the referrer, and an address searched for in the email log.
 code $tenant /set-password/s3cretT0ken >/dev/null
@@ -136,3 +146,20 @@ grep -qE '^X-Forwarded-For: (.*, )?198\.51\.100\.7$' /tmp/on || { echo "FAIL: X-
 if grep -qi '^X-Origin-Secret' /tmp/on; then echo "FAIL: the origin secret reached the backend"; exit 1; fi
 echo "ok: gate on takes the forwarded client and drops the secret"
 nginx -s stop
+# The gateway's own refresh of the edge list, with the gate on: a good answer
+# replaces the file, a bad one leaves it.
+json_list() { seq "$2" | sed "s/.*/\"$1&\"/" | tr '\n' ',' | sed 's/^/[/; s/,$/]/'; }
+json_list 198.51.100. 120 > /tmp/v4.json
+json_list 2001:db8:: 30 > /tmp/v6.json
+refresh() { BUNNY_ORIGIN_SECRET=$current BUNNY_EDGES_V4_SOURCE=$1 BUNNY_EDGES_V6_SOURCE=/tmp/v6.json sh /work/refresh_bunny_edges.sh; }
+refresh /tmp/v4.json
+[ "$(grep -c '^set_real_ip_from' /etc/nginx/bunny_edges/edges.conf)" = 150 ] || { echo "FAIL: the refreshed edge list doesn't hold the 150 addresses"; exit 1; }
+kept=$(cat /etc/nginx/bunny_edges/edges.conf)
+for bad in '"198.51.100.1; return 200"' '"198.51.100.0/24"' '"10.0.0.1"' '"010.0.0.1"' '"198.51.100.256"'; do
+  sed "s|^\[|[$bad,|" /tmp/v4.json > /tmp/bad.json
+  if refresh /tmp/bad.json 2>/dev/null; then echo "FAIL: the refresh accepted $bad"; exit 1; fi
+  [ "$(cat /etc/nginx/bunny_edges/edges.conf)" = "$kept" ] || { echo "FAIL: a refused answer changed the edge list"; exit 1; }
+done
+json_list 198.51.100. 5 > /tmp/few.json
+if refresh /tmp/few.json 2>/dev/null; then echo "FAIL: the refresh accepted five edges"; exit 1; fi
+echo "ok: the gateway's edge refresh takes a good list and refuses a bad one"

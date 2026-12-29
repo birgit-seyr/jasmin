@@ -95,9 +95,10 @@ class ErasureSubject:
         """The subject a deletion-log row names, or None when none of its
         rows exist (any more, or yet).
 
-        A row without a login names a member erased without one: a login the
-        member is linked to now, after a restore, outlived that erasure (see
-        :meth:`of_ex_member`) and isn't part of the subject."""
+        A row without a login names a member or a reseller erased without
+        one: a login it is linked to now, after a restore, outlived that
+        erasure (see :meth:`of_ex_member` and :meth:`of_ex_reseller`) and
+        isn't part of the subject."""
         if user_pk:
             user = get_user_model().objects.filter(pk=user_pk).first()
             if user is not None:
@@ -109,7 +110,7 @@ class ErasureSubject:
         if reseller_pk:
             reseller = Reseller.objects.filter(pk=reseller_pk).first()
             if reseller is not None:
-                return cls.of_reseller(reseller)
+                return cls.of_reseller(reseller) if user_pk else cls(reseller=reseller)
         return None
 
     @property

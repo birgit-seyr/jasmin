@@ -26,7 +26,7 @@
 set -euo pipefail
 
 DOMAIN="${DOMAIN:?DOMAIN is required (e.g. mydomain.com)}"
-EMAIL="${EMAIL:?EMAIL is required (for Lets Encrypt renewal notices)}"
+EMAIL="${EMAIL:?EMAIL is required (the contact address of the Lets Encrypt account, which sends no expiry notices)}"
 CREDENTIALS="${CREDENTIALS:-./certbots/linode.ini}"
 
 if [[ ! -f "${CREDENTIALS}" ]]; then
@@ -47,7 +47,7 @@ docker run --rm \
     -v jasmin-platform_certbot_conf:/etc/letsencrypt \
     -v jasmin-platform_certbot_www:/var/www/certbot \
     -v "$(realpath "${CREDENTIALS}"):/linode.ini:ro" \
-    certbot/dns-linode:v5.11.0 \
+    certbot/dns-linode:v5.12.1 \
     certonly \
     --dns-linode \
     --dns-linode-credentials /linode.ini \

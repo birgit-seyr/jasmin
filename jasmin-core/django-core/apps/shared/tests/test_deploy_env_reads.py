@@ -97,7 +97,8 @@ def test_deploy_goes_on_with_an_env_that_names_no_app_role(tmp_path: Path) -> No
     (root / "scripts").mkdir(parents=True)
     (root / "scripts" / "deploy.sh").write_text(script, encoding="utf-8")
     (root / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
-    values = dict.fromkeys(required.group(1).replace("\\", " ").split(), "x")
+    # Long enough for a secret: a short one stops the script before the role.
+    values = dict.fromkeys(required.group(1).replace("\\", " ").split(), "x" * 32)
     values["COMPOSE_PROJECT_NAME"] = "jasmin-platform"
     (root / ".env").write_text(
         "".join(f"{key}={value}\n" for key, value in values.items()),
@@ -114,7 +115,14 @@ def test_deploy_goes_on_with_an_env_that_names_no_app_role(tmp_path: Path) -> No
     result = subprocess.run(
         ["bash", "scripts/deploy.sh"],
         cwd=root,
-        env={**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
+        env={
+            **{
+                key: value
+                for key, value in os.environ.items()
+                if key != "ALLOW_SHORT_SECRETS"
+            },
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        },
         capture_output=True,
         encoding="utf-8",
         timeout=60,

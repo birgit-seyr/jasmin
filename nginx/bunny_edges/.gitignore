@@ -1,3 +1,4 @@
-# edges.conf is written on the server by scripts/refresh_bunny_edge_ips.sh.
+# edges.conf is written on the server: by scripts/refresh_bunny_edge_ips.sh at
+# a deploy, and by the gateway's nginx/refresh_bunny_edges.sh in between.
 *
 !.gitignore
