@@ -7,7 +7,9 @@ a test through it, with or without step-up; office still reads it, since office
 pages disable invitations while the tenant has no SMTP host of its own. A change
 to the connection drops the verified mark until the next test send succeeds,
 and every change leaves an ``email_config.updated`` line in the security log
-naming the actor and the changed fields, never their values.
+naming the actor and the changed fields, never their values. A changed host,
+user name or password is also reported to the operator, the host with its old
+and new value.
 """
 
 from __future__ import annotations
@@ -26,6 +28,9 @@ from apps.shared.tenants.models import TenantEmailConfig
 LIST_URL = reverse("tenant_email_config-list")
 SAVE_URL = reverse("tenant_email_config-save-config")
 TEST_URL = reverse("tenant_email_config-test-email")
+
+REPORT_LOG = "apps.shared.tenants.sensitive_changes._security_log"
+REPORT_ALERT = "apps.shared.tenants.sensitive_changes.alert_operator"
 
 STORED = {
     "smtp_host": "smtp.example.org",
@@ -222,3 +227,95 @@ class TestEmailConfigUpdateTrail:
         assert resp.status_code == 403
         assert resp.data["code"] == "auth.step_up_required"
         security_log.warning.assert_not_called()
+
+
+@pytest.mark.django_db
+class TestMailServerChangeReport:
+    """A changed host, user name or password goes to the security log and to
+    the operator: the host old and new, the other two only as changed."""
+
+    def test_a_new_host_is_logged_with_both_hosts_and_mailed(
+        self, admin_step_up_client, admin, tenant, config
+    ):
+        with mock.patch(REPORT_LOG) as security_log, mock.patch(REPORT_ALERT) as alert:
+            resp = admin_step_up_client.patch(
+                SAVE_URL,
+                _form(smtp_host="smtp.other.example", smtp_password="new-secret"),
+                format="json",
+            )
+
+        assert resp.status_code == 200, resp.data
+        security_log.warning.assert_called_once()
+        line = _logged_line(security_log)
+        assert line.startswith("email_config.mail_server_changed ")
+        assert f"actor={admin.id}" in line
+        assert f"tenant={tenant.schema_name}" in line
+        assert line.endswith(
+            " changes=smtp_host:smtp.example.org->smtp.other.example; "
+            "smtp_password:changed"
+        )
+        alert.assert_called_once()
+        subject, message = alert.call_args.args
+        assert subject == f"Mail server changed: {tenant.schema_name}"
+        assert "smtp_host:smtp.example.org->smtp.other.example" in message
+        assert "new-secret" not in line
+        assert "new-secret" not in message
+
+    def test_a_line_break_in_the_host_starts_no_line_of_its_own(
+        self, admin_step_up_client, config
+    ):
+        forged = "smtp.evil.example\nemail_config.mail_server_changed actor=1"
+
+        with mock.patch(REPORT_LOG) as security_log, mock.patch(REPORT_ALERT) as alert:
+            resp = admin_step_up_client.patch(
+                SAVE_URL, _form(smtp_host=forged), format="json"
+            )
+
+        assert resp.status_code == 200, resp.data
+        line = _logged_line(security_log)
+        assert "\n" not in line
+        assert "smtp.evil.example?email_config.mail_server_changed actor=1" in line
+        _subject, message = alert.call_args.args
+        assert forged not in message
+
+    def test_a_new_user_name_is_reported_without_naming_it(
+        self, admin_step_up_client, config
+    ):
+        with mock.patch(REPORT_LOG) as security_log, mock.patch(REPORT_ALERT) as alert:
+            resp = admin_step_up_client.patch(
+                SAVE_URL, _form(smtp_username="someone-else"), format="json"
+            )
+
+        assert resp.status_code == 200, resp.data
+        line = _logged_line(security_log)
+        assert line.endswith(" changes=smtp_username:changed")
+        message = alert.call_args.args[1]
+        for text in (line, message):
+            assert "someone-else" not in text
+            assert "mailer" not in text
+
+    @pytest.mark.parametrize(
+        "change", [{"from_name": "Hof am See"}, {"smtp_port": 2525}]
+    )
+    def test_a_display_field_or_port_change_reports_nothing(
+        self, admin_step_up_client, config, change
+    ):
+        with mock.patch(REPORT_LOG) as security_log, mock.patch(REPORT_ALERT) as alert:
+            resp = admin_step_up_client.patch(SAVE_URL, _form(**change), format="json")
+
+        assert resp.status_code == 200, resp.data
+        security_log.warning.assert_not_called()
+        alert.assert_not_called()
+
+    def test_a_save_refused_for_lack_of_step_up_reports_nothing(
+        self, admin_client, config
+    ):
+        with mock.patch(REPORT_LOG) as security_log, mock.patch(REPORT_ALERT) as alert:
+            resp = admin_client.patch(
+                SAVE_URL, _form(smtp_host="smtp.other.example"), format="json"
+            )
+
+        assert resp.status_code == 403
+        assert resp.data["code"] == "auth.step_up_required"
+        security_log.warning.assert_not_called()
+        alert.assert_not_called()

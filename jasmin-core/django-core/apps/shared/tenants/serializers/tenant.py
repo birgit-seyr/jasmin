@@ -2,6 +2,7 @@ import re
 from io import BytesIO
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from drf_spectacular.utils import extend_schema_field
 from PIL import Image, UnidentifiedImageError
@@ -24,6 +25,7 @@ from ..errors import (
     HrSystemAddressesApart,
     HrSystemAddressInvalid,
     HrSystemTokenInvalid,
+    SmtpEncryptionRequired,
     SmtpHostNotAllowed,
     SmtpPortInvalid,
     SmtpTlsSslConflict,
@@ -697,6 +699,22 @@ class TenantEmailConfigSerializer(serializers.ModelSerializer):
             raise SmtpTlsSslConflict(
                 "Choose either STARTTLS or SSL, not both.",
                 field="smtp_use_ssl",
+            )
+        # Without either, the password and every email reach the mail server in
+        # clear text. A deployment that allows private mail hosts (dev's
+        # MailHog, a relay on the internal network) may run without, and a
+        # configuration stored without either stays saveable as it is: the
+        # settings page sends the stored pair back with every other change.
+        stored = self.instance
+        stays_plain = stored is not None and not (
+            stored.smtp_use_tls or stored.smtp_use_ssl
+        )
+        allows_plain = getattr(settings, "SMTP_ALLOW_PRIVATE_HOSTS", False)
+        if not (use_tls or use_ssl or allows_plain or stays_plain):
+            raise SmtpEncryptionRequired(
+                "Choose STARTTLS or SSL: without encryption the password and "
+                "every email reach the mail server in clear text.",
+                field="smtp_use_tls",
             )
         return attrs
 

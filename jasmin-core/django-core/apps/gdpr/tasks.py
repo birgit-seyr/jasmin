@@ -64,7 +64,7 @@ from apps.commissioning.models import (
 from apps.commissioning.services.member_cancellation import lock_open_subscriptions
 from apps.commissioning.services.onboarding_policy import onboarding_mode_enabled
 from apps.gdpr.errors import RetentionPeriodActive
-from apps.gdpr.services import GDPRService
+from apps.gdpr.services import GDPRService, deletion_request_upkeep
 from apps.gdpr.services.lapsed_applicants import lapsed_applicants
 from apps.gdpr.services.subjects import (
     ErasureSubject,
@@ -234,7 +234,7 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
         counters["anonymised"] += anonymised
         counters["blocked"] += blocked
         counters["failed"] += len(failed_member_ids)
-        # Both alerts go out before the file purge, so a purge that raises
+        # The alerts go out before the file purge, so a purge that raises
         # can't swallow them.
         if failed_member_ids:
             alert_operator(
@@ -259,6 +259,7 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
                 throttle_key=f"gdpr.ex_member_blocked:{tenant.schema_name}",
                 throttle_seconds=7 * 24 * 3600,
             )
+        deletion_request_upkeep.alert_on_waiting_deletion_requests(tenant)
         _sweep_resellers(tenant, reseller_cutoff, counters)
         counters["files_purged_for"] += _purge_files_kept_by_erasure(tenant, cutoff)
         _clear_control_numbers_of_erased_resellers()

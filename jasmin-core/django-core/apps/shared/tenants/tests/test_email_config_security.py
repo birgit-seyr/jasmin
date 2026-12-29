@@ -18,6 +18,7 @@ from django.test import override_settings
 from apps.shared.smtp_host_validator import PinnedSmtpBackend
 from apps.shared.tenants.email_service import EmailService
 from apps.shared.tenants.errors import (
+    SmtpEncryptionRequired,
     SmtpHostNotAllowed,
     SmtpPortInvalid,
     SmtpTlsSslConflict,
@@ -105,6 +106,60 @@ class TestEmailConfigSecurity:
 
         with pytest.raises(SmtpTlsSslConflict):
             ser.is_valid(raise_exception=True)
+
+    @override_settings(SMTP_ALLOW_PRIVATE_HOSTS=False)
+    def test_serializer_refuses_switching_encryption_off(self, tenant):
+        config = self._create_email_config(
+            tenant, smtp_use_tls=True, smtp_use_ssl=False
+        )
+        ser = TenantEmailConfigSerializer(
+            instance=config, data={"smtp_use_tls": False}, partial=True
+        )
+
+        with pytest.raises(SmtpEncryptionRequired) as exc_info:
+            ser.is_valid(raise_exception=True)
+
+        assert exc_info.value.code == "email_config.encryption_required"
+        assert exc_info.value.field == "smtp_use_tls"
+
+    @override_settings(SMTP_ALLOW_PRIVATE_HOSTS=False)
+    def test_serializer_refuses_a_new_configuration_without_encryption(self):
+        ser = TenantEmailConfigSerializer(
+            data={
+                "smtp_host": "",
+                "from_email": "noreply@example.org",
+                "from_name": "Test Tenant",
+                "smtp_use_tls": False,
+                "smtp_use_ssl": False,
+            }
+        )
+
+        with pytest.raises(SmtpEncryptionRequired):
+            ser.is_valid(raise_exception=True)
+
+    @override_settings(SMTP_ALLOW_PRIVATE_HOSTS=False)
+    def test_a_configuration_stored_without_encryption_stays_saveable(self, tenant):
+        config = self._create_email_config(
+            tenant, smtp_use_tls=False, smtp_use_ssl=False
+        )
+        ser = TenantEmailConfigSerializer(
+            instance=config,
+            data={"from_name": "Hof", "smtp_use_tls": False, "smtp_use_ssl": False},
+            partial=True,
+        )
+
+        assert ser.is_valid(), ser.errors
+
+    @override_settings(SMTP_ALLOW_PRIVATE_HOSTS=True)
+    def test_private_mail_hosts_may_run_without_encryption(self, tenant):
+        config = self._create_email_config(
+            tenant, smtp_use_tls=True, smtp_use_ssl=False
+        )
+        ser = TenantEmailConfigSerializer(
+            instance=config, data={"smtp_use_tls": False}, partial=True
+        )
+
+        assert ser.is_valid(), ser.errors
 
 
 @pytest.mark.django_db

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
+from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, models
@@ -150,6 +151,9 @@ OFFICE_DELETION_CHANNELS = [
 # who reads emails once a day, short enough that a leaked token isn't
 # useful indefinitely.
 DELETION_TOKEN_TTL = timedelta(hours=24)
+
+# Art. 12(3) GDPR: a request is answered within one month of its receipt.
+DELETION_RESPONSE_MONTHS = 1
 
 
 class DeletionRequestState(models.TextChoices):
@@ -468,3 +472,10 @@ class DeletionRequest(AdminConfirmableMixin, JasminModel):
     @property
     def is_token_expired(self) -> bool:
         return timezone.now() > self.token_expires_at
+
+    @property
+    def due_on(self) -> date:
+        """The last local day for the office's answer, counted from the day
+        the request was made."""
+        made_on = timezone.localtime(self.requested_at).date()
+        return made_on + relativedelta(months=DELETION_RESPONSE_MONTHS)

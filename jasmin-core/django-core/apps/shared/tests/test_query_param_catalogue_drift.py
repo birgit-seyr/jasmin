@@ -29,7 +29,7 @@ from typing import Any
 import pytest
 
 from apps.shared.openapi_params import param_schema
-from apps.shared.query_params import PAGINATION_PARAM_CATALOGUE, ParamSpec
+from apps.shared.query_params import PAGINATION_PARAM_CATALOGUE, YEAR_PARAM, ParamSpec
 
 # This file is apps/shared/tests/<file>, so django-core is parents[3].
 DJANGO_CORE = Path(__file__).resolve().parents[3]
@@ -42,9 +42,7 @@ _CATALOGUES_BY_PREFIX: dict[str, tuple[str, ...]] = {
     "/api/commissioning/": ("commissioning",),
     "/api/payments/": ("payments",),
     "/api/notifications/": ("notifications",),
-    # ``apps/staff/viewsets/basics.py`` validates ``is_active`` through the
-    # commissioning catalogue; the week/year params are staff's own.
-    "/api/staff/": ("staff", "commissioning"),
+    "/api/staff/": ("staff",),
     "/api/cultivation/": ("cultivation",),
     "/api/gdpr/": (),
 }
@@ -339,10 +337,10 @@ class TestTheSpecMatcherItself:
         assert [label for label, _spec in mapping] == ["commissioning.mapping_kind"]
 
     def test_one_spec_reached_through_two_catalogues_is_one_answer(self):
-        """``/api/staff/`` reads from two catalogues and both declare ``year``
-        — from the same shared spec, which is an answer twice over, not an
-        ambiguity."""
-        assert len(_specs_for("/api/staff/weekly_plan/grid/", "year") or []) == 1
+        """Two catalogues declaring a parameter from the same shared spec give
+        one answer, not an ambiguity."""
+        candidates = [("staff.year", YEAR_PARAM), ("commissioning.year", YEAR_PARAM)]
+        assert len(_distinct(candidates)) == 1
 
     def test_an_unmapped_subtree_is_reported_as_unmapped(self):
         assert _specs_for("/api/economics/accounts/", "year") is None

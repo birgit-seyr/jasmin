@@ -547,7 +547,9 @@ class TestCreateAdmin:
         response = _dispatch({"post": "create_admin"}, request, pk=tenant.id)
 
         assert response.status_code == 400
+        assert response.data["code"] == "super_admin.user_email_exists"
         assert "already exists" in response.data["message"]
+        assert "dup@example.com" not in response.data["message"]
 
     def test_email_is_stored_lowercased(self, factory, tenant, super_admin):
         """``create_user`` derives the unique ``username`` from

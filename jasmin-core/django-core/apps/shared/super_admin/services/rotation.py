@@ -127,7 +127,11 @@ def _rotate_django_secret() -> RotationResult:
             "4. Log in on the admin host and on a tenant host.\n"
             "5. After 24 hours, when the last link signed with the old key has\n"
             "   expired, remove DJANGO_SECRET_KEY_FALLBACK from .env and run\n"
-            "   the two commands of step 3 again."
+            "   the two commands of step 3 again.\n"
+            "\n"
+            "After a leak of the key, leave DJANGO_SECRET_KEY_FALLBACK empty in\n"
+            "step 2 and skip step 5: with the old key as fallback, links forged\n"
+            "with it keep working."
         ),
     )
 
@@ -236,8 +240,9 @@ def _rotate_email_creds(*, dry_run: bool) -> RotationResult:
         "Configuration → Email. Until they do, outbound email from that",
         "tenant will fail.",
         "",
-        "Recommended follow-up: notify each tenant admin (out-of-band) that",
-        "they need to re-enter their SMTP password.",
+        "Notify each tenant admin (out-of-band) that they need to re-enter",
+        "their SMTP password. After a leak they change it at their mail",
+        "provider first: clearing it here doesn't stop the old one there.",
     ]
     return RotationResult(
         kind="rotate_email_creds",

@@ -25,24 +25,37 @@ Usage::
     # while none exists; never touches an existing account.
     poetry run python manage.py createsuperadmin --bootstrap \\
         --email=admin@example.com --password='supersecret'
+
+    # Every account with its state and last sign-in; changes nothing.
+    poetry run python manage.py createsuperadmin --list
+
+    # Deactivate an account; --update-if-exists activates it again.
+    poetry run python manage.py createsuperadmin --deactivate \\
+        --email=admin@example.com
 """
 
 from __future__ import annotations
 
 import getpass
+import logging
 import os
 import re
 import sys
 from typing import Any
 
+from django.contrib.auth.hashers import check_password
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
 from django.utils import timezone
 
+from apps.shared.ops_alerts import alert_operator
 from apps.shared.super_admin.models import SuperAdmin
 
 _MIN_PASSWORD_LENGTH = 10
+
+# Routed to the auth log, beside the super-admin sign-ins.
+logger = logging.getLogger("super_admin")
 
 
 class Command(BaseCommand):
@@ -81,11 +94,33 @@ class Command(BaseCommand):
                 "rotated in the UI or an account deactivated during an incident "
                 "survives the next container start. Without --password it reads "
                 "DJANGO_SUPERUSER_PASSWORD. Missing an email or a password with "
-                "no SuperAdmin yet prints a hint instead of failing."
+                "no SuperAdmin yet prints a hint instead of failing. While a "
+                "SuperAdmin exists and DJANGO_SUPERUSER_PASSWORD is still set, "
+                "it says so."
+            ),
+        )
+        parser.add_argument(
+            "--list",
+            action="store_true",
+            help=(
+                "List every SuperAdmin with its state, creation date and last "
+                "sign-in, and change nothing."
+            ),
+        )
+        parser.add_argument(
+            "--deactivate",
+            action="store_true",
+            help=(
+                "Deactivate the SuperAdmin given with --email. "
+                "--update-if-exists activates it again."
             ),
         )
 
     def handle(self, *args: Any, **options: Any) -> None:
+        if options["list"] or options["deactivate"]:
+            self._list_or_deactivate(options)
+            return
+
         if options["bootstrap"]:
             if options["update_if_exists"]:
                 raise CommandError(
@@ -124,6 +159,7 @@ class Command(BaseCommand):
                 first_name=first_name,
                 last_name=last_name,
             )
+            self._record("created", super_admin.email, alert=not options["bootstrap"])
             self.stdout.write(
                 self.style.SUCCESS(f"Created SuperAdmin {super_admin.email}")
             )
@@ -141,9 +177,73 @@ class Command(BaseCommand):
         existing.is_active = True
         existing.sessions_revoked_at = timezone.now()
         existing.save()
+        self._record("reset", existing.email)
         self.stdout.write(
             self.style.SUCCESS(f"Updated existing SuperAdmin {existing.email}")
         )
+
+    def _list_or_deactivate(self, options: dict[str, Any]) -> None:
+        if (
+            options["bootstrap"]
+            or options["update_if_exists"]
+            or (options["list"] and options["deactivate"])
+        ):
+            raise CommandError("--list and --deactivate each run on their own.")
+        if options["list"]:
+            self._list()
+            return
+        email = options["email"].strip().lower()
+        if not email:
+            raise CommandError("--deactivate needs --email.")
+        # ``iexact``: an account may be stored with capitals.
+        deactivated = SuperAdmin.objects.filter(email__iexact=email).update(
+            is_active=False
+        )
+        if not deactivated:
+            raise CommandError(f"No SuperAdmin with email '{email}'.")
+        self._record("deactivated", email)
+        self.stdout.write(self.style.SUCCESS(f"Deactivated SuperAdmin {email}"))
+        if not SuperAdmin.objects.filter(is_active=True).exists():
+            self.stderr.write(
+                "No active SuperAdmin is left. 'createsuperadmin --email <email> "
+                "--update-if-exists' activates one again."
+            )
+
+    def _list(self) -> None:
+        accounts = SuperAdmin.objects.order_by("email")
+        if not accounts:
+            self.stdout.write("No SuperAdmin exists.")
+        for account in accounts:
+            last_sign_in = (
+                f"{timezone.localtime(account.last_login):%Y-%m-%d %H:%M}"
+                if account.last_login
+                else "never"
+            )
+            self.stdout.write(
+                f"{account.email}  {'active' if account.is_active else 'inactive'}  "
+                f"created {timezone.localtime(account.created_at):%Y-%m-%d}  "
+                f"last sign-in {last_sign_in}"
+            )
+
+    @staticmethod
+    def _record(event: str, email: str, *, alert: bool = True) -> None:
+        """Leave the change where someone other than the caller sees it.
+
+        Run through ``docker compose exec``, the log line goes to the caller's
+        terminal and, in production, to the day's log file, but not to the
+        container's log, so the operator gets an email as well. It names no account; ``--list`` shows them. The boot-time
+        bootstrap only logs: its output is the container's log, and on a new
+        installation no mail server may be set up yet.
+        """
+        logger.warning("superadmin.account.%s user=%s", event, email)
+        if alert:
+            alert_operator(
+                f"Super-admin account {event}",
+                f"A super-admin account was {event} with the createsuperadmin "
+                "command. 'manage.py createsuperadmin --list' shows every "
+                "account. If nobody on the team ran it, someone else has a "
+                "shell on the server.",
+            )
 
     def _bootstrap_is_done(self, options: dict[str, Any]) -> bool:
         """True when the boot-time bootstrap has nothing to create.
@@ -156,6 +256,7 @@ class Command(BaseCommand):
             self.stdout.write(
                 "A SuperAdmin already exists; leaving every account untouched."
             )
+            self._warn_about_a_leftover_password()
             return True
         if not options["email"].strip() or not options["password"]:
             self.stderr.write(
@@ -167,6 +268,38 @@ class Command(BaseCommand):
             )
             return True
         return False
+
+    def _warn_about_a_leftover_password(self) -> None:
+        """Say so when DJANGO_SUPERUSER_PASSWORD is still set although a
+        SuperAdmin exists, and name the active accounts it still signs in.
+
+        The variable is read only while no SuperAdmin exists, and stays in .env
+        and in the backend's and huey's environment until someone empties it.
+        Compared through the hashers, not ``SuperAdmin.check_password``, which
+        saves the account when its hash is due an upgrade.
+        """
+        password = os.environ.get("DJANGO_SUPERUSER_PASSWORD")
+        if not password:
+            return
+        signs_in = [
+            admin.email
+            for admin in SuperAdmin.objects.filter(is_active=True)
+            if check_password(password, admin.password)
+        ]
+        if signs_in:
+            self.stderr.write(
+                "WARNING: DJANGO_SUPERUSER_PASSWORD is still the password of "
+                f"{', '.join(signs_in)}. Change that password (in the platform, "
+                "or with 'createsuperadmin --email <email> --update-if-exists'), "
+                "then empty DJANGO_SUPERUSER_PASSWORD in .env; the next deploy "
+                "takes it out of the containers."
+            )
+        else:
+            self.stderr.write(
+                "DJANGO_SUPERUSER_PASSWORD is still set, and is read only while "
+                "no SuperAdmin exists: empty it in .env; the next deploy takes "
+                "it out of the containers."
+            )
 
     @staticmethod
     def _prompt_password() -> str:

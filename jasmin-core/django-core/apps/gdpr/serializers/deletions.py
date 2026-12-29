@@ -38,6 +38,12 @@ class AdminPendingDeletionSerializer(serializers.Serializer):
     # How the subject asked; ``self_service`` unless the office filed it.
     channel = serializers.CharField()
     requested_at = serializers.DateTimeField()
+    due_on = serializers.DateField(
+        help_text=(
+            "Last day to approve or reject the request: one month after it "
+            "was made (Art. 12(3) GDPR)."
+        )
+    )
     email_confirmed_at = serializers.DateTimeField(allow_null=True)
     current_user_email = serializers.EmailField(allow_null=True)
     # The retention obligations blocking this request right now, as English

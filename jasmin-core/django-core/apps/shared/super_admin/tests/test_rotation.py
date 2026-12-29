@@ -127,6 +127,11 @@ class TestRotationService:
         assert "logged out" in result.instructions
         assert result.items_affected == 0
 
+    def test_django_secret_says_to_skip_the_fallback_after_a_leak(self):
+        result = rotate("rotate_django_secret")
+        assert "After a leak" in result.instructions
+        assert "DJANGO_SECRET_KEY_FALLBACK empty" in result.instructions
+
     def test_django_secret_is_fresh_each_call(self):
         a = rotate("rotate_django_secret").generated_secret
         b = rotate("rotate_django_secret").generated_secret
@@ -202,6 +207,13 @@ class TestRotateEmailCredsSideEffects:
         config.refresh_from_db()
         assert config.smtp_password == "original-pw"
         assert config.is_verified is True
+
+    def test_email_creds_say_to_change_the_password_at_the_provider_first(
+        self, _tenant_schema
+    ):
+        result = rotate("rotate_email_creds", dry_run=True)
+        assert "at their mail" in result.instructions
+        assert "provider first" in result.instructions
 
     def test_real_run_clears_and_marks_unverified(self, _tenant_schema):
         _tenant, config = self._make_tenant_with_smtp(

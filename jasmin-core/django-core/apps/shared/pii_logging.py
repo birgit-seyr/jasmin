@@ -2,9 +2,10 @@
 
 ``PIIReadLoggingMixin`` — Art. 5(2) accountability: writes one structured
 ``pii.read`` log line per successful ``.retrieve()`` on a PII-bearing
-viewset. The brute-force / mass-delete / SAR burst alerts already cover
-anomalous traffic; this fills the "routine office curiosity" gap that
-auditlog (which only records writes) doesn't catch.
+viewset, and per list read where the viewset asks for it. The brute-force /
+mass-delete / SAR burst alerts already cover anomalous traffic; this fills
+the "routine office curiosity" gap that auditlog (which only records writes)
+doesn't catch.
 
 Lives in the always-shared layer so any app can mount it without crossing a
 feature boundary — it's used by ``commissioning`` (Member / Reseller
@@ -16,10 +17,12 @@ still land next to the other GDPR-flow records.
 
 Design choices baked in:
 
-  * Logs ONLY on the detail ``.retrieve()`` action. List endpoints surface
-    only ``name + member_number + status`` columns and are hit on every
-    office page-load — including them would drown the signal in noise
-    without a SIEM to query against.
+  * ``.retrieve()`` is logged on every viewset that mounts the mixin. A list
+    is logged only where the viewset calls ``_log_pii_list_read`` from its
+    own ``list()``: the member and reseller lists for the callers who get
+    every row, which carry the whole record (address, email, birth date,
+    notes), and the billing profiles. One line per request, naming its
+    scope, never one per row.
   * Logs ONLY on success (HTTP 2xx). 403 / 404 paths never produce a
     ``pii.read`` line, because the office didn't actually see the PII.
 """
@@ -109,16 +112,14 @@ class PIIReadLoggingMixin:
             logger.exception("pii.read.logging_failed")
 
     def _log_pii_list_read(self, request: Any, subject_id: str) -> None:
-        """Opt-in accountability log for a LIST endpoint that *does* surface PII.
+        """Accountability log for a list that carries personal data.
 
-        ``retrieve`` is logged automatically; ``list`` is deliberately NOT (most
-        lists show only name / member_number / status — see the module docstring).
-        The rare list that decrypts PII into the payload — BillingProfile's IBAN /
-        account holder — calls this from its own ``list()`` override so a bulk read
-        still leaves an Art. 5(2) trail. ``subject_id`` describes the scope (e.g.
-        ``"list(all)"`` / ``"list(member=ab12)"``) and typically embeds a raw
-        query-parameter value, so it is sanitized like every other interpolated
-        field.
+        ``retrieve`` is logged automatically; a list only when its viewset calls
+        this from its own ``list()`` override, as the member, reseller and
+        billing-profile lists do, so a bulk read leaves an Art. 5(2) trail too.
+        ``subject_id`` describes the scope (e.g. ``"list(all)"`` /
+        ``"list(member=ab12)"``) and may embed a raw query-parameter value, so
+        it is sanitized like every other interpolated field.
         """
         try:
             logger.info(
@@ -131,6 +132,13 @@ class PIIReadLoggingMixin:
             )
         except Exception:
             logger.exception("pii.read.logging_failed")
+
+    def _log_pii_list_response(self, request: Any, response: Any) -> None:
+        """Log a list read that succeeded, saying whether a query string
+        narrowed it."""
+        if drf_status.is_success(response.status_code):
+            scope = "list(filtered)" if request.query_params else "list(all)"
+            self._log_pii_list_read(request, scope)
 
     def _pii_subject_kind(self) -> str:
         """Lowercased ``app_label.model_name`` for the viewset's

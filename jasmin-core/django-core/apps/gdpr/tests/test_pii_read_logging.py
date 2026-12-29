@@ -8,7 +8,8 @@ What we lock here:
 
   * Fires on ``GET /api/commissioning/members/<pk>/`` (the
     canonical detail endpoint).
-  * Does NOT fire on ``GET /api/commissioning/members/`` (list).
+  * Fires once on the member and reseller lists for a caller who gets
+    every row, not for a member or customer reading their own.
   * Does NOT fire on 404 — if the office didn't see the PII, no
     audit row.
   * Does NOT fire on 403 — same reason.
@@ -28,8 +29,13 @@ from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
+from rest_framework.test import APIClient
 
-from apps.commissioning.tests.factories import MemberFactory
+from apps.commissioning.tests.factories import (
+    JasminUserFactory,
+    MemberFactory,
+    ResellerFactory,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -73,17 +79,58 @@ class TestMemberRetrieveLogging:
         assert f"actor={user.email}" in line
         assert f"tenant={tenant.schema_name}" in line
 
-    def test_list_does_not_emit_pii_read_line(self, api_client, tenant, user, caplog):
-        """List pages are hit on every office page-load. Logging them
-        would drown the forensic signal in noise. The contract is:
-        list never produces a ``pii.read`` row."""
+    def test_the_office_list_emits_one_pii_read_line(
+        self, api_client, tenant, user, caplog
+    ):
+        """The list carries every member's whole record: one line for the
+        request, not one per row."""
         MemberFactory()
-        url = reverse("member-list")
+        MemberFactory()
 
         with caplog.at_level("INFO", logger="gdpr"):
-            response = api_client.get(url)
+            response = api_client.get(reverse("member-list"))
 
         assert response.status_code == 200
+        [line] = _captured_pii_lines(caplog)
+        assert "subject_kind=commissioning.member" in line
+        assert "subject_id=list(all)" in line
+        assert f"actor={user.email}" in line
+        assert f"tenant={tenant.schema_name}" in line
+
+    def test_a_filtered_list_names_its_scope(self, api_client, tenant, user, caplog):
+        MemberFactory()
+
+        with caplog.at_level("INFO", logger="gdpr"):
+            response = api_client.get(reverse("member-list"), {"is_active": "true"})
+
+        assert response.status_code == 200
+        [line] = _captured_pii_lines(caplog)
+        assert "subject_id=list(filtered)" in line
+
+    @pytest.mark.parametrize("roles", [["member"], ["member", "staff"]])
+    def test_a_member_listing_their_own_row_emits_nothing(self, tenant, caplog, roles):
+        """A member's list holds only their own row, also when they hold a
+        crew role beside it."""
+        member_user = JasminUserFactory(roles=roles)
+        member = MemberFactory(user=member_user)
+        MemberFactory()
+        client = APIClient()
+        client.force_authenticate(user=member_user)
+
+        with caplog.at_level("INFO", logger="gdpr"):
+            response = client.get(reverse("member-list"))
+
+        assert response.status_code == 200
+        assert [row["id"] for row in response.data] == [member.pk]
+        assert _captured_pii_lines(caplog) == []
+
+    def test_an_anonymous_list_emits_nothing(self, anon_client, tenant, caplog):
+        MemberFactory()
+
+        with caplog.at_level("INFO", logger="gdpr"):
+            response = anon_client.get(reverse("member-list"))
+
+        assert response.status_code in (401, 403)
         assert _captured_pii_lines(caplog) == []
 
     def test_404_does_not_emit_pii_read_line(self, api_client, tenant, user, caplog):
@@ -113,6 +160,50 @@ class TestMemberRetrieveLogging:
 
 
 @pytest.mark.django_db
+class TestResellerListLogging:
+    def test_the_office_list_emits_one_pii_read_line(
+        self, api_client, tenant, user, caplog
+    ):
+        ResellerFactory()
+        ResellerFactory()
+
+        with caplog.at_level("INFO", logger="gdpr"):
+            response = api_client.get(reverse("reseller-list"))
+
+        assert response.status_code == 200
+        [line] = _captured_pii_lines(caplog)
+        assert "subject_kind=commissioning.reseller" in line
+        assert "subject_id=list(all)" in line
+        assert f"actor={user.email}" in line
+
+    def test_the_crew_list_is_logged_too(self, tenant, caplog):
+        """The crew tier reads every reseller, so its list is a bulk read."""
+        ResellerFactory()
+        client = APIClient()
+        client.force_authenticate(user=JasminUserFactory(roles=["staff"]))
+
+        with caplog.at_level("INFO", logger="gdpr"):
+            response = client.get(reverse("reseller-list"))
+
+        assert response.status_code == 200
+        assert len(_captured_pii_lines(caplog)) == 1
+
+    def test_a_customer_listing_their_own_reseller_emits_nothing(self, tenant, caplog):
+        customer = JasminUserFactory(roles=["customer"])
+        mine = ResellerFactory(linked_user=customer)
+        ResellerFactory()
+        client = APIClient()
+        client.force_authenticate(user=customer)
+
+        with caplog.at_level("INFO", logger="gdpr"):
+            response = client.get(reverse("reseller-list"))
+
+        assert response.status_code == 200
+        assert [row["id"] for row in response.data] == [mine.pk]
+        assert _captured_pii_lines(caplog) == []
+
+
+@pytest.mark.django_db
 class TestPIIReadLoggingLeavesResponseIntact:
     """Logging is a side-effect. If the log call ever raises (bad
     format string, unicode error, whatever), the response that's
@@ -133,6 +224,21 @@ class TestPIIReadLoggingLeavesResponseIntact:
         ):
             with caplog.at_level("ERROR", logger="gdpr"):
                 response = api_client.get(url)
+
+        assert response.status_code == 200
+        assert any("pii.read.logging_failed" in r.getMessage() for r in caplog.records)
+
+    def test_logging_failure_does_not_break_the_list(
+        self, api_client, tenant, user, caplog
+    ):
+        MemberFactory()
+
+        with patch(
+            "apps.shared.pii_logging.client_ip",
+            side_effect=RuntimeError("synthetic"),
+        ):
+            with caplog.at_level("ERROR", logger="gdpr"):
+                response = api_client.get(reverse("member-list"))
 
         assert response.status_code == 200
         assert any("pii.read.logging_failed" in r.getMessage() for r in caplog.records)

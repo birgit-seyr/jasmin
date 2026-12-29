@@ -580,6 +580,7 @@ def gdpr_admin_pending_deletions_view(request: Request) -> Response:
             "reseller_id": deletion_request.reseller_id,
             "channel": deletion_request.channel,
             "requested_at": deletion_request.requested_at,
+            "due_on": deletion_request.due_on,
             "email_confirmed_at": deletion_request.email_confirmed_at,
             "current_user_email": (
                 deletion_request.user.email if deletion_request.user_id else None

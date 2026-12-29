@@ -1,8 +1,8 @@
 """Tests for ``apps.accounts.tasks.alert_on_axes_bursts`` and
 ``prune_old_sign_in_failures``.
 
-The per-IP alert window lives in the cache, which the accounts conftest clears
-around every test.
+The alert windows (per IP, per login, for the platform) live in the cache, which
+the accounts conftest clears around every test.
 """
 
 from __future__ import annotations
@@ -25,10 +25,19 @@ def _alerted(ip: str) -> bool:
     return cache.get(f"ops-alert:axes.burst:{ip}") is not None
 
 
+def _account_alerted(tenant, username: str) -> bool:
+    key = axes_tasks._account_burst_key(tenant.schema_name, username)
+    return cache.get(f"ops-alert:{key}") is not None
+
+
+def _platform_alerted() -> bool:
+    return cache.get(f"ops-alert:{axes_tasks.PLATFORM_BURST_KEY}") is not None
+
+
 def _attempt(
     ip: str,
     *,
-    username: str = "test",
+    username: str | None = "test",
     user_agent: str = "ua",
     failures: int = 1,
     age: datetime.timedelta = datetime.timedelta(minutes=10),
@@ -153,6 +162,103 @@ class TestAlertOnAxesBursts:
         body = mock_mail.call_args.args[1]
         assert "1.2.3.4" in body
         assert "5.6.7.8" in body
+
+    def test_one_login_guessed_from_several_addresses_alerts(self, tenant):
+        # 12 failures on one login, no address with more than 3.
+        for i in range(4):
+            _attempt(f"10.0.0.{i}", username="office@example.com", failures=3)
+
+        with (
+            patch.object(axes_tasks, "alert_operator") as mock_mail,
+            patch.object(axes_tasks, "log") as security_log,
+        ):
+            axes_tasks.alert_on_axes_bursts.call_local()
+
+        mock_mail.assert_called_once()
+        subject, body = mock_mail.call_args.args[0], mock_mail.call_args.args[1]
+        assert "1 brute-force burst" in subject
+        assert tenant.schema_name in body
+        assert "failed=12" in body
+        assert "addresses=4" in body
+        # The mail names the tenant; only the security log names the login.
+        assert "office@example.com" not in body
+        security_log.warning.assert_called_once()
+        message, *args = security_log.warning.call_args.args
+        assert message.startswith("axes.account_burst ")
+        assert "office@example.com" in args
+        assert _account_alerted(tenant, "office@example.com")
+
+    def test_many_failures_on_one_login_from_one_address_are_that_address_burst_only(
+        self, tenant
+    ):
+        _attempt("1.2.3.4", username="office@example.com", failures=12)
+
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
+            axes_tasks.alert_on_axes_bursts.call_local()
+
+        mock_mail.assert_called_once()
+        subject, body = mock_mail.call_args.args[0], mock_mail.call_args.args[1]
+        assert "1 brute-force burst" in subject
+        assert "1.2.3.4" in body
+        assert not _account_alerted(tenant, "office@example.com")
+
+    def test_a_login_below_its_threshold_raises_no_alert(self, tenant):
+        for i in range(3):
+            _attempt(f"10.0.0.{i}", username="office@example.com", failures=3)
+
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
+            axes_tasks.alert_on_axes_bursts.call_local()
+
+        mock_mail.assert_not_called()
+        assert not _account_alerted(tenant, "office@example.com")
+
+    def test_failures_without_a_login_count_for_the_address_only(self, tenant):
+        _attempt("1.2.3.4", username=None, failures=axes_tasks.burst_threshold())
+
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
+            axes_tasks.alert_on_axes_bursts.call_local()
+
+        mock_mail.assert_called_once()
+        subject, body = mock_mail.call_args.args[0], mock_mail.call_args.args[1]
+        assert "1 brute-force burst" in subject
+        assert "1.2.3.4" in body
+        assert "On one login" not in body
+
+    def test_guessing_spread_over_logins_and_addresses_alerts_for_the_platform(
+        self, tenant
+    ):
+        # 52 failures; no address reaches 5 and no login 10.
+        for i in range(13):
+            _attempt(f"10.0.1.{i}", username=f"user{i}@example.com", failures=4)
+
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
+            axes_tasks.alert_on_axes_bursts.call_local()
+
+        mock_mail.assert_called_once()
+        subject, body = mock_mail.call_args.args[0], mock_mail.call_args.args[1]
+        assert "1 brute-force burst" in subject
+        assert "52" in body
+        assert _platform_alerted()
+
+    def test_a_bursting_address_is_not_counted_into_the_platform_spread(self, tenant):
+        _attempt("1.2.3.4", failures=60)
+
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
+            axes_tasks.alert_on_axes_bursts.call_local()
+
+        mock_mail.assert_called_once()
+        assert "1 brute-force burst" in mock_mail.call_args.args[0]
+        assert not _platform_alerted()
+
+    def test_the_second_run_repeats_no_login_alert(self, tenant):
+        for i in range(4):
+            _attempt(f"10.0.0.{i}", username="office@example.com", failures=3)
+
+        with patch.object(axes_tasks, "alert_operator") as mock_mail:
+            axes_tasks.alert_on_axes_bursts.call_local()
+            axes_tasks.alert_on_axes_bursts.call_local()
+
+        assert mock_mail.call_count == 1
 
 
 @pytest.mark.django_db

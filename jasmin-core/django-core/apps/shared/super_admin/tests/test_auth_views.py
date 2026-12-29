@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from io import StringIO
 
 import pytest
@@ -282,6 +282,30 @@ class TestLogin:
             with schema_context("public"):
                 super_admin.is_active = True
                 super_admin.save(update_fields=["is_active"])
+
+    def test_a_sign_in_stamps_last_login(self, factory, super_admin):
+        with schema_context("public"):
+            SuperAdmin.objects.filter(pk=super_admin.pk).update(last_login=None)
+
+        response = _login(
+            factory, email=SUPER_ADMIN_EMAIL, password=SUPER_ADMIN_PASSWORD
+        )
+
+        assert response.status_code == 200, response.data
+        with schema_context("public"):
+            last_login = SuperAdmin.objects.get(pk=super_admin.pk).last_login
+        assert last_login is not None
+        assert last_login.date() == date(2026, 4, 6)
+
+    def test_a_failed_sign_in_leaves_last_login_alone(self, factory, super_admin):
+        with schema_context("public"):
+            SuperAdmin.objects.filter(pk=super_admin.pk).update(last_login=None)
+
+        response = _login(factory, email=SUPER_ADMIN_EMAIL, password="wrong")
+
+        assert response.status_code == 400
+        with schema_context("public"):
+            assert SuperAdmin.objects.get(pk=super_admin.pk).last_login is None
 
 
 # ---------------------------------------------------------------------------

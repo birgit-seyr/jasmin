@@ -228,6 +228,13 @@ class SmtpTlsSslConflict(BadRequestError):
     code = "email_config.tls_ssl_conflict"
 
 
+class SmtpEncryptionRequired(BadRequestError):
+    """Neither STARTTLS nor implicit SSL was enabled: the SMTP password and
+    every email would reach the mail server in clear text."""
+
+    code = "email_config.encryption_required"
+
+
 # --------------------------------------------------------------------------- #
 # Action rate limiting                                                         #
 # Volume caps on consequential verbs (invoice/delivery-note finalization, SEPA #
@@ -291,5 +298,6 @@ __all__ = [
     "SmtpHostNotAllowed",
     "SmtpPortInvalid",
     "SmtpTlsSslConflict",
+    "SmtpEncryptionRequired",
     "ActionRateLimitExceeded",
 ]

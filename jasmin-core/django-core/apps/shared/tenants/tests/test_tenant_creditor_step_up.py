@@ -9,6 +9,8 @@ every unrelated edit, and that must not prompt.
 
 from __future__ import annotations
 
+from unittest import mock
+
 import pytest
 from rest_framework.test import APIClient
 
@@ -29,6 +31,11 @@ CHANGED_CREDITOR = {
     "sepa_creditor_name": "Other Creditor",
     "sepa_creditor_bic": "COBADEFFXXX",
 }
+
+# The "authz" logger doesn't propagate, so the report is read off mocks.
+SECURITY_LOG = "apps.shared.tenants.sensitive_changes._security_log"
+ALERT = "apps.shared.tenants.sensitive_changes.alert_operator"
+MASKED_IBAN_CHANGE = "iban:CH •••• 2957->DE •••• 3000"
 
 
 def _detail_url(tenant) -> str:
@@ -67,6 +74,11 @@ def stored_creditor(tenant):
 
 def _stored(tenant, field: str):
     return Tenant.objects.values_list(field, flat=True).get(pk=tenant.pk)
+
+
+def _logged_line(security_log: mock.Mock) -> str:
+    message, *args = security_log.warning.call_args.args
+    return message % tuple(args)
 
 
 @pytest.mark.django_db
@@ -157,3 +169,86 @@ class TestTenantUpdateTrail:
 
         assert resp.status_code == 200, resp.content
         assert not [r for r in caplog.records if "tenant.updated" in r.msg]
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("stored_creditor")
+class TestBankDetailsChangeReport:
+    """A changed bank field goes to the security log and to the operator with
+    its old and new value masked."""
+
+    def test_an_iban_change_is_logged_masked_and_mailed(
+        self, admin_step_up_client, admin, tenant
+    ):
+        with mock.patch(SECURITY_LOG) as security_log, mock.patch(ALERT) as alert:
+            resp = admin_step_up_client.patch(
+                _detail_url(tenant), {"iban": CHANGED_CREDITOR["iban"]}, format="json"
+            )
+
+        assert resp.status_code == 200, resp.content
+        security_log.warning.assert_called_once()
+        line = _logged_line(security_log)
+        assert line.startswith("tenant.bank_details_changed ")
+        assert f"actor={admin.id}" in line
+        assert f"tenant={tenant.schema_name}" in line
+        assert line.endswith(f" changes={MASKED_IBAN_CHANGE}")
+        alert.assert_called_once()
+        subject, message = alert.call_args.args
+        assert subject == f"Bank details changed: {tenant.schema_name}"
+        assert MASKED_IBAN_CHANGE in message
+        for text in (line, message):
+            assert STORED_CREDITOR["iban"] not in text
+            assert CHANGED_CREDITOR["iban"] not in text
+
+    def test_every_creditor_field_is_reported(self, admin_step_up_client, tenant):
+        with mock.patch(SECURITY_LOG) as security_log, mock.patch(ALERT) as alert:
+            resp = admin_step_up_client.patch(
+                _detail_url(tenant), CHANGED_CREDITOR, format="json"
+            )
+
+        assert resp.status_code == 200, resp.content
+        line = _logged_line(security_log)
+        assert line.endswith(
+            f" changes={MASKED_IBAN_CHANGE}; "
+            "sepa_creditor_bic:POFICHBEXXX->COBADEFFXXX; "
+            "sepa_creditor_id:CH •••• 8901->DE •••• 9999; "
+            "sepa_creditor_name:S••••• C•••••••->O•••• C•••••••"
+        )
+        assert "Stored Creditor" not in line
+        assert "Other Creditor" not in line
+        alert.assert_called_once()
+
+    def test_an_edit_outside_the_bank_details_reports_nothing(
+        self, admin_client, tenant
+    ):
+        with mock.patch(SECURITY_LOG) as security_log, mock.patch(ALERT) as alert:
+            resp = admin_client.patch(
+                _detail_url(tenant), {"phone_number": "+41 44 222"}, format="json"
+            )
+
+        assert resp.status_code == 200, resp.content
+        security_log.warning.assert_not_called()
+        alert.assert_not_called()
+
+    def test_an_unchanged_echo_reports_nothing(self, admin_client, tenant):
+        with mock.patch(SECURITY_LOG) as security_log, mock.patch(ALERT) as alert:
+            resp = admin_client.patch(
+                _detail_url(tenant), STORED_CREDITOR, format="json"
+            )
+
+        assert resp.status_code == 200, resp.content
+        security_log.warning.assert_not_called()
+        alert.assert_not_called()
+
+    def test_a_change_refused_for_lack_of_step_up_reports_nothing(
+        self, admin_client, tenant
+    ):
+        with mock.patch(SECURITY_LOG) as security_log, mock.patch(ALERT) as alert:
+            resp = admin_client.patch(
+                _detail_url(tenant), {"iban": CHANGED_CREDITOR["iban"]}, format="json"
+            )
+
+        assert resp.status_code == 403, resp.content
+        assert resp.data["code"] == "auth.step_up_required"
+        security_log.warning.assert_not_called()
+        alert.assert_not_called()

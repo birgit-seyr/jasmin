@@ -45,6 +45,11 @@ from .models import (
     TenantSettings,
     validate_offer_tiers,
 )
+from .sensitive_changes import (
+    bank_changes,
+    mail_server_changes,
+    report_sensitive_change,
+)
 from .serializers import (
     TenantEmailConfigSerializer,
     TenantNonStaffReadSerializer,
@@ -243,12 +248,16 @@ class TenantViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
         # can't record (its actor is a tenant-schema user), so this line is
         # the only trail of an admin's edit — the IBAN and SEPA creditor
         # included: who changed which fields, never the values. A
-        # configuration autosave that changes nothing writes no line.
+        # configuration autosave that changes nothing writes no line. A
+        # changed bank field is reported on top, with its masked values.
         tenant = serializer.instance
         changed_fields = sorted(
             field
             for field, value in serializer.validated_data.items()
             if getattr(tenant, field, None) != value
+        )
+        changed_bank_fields = bank_changes(
+            tenant, serializer.validated_data, changed_fields
         )
         serializer.save()
         if changed_fields:
@@ -259,6 +268,12 @@ class TenantViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
                 client_ip(self.request),
                 ",".join(changed_fields),
             )
+        report_sensitive_change(
+            self.request,
+            event="tenant.bank_details_changed",
+            subject="Bank details changed",
+            changes=changed_bank_fields,
+        )
 
 
 class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
@@ -794,6 +809,9 @@ class TenantEmailConfigViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         changed_fields = self._changed_fields(instance, serializer.validated_data)
         self._enforce_step_up_for_sensitive_changes(request, changed_fields)
+        changed_mail_server = mail_server_changes(
+            instance, serializer.validated_data, changed_fields
+        )
         serializer.save()
         if changed_fields:
             # The config lives in the public schema, out of django-auditlog's
@@ -807,6 +825,12 @@ class TenantEmailConfigViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
                 client_ip(request),
                 ",".join(changed_fields),
             )
+        report_sensitive_change(
+            request,
+            event="email_config.mail_server_changed",
+            subject="Mail server changed",
+            changes=changed_mail_server,
+        )
         return Response(serializer.data)
 
     @staticmethod

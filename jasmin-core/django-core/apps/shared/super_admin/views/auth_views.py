@@ -354,6 +354,8 @@ def super_admin_login_view(request: Request) -> Response:
             raise SuperAdminAccountDisabled("Account is disabled")
 
         reset_failures(account_key)
+        user.last_login = timezone.now()
+        user.save(update_fields=["last_login"])
         logger.info(
             "superadmin.login.success user=%s ip=%s",
             user.email,

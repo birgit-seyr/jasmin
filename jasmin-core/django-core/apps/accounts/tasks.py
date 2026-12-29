@@ -1,7 +1,7 @@
 """Huey tasks for the accounts app.
 
   - ``alert_on_axes_bursts`` — surface brute-force fingerprints from
-    django-axes (cross-tenant aggregation).
+    django-axes: per address, per login, and spread over the platform.
   - ``clear_expired_sessions`` — daily housekeeping; drops rows from
     ``django_session``.
   - ``prune_old_sign_in_failures`` — daily housekeeping; drops the rows
@@ -17,8 +17,9 @@ needs to be alive to fire them.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import logging
-from collections import Counter
+from collections import Counter, defaultdict
 from typing import Any
 
 from django.conf import settings
@@ -42,11 +43,33 @@ def burst_threshold() -> int:
     return getattr(settings, "AXES_FAILURE_LIMIT", 5)
 
 
+def account_burst_threshold() -> int:
+    """Failed logins on one login of one tenant, summed over every client
+    address, that make a burst: twice the per-address threshold. Counted only
+    when they came from more than one address; from a single one they are that
+    address's burst already."""
+    return 2 * burst_threshold()
+
+
+def platform_burst_threshold() -> int:
+    """Failed logins from addresses that each stayed under ``burst_threshold``,
+    summed over every tenant, that make a burst: guessing spread so thin that
+    no address stands out."""
+    return 10 * burst_threshold()
+
+
 BURST_WINDOW = datetime.timedelta(hours=1)
+PLATFORM_BURST_KEY = "axes.platform_burst"
 
 
 def _burst_key(ip: str) -> str:
     return f"axes.burst:{ip}"
+
+
+def _account_burst_key(tenant_schema: str, username: str) -> str:
+    # Hashed: the key stays short, and no login's address sits in the cache.
+    digest = hashlib.sha256(f"{tenant_schema}:{username}".encode()).hexdigest()[:16]
+    return f"axes.account_burst:{digest}"
 
 
 @db_periodic_task(crontab(minute="*/15"), retries=2, retry_delay=300)
@@ -54,10 +77,14 @@ def alert_on_axes_bursts() -> None:
     """Surface brute-force fingerprints from django-axes.
 
     Aggregates ``AccessAttempt`` rows across every tenant schema over
-    the last hour, groups by source IP, and alerts on any IP that hit
-    the ``AXES_FAILURE_LIMIT`` threshold. The signal is a structured
-    ``axes.burst`` line to ``security.log`` plus an ops email via
-    ``ADMINS``.
+    the last hour and alerts on three sums: one source IP that hit the
+    ``AXES_FAILURE_LIMIT`` threshold (``axes.burst``); one login of a
+    tenant that hit ``account_burst_threshold`` from several addresses
+    (``axes.account_burst``); and the addresses that each stayed under
+    the per-address threshold, once together they hit
+    ``platform_burst_threshold`` (``axes.platform_burst``). The signal
+    is a structured line per burst to ``security.log`` plus one ops
+    email via ``ADMINS``.
 
     Cross-tenant aggregation matters here: a botnet that distributes 4
     attempts across each of 10 tenants from a single IP is more
@@ -76,76 +103,141 @@ def alert_on_axes_bursts() -> None:
 
     cutoff = timezone.now() - BURST_WINDOW
     by_ip: Counter[str] = Counter()
+    by_account: Counter[tuple[str, str]] = Counter()
+    account_ips: defaultdict[tuple[str, str], set[str]] = defaultdict(set)
 
     def aggregate(tenant) -> None:
         # django-axes upserts one row per (username, ip, user_agent)
         # and increments ``failures_since_start`` per failure — so
-        # we sum that field, not count rows.
+        # we sum that field, not count rows. A failure whose credentials
+        # carried no address has no username and counts for its IP only.
         rows = (
             AccessAttempt.objects.filter(attempt_time__gte=cutoff)
             .exclude(ip_address__isnull=True)
-            .values_list("ip_address", "failures_since_start")
+            .values_list("ip_address", "username", "failures_since_start")
             .iterator()
         )
-        for ip, failures in rows:
+        for ip, username, failures in rows:
             by_ip[str(ip)] += failures
+            if username:
+                account = (tenant.schema_name, username)
+                by_account[account] += failures
+                account_ips[account].add(str(ip))
 
     # Missing data from one bad tenant is better than no alert for any tenant,
     # so failures are isolated (and routed to the security log).
     for_each_tenant(aggregate, label="axes.burst", logger=log)
 
     threshold = burst_threshold()
-    # One alert per IP per window: the task runs every 15 minutes, and a burst
-    # stays inside the rolling window for up to an hour.
+    window_seconds = int(BURST_WINDOW.total_seconds())
+    window_hours = window_seconds // 3600
+    # One alert per address, login or platform per window: the task runs every
+    # 15 minutes, and a burst stays inside the rolling window for up to an hour.
     fresh_bursts = [
         (ip, count)
         for ip, count in by_ip.items()
-        if count >= threshold
-        and first_alert_in_window(_burst_key(ip), int(BURST_WINDOW.total_seconds()))
+        if count >= threshold and first_alert_in_window(_burst_key(ip), window_seconds)
     ]
+    account_threshold = account_burst_threshold()
+    fresh_account_bursts = [
+        (account, count, len(account_ips[account]))
+        for account, count in by_account.items()
+        if count >= account_threshold
+        and len(account_ips[account]) > 1
+        and first_alert_in_window(_account_burst_key(*account), window_seconds)
+    ]
+    platform_threshold = platform_burst_threshold()
+    below_threshold = [count for count in by_ip.values() if count < threshold]
+    spread = sum(below_threshold)
+    platform_spread = (
+        spread
+        if spread >= platform_threshold
+        and first_alert_in_window(PLATFORM_BURST_KEY, window_seconds)
+        else None
+    )
 
     for ip, count in fresh_bursts:
         log.warning(
             "axes.burst ip=%s count=%s window_hours=%s threshold=%s",
             ip,
             count,
-            int(BURST_WINDOW.total_seconds() // 3600),
+            window_hours,
             threshold,
         )
+    for (tenant_schema, username), count, addresses in fresh_account_bursts:
+        log.warning(
+            "axes.account_burst tenant=%s user=%s count=%s addresses=%s "
+            "window_hours=%s threshold=%s",
+            tenant_schema,
+            username,
+            count,
+            addresses,
+            window_hours,
+            account_threshold,
+        )
+    if platform_spread is not None:
+        log.warning(
+            "axes.platform_burst count=%s addresses=%s window_hours=%s threshold=%s",
+            platform_spread,
+            len(below_threshold),
+            window_hours,
+            platform_threshold,
+        )
 
-    if fresh_bursts:
-        _send_ops_alert(fresh_bursts, threshold)
+    if fresh_bursts or fresh_account_bursts or platform_spread is not None:
+        _send_ops_alert(fresh_bursts, fresh_account_bursts, platform_spread)
 
 
-def _send_ops_alert(bursts: list[tuple[str, int]], threshold: int) -> None:
-    """Email ``settings.ADMINS`` about the bursts.
+def _send_ops_alert(
+    ip_bursts: list[tuple[str, int]],
+    account_bursts: list[tuple[tuple[str, str], int, int]],
+    platform_spread: int | None,
+) -> None:
+    """Email ``settings.ADMINS`` about the bursts, one mail per task run.
 
     Uses ``alert_operator`` rather than the per-tenant ``EmailService``
-    because this is platform-ops mail, not customer correspondence, and
-    ``ADMINS`` is already configured for exactly this use case.
+    because this is platform-ops mail, not customer correspondence. A login
+    is named by its tenant only; the security log line holds its address.
     """
-    subject = f"{len(bursts)} brute-force burst(s) detected"
-    body_lines = [
-        f"Window: last {int(BURST_WINDOW.total_seconds() // 3600)}h, "
-        f"threshold >={threshold} failed-login attempts per IP "
-        f"(aggregated across all tenants).",
-        "",
-        "IP                            count",
-        "-" * 40,
-    ]
-    for ip, count in sorted(bursts, key=lambda x: -x[1]):
-        body_lines.append(f"{ip:<30}{count:>10}")
-    body_lines.extend(
-        [
-            "",
-            "See logs/security.log -> grep 'axes.burst' for the structured "
-            "log lines (one per IP).",
-        ]
+    hours = int(BURST_WINDOW.total_seconds() // 3600)
+    lines = [f"Failed sign-ins of the last {hours}h, summed over all tenants.", ""]
+    if ip_bursts:
+        lines.append(f"From one address (>={burst_threshold()} failed sign-ins):")
+        lines.extend(
+            f"  {ip:<40}{count:>8}"
+            for ip, count in sorted(ip_bursts, key=lambda burst: -burst[1])
+        )
+        lines.append("")
+    if account_bursts:
+        lines.append(
+            f"On one login from several addresses (>={account_burst_threshold()}):"
+        )
+        lines.extend(
+            f"  tenant={tenant_schema} failed={count} addresses={addresses}"
+            for (tenant_schema, _username), count, addresses in sorted(
+                account_bursts, key=lambda burst: -burst[1]
+            )
+        )
+        lines.append("")
+    if platform_spread is not None:
+        lines.append(
+            f"From addresses that each stayed under {burst_threshold()} "
+            f"(>={platform_burst_threshold()} in total): {platform_spread}"
+        )
+        lines.append("")
+    lines.append(
+        "The security log holds one line per burst: axes.burst, "
+        "axes.account_burst (it names the login), axes.platform_burst."
     )
+    total = len(ip_bursts) + len(account_bursts) + (platform_spread is not None)
     alert_operator(
-        subject,
-        "\n".join(body_lines),
-        claimed_keys=[_burst_key(ip) for ip, _count in bursts],
+        f"{total} brute-force burst(s) detected",
+        "\n".join(lines),
+        claimed_keys=[
+            *(_burst_key(ip) for ip, _count in ip_bursts),
+            *(_account_burst_key(*account) for account, *_ in account_bursts),
+            *([PLATFORM_BURST_KEY] if platform_spread is not None else []),
+        ],
     )
 
 

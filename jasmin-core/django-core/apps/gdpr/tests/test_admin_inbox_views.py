@@ -104,6 +104,15 @@ class TestAdminPendingDeletionsView:
         assert row["blockers"] == []
         assert row["blocker_codes"] == []
 
+    def test_a_row_carries_its_due_date(self, tenant):
+        """``due_on`` is one month after the day the request was made."""
+        _land_in_pending_admin(JasminUserFactory(roles=["member"]))
+
+        client, _ = _admin_client()
+        (row,) = client.get(self.URL).json()["pending"]
+
+        assert row["due_on"] == "2026-05-06"
+
     def test_blockers_list_populated_from_retention_check(self, tenant):
         """The frontend uses ``blockers`` to disable the Approve
         button when the row can't be executed right now. Each blocker

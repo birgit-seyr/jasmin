@@ -56,6 +56,11 @@ class TenantProvisioningFailed(JasminError):
 class UserEmailExists(BadRequestError):
     code = "super_admin.user_email_exists"
 
+    def __init__(self) -> None:
+        super().__init__(
+            "A user with this email address already exists in this tenant."
+        )
+
 
 class InvalidRoles(BadRequestError):
     """Roles payload is malformed, contains unknown roles, or is an

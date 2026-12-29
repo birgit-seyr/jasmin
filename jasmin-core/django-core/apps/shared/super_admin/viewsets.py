@@ -614,9 +614,7 @@ class TenantManagementViewSet(ViewSet):
             # from ``email.lower()``, so a case variant is the same account
             # and would otherwise slip past this check into the constraint.
             if user_model.objects.filter(email__iexact=email).exists():
-                raise UserEmailExists(
-                    f"User with email '{email}' already exists in this tenant"
-                )
+                raise UserEmailExists()
 
             try:
                 user = user_model.objects.create_user(
@@ -632,9 +630,7 @@ class TenantManagementViewSet(ViewSet):
                 # TOCTOU: a concurrent create won the race past the .exists()
                 # pre-check above. The unique email/username constraint is the
                 # source of truth — map to the precise 400, not a generic 500.
-                raise UserEmailExists(
-                    f"User with email '{email}' already exists in this tenant"
-                ) from exc
+                raise UserEmailExists() from exc
 
             logger.info(
                 "tenant.admin_created actor=%s tenant=%s target_user=%s "
@@ -697,9 +693,7 @@ class TenantManagementViewSet(ViewSet):
                 # from ``email.lower()``, so a case variant is the same account
                 # and would otherwise slip past this check into the constraint.
                 if user_model.objects.filter(email__iexact=email).exists():
-                    raise UserEmailExists(
-                        f"User with email '{email}' already exists in this tenant"
-                    )
+                    raise UserEmailExists()
 
                 invalid_roles = set(roles) - VALID_ROLES
                 if invalid_roles:
@@ -770,9 +764,7 @@ class TenantManagementViewSet(ViewSet):
             # TOCTOU: a concurrent create won the race past the .exists()
             # pre-check. Caught on the OUTER try (not inside the atomic, where
             # the connection is already broken) and mapped to the precise 400.
-            raise UserEmailExists(
-                f"User with email '{email}' already exists in this tenant"
-            ) from exc
+            raise UserEmailExists() from exc
 
     @extend_schema(
         tags=["super-admin"],

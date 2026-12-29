@@ -26,6 +26,8 @@ class TestSeededRunbooks:
         [
             ("restore_drill", "./scripts/restore_drill.sh"),
             ("restore_drill", "two copies of the database"),
+            ("restore_drill", "one unpacked copy of the media"),
+            ("restore_drill", "huey container"),
             ("csp_audit", "nginx/security_headers.conf"),
             ("csp_audit", "sudo journalctl"),
             ("rotate_django_secret", "DJANGO_SECRET_KEY_FALLBACK"),
@@ -34,6 +36,7 @@ class TestSeededRunbooks:
             ("rotate_backup_encryption_key", "old key"),
             ("rotate_bunny_token", "BUNNY_ORIGIN_SECRET_NEXT"),
             ("rotate_bunny_token", "./scripts/validate_gateway_config.sh"),
+            ("user_account_review", "createsuperadmin --list"),
         ],
     )
     def test_runbook_names_the_current_procedure(self, _tenant_schema, kind, expected):
