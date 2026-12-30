@@ -142,6 +142,12 @@ test("an order becomes a delivery note and an invoice, which is finalized and ca
   await page
     .getByRole("button", { name: t("commissioning.finalize_invoice"), exact: true })
     .click();
+  // Finalizing is final, so the page asks first.
+  await page
+    .getByRole("tooltip")
+    .filter({ hasText: t("commissioning.confirm_finalize_invoices_one") })
+    .getByRole("button", { name: t("common.yes"), exact: true })
+    .click();
   const { invoice_id: invoiceId, invoice_number: invoice } = await documentResult(
     await invoiceFinalized,
     200,
