@@ -19,7 +19,9 @@ nanoid = "^2.0.0"
 openpyxl = "^3.1.5"
 # CP-SAT solver behind the cultivation placement planner (apps/cultivation/optimizer).
 ortools = "^9.15"
-psycopg2-binary = "^2.9.10"
+# Plain, so a host application that installs the package picks the
+# implementation itself; ours are in the dev and production groups below.
+psycopg = "^3.3"
 python-dateutil = ">=2.9,<5.0"
 requests = "^2.32.3"
 weasyprint = "^70.0"
@@ -97,7 +99,18 @@ python-stdnum = "^2.2"
 # (``apps/shared/html_sanitizer.py``).
 nh3 = "^0.3.8"
 
+# Only the production image installs this group (Dockerfile). The C
+# implementation is compiled there against Debian's libpq, which the image's
+# package upgrades patch and Trivy scans.
+[tool.poetry.group.production]
+optional = true
+
+[tool.poetry.group.production.dependencies]
+psycopg = {version = "^3.3", extras = ["c"]}
+
 [tool.poetry.group.dev.dependencies]
+# Brings its own libpq, so the tests need no system package.
+psycopg = {version = "^3.3", extras = ["binary"]}
 pytest = "^9.0.3"
 pytest-cov = "^7.1.0"
 pytest-django = "^4.5"
@@ -380,24 +393,43 @@ min_confidence = 80
 python_version = "3.14"
 plugins = ["mypy_django_plugin.main"]
 exclude = '(^|/)(migrations|tests)/'
-# Baseline posture: report what is CONFIDENTLY wrong, stay quiet about the 74%
-# of functions that carry no annotations yet. Tighten per-module as coverage
-# grows rather than flipping everything at once.
-ignore_missing_imports = true
-check_untyped_defs = false
+# Every function's body is checked, also where the function carries no
+# annotations; its own parameters count as Any there.
+check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 show_error_codes = true
 
+# Packages without type information: what comes from them counts as Any. Any
+# other import mypy can't resolve is an error, a misspelled one included.
+# config.settings_local is the optional local settings file.
+[[tool.mypy.overrides]]
+module = [
+    "auditlog.*",
+    "config.settings_local",
+    "dateutil.*",
+    "defusedxml.*",
+    "django_otp.*",
+    "django_tenants.*",
+    "encrypted_model_fields.*",
+    "facturx.*",
+    "huey.*",
+    "isoweek.*",
+    "nanoid.*",
+    "openpyxl.*",
+    "sepaxml.*",
+    "weasyprint.*",
+]
+ignore_missing_imports = true
+
 # Strict where a None or an int/float/Decimal mix is a wrong cent or a wrong
-# week: every function is annotated, and every body checked.
+# week: every function is annotated.
 [[tool.mypy.overrides]]
 module = [
     "apps.shared.money",
     "apps.payments.sepa_export",
     "apps.commissioning.utils.iso_week_utils",
 ]
-check_untyped_defs = true
 disallow_untyped_defs = true
 
 [tool.django-stubs]

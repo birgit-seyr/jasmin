@@ -38,6 +38,17 @@ notice is in `CHANGELOG.md`.
   settings (`TenantEmailConfig.smtp_username`, `smtp_password`), or its mail
   goes out without a login and the mail server refuses it. Tenants with a
   stored login, and hosts that configure `MAILERS`, need nothing.
+- The package depends on `psycopg >= 3.3` in place of `psycopg2-binary`. Django
+  uses psycopg 3 as soon as it can be imported, also while psycopg2 is still
+  installed, so the host's own database access moves to it too. jasmin asks for
+  plain `psycopg`, which needs the system's libpq: replace `psycopg2-binary` in
+  the host's dependencies with `psycopg[binary] >= 3.3`, or with `psycopg[c]`
+  where the image has a compiler and libpq's headers to build it and libpq to
+  run it. Without the step an image without libpq stays on psycopg2 while that
+  is installed and doesn't start once it is gone, and an image with libpq runs
+  psycopg's slow pure-Python implementation. Search the host's own code for
+  `psycopg2` imports, for `except` clauses on its error classes and for `IN %s`
+  with a tuple, and run its tests on the new driver before deploying.
 
 ## v2026.12.22
 

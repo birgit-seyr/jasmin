@@ -267,7 +267,7 @@ HOST_DEPENDENCIES = [
     "nh3",
     "openpyxl",
     "pillow",
-    "psycopg2-binary",
+    "psycopg",
     "python-dateutil",
     "python-stdnum",
     "redis",

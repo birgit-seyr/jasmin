@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 import pytest
 import time_machine
@@ -305,6 +306,27 @@ class TestExport:
         # The run stays DRAFT — the failed export rolled back, no file produced.
         run.refresh_from_db()
         assert run.status == BillingRunStatus.DRAFT
+
+    def test_an_export_that_fails_late_leaves_no_file(
+        self, tenant, tenant_settings, billing_profile, subscription, member
+    ):
+        """The SEPA file holds names and IBANs, and nothing finds one again that
+        no run names."""
+        run = self._setup_run(member, subscription)
+
+        def stored_files() -> list[str]:
+            _folders, files = run.sepa_xml_export.storage.listdir("billing_runs")
+            return [name for name in files if run.pk in name]
+
+        with mock.patch.object(
+            ChargeSchedule, "save", side_effect=RuntimeError("database gone")
+        ):
+            with pytest.raises(RuntimeError, match="database gone"):
+                BillingRunService.export(run)
+        assert stored_files() == []
+
+        BillingRunService.export(run)
+        assert stored_files() == [f"billing_run_{run.pk}.xml"]
 
 
 # ---------------------------------------------------------------------------

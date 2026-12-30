@@ -95,14 +95,14 @@ class DeliveryStationsToursOverviewView(APIViewRolePermissionsMixin, APIView):
         # demand-service-backed, so they work in both modes). Subscription
         # tenants are unaffected: they keep the combination columns.
         uses_external_demand = isinstance(_resolve_backend(), ExternalDemandBackend)
-        if uses_external_demand:
-            combination_columns, combo_counts_by_station = [], {}
-        else:
+        if not uses_external_demand:
             combination_columns, combo_counts_by_station = (
                 PackingListBoxesMatrixService.get_station_combination_counts(
                     year, delivery_week, day_number
                 )
             )
+        else:
+            combination_columns, combo_counts_by_station = [], {}
 
         # Build response
         tours_list = self._build_tours_data(

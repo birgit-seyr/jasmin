@@ -609,7 +609,7 @@ class UniqueConstraintErrorsMixin:
             try:
                 constraint.validate(model, candidate)
             except DjangoValidationError:
-                fields = getattr(constraint, "fields", ())
+                fields: tuple[str, ...] = getattr(constraint, "fields", ())
                 raise error_class(
                     message,
                     field=fields[0] if len(fields) == 1 else None,

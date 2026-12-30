@@ -743,14 +743,14 @@ class EmailService:
 
         from apps.shared.smtp_host_validator import smtp_connect_address
 
-        backend_settings = self.config.get_backend_settings()
+        backend_settings = self.config.get_backend_settings() if self.config else {}
 
         # No host, no connection: given none, Django's SMTP backend connects
         # to ``settings.EMAIL_HOST``, the platform's server. ``send_email``
         # already guards on ``has_smtp_configured``; this is the backstop for
         # any other caller. Caught by the send paths' except blocks → logged,
         # False.
-        if not (backend_settings["EMAIL_HOST"] or "").strip():
+        if not (backend_settings.get("EMAIL_HOST") or "").strip():
             raise ValueError(
                 "No SMTP host configured for this tenant; refusing to connect "
                 "to the platform's SMTP server instead."

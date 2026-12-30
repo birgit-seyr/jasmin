@@ -471,7 +471,8 @@ class TenantSerializer(
         try:
             with strict_image_decoding():
                 rendered = image.convert("RGBA").resize(
-                    (_APP_ICON_RENDER_PX, _APP_ICON_RENDER_PX), Image.LANCZOS
+                    (_APP_ICON_RENDER_PX, _APP_ICON_RENDER_PX),
+                    Image.Resampling.LANCZOS,
                 )
         except _UNREADABLE_IMAGE_ERRORS:
             raise TenantAppIconInvalid(

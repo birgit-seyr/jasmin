@@ -585,7 +585,7 @@ class OrderContent(FinalizableMixin, FinalizedProtectedMixin, OrderableItem):
         """
         if self.share_article_id:
             return self.share_article
-        if self.offer_id:
+        if self.offer:
             return self.offer.share_article
         return None
 
@@ -672,7 +672,7 @@ class CrateOrderContent(
         now-empty order too. Crates attached via ``order_content`` rather
         than directly to ``order`` rely on the OrderContent cascade.
         """
-        order = self.order or self.order_content.order
+        order = self.order_content.order if self.order_content else self.order
         result = super().delete(*args, **kwargs)
         delete_parent_if_childless(order, ["ordercontent_set", "crateordercontent_set"])
         return result

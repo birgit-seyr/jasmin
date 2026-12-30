@@ -14,7 +14,7 @@ from django.core.files.base import ContentFile
 from django.db import OperationalError, transaction
 from django.db.models import OuterRef, Q, QuerySet
 from django.utils import timezone
-from psycopg2.errors import LockNotAvailable
+from psycopg.errors import LockNotAvailable
 
 from apps.commissioning.models import (
     ConsentDocument,
@@ -1224,9 +1224,9 @@ class BillingRunService:
                     },
                 )
 
-            xml_bytes = build_pain008_xml(run, charges)
-            run.sepa_xml_export.save(
-                f"billing_run_{run.pk}.xml", ContentFile(xml_bytes), save=False
+            # ``run.save()`` below writes the file: an error before it leaves none.
+            run.sepa_xml_export = ContentFile(
+                build_pain008_xml(run, charges), name=f"billing_run_{run.pk}.xml"
             )
 
         # Mark charges as ISSUED + bump first-use date for SEPA mandates only.

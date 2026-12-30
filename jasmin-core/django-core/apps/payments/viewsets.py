@@ -198,7 +198,7 @@ class BillingProfileViewSet(
             # benign payload shape to let through.
             perms.append(RequiresStepUp())
         elif self.action in {"create", "update", "partial_update"}:
-            fields = self._SEPA_SENSITIVE_FIELDS
+            fields: tuple[str, ...] = self._SEPA_SENSITIVE_FIELDS
             if self.action == "create":
                 fields = tuple(
                     f for f in fields if f not in self._CREATE_EXEMPT_STEP_UP_FIELDS

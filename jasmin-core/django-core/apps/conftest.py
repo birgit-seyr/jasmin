@@ -7,13 +7,21 @@ whichever conftest it sits under, goes here.
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import os
+from typing import cast
 
 import pytest
 import time_machine
+from django.core.files.storage import default_storage
 from django.db import connection
+from django.dispatch import receiver
+from django.test import override_settings
+from django.test.signals import setting_changed
 from hypothesis import HealthCheck, settings
+
+from core.protected_media import SignedTenantFileSystemStorage
 
 pytest_plugins = ["pytester"]
 
@@ -66,6 +74,23 @@ def pytest_terminal_summary(terminalreporter, config: pytest.Config) -> None:
     for nodeid, reason in unexpected:
         terminalreporter.line(f"{nodeid}: {reason}")
     terminalreporter.line("A CI run skips no test (apps/conftest.py).")
+
+
+@receiver(setting_changed)
+def _storage_follows_media_root(*, setting, **kwargs) -> None:
+    """django-tenants' storage keeps the folder it read first, so a test that
+    points ``MEDIA_ROOT`` at its own folder would write into another."""
+    if setting == "MEDIA_ROOT":
+        storage = cast(SignedTenantFileSystemStorage, default_storage)
+        with contextlib.suppress(AttributeError):
+            del storage.relative_media_root
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _media_in_a_temporary_folder(tmp_path_factory):
+    """Keep the files the suite stores out of the checkout's media folder."""
+    with override_settings(MEDIA_ROOT=tmp_path_factory.mktemp("media")):
+        yield
 
 
 @pytest.fixture(autouse=True)

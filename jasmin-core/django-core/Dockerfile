@@ -19,7 +19,7 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DJANGO_SETTINGS_MODULE=config.settings
 
-# Runtime libs needed in every stage (libpq for psycopg2, postgresql-client for
+# Runtime libs needed in every stage (libpq for psycopg, postgresql-client for
 # pg_isready / psql in the entrypoint, gettext for compilemessages, fonts for
 # WeasyPrint PDF generation, ghostscript for factur-x PDF/A-3 normalisation of
 # uploaded e-invoices — see apps/commissioning/services/facturx_pdfa3.py).
@@ -76,7 +76,7 @@ ARG INSTALL_DEV=false
 RUN if [ "$INSTALL_DEV" = "true" ] ; then \
         poetry install --no-root --no-interaction --no-ansi ; \
     else \
-        poetry install --no-root --without dev --no-interaction --no-ansi ; \
+        poetry install --no-root --without dev --with production --no-interaction --no-ansi ; \
     fi \
     && rm -rf "$POETRY_CACHE_DIR"
 
@@ -144,6 +144,10 @@ RUN chmod +x /app/docker_entrypoint.sh \
 # django's home, /app, is root's too: per-user caches (fontconfig's, which
 # WeasyPrint fills) go to /tmp instead.
 ENV XDG_CACHE_HOME=/tmp/.cache
+
+# Without its C implementation psycopg would fall back to a slow pure-Python
+# one without a word; this makes the start fail instead.
+ENV PSYCOPG_IMPL=c
 
 USER django
 
