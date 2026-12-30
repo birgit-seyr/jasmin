@@ -191,7 +191,7 @@ vi.mock("@shared/tables", () => ({
   userStatusColumn: () => ({ key: "user_status", dataIndex: "user_status" }),
 }));
 
-// ── Modals (generic + member-specific) — respect their visible/open prop ──────
+// ── Modals (generic + member-specific) — respect their open prop ──────────────
 vi.mock("@shared/modals", () => ({
   InviteUserModal: ({
     open,
@@ -203,36 +203,36 @@ vi.mock("@shared/modals", () => ({
     pageState.invitationValues = initialValues;
     return open ? <div data-testid="invite-user-modal" /> : null;
   },
-  LoggingModal: ({ isOpen }: { isOpen?: boolean }) =>
-    isOpen ? <div data-testid="logging-modal" /> : null,
+  LoggingModal: ({ open }: { open?: boolean }) =>
+    open ? <div data-testid="logging-modal" /> : null,
   UserInfoModal: ({
-    isOpen,
+    open,
     invitationDisabledReason,
     onSendInvitation,
   }: {
-    isOpen?: boolean;
+    open?: boolean;
     invitationDisabledReason?: string | null;
     onSendInvitation?: (record: Record<string, unknown>) => void;
   }) => {
     pageState.invitationDisabledReason = invitationDisabledReason;
     pageState.onSendInvitation = onSendInvitation;
-    return isOpen ? <div data-testid="user-info-modal" /> : null;
+    return open ? <div data-testid="user-info-modal" /> : null;
   },
 }));
 vi.mock("@features/members/modals", () => ({
-  CoopSharesModal: ({ isOpen }: { isOpen?: boolean }) =>
-    isOpen ? <div data-testid="coop-shares-modal" /> : null,
-  MemberEmailsModal: ({ isOpen }: { isOpen?: boolean }) =>
-    isOpen ? <div data-testid="member-emails-modal" /> : null,
+  CoopSharesModal: ({ open }: { open?: boolean }) =>
+    open ? <div data-testid="coop-shares-modal" /> : null,
+  MemberEmailsModal: ({ open }: { open?: boolean }) =>
+    open ? <div data-testid="member-emails-modal" /> : null,
   CancelMembershipModal: ({
-    isOpen,
+    open,
     onCancelled,
   }: {
-    isOpen?: boolean;
+    open?: boolean;
     onCancelled?: () => void;
   }) => {
     pageState.onCancelled = onCancelled;
-    return isOpen ? <div data-testid="cancel-membership-modal" /> : null;
+    return open ? <div data-testid="cancel-membership-modal" /> : null;
   },
 }));
 // The office records a member's SEPA mandate from the list.
@@ -257,26 +257,26 @@ vi.mock("@features/members/modals/SepaSetupModal", () => ({
 // Imported from source modules directly (named exports) to dodge a chunk cycle.
 vi.mock("@features/members/modals/AdminConfirmationModalMembers", () => ({
   AdminConfirmationModalMembers: ({
-    isOpen,
+    open,
     onConfirm,
   }: {
-    isOpen?: boolean;
+    open?: boolean;
     onConfirm?: (body: unknown) => Promise<void>;
   }) => {
     pageState.onConfirm = onConfirm;
-    return isOpen ? <div data-testid="admin-confirmation-modal" /> : null;
+    return open ? <div data-testid="admin-confirmation-modal" /> : null;
   },
 }));
 vi.mock("@features/members/modals/RejectMemberModal", () => ({
   RejectMemberModal: ({
-    isOpen,
+    open,
     onReject,
   }: {
-    isOpen?: boolean;
+    open?: boolean;
     onReject?: () => Promise<void>;
   }) => {
     pageState.onReject = onReject;
-    return isOpen ? <div data-testid="reject-member-modal" /> : null;
+    return open ? <div data-testid="reject-member-modal" /> : null;
   },
 }));
 vi.mock("@features/members/modals/ExportCsvMemberRegister", () => ({

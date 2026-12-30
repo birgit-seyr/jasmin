@@ -18,6 +18,7 @@ from apps.authz.permissions import (
     IsStaffOrMember,
     RolePermissionsMixin,
 )
+from apps.shared.host_capabilities import host_capabilities
 from core.serializers import ErrorResponseSerializer
 
 from ..errors import (
@@ -43,11 +44,13 @@ from ..serializers import (
     VirtualVariationComponentsResponseSerializer,
 )
 from ..services.additional_share_policy import subscriptions_holding
+from ..services.imported_demand_release import release_imported_demand_after
 from ..services.recompute import (
     recompute_chain_shares,
     recompute_chains_with_virtual_demand,
 )
 from ..services.target_weights import active_target_weight
+from ..services.variation_windows import end_sizes_with_share_type
 from ..utils.lookup import get_or_404
 from ..utils.query_params import validate_query_params
 from ..utils.share_type_variation_amounts import succession_chains
@@ -238,6 +241,15 @@ class ShareTypeViewSet(
             instance._prefetched_objects_cache = {}
 
         return Response(serializer.data)
+
+    # A host's sync ends a share type before its sizes, so there they end with
+    # it. The office's own form is refused until it has ended them itself.
+    @transaction.atomic
+    def perform_update(self, serializer):
+        valid_until = serializer.validated_data.get("valid_until")
+        if valid_until is not None and not host_capabilities()["share_types"]:
+            end_sizes_with_share_type(serializer.instance, valid_until)
+        serializer.save()
 
 
 class ShareTypeVariationViewSet(
@@ -455,6 +467,9 @@ class ShareTypeVariationViewSet(
         old = serializer.instance
         placement = (old.share_type_id, old.size, old.valid_from, old.valid_until)
         old_chain = set(succession_chains({old.pk}))
+        valid_until = serializer.validated_data.get("valid_until")
+        if valid_until is not None and not host_capabilities()["manual_share_import"]:
+            release_imported_demand_after(valid_until, share_type_variation_id=old.pk)
         new = serializer.save()
         if (new.share_type_id, new.size, new.valid_from, new.valid_until) != placement:
             recompute_chains_with_virtual_demand(old_chain | {new.pk})

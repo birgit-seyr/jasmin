@@ -335,9 +335,10 @@ class DeliveryStationDayAmbiguous(BadRequestError):
 class ShareImportBatchInTerminalStatus(BadRequestError):
     """A share-import batch whose stored status already records what it did to
     the week's demand was asked to run another stage: ``applied`` means its rows
-    ARE the live demand, ``superseded`` means a later batch replaced them.
-    Either way the week must not be rewritten from that file again — the office
-    uploads a new one. ``details`` carries ``batch_id`` and ``status``."""
+    ARE the live demand, ``superseded`` means a later batch replaced them, or
+    the week waits for one because a size or station day of theirs ended. Either way
+    the week must not be rewritten from that file again — the office uploads a new
+    one. ``details`` carries ``batch_id`` and ``status``."""
 
     code = "share_import.batch_in_terminal_status"
 

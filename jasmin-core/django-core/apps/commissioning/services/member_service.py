@@ -1,8 +1,7 @@
 """Service layer for the Member resource.
 
-Orchestration logic for `MemberViewSet`: JasminUser lookup/linking on
-create, status conflict
-detection, admin confirm/reject with notification side-effects, and
+Orchestration logic for `MemberViewSet`: JasminUser lookup/linking, status
+conflict detection, admin confirm/reject with notification side-effects, and
 invitation send/resend.
 
 Email side-effects are best-effort and never block the primary action;
@@ -23,6 +22,7 @@ from apps.authz.roles import STAFF_ROLES, Role
 from apps.shared.audit_log import update_and_log
 
 from ..errors import (
+    LinkingRejectedMember,
     LinkingStaffLoginNeedsAdmin,
     MemberAlreadyCancelled,
     MemberAlreadyConfirmed,
@@ -34,6 +34,7 @@ from ..errors import (
     MemberLoginHasOtherRoles,
     MemberNotRejected,
     MemberUserAlreadyActive,
+    NoLoginForMemberEmail,
     UserAlreadyLinked,
     UserInBlockedStatus,
 )
@@ -54,7 +55,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-# Account statuses that block linking a new Member to an existing user.
+# Account statuses that block linking a Member to an existing user.
 BLOCKED_LINK_STATUSES: frozenset[str] = frozenset({"pending_approval", "inactive"})
 
 # The roles that make a login more than a member's portal login.
@@ -62,7 +63,7 @@ NON_MEMBER_ROLES = STAFF_ROLES | {Role.CUSTOMER}
 
 
 class MemberService:
-    # --- JasminUser linking on create ------------------------------------
+    # --- JasminUser linking ----------------------------------------------
 
     @staticmethod
     def find_existing_user_for_email(email: str | None) -> JasminUser | None:
@@ -72,7 +73,7 @@ class MemberService:
 
     @staticmethod
     def assert_user_can_be_linked(user: JasminUser, *, request: Any = None) -> None:
-        """Validate that `user` may be linked to a new Member.
+        """Validate that `user` may be linked to a Member.
 
         Raises a ``MemberLinkConflict`` subclass for users who are
         mid-flow with another application or already linked to a
@@ -118,8 +119,9 @@ class MemberService:
         it once its shares are in. For other statuses the link is set but no
         further action is taken.
 
-        ``confirm_active_user=False`` (onboarding mode) only links: the office
-        confirms the member later with its historical date.
+        ``confirm_active_user=False`` only links. In onboarding mode the office
+        confirms the member later with its historical date; ``link_login``
+        leaves an existing member's admission as it is.
         """
         member.user = user
         member.save(update_fields=["user"])
@@ -149,6 +151,46 @@ class MemberService:
                     },
                     log_label="welcome",
                 )
+        return member
+
+    @transaction.atomic
+    def link_login(
+        self, member: Member, *, admin_user: JasminUser, request: Any
+    ) -> Member:
+        """Link the existing `member` to the login that has its email address.
+
+        Only the link is set: the login keeps its password, status and other
+        roles, the member its admission, and no email goes out. A pending
+        member is confirmed the normal way. ``assert_user_can_be_linked``
+        decides which logins may be linked, and by whom.
+        """
+        member.refresh_from_db(from_queryset=Member.objects.select_for_update())
+        if member.user_id is not None:
+            raise UserAlreadyLinked("The member already has a login.")
+        if member.admin_rejected_at is not None:
+            raise LinkingRejectedMember(
+                "Re-open the rejected application before linking a login."
+            )
+        if not member.email:
+            raise MemberHasNoEmail("Member has no email address.")
+        user = self.find_existing_user_for_email(member.email)
+        if user is None:
+            raise NoLoginForMemberEmail("No login has this member's email address.")
+        self.assert_user_can_be_linked(user, request=request)
+        # Confirming here would restamp the admission of a confirmed member.
+        self.link_to_user(
+            member,
+            user,
+            admin_user=admin_user,
+            notify_user=False,
+            confirm_active_user=False,
+        )
+        logger.info(
+            "member.login_linked member=%s user=%s by=%s",
+            member.id,
+            user.id,
+            admin_user.id,
+        )
         return member
 
     # --- Confirm / reject ------------------------------------------------
@@ -406,11 +448,10 @@ class MemberService:
         A login with a staff or customer role keeps those roles and its
         account status: it is unlinked from the rejected member instead and
         loses only the member role (``_unlink_login_with_other_roles``). An
-        admin may link such a login on the member create, older data holds
-        such links too, and rejecting is an office action; deactivating
-        such a login is an admin's decision, made with step-up on the
-        admin-users endpoints, where the last active admin can't be
-        deactivated.
+        admin may link such a login to a member, older data holds such links
+        too, and rejecting is an office action; deactivating such a login is
+        an admin's decision, made with step-up on the admin-users endpoints,
+        where the last active admin can't be deactivated.
 
         Re-activation is intentionally NOT automatic if the office
         later un-rejects the Member — that would silently re-open
@@ -569,7 +610,7 @@ class MemberService:
             # account would also come back to life without the explicit
             # operator decision ``_deactivate_linked_user`` requires.
             # Attaching an existing login to a member is a separate operation
-            # (``link_to_user`` → ``assert_user_can_be_linked``).
+            # (``link_login`` → ``assert_user_can_be_linked``).
             if holder is None:
                 raise MemberEmailHeldByNonMemberLogin(
                     "This email address already has a login without a member profile."

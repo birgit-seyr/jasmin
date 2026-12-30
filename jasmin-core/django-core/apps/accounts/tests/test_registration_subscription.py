@@ -18,6 +18,7 @@ from apps.accounts.services.registration_service import (
 from apps.commissioning.errors import (
     DeliveryStationOverCapacity,
     SubscriptionEndBeyondTerm,
+    TooManySharesAwaitingConfirmation,
     TrialNotAllowedForShareSize,
 )
 from apps.commissioning.models import (
@@ -240,6 +241,40 @@ class TestRegistrationSubscription:
             subscription=subscription
         ).exists()
         assert result["subscription_on_waiting_list"] is True
+
+    def test_five_shares_register(self, tenant):
+        result = register_public_applicant(
+            data=_choice(_variation(), _station_day(), quantity=5), tenant=tenant
+        )
+
+        subscription = Subscription.objects.get(member_id=result["member_id"])
+        assert subscription.quantity == 5
+        assert subscription.on_waiting_list is False
+
+    def test_more_than_five_shares_refuse_the_registration(self, tenant):
+        with pytest.raises(TooManySharesAwaitingConfirmation) as refusal:
+            register_public_applicant(
+                data=_choice(_variation(), _station_day(capacity=50), quantity=6),
+                tenant=tenant,
+            )
+
+        assert refusal.value.field == "quantity"
+        assert refusal.value.details == {"limit": 5, "awaiting": 0}
+        assert not JasminUser.objects.filter(email=APPLICANT["email"]).exists()
+        assert not Member.objects.filter(email=APPLICANT["email"]).exists()
+        assert not Subscription.objects.exists()
+
+    def test_five_shares_at_a_full_station_day_join_the_waiting_list(self, tenant):
+        # The second attempt, onto the list, isn't counted on top of the first.
+        station_day = _station_day(capacity=1)
+        _fill(station_day)
+        result = register_public_applicant(
+            data=_choice(_variation(), station_day, quantity=5), tenant=tenant
+        )
+
+        subscription = Subscription.objects.get(member_id=result["member_id"])
+        assert subscription.quantity == 5
+        assert subscription.on_waiting_list is True
 
     def test_a_full_station_day_refuses_the_registration_without_a_waiting_list(
         self, tenant

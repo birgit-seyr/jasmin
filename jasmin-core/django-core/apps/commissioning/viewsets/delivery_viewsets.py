@@ -27,6 +27,7 @@ from apps.authz.permissions import (
     has_any_role,
 )
 from apps.authz.scoping import enforce_owner
+from apps.shared.host_capabilities import host_capabilities
 from apps.shared.iso_week_filters import iso_week_bound
 from core.serializers import ErrorResponseSerializer
 
@@ -68,6 +69,7 @@ from ..services.delivery_exceptions import (
     resync_delivery_exception,
 )
 from ..services.delivery_tours import tour_plan, update_tours
+from ..services.imported_demand_release import release_imported_demand_after
 from ..services.onboarding_policy import onboarding_mode_enabled
 from ..services.station_day_planning import plan_newly_covered_weeks
 from ..services.station_day_succession import (
@@ -476,6 +478,10 @@ class DeliveryStationDayViewSet(
             instance.valid_until is None or new_valid_until < instance.valid_until
         )
         if is_closing_or_shortening:
+            if not host_capabilities()["manual_share_import"]:
+                release_imported_demand_after(
+                    new_valid_until, delivery_station_day_id=instance.pk
+                )
             stranded = stranded_after(instance, new_valid_until)
             if stranded:
                 raise DeliveryStationDayShorteningStrandsChildren(

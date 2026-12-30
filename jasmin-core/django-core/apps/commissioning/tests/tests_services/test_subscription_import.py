@@ -74,6 +74,17 @@ class TestSubscriptionImport:
         # Draft — confirmation (and materialisation/billing) is a separate step.
         assert sub.admin_confirmed is False
 
+    def test_the_draft_carries_who_uploaded_it(self, tenant, user):
+        # Without an author it would count as the member's own request.
+        _, _, st, size = self._reference_data()
+        result = import_rows_from_csv(
+            "subscription",
+            _csv(f"4242,{st},{size},MONTHLY,{_VALID_FROM},{_VALID_UNTIL},1,false"),
+            importing_user=user,
+        )
+        assert result.successful == 1, result.errors
+        assert Subscription.objects.get().created_by == user
+
     def test_dry_run_resolves_but_persists_nothing(self, tenant):
         _, _, st, size = self._reference_data()
         result = import_rows_from_csv(

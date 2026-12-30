@@ -7,6 +7,9 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
+from django.db.models import Sum
+from django.utils import timezone
+
 from apps.shared.tenants.models import TenantSettings
 from core.errors import NotFoundError
 from core.tenant_db import connection
@@ -15,6 +18,7 @@ from ..errors import (
     DeliveryStationOverCapacity,
     ShareTypeVariationOverCapacity,
     SubscriptionEndBeyondTerm,
+    TooManySharesAwaitingConfirmation,
 )
 from ..models import (
     Member,
@@ -25,7 +29,14 @@ from ..models import (
 from .delivery_cycle import weeks_per_delivery
 from .subscription_service import SubscriptionService
 from .subscription_term import compute_term_valid_until
+from .waiting_list_offer_service import filter_declined_or_expired_offers
 from .waiting_list_policy import waiting_list_enabled
+
+# How many shares one member's own requests may have waiting for the office's
+# confirmation, so that a mistyped quantity can't hold a station's places. An
+# additional share and a waiting-list entry count too, though they hold none. The
+# subscribe form restates it as the quantity field's maximum.
+MAX_SHARES_AWAITING_CONFIRMATION = 5
 
 
 def _trial_end(choice: dict, settings: TenantSettings) -> datetime.date | None:
@@ -67,6 +78,40 @@ def _refuse_end_beyond_term(
         )
 
 
+def _refuse_too_many_awaiting_confirmation(member: Member, quantity: int) -> None:
+    """Refuse ``quantity`` more shares when the member's open requests would
+    then exceed ``MAX_SHARES_AWAITING_CONFIRMATION``.
+
+    Waiting-list entries count: an offer turns one into a held place without
+    passing here. Renewals and drafts with an author (``created_by``), which
+    the office entered or imported, aren't the member's requests, and a
+    declined or expired offer waits for nothing. A draft without one counts,
+    whoever entered it.
+    """
+    # Two requests sent at once would otherwise each count without the other.
+    # ``no_key`` lets rows referencing the member still be inserted meanwhile.
+    Member.objects.select_for_update(no_key=True).get(pk=member.pk)
+    own_requests = Subscription.objects.filter(
+        member_id=member.pk,
+        admin_confirmed=False,
+        admin_rejected_at__isnull=True,
+        cancelled_at__isnull=True,
+        previous_subscription__isnull=True,
+        created_by__isnull=True,
+        valid_until__gte=timezone.localdate(),
+    )
+    awaiting = (
+        filter_declined_or_expired_offers(own_requests, False).aggregate(
+            total=Sum("quantity")
+        )["total"]
+        or 0
+    )
+    if awaiting + quantity > MAX_SHARES_AWAITING_CONFIRMATION:
+        raise TooManySharesAwaitingConfirmation(
+            limit=MAX_SHARES_AWAITING_CONFIRMATION, awaiting=awaiting
+        )
+
+
 def create_subscription_request(
     member: Member,
     choice: dict[str, Any],
@@ -88,6 +133,9 @@ def create_subscription_request(
     With ``queue_when_full`` a request that finds its size or station day full
     joins the waiting list instead of being refused, as long as the tenant runs
     one. The wizard asks for this: its applicant can't be asked again.
+
+    The caller holds a transaction: the member's row is locked while their open
+    requests are counted.
     """
     # Imported here: the serializers import this package.
     from ..serializers import SubscriptionSerializer
@@ -137,6 +185,7 @@ def create_subscription_request(
     }
     serializer = SubscriptionSerializer(data=data)
     serializer.is_valid(raise_exception=True)
+    _refuse_too_many_awaiting_confirmation(member, choice["quantity"])
     try:
         return SubscriptionService().create_bare_subscription(
             dict(serializer.validated_data)

@@ -301,6 +301,102 @@ class TestShareTypeViewSet:
         assert resp.status_code == status.HTTP_409_CONFLICT
         assert resp.data["code"] == "share_type.succession_has_active_variations"
 
+    @staticmethod
+    def _end(api_client, share_type, valid_until: datetime.date):
+        return api_client.patch(
+            reverse("share_type-detail", kwargs={"pk": share_type.pk}),
+            {"valid_until": valid_until.isoformat()},
+            format="json",
+        )
+
+    def test_ending_with_an_open_size_is_refused(self, api_client, tenant):
+        share_type = ShareTypeFactory()
+        size = ShareTypeVariationFactory(share_type=share_type)
+
+        resp = self._end(api_client, share_type, datetime.date(2026, 6, 28))
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "share_type.shortening_strands_variation"
+        share_type.refresh_from_db()
+        size.refresh_from_db()
+        assert (share_type.valid_until, size.valid_until) == (None, None)
+
+    def test_inside_a_host_a_size_ending_later_is_shortened(
+        self, api_client, tenant, settings
+    ):
+        settings.JASMIN_HOST = "tapir"
+        end = datetime.date(2026, 6, 28)
+        share_type = ShareTypeFactory()
+        size = ShareTypeVariationFactory(
+            share_type=share_type, valid_until=datetime.date(2026, 9, 13)
+        )
+
+        resp = self._end(api_client, share_type, end)
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        share_type.refresh_from_db()
+        size.refresh_from_db()
+        assert (share_type.valid_until, size.valid_until) == (end, end)
+
+    def test_inside_a_host_a_size_starting_later_refuses_the_end(
+        self, api_client, tenant, settings
+    ):
+        """It can't end before it starts, so nothing ends: neither the share
+        type nor the size already running."""
+        settings.JASMIN_HOST = "tapir"
+        share_type = ShareTypeFactory()
+        running = ShareTypeVariationFactory(share_type=share_type)
+        ShareTypeVariationFactory(
+            share_type=share_type, valid_from=datetime.date(2026, 7, 6)
+        )
+
+        resp = self._end(api_client, share_type, datetime.date(2026, 6, 28))
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "share_type.shortening_strands_variation"
+        share_type.refresh_from_db()
+        running.refresh_from_db()
+        assert (share_type.valid_until, running.valid_until) == (None, None)
+
+    def test_inside_a_host_a_running_subscription_refuses_the_end(
+        self, api_client, tenant, settings
+    ):
+        settings.JASMIN_HOST = "tapir"
+        share_type = ShareTypeFactory()
+        subscribed, unsubscribed = (
+            ShareTypeVariationFactory(share_type=share_type) for _ in range(2)
+        )
+        SubscriptionFactory(share_type_variation=subscribed)
+
+        resp = self._end(api_client, share_type, datetime.date(2026, 6, 28))
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert (
+            resp.data["code"] == "share_type_variation.shortening_strands_subscriptions"
+        )
+        for row in (share_type, subscribed, unsubscribed):
+            row.refresh_from_db()
+            assert row.valid_until is None
+
+    def test_inside_a_host_the_ended_sizes_chains_are_recomputed(
+        self, api_client, tenant, settings
+    ):
+        settings.JASMIN_HOST = "tapir"
+        share_type = ShareTypeFactory()
+        ended = [ShareTypeVariationFactory(share_type=share_type) for _ in range(2)]
+        ShareTypeVariationFactory(
+            share_type=share_type, valid_until=datetime.date(2026, 3, 1)
+        )
+
+        with mock.patch(
+            "apps.commissioning.services.variation_windows"
+            ".recompute_chains_with_virtual_demand"
+        ) as recompute_chains:
+            resp = self._end(api_client, share_type, datetime.date(2026, 6, 28))
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        recompute_chains.assert_called_once_with({size.pk for size in ended})
+
 
 # ---------------------------------------------------------------------------
 # ShareTypeVariationViewSet

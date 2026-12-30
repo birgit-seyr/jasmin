@@ -16,11 +16,14 @@ from decimal import Decimal
 import pytest
 import time_machine
 from django.conf import settings
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.commissioning.models import (
+    CapacityReservation,
     ConsentDocument,
     ConsentKind,
     ConsentRecord,
@@ -29,6 +32,7 @@ from apps.commissioning.models import (
     Member,
     Subscription,
 )
+from apps.commissioning.services.data_import import import_rows_from_csv
 from apps.commissioning.tests.factories import (
     ContactEntityFactory,
     CoopShareFactory,
@@ -1345,6 +1349,237 @@ class TestMySubscriptionSubscribe:
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert resp.data["code"] == "subscription.contract_agreement_required"
         assert ConsentRecord.objects.count() == 0
+
+    # ---- Shares waiting for the office's confirmation ----
+    LAST_WEEK = datetime.datetime(2026, 4, 1, 12, 0, tzinfo=datetime.UTC)
+
+    def _request_shares(self, user, setup, quantity, **over):
+        return _client_for(user).post(
+            URL_SUB_SUBSCRIBE,
+            self._payload(*setup, quantity=quantity, **over),
+            format="json",
+        )
+
+    @staticmethod
+    def _held(member, dsd, **over) -> Subscription:
+        """A draft of five shares, of another size and at another station of
+        ``dsd``'s delivery day."""
+        fields = {
+            "member": member,
+            "quantity": 5,
+            "default_delivery_station_day": DeliveryStationDayFactory(
+                delivery_day=dsd.delivery_day
+            ),
+            **over,
+        }
+        return SubscriptionFactory(**fields)
+
+    @staticmethod
+    def _assert_too_many(resp, *, awaiting):
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+        assert resp.data["code"] == "subscription.too_many_awaiting_confirmation"
+        assert resp.data["field"] == "quantity"
+        assert resp.data["details"] == {"limit": 5, "awaiting": awaiting}
+
+    def test_five_shares_in_one_request_are_accepted(self, member_user, tenant):
+        member = MemberFactory(user=member_user)
+
+        resp = self._request_shares(member_user, self._setup(), 5)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert Subscription.objects.get(member=member).quantity == 5
+
+    @pytest.mark.parametrize("on_waiting_list", [False, True])
+    def test_six_shares_in_one_request_are_refused(
+        self, member_user, tenant, on_waiting_list
+    ):
+        MemberFactory(user=member_user)
+
+        resp = self._request_shares(
+            member_user, self._setup(), 6, on_waiting_list=on_waiting_list
+        )
+
+        self._assert_too_many(resp, awaiting=0)
+        assert Subscription.objects.count() == 0
+        assert CapacityReservation.objects.count() == 0
+
+    def test_the_limit_counts_all_open_requests_of_the_member(
+        self, member_user, tenant
+    ):
+        member = MemberFactory(user=member_user)
+        setup = self._setup()
+        self._held(member, setup[2], quantity=3)
+
+        self._assert_too_many(self._request_shares(member_user, setup, 3), awaiting=3)
+        resp = self._request_shares(member_user, setup, 2)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+
+    @pytest.mark.parametrize(
+        "fields",
+        [
+            pytest.param({}, id="draft"),
+            pytest.param(
+                {
+                    "on_waiting_list": True,
+                    "waiting_list_status": Subscription.WaitingListStatus.PENDING,
+                },
+                id="on the waiting list",
+            ),
+            pytest.param(
+                {
+                    "on_waiting_list": True,
+                    "waiting_list_status": (
+                        Subscription.WaitingListStatus.SPOT_AVAILABLE
+                    ),
+                },
+                id="offered a place",
+            ),
+            pytest.param(
+                {"waiting_list_status": Subscription.WaitingListStatus.CONFIRMED},
+                id="offer accepted",
+            ),
+        ],
+    )
+    def test_an_open_request_counts(self, member_user, tenant, fields):
+        member = MemberFactory(user=member_user)
+        setup = self._setup()
+        self._held(member, setup[2], **fields)
+
+        self._assert_too_many(self._request_shares(member_user, setup, 1), awaiting=5)
+
+    @pytest.mark.parametrize(
+        "fields",
+        [
+            pytest.param({"admin_confirmed": True}, id="confirmed"),
+            pytest.param({"admin_rejected_at": LAST_WEEK}, id="rejected"),
+            pytest.param({"cancelled_at": LAST_WEEK}, id="cancelled"),
+            pytest.param(
+                {"waiting_list_status": Subscription.WaitingListStatus.DECLINED},
+                id="offer declined",
+            ),
+            pytest.param(
+                {"waiting_list_status": Subscription.WaitingListStatus.EXPIRED},
+                id="offer expired",
+            ),
+            pytest.param({"valid_until": datetime.date(2026, 4, 5)}, id="term over"),
+        ],
+    )
+    def test_a_subscription_not_awaiting_confirmation_does_not_count(
+        self, member_user, tenant, fields
+    ):
+        member = MemberFactory(user=member_user)
+        setup = self._setup()
+        self._held(member, setup[2], **fields)
+
+        resp = self._request_shares(member_user, setup, 5)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+
+    def test_a_renewal_draft_does_not_count(self, member_user, tenant):
+        member = MemberFactory(user=member_user)
+        setup = self._setup()
+        ending = self._held(
+            member,
+            setup[2],
+            admin_confirmed=True,
+            valid_until=datetime.date(2026, 5, 31),
+        )
+        self._held(
+            member,
+            setup[2],
+            previous_subscription=ending,
+            valid_from=datetime.date(2026, 6, 1),
+        )
+
+        resp = self._request_shares(member_user, setup, 5)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+
+    def test_a_draft_the_office_entered_does_not_count(self, member_user, tenant):
+        member = MemberFactory(user=member_user)
+        setup = self._setup()
+        self._held(member, setup[2], created_by=JasminUserFactory(roles=["office"]))
+
+        resp = self._request_shares(member_user, setup, 5)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+
+    def test_a_draft_the_office_imported_does_not_count(self, member_user, tenant):
+        member = MemberFactory(user=member_user)
+        setup = self._setup()
+        variation, payment_cycle, _ = setup
+        header = (
+            "member_number,share_type,size,payment_cycle,valid_from,"
+            "valid_until,quantity,is_trial"
+        )
+        row = (
+            f"{member.member_number},{variation.share_type.name},{variation.size},"
+            f"{payment_cycle.choice},2026-04-06,2026-12-27,5,false"
+        )
+        result = import_rows_from_csv(
+            "subscription",
+            "\n".join([header, header, header, row, ""]).encode(),
+            importing_user=JasminUserFactory(roles=["office"]),
+        )
+        assert result.successful == 1, result.errors
+
+        resp = self._request_shares(member_user, setup, 5)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+
+    def test_another_members_requests_do_not_count(self, member_user, tenant):
+        MemberFactory(user=member_user)
+        setup = self._setup()
+        self._held(MemberFactory(), setup[2])
+
+        resp = self._request_shares(member_user, setup, 5)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+
+    def test_the_office_is_not_limited(self, api_client, user, tenant):
+        member = MemberFactory()
+        setup = self._setup()
+        self._held(member, setup[2])
+
+        resp = api_client.post(
+            reverse("abos-list"),
+            self._payload(
+                *setup,
+                quantity=6,
+                member=str(member.id),
+                is_trial=False,
+                price_per_delivery="10.00",
+            ),
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert Subscription.objects.get(pk=resp.data["id"]).created_by == user
+
+    def test_the_members_row_is_locked_before_their_requests_are_counted(
+        self, member_user, tenant
+    ):
+        # Two requests sent at once would otherwise each count without the other.
+        MemberFactory(user=member_user)
+        setup = self._setup()
+
+        with CaptureQueriesContext(connection) as queries:
+            resp = self._request_shares(member_user, setup, 1)
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        statements = [query["sql"] for query in queries.captured_queries]
+        lock = next(
+            index
+            for index, sql in enumerate(statements)
+            if 'FROM "commissioning_member"' in sql and "FOR NO KEY UPDATE" in sql
+        )
+        count = next(
+            index
+            for index, sql in enumerate(statements)
+            if 'FROM "commissioning_subscription"' in sql and "SUM(" in sql
+        )
+        assert lock < count
 
 
 @pytest.mark.django_db

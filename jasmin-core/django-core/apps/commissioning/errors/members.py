@@ -321,7 +321,7 @@ class LockedAfterAdminConfirmation(BadRequestError):
 
 
 class MemberLinkConflict(ConflictError):
-    """Cannot link a JasminUser to a new Member.
+    """Cannot link a JasminUser to a Member.
 
     Subclass per failure mode so callers can ``except`` the right one
     (``UserInBlockedStatus``, ``UserAlreadyLinked``).
@@ -337,7 +337,8 @@ class UserInBlockedStatus(MemberLinkConflict):
 
 
 class UserAlreadyLinked(MemberLinkConflict):
-    """The JasminUser is already linked to a different Member."""
+    """The JasminUser is already linked to a Member, or the Member to be linked
+    already has a login."""
 
     code = "member.user_already_linked"
 
@@ -345,9 +346,22 @@ class UserAlreadyLinked(MemberLinkConflict):
 class LinkingStaffLoginNeedsAdmin(MemberLinkConflict):
     """The address belongs to a login with a staff or customer role. Linking
     it to a member hands the member's record to that login and the member role
-    to it, so only an admin with step-up may do it, on the member create."""
+    to it, so only an admin with step-up may do it."""
 
     code = "member.linking_staff_login_needs_admin"
+
+
+class LinkingRejectedMember(MemberLinkConflict):
+    """A rejected member is linked to a login only once the application is
+    re-opened: the link would give a rejected applicant portal access."""
+
+    code = "member.linking_rejected_member"
+
+
+class NoLoginForMemberEmail(MemberLinkConflict):
+    """No login has the member's address, so there is none to link."""
+
+    code = "member.no_login_for_email"
 
 
 class MemberInvitationError(BadRequestError):
@@ -376,7 +390,7 @@ class MemberEmailHeldByNonMemberLogin(MemberInvitationError):
     ``created_by`` reference pointing at it silently changes owner.
 
     Attaching an existing login to a member is a separate, deliberate
-    operation — ``MemberService.link_to_user``, which runs
+    operation — ``MemberService.link_login``, which runs
     ``assert_user_can_be_linked``."""
 
     code = "member.email_held_by_non_member_login"

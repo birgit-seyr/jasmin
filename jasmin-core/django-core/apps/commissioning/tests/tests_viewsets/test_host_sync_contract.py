@@ -92,6 +92,20 @@ class Sync:
         self.tenant = tenant
         self.user = JasminUserFactory(roles=["office", "admin"])
 
+    def send(
+        self,
+        viewset: Any,
+        method: str,
+        data: dict[str, Any] | None = None,
+        pk: str | None = None,
+    ) -> Any:
+        request = getattr(APIRequestFactory(), method)("/", data=data, format="json")
+        force_authenticate(request, user=self.user)
+        request.tenant = self.tenant
+        return viewset.as_view({method: _ACTIONS[method]})(
+            request, **({} if pk is None else {"pk": pk})
+        )
+
     def write(
         self,
         viewset: Any,
@@ -99,16 +113,10 @@ class Sync:
         data: dict[str, Any] | None = None,
         pk: str | None = None,
     ) -> Any:
-        action = _ACTIONS[method]
-        request = getattr(APIRequestFactory(), method)("/", data=data, format="json")
-        force_authenticate(request, user=self.user)
-        request.tenant = self.tenant
-        response = viewset.as_view({method: action})(
-            request, **({} if pk is None else {"pk": pk})
-        )
+        response = self.send(viewset, method, data, pk=pk)
         assert response.status_code < 400, (
-            f"jasmin refuses the host's {viewset.__name__}.{action} of {data}: "
-            f"{response.data}"
+            f"jasmin refuses the host's {viewset.__name__}.{_ACTIONS[method]} of "
+            f"{data}: {response.data}"
         )
         return response.data
 
@@ -206,11 +214,12 @@ def synced(sync) -> dict[str, str]:
     return ids
 
 
-def _deliveries_csv(quantity: int) -> bytes:
-    """The week's amounts as the sync writes them."""
+def _deliveries_csv(quantity: int | None, week: int = 10) -> bytes:
+    """The week's amounts as the sync writes them; only the header for a week
+    without deliveries (``None``)."""
     row = {
         "year": 2026,
-        "delivery_week": 10,
+        "delivery_week": week,
         "delivery_station_code": "Hofladen",
         "delivery_day_code": 3,
         "variation_code": "Ernteanteil / M-Ernteanteil",
@@ -219,16 +228,17 @@ def _deliveries_csv(quantity: int) -> bytes:
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=list(row))
     writer.writeheader()
-    writer.writerow(row)
+    if quantity is not None:
+        writer.writerow(row)
     return output.getvalue().encode()
 
 
-def _import_week(sync: Sync, data: bytes) -> ShareImportBatch:
+def _import_week(sync: Sync, data: bytes, week: int = 10) -> ShareImportBatch:
     batch = ShareImportService.ingest_upload(
         file_bytes=data,
-        original_filename="tapir_deliveries_2026_KW10.csv",
+        original_filename=f"tapir_deliveries_2026_KW{week}.csv",
         year=2026,
-        delivery_week=10,
+        delivery_week=week,
         uploaded_by=sync.user,
     )
     outcome = ShareImportService.parse_and_validate(batch)
@@ -405,6 +415,212 @@ class TestTheHostsSync:
             ShareTypeVariation.objects.get(pk=synced["variation"]).valid_until is None
         )
         assert SharesDeliveryDay.objects.get(pk=synced["day"]).valid_until is None
+
+    def test_it_ends_a_share_type_before_its_sizes_and_reopens_both(self, sync, synced):
+        """The sizes end with their share type; one that ended before keeps its
+        own end."""
+        last_sunday = NEXT_MONDAY - datetime.timedelta(days=1)
+        earlier_sunday = date(2026, 2, 22)
+        ended_size = sync.create(
+            ShareTypeVariationViewSet,
+            {
+                "share_type": synced["share_type"],
+                "variation_type": ShareTypeVariation.VariationType.PHYSICAL,
+                "size": ShareTypeVariationSizeOptions.S,
+                "valid_from": CREATED_MONDAY,
+                "description": "S-Ernteanteil",
+            },
+        )
+        sync.update(
+            ShareTypeVariationViewSet, ended_size, {"valid_until": earlier_sunday}
+        )
+
+        sync.update(
+            ShareTypeViewSet, synced["share_type"], {"valid_until": last_sunday}
+        )
+
+        share_type = ShareType.objects.get(pk=synced["share_type"])
+        size = ShareTypeVariation.objects.get(pk=synced["variation"])
+        assert (share_type.valid_until, size.valid_until) == (last_sunday, last_sunday)
+        assert ShareTypeVariation.objects.get(pk=ended_size).valid_until == (
+            earlier_sunday
+        )
+
+        for viewset, pk in (
+            (ShareTypeViewSet, synced["share_type"]),
+            (ShareTypeVariationViewSet, synced["variation"]),
+        ):
+            sync.update(viewset, pk, {"valid_until": None})
+
+        share_type.refresh_from_db()
+        size.refresh_from_db()
+        assert (share_type.valid_until, size.valid_until) == (None, None)
+        assert ShareTypeVariation.objects.get(pk=ended_size).valid_until == (
+            earlier_sunday
+        )
+
+    @pytest.mark.parametrize(
+        ("viewset", "kind"),
+        [
+            (ShareTypeViewSet, "share_type"),
+            (ShareTypeVariationViewSet, "variation"),
+            (DeliveryStationDayViewSet, "station_day"),
+        ],
+    )
+    def test_amounts_of_later_weeks_hold_no_end_back(self, sync, synced, viewset, kind):
+        """The visit before imported them; the import later in this one, which
+        leaves out what ended, clears them. The weeks up to the end keep
+        theirs."""
+        last_sunday = NEXT_MONDAY - datetime.timedelta(days=1)
+        _import_week(sync, _deliveries_csv(12))
+        _import_week(sync, _deliveries_csv(12, week=11), week=11)
+
+        sync.update(viewset, synced[kind], {"valid_until": last_sunday})
+
+        ended = viewset.serializer_class.Meta.model.objects.get(pk=synced[kind])
+        assert ended.valid_until == last_sunday
+
+        _import_week(sync, _deliveries_csv(None, week=11), week=11)
+
+        assert list(
+            ExternalShareDemand.objects.filter(
+                share_type_variation=synced["variation"]
+            ).values_list("delivery_week", "quantity", "is_estimate")
+        ) == [(10, 12, False)]
+
+    @pytest.mark.parametrize(
+        ("viewset", "kind"),
+        [
+            (ShareTypeVariationViewSet, "variation"),
+            (DeliveryStationDayViewSet, "station_day"),
+        ],
+    )
+    def test_an_unchanged_file_brings_the_amounts_of_a_reopened_end_back(
+        self, sync, synced, viewset, kind
+    ):
+        """The office can end what the host still has. The next visit reopens
+        it and sends the same files: the week before the end is up to date, the
+        one after it applies again."""
+        _import_week(sync, _deliveries_csv(12))
+        _import_week(sync, _deliveries_csv(12, week=11), week=11)
+        sync.update(
+            viewset,
+            synced[kind],
+            {"valid_until": NEXT_MONDAY - datetime.timedelta(days=1)},
+        )
+
+        sync.update(viewset, synced[kind], {"valid_until": None})
+        with pytest.raises(ShareImportFileAlreadyUsed):
+            _import_week(sync, _deliveries_csv(12))
+        _import_week(sync, _deliveries_csv(12, week=11), week=11)
+
+        assert list(
+            ExternalShareDemand.objects.filter(delivery_week__lte=11)
+            .order_by("delivery_week")
+            .values_list("delivery_week", "quantity", "is_estimate")
+        ) == [(10, 12, False), (11, 12, False)]
+
+    @pytest.mark.parametrize(
+        ("viewset", "kind"),
+        [
+            (ShareTypeVariationViewSet, "variation"),
+            (DeliveryStationDayViewSet, "station_day"),
+        ],
+    )
+    def test_the_amounts_of_a_past_week_still_refuse_the_end(
+        self, sync, synced, viewset, kind
+    ):
+        _import_week(sync, _deliveries_csv(12, week=11), week=11)
+
+        with time_machine.travel(datetime.datetime(2026, 3, 18, 12, 0), tick=False):
+            response = sync.send(
+                viewset,
+                "patch",
+                {"valid_until": NEXT_MONDAY - datetime.timedelta(days=1)},
+                pk=synced[kind],
+            )
+
+        assert response.status_code == 409
+        assert not ExternalShareDemand.objects.get(delivery_week=11).is_estimate
+
+    @pytest.mark.parametrize(
+        ("viewset", "kind"),
+        [
+            (ShareTypeVariationViewSet, "variation"),
+            (DeliveryStationDayViewSet, "station_day"),
+        ],
+    )
+    def test_without_a_host_the_amounts_hold_the_end_back(
+        self, sync, synced, settings, viewset, kind
+    ):
+        _import_week(sync, _deliveries_csv(12, week=11), week=11)
+        settings.JASMIN_HOST = "standalone"
+
+        response = sync.send(
+            viewset,
+            "patch",
+            {"valid_until": NEXT_MONDAY - datetime.timedelta(days=1)},
+            pk=synced[kind],
+        )
+
+        assert response.status_code == 409
+        assert not ExternalShareDemand.objects.get(delivery_week=11).is_estimate
+
+    def test_a_second_product_of_a_size_does_not_close_the_first_over_its_amounts(
+        self, sync, synced
+    ):
+        """The host maps several product names to one size. The first product is
+        still delivered there, so its successor in jasmin is refused rather than
+        taking its amounts away."""
+        _import_week(sync, _deliveries_csv(12))
+
+        response = sync.send(
+            ShareTypeVariationViewSet,
+            "post",
+            {
+                "share_type": synced["share_type"],
+                "variation_type": ShareTypeVariation.VariationType.PHYSICAL,
+                "size": ShareTypeVariationSizeOptions.M,
+                "valid_from": THIS_MONDAY,
+                "description": "M-Ernteanteil vegan",
+            },
+        )
+
+        assert (response.status_code, response.data["code"]) == (
+            409,
+            "share_type_variation.change_strands_imported_demand",
+        )
+        assert (
+            ShareTypeVariation.objects.get(pk=synced["variation"]).valid_until is None
+        )
+        demand = ExternalShareDemand.objects.get(year=2026, delivery_week=10)
+        assert (demand.share_type_variation_id, demand.quantity) == (
+            synced["variation"],
+            12,
+        )
+        assert not demand.is_estimate
+
+    def test_a_share_type_ended_after_its_first_week_takes_its_sizes_along(
+        self, sync, synced
+    ):
+        """A share type with sizes can't be deleted, so the sync ends one that
+        never started with the week it starts in."""
+        first_sunday = NEXT_MONDAY + datetime.timedelta(days=6)
+        later_share_type = sync.create(
+            ShareTypeViewSet,
+            {
+                "name": "Brotanteil",
+                "short_name": "Brotanteil",
+                "delivery_cycle": DeliveryCycleOptions.WEEKLY,
+                "valid_from": NEXT_MONDAY,
+            },
+        )
+        later_size = _later_size(sync, {"share_type": later_share_type})
+
+        sync.update(ShareTypeViewSet, later_share_type, {"valid_until": first_sunday})
+
+        assert ShareType.objects.get(pk=later_share_type).valid_until == first_sunday
+        assert ShareTypeVariation.objects.get(pk=later_size).valid_until == first_sunday
 
     def test_it_deletes_what_never_started(self, sync, synced):
         later_share_type = sync.create(

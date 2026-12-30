@@ -63,6 +63,10 @@ import { usePaymentsBillingProfilesList } from "@shared/api/generated/payments-â
 
 const { Text, Paragraph } = Typography;
 
+// The server refuses a member's own request beyond this, counting their other
+// open requests too. The office isn't limited.
+const MAX_SHARES_AWAITING_CONFIRMATION = 5;
+
 // Office descriptions are rich text (HTML) and often glue words together with
 // non-breaking spaces (the &nbsp; entity OR the U+00A0 char). Sanitise, then
 // swap those for normal spaces so the text wraps at word boundaries instead of
@@ -87,7 +91,7 @@ export interface SubscriptionIntent {
 }
 
 interface NewSubscriptionModalProps {
-  visible: boolean;
+  open: boolean;
   // Required in office/member mode (the write attaches to this member);
   // omitted in "public" mode (registration captures intent, no write).
   memberId?: string;
@@ -114,7 +118,7 @@ function useDayFilter(availableDays: number[]) {
 }
 
 const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
-  visible,
+  open,
   memberId,
   subscriptions = [],
   onCancel,
@@ -136,6 +140,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   // Public registration renders the simplified member view (no office-only
   // fields: trial toggle, payment cycle, valid_until) but never writes.
   const simplified = selfService || publicMode;
+  const maxQuantity = simplified ? MAX_SHARES_AWAITING_CONFIRMATION : undefined;
   const { getSetting, tenant } = useTenant();
   // Fall back to the top-level anon-payload scalar (public registration has no
   // settings overlay) so solidarity pricing shows there too.
@@ -793,7 +798,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
             t("members.additional_subscription")
           )
         }
-        open={visible}
+        open={open}
         onCancel={handleCancel}
         destroyOnHidden
         width={selectedVariation ? 500 : 720}
@@ -1112,8 +1117,17 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                   name="quantity"
                   label={t("members.quantity")}
                   rules={[{ required: true, message: t("common.required") }]}
+                  extra={
+                    maxQuantity &&
+                    t("abos.quantity_limit_hint", { max: maxQuantity })
+                  }
                 >
-                  <NumberInput min={1} precision={0} className="w-full" />
+                  <NumberInput
+                    min={1}
+                    max={maxQuantity}
+                    precision={0}
+                    className="w-full"
+                  />
                 </Form.Item>
               </Col>
               <Col span={16}>

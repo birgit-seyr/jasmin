@@ -126,7 +126,7 @@ export default function StepShareTypeVariation({
       )}
 
       <NewSubscriptionModal
-        visible={modalOpen}
+        open={modalOpen}
         mode="public"
         forceTrial={data.is_trial === true}
         subscriptions={[]}

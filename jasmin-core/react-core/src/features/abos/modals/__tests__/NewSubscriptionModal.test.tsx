@@ -194,9 +194,9 @@ vi.mock("@hooks/index", () => ({
 
 // ── AntD InputNumber / DatePicker stubs ────────────────────────────────────
 // Plain controlled inputs so the real AntD Form drives them, the
-// ``disabled``/``min``/``precision`` props are readable from the DOM, and value
-// coercion to ``number``/``Dayjs`` matches what the modal expects out of each
-// field. NumberInput hands its ref on, so the number stub takes one.
+// ``disabled``/``min``/``max``/``precision`` props are readable from the DOM, and
+// value coercion to ``number``/``Dayjs`` matches what the modal expects out of
+// each field. NumberInput hands its ref on, so the number stub takes one.
 vi.mock("antd", async (importOriginal) => {
   const actual = await importOriginal<typeof import("antd")>();
   const StubInputNumber = ({
@@ -204,6 +204,7 @@ vi.mock("antd", async (importOriginal) => {
     onChange,
     disabled,
     min,
+    max,
     precision,
     id,
     ref,
@@ -212,6 +213,7 @@ vi.mock("antd", async (importOriginal) => {
     onChange?: (v: number | null) => void;
     disabled?: boolean;
     min?: number;
+    max?: number;
     precision?: number;
     id?: string;
     ref?: React.Ref<HTMLInputElement>;
@@ -223,6 +225,7 @@ vi.mock("antd", async (importOriginal) => {
       id={id}
       data-disabled={String(Boolean(disabled))}
       data-min={String(min)}
+      data-max={String(max)}
       data-precision={String(precision)}
       disabled={disabled}
       value={value ?? ""}
@@ -281,7 +284,7 @@ function renderModal(
   render(
     <QueryClientProvider client={client}>
       <NewSubscriptionModal
-        visible
+        open
         memberId="m-1"
         onCancel={onCancel}
         onSuccess={onSuccess}
@@ -469,6 +472,31 @@ describe("NewSubscriptionModal — quantity", () => {
     selectVariation();
 
     expect(field("quantity")).toHaveAttribute("data-precision", "0");
+  });
+
+  it.each([
+    ["a member's own request", true, {}],
+    ["the public registration", false, { mode: "public", onIntent: vi.fn() }],
+  ] as const)("%s takes at most five shares and says so", (_who, isMemberOnly, props) => {
+    rolesMock.mockReturnValue({ isMemberOnly });
+    getSettingMock.mockImplementation((_k: string, fb?: unknown) => fb);
+
+    renderModal(props);
+    selectVariation();
+
+    expect(field("quantity")).toHaveAttribute("data-max", "5");
+    expect(screen.getByText("abos.quantity_limit_hint")).toBeInTheDocument();
+  });
+
+  it("the office has no maximum", () => {
+    rolesMock.mockReturnValue({ isMemberOnly: false });
+    getSettingMock.mockImplementation((_k: string, fb?: unknown) => fb);
+
+    renderModal();
+    selectVariation();
+
+    expect(field("quantity")).toHaveAttribute("data-max", "undefined");
+    expect(screen.queryByText("abos.quantity_limit_hint")).not.toBeInTheDocument();
   });
 });
 

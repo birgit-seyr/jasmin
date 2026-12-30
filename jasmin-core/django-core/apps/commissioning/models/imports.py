@@ -159,6 +159,8 @@ class ExternalShareDemand(JasminModel):
     # directly. Lets the next real upload — and any consumer that cares —
     # tell an estimate apart from confirmed demand. Estimates are still
     # included in demand aggregation so planning has a number to work with.
+    # Uploaded demand becomes one too where a host ends its size or station day
+    # before that week; the host's next upload replaces it.
     is_estimate = models.BooleanField(default=False, db_index=True)
 
     class Meta:

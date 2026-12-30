@@ -748,7 +748,7 @@ export default function Members() {
         }}
       />
       <AdminConfirmationModalMembers
-        isOpen={isAdminConfirmationModalOpen}
+        open={isAdminConfirmationModalOpen}
         onClose={handleCloseAdminConfirmationModal}
         member={selectedMemberForConfirmation}
         onConfirm={async (body) => {
@@ -778,7 +778,7 @@ export default function Members() {
       />
 
       <RejectMemberModal
-        isOpen={isRejectModalOpen}
+        open={isRejectModalOpen}
         onClose={handleCloseRejectModal}
         member={selectedMemberForRejection}
         reason={rejectionReason}
@@ -805,7 +805,7 @@ export default function Members() {
       />
 
       <UserInfoModal
-        isOpen={isUserInfoModalOpen}
+        open={isUserInfoModalOpen}
         onClose={handleCloseUserInfoModal}
         record={selectedUserRecord}
         onSendInvitation={(record) => {
@@ -834,7 +834,7 @@ export default function Members() {
       />
 
       <LoggingModal
-        isOpen={loggingModalOpen}
+        open={loggingModalOpen}
         onClose={() => {
           setLoggingModalOpen(false);
           setLoggingRecord(null);
@@ -844,7 +844,7 @@ export default function Members() {
       />
 
       <MemberEmailsModal
-        isOpen={emailsRecord !== null}
+        open={emailsRecord !== null}
         onClose={() => setEmailsRecord(null)}
         memberId={emailsRecord?.id ?? null}
         memberName={
@@ -855,7 +855,7 @@ export default function Members() {
       />
 
       <CoopSharesModal
-        isOpen={coopSharesRecord !== null}
+        open={coopSharesRecord !== null}
         onClose={() => setCoopSharesRecord(null)}
         memberId={coopSharesRecord?.id ?? null}
         memberName={
@@ -872,7 +872,7 @@ export default function Members() {
       />
 
       <CancelMembershipModal
-        isOpen={cancelRecord !== null}
+        open={cancelRecord !== null}
         onClose={() => setCancelRecord(null)}
         memberId={cancelRecord?.id ?? null}
         memberName={
@@ -895,7 +895,7 @@ export default function Members() {
         onClose={() => setSepaSetupMemberId(null)}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.members")}
       </ExplainerText>
 

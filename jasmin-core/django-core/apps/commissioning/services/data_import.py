@@ -519,8 +519,8 @@ def _save_imported_member(
     (``LinkingStaffLoginNeedsAdmin``): the import carries no step-up. No welcome
     email is sent on import (``notify_user=False``).
 
-    Exception: an address whose login already belongs to a DIFFERENT member
-    imports as an UNLINKED member rather than failing. Shared inboxes are
+    As in the create, an address whose login already belongs to a DIFFERENT
+    member saves an UNLINKED member rather than failing. Shared inboxes are
     legitimate (``Member.email`` is not unique) but a login is not shareable, so
     the second member is simply office-managed.
     """
@@ -713,7 +713,8 @@ def import_rows_from_csv(
     :class:`DataImportResult` and never raise.
 
     ``importing_user`` is the office user running the import (threaded down so
-    member rows can be linked to an existing JasminUser, recording the actor).
+    member rows can be linked to an existing JasminUser, recording the actor,
+    and an imported subscription is told apart from a member's own request).
 
     ``options`` says how each row is saved (see :class:`ImportOptions`).
 
@@ -777,7 +778,11 @@ def import_rows_from_csv(
                 continue
             payload.update(options.fixed_values)
             serializer = serializer_cls(
-                data=payload, context={"upload_state": upload_state}
+                data=payload,
+                context={
+                    "upload_state": upload_state,
+                    "importing_user": importing_user,
+                },
             )
             try:
                 if serializer.is_valid():

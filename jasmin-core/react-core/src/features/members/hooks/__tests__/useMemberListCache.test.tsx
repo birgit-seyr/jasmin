@@ -1,7 +1,24 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, fallback?: unknown) =>
+      typeof fallback === "string" ? fallback : key,
+    i18n: { language: "de", changeLanguage: () => Promise.resolve() },
+  }),
+  Trans: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  initReactI18next: { type: "3rdParty", init: () => {} },
+}));
+
+const notifyInfo = vi.hoisted(() => vi.fn());
+
+vi.mock("@shared/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/utils")>()),
+  notify: { info: notifyInfo },
+}));
 
 import type { MemberRecord } from "@features/members/pages/types";
 import {
@@ -33,6 +50,10 @@ function renderCache() {
     queryClient,
   };
 }
+
+beforeEach(() => {
+  notifyInfo.mockReset();
+});
 
 it("reloads the tiles when a member is saved", () => {
   const { cache, queryClient } = renderCache();
@@ -69,4 +90,33 @@ it("replaces an edited member in place", () => {
   expect(rows()).toEqual([
     { id: "m-1", first_name: "Augusta", admin_confirmed: true },
   ]);
+});
+
+it("says when a new member shares its address with another member's login", () => {
+  const { cache, rows } = renderCache();
+  const added = { id: "m-2", email_has_login_of_other_member: true };
+
+  cache.writeSavedMember(row(added), "create");
+
+  expect(notifyInfo).toHaveBeenCalledExactlyOnceWith(
+    "members.created_without_login",
+  );
+  expect(rows()).toEqual([
+    added,
+    { id: "m-1", first_name: "Ada", admin_confirmed: true },
+  ]);
+});
+
+it.each([
+  ["a new member whose address no other member's login has", false, "create"],
+  ["an edit of a member that was saved without a login", true, "update"],
+] as const)("says nothing for %s", (_case, flag, action) => {
+  const { cache } = renderCache();
+
+  cache.writeSavedMember(
+    row({ id: "m-1", email_has_login_of_other_member: flag }),
+    action,
+  );
+
+  expect(notifyInfo).not.toHaveBeenCalled();
 });

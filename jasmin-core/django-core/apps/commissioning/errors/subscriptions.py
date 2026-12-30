@@ -456,6 +456,21 @@ class SubscriptionEndBeyondTerm(BadRequestError):
         )
 
 
+class TooManySharesAwaitingConfirmation(BadRequestError):
+    """A member's own requests would exceed the shares allowed to await the
+    office's confirmation at once."""
+
+    code = "subscription.too_many_awaiting_confirmation"
+
+    def __init__(self, *, limit: int, awaiting: int) -> None:
+        super().__init__(
+            f"At most {limit} shares can wait for the office's confirmation at a "
+            f"time (already requested: {awaiting}).",
+            field="quantity",
+            details={"limit": limit, "awaiting": awaiting},
+        )
+
+
 class SolidarityPriceBelowMinimum(BadRequestError):
     """The chosen solidarity price is below the variation's floor
     (``solidarity_min_price_per_delivery``, or the reference price if no

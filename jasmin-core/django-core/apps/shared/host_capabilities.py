@@ -78,14 +78,17 @@ def host_capabilities() -> dict[str, bool]:
       own.
     * ``manual_share_import`` — the office's own upload of the weekly share
       amounts; Tapir imports them on every visit, and a manual import there
-      would compete with it.
+      would compete with it. When it ends a size or a pickup location's day,
+      the amounts of later weeks count as an estimate until its next import,
+      so they don't hold the end back.
     * ``about`` — jasmin's footer, its credit line and the "about" dialog
       presenting jasmin's features; inside a host's page jasmin is a part of
       the host and doesn't present itself.
     * ``delivery_stations`` — jasmin's delivery-station pages: the station list,
       the delivery tours, the tour and pickup lists and the station fees, the
       "also a delivery station" flag of resellers and sellers, the crate a
-      share size goes out to the stations in, and adding a new weekday,
+      share size goes out to the stations in, the arrow that opens a station's
+      dialog from another page, and adding a new weekday,
       deleting and setting the validity of the share delivery days; starting a
       weekday the host delivers on anew from a later Monday stays open to the
       office either way. Tapir syncs its pickup
@@ -101,7 +104,8 @@ def host_capabilities() -> dict[str, bool]:
       prices. Tapir syncs its product types and products into jasmin as share
       types and sizes, with their validity and prices, recognises a share type
       by its name, and ends every one it doesn't have, so one added, renamed or
-      ended in jasmin wouldn't last.
+      ended in jasmin wouldn't last. It ends a share type before its sizes, so
+      there the sizes end with it.
     * ``commissioning_data_group`` — commissioning's data lists (articles,
       crates, storages, plots, delivery stations, resellers, suppliers) as a
       group of the commissioning sidebar. Inside Tapir only commissioning runs,

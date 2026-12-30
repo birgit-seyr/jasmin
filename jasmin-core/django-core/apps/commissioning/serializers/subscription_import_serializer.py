@@ -306,4 +306,7 @@ class SubscriptionImportSerializer(serializers.Serializer):
                 None if predecessor else validated_data.get("subscription_number")
             ),
             admin_confirmed=False,
+            # A draft without an author counts as the member's own request
+            # (``create_subscription_request`` limits those).
+            created_by=self.context.get("importing_user"),
         )

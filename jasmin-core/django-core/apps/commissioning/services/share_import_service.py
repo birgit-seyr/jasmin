@@ -222,8 +222,9 @@ class ShareImportService:
 
     # A batch in one of these statuses has already had its effect on the week:
     # an ``applied`` batch's rows ARE the live demand, a ``superseded`` one's
-    # were replaced by a later batch. Running another stage on either would
-    # rewrite the week from a file the office has moved past.
+    # were replaced by a later batch, or count until the week's next import
+    # because a size or station day of theirs ended. Running another stage on
+    # either would rewrite the week from a file the office has moved past.
     TERMINAL_STATUSES = frozenset(
         {ShareImportBatch.STATUS_APPLIED, ShareImportBatch.STATUS_SUPERSEDED}
     )

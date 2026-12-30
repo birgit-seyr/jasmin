@@ -58,6 +58,7 @@ from ..errors import (
     SubscriptionPriceInvalid,
     SubscriptionPriceMissing,
     SubscriptionRejectedKept,
+    UserAlreadyLinked,
 )
 from ..models import (
     CoopShare,
@@ -77,6 +78,7 @@ from ..scoping import enforce_privileged, is_privileged, scope_to_member
 from ..serializers import (
     AdminConfirmationRequestSerializer,
     MemberCreateRequestSerializer,
+    MemberCreateResponseSerializer,
     MemberEmailLogSerializer,
     MemberOnboardingSerializer,
     MemberSelfReadSerializer,
@@ -102,6 +104,7 @@ from ..services.waiting_list_offer_service import (
 from ..utils.query_params import validate_query_params
 from ..utils.validation_utils import parse_body_date, parse_bulk_ids
 from .base_viewsets import CanBeDeletedDestroyMixin
+from .member_login_viewsets import MemberLoginMixin
 
 logger = logging.getLogger(__name__)
 
@@ -345,6 +348,7 @@ def _parse_required_effective_at(request: Request):
 )
 class MemberViewSet(
     RefetchForResponseMixin,
+    MemberLoginMixin,
     PIIReadLoggingMixin,
     CanBeDeletedDestroyMixin,
     RolePermissionsMixin,
@@ -468,11 +472,13 @@ class MemberViewSet(
             "  * ``pending_approval``, ``inactive`` → 409 conflict.\n\n"
             "A user with a staff or customer role is linked only by an admin, "
             "after step-up (403 ``auth.step_up_required`` without it); anyone "
-            "else gets a 409 conflict.\n"
+            "else gets a 409 conflict.\n\n"
+            "An address whose login belongs to another member saves the member "
+            "without a login (``email_has_login_of_other_member``).\n"
         ),
         request=MemberCreateRequestSerializer,
         responses={
-            201: MemberSerializer,
+            201: MemberCreateResponseSerializer,
             403: ErrorResponseSerializer,
             # ``MemberLinkConflict`` — see the status table above.
             409: ErrorResponseSerializer,
@@ -492,9 +498,16 @@ class MemberViewSet(
 
         service = MemberService()
         existing_user = service.find_existing_user_for_email(email)
+        login_of_other_member = False
         if existing_user is not None:
-            # Raises MemberLinkConflict (409) when blocked.
-            service.assert_user_can_be_linked(existing_user, request=request)
+            try:
+                # Raises MemberLinkConflict (409) when blocked.
+                service.assert_user_can_be_linked(existing_user, request=request)
+            except UserAlreadyLinked:
+                # Two members may share an inbox, but only one of them can hold
+                # its login: this one is saved without.
+                existing_user = None
+                login_of_other_member = True
 
         # Strip the optional flag before serializer validation.
         data = {k: v for k, v in body(request).items() if k != "notify_user"}
@@ -529,7 +542,10 @@ class MemberViewSet(
         headers = self.get_success_headers(serializer.data)
         out = self.refetch_for_response(member)
         return Response(
-            self.get_serializer(out).data,
+            {
+                **self.get_serializer(out).data,
+                "email_has_login_of_other_member": login_of_other_member,
+            },
             status=status.HTTP_201_CREATED,
             headers=headers,
         )
@@ -786,9 +802,11 @@ class MemberViewSet(
         )
 
         params = validate_query_params(request, required=["date_from", "date_to"])
-        return build_member_register_csv_response(
+        response = build_member_register_csv_response(
             date_from=params["date_from"], date_to=params["date_to"]
         )
+        self._log_pii_list_read(request, "export(register)")
+        return response
 
     @extend_schema(
         description=(
@@ -824,40 +842,6 @@ class MemberViewSet(
         return Response(
             MemberEmailLogSerializer(list(rows), many=True).data,
             status=status.HTTP_200_OK,
-        )
-
-    @extend_schema(
-        description=(
-            "Send (or re-send) a JasminUser invitation email to this member. "
-            "Creates a JasminUser in pending_invitation status linked to the "
-            "member if one does not already exist. Refused while the tenant's "
-            "onboarding mode is on, because no member emails are sent then: "
-            "no user or invitation is created and no quota is used."
-        ),
-        # No body — see ``confirm``.
-        request=None,
-        responses={
-            200: MemberSerializer,
-            # ``MemberInvitationError``: no email, an active user, or an
-            # address that already holds another member's login.
-            400: ErrorResponseSerializer,
-            # ``EmailActionBlockedInOnboardingMode``, or ``EmailSendingNotSetUp``
-            # while the tenant has no SMTP host of its own.
-            409: ErrorResponseSerializer,
-        },
-    )
-    @action(detail=True, methods=["post"])
-    def send_invitation(self, request: Request, pk: str | None = None) -> Response:
-        enforce_privileged(request, "Only office staff may send invitations.")
-        member: Member = self.get_object()
-        assert_member_email_action_allowed()
-
-        # Raises MemberInvitationError (400) when not eligible.
-        MemberService().send_invitation(member, admin_user=auth_user(request))
-
-        updated_member = self.refetch_for_response(member)
-        return Response(
-            self.get_serializer(updated_member).data, status=status.HTTP_200_OK
         )
 
 

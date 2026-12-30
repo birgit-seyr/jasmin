@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime
 from typing import TYPE_CHECKING
 
+from django.db import transaction
 from django.db.models import Q, QuerySet
 
 from apps.shared.iso_week_filters import iso_week_bound
@@ -25,6 +26,8 @@ from ..errors import (
     ShareTypeVariationStartMoveStrandsSubscriptions,
 )
 from ..utils.iso_week_utils import iso_year_week
+from .imported_demand_release import release_imported_demand_after
+from .recompute import recompute_chains_with_virtual_demand
 
 if TYPE_CHECKING:
     from ..models import ShareType, ShareTypeVariation, ShareTypeVariationGrossPrice
@@ -133,6 +136,27 @@ def refuse_share_type_start_past_its_variations(share_type: ShareType) -> None:
             new_valid_from=share_type.valid_from,
             stranded_count=stranded_count,
         )
+
+
+@transaction.atomic
+def end_sizes_with_share_type(
+    share_type: ShareType, valid_until: datetime.date
+) -> None:
+    """End the sizes of ``share_type`` that would outlive ``valid_until`` on that
+    day, for a host whose sync ends a share type before its sizes. A size that
+    starts later can't end then: it stays as it is, and the share type's own
+    save refuses the date."""
+    outliving = share_type.sharetypevariation_set.filter(
+        Q(valid_until__isnull=True) | Q(valid_until__gt=valid_until),
+        valid_from__lte=valid_until,
+    )
+    ended = set()
+    for variation in outliving:
+        release_imported_demand_after(valid_until, share_type_variation_id=variation.pk)
+        variation.valid_until = valid_until
+        variation.save()
+        ended.add(variation.pk)
+    recompute_chains_with_virtual_demand(ended)
 
 
 def refuse_stranding_children(variation: ShareTypeVariation) -> None:

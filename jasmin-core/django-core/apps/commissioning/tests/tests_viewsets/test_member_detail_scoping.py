@@ -195,7 +195,7 @@ class TestMemberDetail_MemberRoleScoping:
 
     def test_office_only_actions_forbidden(self, member_caller_client, member_caller):
         _user, my_member = member_caller
-        for action in ("confirm", "reject", "send_invitation"):
+        for action in ("confirm", "reject", "send_invitation", "link_login"):
             resp = member_caller_client.post(
                 f"/api/commissioning/members/{my_member.id}/{action}/"
             )

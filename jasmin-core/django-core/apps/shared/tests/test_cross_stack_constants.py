@@ -24,6 +24,9 @@ from pathlib import Path
 import pytest
 
 from apps.commissioning.constants import DEFAULT_CRATE_TAX_RATE, DEFAULT_TAX_RATE
+from apps.commissioning.services.subscription_request import (
+    MAX_SHARES_AWAITING_CONFIRMATION,
+)
 from apps.commissioning.views.statistic_views import _MAX_REPORT_SPAN_YEARS
 
 # This file lives at apps/shared/tests/<file>, so django-core is three up.
@@ -35,6 +38,9 @@ TAX_RATES_MODULE = (
 )
 STATISTICS_RANGE_MODULE = (
     REACT_SRC / "features" / "commissioning" / "utils" / "statisticsRange.ts"
+)
+SUBSCRIPTION_FORM_MODULE = (
+    REACT_SRC / "features" / "abos" / "modals" / "NewSubscriptionModal.tsx"
 )
 
 
@@ -102,4 +108,15 @@ class TestStatisticsRangeMatchesTheServerCap:
         assert (
             _numeric_const(STATISTICS_RANGE_MODULE, "MAX_STATISTICS_RANGE_YEARS")
             == _MAX_REPORT_SPAN_YEARS
+        )
+
+
+class TestSubscriptionQuantityMatchesTheServerLimit:
+    def test_the_forms_maximum_matches_the_server_limit(self):
+        """A member's own requests and the registration are refused above the
+        limit; the form stops at the same number, so a single request never
+        meets the refusal, and never stops below what the server takes."""
+        assert (
+            _numeric_const(SUBSCRIPTION_FORM_MODULE, "MAX_SHARES_AWAITING_CONFIRMATION")
+            == MAX_SHARES_AWAITING_CONFIRMATION
         )

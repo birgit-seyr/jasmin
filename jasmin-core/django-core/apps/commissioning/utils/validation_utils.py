@@ -33,8 +33,8 @@ from .query_params import PARAM_CATALOGUE
 # additionally take one transaction-scoped advisory lock per distinct entity in
 # the batch, held until that transaction commits. Postgres sizes its lock table
 # cluster-wide — roughly ``max_locks_per_transaction * max_connections``, ~6400
-# at the defaults this deployment runs on — so one oversized batch can push
-# unrelated transactions, other tenants included, into "out of shared memory".
+# at Postgres' defaults — so one oversized batch can push unrelated
+# transactions, other tenants included, into "out of shared memory".
 # 1000 holds a single batch to roughly a sixth of that table, so several
 # concurrent batches still fit. It also stays clear of every batch the office
 # UI can produce: a bulk action is fed the table's checkbox selection, and the

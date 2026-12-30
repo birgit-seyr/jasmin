@@ -87,6 +87,7 @@ from .markets_serializer import (
     MarketProductGroupSerializer,
     ScaleTaxCodeSerializer,
 )
+from .member_create_serializer import MemberCreateResponseSerializer
 from .members_serializer import (
     AdminConfirmationRequestSerializer,
     CoopShareSerializer,
