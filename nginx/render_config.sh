@@ -1,10 +1,11 @@
 #!/bin/sh
 # =============================================================================
 # render_config.sh — render the gateway's nginx config inside an nginx
-# container: the template through envsubst into /etc/nginx/nginx.conf, and the
-# two files of the origin gate into /etc/nginx/origin_gate/. The gateway
-# service runs it at every start; CI and scripts/validate_gateway_config.sh run
-# it before `nginx -t`, so all three render the same config.
+# container: the template through envsubst into /etc/nginx/nginx.conf, the two
+# files of the origin gate into /etc/nginx/origin_gate/, and
+# /etc/nginx/security.txt. The gateway service runs it at every start; CI and
+# scripts/validate_gateway_config.sh run it before `nginx -t`, so all three
+# render the same config.
 #
 # The origin gate: Bunny adds a secret header (X-Origin-Secret, set by an edge
 # rule on every tenant pull zone) to each request it passes to the origin.
@@ -78,6 +79,17 @@ else
     echo "# Rendered by render_config.sh: BUNNY_ORIGIN_SECRET is empty, so the gate is off." \
         > "$GATE_DIR/tenant.conf"
 fi
+
+# security.txt (RFC 9116): where to report a security problem. Its Expires lies
+# 360 days after the gateway's start, so every deploy and reboot renews it. A
+# deployment that runs changed code names its own contact here.
+expires=$(date -u -d "@$(($(date -u +%s) + 360 * 86400))" +%Y-%m-%dT%H:%M:%SZ)
+cat > /etc/nginx/security.txt <<EOF
+Contact: https://github.com/birgit-seyr/jasmin/security/advisories/new
+Expires: $expires
+Preferred-Languages: en, de
+Policy: https://github.com/birgit-seyr/jasmin/blob/main/SECURITY.md
+EOF
 
 envsubst '$FRONTEND_DOMAIN $SUPER_ADMIN_SUBDOMAIN $BACKEND_HOST $BACKEND_PORT $FRONTEND_HOST $FRONTEND_PORT' \
     < /etc/nginx/templates/nginx.conf.template > /etc/nginx/nginx.conf

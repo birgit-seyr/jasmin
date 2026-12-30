@@ -230,10 +230,10 @@ http {
     # ------- Apex host: closed by design ---------------------------------
     # The product lives ONLY on subdomains (tenant hosts + the super-admin
     # host). The bare ${FRONTEND_DOMAIN} maps to the public schema and would
-    # otherwise serve an empty shell of the SPA. Everything 404s except the
-    # /health/ probes, which the deploy and rollback smoke tests and the
-    # uptime monitors hit here — /health/ and /health/ready/, both through the
-    # location below. This block is load-bearing, not cosmetic: with
+    # otherwise serve an empty shell of the SPA. Everything 404s except
+    # security.txt and the /health/ probes, which the deploy and rollback smoke
+    # tests and the uptime monitors hit here — /health/ and /health/ready/, both
+    # through the location below. This block is load-bearing, not cosmetic: with
     # the apex merely REMOVED from the wildcard block below, nginx's
     # default-server fallback would route apex requests straight back into
     # that block.
@@ -264,6 +264,12 @@ http {
         location ~ ^/health/(?:ready/)?$ {
             proxy_pass http://jasmin_backend;
             access_log off;
+        }
+
+        # Where to report a security problem; render_config.sh writes the file.
+        location = /.well-known/security.txt {
+            charset utf-8;
+            alias /etc/nginx/security.txt;
         }
 
         location / {
@@ -475,6 +481,14 @@ http {
             # Critical here — these are tenant invoice PDFs (PII): without
             # X-Frame-Options / CSP they could be framed for clickjacking.
             include /etc/nginx/security_headers.conf;
+        }
+
+        # Where to report a security problem; render_config.sh writes the file.
+        # The super-admin host has none: its allowlist refuses the people who
+        # would look for it.
+        location = /.well-known/security.txt {
+            charset utf-8;
+            alias /etc/nginx/security.txt;
         }
 
         # ------- SPA (frontend container) ----------------------------------

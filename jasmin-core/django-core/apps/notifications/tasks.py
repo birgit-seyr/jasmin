@@ -2,9 +2,10 @@
 
 Housekeeping tasks: ``cleanup_stale_email_logs`` (EmailLog retention pruning),
 ``reconcile_stale_background_jobs`` (marks worker-lost jobs failed + alerts),
-``prune_old_background_jobs`` (BackgroundJob retention pruning), and
+``prune_old_background_jobs`` (BackgroundJob retention pruning),
 ``huey_heartbeat`` (liveness signal for the consumer's Docker healthcheck and
-the Uptime Kuma push monitor).
+the Uptime Kuma push monitor), and ``check_alert_mail_login`` (daily login to
+the platform's mail account, reported to a push monitor of its own).
 
 Bootstrap reminder: nothing in this file runs until the ``HUEY`` config
 block in ``config/settings.py`` is uncommented and a worker process
@@ -21,6 +22,9 @@ import time
 import urllib.parse
 import urllib.request
 
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+from django.core.mail import get_connection
 from django.db.models import Q
 from django.utils import timezone
 from huey import crontab
@@ -246,20 +250,22 @@ _HEARTBEAT_FILE = os.environ.get("HUEY_HEARTBEAT_FILE", "/tmp/huey_heartbeat")  
 _MONITOR_PUSH_TIMEOUT_SECONDS = 5
 
 
-def _push_to_monitor() -> None:
-    """Report "up" to the Uptime Kuma push URL in ``KUMA_PUSH_HUEY_URL``.
+def _push_to_monitor(variable: str) -> None:
+    """Report "up" to the Uptime Kuma push URL in the environment ``variable``.
 
     No-op while the variable is unset. Any query string on the URL is replaced.
     A failed push only logs a warning — the monitor alerts on the missing push,
     and the task must keep running. The URL carries the monitor's token, so it
     stays out of the log.
     """
-    push_url = os.environ.get("KUMA_PUSH_HUEY_URL", "").strip()
+    push_url = os.environ.get(variable, "").strip()
     if not push_url:
         return
     parts = urllib.parse.urlsplit(push_url)
     if parts.scheme not in ("http", "https"):
-        log.warning("housekeeping.huey_heartbeat.push_skipped reason=scheme")
+        log.warning(
+            "housekeeping.monitor.push_skipped monitor=%s reason=scheme", variable
+        )
         return
     url = urllib.parse.urlunsplit(parts._replace(query="status=up&msg=OK", fragment=""))
     try:
@@ -268,7 +274,8 @@ def _push_to_monitor() -> None:
             pass
     except (OSError, ValueError, http.client.HTTPException) as error:
         log.warning(
-            "housekeeping.huey_heartbeat.push_failed error=%s",
+            "housekeeping.monitor.push_failed monitor=%s error=%s",
+            variable,
             type(error).__name__,
         )
 
@@ -283,4 +290,25 @@ def huey_heartbeat() -> None:
         log.exception(
             "housekeeping.huey_heartbeat.write_failed path=%s", _HEARTBEAT_FILE
         )
-    _push_to_monitor()
+    _push_to_monitor("KUMA_PUSH_HUEY_URL")
+
+
+@periodic_task(crontab(hour="6", minute="40"), retries=2, retry_delay=600)
+def check_alert_mail_login() -> None:
+    """Log in to the platform's SMTP server, send nothing, and report "up" to
+    the uptime monitor in ``KUMA_PUSH_SMTP_URL``.
+
+    Every operator alert is a mail through this one account, so a dead account
+    can't be reported by one. A failed login raises, for Huey's retries and the
+    log, and pushes nothing: the monitor alerts on the missing push. Does
+    nothing while the variable is unset. It proves the login only, not that a
+    mail reaches the inbox; the Monday health digest shows that.
+    """
+    if not os.environ.get("KUMA_PUSH_SMTP_URL", "").strip():
+        return
+    # Without both, Django's SMTP backend connects but skips the login.
+    if not (settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD):
+        raise ImproperlyConfigured("EMAIL_HOST_USER or EMAIL_HOST_PASSWORD is empty")
+    with get_connection():  # connects, logs in and quits
+        pass
+    _push_to_monitor("KUMA_PUSH_SMTP_URL")

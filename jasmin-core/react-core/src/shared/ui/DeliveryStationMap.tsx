@@ -106,6 +106,9 @@ export default function DeliveryStationMap({
         zoom={points.length ? SINGLE_MARKER_ZOOM : DEFAULT_ZOOM}
         scrollWheelZoom={false}
       >
+        {/* The one foreign host nginx/security_headers.conf lets images load
+            from. Development sends no such policy, so tiles from another host
+            would fail in production only. */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

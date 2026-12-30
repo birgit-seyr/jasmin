@@ -889,17 +889,16 @@ REST_FRAMEWORK = {
         "support_ticket_reply": "30/hour",
         # Each sync calls the HR system with its admin's token: don't hammer it.
         "hr_system_sync": "20/hour",
-        # Tenant-detection bootstrap (``CurrentTenantView``) is ``AllowAny`` and
-        # fires once on SPA load / refresh. Anti-flood only, keyed by IP;
-        # generous since many users behind one shared egress IP all bootstrap.
+        # Open to anyone, so anti-flood only, keyed by IP and generous, as many
+        # visitors may share one address: the tenant bootstrap
+        # (``CurrentTenantView``), once per page load; the web-app manifest and
+        # launcher icon, about once per app launch; and the lists the
+        # registration wizard reads (``public_read_actions``), about ten
+        # requests per visitor.
         "current_tenant": "60/minute",
-        # Web-app manifest + launcher icon (``TenantManifestView`` /
-        # ``TenantAppIconView``). Both are ``AllowAny`` because a browser
-        # fetches them without credentials, so they need the same anti-flood
-        # treatment as the bootstrap above. Fetched about once per app launch
-        # and then cached by the client, so these are anti-flood only.
         "tenant_manifest": "60/minute",
         "tenant_app_icon": "60/minute",
+        "public_read": "300/minute",
         # Super-admin login + step-up re-confirm. These authenticate via
         # ``SuperAdmin.check_password`` directly, NOT Django's
         # ``authenticate()``, so django-axes (which only hooks

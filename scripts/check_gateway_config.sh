@@ -12,11 +12,12 @@
 # with the origin gate off and on, runs `nginx -t` on each, and serves both:
 # which tenant requests get through, which client IP the backend sees, that
 # the origin secret never reaches it, that only the API takes a large body,
-# and that the access log masks the token of a mailed link and carries the
-# backend's request id. Last it runs the gateway's refresh of the edge list
-# (nginx/refresh_bunny_edges.sh) on answers read from files. A throwaway
-# self-signed certificate satisfies the ssl_certificate paths, and the hosts
-# entry lets nginx resolve the upstream names.
+# that security.txt is served and current, and that the access log masks the
+# token of a mailed link and carries the backend's request id. Last it runs the
+# gateway's refresh of the edge list (nginx/refresh_bunny_edges.sh) on answers
+# read from files. A throwaway self-signed certificate satisfies the
+# ssl_certificate paths, and the hosts entry lets nginx resolve the upstream
+# names.
 # =============================================================================
 set -eu
 apk add --no-cache openssl curl >/dev/null 2>&1
@@ -97,6 +98,17 @@ outside=$(code $tenant / -X POST --data-binary @/tmp/two_megabytes)
 inside=$(code $tenant /api/ -X POST --data-binary @/tmp/two_megabytes --max-time 10)
 [ "$inside" != 413 ] || { echo "FAIL: a 2 MB body to /api/ was refused"; exit 1; }
 echo "ok: bodies over 1 MB pass only under /api/"
+# security.txt on the apex and the tenant hosts, valid now and for under a year.
+now=$(date -u +%Y%m%d%H%M%S)
+for host in $FRONTEND_DOMAIN $tenant; do
+  security_txt=$(curl -sk --resolve "$host:443:127.0.0.1" "https://$host/.well-known/security.txt" || true)
+  expires=$(echo "$security_txt" | sed -n 's/^Expires: //p' | tr -dc 0-9)
+  if ! echo "$security_txt" | grep -q '^Contact: https://' ||
+    [ "${expires:-0}" -le "$now" ] || [ "${expires:-0}" -ge $((now + 10000000000)) ]; then
+    echo "FAIL: security.txt on $host"; echo "$security_txt"; exit 1
+  fi
+done
+echo "ok: security.txt is served and current"
 # The access log masks the token of a mailed link, in the request line and in
 # the referrer, and an address searched for in the email log.
 code $tenant /set-password/s3cretT0ken >/dev/null

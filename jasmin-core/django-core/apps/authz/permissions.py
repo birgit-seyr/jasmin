@@ -233,6 +233,14 @@ class RolePermissionsMixin:
         chosen = self.read_permission if is_read else self.write_permission
         return base + ([chosen()] if chosen else [])
 
+    def get_throttles(self):
+        if (
+            getattr(self, "action", None) in self.public_read_actions
+            and not self.request.user.is_authenticated
+        ):
+            self.throttle_scope = "public_read"
+        return super().get_throttles()
+
 
 # --- Mixin for plain APIView / GenericAPIView ---------------------------------
 

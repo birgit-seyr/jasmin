@@ -72,6 +72,24 @@ function pickupExtraItems(
   ].filter(Boolean);
 }
 
+/** The link to a photo kept elsewhere, while the station has none uploaded. A
+ *  link and not an image: an image would load from that host, and give it the
+ *  reader's IP address, as soon as the dialog opens. */
+function photoLinkItem(t: TFunction, station: DeliveryStation | undefined) {
+  const photoLink = station?.picture
+    ? undefined
+    : safeExternalHref(station?.photo_link);
+  // Without a scheme the browser would open it as a path of this site.
+  if (!photoLink || !/^https?:\/\//i.test(photoLink)) return null;
+  return (
+    <Descriptions.Item key="photo_link" label={t("delivery_stations.picture")}>
+      <Link href={photoLink} target="_blank" rel="noreferrer">
+        {t("delivery_stations.photo_open")}
+      </Link>
+    </Descriptions.Item>
+  );
+}
+
 interface DeliveryStationMemberModalProps {
   /** The station-day to show. ``null`` closes the modal. The rich station data
    *  (picture / messenger / contact) is fetched from its ``delivery_station``. */
@@ -113,7 +131,6 @@ export default function DeliveryStationMemberModal({
     Number.isFinite(lat) &&
     Number.isFinite(lon) &&
     (lat !== 0 || lon !== 0);
-  const pictureSrc = station?.picture || station?.photo_link || undefined;
   const addressLine = station
     ? [
         station.address,
@@ -147,9 +164,9 @@ export default function DeliveryStationMemberModal({
         <LoadingState />
       ) : (
         <Space orientation="vertical" size={12} className="w-full">
-          {pictureSrc && (
+          {station?.picture && (
             <Image
-              src={pictureSrc}
+              src={station.picture}
               alt={stationDay.delivery_station_short_name ?? ""}
               className="delivery-station-picture"
             />
@@ -192,6 +209,8 @@ export default function DeliveryStationMemberModal({
             <Descriptions.Item label={t("delivery_stations.address")}>
               {addressLine}
             </Descriptions.Item>
+
+            {photoLinkItem(t, station)}
 
             <Descriptions.Item label={t("delivery_stations.info")}>
               {station?.info ? (

@@ -517,6 +517,10 @@ def super_admin_token_refresh_view(request: Request) -> Response:
     return response
 
 
+# As the logout above, and the tenant refresh.
+set_throttle_scope(super_admin_token_refresh_view, "session")
+
+
 # --------------------------------------------------------------------------- #
 # Step-up authentication (super-admin variant)                                #
 # --------------------------------------------------------------------------- #

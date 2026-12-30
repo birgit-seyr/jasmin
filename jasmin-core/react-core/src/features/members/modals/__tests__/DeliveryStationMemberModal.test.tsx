@@ -120,4 +120,34 @@ describe("DeliveryStationMemberModal", () => {
     expect(within(row).getByText("unter der Matte").tagName).toBe("STRONG");
     expect(row.querySelector("img")).toBeNull();
   });
+
+  it("links to a photo kept elsewhere without loading it", () => {
+    loaded.station.photo_link = "https://photos.example/mill.jpg";
+    openModal();
+    expect(
+      screen.getByRole("link", { name: "delivery_stations.photo_open" }),
+    ).toHaveAttribute("href", "https://photos.example/mill.jpg");
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("shows the uploaded picture instead of the link", () => {
+    loaded.station.picture = "/media/mill.jpg";
+    loaded.station.photo_link = "https://photos.example/mill.jpg";
+    openModal();
+    expect(screen.getByAltText("Hof")).toHaveAttribute("src", "/media/mill.jpg");
+    expect(
+      screen.queryByText("delivery_stations.photo_open"),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["would run a script", "javascript:alert(1)"],
+    ["would open a path of this site", "photos.example/mill.jpg"],
+  ])("shows no link for an address that %s", (_what, address) => {
+    loaded.station.photo_link = address;
+    openModal();
+    expect(
+      screen.queryByText("delivery_stations.photo_open"),
+    ).not.toBeInTheDocument();
+  });
 });

@@ -323,6 +323,9 @@ services:
       # Uptime Kuma push URL (http://uptime-kuma:3001/api/push/<token>) that
       # huey_heartbeat calls every minute. Empty = no push.
       KUMA_PUSH_HUEY_URL: ${KUMA_PUSH_HUEY_URL:-}
+      # The same for check_alert_mail_login, which logs in to the platform's
+      # SMTP server every morning. Empty = no check.
+      KUMA_PUSH_SMTP_URL: ${KUMA_PUSH_SMTP_URL:-}
     volumes:
       - media_volume:/app/media
       - logs_volume:/app/logs
@@ -578,9 +581,11 @@ services:
     # origin's wildcard certificate, one on a tenant host the CDN's.
     #
     # backup.sh and huey push heartbeats to it over monitoring-net
-    # (KUMA_PUSH_BACKUP_URL, KUMA_PUSH_HUEY_URL). Kuma runs on the same VM,
-    # so it cannot report the whole host going down — that needs one check
-    # from another machine.
+    # (KUMA_PUSH_BACKUP_URL, KUMA_PUSH_HUEY_URL, and KUMA_PUSH_SMTP_URL for
+    # the login to the platform's mail account). Give Kuma a notification
+    # channel besides that account, or the SMTP monitor's own alert is lost
+    # with it. Kuma runs on the same VM, so it cannot report the whole host
+    # going down — that needs one check from another machine.
     #
     # Pinned to a patch release, like GlitchTip below. Bump via the docker
     # Dependabot entry.

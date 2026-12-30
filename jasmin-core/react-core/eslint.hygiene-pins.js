@@ -28,7 +28,7 @@ export const complexityPins = {
   "src/features/configuration/pages/ConfigurationGeneral.tsx": 26,
   "src/features/members/modals/AdminConfirmationModalMembers.tsx": 29,
   "src/features/members/modals/CoopSharesModal.tsx": 33,
-  "src/features/members/modals/DeliveryStationMemberModal.tsx": 42,
+  "src/features/members/modals/DeliveryStationMemberModal.tsx": 39,
   "src/features/members/pages/Members.tsx": 34,
   "src/features/public/pages/PublicLegalNoticePage.tsx": 58,
   "src/shared/modals/UserInfoModal.tsx": 49,
