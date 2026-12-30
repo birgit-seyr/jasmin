@@ -249,12 +249,12 @@ export default function DocumentationHarvest() {
           setSelectedStorage={setSelectedStorage}
         />
       </MobileStack>
-      {!isPast && !isMobile && (
+      {isStaff && !isPast && !isMobile && (
         <div className="bulk-actions-header">
           <strong>{t("commissioning.for_selected")}</strong>
         </div>
       )}
-      {!isPast && !isMobile && (
+      {isStaff && !isPast && !isMobile && (
         <div className="button-row-spaced">
           <BulkActionButton
             selectedIds={selectedRowKeys}
@@ -344,7 +344,9 @@ export default function DocumentationHarvest() {
         customEdit={customEdit}
         keyboardAddShortcut={true}
         permissions={permissions}
-        rowSelection={!isPast && !isMobile ? rowSelectionConfig : undefined}
+        rowSelection={
+          isStaff && !isPast && !isMobile ? rowSelectionConfig : undefined
+        }
         onSelectedRowsChange={handleRowSelectionChange}
         selectedRowKeys={selectedRowKeys}
         uniqueCheck={["share_article", "unit", "size"]}
@@ -384,7 +386,7 @@ export default function DocumentationHarvest() {
         </div>
       )}
       {!isMobile && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t("explainers.documentationharvest")}
         </ExplainerText>
       )}

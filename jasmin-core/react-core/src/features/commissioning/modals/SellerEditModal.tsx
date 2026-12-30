@@ -79,7 +79,7 @@ export default function SellerEditModal({
       />
       {certificatesOpen && (
         <OrganicCertificatesModal
-          visible
+          open
           onClose={() => {
             changed.current = true;
             setCertificatesOpen(false);

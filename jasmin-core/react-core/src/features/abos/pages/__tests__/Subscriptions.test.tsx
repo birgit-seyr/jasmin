@@ -154,15 +154,15 @@ vi.mock("@shared/modals", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   LoggingModal: () => null,
   SepaMandateDetailsModal: ({
-    isOpen,
+    open,
     memberName,
     onEdit,
   }: {
-    isOpen: boolean;
+    open: boolean;
     memberName: string;
     onEdit?: () => void;
   }) =>
-    isOpen ? (
+    open ? (
       <div data-testid="sepa-details">
         {memberName}
         {onEdit && (
@@ -181,24 +181,24 @@ vi.mock("@features/members/modals/SepaSetupModal", () => ({
 
 vi.mock("@features/abos/modals/CancelSubscriptionModal", () => ({
   CancelSubscriptionModal: ({
-    isOpen,
+    open,
     subscription,
   }: {
-    isOpen: boolean;
+    open: boolean;
     subscription: SubscriptionRecord | null;
   }) =>
-    isOpen ? <div data-testid="cancel-modal">{subscription?.id}</div> : null,
+    open ? <div data-testid="cancel-modal">{subscription?.id}</div> : null,
 }));
 
 vi.mock("@features/abos/modals/AdminConfirmationModalSubscriptions", () => ({
   AdminConfirmationModalSubscriptions: ({
-    isOpen,
+    open,
     onReject,
   }: {
-    isOpen: boolean;
+    open: boolean;
     onReject: () => void;
   }) =>
-    isOpen ? (
+    open ? (
       <div data-testid="confirm-modal">
         <button type="button" onClick={onReject}>
           reject instead
@@ -209,13 +209,13 @@ vi.mock("@features/abos/modals/AdminConfirmationModalSubscriptions", () => ({
 
 vi.mock("@features/abos/modals/RejectSubscriptionModal", () => ({
   RejectSubscriptionModal: ({
-    isOpen,
+    open,
     subscription,
   }: {
-    isOpen: boolean;
+    open: boolean;
     subscription: SubscriptionRecord | null;
   }) =>
-    isOpen ? <div data-testid="reject-modal">{subscription?.id}</div> : null,
+    open ? <div data-testid="reject-modal">{subscription?.id}</div> : null,
 }));
 
 vi.mock("@features/abos/modals/ExistingSubscriptionImportModal", () => ({

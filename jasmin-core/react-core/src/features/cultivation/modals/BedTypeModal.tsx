@@ -9,7 +9,7 @@ import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 
 interface BedTypeModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   onSuccess?: (created: BedType) => void;
   /** Pin above a parent modal when opened from within one. */
@@ -21,7 +21,7 @@ interface BedTypeModalProps {
  * a missing bed type can be added inline (mirrors the "add share article" flow).
  */
 const BedTypeModal: FC<BedTypeModalProps> = ({
-  isOpen,
+  open,
   onClose,
   onSuccess,
   zIndex,
@@ -63,7 +63,7 @@ const BedTypeModal: FC<BedTypeModalProps> = ({
   return (
     <Modal
       title={t("cultivation.new_bed_type")}
-      open={isOpen}
+      open={open}
       onOk={handleOk}
       onCancel={close}
       confirmLoading={saving}

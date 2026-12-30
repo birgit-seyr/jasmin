@@ -48,7 +48,7 @@ interface BackupDataRecord extends TableRecord {
 }
 
 interface BackupModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   data: BackupDataRecord | null;
   year: number;
@@ -64,7 +64,7 @@ interface BackupModalProps {
 }
 
 export default function BackupModal({
-  visible,
+  open,
   onClose,
   data,
   year,
@@ -145,7 +145,7 @@ export default function BackupModal({
   // from `data` then, leaving the amounts the row already holds alone.
   const builtForIdRef = useRef<Key | null>(null);
   useEffect(() => {
-    if (!visible) {
+    if (!open) {
       builtForIdRef.current = null; // reset so a reopen rebuilds from fresh data
       return;
     }
@@ -178,7 +178,7 @@ export default function BackupModal({
         ...amounts,
       },
     ]);
-  }, [visible, data, amountKeys]);
+  }, [open, data, amountKeys]);
 
   const handleDataChange = useCallback((newData: TableRecord[]) => {
     setBackupData(newData as BackupDataRecord[]);
@@ -414,7 +414,7 @@ export default function BackupModal({
           ""
         )
       }
-      open={visible}
+      open={open}
       onCancel={onClose}
       width={800}
       destroyOnHidden

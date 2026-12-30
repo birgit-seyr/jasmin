@@ -517,7 +517,7 @@ export default function CustomerOrderPage() {
         </Col>
       </Row>
       {isOffice && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t("explainers.customer_order")}
         </ExplainerText>
       )}

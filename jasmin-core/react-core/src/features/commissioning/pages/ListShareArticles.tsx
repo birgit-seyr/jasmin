@@ -226,7 +226,7 @@ export default function ListShareArticles() {
         onSearchTextChange={list.setSearchText}
         keyboardAddShortcut={true}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.list_share_articles")}
         {sells_to_resellers &&
           ` ${t("explainers.list_share_articles_resellers")}`}
@@ -252,7 +252,7 @@ export default function ListShareArticles() {
       />
 
       <ShareArticlePriceModal
-        visible={modalVisible}
+        open={modalVisible}
         onClose={handleCloseModal}
         share_article={selectedShareArticleId}
         share_article_name={selectedShareArticleName}

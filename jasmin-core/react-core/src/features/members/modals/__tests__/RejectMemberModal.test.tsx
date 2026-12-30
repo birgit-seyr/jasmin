@@ -34,7 +34,7 @@ const MEMBER = {
 function renderModal() {
   render(
     <RejectMemberModal
-      isOpen
+      open
       onClose={vi.fn()}
       member={MEMBER}
       reason=""

@@ -139,7 +139,7 @@ export default function ShareArticleEditModal({
       )}
       {pricesOpen && (
         <PriceModal
-          visible
+          open
           onClose={() => setPricesOpen(false)}
           onSave={markChanged}
           share_article={shareArticleId}

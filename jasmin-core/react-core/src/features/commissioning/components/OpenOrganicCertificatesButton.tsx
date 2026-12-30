@@ -27,7 +27,7 @@ export default function OpenOrganicCertificatesButton({
       label={t("resellers.organic_certificates")}
       renderDialog={(close) => (
         <OrganicCertificatesModal
-          visible
+          open
           reseller={sellerId}
           reseller_name={sellerName}
           onClose={() => {

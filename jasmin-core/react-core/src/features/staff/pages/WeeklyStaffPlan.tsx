@@ -475,7 +475,7 @@ export default function WeeklyStaffPlan() {
           )}
         </div>
       </DndGrid>
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.weekly_plan")}
       </ExplainerText>
     </>

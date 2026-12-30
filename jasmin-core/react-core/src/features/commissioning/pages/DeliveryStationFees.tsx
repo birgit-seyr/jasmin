@@ -240,7 +240,7 @@ export default function DeliveryStationFees() {
         fetchCsv={fetchFeesCsv}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.station_fees")}
       </ExplainerText>
     </div>

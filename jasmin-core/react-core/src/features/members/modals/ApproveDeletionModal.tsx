@@ -43,6 +43,17 @@ const MODEL_LABEL_KEYS: Record<string, string> = {
   "commissioning.TheoreticalPurchase": "gdpr.preview.model.planned_purchase",
   "commissioning.TheoreticalWashAmount": "gdpr.preview.model.planned_washing",
   "commissioning.TheoreticalCleanAmount": "gdpr.preview.model.planned_cleaning",
+  "commissioning.AdditionalTheoreticalHarvest":
+    "gdpr.preview.model.additional_harvest",
+  "commissioning.AdditionalTheoreticalPurchase":
+    "gdpr.preview.model.additional_purchase",
+  "commissioning.AdditionalTheoreticalWashAmount":
+    "gdpr.preview.model.additional_washing",
+  "commissioning.AdditionalTheoreticalCleanAmount":
+    "gdpr.preview.model.additional_cleaning",
+  "commissioning.Harvest": "gdpr.preview.model.harvest",
+  "commissioning.Purchase": "gdpr.preview.model.purchase",
+  "commissioning.MovementShareArticle": "gdpr.preview.model.stock_movement",
 };
 const SIDE_CHANNEL_KEYS: Record<string, string> = {
   auditlog: "gdpr.preview.side_channel.auditlog",

@@ -345,7 +345,7 @@ export default function ListResellers() {
       {offersUserAccounts && (
         <>
           <UserInfoModal
-            isOpen={isUserInfoModalOpen}
+            open={isUserInfoModalOpen}
             onClose={handleCloseUserInfoModal}
             record={selectedUserRecord}
             onSendInvitation={handleSendInvitation}
@@ -382,7 +382,7 @@ export default function ListResellers() {
           />
         </>
       )}
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t(
           offersUserAccounts
             ? "explainers.list_resellers"

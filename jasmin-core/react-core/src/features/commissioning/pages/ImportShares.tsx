@@ -523,7 +523,7 @@ export default function ImportShares() {
         </Spin>
       </Card>
 
-      <ExplainerText title={t("common.info")} maxWidth="75%">
+      <ExplainerText maxWidth="75%">
         <Flex vertical gap="1em">
           <div>
             <strong>{t("import_shares.explainer.apply_heading")}</strong>

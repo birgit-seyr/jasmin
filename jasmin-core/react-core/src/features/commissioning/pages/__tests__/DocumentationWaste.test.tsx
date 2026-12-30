@@ -103,14 +103,14 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
 // adds an article to the farm, as saving the real one does.
 vi.mock("@features/commissioning/modals", () => ({
   ShareArticleModal: function ShareArticleModal(props: {
-    isOpen: boolean;
+    open: boolean;
     onSuccess?: (saved: Record<string, unknown>) => void;
   }) {
     const create = () => {
       farm.articles = [...farm.articles, CHARD];
       props.onSuccess?.({ ...CHARD });
     };
-    return props.isOpen ? (
+    return props.open ? (
       <div role="dialog" aria-label="commissioning.add_share_article">
         <button type="button" onClick={create}>create share article</button>
       </div>

@@ -318,12 +318,12 @@ export default function DocumentationCurrentStock() {
           setSelectedStorage={setSelectedStorage}
         />
       </MobileStack>
-      {!isPast && !isMobile && (
+      {isStaff && !isPast && !isMobile && (
         <div className="bulk-actions-header">
           <strong>{t("commissioning.for_selected")}</strong>
         </div>
       )}
-      {!isPast && !isMobile && (
+      {isStaff && !isPast && !isMobile && (
         <div className="button-row-spaced">
           <BulkActionButton
             selectedIds={selectedRowKeys}
@@ -392,7 +392,9 @@ export default function DocumentationCurrentStock() {
         customEdit={customEdit}
         customUpdate={customUpdate}
         permissions={permissions}
-        rowSelection={!isPast && !isMobile ? rowSelectionConfig : undefined}
+        rowSelection={
+          isStaff && !isPast && !isMobile ? rowSelectionConfig : undefined
+        }
         onSelectedRowsChange={handleRowSelectionChange}
         selectedRowKeys={selectedRowKeys}
         uniqueCheck={["share_article", "unit", "size"]}
@@ -417,7 +419,7 @@ export default function DocumentationCurrentStock() {
       />
 
       {!isMobile && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t("explainers.currentstock")}
         </ExplainerText>
       )}

@@ -21,7 +21,7 @@ interface UserRecord {
 }
 
 interface UserInfoModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   record: UserRecord | null;
   /** Send a fresh invitation (no existing user account). */
@@ -73,7 +73,7 @@ function newInvitationLabelKey(
 }
 
 const UserInfoModal: FC<UserInfoModalProps> = ({
-  isOpen,
+  open,
   onClose,
   record,
   onSendInvitation,
@@ -121,7 +121,7 @@ const UserInfoModal: FC<UserInfoModalProps> = ({
   return (
     <Modal
       title={t("members.user_info_modal_title")}
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={null}
       width={700}

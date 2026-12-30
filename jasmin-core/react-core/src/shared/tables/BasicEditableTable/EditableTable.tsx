@@ -972,7 +972,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
 
       <div onKeyDownCapture={loading ? holdKeys : undefined}>
         <EditableModal
-          visible={isModalVisible}
+          open={isModalVisible}
           onCancel={handleModalCancel}
           onSave={handleModalSave}
           record={modalRecord}

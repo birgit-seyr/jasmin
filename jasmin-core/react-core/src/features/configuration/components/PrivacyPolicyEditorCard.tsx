@@ -149,7 +149,7 @@ export default function PrivacyPolicyEditorCard() {
 
       <RichTextEditorModal
         key={modalNonce}
-        visible={modalVisible}
+        open={modalVisible}
         onClose={() => setModalVisible(false)}
         value={current}
         onSave={handleSave}

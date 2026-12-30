@@ -179,7 +179,7 @@ export default function DocumentationWaste() {
         disabled={isPast}
         onSuccess={() => refetchShareArticles()}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.waste")}
       </ExplainerText>
     </div>

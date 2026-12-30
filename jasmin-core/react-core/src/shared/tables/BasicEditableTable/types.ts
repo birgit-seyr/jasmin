@@ -340,7 +340,7 @@ export interface UseEditableTableReturn<T extends TableRecord = TableRecord> {
 
 // ─── EditableModal Props ────────────────────────────────────────────────────
 export interface EditableModalProps<T extends TableRecord = TableRecord> {
-  visible: boolean;
+  open: boolean;
   onCancel: () => void;
   onSave: (values: Record<string, unknown>) => Promise<void>;
   record: T | null;

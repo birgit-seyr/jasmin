@@ -24,7 +24,7 @@ import {
 import type { SubscriptionRecord } from "@features/abos/pages/types";
 
 interface AdminConfirmationModalSubscriptionsProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   subscription: SubscriptionRecord | null;
   onConfirm?: () => void;
@@ -55,7 +55,7 @@ const emailNoteKey = (subscription: SubscriptionRecord, onboardingMode: boolean)
 
 export const AdminConfirmationModalSubscriptions: FC<
   AdminConfirmationModalSubscriptionsProps
-> = ({ isOpen, onClose, subscription, onConfirm, onReject, loading = false }) => {
+> = ({ open, onClose, subscription, onConfirm, onReject, loading = false }) => {
   const { t } = useTranslation();
   const { formatDate, formatDateWithFallback } = useDateFormat();
   const variationLabel = useVariationLabel();
@@ -73,7 +73,7 @@ export const AdminConfirmationModalSubscriptions: FC<
   // office should see right here.
   const { data: profiles } = usePaymentsBillingProfilesList(
     { member: subscription?.member },
-    { query: { enabled: isOpen && !!subscription?.member } },
+    { query: { enabled: open && !!subscription?.member } },
   );
   const billingProfile = useMemo<BillingProfile | undefined>(() => {
     // Server filters to this member (one profile per member), so take the first.
@@ -111,7 +111,7 @@ export const AdminConfirmationModalSubscriptions: FC<
           ? t("members.rejected_modal_title")
           : t("members.admin_confirmation_title")
       }
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={adminConfirmationFooter({
         isTerminal,

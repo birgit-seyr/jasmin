@@ -188,7 +188,7 @@ export default function ListDeliveryStations() {
       />
 
       <DeliveryStationDetailModal
-        visible={isDeliveryStationDetailModalOpen}
+        open={isDeliveryStationDetailModalOpen}
         onClose={() => {
           setIsDeliveryStationDetailModalOpen(false);
           setSelectedDeliveryStationDetailData(null);
@@ -212,7 +212,7 @@ export default function ListDeliveryStations() {
         onClose={() => setFeeModalStation(null)}
         onSaved={() => setFeeModalStation(null)}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.list_delivery_stations")}
       </ExplainerText>
       <CsvImportButton

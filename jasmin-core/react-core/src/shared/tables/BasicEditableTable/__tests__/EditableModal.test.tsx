@@ -27,7 +27,7 @@ const RECORD: Row = { key: "1", id: "1", name: "Carrots" };
 function renderModal(columns: EditableColumnConfig<Row>[]) {
   render(
     <EditableModal<Row>
-      visible
+      open
       record={RECORD}
       columns={columns}
       onCancel={vi.fn()}

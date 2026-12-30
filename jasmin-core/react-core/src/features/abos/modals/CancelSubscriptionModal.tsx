@@ -17,7 +17,7 @@ import type { SubscriptionRecord } from "@features/abos/pages/types";
 const { Title, Paragraph, Text } = Typography;
 
 interface CancelSubscriptionModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   subscription: SubscriptionRecord | null;
   /** Fires after the API call succeeds so the parent can refetch /
@@ -45,7 +45,7 @@ interface CancelSubscriptionModalProps {
  * and ``test_subscription_serializer_locks.py``.
  */
 export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
-  isOpen,
+  open,
   onClose,
   subscription,
   onCancelled,
@@ -71,11 +71,11 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
   // a quick double-click on the per-row Cancel button. The picker's
   // ``disabledDate`` still constrains the choice to valid Sundays
   // inside ``[next_sunday, valid_until]``.
-  const resetKey = `${isOpen}:${subscription?.id}`;
+  const resetKey = `${open}:${subscription?.id}`;
   const [previousResetKey, setPreviousResetKey] = useState(resetKey);
   if (resetKey !== previousResetKey) {
     setPreviousResetKey(resetKey);
-    if (isOpen) {
+    if (open) {
       setEffectiveAt(null);
       setReason("");
     }
@@ -144,7 +144,7 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
   return (
     <Modal
       title={t("members.cancel_abo_modal_title")}
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={
         <ModalCancelSaveFooter

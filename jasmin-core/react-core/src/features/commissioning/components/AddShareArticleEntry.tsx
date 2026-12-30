@@ -22,7 +22,7 @@ const AddShareArticleEntry: FC<AddShareArticleEntryProps> = ({
   return (
     <>
       <ShareArticleModal
-        isOpen={isOpen}
+        open={isOpen}
         onClose={() => setIsOpen(false)}
         onSuccess={(data) => {
           setIsOpen(false);

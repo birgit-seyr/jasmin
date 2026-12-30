@@ -18,7 +18,7 @@ import { useCurrency, useTenant } from "@hooks/index";
 const { Text } = Typography;
 
 interface MemberCoopSharesModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   memberId: string;
   /** Exit date if the membership is cancelled — blocks subscribing new shares. */
@@ -33,7 +33,7 @@ interface MemberCoopSharesModalProps {
  * before submitting. Office users use the richer (editable) CoopSharesModal.
  */
 export default function MemberCoopSharesModal({
-  isOpen,
+  open,
   onClose,
   memberId,
   memberCancelledEffectiveAt = null,
@@ -57,7 +57,7 @@ export default function MemberCoopSharesModal({
   // here; the shares being subscribed now are themselves pending until the
   // office confirms them (see the note below).
   const { data: myData } = useCommissioningMyMemberDataRetrieve({
-    query: { enabled: isOpen },
+    query: { enabled: open },
   });
   // Held shares count at the value each was subscribed at; the shares being
   // subscribed now take the tenant's current value.
@@ -110,7 +110,7 @@ export default function MemberCoopSharesModal({
   // and the backend records a ConsentRecord as proof. No document → no gate.
   const { data: contractDoc } = useCommissioningConsentDocumentsCurrentRetrieve(
     { kind: ConsentDocumentKind.coop_contract, locale },
-    { query: { enabled: isOpen, retry: false } },
+    { query: { enabled: open, retry: false } },
   );
   const contractRequired = Boolean(contractDoc);
   // A member who has left the co-op cannot subscribe new shares (the backend
@@ -134,7 +134,7 @@ export default function MemberCoopSharesModal({
 
   return (
     <Modal
-      open={isOpen}
+      open={open}
       onCancel={() => {
         reset();
         onClose();

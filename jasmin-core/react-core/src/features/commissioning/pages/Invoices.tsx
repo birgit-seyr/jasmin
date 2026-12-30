@@ -729,13 +729,13 @@ export default function Invoices() {
         ? renderTableView()
         : renderGroupedView()}
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.invoices")}
       </ExplainerText>
 
       {modalVisible && selectedInvoiceId && (
         <InvoiceModal
-          visible={modalVisible}
+          open={modalVisible}
           onClose={handleCloseModal}
           invoiceId={selectedInvoiceId}
         />

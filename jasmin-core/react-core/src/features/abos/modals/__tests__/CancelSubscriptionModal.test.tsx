@@ -128,7 +128,7 @@ function renderModal(overrides: Record<string, unknown> = {}) {
   const onCancelled = vi.fn();
   render(
     <CancelSubscriptionModal
-      isOpen
+      open
       onClose={onClose}
       onCancelled={onCancelled}
       subscription={abo as never}

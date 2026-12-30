@@ -100,7 +100,7 @@ type Row = Record<string, unknown>;
 type RowAction = ((record: Row) => void) | undefined;
 type LoginInfo = { account_status?: string; is_invitation_expired?: boolean };
 type UserInfoModalStubProps = {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   record: Row | null;
   extra?: React.ReactNode;
@@ -137,8 +137,8 @@ const stubs = vi.hoisted(() => ({
 vi.mock("@shared/modals", () => ({
   UserInfoModal: (props: UserInfoModalStubProps) => {
     stubs.userInfo = props;
-    const { isOpen, onClose, record, extra, ...actions } = props;
-    if (!isOpen || !record) return null;
+    const { open, onClose, record, extra, ...actions } = props;
+    if (!open || !record) return null;
     const login = record.linked_user_info as LoginInfo | null;
     const expiry = login?.is_invitation_expired ? ", expired" : "";
     const buttons: [string, RowAction][] = [

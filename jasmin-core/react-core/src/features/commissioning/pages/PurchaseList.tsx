@@ -639,7 +639,7 @@ export default function PurchaseList() {
         onSuccess={() => refetchShareArticles()}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.purchase_list")}
       </ExplainerText>
     </div>

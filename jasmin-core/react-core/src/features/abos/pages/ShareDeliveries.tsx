@@ -506,7 +506,7 @@ export default function ShareDeliveries() {
         rowClassName={rowClassName}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.share_deliveries_overview")}
       </ExplainerText>
     </div>

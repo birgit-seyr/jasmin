@@ -404,12 +404,12 @@ export default function Subscriptions() {
       />
       <DateRangeStatusLegend />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.abos")}
       </ExplainerText>
 
       <AdminConfirmationModalSubscriptions
-        isOpen={isAdminConfirmationModalOpen}
+        open={isAdminConfirmationModalOpen}
         onClose={handleCloseAdminConfirmationModal}
         subscription={selectedSubscriptionForConfirmation}
         onConfirm={() => handleConfirmSubscription(invalidateData)}
@@ -424,7 +424,7 @@ export default function Subscriptions() {
       />
 
       <RejectSubscriptionModal
-        isOpen={isRejectModalOpen}
+        open={isRejectModalOpen}
         onClose={handleCloseRejectModal}
         subscription={selectedSubscriptionForRejection}
         reason={rejectionReason}
@@ -437,7 +437,7 @@ export default function Subscriptions() {
       />
 
       <LoggingModal
-        isOpen={loggingModalOpen}
+        open={loggingModalOpen}
         onClose={() => {
           setLoggingModalOpen(false);
           setLoggingRecord(null);
@@ -447,7 +447,7 @@ export default function Subscriptions() {
       />
 
       <CancelSubscriptionModal
-        isOpen={cancelModalOpen}
+        open={cancelModalOpen}
         onClose={() => {
           setCancelModalOpen(false);
           setCancelRecord(null);
@@ -457,7 +457,7 @@ export default function Subscriptions() {
       />
 
       <SepaMandateDetailsModal
-        isOpen={sepaModalOpen}
+        open={sepaModalOpen}
         onClose={() => setSepaModalOpen(false)}
         status={sepaModalState.status}
         memberName={sepaModalState.memberName}

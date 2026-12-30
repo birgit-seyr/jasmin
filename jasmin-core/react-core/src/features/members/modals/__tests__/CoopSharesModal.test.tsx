@@ -134,7 +134,7 @@ function renderModal({
   render(
     <QueryClientProvider client={queryClient}>
       <CoopSharesModal
-        isOpen
+        open
         onClose={vi.fn()}
         memberId="member-1"
         memberName="Ada Lovelace"

@@ -24,7 +24,7 @@ const CRATE_NET_PRICE_API: TimeBoundModalApi<CrateNetPrice> = {
 };
 
 interface CratePriceModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   crate: string | null;
   crate_name: string;
@@ -32,7 +32,7 @@ interface CratePriceModalProps {
 }
 
 export default function CratePriceModal({
-  visible,
+  open,
   onClose,
   crate,
   crate_name,
@@ -76,7 +76,7 @@ export default function CratePriceModal({
 
   return (
     <TimeBoundEditorModal<CrateNetPrice, CrateNetPrice>
-      visible={visible}
+      open={open}
       onClose={onClose}
       title={
         <div>

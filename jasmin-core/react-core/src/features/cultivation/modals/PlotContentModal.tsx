@@ -37,7 +37,7 @@ interface PlotLike {
 }
 
 interface PlotContentModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   plot: PlotLike | null;
 }
@@ -50,7 +50,7 @@ interface PlotContentModalProps {
  * quick-create {@link BedTypeModal} so a missing bed type can be added inline.
  */
 const PlotContentModal: FC<PlotContentModalProps> = ({
-  visible,
+  open,
   onClose,
   plot,
 }) => {
@@ -63,7 +63,7 @@ const PlotContentModal: FC<PlotContentModalProps> = ({
     data: rawData,
     isLoading,
     isFetching,
-  } = useCultivationPlotContentsList({ query: { enabled: visible } });
+  } = useCultivationPlotContentsList({ query: { enabled: open } });
 
   const rows = useMemo<PlotContentRow[]>(
     () =>
@@ -172,7 +172,7 @@ const PlotContentModal: FC<PlotContentModalProps> = ({
     <>
       <Modal
         title={`${t("cultivation.list_plot_contents")} — ${plot?.name || ""}`}
-        open={visible}
+        open={open}
         onCancel={onClose}
         width={720}
         destroyOnHidden
@@ -209,7 +209,7 @@ const PlotContentModal: FC<PlotContentModalProps> = ({
       </Modal>
 
       <BedTypeModal
-        isOpen={bedTypeModalOpen}
+        open={bedTypeModalOpen}
         onClose={() => setBedTypeModalOpen(false)}
         onSuccess={() => {
           setBedTypeModalOpen(false);

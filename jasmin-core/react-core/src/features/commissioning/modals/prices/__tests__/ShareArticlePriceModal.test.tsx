@@ -169,7 +169,7 @@ function renderModal() {
     <QueryClientProvider client={queryClient}>
       {profiler.wrap(
         <ShareArticlePriceModal
-          visible
+          open
           onClose={vi.fn()}
           onSave={onSave}
           share_article="art-carrot"

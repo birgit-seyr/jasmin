@@ -32,7 +32,7 @@ import { CancelMembershipModal } from "../CancelMembershipModal";
 function renderModal(self = false) {
   render(
     <CancelMembershipModal
-      isOpen
+      open
       onClose={vi.fn()}
       memberId={self ? null : "member-1"}
       memberName="Ada Lovelace"

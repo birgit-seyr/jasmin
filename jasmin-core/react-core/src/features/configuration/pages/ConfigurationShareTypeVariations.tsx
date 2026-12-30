@@ -596,13 +596,13 @@ export default function ConfigurationShareTypeVariations() {
       )}
 
       <ShareTypeVariationModal
-        visible={shareTypeVariationModal.visible}
+        open={shareTypeVariationModal.visible}
         share_type={shareTypeVariationModal.shareType}
         share_type_name={shareTypeVariationModal.shareTypeName}
         onClose={closeShareTypeVariationModal}
         onSave={handleSaveShareTypeVariations}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t(
           offersShareTypes
             ? "explainers.share_type_variations"

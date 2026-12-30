@@ -207,7 +207,7 @@ export default function Jokers() {
       <h2 className="mt-2em">{t("abos.donation_jokers")}</h2>
       {boxTable(donationColumns, donationRows, donationFetching)}
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.amount_jokers")}
       </ExplainerText>
     </div>

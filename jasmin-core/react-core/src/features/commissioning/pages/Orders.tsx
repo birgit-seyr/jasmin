@@ -518,12 +518,12 @@ export default function Orders() {
         />
       </div>
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.orders")}
       </ExplainerText>
 
       <DeliveryNoteModal
-        visible={deliveryNoteModalVisible}
+        open={deliveryNoteModalVisible}
         onClose={() => {
           setDeliveryNoteModalVisible(false);
           fetchData();
@@ -531,7 +531,7 @@ export default function Orders() {
         deliveryNoteId={orderState.deliveryNoteId}
       />
       <InvoiceModal
-        visible={invoiceModalVisible}
+        open={invoiceModalVisible}
         onClose={() => {
           setInvoiceModalVisible(false);
           fetchData();

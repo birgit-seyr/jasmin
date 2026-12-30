@@ -54,7 +54,7 @@ function LoginHint({ member }: { member: MemberRecord }) {
 }
 
 interface AdminConfirmationModalMembersProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   member: MemberRecord | null;
   /** Receives the confirm request body: ``confirmed_at`` while the tenant's
@@ -75,7 +75,7 @@ interface AdminConfirmationModalMembersProps {
 export const AdminConfirmationModalMembers: FC<
   AdminConfirmationModalMembersProps
 > = ({
-  isOpen,
+  open,
   onClose,
   member,
   onConfirm,
@@ -158,7 +158,7 @@ export const AdminConfirmationModalMembers: FC<
           ? t("members.rejected_modal_title")
           : t("members.admin_confirmation_title")
       }
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={
         isRejected

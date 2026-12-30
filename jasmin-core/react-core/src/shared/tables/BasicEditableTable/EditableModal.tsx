@@ -18,7 +18,7 @@ interface ProcessedColumn<T extends TableRecord = TableRecord>
 }
 
 const EditableModal = <T extends TableRecord = TableRecord>({
-  visible,
+  open,
   onCancel,
   onSave,
   record,
@@ -38,7 +38,7 @@ const EditableModal = <T extends TableRecord = TableRecord>({
   // form again then would put back what the user has typed over.
   const filledForKeyRef = useRef<Key | null>(null);
   useEffect(() => {
-    if (!visible || !record) {
+    if (!open || !record) {
       filledForKeyRef.current = null;
       return;
     }
@@ -94,7 +94,7 @@ const EditableModal = <T extends TableRecord = TableRecord>({
         form.getFieldInstance(firstEditableColumn.dataIndex)?.focus?.();
       }, 100);
     }
-  }, [visible, record, columns, customEdit, form]);
+  }, [open, record, columns, customEdit, form]);
 
   const handleSave = async () => {
     try {
@@ -332,7 +332,7 @@ const EditableModal = <T extends TableRecord = TableRecord>({
           ? t("table.add_record")
           : t("table.edit_record")
       }
-      open={visible}
+      open={open}
       onOk={handleSave}
       onCancel={onCancel}
       width="30em"

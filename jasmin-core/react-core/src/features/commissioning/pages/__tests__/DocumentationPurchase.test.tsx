@@ -110,10 +110,10 @@ vi.mock("@features/commissioning/modals", async () => ({
   ExportCsvPurchase: (await import("@features/commissioning/modals/csv/ExportCsvPurchase"))
     .default,
   ShareArticleModal: function ShareArticleModal(props: {
-    isOpen: boolean; onSuccess?: (saved: object) => void; defaultValues?: object;
+    open: boolean; onSuccess?: (saved: object) => void; defaultValues?: object;
   }) {
     articleForm.defaultValues = props.defaultValues;
-    if (!props.isOpen) return null;
+    if (!props.open) return null;
     return (
       <div role="dialog" aria-label="Article form">
         <button type="button" onClick={() => props.onSuccess?.({ name: "Kale" })}>
@@ -969,8 +969,7 @@ describe("DocumentationPurchase CSV export", () => {
     await pickPreset(dialog, "common.this_month");
     await userEvent.click(downloadIn(dialog));
     await waitFor(() => expect(savedFiles.names).toHaveLength(1));
-    const range = { date_from: "2026-10-01", date_to: "2026-10-31" };
-    expect(api.exportCsv).toHaveBeenCalledWith({ ...range, summed: false });
+    expect(api.exportCsv).toHaveBeenCalledWith({ date_from: "2026-10-01", date_to: "2026-10-31", summed: false });
     expect(savedFiles.names[0]).toMatch(/^[a-z]+_2026-10-01_2026-10-31\.csv$/);
   });
 });
@@ -982,6 +981,9 @@ describe("DocumentationPurchase roles", () => {
     await listed();
     expect(screen.queryByRole("button", { name: ADD_ROW })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: EDIT_OR_DELETE })).not.toBeInTheDocument();
+    expect(screen.queryByText("commissioning.for_selected")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: TAKE_OVER })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     await userEvent.click(within(rowOf("Apples")).getByText("30,00"));
     expect(screen.queryByRole("button", { name: "table.save" })).not.toBeInTheDocument();
     expect(within(rowOf("Apples")).queryByRole("textbox")).not.toBeInTheDocument();

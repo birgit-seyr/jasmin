@@ -74,7 +74,7 @@ type Row = Record<string, unknown>;
 type DialogStubProps = { open: boolean; onClose: () => void };
 type ExportCsvStubProps = DialogStubProps & { columns: { dataIndex?: string }[]; data: Row[]; filename?: string };
 type PriceModalStubProps = {
-  visible: boolean; onClose: () => void; share_article: string | null; share_article_name: string;
+  open: boolean; onClose: () => void; share_article: string | null; share_article_name: string;
 };
 type TemplateStubProps = {
   columns: { dataIndex?: string | number }[]; filename: string; modelName?: string;
@@ -107,8 +107,8 @@ vi.mock("@features/commissioning/modals", () => {
       stubs.priceExport = props;
       return <PriceExport open={props.open} onClose={props.onClose} />;
     },
-    ShareArticleExtraPriceModal: ({ visible, onClose, share_article, share_article_name }: PriceModalStubProps) =>
-      visible ? (
+    ShareArticleExtraPriceModal: ({ open, onClose, share_article, share_article_name }: PriceModalStubProps) =>
+      open ? (
         <div role="dialog" aria-label="Prices">
           <p>{`Prices of ${share_article_name} (${share_article})`}</p>
           <button type="button" onClick={onClose}>Close prices</button>

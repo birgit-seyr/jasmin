@@ -143,7 +143,7 @@ export default function DocumentationOverview() {
         className="custom-jasmin-table w-max"
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.documentation_overview")}
       </ExplainerText>
     </div>

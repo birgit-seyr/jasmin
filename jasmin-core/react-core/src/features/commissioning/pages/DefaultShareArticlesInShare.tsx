@@ -286,7 +286,7 @@ export default function DefaultShareArticlesInShare() {
         />
       )}
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.default_share_articles_in_share")}
       </ExplainerText>
     </div>

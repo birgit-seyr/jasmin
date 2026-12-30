@@ -16,7 +16,7 @@ export default function PackingListBoxesExplainer({
   const { t } = useTranslation();
   const offersDeliveryStations = useCapability("delivery_stations");
   return (
-    <ExplainerText title={t("common.info")}>
+    <ExplainerText>
       {t(
         importsShareAmounts
           ? "explainers.packing_list_boxes_imported"

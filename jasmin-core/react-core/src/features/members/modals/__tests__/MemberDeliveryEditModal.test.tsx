@@ -115,7 +115,7 @@ function renderModal({
   const onCancel = vi.fn();
   render(
     <MemberDeliveryEditModal
-      visible
+      open
       delivery={delivery}
       onSuccess={onSuccess}
       onCancel={onCancel}

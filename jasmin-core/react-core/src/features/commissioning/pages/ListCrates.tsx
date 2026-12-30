@@ -177,7 +177,7 @@ export default function ListCrates() {
         onSearchTextChange={list.setSearchText}
         keyboardAddShortcut={true}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.list_crates")}
       </ExplainerText>
 
@@ -187,7 +187,7 @@ export default function ListCrates() {
       />
 
       <CratePriceModal
-        visible={modalVisible}
+        open={modalVisible}
         onClose={handleCloseModal}
         crate={selectedCrateId}
         crate_name={selectedCrateName}

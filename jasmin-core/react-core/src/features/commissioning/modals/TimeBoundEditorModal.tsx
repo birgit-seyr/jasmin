@@ -44,7 +44,7 @@ export interface TimeBoundModalApi<TCreate, TUpdate = TCreate> {
 }
 
 export interface TimeBoundEditorModalProps<T, TCreate = T, TUpdate = TCreate> {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   title: ReactNode;
   width?: number | string;
@@ -87,7 +87,7 @@ export interface TimeBoundEditorModalProps<T, TCreate = T, TUpdate = TCreate> {
  * certificates and the target weights.
  */
 export default function TimeBoundEditorModal<T, TCreate = T, TUpdate = TCreate>({
-  visible,
+  open,
   onClose,
   title,
   // Fixed default (NOT ``max-content``): an AntD Modal sized to content
@@ -134,7 +134,7 @@ export default function TimeBoundEditorModal<T, TCreate = T, TUpdate = TCreate>(
   // (cached under the global staleTime:0) shows a grid refresh spinner while
   // the list refetches, instead of silently swapping the rows.
   const { data: rawData, isLoading: loading, isFetching } = listHook(listParams, {
-    query: { enabled: visible && !!fkValue },
+    query: { enabled: open && !!fkValue },
   });
 
   const data = useMemo(
@@ -183,7 +183,7 @@ export default function TimeBoundEditorModal<T, TCreate = T, TUpdate = TCreate>(
   return (
     <Modal
       title={title}
-      open={visible}
+      open={open}
       onCancel={onClose}
       width={width}
       zIndex={zIndex}

@@ -95,8 +95,8 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
 
 // The new-article dialog: saving it hands the page the created article.
 vi.mock("@features/commissioning/modals", () => ({
-  ShareArticleModal: ({ isOpen, onSuccess }: { isOpen: boolean; onSuccess: (saved: object) => void }) =>
-    isOpen ? (
+  ShareArticleModal: ({ open, onSuccess }: { open: boolean; onSuccess: (saved: object) => void }) =>
+    open ? (
       <div role="dialog" aria-label="commissioning.add_share_article">
         <button type="button" onClick={() => onSuccess({ id: "art-leeks" })}>
           save article
@@ -836,10 +836,13 @@ describe("DocumentationCurrentStock bulk actions", () => {
 // ── Past weeks and roles ────────────────────────────────────────────────────
 
 describe("DocumentationCurrentStock read-only stock", () => {
-  /** No way to add a count or change one. */
+  /** No way to add a count, change one or select some for a bulk action. */
   async function expectReadOnly(articleName: string, shownCount: string) {
     expect(screen.queryByRole("button", { name: ADD_ROW })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "table.edit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: FINALIZE })).not.toBeInTheDocument();
+    expect(screen.queryByText("commissioning.for_selected")).not.toBeInTheDocument();
+    expect(document.querySelector(".ant-table-selection-column")).toBeNull();
 
     await userEvent.click(within(rowOf(articleName)).getByText(shownCount));
     await userEvent.keyboard("+");
@@ -858,9 +861,6 @@ describe("DocumentationCurrentStock read-only stock", () => {
     expect(screen.getByText(PAST_WEEK)).toBeInTheDocument();
     expect(await within(tableBody()).findByText("950")).toBeInTheDocument();
     await expectReadOnly("Carrots", "900");
-    expect(screen.queryByRole("button", { name: FINALIZE })).not.toBeInTheDocument();
-    expect(screen.queryByText("commissioning.for_selected")).not.toBeInTheDocument();
-    expect(document.querySelector(".ant-table-selection-column")).toBeNull();
     expect(screen.getByRole("button", { name: ADD_ARTICLE })).toBeDisabled();
   });
 

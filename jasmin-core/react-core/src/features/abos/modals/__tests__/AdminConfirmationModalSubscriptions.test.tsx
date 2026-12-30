@@ -98,7 +98,7 @@ function renderModal(abo: SubscriptionRecord) {
   render(
     <QueryClientProvider client={queryClient}>
       <AdminConfirmationModalSubscriptions
-        isOpen
+        open
         onClose={vi.fn()}
         subscription={abo}
         onConfirm={vi.fn()}

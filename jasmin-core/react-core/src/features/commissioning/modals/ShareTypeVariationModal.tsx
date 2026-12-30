@@ -335,7 +335,7 @@ function useSubscriptionColumns({
 }
 
 interface ShareTypeVariationModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   share_type: string | null;
   share_type_name: string;
@@ -386,7 +386,7 @@ function SizesIntro() {
 }
 
 export default function ShareTypeVariationModal({
-  visible,
+  open,
   onClose,
   share_type,
   share_type_name,
@@ -427,7 +427,7 @@ export default function ShareTypeVariationModal({
   // entirely — even if the tenant setting would otherwise allow them.
   const { data: parentShareType } = useQuery({
     ...getCommissioningShareTypesRetrieveQueryOptions(share_type ?? ""),
-    enabled: visible && !!share_type,
+    enabled: open && !!share_type,
   });
   const shareTypeHasJokers =
     (parentShareType?.amount_of_jokers ?? 0) > 0 ||
@@ -483,7 +483,7 @@ export default function ShareTypeVariationModal({
     isLoading: loading,
     isFetching,
   } = useCommissioningShareTypeVariationsList(listParams, {
-    query: { enabled: visible && !!share_type },
+    query: { enabled: open && !!share_type },
   });
 
   const data = useMemo(
@@ -791,7 +791,7 @@ export default function ShareTypeVariationModal({
             {t("commissioning.variations")} {share_type_name}
           </div>
         }
-        open={visible}
+        open={open}
         onCancel={onClose}
         width={modalWidth}
         // Unmount the table on close so reopening for a DIFFERENT share type
@@ -828,7 +828,7 @@ export default function ShareTypeVariationModal({
       </Modal>
 
       <ShareTypeVariationPriceModal
-        visible={priceModalVisible}
+        open={priceModalVisible}
         onClose={handleClosePriceModal}
         share_type_variation={
           (selectedShareTypeVariation?.id as string) ?? null
@@ -846,7 +846,7 @@ export default function ShareTypeVariationModal({
         // Fresh key per opened record so the editor remounts and
         // useState(value) picks up that record's description.
         key={selectedDescriptionRecord?.id ?? "desc"}
-        visible={descriptionModalVisible}
+        open={descriptionModalVisible}
         zIndex={1100}
         onClose={handleCloseDescriptionModal}
         value={selectedDescriptionRecord?.description || ""}
@@ -858,7 +858,7 @@ export default function ShareTypeVariationModal({
         )}`}
       />
       <VirtualComponentModal
-        visible={virtualComponentModalVisible}
+        open={virtualComponentModalVisible}
         onClose={handleCloseVirtualComponentModal}
         share_type={share_type}
         share_type_variation={selectedVirtualComponentRecord?.id ?? null}

@@ -171,10 +171,10 @@ vi.mock("@features/commissioning/hooks", () => ({
 // ── Child component / selector / modal / table stubs ─────────────────────────
 
 vi.mock("@features/commissioning/modals", () => ({
-  DeliveryNoteModal: ({ visible }: { visible: boolean }) =>
-    visible ? <div data-testid="delivery-note-modal" /> : null,
-  InvoiceModal: ({ visible }: { visible: boolean }) =>
-    visible ? <div data-testid="invoice-modal" /> : null,
+  DeliveryNoteModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="delivery-note-modal" /> : null,
+  InvoiceModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="invoice-modal" /> : null,
 }));
 
 vi.mock("@shared/selectors", () => ({

@@ -35,13 +35,13 @@ import type {
 type DeliveryNoteContentRecord = DeliveryNoteResellerContent & TableRecord;
 
 interface DeliveryNoteModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   deliveryNoteId: string | null;
 }
 
 export default function DeliveryNoteModal({
-  visible,
+  open,
   onClose,
   deliveryNoteId,
 }: DeliveryNoteModalProps) {
@@ -68,7 +68,7 @@ export default function DeliveryNoteModal({
   // refresh while the retrieve refetches.
   const { data: deliveryNoteData, isFetching: loading } =
     useCommissioningDeliveryNotesRetrieve(deliveryNoteId!, {
-      query: { enabled: visible && !!deliveryNoteId },
+      query: { enabled: open && !!deliveryNoteId },
     });
 
   const lineItems = useMemo(
@@ -246,7 +246,7 @@ export default function DeliveryNoteModal({
           ? `${t("commissioning.delivery_note_details")} ${deliveryNoteData.prefix}-${deliveryNoteData.delivery_note_number}`
           : ""
       }
-      open={visible}
+      open={open}
       onCancel={onClose}
       width={1200}
       footer={[

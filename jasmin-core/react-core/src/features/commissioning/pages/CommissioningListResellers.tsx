@@ -285,7 +285,7 @@ export default function CommissioningListResellers() {
         )}
       </div>
       {!isMobile && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t("explainers.commissioning_lists")}
         </ExplainerText>
       )}

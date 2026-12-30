@@ -587,7 +587,7 @@ export default function ConfigurationUsers() {
         loading={loading}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.users")}
       </ExplainerText>
 

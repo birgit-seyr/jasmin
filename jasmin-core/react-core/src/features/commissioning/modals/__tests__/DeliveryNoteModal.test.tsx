@@ -263,7 +263,7 @@ function makeQueryClient() {
 
 function renderModal({
   deliveryNote = makeDeliveryNote() as Record<string, unknown> | undefined,
-  visible = true,
+  open = true,
   onClose = vi.fn(),
 } = {}) {
   // Same object on every call, like a settled TanStack query.
@@ -273,7 +273,7 @@ function renderModal({
   const modalFor = (deliveryNoteId: string) => (
     <QueryClientProvider client={client}>
       <DeliveryNoteModal
-        visible={visible}
+        open={open}
         deliveryNoteId={deliveryNoteId}
         onClose={onClose}
       />
@@ -377,7 +377,7 @@ beforeEach(() => {
 
 describe("DeliveryNoteModal header", () => {
   it("does not fetch the delivery note while the modal is closed", () => {
-    renderModal({ visible: false });
+    renderModal({ open: false });
 
     expect(api.retrieve).toHaveBeenCalledWith("dn-1", {
       query: { enabled: false },

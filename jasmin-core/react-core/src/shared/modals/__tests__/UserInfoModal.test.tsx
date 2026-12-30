@@ -79,7 +79,7 @@ describe("UserInfoModal invitation actions", () => {
     const onSendInvitation = vi.fn();
     render(
       <UserInfoModal
-        isOpen
+        open
         onClose={vi.fn()}
         record={MEMBER_WITHOUT_USER}
         onSendInvitation={onSendInvitation}
@@ -97,7 +97,7 @@ describe("UserInfoModal invitation actions", () => {
     const onSendInvitation = vi.fn();
     render(
       <UserInfoModal
-        isOpen
+        open
         onClose={vi.fn()}
         record={MEMBER_WITHOUT_USER}
         onSendInvitation={onSendInvitation}
@@ -119,7 +119,7 @@ describe("UserInfoModal invitation actions", () => {
   it("disables resending an open invitation with the reason", () => {
     render(
       <UserInfoModal
-        isOpen
+        open
         onClose={vi.fn()}
         record={MEMBER_WITH_OPEN_INVITATION}
         onResendInvitation={vi.fn()}
@@ -137,7 +137,7 @@ describe("UserInfoModal invitation actions", () => {
   it("activates a deactivated login", () => {
     render(
       <UserInfoModal
-        isOpen
+        open
         onClose={vi.fn()}
         record={MEMBER_WITH_INACTIVE_LOGIN}
         onSendInvitation={vi.fn()}
@@ -155,7 +155,7 @@ describe("UserInfoModal invitation actions", () => {
     const onSendInvitation = vi.fn();
     render(
       <UserInfoModal
-        isOpen
+        open
         onClose={vi.fn()}
         record={MEMBER_WITH_INACTIVE_LOGIN}
         onSendInvitation={onSendInvitation}
@@ -172,7 +172,7 @@ describe("UserInfoModal invitation actions", () => {
   it("disables a new invitation for an expired one with the reason", () => {
     render(
       <UserInfoModal
-        isOpen
+        open
         onClose={vi.fn()}
         record={MEMBER_WITH_EXPIRED_INVITATION}
         onSendInvitation={vi.fn()}
@@ -192,7 +192,7 @@ describe("UserInfoModal invitation actions", () => {
     smtp.configured = false;
     render(
       <UserInfoModal
-        isOpen
+        open
         onClose={vi.fn()}
         record={MEMBER_WITHOUT_USER}
         onSendInvitation={vi.fn()}
@@ -208,7 +208,7 @@ describe("UserInfoModal invitation actions", () => {
     smtp.configured = false;
     render(
       <UserInfoModal
-        isOpen
+        open
         onClose={vi.fn()}
         record={MEMBER_WITH_OPEN_INVITATION}
         onResendInvitation={vi.fn()}
@@ -224,7 +224,7 @@ describe("UserInfoModal invitation actions", () => {
   it("keeps resending enabled without a reason", () => {
     render(
       <UserInfoModal
-        isOpen
+        open
         onClose={vi.fn()}
         record={MEMBER_WITH_OPEN_INVITATION}
         onResendInvitation={vi.fn()}

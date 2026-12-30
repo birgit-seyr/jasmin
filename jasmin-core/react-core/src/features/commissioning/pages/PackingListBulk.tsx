@@ -494,7 +494,7 @@ export default function PackingListBulk() {
       </DownloadScopeSection>
 
       {!isMobile && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t("explainers.packing_list_bulk")}
         </ExplainerText>
       )}

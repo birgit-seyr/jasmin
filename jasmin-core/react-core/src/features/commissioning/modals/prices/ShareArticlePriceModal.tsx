@@ -35,7 +35,7 @@ const SHARE_ARTICLE_NET_PRICE_API: TimeBoundModalApi<ShareArticleNetPrice> = {
 };
 
 interface ShareArticlePriceModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   share_article: string | null;
   share_article_name: string;
@@ -46,7 +46,7 @@ type Unit = "kg" | "pieces" | "bunch";
 const UNITS: Unit[] = ["kg", "pieces", "bunch"];
 
 export default function ShareArticlePriceModal({
-  visible,
+  open,
   onClose,
   share_article,
   share_article_name,
@@ -149,7 +149,7 @@ export default function ShareArticlePriceModal({
 
   return (
     <TimeBoundEditorModal<ShareArticleNetPrice, ShareArticleNetPrice>
-      visible={visible}
+      open={open}
       onClose={onClose}
       title={
         <div>

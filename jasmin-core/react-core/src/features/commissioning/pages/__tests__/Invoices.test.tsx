@@ -114,8 +114,8 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 // ── Sub-component stubs ─────────────────────────────────────────────────────
 
 vi.mock("@features/commissioning/modals", () => ({
-  InvoiceModal: ({ visible }: { visible: boolean }) =>
-    visible ? <div data-testid="invoice-modal" /> : null,
+  InvoiceModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="invoice-modal" /> : null,
 }));
 
 vi.mock("@features/commissioning/pdfs", () => ({

@@ -270,7 +270,7 @@ export default function ShareDays() {
         permissions={permissions}
         className="w-max custom-jasmin-table"
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.share_days")}
       </ExplainerText>
     </div>

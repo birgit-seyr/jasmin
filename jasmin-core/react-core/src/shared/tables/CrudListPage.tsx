@@ -129,7 +129,7 @@ export function CrudListPage<TRow extends TableRecord>({
       />
 
       {explainerKey && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t(explainerKey)}
         </ExplainerText>
       )}

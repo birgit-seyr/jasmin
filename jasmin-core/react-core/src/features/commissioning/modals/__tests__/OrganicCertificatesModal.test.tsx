@@ -115,8 +115,8 @@ const dayBefore = (isoDate: string) => {
 
 function renderModal({
   reseller = SELLER as string | null,
-  visible = true,
-}: { reseller?: string | null; visible?: boolean } = {}) {
+  open = true,
+}: { reseller?: string | null; open?: boolean } = {}) {
   const onClose = vi.fn();
   const profiler = profileRenders();
   const queryClient = new QueryClient({
@@ -129,7 +129,7 @@ function renderModal({
     <QueryClientProvider client={queryClient}>
       {profiler.wrap(
         <OrganicCertificatesModal
-          visible={visible}
+          open={open}
           onClose={onClose}
           reseller={reseller}
           reseller_name="Hof Sonnenschein"
@@ -291,7 +291,7 @@ describe("OrganicCertificatesModal certificate history", () => {
   });
 
   it("asks nothing while it is closed or has no seller", async () => {
-    renderModal({ visible: false });
+    renderModal({ open: false });
     renderModal({ reseller: null });
     await flushMicrotasks();
 

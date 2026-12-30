@@ -105,8 +105,8 @@ vi.mock("@features/members/components/MemberAtAGlance", () => ({
 }));
 
 vi.mock("@features/abos/modals/NewSubscriptionModal", () => ({
-  default: ({ visible }: { visible: boolean }) =>
-    visible ? <div data-testid="new-subscription-modal" /> : null,
+  default: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="new-subscription-modal" /> : null,
 }));
 vi.mock("@features/members/components/PaymentsCard", () => ({
   default: () => <div data-testid="payments-card" />,
@@ -127,23 +127,23 @@ const cancelModal = vi.hoisted(() => ({
 }));
 
 vi.mock("@features/members/modals", () => ({
-  MemberDeliveryEditModal: ({ visible }: { visible: boolean }) =>
-    visible ? <div data-testid="delivery-edit-modal" /> : null,
-  CoopSharesModal: (props: { isOpen: boolean }) => {
+  MemberDeliveryEditModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="delivery-edit-modal" /> : null,
+  CoopSharesModal: (props: { open: boolean }) => {
     coopSharesModal.lastProps = props;
-    return props.isOpen ? <div data-testid="coop-shares-modal" /> : null;
+    return props.open ? <div data-testid="coop-shares-modal" /> : null;
   },
-  MemberCoopSharesModal: ({ isOpen }: { isOpen: boolean }) =>
-    isOpen ? <div data-testid="member-coop-shares-modal" /> : null,
+  MemberCoopSharesModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="member-coop-shares-modal" /> : null,
   CancelMembershipModal: ({
-    isOpen,
+    open,
     onCancelled,
   }: {
-    isOpen: boolean;
+    open: boolean;
     onCancelled: () => void;
   }) => {
     cancelModal.onCancelled = onCancelled;
-    return isOpen ? <div data-testid="cancel-membership-modal" /> : null;
+    return open ? <div data-testid="cancel-membership-modal" /> : null;
   },
 }));
 

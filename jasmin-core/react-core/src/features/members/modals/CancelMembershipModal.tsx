@@ -27,7 +27,7 @@ import { useDateFormat } from "@hooks/index";
 const { Title, Paragraph, Text } = Typography;
 
 interface CancelMembershipModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   /** Office-cancel: the member to cancel. Ignored when ``self`` is set. */
   memberId?: string | null;
@@ -61,7 +61,7 @@ interface CancelMembershipModalProps {
  * subscription that could not be ended (it keeps a live mandate).
  */
 export const CancelMembershipModal: FC<CancelMembershipModalProps> = ({
-  isOpen,
+  open,
   onClose,
   memberId,
   memberName,
@@ -77,11 +77,11 @@ export const CancelMembershipModal: FC<CancelMembershipModalProps> = ({
 
   // Start empty every open — picking a date is friction that guards against an
   // accidental cancellation from a stray click on the per-row button.
-  const resetKey = JSON.stringify([isOpen, memberId, self]);
+  const resetKey = JSON.stringify([open, memberId, self]);
   const [previousResetKey, setPreviousResetKey] = useState(resetKey);
   if (resetKey !== previousResetKey) {
     setPreviousResetKey(resetKey);
-    if (isOpen) {
+    if (open) {
       setEffectiveAt(null);
       setReason("");
       setForce(false);
@@ -148,7 +148,7 @@ export const CancelMembershipModal: FC<CancelMembershipModalProps> = ({
   return (
     <Modal
       title={t("members.cancel_membership_modal_title")}
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={
         <ModalCancelSaveFooter

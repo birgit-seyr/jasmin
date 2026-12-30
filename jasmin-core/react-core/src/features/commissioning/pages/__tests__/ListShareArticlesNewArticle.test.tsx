@@ -76,15 +76,15 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
 });
 
 type Row = Record<string, unknown>;
-type PriceModalStubProps = { visible: boolean; share_article: string | null; share_article_name: string };
+type PriceModalStubProps = { open: boolean; share_article: string | null; share_article_name: string };
 
 // No test here opens an export, and a closed one renders nothing.
 vi.mock("@features/commissioning/modals", () => ({
   ExportCsv: () => null,
   ExportCsvPricesShareArticle: () => null,
   ExportCsvAllArticles: () => null,
-  ShareArticlePriceModal: ({ visible, share_article, share_article_name }: PriceModalStubProps) =>
-    visible ? (
+  ShareArticlePriceModal: ({ open, share_article, share_article_name }: PriceModalStubProps) =>
+    open ? (
       <div role="dialog" aria-label="Prices">
         <p>{`Prices of ${share_article_name} (${share_article})`}</p>
       </div>

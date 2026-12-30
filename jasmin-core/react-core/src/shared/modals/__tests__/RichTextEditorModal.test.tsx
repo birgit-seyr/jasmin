@@ -54,7 +54,7 @@ function renderEditor(
   const onClose = vi.fn();
   render(
     <RichTextEditorModal
-      visible
+      open
       value="Collect at the barn."
       onSave={onSave}
       onClose={onClose}

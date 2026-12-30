@@ -1,5 +1,16 @@
-import { describe, expect, it } from "vitest";
+import React from "react";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, fallback?: unknown) =>
+      typeof fallback === "string" ? fallback : key,
+    i18n: { language: "de", changeLanguage: () => Promise.resolve() },
+  }),
+  Trans: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  initReactI18next: { type: "3rdParty", init: () => {} },
+}));
 
 import ExplainerText from "../ExplainerText";
 
@@ -9,15 +20,11 @@ function styleOf(el: HTMLElement | null): CSSStyleDeclaration {
 }
 
 describe("ExplainerText", () => {
-  it("renders the children inside the panel", () => {
+  it("renders the children under the Info heading", () => {
     render(<ExplainerText>Be careful!</ExplainerText>);
-    expect(screen.getByText("Be careful!")).toBeInTheDocument();
-  });
 
-  it("renders the optional title above the body", () => {
-    render(<ExplainerText title="Heads up">Body text</ExplainerText>);
-    expect(screen.getByText("Heads up")).toBeInTheDocument();
-    expect(screen.getByText("Body text")).toBeInTheDocument();
+    expect(screen.getByText("common.info")).toBeInTheDocument();
+    expect(screen.getByText("Be careful!")).toBeInTheDocument();
   });
 
   it("lets the caller set the panel's width and spacing", () => {
@@ -43,22 +50,22 @@ describe("ExplainerText", () => {
     ["an empty text", ""],
     ["a blank text", "  "],
     ["no text", null],
-  ])("renders nothing, not even the title or the icon, for %s", (_label, body) => {
-    const { container } = render(<ExplainerText title="Info">{body}</ExplainerText>);
+  ])("renders nothing, not even the heading or the icon, for %s", (_label, body) => {
+    const { container } = render(<ExplainerText>{body}</ExplainerText>);
 
     expect(container).toBeEmptyDOMElement();
   });
 
   it("renders a body put together from several parts", () => {
     render(
-      <ExplainerText title="Info">
+      <ExplainerText>
         {"First part"}
         <br />
         {""}
       </ExplainerText>,
     );
 
-    expect(screen.getByText("Info")).toBeInTheDocument();
+    expect(screen.getByText("common.info")).toBeInTheDocument();
     expect(screen.getByText("First part")).toBeInTheDocument();
   });
 });

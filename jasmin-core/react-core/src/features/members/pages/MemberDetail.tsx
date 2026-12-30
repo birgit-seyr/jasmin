@@ -418,7 +418,7 @@ const MemberDetail = () => {
 
       {/* New Subscription Modal */}
       <NewSubscriptionModal
-        visible={newSubscriptionModalVisible}
+        open={newSubscriptionModalVisible}
         memberId={id!}
         subscriptions={subscriptions}
         onCancel={() => setNewSubscriptionModalVisible(false)}
@@ -452,7 +452,7 @@ const MemberDetail = () => {
 
       {/* Delivery Edit Modal */}
       <MemberDeliveryEditModal
-        visible={deliveryModalVisible}
+        open={deliveryModalVisible}
         onCancel={() => {
           setDeliveryModalVisible(false);
           setSelectedDelivery(null);
@@ -470,14 +470,14 @@ const MemberDetail = () => {
           MemberCoopSharesModal; office/staff get the full editable modal. */}
       {selfService ? (
         <MemberCoopSharesModal
-          isOpen={coopSharesModalVisible}
+          open={coopSharesModalVisible}
           memberId={id!}
           memberCancelledEffectiveAt={member.cancelled_effective_at ?? null}
           onClose={() => setCoopSharesModalVisible(false)}
         />
       ) : (
         <CoopSharesModal
-          isOpen={coopSharesModalVisible}
+          open={coopSharesModalVisible}
           memberId={id!}
           memberName={`${member.first_name ?? ""} ${member.last_name ?? ""}`.trim()}
           isTrial={member.is_trial ?? false}
@@ -496,7 +496,7 @@ const MemberDetail = () => {
       )}
 
       <CancelMembershipModal
-        isOpen={cancelMembershipVisible}
+        open={cancelMembershipVisible}
         self
         onClose={() => setCancelMembershipVisible(false)}
         // The exit also cancels the member's cooperative shares, which the

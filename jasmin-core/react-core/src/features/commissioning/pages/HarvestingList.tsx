@@ -345,7 +345,7 @@ export default function HarvestingList() {
       />
 
       {!isMobile && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t("explainers.harvesting_list")}
         </ExplainerText>
       )}

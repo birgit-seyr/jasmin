@@ -260,7 +260,7 @@ export default function StatisticsShareWeights() {
         )}
       </Spin>
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.statistics_share_weights")}
       </ExplainerText>
     </div>

@@ -32,7 +32,7 @@ const SHARE_ARTICLE_NET_PRICE_API: TimeBoundModalApi<ShareArticleNetPrice> = {
 };
 
 interface ShareArticleExtraPriceModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   share_article: string | null;
   share_article_name: string;
@@ -46,7 +46,7 @@ interface ShareArticleExtraPriceModalProps {
  * reseller-tier prices, backed by ``ShareArticleNetPrice``.
  */
 export default function ShareArticleExtraPriceModal({
-  visible,
+  open,
   onClose,
   share_article,
   share_article_name,
@@ -111,7 +111,7 @@ export default function ShareArticleExtraPriceModal({
 
   return (
     <TimeBoundEditorModal<ShareArticleNetPrice, ShareArticleNetPrice>
-      visible={visible}
+      open={open}
       onClose={onClose}
       title={
         <div>

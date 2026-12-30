@@ -268,11 +268,11 @@ function renderModal({ showDaysTogether = false } = {}) {
       mutations: { retry: false },
     },
   });
-  const modal = (visible: boolean, data: PlanningRow | null) => (
+  const modal = (open: boolean, data: PlanningRow | null) => (
     <QueryClientProvider client={queryClient}>
       {profiler.wrap(
         <BackupModal
-          visible={visible}
+          open={open}
           onClose={onClose}
           data={data}
           year={YEAR}

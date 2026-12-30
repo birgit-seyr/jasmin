@@ -117,7 +117,7 @@ export default function ListSellers() {
         }
       </CrudListPage>
       <OrganicCertificatesModal
-        visible={!!certReseller}
+        open={!!certReseller}
         onClose={() => setCertReseller(null)}
         reseller={certReseller?.id ?? null}
         reseller_name={certReseller?.name ?? ""}

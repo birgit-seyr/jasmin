@@ -272,7 +272,7 @@ export default function SepaMandates() {
         pagination={true}
         showSearchBar={true}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.sepa_mandates")}
       </ExplainerText>
 

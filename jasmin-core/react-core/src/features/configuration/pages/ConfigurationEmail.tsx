@@ -520,7 +520,7 @@ export default function ConfigurationEmail() {
         allowedEmails={allowedTestRecipients}
         defaultEmail={(tenant?.email as string) || allowedTestRecipients[0]}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.configuration_email")}
       </ExplainerText>
     </div>

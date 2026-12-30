@@ -6,7 +6,7 @@ import AdminRejectionModal from "@shared/modals/AdminRejectionModal";
 import type { MemberRecord } from "@features/members/pages/types";
 
 interface RejectMemberModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   member: MemberRecord | null;
   reason: string;
@@ -28,7 +28,7 @@ interface RejectMemberModalProps {
  * irreversible from the UI.
  */
 export const RejectMemberModal: FC<RejectMemberModalProps> = ({
-  isOpen,
+  open,
   onClose,
   member,
   reason,
@@ -43,7 +43,7 @@ export const RejectMemberModal: FC<RejectMemberModalProps> = ({
 
   return (
     <AdminRejectionModal
-      isOpen={isOpen}
+      open={open}
       onClose={onClose}
       reason={reason}
       onReasonChange={onReasonChange}

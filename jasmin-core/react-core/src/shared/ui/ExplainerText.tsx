@@ -1,12 +1,13 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Typography } from "antd";
+import { useTranslation } from "react-i18next";
+
 import { ExplanationIcon } from "@shared/icons";
 
 const { Text } = Typography;
 
 interface ExplainerTextProps {
   children: ReactNode;
-  title?: string;
   style?: CSSProperties;
   maxWidth?: string;
   marginTop?: string;
@@ -21,29 +22,29 @@ function isBlank(node: ReactNode): boolean {
   return false;
 }
 
-/** A soft panel that explains a page or one of its sections; nothing at all
- *  when there is no text to explain it with. */
-const ExplainerText = ({
+/** A soft panel headed "Info" that explains a page or one of its sections;
+ *  nothing at all when there is no text to explain it with. */
+export default function ExplainerText({
   children,
-  title,
   style = {},
   maxWidth = "40em",
   marginTop = "2em",
-}: ExplainerTextProps) =>
-  isBlank(children) ? null : (
+}: ExplainerTextProps) {
+  const { t } = useTranslation();
+
+  if (isBlank(children)) return null;
+
+  return (
     <div className="explainer-text" style={{ maxWidth, marginTop, ...style }}>
       <div className="explainer-text__header">
         <ExplanationIcon className="explainer-text__icon" />
-        {title && (
-          <Text strong className="explainer-text__title">
-            {title}
-          </Text>
-        )}
+        <Text strong className="explainer-text__title">
+          {t("common.info")}
+        </Text>
       </div>
       <Text type="secondary" className="explainer-text__body">
         {children}
       </Text>
     </div>
   );
-
-export default ExplainerText;
+}

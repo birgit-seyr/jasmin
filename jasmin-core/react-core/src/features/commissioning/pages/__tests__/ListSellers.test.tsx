@@ -91,7 +91,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
 
 type Row = Record<string, unknown>;
 type CertificatesStubProps = {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   reseller: string | null;
   reseller_name: string;
@@ -114,8 +114,8 @@ type TemplateStubProps = {
 const stubs = vi.hoisted(() => ({ template: null as TemplateStubProps | null }));
 
 vi.mock("@features/commissioning/modals/OrganicCertificatesModal", () => ({
-  default: ({ visible, onClose, reseller, reseller_name }: CertificatesStubProps) =>
-    visible ? (
+  default: ({ open, onClose, reseller, reseller_name }: CertificatesStubProps) =>
+    open ? (
       <div role="dialog" aria-label="Organic certificates">
         <p>{`Certificates of ${reseller_name} (${reseller})`}</p>
         <button type="button" onClick={onClose}>

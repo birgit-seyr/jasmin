@@ -52,7 +52,7 @@ describe("RichTextEditorModal with the editor", () => {
 
     render(
       <RichTextEditorModal
-        visible
+        open
         value={WORD_LIST_HTML}
         onSave={vi.fn()}
         onClose={vi.fn()}
@@ -68,7 +68,7 @@ describe("RichTextEditorModal with the editor", () => {
     const onClose = vi.fn();
     render(
       <RichTextEditorModal
-        visible
+        open
         value={STORED_HTML}
         onSave={onSave}
         onClose={onClose}
@@ -89,7 +89,7 @@ describe("RichTextEditorModal with the editor", () => {
     const onSave = vi.fn();
     render(
       <RichTextEditorModal
-        visible
+        open
         value={STORED_HTML}
         onSave={onSave}
         onClose={vi.fn()}

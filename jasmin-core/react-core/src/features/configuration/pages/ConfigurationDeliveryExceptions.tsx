@@ -233,7 +233,7 @@ export default function ConfigurationDeliveryExceptions() {
       />
       <DateRangeStatusLegend />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.delivery_exceptions")}
       </ExplainerText>
     </div>

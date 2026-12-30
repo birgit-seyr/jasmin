@@ -225,7 +225,7 @@ export default function DashboardSubscriptions() {
         </Card>
       </Spin>
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.dashboard_abos")}
       </ExplainerText>
     </div>

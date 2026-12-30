@@ -140,8 +140,8 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 // ── Sub-component stubs ─────────────────────────────────────────────────────
 
 vi.mock("@features/commissioning/modals", () => ({
-  DeliveryNoteModal: ({ visible }: { visible: boolean }) =>
-    visible ? <div data-testid="delivery-note-modal" /> : null,
+  DeliveryNoteModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="delivery-note-modal" /> : null,
 }));
 
 vi.mock("@features/commissioning/pdfs", () => ({

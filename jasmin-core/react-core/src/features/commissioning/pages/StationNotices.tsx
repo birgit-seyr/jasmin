@@ -117,7 +117,7 @@ export default function StationNotices() {
       {/* A host that keeps the delivery stations also keeps their box counts
           and pickup lists; the notices are all this app prints for them. */}
       {!offersDeliveryStations && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t("explainers.station_lists_in_tapir")}
         </ExplainerText>
       )}

@@ -105,7 +105,7 @@ const SOLIDARITY_COL = "solidarity_min_price_per_delivery";
 function modal(onSave?: () => void): ReactElement {
   return (
     <ShareTypeVariationPriceModal
-      visible
+      open
       onClose={vi.fn()}
       onSave={onSave}
       share_type_variation="stv-1"

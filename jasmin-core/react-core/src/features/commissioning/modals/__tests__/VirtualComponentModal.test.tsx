@@ -138,7 +138,7 @@ beforeEach(() => {
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 interface RenderOptions {
-  visible?: boolean;
+  open?: boolean;
   shareType?: string | null;
   variationId?: string | null;
   size?: string | null;
@@ -146,7 +146,7 @@ interface RenderOptions {
 }
 
 function renderModal({
-  visible = true,
+  open = true,
   shareType = "st-veg",
   variationId = FAMILY.id!,
   size = FAMILY.size,
@@ -166,7 +166,7 @@ function renderModal({
     <QueryClientProvider client={queryClient}>
       {profiler.wrap(
         <VirtualComponentModal
-          visible={open}
+          open={open}
           onClose={onClose}
           share_type={shareType}
           share_type_variation={variationId}
@@ -177,7 +177,7 @@ function renderModal({
       )}
     </QueryClientProvider>
   );
-  const view = render(modal(visible));
+  const view = render(modal(open));
   return {
     onClose,
     onSave,
@@ -335,7 +335,7 @@ describe("VirtualComponentModal contents", () => {
   });
 
   it("asks nothing while it is closed or has no variation", async () => {
-    renderModal({ visible: false });
+    renderModal({ open: false });
     renderModal({ variationId: null });
     await flushMicrotasks();
 

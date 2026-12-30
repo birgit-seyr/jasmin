@@ -877,7 +877,7 @@ export default function PlanningShareContentLongTermBase({
         onSuccess={invalidateShareArticles}
       />
 
-      <ExplainerText title={t("common.info")}>{t(explainerKey)}</ExplainerText>
+      <ExplainerText>{t(explainerKey)}</ExplainerText>
     </div>
   );
 }

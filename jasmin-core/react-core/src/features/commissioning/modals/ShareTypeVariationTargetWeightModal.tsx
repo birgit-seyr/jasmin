@@ -24,7 +24,7 @@ const TARGET_WEIGHT_API: TimeBoundModalApi<ShareTypeVariationTargetWeight> = {
 };
 
 interface ShareTypeVariationTargetWeightModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   share_type_variation: string | null;
   share_type_variation_name: string;
@@ -35,7 +35,7 @@ interface ShareTypeVariationTargetWeightModalProps {
 
 /** What a share of the size should weigh, each value for whole weeks. */
 export default function ShareTypeVariationTargetWeightModal({
-  visible,
+  open,
   onClose,
   share_type_variation,
   share_type_variation_name,
@@ -77,7 +77,7 @@ export default function ShareTypeVariationTargetWeightModal({
 
   return (
     <TimeBoundEditorModal<ShareTypeVariationTargetWeight>
-      visible={visible}
+      open={open}
       onClose={onClose}
       title={
         <div>

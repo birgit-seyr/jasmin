@@ -87,7 +87,7 @@ type StationDialogStubProps = {
   onClose: () => void;
   onSaved: () => void;
 };
-type StationDaysStubProps = { visible: boolean; deliveryStation: Row | null; onClose: () => void };
+type StationDaysStubProps = { open: boolean; deliveryStation: Row | null; onClose: () => void };
 type ExportCsvStubProps = {
   open: boolean;
   onClose: () => void;
@@ -123,8 +123,8 @@ vi.mock("@features/commissioning/modals", () => {
       ) : null;
     };
   return {
-    DeliveryStationDetailModal: ({ visible, deliveryStation, onClose }: StationDaysStubProps) =>
-      visible ? (
+    DeliveryStationDetailModal: ({ open, deliveryStation, onClose }: StationDaysStubProps) =>
+      open ? (
         <div role="dialog" aria-label="Station days">
           <p>{`Station days of ${stationLabel(deliveryStation)}`}</p>
           <button type="button" onClick={onClose}>Close station days</button>

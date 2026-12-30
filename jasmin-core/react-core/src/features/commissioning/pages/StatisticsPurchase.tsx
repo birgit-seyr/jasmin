@@ -105,7 +105,7 @@ export default function StatisticsPurchase() {
         </Card>
       </Spin>
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.statistics_purchase")}
       </ExplainerText>
     </div>

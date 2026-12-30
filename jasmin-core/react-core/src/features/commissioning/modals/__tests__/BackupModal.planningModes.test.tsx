@@ -127,7 +127,7 @@ function renderModal(planningMode: string, row: Record<string, unknown> = ROW) {
   render(
     <QueryClientProvider client={queryClient}>
       <BackupModal
-        visible
+        open
         onClose={() => {}}
         data={row as typeof ROW & Record<string, unknown>}
         year={2026}

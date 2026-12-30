@@ -6,7 +6,7 @@ import type { SubscriptionRecord } from "@features/abos/pages/types";
 import { useVariationLabel } from "@hooks/index";
 
 interface RejectSubscriptionModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   subscription: SubscriptionRecord | null;
   reason: string;
@@ -26,7 +26,7 @@ interface RejectSubscriptionModalProps {
  * product asks.
  */
 export const RejectSubscriptionModal: FC<RejectSubscriptionModalProps> = ({
-  isOpen,
+  open,
   onClose,
   subscription,
   reason,
@@ -41,7 +41,7 @@ export const RejectSubscriptionModal: FC<RejectSubscriptionModalProps> = ({
 
   return (
     <AdminRejectionModal
-      isOpen={isOpen}
+      open={open}
       onClose={onClose}
       reason={reason}
       onReasonChange={onReasonChange}

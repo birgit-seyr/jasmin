@@ -92,8 +92,8 @@ vi.mock("@features/commissioning/modals/ShareTypeVariationTargetWeightModal", ()
 }));
 
 vi.mock("../VirtualComponentModal", () => ({
-  default: (props: { visible: boolean; onSave: () => void }) =>
-    props.visible ? (
+  default: (props: { open: boolean; onSave: () => void }) =>
+    props.open ? (
       <button type="button" onClick={props.onSave}>
         Save components
       </button>
@@ -154,7 +154,7 @@ async function renderModal() {
   render(
     <QueryClientProvider client={queryClient}>
       <ShareTypeVariationModal
-        visible
+        open
         onClose={vi.fn()}
         share_type="st-veg"
         share_type_name="Vegetables"

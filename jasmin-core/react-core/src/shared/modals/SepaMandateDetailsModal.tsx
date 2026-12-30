@@ -8,7 +8,7 @@ import { SepaMandateStatusTag, StatusTag } from "@shared/ui";
 const { Text } = Typography;
 
 interface SepaMandateDetailsModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   /** Resolved mandate status for the member (undefined = no billing profile). */
   status: SepaMandateStatus | undefined;
@@ -28,7 +28,7 @@ interface SepaMandateDetailsModalProps {
  * ``mandate_status`` payload carries none).
  */
 export default function SepaMandateDetailsModal({
-  isOpen,
+  open,
   onClose,
   status,
   memberName,
@@ -43,7 +43,7 @@ export default function SepaMandateDetailsModal({
   return (
     <Modal
       title={t("sepa.mandate_status")}
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={
         onEdit ? (

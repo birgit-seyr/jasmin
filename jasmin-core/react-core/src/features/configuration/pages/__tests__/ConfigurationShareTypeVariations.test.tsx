@@ -54,10 +54,10 @@ vi.mock("@shared/contexts/ModalContext", () => ({
 
 vi.mock("@features/commissioning/modals", () => ({
   ShareTypeVariationModal: (props: {
-    visible: boolean;
+    open: boolean;
     share_type_name: string;
   }) =>
-    props.visible ? (
+    props.open ? (
       <div data-testid="sizes-modal">{props.share_type_name}</div>
     ) : null,
 }));

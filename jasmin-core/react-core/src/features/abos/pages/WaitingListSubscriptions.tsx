@@ -401,7 +401,7 @@ export default function WaitingListSubscriptions() {
       />
       <DateRangeStatusLegend />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.waiting_list")}
       </ExplainerText>
 

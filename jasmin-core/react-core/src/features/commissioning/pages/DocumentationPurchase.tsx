@@ -149,17 +149,18 @@ export default function DocumentationPurchase() {
   });
   const [csvExportVisible, setCsvExportVisible] = useState(false);
 
+  const canWrite = isStaff && !isPast;
   const permissions = useMemo(
     () => ({
-      ...gatedByPermission(isStaff && !isPast),
+      ...gatedByPermission(canWrite),
       // A new row needs a storage to stamp on it.
-      canAdd: isStaff && !isPast && selectedStorage !== null,
+      canAdd: canWrite && selectedStorage !== null,
       canDeleteRecord: (record: TableRecord) =>
         isNewRow(record) ||
         !record.id ||
         canDelete(record as DocumentationSummaryRecord, data),
     }),
-    [isStaff, isPast, selectedStorage, data],
+    [canWrite, selectedStorage, data],
   );
 
   const { noteColumn } = useNoteColumn();
@@ -294,12 +295,12 @@ export default function DocumentationPurchase() {
       {isPast && (
         <PastWarningMessage>{t("table.past_week_readonly")}</PastWarningMessage>
       )}
-      {!isPast && (
+      {canWrite && (
         <div className="bulk-actions-header">
           <strong>{t("commissioning.for_selected")}</strong>
         </div>
       )}
-      {!isPast && selectedStorage && (
+      {canWrite && selectedStorage && (
         <div className="button-row-spaced">
           <BulkActionButton
             selectedIds={selectedRowKeys}
@@ -365,7 +366,7 @@ export default function DocumentationPurchase() {
         customSave={customSave}
         customEdit={customEdit}
         permissions={permissions}
-        rowSelection={!isPast ? rowSelectionConfig : undefined}
+        rowSelection={canWrite ? rowSelectionConfig : undefined}
         onSelectedRowsChange={handleRowSelectionChange}
         selectedRowKeys={selectedRowKeys}
         uniqueCheck={["share_article", "unit", "size", "seller"]}
@@ -391,7 +392,7 @@ export default function DocumentationPurchase() {
           {t("commissioning.csv_export_purchase")}
         </Button>
       </div>
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.purchase")}
       </ExplainerText>
     </div>

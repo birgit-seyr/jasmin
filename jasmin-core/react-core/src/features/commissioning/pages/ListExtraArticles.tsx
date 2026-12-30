@@ -149,7 +149,7 @@ export default function ListExtraArticles() {
         onSearchTextChange={list.setSearchText}
         keyboardAddShortcut={true}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.list_extra_articles")}
       </ExplainerText>
 
@@ -170,7 +170,7 @@ export default function ListExtraArticles() {
       />
 
       <ShareArticleExtraPriceModal
-        visible={modalVisible}
+        open={modalVisible}
         onClose={handleCloseModal}
         share_article={selectedShareArticleId}
         share_article_name={selectedShareArticleName}

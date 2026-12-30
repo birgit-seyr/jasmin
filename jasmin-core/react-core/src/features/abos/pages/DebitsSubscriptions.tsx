@@ -273,7 +273,7 @@ export default function DebitsSubscriptions() {
         onCreated={invalidateRuns}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.debits_abos")}
       </ExplainerText>
     </div>

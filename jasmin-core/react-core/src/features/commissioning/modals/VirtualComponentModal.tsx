@@ -22,7 +22,7 @@ import "./VirtualComponentModal.css";
 const { Text } = Typography;
 
 interface VirtualComponentModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   share_type: string | number | null;
   share_type_variation: string | number | null;
@@ -40,7 +40,7 @@ interface VirtualComponentModalProps {
 }
 
 export default function VirtualComponentModal({
-  visible,
+  open,
   onClose,
   share_type,
   share_type_variation,
@@ -59,7 +59,7 @@ export default function VirtualComponentModal({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
-  const queryEnabled = visible && !!share_type && !!share_type_variation;
+  const queryEnabled = open && !!share_type && !!share_type_variation;
 
   const { data: variationsData, isLoading: variationsLoading } =
     useCommissioningShareTypeVariationsList(
@@ -101,15 +101,15 @@ export default function VirtualComponentModal({
   // in-progress checkbox / quantity edits. Reset on close so the next open
   // re-seeds.
   const [seeded, setSeeded] = useState(false);
-  const [wasVisible, setWasVisible] = useState(visible);
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (!visible) {
+  const [wasVisible, setWasVisible] = useState(open);
+  if (open !== wasVisible) {
+    setWasVisible(open);
+    if (!open) {
       setSelectedVariations({});
       setSeeded(false);
     }
   }
-  if (visible && !seeded && existingComponents) {
+  if (open && !seeded && existingComponents) {
     const selections: Record<string, number> = {};
     existingComponents.forEach((component) => {
       selections[component.physical_variation] = component.quantity || 1;
@@ -206,7 +206,7 @@ export default function VirtualComponentModal({
           )}
         </div>
       }
-      open={visible}
+      open={open}
       onCancel={onClose}
       width={400}
       zIndex={zIndex}

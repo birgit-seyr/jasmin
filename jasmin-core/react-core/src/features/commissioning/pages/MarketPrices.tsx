@@ -315,7 +315,7 @@ export default function MarketPrices() {
         uniqueCheckRows={allPrices}
         uniqueCheckMessage={t("validation.unique.market_price")}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.market_prices")}
       </ExplainerText>
     </div>

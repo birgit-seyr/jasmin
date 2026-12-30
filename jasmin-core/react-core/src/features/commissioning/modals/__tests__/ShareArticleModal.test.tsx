@@ -147,7 +147,7 @@ function ArticlePage({
       </button>
       {profiler.wrap(
         <ShareArticleModal
-          isOpen={open}
+          open={open}
           onClose={() => {
             onClose();
             setOpen(false);

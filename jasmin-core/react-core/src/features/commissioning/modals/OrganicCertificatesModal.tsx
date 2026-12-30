@@ -13,7 +13,7 @@ import { useTimeBoundColumns } from "@hooks/index";
 import TimeBoundEditorModal from "./TimeBoundEditorModal";
 
 interface OrganicCertificatesModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   reseller: string | null;
   reseller_name: string;
@@ -26,7 +26,7 @@ interface OrganicCertificatesModalProps {
  * valid-from/until pickers unchanged.
  */
 export default function OrganicCertificatesModal({
-  visible,
+  open,
   onClose,
   reseller,
   reseller_name,
@@ -75,7 +75,7 @@ export default function OrganicCertificatesModal({
 
   return (
     <TimeBoundEditorModal<OrganicCertificate, OrganicCertificate>
-      visible={visible}
+      open={open}
       onClose={onClose}
       title={
         <div>

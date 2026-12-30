@@ -107,14 +107,14 @@ vi.mock("@features/commissioning/modals", async () => ({
   ExportCsvHarvest: (await import("@features/commissioning/modals/csv/ExportCsvHarvest"))
     .default,
   ShareArticleModal: function ShareArticleModal(props: {
-    isOpen: boolean;
+    open: boolean;
     onSuccess?: (saved: Record<string, unknown>) => void;
   }) {
     const create = () => {
       farm.articles = [...farm.articles, CHARD];
       props.onSuccess?.({ ...CHARD });
     };
-    return props.isOpen ? (
+    return props.open ? (
       <div role="dialog" aria-label="commissioning.add_share_article">
         <button type="button" onClick={create}>create share article</button>
       </div>
@@ -861,11 +861,14 @@ describe("DocumentationHarvest new share articles", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("DocumentationHarvest without a staff role", () => {
-  it("shows the harvest without a way to add, correct or delete it", async () => {
+  it("shows the harvest without a way to add, correct, delete or select it", async () => {
     auth.roles = ["member"];
     renderPage();
     await screen.findByText("Carrots");
 
+    expect(screen.queryByText("commissioning.for_selected")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "commissioning.finalize" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ADD })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /table\.(edit|delete)/ })).not.toBeInTheDocument();
     await userEvent.click(within(rowOf("Carrots")).getByText(amountText(11)));

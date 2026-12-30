@@ -551,7 +551,7 @@ export default function Forecast() {
       />
 
       {!isMobile && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t("explainers.forecast")}
         </ExplainerText>
       )}

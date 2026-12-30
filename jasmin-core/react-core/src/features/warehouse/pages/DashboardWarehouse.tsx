@@ -7,7 +7,7 @@ const DashboardWarehouse = () => {
   return (
     <div>
       <PlaceholderIcon />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.dashboard_warehouse")}
       </ExplainerText>
     </div>

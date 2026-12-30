@@ -397,7 +397,7 @@ export default function CommissioningListPacking() {
           onRowsChange={handleRowsChange}
         />
       ))}
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.commissioning_lists_packing")}
       </ExplainerText>{" "}
     </div>

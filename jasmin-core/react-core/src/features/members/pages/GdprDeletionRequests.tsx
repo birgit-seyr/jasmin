@@ -96,7 +96,7 @@ export default function GdprDeletionRequests() {
         />
       </Modal>
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.gdpr_deletion_requests")}
       </ExplainerText>
     </>

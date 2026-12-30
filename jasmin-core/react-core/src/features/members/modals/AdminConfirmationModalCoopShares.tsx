@@ -22,7 +22,7 @@ export interface CoopShareConfirmRecord extends AdminConfirmableRecord {
 }
 
 interface AdminConfirmationModalCoopSharesProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   coopShare: CoopShareConfirmRecord | null;
   /** Receives the confirm request body: ``confirmed_at`` while the tenant's
@@ -44,7 +44,7 @@ interface AdminConfirmationModalCoopSharesProps {
 export const AdminConfirmationModalCoopShares: FC<
   AdminConfirmationModalCoopSharesProps
 > = ({
-  isOpen,
+  open,
   onClose,
   coopShare,
   onConfirm,
@@ -73,7 +73,7 @@ export const AdminConfirmationModalCoopShares: FC<
   return (
     <Modal
       title={t("members.admin_confirmation_title")}
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={adminConfirmationFooter({
         isTerminal: coopShare.admin_confirmed,

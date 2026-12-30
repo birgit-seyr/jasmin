@@ -146,7 +146,7 @@ function renderModal() {
     <QueryClientProvider client={queryClient}>
       {profiler.wrap(
         <CratePriceModal
-          visible
+          open
           onClose={onClose}
           crate="crate-euro"
           crate_name="Euro crate"

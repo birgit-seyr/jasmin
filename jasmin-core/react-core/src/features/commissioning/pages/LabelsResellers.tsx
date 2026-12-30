@@ -378,7 +378,7 @@ export default function LabelsResellers() {
         />
       )}
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.labels_resellers")}
       </ExplainerText>
     </div>

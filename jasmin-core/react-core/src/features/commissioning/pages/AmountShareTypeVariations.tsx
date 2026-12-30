@@ -186,7 +186,7 @@ export default function AmountShareTypeVariations({
         </>
       )}
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {jokerMode
           ? t("explainers.amount_jokers")
           : t(

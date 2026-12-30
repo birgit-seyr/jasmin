@@ -41,7 +41,7 @@ const SHARE_TYPE_VARIATION_PRICE_API: TimeBoundModalApi<ShareTypeVariationGrossP
   };
 
 interface ShareTypeVariationPriceModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   share_type_variation: string | null;
   share_type_variation_name: string;
@@ -51,7 +51,7 @@ interface ShareTypeVariationPriceModalProps {
 }
 
 export default function ShareTypeVariationPriceModal({
-  visible,
+  open,
   onClose,
   share_type_variation,
   share_type_variation_name,
@@ -90,10 +90,10 @@ export default function ShareTypeVariationPriceModal({
   // value set elsewhere is reflected. While the modal is open the local state
   // stays authoritative: ``getSetting``'s identity only changes once the
   // refetched tenant lands, so an optimistic toggle isn't clobbered mid-save.
-  const [seededFrom, setSeededFrom] = useState({ visible, getSetting });
-  if (seededFrom.visible !== visible || seededFrom.getSetting !== getSetting) {
-    setSeededFrom({ visible, getSetting });
-    if (visible) {
+  const [seededFrom, setSeededFrom] = useState({ open, getSetting });
+  if (seededFrom.open !== open || seededFrom.getSetting !== getSetting) {
+    setSeededFrom({ open, getSetting });
+    if (open) {
       setAllowsSolidarity(
         Boolean(getSetting("allows_solidarity_pricing", false)),
       );
@@ -305,7 +305,7 @@ export default function ShareTypeVariationPriceModal({
 
   return (
     <TimeBoundEditorModal<ShareTypeVariationGrossPrice>
-      visible={visible}
+      open={open}
       onClose={onClose}
       intro={
         pricesFromHost ? undefined : (

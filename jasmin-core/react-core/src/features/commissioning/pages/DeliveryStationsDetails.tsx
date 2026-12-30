@@ -515,7 +515,7 @@ export default function DeliveryStationsDetails() {
         )}
       </DownloadScopeSection>
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.delivery_stations_details")}
       </ExplainerText>
     </div>

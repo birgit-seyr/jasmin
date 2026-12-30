@@ -265,7 +265,7 @@ export default function ListMarketArticles() {
         className="w-max custom-jasmin-table"
         keyboardAddShortcut={true}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.list_market_articles")}
       </ExplainerText>
     </div>

@@ -332,7 +332,7 @@ export default function SaturdayShifts() {
           scroll={{ x: "max-content" }}
         />
       </div>
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.saturday_shifts")}
       </ExplainerText>
     </div>

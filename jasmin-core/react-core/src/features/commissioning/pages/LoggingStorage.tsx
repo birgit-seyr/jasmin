@@ -548,7 +548,7 @@ export default function LoggingStorage() {
         />
       </div>
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.logging_storage")}
       </ExplainerText>
     </div>

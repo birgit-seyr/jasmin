@@ -1155,7 +1155,7 @@ export default function PlanningShareContentBase({
       )}
 
       <BackupModal
-        visible={isBackupModalOpen}
+        open={isBackupModalOpen}
         onClose={() => {
           setIsBackupModalOpen(false);
           setSelectedBackupData(null);

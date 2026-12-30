@@ -75,7 +75,7 @@ function renderModal(
   const onConfirm = vi.fn();
   render(
     <AdminConfirmationModalCoopShares
-      isOpen
+      open
       onClose={vi.fn()}
       coopShare={coopShare}
       onConfirm={onConfirm}

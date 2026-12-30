@@ -202,8 +202,8 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 }));
 
 vi.mock("@features/commissioning/modals", () => ({
-  BackupModal: ({ visible }: { visible: boolean }) =>
-    visible ? <div data-testid="backup-modal" /> : null,
+  BackupModal: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="backup-modal" /> : null,
 }));
 
 vi.mock("@features/commissioning/components/AddShareArticleEntry", () => ({

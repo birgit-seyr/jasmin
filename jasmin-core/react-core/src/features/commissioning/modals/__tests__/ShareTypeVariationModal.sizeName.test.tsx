@@ -93,24 +93,24 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
 });
 
 vi.mock("@features/commissioning/modals/prices/ShareTypeVariationPriceModal", () => ({
-  default: (props: { visible: boolean; share_type_variation_name: string }) =>
-    props.visible ? <div data-testid="price-modal">{props.share_type_variation_name}</div> : null,
+  default: (props: { open: boolean; share_type_variation_name: string }) =>
+    props.open ? <div data-testid="price-modal">{props.share_type_variation_name}</div> : null,
 }));
 
 vi.mock("@features/commissioning/modals/ShareTypeVariationTargetWeightModal", () => ({
-  default: (props: { visible: boolean; share_type_variation_name: string }) =>
-    props.visible ? (
+  default: (props: { open: boolean; share_type_variation_name: string }) =>
+    props.open ? (
       <div data-testid="target-weight-modal">{props.share_type_variation_name}</div>
     ) : null,
 }));
 
 vi.mock("../VirtualComponentModal", () => ({
   default: (props: {
-    visible: boolean;
+    open: boolean;
     share_type_variation_size: string | null;
     share_type_variation_size_name: string | null;
   }) =>
-    props.visible ? (
+    props.open ? (
       <div
         data-testid="components-modal"
         data-size={props.share_type_variation_size}
@@ -180,7 +180,7 @@ function renderModal() {
   render(
     <QueryClientProvider client={queryClient}>
       <ShareTypeVariationModal
-        visible
+        open
         onClose={vi.fn()}
         share_type="st-veg"
         share_type_name="Vegetables"

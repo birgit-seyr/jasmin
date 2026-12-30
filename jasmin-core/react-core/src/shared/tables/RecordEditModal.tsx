@@ -46,7 +46,7 @@ export default function RecordEditModal<T extends TableRecord>({
   const row = data[0] ?? null;
   return (
     <EditableModal<T>
-      visible={row !== null}
+      open={row !== null}
       record={row}
       columns={columns}
       loading={loading}

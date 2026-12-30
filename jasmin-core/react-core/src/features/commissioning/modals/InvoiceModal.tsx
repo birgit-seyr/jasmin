@@ -42,13 +42,13 @@ import { useRoles } from "@shared/auth";
 type InvoiceContentRecord = InvoiceResellerContent & TableRecord;
 
 interface InvoiceModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   invoiceId: string | null;
 }
 
 export default function InvoiceModal({
-  visible,
+  open,
   onClose,
   invoiceId,
 }: InvoiceModalProps) {
@@ -71,7 +71,7 @@ export default function InvoiceModal({
   // so only ``isFetching`` shows the refresh while the retrieve refetches.
   const { data: invoiceData, isFetching: loading } =
     useCommissioningInvoicesRetrieve(invoiceId!, {
-      query: { enabled: visible && !!invoiceId },
+      query: { enabled: open && !!invoiceId },
     });
 
   const lineItems = useMemo(
@@ -278,7 +278,7 @@ export default function InvoiceModal({
           ? `${t("commissioning.invoice_details")} ${invoiceData.prefix}-${invoiceData.invoice_number}`
           : ""
       }
-      open={visible}
+      open={open}
       onCancel={onClose}
       width={1200}
       footer={

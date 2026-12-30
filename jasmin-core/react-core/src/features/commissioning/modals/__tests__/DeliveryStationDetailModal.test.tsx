@@ -145,8 +145,8 @@ function CurrentPath() {
 
 function renderModal({
   station = STATION,
-  visible = true,
-}: { station?: Station | null; visible?: boolean } = {}) {
+  open = true,
+}: { station?: Station | null; open?: boolean } = {}) {
   const onClose = vi.fn();
   const onQueryError = vi.fn();
   const profiler = profileRenders();
@@ -163,7 +163,7 @@ function renderModal({
       <MemoryRouter initialEntries={["/commissioning/delivery-stations"]}>
         {profiler.wrap(
           <DeliveryStationDetailModal
-            visible={visible}
+            open={open}
             onClose={onClose}
             deliveryStation={station}
           />,
@@ -425,7 +425,7 @@ describe("DeliveryStationDetailModal station days", () => {
   });
 
   it("asks for nothing while it is closed or has no station", async () => {
-    renderModal({ visible: false });
+    renderModal({ open: false });
     renderModal({ station: null });
     await flushMicrotasks();
 

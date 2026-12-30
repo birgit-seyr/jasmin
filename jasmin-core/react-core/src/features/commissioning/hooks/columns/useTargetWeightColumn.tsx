@@ -75,7 +75,7 @@ export function useTargetWeightColumn<T extends SizeRecord>(
 
   const modal = (
     <ShareTypeVariationTargetWeightModal
-      visible={selected !== null}
+      open={selected !== null}
       onClose={close}
       share_type_variation={selected?.id ? String(selected.id) : null}
       share_type_variation_name={

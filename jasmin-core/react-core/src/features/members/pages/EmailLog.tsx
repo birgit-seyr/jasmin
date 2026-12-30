@@ -113,7 +113,7 @@ export default function EmailLog() {
         emptyText={t("members.no_emails_sent")}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.email_log")}
       </ExplainerText>
     </div>

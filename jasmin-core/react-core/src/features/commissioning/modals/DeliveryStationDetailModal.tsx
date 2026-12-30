@@ -66,14 +66,14 @@ type StationDayRecord = TableRecord &
   };
 
 interface DeliveryStationDetailModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   deliveryStation: DeliveryStation | null;
   onSave?: () => void;
 }
 
 const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
-  visible,
+  open,
   onClose,
   deliveryStation,
   onSave: _onSave,
@@ -115,7 +115,7 @@ const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
     isLoading: loading,
     isFetching,
   } = useCommissioningDeliveryStationsDaysList(listParams, {
-    query: { enabled: visible && !!deliveryStation?.id },
+    query: { enabled: open && !!deliveryStation?.id },
   });
 
   const data = useMemo(
@@ -494,7 +494,7 @@ const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
         title={`${t("delivery.station_delivery_days_details")} ${
           deliveryStation?.short_name || deliveryStation?.company_name || ""
         }`}
-        open={visible}
+        open={open}
         onCancel={onClose}
         width={1200}
         // Unmount the table on close so reopening for a DIFFERENT station
@@ -527,7 +527,7 @@ const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
         // Fresh key per record (so the editor fills on first open) + pinned
         // above the parent station modal.
         key={selectedDescriptionRecord?.id ?? "instr"}
-        visible={descriptionModalVisible}
+        open={descriptionModalVisible}
         zIndex={1100}
         onClose={handleCloseDescriptionModal}
         value={selectedDescriptionRecord?.special_instructions || ""}

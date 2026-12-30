@@ -58,7 +58,7 @@ type CoopShareRecord = TableRecord &
   };
 
 interface CoopSharesModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   memberId: string | null;
   memberName?: string;
@@ -102,7 +102,7 @@ function liveTotalAfterSave(
 }
 
 export default function CoopSharesModal({
-  isOpen,
+  open,
   onClose,
   memberId,
   memberName,
@@ -176,7 +176,7 @@ export default function CoopSharesModal({
 
   const { data: rawData, isFetching } = useCommissioningCoopSharesList(
     listParams,
-    { query: { enabled: isOpen && memberId != null } },
+    { query: { enabled: open && memberId != null } },
   );
   // ONE directional boundary cast: the generated ``CoopShare`` rows lack the
   // table-only ``key`` / index-signature surface EditableTable requires.
@@ -511,7 +511,7 @@ export default function CoopSharesModal({
           ? `${t("members.coop_shares")} — ${memberName}`
           : t("members.coop_shares")
       }
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={[
         <ModalCloseFooter key="close" onClose={onClose} />,
@@ -608,12 +608,12 @@ export default function CoopSharesModal({
         permissions={permissions}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.coop_shares")}
       </ExplainerText>
 
       <AdminConfirmationModalCoopShares
-        isOpen={confirmRecord != null}
+        open={confirmRecord != null}
         coopShare={confirmRecord}
         onClose={() => setConfirmRecord(null)}
         onConfirm={handleConfirm}

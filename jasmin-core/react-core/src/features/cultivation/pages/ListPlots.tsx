@@ -99,7 +99,7 @@ export default function ListPlots() {
       className="w-max custom-jasmin-table"
     >
       <PlotContentModal
-        visible={!!contentPlot}
+        open={!!contentPlot}
         plot={contentPlot}
         onClose={() => setContentPlot(null)}
       />

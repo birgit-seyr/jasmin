@@ -397,11 +397,11 @@ export default function DeliveryNotes() {
         pagination={true}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.create_multiple_delivery_notes")}
       </ExplainerText>
       <DeliveryNoteModal
-        visible={modalVisible}
+        open={modalVisible}
         onClose={handleCloseModal}
         deliveryNoteId={selectedDeliveryNoteId}
       />

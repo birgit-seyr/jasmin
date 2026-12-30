@@ -109,7 +109,7 @@ export default function DeliveryStationEditModal({
       {station && (
         <>
           <DeliveryStationDetailModal
-            visible={openDialog === "days"}
+            open={openDialog === "days"}
             onClose={closeDialog}
             deliveryStation={station}
             onSave={savedDialog}

@@ -36,14 +36,14 @@ interface LoggingRecord {
 }
 
 interface LoggingModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   record: LoggingRecord | null;
   title?: string;
 }
 
 const LoggingModal: FC<LoggingModalProps> = ({
-  isOpen,
+  open,
   onClose,
   record,
   title,
@@ -155,7 +155,7 @@ const LoggingModal: FC<LoggingModalProps> = ({
   return (
     <Modal
       title={title || t("logging.title")}
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={[
         <ModalCloseFooter key="close" onClose={onClose} />,

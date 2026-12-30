@@ -133,7 +133,7 @@ const priceApi: TimeBoundModalApi<ArticlePrice> = {
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 interface ModalProps {
-  visible?: boolean;
+  open?: boolean;
   fkValue?: string | null;
   newRowDefaults?: Record<string, unknown>;
   intro?: React.ReactNode;
@@ -151,7 +151,7 @@ function renderModal(props: ModalProps = {}) {
   });
   const profiler = profileRenders();
   const ui = ({
-    visible = true,
+    open = true,
     fkValue = "art-carrot",
     newRowDefaults,
     intro,
@@ -160,7 +160,7 @@ function renderModal(props: ModalProps = {}) {
     <QueryClientProvider client={queryClient}>
       {profiler.wrap(
         <TimeBoundEditorModal<ArticlePrice>
-          visible={visible}
+          open={open}
           onClose={onClose}
           title="Prices for carrots"
           fkField="article"
@@ -228,7 +228,7 @@ beforeEach(() => {
 
 describe("TimeBoundEditorModal loading", () => {
   it("loads nothing while closed", () => {
-    renderModal({ visible: false });
+    renderModal({ open: false });
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(api.list).not.toHaveBeenCalled();
@@ -334,9 +334,9 @@ describe("TimeBoundEditorModal shell", () => {
     await userEvent.click(addButton()!);
     expect(editingRow()).toBeInTheDocument();
 
-    rerender({ visible: false });
+    rerender({ open: false });
     serverPrices = [WINTER, SUMMER, LEEK_PRICE];
-    rerender({ visible: true, fkValue: "art-leek" });
+    rerender({ open: true, fkValue: "art-leek" });
 
     expect(await screen.findByText("Leek price")).toBeInTheDocument();
     expect(api.list).toHaveBeenLastCalledWith({ article: "art-leek" });

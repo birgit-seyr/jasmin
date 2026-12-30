@@ -8,7 +8,7 @@ import { ModalCancelSaveFooter } from "@shared/modals/shared";
 const { Title, Paragraph } = Typography;
 
 export interface AdminRejectionModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   reason: string;
   onReasonChange: (value: string) => void;
@@ -39,7 +39,7 @@ export interface AdminRejectionModalProps {
  * single place.
  */
 export default function AdminRejectionModal({
-  isOpen,
+  open,
   onClose,
   reason,
   onReasonChange,
@@ -57,7 +57,7 @@ export default function AdminRejectionModal({
   return (
     <Modal
       title={title}
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={
         <ModalCancelSaveFooter

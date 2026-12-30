@@ -283,7 +283,7 @@ export default function Absences() {
           pagination={false}
         />
       </div>
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t(
           usesHrSystem
             ? "explainers.absences_hr_system"

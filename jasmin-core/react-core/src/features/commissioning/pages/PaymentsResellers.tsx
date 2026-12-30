@@ -262,7 +262,7 @@ export default function PaymentsResellers() {
         pagination={true}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.payment_resellers")}
       </ExplainerText>
 

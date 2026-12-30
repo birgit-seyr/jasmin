@@ -278,7 +278,7 @@ function makeQueryClient() {
 
 function renderModal({
   invoice = makeInvoice() as Record<string, unknown> | undefined,
-  visible = true,
+  open = true,
   onClose = vi.fn(),
 } = {}) {
   // Same object on every call, like a settled TanStack query.
@@ -287,7 +287,7 @@ function renderModal({
   const invalidateSpy = vi.spyOn(client, "invalidateQueries");
   const modalFor = (invoiceId: string) => (
     <QueryClientProvider client={client}>
-      <InvoiceModal visible={visible} invoiceId={invoiceId} onClose={onClose} />
+      <InvoiceModal open={open} invoiceId={invoiceId} onClose={onClose} />
     </QueryClientProvider>
   );
   const { rerender } = render(modalFor("inv-1"));
@@ -383,7 +383,7 @@ beforeEach(() => {
 
 describe("InvoiceModal header", () => {
   it("does not fetch the invoice while the modal is closed", () => {
-    renderModal({ visible: false });
+    renderModal({ open: false });
 
     expect(api.retrieve).toHaveBeenCalledWith("inv-1", {
       query: { enabled: false },

@@ -101,7 +101,7 @@ function renderModal(member: MemberRecord, onReopened = vi.fn()) {
   render(
     <QueryClientProvider client={queryClient}>
       <AdminConfirmationModalMembers
-        isOpen
+        open
         onClose={vi.fn()}
         member={member}
         onConfirm={onConfirm}

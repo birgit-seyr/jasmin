@@ -564,7 +564,7 @@ export default function ConfigurationDeliveryDays() {
           />
         </>
       )}
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t(
           offersDeliveryStations
             ? "explainers.configuration_time_management"

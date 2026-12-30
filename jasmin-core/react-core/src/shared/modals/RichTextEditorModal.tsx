@@ -37,7 +37,7 @@ interface ValidationState {
 }
 
 interface RichTextEditorModalProps {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   value?: string;
   /** The editor closes once this resolves and stays open with the text when
@@ -57,7 +57,7 @@ interface RichTextEditorModalProps {
 }
 
 export default function RichTextEditorModal({
-  visible,
+  open,
   onClose,
   value,
   onSave,
@@ -84,10 +84,10 @@ export default function RichTextEditorModal({
   const [saving, setSaving] = useState(false);
   // Opening the editor, or a new value while it is open, starts it over from
   // the stored text.
-  const [shown, setShown] = useState({ visible, storedHtml });
-  if (visible !== shown.visible || storedHtml !== shown.storedHtml) {
-    setShown({ visible, storedHtml });
-    if (visible) setContent(storedHtml);
+  const [shown, setShown] = useState({ open, storedHtml });
+  if (open !== shown.open || storedHtml !== shown.storedHtml) {
+    setShown({ open, storedHtml });
+    if (open) setContent(storedHtml);
   }
 
   const validateContent = useCallback((html: string): ValidationState => {
@@ -164,7 +164,7 @@ export default function RichTextEditorModal({
   return (
     <Modal
       title={title || t("common.edit_description")}
-      open={visible}
+      open={open}
       onCancel={onClose}
       width={800}
       zIndex={zIndex}

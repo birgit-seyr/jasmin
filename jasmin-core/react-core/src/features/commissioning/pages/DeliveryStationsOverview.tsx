@@ -396,7 +396,7 @@ export default function DeliveryStationsOverview() {
 
       {showSpinner && <LoadingState />}
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.delivery_stations_overview")}
       </ExplainerText>
     </div>

@@ -217,7 +217,7 @@ export default function ShareWeightsSection({
       )}
       {!isMobile && (
         <>
-          <ExplainerText title={t("common.info")}>
+          <ExplainerText>
             {t("explainers.share_weights")}
           </ExplainerText>
           <div className="section-divider">

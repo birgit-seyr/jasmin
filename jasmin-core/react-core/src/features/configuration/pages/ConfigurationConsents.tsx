@@ -265,7 +265,7 @@ export default function ConfigurationConsents() {
       />
       <DateRangeStatusLegend />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.configuration_consents")}
       </ExplainerText>
 

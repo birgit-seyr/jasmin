@@ -328,7 +328,7 @@ export default function SettingsPage({
 
       <RichTextEditorModal
         key={richTextModalNonce}
-        visible={richTextModal.visible}
+        open={richTextModal.visible}
         onClose={() => setRichTextModal(EMPTY_MODAL)}
         value={richTextModal.value}
         onSave={handleRichTextSave}

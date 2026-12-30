@@ -470,7 +470,7 @@ export default function Offers() {
         sendingStatus={sendingStatus}
         loading={statusLoading}
       />
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.offers")}
       </ExplainerText>
     </div>

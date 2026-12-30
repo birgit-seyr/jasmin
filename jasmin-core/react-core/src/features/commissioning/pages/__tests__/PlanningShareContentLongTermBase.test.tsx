@@ -162,7 +162,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
 
 // The props the new-article dialog received on its last render.
 type ArticleDialogProps = {
-  isOpen: boolean;
+  open: boolean;
   defaultValues?: Record<string, unknown>;
   onSuccess: (saved: Record<string, unknown>) => void;
 };
@@ -170,7 +170,7 @@ const articleDialog = vi.hoisted(() => ({ props: null as ArticleDialogProps | nu
 vi.mock("@features/commissioning/modals", () => ({
   ShareArticleModal: (props: ArticleDialogProps) => {
     articleDialog.props = props;
-    return props.isOpen ? <div role="dialog" aria-label="commissioning.add_share_article" /> : null;
+    return props.open ? <div role="dialog" aria-label="commissioning.add_share_article" /> : null;
   },
 }));
 

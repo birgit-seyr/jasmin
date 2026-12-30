@@ -14,6 +14,8 @@ import type {
   AdminPendingDeletion,
   DeletionPreview,
 } from "@shared/api/generated/models";
+import deGdpr from "@shared/i18n/locales/de/gdpr.json";
+import enGdpr from "@shared/i18n/locales/en/gdpr.json";
 
 const state = vi.hoisted(() => ({
   preview: undefined as unknown,
@@ -180,6 +182,40 @@ describe("ApproveDeletionModal", () => {
     expect(screen.getByText("gdpr.preview.side_channel.axes")).toBeInTheDocument();
     expect(screen.queryByText("server text")).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["TheoreticalPurchase", "planned_purchase"],
+    ["AdditionalTheoreticalHarvest", "additional_harvest"],
+    ["AdditionalTheoreticalPurchase", "additional_purchase"],
+    ["AdditionalTheoreticalWashAmount", "additional_washing"],
+    ["AdditionalTheoreticalCleanAmount", "additional_cleaning"],
+    ["Harvest", "harvest"],
+    ["Purchase", "purchase"],
+    ["MovementShareArticle", "stock_movement"],
+  ] as const)(
+    "names the %s rows whose note goes with a reseller",
+    (modelName, labelKey) => {
+      state.preview = preview({
+        models: [
+          {
+            model: `commissioning.${modelName}`,
+            row_count: 4,
+            scrubbed_fields: [
+              { field: "note", action: "pii_immediate", becomes: "" },
+            ],
+          },
+        ],
+      } as Partial<DeletionPreview>);
+      renderModal();
+
+      expect(
+        screen.getByText(`gdpr.preview.model.${labelKey}`),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/gdpr\.preview\.rows:4/)).toHaveTextContent("note");
+      expect(deGdpr.preview.model[labelKey]).toBeTruthy();
+      expect(enGdpr.preview.model[labelKey]).toBeTruthy();
+    },
+  );
 
   it.each([true, false])(
     "says that a station host's contact data stays only when it does (%s)",

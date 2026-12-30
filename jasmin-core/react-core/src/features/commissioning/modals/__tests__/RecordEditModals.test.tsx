@@ -68,8 +68,7 @@ vi.mock("@features/commissioning/hooks/columns/useDeliveryStationListColumns", (
 
 const { dialogStub } = vi.hoisted(() => ({
   dialogStub: (name: string) => ({
-    default: ({ open, visible }: { open?: boolean; visible?: boolean }) =>
-      open || visible ? name : null,
+    default: ({ open }: { open?: boolean }) => (open ? name : null),
   }),
 }));
 vi.mock("../ResellerInvoiceSettingsModal", () => ({

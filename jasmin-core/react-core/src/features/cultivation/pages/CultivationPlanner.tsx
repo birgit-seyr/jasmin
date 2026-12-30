@@ -526,7 +526,7 @@ export default function CultivationPlanner() {
         </DndGrid>
       )}
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.cultivation_planner")}
       </ExplainerText>
 

@@ -510,7 +510,7 @@ export default function AdditionalTheoreticalSummaryList(
         keyboardAddShortcut={true}
       />
       {!isMobile && (
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t(explainerKey)}
         </ExplainerText>
       )}

@@ -79,7 +79,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
 });
 
 type PriceModalStubProps = {
-  visible: boolean;
+  open: boolean;
   onClose: () => void;
   crate: string | null;
   crate_name: string;
@@ -97,8 +97,8 @@ vi.mock("@features/commissioning/modals", async () => ({
         <button type="button" onClick={onClose}>Close price export</button>
       </div>
     ) : null,
-  CratePriceModal: ({ visible, onClose, crate, crate_name, onSave }: PriceModalStubProps) =>
-    visible ? (
+  CratePriceModal: ({ open, onClose, crate, crate_name, onSave }: PriceModalStubProps) =>
+    open ? (
       <div role="dialog" aria-label="Prices">
         <p>{`Prices of ${crate_name} (${crate})`}</p>
         <button type="button" onClick={onSave}>Save a price</button>

@@ -27,7 +27,7 @@ export default function OpenShareTypeVariationsButton({
       label={t("commissioning.edit_share_type_variations")}
       renderDialog={(close) => (
         <ShareTypeVariationModal
-          visible
+          open
           share_type={shareTypeId}
           share_type_name={shareTypeName}
           onClose={() => {

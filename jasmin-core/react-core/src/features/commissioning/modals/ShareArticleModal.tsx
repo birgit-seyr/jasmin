@@ -5,14 +5,14 @@ import { useShareArticleModal } from '@features/commissioning/hooks';
 import { useEnterToSubmit } from "@shared/modals/shared";
 
 interface ShareArticleModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose?: () => void;
   onSuccess?: (savedData: Record<string, unknown>) => void;
   defaultValues?: Record<string, unknown>;
 }
 
 const ShareArticleModal: FC<ShareArticleModalProps> = ({
-  isOpen,
+  open,
   onClose,
   onSuccess,
   defaultValues = {},
@@ -31,12 +31,12 @@ const ShareArticleModal: FC<ShareArticleModalProps> = ({
   } = useShareArticleModal();
 
   useEffect(() => {
-    if (isOpen && !isVisible) {
+    if (open && !isVisible) {
       openModal(defaultValues);
-    } else if (!isOpen && isVisible) {
+    } else if (!open && isVisible) {
       closeModal();
     }
-  }, [isOpen, isVisible, openModal, closeModal, defaultValues]);
+  }, [open, isVisible, openModal, closeModal, defaultValues]);
 
   const handleSave = () =>
     saveShareArticle((savedData: unknown) => {

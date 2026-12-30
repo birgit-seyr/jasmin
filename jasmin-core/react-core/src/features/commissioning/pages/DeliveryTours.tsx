@@ -474,7 +474,7 @@ export default function DeliveryTours() {
           </div>
         </div>
 
-        <ExplainerText title={t("common.info")}>
+        <ExplainerText>
           {t("explainers.delivery_tours")}
         </ExplainerText>
       </div>

@@ -413,7 +413,7 @@ export default function ChargesSubscriptions() {
         }}
       />
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.charges_overview", {
           currency: currencySymbol,
         })}

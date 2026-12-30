@@ -16,7 +16,7 @@ import { useMemberDeliveryEditModal } from "../hooks/modals/useMemberDeliveryEdi
 import { useMemberDeliveryChangeRules } from "../hooks/useMemberDeliveryChangeRules";
 
 interface MemberDeliveryEditModalProps {
-  visible: boolean;
+  open: boolean;
   onCancel: () => void;
   onSuccess: () => void;
   delivery: ShareDelivery | null;
@@ -108,7 +108,7 @@ function MemberChangeDeadline({ deadline }: { deadline?: string | null }) {
 }
 
 const MemberDeliveryEditModal: FC<MemberDeliveryEditModalProps> = ({
-  visible,
+  open,
   onCancel,
   onSuccess,
   delivery,
@@ -238,12 +238,12 @@ const MemberDeliveryEditModal: FC<MemberDeliveryEditModalProps> = ({
     currentDelivery?.delivery_station_day;
 
   useEffect(() => {
-    if (visible && delivery && !isVisible) {
+    if (open && delivery && !isVisible) {
       openModal(delivery);
-    } else if (!visible && isVisible) {
+    } else if (!open && isVisible) {
       closeModal();
     }
-  }, [visible, delivery, isVisible, openModal, closeModal]);
+  }, [open, delivery, isVisible, openModal, closeModal]);
 
   const handleSave = () =>
     saveDelivery(() => {

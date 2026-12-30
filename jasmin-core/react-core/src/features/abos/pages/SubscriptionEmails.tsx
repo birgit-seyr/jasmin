@@ -113,7 +113,7 @@ export default function SubscriptionEmails() {
           </Flex>
         </Card>
       </div>
-      <ExplainerText title={t("common.info")} marginTop="0">
+      <ExplainerText marginTop="0">
         {t("explainers.abos_emails")}
       </ExplainerText>
     </div>

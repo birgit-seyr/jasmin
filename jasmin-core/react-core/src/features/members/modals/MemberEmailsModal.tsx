@@ -9,14 +9,14 @@ import type { MemberEmailLog } from "@shared/api/generated/models";
 import { useEmailLogColumns } from "../hooks/columns/useEmailLogColumns";
 
 interface MemberEmailsModalProps {
-  isOpen: boolean;
+  open: boolean;
   onClose: () => void;
   memberId: string | null;
   memberName?: string;
 }
 
 const MemberEmailsModal: FC<MemberEmailsModalProps> = ({
-  isOpen,
+  open,
   onClose,
   memberId,
   memberName,
@@ -33,7 +33,7 @@ const MemberEmailsModal: FC<MemberEmailsModalProps> = ({
     undefined,
     {
       query: {
-        enabled: !!memberId && isOpen,
+        enabled: !!memberId && open,
       },
     },
   );
@@ -49,7 +49,7 @@ const MemberEmailsModal: FC<MemberEmailsModalProps> = ({
           ? `${t("members.sent_emails")} — ${memberName}`
           : t("members.sent_emails")
       }
-      open={isOpen}
+      open={open}
       onCancel={onClose}
       footer={[<ModalCloseFooter key="close" onClose={onClose} />]}
       width={1000}

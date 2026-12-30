@@ -69,7 +69,7 @@ function renderModal(
 ) {
   render(
     <ShareTypeVariationTargetWeightModal
-      visible
+      open
       onClose={vi.fn()}
       share_type_variation="stv-1"
       share_type_variation_name="Gemüse M"

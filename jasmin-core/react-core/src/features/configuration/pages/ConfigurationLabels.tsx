@@ -205,7 +205,7 @@ export default function ConfigurationLabels() {
         )}
       </div>
 
-      <ExplainerText title={t("common.info")}>
+      <ExplainerText>
         {t("explainers.labels_editor")}
       </ExplainerText>
     </div>
