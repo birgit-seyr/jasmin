@@ -6,7 +6,9 @@ of that commit to main started decides. Only "success" goes on; a run still
 queued or running, a failed or cancelled run, no run at all, or no usable
 answer — GitHub unreachable, an error status, a body that isn't a list of runs
 — stops it before the checkout moves. ``--skip-ci-check`` or
-``SKIP_CI_CHECK=1`` deploys anyway, with a warning, for an outage.
+``SKIP_CI_CHECK=1`` deploys anyway, with a warning, for an outage. Commits that
+change the deploy, the server setup or the workflows need a "y" as well, the
+override included.
 
 The first half of these tests runs the script's CI gate under bash with curl
 stubbed on the PATH, answering like the API or like a network that doesn't;
@@ -180,7 +182,7 @@ def update_script() -> str:
 def ci_gate(update_script: str) -> str:
     return update_script[
         update_script.index("# ── 3. CI gate") : update_script.index(
-            "# ── 4. fast-forward"
+            "# ── 4. changes to the deploy itself"
         )
     ]
 
@@ -534,6 +536,18 @@ def server(tmp_path: Path, update_script: str) -> Server:
     )
 
 
+def push_change(server: Server, path: str) -> str:
+    """Push one more commit to origin, which changes ``path``; its hash."""
+    changed = server.work / path
+    changed.parent.mkdir(parents=True, exist_ok=True)
+    with changed.open("a", encoding="utf-8") as file:
+        file.write("# changed\n")
+    git(server.work, "add", "--all")
+    git(server.work, "commit", "--quiet", "--message", "changed")
+    git(server.work, "push", "--quiet", str(server.origin), "main")
+    return git(server.work, "rev-parse", "HEAD")
+
+
 def run_update(
     server: Server, curl: CurlStub, *args: str, answer: str = "", **env: str
 ) -> subprocess.CompletedProcess[str]:
@@ -608,6 +622,58 @@ class TestUpdateScript:
         assert curl.urls == []
         assert "CI CHECK SKIPPED" in result.stderr
         assert f"deploy.sh ran at {server.pushed}" in result.stdout
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            ".github/workflows/ci.yml",
+            "scripts/deploy.sh",
+            "nginx/nginx.conf.template",
+            "backups/backup.sh",
+            "docker-compose.yml",
+            "compose.yaml",
+            ".env",
+            "jasmin-core/django-core/Dockerfile",
+            "jasmin-core/django-core/docker_entrypoint.sh",
+        ],
+    )
+    @pytest.mark.parametrize("answer", ["", "\n", "n\n"])
+    def test_a_change_to_the_deploy_waits_for_a_yes(self, server, curl, path, answer):
+        pushed = push_change(server, path)
+        curl.answer(pretty(listing(ci_run(sha=pushed))))
+
+        result = run_update(server, curl, answer=answer)
+
+        assert result.returncode == 1
+        assert f"   {path}\n" in result.stdout
+        assert "app.txt" not in result.stdout
+        assert "were not confirmed" in result.stderr
+        assert "deploy.sh ran" not in result.stdout
+        assert git(server.root, "rev-parse", "HEAD") == server.deployed
+
+    @pytest.mark.parametrize("args", [(), ("--skip-ci-check",)])
+    def test_a_confirmed_change_to_the_deploy_goes_on(self, server, curl, args):
+        pushed = push_change(server, "nginx/nginx.conf.template")
+        curl.answer(pretty(listing(ci_run(sha=pushed))))
+
+        result = run_update(server, curl, *args, answer="y\n")
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "   nginx/nginx.conf.template\n" in result.stdout
+        assert f"deploy.sh ran at {pushed}" in result.stdout
+
+    def test_an_ignored_file_of_the_server_is_never_replaced(self, server, curl):
+        (server.root / ".git" / "info" / "exclude").write_text(".env\n")
+        (server.root / ".env").write_text("the server's own\n")
+        pushed = push_change(server, ".env")
+        curl.answer(pretty(listing(ci_run(sha=pushed))))
+
+        result = run_update(server, curl, answer="y\n")
+
+        assert result.returncode != 0
+        assert (server.root / ".env").read_text() == "the server's own\n"
+        assert "deploy.sh ran" not in result.stdout
+        assert git(server.root, "rev-parse", "HEAD") == server.deployed
 
     @pytest.mark.parametrize("value", ["yes", "true", "2"])
     def test_the_override_takes_only_1(self, server, curl, value):

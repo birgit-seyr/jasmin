@@ -11,11 +11,13 @@
 #   3. pulls the newest build of every image tag and builds the images under
 #      a release tag (scripts/rollback.sh)
 #   4. runs the new migrations on a copy of the database
-#      (scripts/migration_trial.sh), then takes an encrypted snapshot of it;
-#      a failure of either stops the deploy before anything changes
+#      (scripts/migration_trial.sh), takes an encrypted snapshot of it, then
+#      runs them on the live database while the release before still serves: a
+#      failed trial or snapshot stops the deploy before anything changes, a
+#      failed migration before the switch
 #   5. moves the tag the services run to the release, brings up the core
 #      stack and Uptime Kuma, and GlitchTip once its database exists
-#   6. waits for the backend to migrate + report healthy
+#   6. waits for the backend to report healthy (a first deploy migrates here)
 #   7. prunes untagged images and build cache unused for 30 days; the release
 #      tags keep the images scripts/rollback.sh switches back to
 #   8. smoke-tests readiness over HTTPS: https://<domain>/health/ready/ answers
@@ -265,7 +267,7 @@ JASMIN_IMAGES="$(docker compose config --images | grep '^jasmin/' | sort -u || t
 [ -n "$JASMIN_IMAGES" ] || die "can't list the images compose builds (docker compose config --images) - nothing deployed."
 # The release that ran before this one, named if the switch below fails: the
 # release tag of the image the backend container runs. The newest tag can be a
-# release rolled back from, or a build whose migration trial failed; it stands
+# release rolled back from, or a build whose trial or migrations failed; it stands
 # in only when there is no backend container. A stopped one counts (-a):
 # ./scripts/upgrade_postgres.sh leaves it so. Read before the build adds this
 # release's own tag.
@@ -325,7 +327,7 @@ for image in $JASMIN_IMAGES; do
 done
 log "release ${RELEASE} built (the last ${KEEP_RELEASES} are kept)"
 
-# ── 4. try the migrations on a copy, then snapshot the database ─────────────
+# ── 4. try the migrations on a copy, snapshot the database, migrate it ──────
 # Skipped when postgres isn't running yet (a first deploy has no data to lose).
 PG_CID="$(docker compose ps -q postgres 2>/dev/null || true)"
 if [ -n "$PG_CID" ] && \
@@ -348,15 +350,24 @@ if [ -n "$PG_CID" ] && \
     fi
     [ "$trial_status" -eq 0 ] \
         || die "migration trial FAILED — not deploying. Nothing changed: the running containers are untouched (right after ./scripts/upgrade_postgres.sh, backend, huey and backup stay stopped, as it left them) and the services still start the release that ran before. ${trial_remedy}"
-    # The backend applies migrations when it starts in step 5, so this is the
-    # last moment the database matches the running release, which went on
-    # serving through the trial. The freshly built backup image takes the
-    # snapshot like its nightly dumps — encrypted, verified, copied off-host —
-    # as backups/<db>_predeploy_<timestamp>.sql.gz.gpg, which the GFS prune
+    # The migrations run right after this, so it is the last moment the database
+    # matches the running release, which goes on serving. The freshly built
+    # backup image takes the snapshot like its nightly dumps — encrypted,
+    # verified, copied off-host — as
+    # backups/<db>_predeploy_<timestamp>.sql.gz.gpg, which the backup prune
     # keeps like any other backup. FAIL-CLOSED: no snapshot, no deploy.
     log "snapshotting the database before migrations run"
     compose_release run --rm --no-deps -T backup predeploy \
         || die "pre-deploy snapshot FAILED — not deploying. Nothing changed; the backup output above says why."
+    # On the live database, while the running release goes on serving: a
+    # migration leaves the release before it able to run (CLAUDE.md,
+    # "Migrations"). The command the trial ran, past the entrypoint, whose
+    # collectstatic would replace the running release's static files. The
+    # backend's own migrate in step 5 then finds nothing left to do.
+    log "running the new migrations (the running release goes on serving)"
+    compose_release run --rm --no-deps -T --entrypoint python backend \
+        manage.py migrate_schemas --noinput \
+        || die "the migrations FAILED on the live database (above) — stopped before the switch. The containers and the release they run are unchanged (right after ./scripts/upgrade_postgres.sh, backend, huey and backup stay stopped, as it left them). Migrations that finished stay applied; the one that failed was rolled back. A statement timeout or a deadlock means live work held a table: deploy again at a quieter moment. Anything else: fix the migration forward and push."
     # backups/restore.sh keeps the database a restore replaced
     # (<db>_pre_restore_<UTC time>), a copy no one confirmed (<db>_restore) and
     # the copy a swap back set aside (<db>_restored_<UTC time>) until someone
@@ -442,8 +453,8 @@ log "starting uptime-kuma"
 docker compose up -d uptime-kuma \
     || log "WARN: uptime-kuma didn't start — see docker compose logs uptime-kuma"
 
-# ── 6. wait for the backend to migrate + go healthy ──────────────────────────
-log "waiting for the backend (runs migrations on first boot — can take minutes)"
+# ── 6. wait for the backend to go healthy ────────────────────────────────────
+log "waiting for the backend (a first deploy migrates here, which can take minutes)"
 BACKEND_CID="$(docker compose ps -q backend)"
 healthy=0
 for _ in $(seq 1 60); do
@@ -547,7 +558,7 @@ echo "   3. Configure EACH tenant's own SMTP before inviting its users."
 echo "   4. Wire off-host backups (RCLONE_REMOTE in .env), then run scripts/restore_drill.sh."
 echo "   5. Uptime Kuma: ssh -L 3001:localhost:3001 <host>, open http://localhost:3001"
 echo "      and add the monitors (the HTTPS ones with certificate-expiry notification);"
-echo "      set KUMA_PUSH_BACKUP_URL / KUMA_PUSH_HUEY_URL in .env."
+echo "      set KUMA_PUSH_BACKUP_URL / KUMA_PUSH_HUEY_URL / KUMA_PUSH_SMTP_URL in .env."
 if [ -n "$(envval DJANGO_SUPERUSER_PASSWORD)" ]; then
     echo "   6. DJANGO_SUPERUSER_PASSWORD is still set in .env. It is read only while no"
     echo "      super-admin exists: sign in, change that password, then empty the line."

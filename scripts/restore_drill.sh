@@ -20,11 +20,23 @@
 # Artifact choice:
 #     By default the drill opens the newest dump and the newest media archive.
 #     DRILL_PICK=random instead picks, independently for each, a random one of
-#     the artifacts OLDER than the newest — the weeklies and monthlies the GFS
-#     retention keeps are otherwise never opened until they are needed. With
-#     only one artifact present it falls back to that one. An explicit backup
-#     path or MEDIA_ARCHIVE always wins. Expect the row-count comparison to
-#     show more drift against live for an older dump.
+#     the artifacts OLDER than the newest — those are otherwise never opened
+#     until they are needed. With only one artifact present it falls back to
+#     that one. An explicit backup path or MEDIA_ARCHIVE always wins. Expect
+#     the row-count comparison to show more drift against live for an older
+#     dump.
+#
+# Off-host copies:
+#     The drill reads files on this server. To prove that a copy on the
+#     external storage restores, fetch one first, and remove it afterwards:
+#
+#         docker compose exec backup sh -c 'rclone lsf "$RCLONE_REMOTE" --files-only'
+#         docker compose exec backup sh -c \
+#             'rclone copyto "$RCLONE_REMOTE/$1" "/backups/off-host/$1"' sh <file>
+#         ./scripts/restore_drill.sh ./backups/off-host/<file>
+#         docker compose exec backup rm -r /backups/off-host
+#
+#     Fetch a media archive the same way and name it in MEDIA_ARCHIVE.
 #
 # Keys:
 #     A dump restores whatever the app's keys are. So the drill also decrypts

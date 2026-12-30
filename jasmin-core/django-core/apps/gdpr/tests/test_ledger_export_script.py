@@ -71,15 +71,19 @@ push_offsite() { cp "$1" "${BACKUP_DIR}/pushed.gpg"; }
 # psql reads its SQL from stdin, kept in <schema>.sql (list.sql for the tenant
 # list), and gets the schema as the variable ``schema``. It prints the tenant
 # list, then per tenant what <schema>.out holds, exiting with the status in
-# <schema>.status (0 when there is none).
+# <schema>.status (0 when there is none). <schema>.login keeps the role and the
+# password it was called with.
 _PSQL = """bin=$(dirname "$0")
-schema=""
+schema="" user="" prev=""
 for arg in "$@"; do
     case "$arg" in
         schema=*) schema="${arg#schema=}" ;;
     esac
+    [ "$prev" != "-U" ] || user="$arg"
+    prev="$arg"
 done
 cat > "$bin/${schema:-list}.sql"
+echo "$user ${PGPASSWORD:-}" > "$bin/${schema:-list}.login"
 if [ -z "$schema" ]; then
     printf 't1\\nt2\\n'
     exit 0
@@ -170,7 +174,15 @@ def _env(backups: Backups, **extra: str) -> dict[str, str]:
         **{
             key: value
             for key, value in os.environ.items()
-            if key not in {"LEDGER_STRICT", "LEDGER_SKIPPED_FILE", "RCLONE_REMOTE"}
+            if key
+            not in {
+                "APP_DB_PASSWORD",
+                "APP_DB_USER",
+                "LEDGER_SKIPPED_FILE",
+                "LEDGER_STRICT",
+                "PGPASSWORD",
+                "RCLONE_REMOTE",
+            }
         },
         "PATH": f"{backups.bin}{os.pathsep}{os.environ['PATH']}",
         "LC_ALL": "C",
@@ -185,8 +197,10 @@ def run_export(
     strict: bool = False,
     skipped_file: Path | None = None,
     remote: str = "",
+    **environment: str,
 ) -> subprocess.CompletedProcess[str]:
     extra = {"LEDGER_STRICT": "1"} if strict else {}
+    extra.update(environment)
     if skipped_file is not None:
         extra["LEDGER_SKIPPED_FILE"] = str(skipped_file)
     if remote:
@@ -279,6 +293,28 @@ class TestLedgerExport:
             < listing_sql.index("SELECT schema_name FROM public.tenants_tenant")
         )
 
+    @pytest.mark.parametrize(
+        ("app_role", "login"),
+        [
+            ({"APP_DB_USER": "app", "APP_DB_PASSWORD": "app-pw"}, "app app-pw"),
+            ({}, "backup superuser-pw"),
+        ],
+        ids=["app-role", "superuser-only"],
+    )
+    def test_the_rows_are_read_as_the_apps_role_where_there_is_one(
+        self, backups, ledger_section, app_role, login
+    ):
+        # to_jsonb runs a column type's own cast to json, which the app's role
+        # may have made.
+        result = run_export(
+            backups, ledger_section, PGPASSWORD="superuser-pw", **app_role
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert (backups.bin / "t1.login").read_text().strip() == login
+        listing_login = (backups.bin / "list.login").read_text().strip()
+        assert listing_login == "backup superuser-pw"
+
     def test_an_export_with_nothing_new_writes_nothing(self, backups, ledger_section):
         backups.tenant_rows("t2", f"{SEEDED[1]}\n")
 
@@ -317,6 +353,8 @@ class TestLedgerExport:
 
         assert result.returncode == 0, result.stderr
         assert "could not read t1.gdpr_deletionlog" in result.stderr
+        # The monitor hears of it, though what could be read is merged.
+        assert "ledger failed: 1" in result.stdout
         assert backups.ledger.read_text().splitlines() == sorted([*SEEDED, NEW_ENTRY])
         assert backups.leftovers() == []
 

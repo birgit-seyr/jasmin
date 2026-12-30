@@ -1,17 +1,16 @@
-"""Tests for the GFS backup-pruning logic.
+"""Tests for the backup-pruning logic.
 
 Two layers:
 
   * ``TestClassifyBackupsForPruning`` — pure unit tests against
     ``classify_backups_for_pruning``. No filesystem; we synthesise
     ``Path`` objects with the correct filename shape and a fixed
-    ``now``. Asserts the GFS rule:
+    ``now``. Asserts the rule:
 
         - Daily tier (≤ 30 days old): keep every backup
         - Weekly tier (30–365 days old): keep the LATEST backup of
           each ISO week
-        - Monthly tier (> 365 days old): keep the LATEST backup of
-          each calendar month (forever)
+        - Older than 365 days: delete, unless it is the newest of its kind
 
   * ``TestPruneOldBackupsTask`` — drives the actual Huey task body
     against ``tmp_path``. Verifies the filesystem side-effect: only
@@ -25,7 +24,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from apps.shared.tenants.tasks import (
-    _parse_timestamp,
     classify_backups_for_pruning,
     prune_old_backups,
 )
@@ -82,34 +80,30 @@ class TestClassifyBackupsForPruning:
         assert keep == [predeploy]
         assert delete == [nightly]
 
-    def test_monthly_tier_keeps_one_per_calendar_month_forever(self):
-        # Three years of daily backups, all older than 365 days. We
-        # expect exactly 36 survivors — one per month — and the rest
-        # deleted.
-        start = _NOW - datetime.timedelta(days=365 * 4)
-        backups = [
-            _backup(start + datetime.timedelta(days=i))
-            for i in range(365 * 3)  # 3 years of dailies
-            if (start + datetime.timedelta(days=i))
-            < _NOW - datetime.timedelta(days=365)
+    def test_every_backup_older_than_a_year_goes(self):
+        today = _backup(_NOW - datetime.timedelta(hours=10))
+        a_year_old = _backup(_NOW - datetime.timedelta(days=365))
+        older = [
+            _backup(_NOW - datetime.timedelta(days=days))
+            for days in (366, 400, 800, 4000)
         ]
-        keep, delete = classify_backups_for_pruning(backups, _NOW)
+        keep, delete = classify_backups_for_pruning([*older, a_year_old, today], _NOW)
 
-        # Distinct (year, month) pairs in the input (parsed prefix-agnostically
-        # so a rename of the backup filename prefix can't skew the offsets):
-        months_in_input = {
-            (_parse_timestamp(p.name).year, _parse_timestamp(p.name).month)
-            for p in backups
-        }
-        assert len(keep) == len(months_in_input)
-        # And every survivor maps to a unique month.
-        survivor_months = {
-            (_parse_timestamp(p.name).year, _parse_timestamp(p.name).month)
-            for p in keep
-        }
-        assert survivor_months == months_in_input
-        # Everything else got deleted.
-        assert set(backups) == set(keep) | set(delete)
+        assert set(keep) == {today, a_year_old}
+        assert set(delete) == set(older)
+
+    def test_the_newest_of_each_kind_stays_at_any_age(self):
+        # Backups have failed for more than a year: these are the last ones.
+        newest_dump = _backup(_NOW - datetime.timedelta(days=400))
+        older_dump = _backup(_NOW - datetime.timedelta(days=401))
+        newest_archive = _path("jasmin_media_20250101_020000.tar.gz.gpg")
+        older_archive = _path("jasmin_media_20241231_020000.tar.gz.gpg")
+        keep, delete = classify_backups_for_pruning(
+            [older_dump, newest_dump, older_archive, newest_archive], _NOW
+        )
+
+        assert set(keep) == {newest_dump, newest_archive}
+        assert set(delete) == {older_dump, older_archive}
 
     def test_unrecognised_filenames_are_never_deleted(self):
         """If the filename doesn't match our pattern we don't know
@@ -119,14 +113,14 @@ class TestClassifyBackupsForPruning:
         backups = [
             _path("README.md"),
             _path("some-other-tool.dump"),
-            _backup(_NOW - datetime.timedelta(days=400)),  # would be in monthly tier
+            _backup(_NOW),
+            _backup(_NOW - datetime.timedelta(days=400)),
         ]
         keep, delete = classify_backups_for_pruning(backups, _NOW)
         # The two unrecognised files are in keep.
         assert _path("README.md") in keep
         assert _path("some-other-tool.dump") in keep
-        # The monthly-tier dated file is kept too (only one in its month).
-        assert len(delete) == 0
+        assert delete == [backups[-1]]
 
     def test_a_file_still_being_written_neither_goes_nor_replaces_a_backup(self):
         # backup.sh writes <name>.partial and renames it once verified.
@@ -140,11 +134,9 @@ class TestClassifyBackupsForPruning:
         assert delete == []
         assert set(keep) == {complete, *partials}
 
-    def test_mixed_three_tier_realistic_scenario(self):
-        """Simulate a realistic 18-month-old install: 30 daily, 22
-        weekly (one per week for ~5 months), 6 monthly. The
-        classifier should land on 30 + 22 + 6 = 58 survivors with
-        zero deletions when the input matches the GFS shape already."""
+    def test_an_already_pruned_set_loses_nothing_more(self):
+        """30 daily backups and 22 weekly ones, one per week for about
+        five months: the shape the rule itself leaves behind."""
         backups = []
         # 30 daily backups (last 30 days).
         for d in range(30):
@@ -155,12 +147,8 @@ class TestClassifyBackupsForPruning:
             ts = _NOW - datetime.timedelta(weeks=w)
             ts = ts.replace(hour=2)
             backups.append(_backup(ts))
-        # 6 monthly backups, one per month going back >1 year.
-        for m in range(13, 19):
-            ts = _NOW - datetime.timedelta(days=m * 30)
-            backups.append(_backup(ts))
         keep, delete = classify_backups_for_pruning(backups, _NOW)
-        # No two synthesised inputs collide on the same week/month so
+        # No two synthesised inputs collide on the same week so
         # nothing should be pruned.
         assert delete == []
 

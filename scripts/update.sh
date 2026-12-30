@@ -21,12 +21,13 @@
 #      "success" goes on. A run still queued or running (run this again once
 #      it's green), a failed or cancelled run, no run at all, or no usable
 #      answer from GitHub stops the update before the checkout moves
-#   4. fast-forwards to exactly that commit, even if origin has moved on since
+#   4. lists the incoming changes to the deploy, the server setup and the CI
+#      workflows, if there are any, and goes on only after a "y"
+#   5. fast-forwards to exactly that commit, even if origin has moved on since
 #      the fetch
-#   5. hands off to deploy.sh (env validation, image build, an encrypted
-#      snapshot of the database, compose up, wait-for-healthy, smoke test) —
-#      migrations run automatically in the backend entrypoint on boot,
-#      forward-only
+#   6. hands off to deploy.sh (env validation, image build, an encrypted
+#      snapshot of the database, the migrations, compose up, wait-for-healthy,
+#      smoke test); migrations are forward-only
 #
 # Flags:
 #   --skip-ci-check   skip step 3 and deploy whatever CI and E2E made of the
@@ -214,11 +215,35 @@ else
     require_green_run e2e.yml E2E
 fi
 
-# ── 4. fast-forward ──────────────────────────────────────────────────────────
-# To the commit CI passed, not to wherever origin/main has moved since.
-if [ -n "$incoming" ]; then
-    git merge --ff-only "$TARGET"
+# ── 4. changes to the deploy itself ──────────────────────────────────────────
+# A green run says little about commits that change the workflows: whoever can
+# push can empty them. So the workflows and the files that run on this host are
+# named here and confirmed by the person at the terminal, a committed .env
+# included: compose reads it, down to which compose file it runs. The app's own
+# code isn't: it runs only inside its containers.
+deploy_files="$(git diff --name-only --no-renames HEAD "$TARGET" -- \
+    .github scripts nginx backups postgres certbots .env \
+    ':(glob)*compose*' '*Dockerfile*' '*docker_entrypoint.sh')"
+if [ -n "$deploy_files" ]; then
+    echo "These commits change the deploy, the server setup or the CI workflows:"
+    sed 's/^/   /' <<< "$deploy_files"
+    echo "Read one with: git diff HEAD ${TARGET:0:7} -- <file>"
+    read -r -p "Did you expect these changes? Deploy them? [y/N] " yn || yn=""
+    case "$yn" in
+        [Yy]*) ;;
+        *) refuse_deploy "the changes to the deploy were not confirmed." \
+            "If they aren't yours, someone else can push to main: change the GitHub" \
+            "password, revoke its tokens and keys, and leave this server as it is." ;;
+    esac
 fi
 
-# ── 5. deploy ────────────────────────────────────────────────────────────────
+# ── 5. fast-forward ──────────────────────────────────────────────────────────
+# To the commit CI passed, not to wherever origin/main has moved since. By
+# default git replaces an ignored file, such as this server's .env, with one of
+# the same name in a commit; here that stops the update.
+if [ -n "$incoming" ]; then
+    git merge --ff-only --no-overwrite-ignore "$TARGET"
+fi
+
+# ── 6. deploy ────────────────────────────────────────────────────────────────
 exec ./scripts/deploy.sh

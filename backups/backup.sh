@@ -14,15 +14,14 @@ BACKUP_MIN_BYTES="${BACKUP_MIN_BYTES:-1000}"
 # and scheduled backups would silently never run.
 SELF="/usr/local/bin/backup.sh"
 
-# NOTE on retention: this container only WRITES backups. Pruning is
-# handled by the ``prune_old_backups`` Huey task in
-# apps/shared/tenants/tasks.py, which implements the GFS retention
-# rule (daily 30d / weekly 52w / monthly forever) for BOTH the
-# ``*.sql.gz.gpg`` DB dumps and the ``*.tar.gz.gpg`` media archives
-# written here. Keeping pruning out of this script avoids the
-# two-systems-fighting-over-the-same-files failure mode. The one exception is
-# ${BACKUP_DIR}/logs, the app log copies: that task reads only the top level,
-# so this script prunes them itself (the "App log copy" section).
+# NOTE on retention: in ${BACKUP_DIR} this container only WRITES the
+# ``*.sql.gz.gpg`` DB dumps and the ``*.tar.gz.gpg`` media archives. They are
+# pruned by the ``prune_old_backups`` Huey task in apps/shared/tenants/tasks.py
+# (every one for 30 days, then one a week until it is a year old), so that two
+# systems never fight over the same files. This script prunes what that task
+# doesn't reach: the off-host copies, deleted once a year old (the "Off-host
+# retention" section), and the app log copies in ${BACKUP_DIR}/logs (the "App
+# log copy" section).
 
 DB_HOST="${POSTGRES_HOST:-postgres}"
 DB_PORT="${POSTGRES_PORT:-5432}"
@@ -57,11 +56,12 @@ BACKUP_ENCRYPTION_KEY="${BACKUP_ENCRYPTION_KEY:?BACKUP_ENCRYPTION_KEY must be se
 # RCLONE_CONFIG=/backups/rclone.conf set in .env, every freshly written,
 # already-encrypted artifact is copied off-host. Unset -> local-only backups.
 RCLONE_REMOTE="${RCLONE_REMOTE:-}"
-# Set by push_offsite when an off-host copy fails; report_to_monitor turns it
-# into a "down" heartbeat.
+# Set when an off-host copy fails, or the old ones there can't be deleted;
+# report_to_monitor turns it into a "down" heartbeat.
 OFFSITE_FAILED=0
-# Set when a backup run's GDPR-ledger export or its encryption fails; a "down"
-# heartbeat too, since a restore replays erasures from that ledger.
+# Set when a backup run's GDPR-ledger export or its encryption fails, or a
+# tenant's log can't be read; a "down" heartbeat too, since a restore replays
+# erasures from that ledger.
 LEDGER_FAILED=0
 # Set when a nightly run could not copy the app's log, or push the copies.
 APP_LOG_FAILED=0
@@ -115,7 +115,7 @@ report_to_monitor() {
     if [ "$LEDGER_FAILED" -ne 0 ]; then
         query="status=down&msg=GDPR%20ledger%20export%20failed"
     elif [ "$OFFSITE_FAILED" -ne 0 ]; then
-        query="status=down&msg=off-host%20push%20failed"
+        query="status=down&msg=off-host%20push%20or%20cleanup%20failed"
     elif [ "$APP_LOG_FAILED" -ne 0 ]; then
         query="status=down&msg=app%20log%20copy%20failed"
     else
@@ -146,7 +146,7 @@ remove_stale_partials() {
 }
 
 # $1, optional, labels the file: "predeploy" writes
-# <db>_predeploy_<timestamp>.sql.gz.gpg. The GFS prune reads only the
+# <db>_predeploy_<timestamp>.sql.gz.gpg. The prune reads only the
 # timestamp, so a labelled dump is retained like any other.
 do_backup() {
     TIMESTAMP=$(date +%Y%m%d_%H%M%S)
@@ -274,6 +274,22 @@ DO $$ BEGIN RAISE EXCEPTION 'gdpr_deletionlog is not a table'; END $$;
 \endif
 COMMIT;
 SQL
+}
+
+# Runs ledger_sql on the tenant schema $1 as the role the app logs in as, which
+# owns the tables: to_jsonb calls a column type's own cast to json, and one the
+# app's role made must not run with the superuser's rights. In UTC, so a
+# timestamp prints the same way on every run.
+read_tenant_ledger() {
+    if [ -n "${APP_DB_USER:-}" ]; then
+        ledger_sql | PGPASSWORD="${APP_DB_PASSWORD:-}" PGTZ=UTC \
+            psql -h "$DB_HOST" -p "$DB_PORT" -U "$APP_DB_USER" -d "$DB_NAME" \
+            -q -At -v ON_ERROR_STOP=1 -v schema="$1"
+    else
+        ledger_sql | PGTZ=UTC \
+            psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
+            -q -At -v ON_ERROR_STOP=1 -v schema="$1"
+    fi
 }
 
 # Prints the ledger's lines and those of the file $1, sorted and without
@@ -410,13 +426,12 @@ write_gdpr_ledger() {
         || { echo "[$(date)] ERROR: GDPR ledger: cannot list tenant schemas" >&2; return 1; }
     while read -r schema; do
         [ -n "$schema" ] || continue
-        # UTC, so a timestamp prints the same way on every run. A psql that
-        # fails may have printed part of a line, so a schema joins the rows
-        # only once it has been read in full.
-        if ! ledger_sql | PGTZ=UTC psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
-                -q -At -v ON_ERROR_STOP=1 -v schema="$schema" > "$part"; then
+        # A psql that fails may have printed part of a line, so a schema joins
+        # the rows only once it has been read in full.
+        if ! read_tenant_ledger "$schema" > "$part"; then
             echo "[$(date)] WARN: GDPR ledger: could not read ${schema}.gdpr_deletionlog; its new entries wait for the next run" >&2
             skipped=1
+            LEDGER_FAILED=1
             skipped_schemas="${skipped_schemas}${schema}
 "
         elif ! cat "$part" >> "$rows"; then
@@ -584,6 +599,64 @@ do_media_backup() {
     push_offsite "$FINAL_PATH"
 }
 
+# ── Off-host retention ─────────────────────────────────────────
+# Deletes this database's dumps and media archives from the remote once they
+# are a year old, by the day in their name. A name this script doesn't write
+# stays, another database's included, and so does everything while the remote
+# takes no new backup. Called with ``||``, so ``set -e`` is off in here.
+prune_offsite_backups() {
+    [ -n "$RCLONE_REMOTE" ] || return 0
+    [ "$OFFSITE_FAILED" -eq 0 ] || return 0
+    prune_status=0
+    if ! oldest_backup_day=$(date -u -d "@$(($(date -u +%s) - 365 * 86400))" +%Y%m%d) \
+            || [ -z "$oldest_backup_day" ] \
+            || ! listing=$(rclone lsf --files-only --include "${DB_NAME}_*.sql.gz.gpg" \
+                --include "${DB_NAME}_*.tar.gz.gpg" "$RCLONE_REMOTE"); then
+        prune_status=1
+    else
+        week_ago=$(date -u -d "@$(($(date -u +%s) - 7 * 86400))" +%Y%m%d)
+        for kind in sql tar; do
+            expired=""
+            recent=0
+            for name in $listing; do
+                stamp=${name%".${kind}.gz.gpg"}
+                [ "$stamp" != "$name" ] || continue
+                stamp=${stamp#"${DB_NAME}_"}
+                stamp=${stamp#predeploy_}
+                stamp=${stamp#media_}
+                case "$stamp" in
+                    [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+                    *) continue ;;
+                esac
+                backup_day=${stamp%_*}
+                if [ "$backup_day" -lt "$oldest_backup_day" ]; then
+                    expired="$expired $name"
+                elif [ "$backup_day" -le "$week_ago" ]; then
+                    recent=1
+                fi
+            done
+            [ -n "$expired" ] || continue
+            # With no backup of this kind from the past year, these are the last
+            # ones: the media volume was lost, or the clock runs more than a year
+            # ahead. One counts from a week on, so that the backups written under
+            # such a clock allow a deletion only after a week of "down" heartbeats.
+            if [ "$recent" -eq 0 ]; then
+                echo "[$(date)] WARN: ${RCLONE_REMOTE} holds no *.${kind}.gz.gpg between a week and a year old; the older ones stay" >&2
+                prune_status=1
+                continue
+            fi
+            for name in $expired; do
+                echo "[$(date)] Deleting ${name} from ${RCLONE_REMOTE}: older than a year"
+                rclone deletefile "${RCLONE_REMOTE}/${name}" || prune_status=1
+            done
+        done
+    fi
+    if [ "$prune_status" -ne 0 ]; then
+        echo "[$(date)] WARN: did not delete every backup older than a year from ${RCLONE_REMOTE}" >&2
+    fi
+    return "$prune_status"
+}
+
 # ── App log copy ───────────────────────────────────────────────
 # In production backend and huey write their log lines to one file per UTC day
 # on the logs volume as well (core/day_log_file.py), mounted here at
@@ -698,8 +771,7 @@ copy_app_log() {
 }
 
 # Sends the copies the remote lacks, so a push that failed heals the next
-# night, and deletes the remote ones older than a year: the only thing this
-# script ever deletes off-host, and only below logs/.
+# night, and deletes the remote ones older than a year.
 push_app_log() {
     [ -n "$RCLONE_REMOTE" ] || return 0
     [ -d "$APP_LOG_COPY_DIR" ] || return 0
@@ -796,6 +868,7 @@ case "${1:-scheduled}" in
         do_backup
         push_app_log || APP_LOG_FAILED=1
         do_media_backup
+        prune_offsite_backups || OFFSITE_FAILED=1
         export_gdpr_ledger || LEDGER_FAILED=1
         report_to_monitor
         ;;

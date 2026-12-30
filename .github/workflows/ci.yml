@@ -562,6 +562,31 @@ jobs:
           $COMPOSE exec -T backend python manage.py shell -c "from django.db import connection; cursor = connection.cursor(); cursor.execute('SELECT current_user::text, rolsuper FROM pg_roles WHERE rolname = current_user'); user, superuser = cursor.fetchone(); print(user, 'superuser' if superuser else 'no superuser'); assert user == 'jasmin_app' and not superuser"
           $COMPOSE exec -T postgres /docker-entrypoint-initdb.d/app_db_role.sh --check
 
+      - name: The migration trial passes, and fails on a migration that can't run
+        # deploy.sh stops on its exit status, and nothing else runs the script
+        # against a real Postgres. The second run has to fail: the tenant's
+        # history then lacks its first migration, which only a run on a copy of
+        # this database can notice. The last line is deploy.sh's own migration
+        # of the live database, which has nothing left to do here.
+        env:
+          COMPOSE_FILE: docker-compose.yml:.github/ci/docker-compose.prod-smoke.yml
+        run: |
+          postgres="$($COMPOSE ps -q postgres)"
+          rename_migration() {
+            $COMPOSE exec -T -e PGOPTIONS='-c search_path=pg_catalog' postgres \
+              psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+              -c "UPDATE ci.django_migrations SET name = '$2' WHERE app = 'commissioning' AND name = '$1'"
+          }
+          ./scripts/migration_trial.sh jasmin/backend:latest "$postgres"
+          rename_migration 0001_initial hidden_0001_initial
+          if output="$(./scripts/migration_trial.sh jasmin/backend:latest "$postgres" 2>&1)"; then
+            echo "The trial passed on a database whose migrations can't run."
+            exit 1
+          fi
+          grep -q InconsistentMigrationHistory <<< "$output"
+          rename_migration hidden_0001_initial 0001_initial
+          $COMPOSE run --rm --no-deps -T --entrypoint python backend manage.py migrate_schemas --noinput
+
       - name: The frontend serves the app
         run: $COMPOSE exec -T frontend sh -c 'wget -qO- http://127.0.0.1/ | grep -q "id=\"root\""'
 
@@ -612,11 +637,14 @@ jobs:
         # restore.sh loads the dump as the app's role, which so owns the copy
         # it swaps in, and marks that copy: backend and huey refuse to start on
         # it until the erasure replay has run. The app then serves it, the
-        # tenant created above included.
+        # tenant created above included. The restore reads both databases for
+        # what it undid, which is nothing here.
         run: |
           $COMPOSE stop backend huey
           dump="$($COMPOSE exec -T backup sh -c 'ls -t /backups/*_predeploy_*.sql.gz.gpg | head -1')"
-          $COMPOSE exec -T -e CONFIRM_SWAP=1 backup sh /backups/restore.sh "$dump"
+          $COMPOSE exec -T -e CONFIRM_SWAP=1 backup sh /backups/restore.sh "$dump" > "$RUNNER_TEMP/restore.log" || { cat "$RUNNER_TEMP/restore.log"; exit 1; }
+          cat "$RUNNER_TEMP/restore.log"
+          grep -q "No exported billing run" "$RUNNER_TEMP/restore.log"
           $COMPOSE exec -T postgres /docker-entrypoint-initdb.d/app_db_role.sh --check
           refusal="$(timeout 120 $COMPOSE run --rm --no-deps -T huey 2>&1 || true)"
           grep -q "replay_gdpr_deletions" <<< "$refusal"

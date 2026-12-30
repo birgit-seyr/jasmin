@@ -99,6 +99,15 @@ if [ -n "$file" ]; then
     exit 0
 fi
 case "$sql" in
+    *"payments_billingrun"*)
+        # What each database sent out: the files sent_out_restored and
+        # sent_out_replaced, none without them; sent_out_fails fails the query.
+        [ ! -f "$stub/sent_out_fails" ] || exit 3
+        case "$db" in
+            *_pre_restore_*) cat "$stub/sent_out_replaced" 2>/dev/null ;;
+            *) cat "$stub/sent_out_restored" 2>/dev/null ;;
+        esac
+        ;;
     *"ALTER DATABASE"*)
         # As in Postgres: the rename ends autovacuum workers itself, and any
         # other session refuses it. An app between two requests holds none.
@@ -290,6 +299,16 @@ class Restore:
         (self.stub / f"refresh_partial_{run}").write_text(
             "".join(f"{schema}\n" for schema in schemas)
         )
+
+    def send_out(self, *, replaced: tuple[str, ...], restored: tuple[str, ...]) -> None:
+        """What each database holds as sent out, a line each."""
+        for name, lines in (("replaced", replaced), ("restored", restored)):
+            (self.stub / f"sent_out_{name}").write_text(
+                "".join(f"{line}\n" for line in lines)
+            )
+
+    def fail_the_sent_out_query(self) -> None:
+        (self.stub / "sent_out_fails").touch()
 
     def restore_no_tables(self) -> None:
         (self.stub / "tables").write_text("0\n")
@@ -580,6 +599,44 @@ class TestRestoreIntoANewDatabase:
         assert result.stdout.index("do NOT upload its file") < start
         assert result.stdout.index(f"-newer {restore.dump}") < start
         assert result.stdout.index("scripts/check_encrypted_values.py") < start
+
+    @pytest.mark.parametrize("known", [("farm: run A",), ()])
+    def test_it_names_what_only_the_replaced_database_sent_out(self, restore, known):
+        restore.send_out(replaced=(*known, "farm: run B"), restored=known)
+
+        result = restore.run(CONFIRM_SWAP="1")
+
+        assert result.returncode == 0, result.stderr
+        start = result.stdout.index("docker compose up -d backend huey")
+        assert result.stdout.index("    farm: run B\n") < start
+        assert "farm: run A" not in result.stdout
+
+    def test_it_says_when_nothing_sent_out_is_concerned(self, restore):
+        restore.send_out(replaced=("farm: run A",), restored=("farm: run A",))
+
+        result = restore.run(CONFIRM_SWAP="1")
+
+        assert result.returncode == 0, result.stderr
+        assert "No exported billing run" in result.stdout
+
+    def test_a_list_it_cannot_read_leaves_the_restore_standing(self, restore):
+        restore.fail_the_sent_out_query()
+
+        result = restore.run(CONFIRM_SWAP="1")
+
+        assert result.returncode == 0, result.stderr
+        assert len(restore.renames()) == 1
+        assert "could not be read" in result.stdout
+        assert "No exported billing run" not in result.stdout
+
+    def test_without_a_replaced_database_nothing_is_compared(self, restore):
+        restore.set_databases("postgres")
+
+        result = restore.run(CONFIRM_SWAP="1")
+
+        assert result.returncode == 0, result.stderr
+        assert not any("payments_billingrun" in call.sql for call in restore.calls())
+        assert "No exported billing run" not in result.stdout
 
     def test_no_temp_file_is_left_next_to_the_dump(self, restore):
         result = restore.run(CONFIRM_SWAP="1")

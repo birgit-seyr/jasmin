@@ -221,18 +221,20 @@ new_psql() {
 
 DATABASES_SQL="SELECT datname FROM pg_database WHERE datallowconn AND datname <> 'template1' ORDER BY 1;"
 # Counted by the server itself, so the two lists compare line by line. A
-# count(*) runs no function of the table's owner.
+# count(*) runs no function of the table's owner. One statement per table
+# (\gexec): each locks its table and every index of it until it ends, and a
+# single statement over all tenants' tables would need more locks than the
+# server has room for.
 ROW_COUNTS_SQL="
-SELECT format('%s.%s %s', n.nspname, c.relname,
-    (xpath('/row/c/text()', query_to_xml(
-        format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname),
-        false, true, '')))[1]::text)
+SELECT format('SELECT format(''%%s.%%s %%s'', %L, %L, count(*)) FROM %I.%I',
+    n.nspname, c.relname, n.nspname, c.relname)
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE c.relkind = 'r'
   AND n.nspname NOT IN ('pg_catalog', 'information_schema')
   AND n.nspname NOT LIKE 'pg\_%'
-ORDER BY 1;"
+ORDER BY n.nspname, c.relname
+\gexec"
 UNSAFE_FUNCTIONS_SQL="
 SELECT DISTINCT format('%s uses %s', d.classid::regclass, d.refobjid::regprocedure)
 FROM pg_depend d

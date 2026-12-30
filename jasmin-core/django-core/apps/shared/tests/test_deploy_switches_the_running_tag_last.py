@@ -1,11 +1,13 @@
-"""``deploy.sh`` moves the tag the services run only after the migration trial
-and the pre-deploy snapshot.
+"""``deploy.sh`` moves the tag the services run only after the migration trial,
+the pre-deploy snapshot and the migrations of the live database.
 
 Compose runs ``jasmin/<service>:${IMAGE_TAG:-latest}``. A build that landed on
 that tag before the trial and the snapshot would leave it on an untried release
 whenever one of them stops the deploy, and the next container started by hand
-would migrate the live database with it. The script runs here against stubs
-that record every ``docker`` call with the ``IMAGE_TAG`` it saw.
+would migrate the live database with it. The migrations run before the switch,
+so the release before keeps serving meanwhile, and goes on when one fails. The
+script runs here against stubs that record every ``docker`` call with the
+``IMAGE_TAG`` it saw.
 """
 
 from __future__ import annotations
@@ -20,8 +22,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[5]
 DEPLOY_SH = REPO_ROOT / "scripts" / "deploy.sh"
 
-# A server whose postgres and backend run, with a certificate in place. Its
-# database carries the mark of a restore while REPLAY_PENDING is set.
+# A server whose postgres and backend run, with a certificate in place; with
+# NO_POSTGRES set, one that has no database yet. Its database carries the mark
+# of a restore while REPLAY_PENDING is set.
 _DOCKER = """#!/bin/sh
 echo "IMAGE_TAG=${IMAGE_TAG:-} docker $*" >> "$CALLS"
 case "$*" in
@@ -30,11 +33,13 @@ case "$*" in
         printf 'jasmin/frontend:latest\\npostgres:18-alpine\\n'
         printf 'certbot/dns-linode:v5.12.1\\n' ;;
     *'-v db="$POSTGRES_DB"'*) [ -z "${REPLAY_PENDING:-}" ] || echo 1 ;;
-    "compose ps -q postgres" | "compose ps -q --status running postgres") echo pg ;;
+    "compose ps -q postgres" | "compose ps -q --status running postgres")
+        [ -n "${NO_POSTGRES:-}" ] || echo pg ;;
     "compose ps -aq backend" | "compose ps -q backend") echo be ;;
     inspect*State.Running*) echo true ;;
     inspect*Health.Status*) echo healthy ;;
     *"backup predeploy") exit "${SNAPSHOT_STATUS:-0}" ;;
+    *"manage.py migrate_schemas --noinput") exit "${MIGRATE_STATUS:-0}" ;;
 esac
 exit 0
 """
@@ -121,7 +126,9 @@ def _moves_the_running_tag(calls: list[str]) -> bool:
     return any(re.search(r"docker tag \S+ jasmin/\w+:latest$", call) for call in calls)
 
 
-def test_the_running_tag_moves_after_the_trial_and_the_snapshot(tmp_path: Path) -> None:
+def test_the_running_tag_moves_after_trial_snapshot_and_migrations(
+    tmp_path: Path,
+) -> None:
     result, calls = _deploy(tmp_path)
 
     assert result.returncode == 0, result.stdout + result.stderr
@@ -133,11 +140,18 @@ def test_the_running_tag_moves_after_the_trial_and_the_snapshot(tmp_path: Path) 
     snapshot = _position(
         calls, rf"^IMAGE_TAG={tag} docker compose run .* backup predeploy$"
     )
+    # Past the entrypoint, whose collectstatic would replace the static files the
+    # running release serves, and without touching the database's container.
+    migrate = _position(
+        calls,
+        rf"^IMAGE_TAG={tag} docker compose run --rm --no-deps -T"
+        r" --entrypoint python backend manage\.py migrate_schemas --noinput$",
+    )
     switch = _position(
         calls, rf"docker tag jasmin/backend:{tag} jasmin/backend:latest$"
     )
     start = _position(calls, r"^IMAGE_TAG= docker compose up -d postgres ")
-    assert build < trial < snapshot < switch < start
+    assert build < trial < snapshot < migrate < switch < start
     for repository in ("backup", "frontend"):
         _position(
             calls, rf"docker tag jasmin/{repository}:{tag} jasmin/{repository}:latest$"
@@ -166,9 +180,10 @@ def test_a_leftover_first_password_is_named_without_its_value(tmp_path: Path) ->
     [
         ({"TRIAL_STATUS": "1"}, "migration trial FAILED"),
         ({"SNAPSHOT_STATUS": "1"}, "pre-deploy snapshot FAILED"),
+        ({"MIGRATE_STATUS": "1"}, "the migrations FAILED on the live database"),
     ],
 )
-def test_a_failed_trial_or_snapshot_leaves_the_running_tag_alone(
+def test_a_failure_before_the_switch_leaves_the_running_tag_alone(
     tmp_path: Path, failing: dict[str, str], message: str
 ) -> None:
     result, calls = _deploy(tmp_path, **failing)
@@ -184,6 +199,23 @@ def test_a_failed_trial_takes_no_snapshot(tmp_path: Path) -> None:
 
     _position(calls, r"^migration_trial ")
     assert not any("predeploy" in call for call in calls)
+
+
+@pytest.mark.parametrize("failing", ["TRIAL_STATUS", "SNAPSHOT_STATUS"])
+def test_a_failed_trial_or_snapshot_runs_no_migration(
+    tmp_path: Path, failing: str
+) -> None:
+    _result, calls = _deploy(tmp_path, **{failing: "1"})
+
+    assert not any("migrate_schemas" in call for call in calls)
+
+
+def test_a_first_deploy_leaves_the_migrations_to_the_backend(tmp_path: Path) -> None:
+    result, calls = _deploy(tmp_path, NO_POSTGRES="1")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not any("migrate_schemas" in call for call in calls)
+    _position(calls, r"docker compose up -d postgres ")
 
 
 def test_the_env_warnings_name_variables_without_their_values(tmp_path: Path) -> None:

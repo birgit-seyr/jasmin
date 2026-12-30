@@ -83,7 +83,8 @@ def weekly_tenant_health_report() -> None:
     body = (
         f"Weekly row-count snapshot across {len(sections)} tenant(s).\n"
         f"Use this to spot table-growth anomalies week-over-week.\n\n"
-        + "\n\n".join(sections)
+        "This mail comes every Monday at 07:00. When it is missing, other alert "
+        "mails may not arrive either.\n\n" + "\n\n".join(sections)
     )
     alert_operator(subject, body)
 
@@ -112,7 +113,7 @@ def _format_section(schema_name: str, counts: dict[str, int]) -> str:
 
 
 # ---------------------------------------------------------------
-# Backup pruning (Grandfather-Father-Son retention)
+# Backup pruning
 # ---------------------------------------------------------------
 
 
@@ -138,7 +139,7 @@ def _parse_backup(name: str) -> tuple[datetime.datetime, str] | None:
     """Return ``(timestamp, kind)`` for a recognised backup filename, else None.
 
     ``kind`` is ``"sql"`` (DB dump) or ``"tar"`` (media archive). The two are
-    retained INDEPENDENTLY so a weekly/monthly prune never drops the media
+    retained INDEPENDENTLY so a weekly prune never drops the media
     archive just because a DB dump for the same period sorted first.
     """
     match = _BACKUP_FILENAME_RE.match(name)
@@ -164,7 +165,7 @@ def _parse_timestamp(name: str) -> datetime.datetime | None:
 def classify_backups_for_pruning(
     paths: Iterable[Path], now: datetime.datetime
 ) -> tuple[list[Path], list[Path]]:
-    """GFS classification of backup files into ``(keep, delete)``.
+    """Classify backup files into ``(keep, delete)``.
 
     Pure function — no filesystem mutation. Lets us drive the
     decision logic in tests without touching real disk.
@@ -174,9 +175,10 @@ def classify_backups_for_pruning(
       * Daily tier (≤ 30 days old): keep every backup
       * Weekly tier (30–365 days old): keep the LATEST backup of
         each ISO week
-      * Monthly tier (> 365 days old): keep the LATEST backup of
-        each calendar month — kept forever (≥10y obligation per
-        HGB §257 / AO §147)
+      * Older: delete, as every backup holds the data of all tenants and of
+        the people erased since. The accounting records are kept by the live
+        database, and with it by every new backup. Only the newest backup of
+        a kind stays at any age: while backups fail, it is the last one left.
 
     Files whose filename doesn't match the ``..._YYYYMMDD_HHMMSS.sql.gz.gpg``
     pattern are returned in ``keep`` — we don't delete what we
@@ -201,11 +203,12 @@ def classify_backups_for_pruning(
 
     delete: list[Path] = []
     # ``kind`` is part of every key so DB dumps and media archives are pruned as
-    # two independent series (one latest-per-week / -per-month kept EACH).
+    # two independent series (one latest-per-week kept EACH).
     seen_week: set[tuple[str, int, int]] = set()
-    seen_month: set[tuple[str, int, int]] = set()
+    newest_of_kind: dict[str, Path] = {}
 
     for path, timestamp, kind in parsed:
+        newest_of_kind.setdefault(kind, path)
         if timestamp >= daily_cutoff:
             # Daily tier — keep every backup.
             keep.append(path)
@@ -219,20 +222,17 @@ def classify_backups_for_pruning(
                 seen_week.add(key)
                 keep.append(path)
             continue
-        # Monthly tier — kept forever, one per calendar month.
-        key = (kind, timestamp.year, timestamp.month)
-        if key in seen_month:
-            delete.append(path)
-        else:
-            seen_month.add(key)
+        if newest_of_kind[kind] == path:
             keep.append(path)
+        else:
+            delete.append(path)
 
     return keep, delete
 
 
 @db_periodic_task(crontab(hour="5", minute="0"), retries=2, retry_delay=600)
 def prune_old_backups() -> dict[str, int]:
-    """Apply GFS retention to the pg_dump backups on disk.
+    """Apply the backup retention to the dumps and media archives on disk.
 
     Runs daily at 05:00 (after the backup script's 02:00 dump and
     after the GDPR retention sweep at 03:00 + the housekeeping at
@@ -654,8 +654,8 @@ def _mail_disk_space_alert(
             "Never 'docker image prune -a' or 'docker system prune -a': they "
             "also delete the release images scripts/rollback.sh switches back "
             "to.\n\n"
-            "The backup prune keeps one backup a month for good, so the backup "
-            "directory grows for as long as the host runs.\n\n"
+            "The backup directory holds every backup of the last 30 days and one "
+            "a week for a year; each grows with the data in it.\n\n"
             "This mail repeats once a day per level while the disk stays under "
             "a floor. The huey log has every hourly reading (disk.space)."
         ),
@@ -668,7 +668,7 @@ def alert_on_low_disk_space() -> dict[str, int]:
     """Mail the admins while a filling disk still has room to act.
 
     The backups, the media volume and the Postgres and Redis data share one
-    disk on a single-host deploy, and the backup retention keeps adding to it.
+    disk on a single-host deploy, and each of them grows with the data.
     A full disk stops Postgres and Redis together, and with Redis the Huey
     queue this and every other alert runs on, so this has to speak up early:
     every hour it measures the filesystems of ``_disk_space_dirs()`` and mails

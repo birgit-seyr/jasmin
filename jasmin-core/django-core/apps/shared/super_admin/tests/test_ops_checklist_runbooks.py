@@ -52,6 +52,7 @@ class TestSeededRunbooks:
         [
             ("rotate_redis_password", "glitchtip"),
             ("rotate_field_encryption", "6 fields"),
+            ("rotate_backup_encryption_key", "monthly ones for good"),
             ("postgres_security_upgrade", "Postgres 15"),
         ],
     )

@@ -32,7 +32,9 @@ set -eu
 # The whole procedure, from the repo root on the host:
 #
 #   0. Only when the restore undoes a deploy (the newest *_predeploy_* dump,
-#      after a bad migration): first switch back to the release that ran
+#      after a bad migration). Skip this step when deploy.sh itself stopped at
+#      the migrations: the release before is then still the one marked
+#      "← running". Otherwise first switch back to the release that ran
 #      before it, with ./scripts/rollback.sh <release>. In the list a bare
 #      ./scripts/rollback.sh prints, newest first, it is the release right
 #      below the one marked "← running". Don't go by the dump's time:
@@ -113,8 +115,11 @@ set -eu
 #      printed at the end. What went out stays out: a direct debit the bank
 #      already has counts as not collected and would be sent again, and the
 #      numbers of invoices and delivery notes finalized since the backup are
-#      given out a second time. The files written since show which they are,
-#      unless the media volume was lost too:
+#      given out a second time. The end names the runs and documents, read
+#      from the replaced database; copy them before closing the terminal.
+#      When that database is gone, can't be read or had lost data itself, the
+#      files written since show which they are, unless the media volume was
+#      lost too:
 #        docker compose exec backup find /app/media -type f -newer /backups/<file>.sql.gz.gpg
 #      The list leaves out files written while the backup ran, and proves
 #      nothing if the backup file was copied here since. To go by the time in
@@ -215,6 +220,17 @@ app_psql() {
     shift
     PGPASSWORD="$APP_DB_PASSWORD" psql -X -q -P pager=off -v ON_ERROR_STOP=1 \
         -h "$DB_HOST" -p "$DB_PORT" -U "$APP_DB_USER" -d "$psql_database" "$@"
+}
+
+# psql on the database $1 as the role the app logs in as. That role owns the
+# tables, so code the app may have put behind one of them runs with the app's
+# rights, never the superuser's.
+as_app_psql() {
+    if [ -n "${APP_DB_USER:-}" ]; then
+        app_psql "$@"
+    else
+        run_psql "$@"
+    fi
 }
 
 # Succeeds when a database named $1 exists.
@@ -435,6 +451,54 @@ ALTER DATABASE :"live" RENAME TO :"replaced";
 ALTER DATABASE :"restore" RENAME TO :"live";
 COMMIT;
 SQL
+}
+
+# Prints a line for every exported billing run and every finalized invoice and
+# delivery note of the database $1, all farms. No person's name: the output
+# stays in a terminal's scrollback. The timeout keeps a slow query from holding
+# up the instructions printed after it.
+sent_out() {
+    (
+        export PGOPTIONS="${PGOPTIONS} -c statement_timeout=60s"
+        as_app_psql "$1" -At <<'SQL'
+SELECT format(source.query, n.nspname, n.nspname)
+FROM (VALUES
+    ('payments_billingrun', $q$
+        SELECT concat(%L, ': billing run, created ',
+            to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), ' UTC, collection date ',
+            collection_date, ', ', payment_method, ', ', charge_count, ' charges, ',
+            total_amount, ' EUR (', id, ')')
+        FROM %I.payments_billingrun WHERE status <> 'DRAFT'$q$),
+    ('commissioning_invoicereseller', $q$
+        SELECT concat(%L, ': ', replace(document_type, 'storno', 'cancellation'), ', finalized ',
+            to_char(finalized_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), ' UTC: ',
+            concat_ws('-', nullif(prefix, ''), number), ' of ', date)
+        FROM %I.commissioning_invoicereseller WHERE is_finalized$q$),
+    ('commissioning_deliverynotereseller', $q$
+        SELECT concat(%L, ': delivery note, finalized ',
+            to_char(finalized_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), ' UTC: ',
+            concat_ws('-', nullif(prefix, ''), number), ' of ', date)
+        FROM %I.commissioning_deliverynotereseller WHERE is_finalized$q$)
+) AS source (table_name, query)
+JOIN pg_class c ON c.relname = source.table_name AND c.relkind = 'r'
+JOIN pg_namespace n ON n.oid = c.relnamespace
+ORDER BY n.nspname, source.table_name
+\gexec
+SQL
+    )
+}
+
+# Prints what the replaced database sent out and the restored one doesn't
+# know. A comparison, not a time: a run created before the backup and exported
+# after it is a draft again too, and no column says when it was exported.
+undone_by_the_restore() {
+    sent_out "$DB_NAME" > "${WORK_DIR}/restored" || return 1
+    sent_out "$REPLACED_DB" > "${WORK_DIR}/replaced" || return 1
+    sort -o "${WORK_DIR}/restored" "${WORK_DIR}/restored" || return 1
+    sort -o "${WORK_DIR}/replaced" "${WORK_DIR}/replaced" || return 1
+    comm -13 "${WORK_DIR}/restored" "${WORK_DIR}/replaced" > "${WORK_DIR}/undone" || return 1
+    # Without the control characters a stored value could send to the terminal.
+    tr -d '\000-\010\013-\037\177' < "${WORK_DIR}/undone" | sed 's/^/    /'
 }
 
 # ── GDPR deletion ledger ───────────────────────────────────────
@@ -778,7 +842,12 @@ if ! swap_databases "$replay_pending"; then
 fi
 
 echo "[$(date)] Database restored: ${DB_NAME} now holds $(basename "$BACKUP_FILE")."
+undone=""
+undone_known=0
 if [ "$live_found" = "1" ]; then
+    if undone=$(undone_by_the_restore); then
+        undone_known=1
+    fi
     replaced_size=$(admin_psql -At -v name="$REPLACED_DB" <<'SQL'
 SELECT pg_size_pretty(pg_database_size(:'name'));
 SQL
@@ -821,6 +890,23 @@ echo "    before any new one."
 echo "  - Invoices and cooperative shares marked paid since are unpaid"
 echo "    again, and mail sent since is missing from the email log."
 echo "  - Registrations, orders and every other entry since are lost."
+if [ "$undone_known" = "1" ] && [ -n "$undone" ]; then
+    echo ""
+    echo " These are the runs and documents concerned, by farm:"
+    echo ""
+    printf '%s\n' "$undone"
+    echo ""
+elif [ "$undone_known" = "1" ]; then
+    echo " No exported billing run and no finalized invoice or delivery note"
+    echo " in the replaced database is missing from the restored one."
+elif [ "$live_found" = "1" ]; then
+    echo " The runs and documents concerned could not be read from"
+    echo " ${REPLACED_DB} (above)."
+fi
+if [ "$undone_known" = "1" ]; then
+    echo " If the replaced database had lost data itself, this leaves out what"
+    echo " was lost: go by the files below."
+fi
 echo " The files written since the backup show what went out. Unless the"
 echo " media volume was lost too, it still has them, one directory per farm"
 echo " (billing_runs, invoicesresellers, deliverynotesresellers):"
