@@ -210,9 +210,10 @@ class DeletionRequest(AdminConfirmableMixin, JasminModel):
 
     The model is the single source of truth for "is this deletion
     actually going to happen?". The token is a UUID with a 24h TTL.
-    Once executed (or expired/cancelled/rejected), the row stays
-    forever as part of the audit trail — paired 1:1 with the
-    ``DeletionLog`` row created at execute time.
+    An executed request stays as the proof of the erasure, paired 1:1
+    with the ``DeletionLog`` row created at execute time. One that ended
+    without an erasure is deleted once its retention is over
+    (``services.deletion_request_upkeep.prune_deletion_requests``).
     """
 
     user = models.ForeignKey(
@@ -272,9 +273,10 @@ class DeletionRequest(AdminConfirmableMixin, JasminModel):
     # by source IP across users. The per-user throttle already
     # blocks "one user, 6th request" — this field lets us catch
     # "one IP, multiple users" patterns that the throttle can't.
-    # Nullable because legacy rows pre-date the field; the alert
-    # task skips ``requested_ip IS NULL`` rows to avoid false
-    # positives.
+    # Nullable because legacy rows pre-date the field, and because it
+    # is emptied, as is ``email_confirmed_ip``, some time after a
+    # request ended without an erasure; the alert task skips
+    # ``requested_ip IS NULL`` rows to avoid false positives.
     requested_ip = models.GenericIPAddressField(blank=True, null=True, db_index=True)
 
     state = models.CharField(

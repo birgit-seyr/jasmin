@@ -809,9 +809,9 @@ class SubjectAccessMixin:
 
     @staticmethod
     def _sar_deletion_requests(subject: ErasureSubject) -> list[dict]:
-        """The subject's own Art. 17 history — every deletion request
-        they've ever filed or the office filed for them, including
-        superseded / rejected / expired ones. Lets the subject audit
+        """The subject's own Art. 17 history — every stored deletion
+        request they filed or the office filed for them, superseded /
+        rejected / expired ones included. Lets the subject audit
         their own actions. ``requested_ip`` is the subject's only on a request
         they filed themselves; one the office recorded holds the office's."""
         rows = DeletionRequest.objects.none()

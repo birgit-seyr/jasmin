@@ -15,8 +15,7 @@ from apps.commissioning.tests.factories import PurchaseFactory, ResellerFactory
 from apps.gdpr.services import GDPRService
 from apps.gdpr.services.subjects import ErasureSubject
 from apps.gdpr.tasks import (
-    _purge_files_kept_by_erasure,
-    _retention_cutoff,
+    _delete_certificates_kept_by_erasure,
     anonymise_long_cancelled_members,
 )
 
@@ -77,7 +76,7 @@ class TestRetentionSweepAlert:
         assert "member-a, member-b" in failed_mails[0].body
         assert result["failed"] == 2 * len(failed_mails)
 
-    def test_files_that_could_not_be_deleted_alert_once_a_day(
+    def test_certificates_that_could_not_be_deleted_alert_once_a_day(
         self, tenant, mailoutbox, django_capture_on_commit_callbacks
     ):
         reseller = ResellerFactory(linked_user=None, is_seller=True)
@@ -92,27 +91,27 @@ class TestRetentionSweepAlert:
         with mock.patch.object(
             GDPRService,
             "_delete_organic_certificates",
-            side_effect=OSError("storage down"),
+            side_effect=RuntimeError("delete failed"),
         ):
             for _ in range(2):
                 with django_capture_on_commit_callbacks(execute=True):
-                    purged_for = _purge_files_kept_by_erasure(
-                        tenant, _retention_cutoff()
-                    )
-                assert purged_for == 0
+                    assert _delete_certificates_kept_by_erasure(tenant) == 0
 
         [mail] = mailoutbox
-        assert "files of 1 erased record(s) not deleted" in mail.subject
-        assert f"reseller {reseller.pk}" in mail.body
+        assert "certificates of 1 erased reseller(s) not deleted" in mail.subject
+        assert reseller.pk in mail.body
 
-    def test_a_purge_crash_keeps_the_blocked_alert_and_counts_the_tenant_as_failed(
-        self, tenant, mailoutbox, django_capture_on_commit_callbacks
+    @pytest.mark.parametrize(
+        "clean_up", ["_delete_certificates_kept_by_erasure", "delete_expired_files"]
+    )
+    def test_a_clean_up_crash_keeps_the_blocked_alert_and_fails_the_tenant(
+        self, tenant, mailoutbox, django_capture_on_commit_callbacks, clean_up
     ):
         with (
             mock.patch(RUN_FOR_SCHEMA, return_value=(0, 2)),
             mock.patch(
-                "apps.gdpr.tasks._purge_files_kept_by_erasure",
-                side_effect=RuntimeError("purge failed"),
+                f"apps.gdpr.tasks.{clean_up}",
+                side_effect=RuntimeError("clean-up failed"),
             ),
             django_capture_on_commit_callbacks(execute=True),
         ):

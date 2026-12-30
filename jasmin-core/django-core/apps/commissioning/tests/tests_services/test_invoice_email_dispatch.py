@@ -666,6 +666,90 @@ class TestUploadPdfAutoSend:
 
 
 @pytest.mark.django_db
+class TestReplacedFiles:
+    """No row names a replaced file any more, so the upload deletes it."""
+
+    @staticmethod
+    def _store(invoice, pdf: bytes, xml: bytes | None = None):
+        return InvoiceService.store_uploaded_pdf(
+            invoice,
+            SimpleUploadedFile(f"{invoice.pk}.pdf", pdf),
+            SimpleUploadedFile(f"{invoice.pk}.xml", xml) if xml else None,
+        )
+
+    def test_a_second_upload_deletes_the_first_ones_files(
+        self, tenant, django_capture_on_commit_callbacks
+    ):
+        invoice = InvoiceResellerFactory(is_finalized=True)
+        with django_capture_on_commit_callbacks(execute=True):
+            first = self._store(invoice, b"%PDF first", b"<first/>")
+        storage = first.file.storage
+
+        with django_capture_on_commit_callbacks() as callbacks:
+            second = self._store(invoice, b"%PDF second", b"<second/>")
+        # Until the commit the old files are still the row's.
+        assert storage.exists(first.file.name)
+        for callback in callbacks:
+            callback()
+
+        assert not storage.exists(first.file.name)
+        assert not storage.exists(first.xml_file.name)
+        assert storage.open(second.file.name).read() == b"%PDF second"
+        assert storage.open(second.xml_file.name).read() == b"<second/>"
+
+    def test_an_upload_without_an_e_invoice_keeps_the_stored_one(
+        self, tenant, django_capture_on_commit_callbacks
+    ):
+        invoice = InvoiceResellerFactory(is_finalized=True)
+        with django_capture_on_commit_callbacks(execute=True):
+            first = self._store(invoice, b"%PDF first", b"<first/>")
+            second = self._store(invoice, b"%PDF second")
+
+        assert second.xml_file == first.xml_file
+        assert second.xml_file.storage.exists(second.xml_file.name)
+
+    def test_a_new_file_under_the_missing_ones_name_stays(
+        self, tenant, django_capture_on_commit_callbacks
+    ):
+        invoice = InvoiceResellerFactory(is_finalized=True)
+        with django_capture_on_commit_callbacks(execute=True):
+            first = self._store(invoice, b"%PDF first")
+        first.file.storage.delete(first.file.name)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            second = self._store(invoice, b"%PDF second")
+
+        assert second.file.name == first.file.name
+        assert second.file.storage.exists(second.file.name)
+
+    def test_a_mail_still_to_go_out_takes_the_file_stored_last(
+        self, tenant, finalized_invoice_with_pdf, django_capture_on_commit_callbacks
+    ):
+        # As the first upload's mail holds it, with the first file's name.
+        stale = InvoiceReseller.objects.get(pk=finalized_invoice_with_pdf.pk)
+        with (
+            mock.patch.object(InvoiceService, "send_to_reseller", return_value=True),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            self._store(finalized_invoice_with_pdf, b"%PDF second")
+        assert not stale.file.storage.exists(stale.file.name)
+
+        sent = []
+
+        def send(invoice) -> bool:
+            sent.append(invoice.file.open("rb").read())
+            return True
+
+        assert InvoiceService.send_claimed(
+            stale,
+            send,
+            timestamp_field="has_been_sent_to_accounting_at",
+            claimed_at=datetime.datetime(2026, 6, 2, 10, 0, tzinfo=datetime.UTC),
+        )
+        assert sent == [b"%PDF second"]
+
+
+@pytest.mark.django_db
 class TestSendClaimed:
     CLAIMED_AT = datetime.datetime(2026, 6, 2, 10, 0, tzinfo=datetime.UTC)
 

@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
+from dateutil.relativedelta import relativedelta
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from apps.gdpr.models import DeletionRequest, DeletionRequestState
 from apps.shared.ops_alerts import alert_operator
+from apps.shared.retention import (
+    DELETION_REQUEST_IP_RETENTION_DAYS,
+    DELETION_REQUEST_RETENTION_YEARS,
+)
 
 log = logging.getLogger("gdpr")
 
@@ -64,3 +70,46 @@ def alert_on_waiting_deletion_requests(tenant) -> int:
         throttle_seconds=20 * 3600,
     )
     return len(waiting)
+
+
+def _ended_without_erasure(cutoff: datetime) -> QuerySet[DeletionRequest]:
+    """The requests that ended without an erasure on or before ``cutoff``.
+
+    An unconfirmed request ends when its link expires. Its state turns to
+    ``expired`` only if someone opens the link after that, so a row still
+    ``pending_email`` counts as well. Requests waiting for the office and
+    executed ones are never among them.
+    """
+    return DeletionRequest.objects.filter(
+        Q(state=DeletionRequestState.REJECTED, admin_confirmed_at__lte=cutoff)
+        | Q(state=DeletionRequestState.CANCELLED, superseded_at__lte=cutoff)
+        | Q(
+            state__in=(
+                DeletionRequestState.EXPIRED,
+                DeletionRequestState.PENDING_EMAIL,
+            ),
+            token_expires_at__lte=cutoff,
+        )
+    )
+
+
+def prune_deletion_requests() -> tuple[int, int]:
+    """Delete the requests that ended without an erasure once they are past
+    their retention, and empty the IP addresses of the younger ones past theirs.
+    Returns how many were deleted and how many were emptied."""
+    now = timezone.now()
+    deleted, _ = _ended_without_erasure(
+        now - relativedelta(years=DELETION_REQUEST_RETENTION_YEARS)
+    ).delete()
+    emptied = (
+        _ended_without_erasure(now - timedelta(days=DELETION_REQUEST_IP_RETENTION_DAYS))
+        .filter(Q(requested_ip__isnull=False) | Q(email_confirmed_ip__isnull=False))
+        .update(requested_ip=None, email_confirmed_ip=None)
+    )
+    if deleted or emptied:
+        log.info(
+            "gdpr.deletion_requests_pruned deleted=%s ips_emptied=%s",
+            deleted,
+            emptied,
+        )
+    return deleted, emptied

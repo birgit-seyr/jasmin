@@ -8,15 +8,20 @@ parsed in full and held to what the frontend generates (``zugferd.ts``) and the
 factur-x embedding takes: a UN/CEFACT CII invoice, without a DTD, without an
 ``xml-stylesheet`` processing instruction, and with nothing in a namespace a
 browser runs script from.
+
+``delete_replaced_file`` removes the file such an upload took the place of.
 """
 
 from __future__ import annotations
 
+import functools
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any
 from xml.etree.ElementTree import Element, ParseError, TreeBuilder
 
 from defusedxml.ElementTree import DefusedXMLParser
+from django.core.files.storage import default_storage
+from django.db import transaction
 
 from ..errors import DocumentNotFinalized, InvalidUploadedDocument, RequiredFieldMissing
 
@@ -107,6 +112,18 @@ def validate_finalized_pdf_upload(
         if xml_error:
             raise InvalidUploadedDocument(xml_error, field="xml_file")
     return uploaded_file, uploaded_xml
+
+
+def delete_replaced_file(replaced_name: str | None, stored_name: str | None) -> None:
+    """Delete the file an upload replaced once the transaction commits: no row
+    names it any more, so nothing would find it again.
+
+    A replaced file missing from the media folder gave its name to the new one,
+    which stays."""
+    if replaced_name and replaced_name != stored_name:
+        transaction.on_commit(
+            functools.partial(default_storage.delete, replaced_name), robust=True
+        )
 
 
 def _size_error(upload: UploadedFile[bytes]) -> str | None:

@@ -175,24 +175,29 @@ IGNORE_FIELDS: dict[tuple[str, str], str] = {
         "Audit trail of the deletion event itself; required for "
         "restore-replay (apps/gdpr/management/commands/replay_gdpr_deletions.py)."
     ),
-    # DeletionRequest IS the audit row of the deletion request itself;
-    # its PII-shaped columns are the audit fields — scrubbing them
-    # would defeat the point of the row. Same reasoning as
-    # ``DeletionLog.user_email`` above.
+    # An executed DeletionRequest is the proof of the erasure, and its
+    # PII-shaped columns are that proof: they stay, for the same reason as
+    # ``DeletionLog.user_email`` above. A request that ended without an
+    # erasure is deleted three years later, its IP addresses are emptied
+    # after 90 days (prune_deletion_requests).
     ("gdpr.DeletionRequest", "requested_email"): (
-        "Snapshot of the requester's email at request time — the "
-        "audit trail's whole purpose is to preserve who asked, when."
+        "Snapshot of the requester's email at request time, which preserves who "
+        "asked, when. It goes with a request that ended without an erasure, "
+        "three years after the end."
     ),
     ("gdpr.DeletionRequest", "email_confirmed_ip"): (
-        "IP that clicked the confirmation link — kept as forensic "
-        "evidence that the deletion was confirmed from a real device."
+        "IP that clicked the confirmation link, evidence that an executed deletion "
+        "was confirmed from a real device. Emptied 90 days after a request ended "
+        "without an erasure."
     ),
     ("gdpr.DeletionRequest", "requested_ip"): (
-        "Evidence of where the request came from, kept with it."
+        "Evidence of where an executed request came from. Emptied 90 days after a "
+        "request ended without an erasure."
     ),
     ("gdpr.DeletionRequest", "admin_rejection_reason"): (
         "Kept on purpose, as evidence of why the office refused the request. Free "
-        "text about the person, which a later erasure doesn't clear."
+        "text about the person, which a later erasure doesn't clear; it goes with "
+        "the request, three years after the refusal."
     ),
     ("gdpr.DeletionLog", "description"): "A fixed text about the erasure itself.",
     # DeliveryStation is shared infrastructure (a pickup point used
@@ -306,8 +311,9 @@ IGNORE_FIELDS: dict[tuple[str, str], str] = {
     # A reseller's documents.
     **{
         (model_label, field_name): (
-            "The erasure deletes the file once past its retention "
-            "(_purge_reseller_documents)."
+            "Names the reseller. An erasure leaves the file; the nightly sweep "
+            "deletes everyone's ten years after the end of the document's calendar "
+            "year (delete_expired_files)."
         )
         for model_label, field_name in (
             ("commissioning.DeliveryNoteReseller", "file"),
@@ -337,8 +343,9 @@ IGNORE_FIELDS: dict[tuple[str, str], str] = {
         )
     },
     ("payments.BillingRun", "sepa_xml_export"): (
-        "The erasure deletes the file once past its retention "
-        "(_purge_member_sepa_exports)."
+        "Names and IBANs of everyone the run debited. An erasure leaves the file; "
+        "the nightly sweep deletes it ten years after the end of the collection "
+        "date's calendar year (delete_expired_files)."
     ),
     ("payments.BillingRun", "notes"): (
         "Nothing writes it: no endpoint takes it and no service sets it."
@@ -373,8 +380,9 @@ IGNORE_FIELDS: dict[tuple[str, str], str] = {
     **{
         (model_label, field_name): (
             "A question to the operators or its answer. It can name a person, and "
-            "an erasure doesn't clear it; it goes 180 days after the last activity "
-            "in a resolved or closed ticket."
+            "an erasure doesn't clear it; it goes with the ticket, 180 days after "
+            "the last activity in a resolved or closed one, 365 days after it in "
+            "any other."
         )
         for model_label, field_name in (
             ("support.SupportTicket", "subject"),

@@ -20,5 +20,5 @@ def prune_orphan_support_tickets_task() -> int:
 
 @db_periodic_task(crontab(hour="4", minute="50"), retries=2, retry_delay=600)
 def prune_old_support_tickets_task() -> int:
-    """Delete resolved and closed tickets past their retention window."""
+    """Delete the tickets nobody has written in past their retention window."""
     return prune_old_support_tickets()

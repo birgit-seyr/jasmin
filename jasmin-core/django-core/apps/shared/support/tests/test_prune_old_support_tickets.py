@@ -1,5 +1,6 @@
-"""``prune_old_support_tickets``: a resolved or closed ticket goes, with its
-messages, once nothing has happened in it for the retention window.
+"""``prune_old_support_tickets``: a ticket goes, with its messages, once nothing
+has happened in it for its retention window, which is shorter for a resolved or
+closed ticket than for any other.
 """
 
 from __future__ import annotations
@@ -10,7 +11,10 @@ import pytest
 from django.utils import timezone
 from django_tenants.utils import schema_context
 
-from apps.shared.retention import SUPPORT_TICKET_RETENTION_DAYS
+from apps.shared.retention import (
+    SUPPORT_TICKET_RETENTION_DAYS,
+    UNRESOLVED_SUPPORT_TICKET_RETENTION_DAYS,
+)
 from apps.shared.support.models import (
     AuthorKind,
     SupportTicket,
@@ -59,9 +63,21 @@ class TestPruneOldSupportTickets:
             assert SupportTicket.objects.filter(pk=replied.pk).exists()
 
     @pytest.mark.parametrize("status", [TicketStatus.OPEN, TicketStatus.IN_PROGRESS])
-    def test_keeps_an_unfinished_ticket_however_old(self, tenant, status):
+    def test_deletes_an_unfinished_ticket_after_a_year(self, tenant, status):
         with schema_context("public"):
-            waiting = _ticket(status, SUPPORT_TICKET_RETENTION_DAYS * 3)
+            forgotten = _ticket(status, UNRESOLVED_SUPPORT_TICKET_RETENTION_DAYS + 1)
+
+            assert prune_old_support_tickets() == 1
+
+            assert not SupportTicket.objects.filter(pk=forgotten.pk).exists()
+            assert not SupportTicketMessage.objects.filter(
+                ticket_id=forgotten.pk
+            ).exists()
+
+    @pytest.mark.parametrize("status", [TicketStatus.OPEN, TicketStatus.IN_PROGRESS])
+    def test_keeps_an_unfinished_ticket_within_the_year(self, tenant, status):
+        with schema_context("public"):
+            waiting = _ticket(status, UNRESOLVED_SUPPORT_TICKET_RETENTION_DAYS - 1)
 
             assert prune_old_support_tickets() == 0
 

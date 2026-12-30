@@ -213,27 +213,28 @@ class TestResellerAnonymization:
         assert other.organic_control_number == "DE-ÖKO-006-99999"
         assert other.organic_certificates.count() == 1
 
-    def test_reseller_documents_purged_on_anonymize(self, tenant):
-        # A sole-trader reseller's rendered invoice / delivery-note PDFs (+ the
-        # ZUGFeRD XML) embed their name + address in cleartext. Art. 17 erasure
-        # must delete those on-disk artifacts (keeping the rows for GoBD), even
-        # on a FINALIZED invoice — file/xml_file are in the finalized allowlist.
-        import datetime
-
+    def test_the_erasure_leaves_document_files_to_the_nightly_rule(
+        self, tenant, settings, tmp_path
+    ):
+        """A sole trader's invoice and delivery-note PDFs and the ZUGFeRD XML
+        embed their name and address in cleartext. They follow their own
+        retention, on a finalized invoice too, and the rows stay."""
         from django.core.files.base import ContentFile
         from django.core.files.storage import default_storage
 
-        from apps.commissioning.models import DeliveryNoteReseller, InvoiceReseller
+        from apps.commissioning.models import InvoiceReseller
         from apps.commissioning.tests.factories import (
             DeliveryNoteResellerFactory,
             InvoiceResellerFactory,
             OrderFactory,
         )
+        from apps.gdpr.services.expired_files import delete_expired_files
 
+        settings.MEDIA_ROOT = tmp_path
         user = JasminUserFactory()
         reseller = ResellerFactory(linked_user=user)
 
-        old = datetime.date(2000, 1, 1)  # well past the 10y retention cutoff
+        old = datetime.date(2015, 12, 31)
         invoice = InvoiceResellerFactory(reseller=reseller, date=old)
         invoice.file.save("inv.pdf", ContentFile(b"%PDF name+address"), save=True)
         invoice.xml_file.save("inv.xml", ContentFile(b"<zugferd/>"), save=True)
@@ -241,30 +242,24 @@ class TestResellerAnonymization:
             order=OrderFactory(reseller=reseller), date=old
         )
         note.file.save("dn.pdf", ContentFile(b"%PDF name+address"), save=True)
-        # Finalize + mark paid: exercises the allowlisted-field update path AND
-        # keeps the invoice from blocking retention (open invoices block).
+        # Paid, as an open invoice blocks the erasure.
         InvoiceReseller.objects.filter(pk=invoice.pk).update(
             is_finalized=True, has_been_paid=True
         )
-
-        inv_name, xml_name, dn_name = (
-            invoice.file.name,
-            invoice.xml_file.name,
-            note.file.name,
-        )
-        assert default_storage.exists(inv_name)
-        assert default_storage.exists(xml_name)
-        assert default_storage.exists(dn_name)
+        names = [invoice.file.name, invoice.xml_file.name, note.file.name]
 
         GDPRService.anonymize_user(user)
 
-        # Files gone from disk...
-        assert not default_storage.exists(inv_name)
-        assert not default_storage.exists(xml_name)
-        assert not default_storage.exists(dn_name)
-        # ...but the rows are kept (GoBD audit trail).
-        assert InvoiceReseller.objects.filter(pk=invoice.pk).exists()
-        assert DeliveryNoteReseller.objects.filter(pk=note.pk).exists()
+        invoice.refresh_from_db()
+        note.refresh_from_db()
+        assert [invoice.file, invoice.xml_file, note.file] == names
+        assert all(default_storage.exists(name) for name in names)
+
+        assert delete_expired_files(tenant) == 3
+        invoice.refresh_from_db()
+        note.refresh_from_db()
+        assert not any([invoice.file, invoice.xml_file, note.file])
+        assert not any(default_storage.exists(name) for name in names)
 
     def test_audit_entries_of_a_deleted_draft_order_are_scrubbed(self, tenant):
         """A draft order deleted before the erasure — with its lines and its

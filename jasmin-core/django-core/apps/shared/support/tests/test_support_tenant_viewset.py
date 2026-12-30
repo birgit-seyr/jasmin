@@ -4,10 +4,12 @@ reply, throttling, and the prod-only admin email."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest import mock
 
 import pytest
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.commissioning.tests.factories import JasminUserFactory
@@ -182,6 +184,40 @@ class TestReply:
         assert resp.data["messages"][-1]["author_kind"] == "staff"
         assert resp.data["messages"][-1]["body"] == "more info"
 
+    def test_reply_restarts_the_retention_window(self, api_client):
+        """The nightly clean-up counts a ticket's age from ``updated_at``."""
+        tid = self._create(api_client)
+        SupportTicket.objects.filter(pk=tid).update(
+            updated_at=timezone.now() - timedelta(days=300)
+        )
+        before = timezone.now()
+
+        resp = api_client.post(_reply_url(tid), {"body": "more info"}, format="json")
+
+        assert resp.status_code == 200
+        assert SupportTicket.objects.get(pk=tid).updated_at >= before
+
+    @pytest.mark.parametrize("finished", ["resolved", "closed"])
+    def test_reply_reopens_a_finished_ticket(self, api_client, finished):
+        tid = self._create(api_client)
+        SupportTicket.objects.filter(pk=tid).update(
+            status=finished, resolved_at=timezone.now()
+        )
+
+        resp = api_client.post(_reply_url(tid), {"body": "still broken"}, format="json")
+
+        assert resp.data["status"] == "open"
+        ticket = SupportTicket.objects.get(pk=tid)
+        assert (ticket.status, ticket.resolved_at) == ("open", None)
+
+    def test_reply_leaves_a_ticket_in_progress(self, api_client):
+        tid = self._create(api_client)
+        SupportTicket.objects.filter(pk=tid).update(status="in_progress")
+
+        api_client.post(_reply_url(tid), {"body": "more info"}, format="json")
+
+        assert SupportTicket.objects.get(pk=tid).status == "in_progress"
+
     def test_whitespace_reply_rejected(self, api_client):
         tid = self._create(api_client)
         resp = api_client.post(_reply_url(tid), {"body": "   "}, format="json")
@@ -219,6 +255,28 @@ class TestAdminEmail:
         assert "test_pytest" in message
         # Neither the free text nor who wrote it leaves by mail.
         for private in ("Secret member data", "PII in body", user.email, user.name):
+            assert private not in subject
+            assert private not in message
+
+    @override_settings(DEBUG=False)
+    def test_a_reply_mails_the_operator_without_its_text(
+        self, api_client, user, tenant, django_capture_on_commit_callbacks
+    ):
+        ticket = _mk_ticket(tenant.schema_name, str(user.id), subject="Secret subject")
+
+        with mock.patch("apps.shared.ops_alerts.mail_admins") as m:
+            with django_capture_on_commit_callbacks(execute=True):
+                resp = api_client.post(
+                    _reply_url(ticket.pk), {"body": "PII in body"}, format="json"
+                )
+
+        assert resp.status_code == 200
+        m.assert_called_once()
+        subject = m.call_args.kwargs["subject"]
+        message = m.call_args.kwargs["message"]
+        assert ticket.pk in subject
+        assert message.startswith("New reply in a support ticket")
+        for private in ("Secret subject", "PII in body", user.email, user.name):
             assert private not in subject
             assert private not in message
 

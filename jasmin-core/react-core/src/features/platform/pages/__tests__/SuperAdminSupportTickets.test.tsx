@@ -141,13 +141,21 @@ function makeDetail(
 // server-side change that a refetch then picks up.
 let backend: { rows: AdminTicketListRow[]; detail: AdminTicketDetail };
 
-function paginated(results: AdminTicketListRow[]) {
-  return { count: results.length, next: null, previous: null, results };
+function paginated(rows: AdminTicketListRow[], offset = 0) {
+  return {
+    count: rows.length,
+    next: null,
+    previous: null,
+    results: rows.slice(offset, offset + 50),
+  };
 }
 
 function serveGets(overrides: Record<string, () => Promise<unknown>> = {}) {
   api.get.mockImplementation(
-    (url: string, config?: { params?: { status?: string } }) => {
+    (
+      url: string,
+      config?: { params?: { status?: string; offset?: number } },
+    ) => {
       const override = overrides[url];
       if (override) return override();
       if (url === LIST_URL) {
@@ -155,7 +163,9 @@ function serveGets(overrides: Record<string, () => Promise<unknown>> = {}) {
         const results = status
           ? backend.rows.filter((row) => row.status === status)
           : backend.rows;
-        return Promise.resolve({ data: paginated(results) });
+        return Promise.resolve({
+          data: paginated(results, config?.params?.offset),
+        });
       }
       if (url === DETAIL_URL) return Promise.resolve({ data: backend.detail });
       return Promise.reject(new Error(`Unexpected GET ${url}`));
@@ -309,8 +319,12 @@ describe("SuperAdminSupportTickets list", () => {
     renderPage();
     await screen.findByText("Invoices do not send");
 
-    expect(api.get).toHaveBeenCalledWith(LIST_URL, { params: undefined });
+    expect(api.get).toHaveBeenCalledWith(LIST_URL, {
+      params: { limit: 50, offset: 0 },
+    });
     expect(statusFilter()).toHaveValue("");
+    // One page needs no pager.
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
   it("says so when there are no tickets", async () => {
@@ -439,7 +453,7 @@ describe("SuperAdminSupportTickets status filter", () => {
 
     await waitFor(() =>
       expect(api.get).toHaveBeenLastCalledWith(LIST_URL, {
-        params: { status: "in_progress" },
+        params: { limit: 50, offset: 0, status: "in_progress" },
       }),
     );
     expect(
@@ -493,10 +507,78 @@ describe("SuperAdminSupportTickets status filter", () => {
     await user.selectOptions(statusFilter(), "");
 
     await waitFor(() =>
-      expect(api.get).toHaveBeenLastCalledWith(LIST_URL, { params: undefined }),
+      expect(api.get).toHaveBeenLastCalledWith(LIST_URL, {
+        params: { limit: 50, offset: 0 },
+      }),
     );
     expect(await screen.findByText("Invoices do not send")).toBeInTheDocument();
     expect(groupTitles()).toEqual(["North Farm", "South Garden", "farm_east"]);
+  });
+});
+
+describe("SuperAdminSupportTickets pages", () => {
+  /** 51 tickets, one more than a page holds; the last one was resolved. */
+  function fiftyOneTickets(): AdminTicketListRow[] {
+    return Array.from({ length: 51 }, (_, index) =>
+      makeRow({
+        id: `tk-${index + 1}`,
+        subject: `Ticket ${index + 1}`,
+        status: index === 50 ? "resolved" : "open",
+      }),
+    );
+  }
+
+  it("reaches the tickets after the first page and goes back", async () => {
+    backend.rows = fiftyOneTickets();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Ticket 1");
+    expect(screen.queryByText("Ticket 51")).not.toBeInTheDocument();
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Ticket 51")).toBeInTheDocument();
+    expect(screen.queryByText("Ticket 1")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+
+    expect(await screen.findByText("Ticket 1")).toBeInTheDocument();
+  });
+
+  it("starts a new filter on its first page", async () => {
+    backend.rows = fiftyOneTickets();
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    await screen.findByText("Ticket 51");
+
+    await user.selectOptions(statusFilter(), "open");
+
+    expect(await screen.findByText("Ticket 1")).toBeInTheDocument();
+    expect(api.get).not.toHaveBeenCalledWith(LIST_URL, {
+      params: { limit: 50, offset: 50, status: "open" },
+    });
+  });
+
+  it("falls back to the last page left when its own is gone", async () => {
+    backend.rows = fiftyOneTickets();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Ticket 1");
+    backend.rows = backend.rows.slice(0, 50);
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    // Page 1's rows stay on screen until the answer for page 2 is there; the
+    // pager goes with that answer.
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByText("Ticket 1")).toBeInTheDocument();
+    expect(screen.queryByText("No support tickets.")).not.toBeInTheDocument();
   });
 });
 

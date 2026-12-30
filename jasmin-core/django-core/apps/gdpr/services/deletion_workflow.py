@@ -73,7 +73,8 @@ class DeletionWorkflowMixin:
         """
         # Cancel any previously-open request for this user so the
         # database has exactly one "live" request per subject. The
-        # superseded rows stay (audit trail of "user asked twice").
+        # superseded rows stay until their retention is over (audit
+        # trail of "user asked twice").
         DeletionRequest.objects.filter(
             user=user,
             state__in=(

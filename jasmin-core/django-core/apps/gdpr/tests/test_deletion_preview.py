@@ -147,6 +147,17 @@ class TestPreviewDeletionShape:
         targets = {channel["target"] for channel in preview["side_channels"]}
         assert {"reseller_documents", "organic_certificates"} <= targets
 
+    @pytest.mark.parametrize("target", ["sepa_export", "reseller_documents"])
+    def test_accounting_files_are_left_to_the_nightly_sweep(self, tenant, target):
+        user = JasminUserFactory(roles=["member"])
+        MemberFactory(user=user)
+        ResellerFactory(linked_user=user)
+
+        preview = GDPRService.preview_deletion(user)
+
+        [channel] = [c for c in preview["side_channels"] if c["target"] == target]
+        assert "by the nightly sweep once their retention" in channel["description"]
+
     def test_side_channels_present(self, tenant):
         user = JasminUserFactory(roles=["office"])
         preview = GDPRService.preview_deletion(user)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from datetime import date
 
+from django.core.files import File
 from django.db import models, transaction
 
 from apps.shared.display_formats import DisplayFormats
@@ -21,6 +22,7 @@ from ..models import (
     Order,
 )
 from ..utils.iso_week_utils import coerce_document_date
+from .einvoice_upload import delete_replaced_file
 from .email_dispatch import load_pdf_attachments, send_document_email
 from .finalize_utils import finalize_children, lock_open_document
 
@@ -199,6 +201,24 @@ class DeliveryNoteService:
             OrderService.finalize_order(delivery_note.order, user=user)
 
         return True
+
+    @staticmethod
+    @transaction.atomic
+    def store_uploaded_pdf(
+        delivery_note: DeliveryNoteReseller, pdf: File
+    ) -> DeliveryNoteReseller:
+        """Store the finalized delivery note's PDF in place of an earlier one.
+
+        The row is locked, so of two uploads at once the second sees, and
+        deletes, the first one's file."""
+        locked = DeliveryNoteReseller.objects.select_for_update().get(
+            pk=delivery_note.pk
+        )
+        replaced_pdf = locked.file.name
+        locked.file = pdf
+        locked.save(update_fields=["file"])
+        delete_replaced_file(replaced_pdf, locked.file.name)
+        return locked
 
     # -------------------------------------------------------------------
     # Email dispatch

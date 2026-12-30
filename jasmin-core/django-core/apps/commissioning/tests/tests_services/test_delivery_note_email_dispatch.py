@@ -101,6 +101,25 @@ def test_a_reseller_without_any_name_is_greeted_without_one(tenant):
 
 
 @pytest.mark.django_db
+def test_a_second_upload_deletes_the_first_ones_file(
+    tenant, django_capture_on_commit_callbacks
+):
+    delivery_note = DeliveryNoteResellerFactory(is_finalized=True)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        first, second = (
+            DeliveryNoteService.store_uploaded_pdf(
+                delivery_note, SimpleUploadedFile("lieferschein.pdf", body)
+            )
+            for body in (b"%PDF first", b"%PDF second")
+        )
+
+    storage = second.file.storage
+    assert not storage.exists(first.file.name)
+    assert storage.open(second.file.name).read() == b"%PDF second"
+
+
+@pytest.mark.django_db
 class TestSendToReseller:
     def test_short_circuits_when_reseller_has_no_invoice_email(self, tenant):
         reseller = ResellerFactory(invoice_email=None)

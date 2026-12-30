@@ -584,21 +584,19 @@ class TestCoopShareTransferAnonymization:
 
 
 @pytest.mark.django_db
-class TestSepaExportPurge:
+class TestSepaExportOfAnErasedMember:
     """A billing run's pain.008 file embeds the debtor name + IBAN in
-    cleartext. When a member is anonymised (10y post-exit) every run that
-    debited them is itself past retention, so anonymisation must erase the
-    on-disk file while keeping the BillingRun row (the financial record)."""
+    cleartext, of everyone the run debited. It follows its own retention: the
+    erasure of one of them leaves it, and the nightly rule deletes it."""
 
-    def test_past_retention_sepa_file_is_erased_row_kept(self, tenant):
-        from datetime import timedelta
+    def test_the_erasure_leaves_the_file_to_the_nightly_rule(
+        self, tenant, settings, tmp_path
+    ):
         from decimal import Decimal
 
         from django.core.files.base import ContentFile
-        from django.utils import timezone
 
-        from apps.commissioning.tests.factories import SubscriptionFactory
-        from apps.gdpr.tasks import _retention_cutoff
+        from apps.gdpr.services.expired_files import delete_expired_files
         from apps.payments.models import (
             BillingRun,
             BillingRunStatus,
@@ -607,97 +605,46 @@ class TestSepaExportPurge:
             PaymentMethodOptions,
         )
 
+        settings.MEDIA_ROOT = tmp_path
         user = JasminUserFactory()
         member = MemberFactory(user=user)
-        old = _retention_cutoff() - timedelta(days=30)  # comfortably past 10y
-
+        period = {
+            "period_start": datetime.date(2015, 12, 1),
+            "period_end": datetime.date(2015, 12, 31),
+        }
         run = BillingRun.objects.create(
-            period_start=old,
-            period_end=old + timedelta(days=27),
-            collection_date=old + timedelta(days=5),
+            **period,
+            collection_date=datetime.date(2015, 12, 7),
             payment_method=PaymentMethodOptions.SEPA_DIRECT_DEBIT,
-            status=BillingRunStatus.DRAFT,
+            status=BillingRunStatus.EXPORTED,
             total_amount=Decimal("25.00"),
             charge_count=1,
             msg_id="BR-OLD",
         )
         run.sepa_xml_export.save("old.xml", ContentFile(b"<Document/>"), save=True)
-        # created_at is auto_now_add (== now); .update() bypasses it to back-date.
-        BillingRun.objects.filter(pk=run.pk).update(
-            created_at=timezone.make_aware(
-                datetime.datetime.combine(old, datetime.time.min)
-            )
-        )
         ChargeSchedule.objects.create(
+            **period,
             member=member,
             subscription=SubscriptionFactory(),
-            period_start=old,
-            period_end=old + timedelta(days=27),
-            due_date=old,
+            due_date=datetime.date(2015, 12, 7),
             expected_amount=Decimal("25.00"),
             currency="EUR",
             description="old charge",
             status=ChargeStatus.PAID,  # terminal — not an open retention block
             billing_run=run,
         )
-        assert run.sepa_xml_export.name  # file present before anonymisation
+        stored = run.sepa_xml_export
 
         GDPRService.anonymize_user(user)
 
         run.refresh_from_db()
-        assert not run.sepa_xml_export  # plaintext SEPA file erased
-        assert BillingRun.objects.filter(pk=run.pk).exists()  # record kept
+        assert run.sepa_xml_export == stored
+        assert stored.storage.exists(stored.name)
 
-    def test_within_retention_sepa_file_is_kept(self, tenant):
-        # Belt-and-braces gate: a run still inside its retention window must NOT
-        # be erased even if (hypothetically) it bills an anonymised member.
-        from datetime import timedelta
-        from decimal import Decimal
-
-        from django.core.files.base import ContentFile
-        from django.utils import timezone
-
-        from apps.commissioning.tests.factories import SubscriptionFactory
-        from apps.payments.models import (
-            BillingRun,
-            BillingRunStatus,
-            ChargeSchedule,
-            ChargeStatus,
-            PaymentMethodOptions,
-        )
-
-        user = JasminUserFactory()
-        member = MemberFactory(user=user)
-        recent = timezone.localdate() - timedelta(days=30)  # well within 10y
-
-        run = BillingRun.objects.create(
-            period_start=recent,
-            period_end=recent + timedelta(days=27),
-            collection_date=recent + timedelta(days=5),
-            payment_method=PaymentMethodOptions.SEPA_DIRECT_DEBIT,
-            status=BillingRunStatus.DRAFT,
-            total_amount=Decimal("25.00"),
-            charge_count=1,
-            msg_id="BR-RECENT",
-        )
-        run.sepa_xml_export.save("recent.xml", ContentFile(b"<Document/>"), save=True)
-        ChargeSchedule.objects.create(
-            member=member,
-            subscription=SubscriptionFactory(),
-            period_start=recent,
-            period_end=recent + timedelta(days=27),
-            due_date=recent,
-            expected_amount=Decimal("25.00"),
-            currency="EUR",
-            description="recent charge",
-            status=ChargeStatus.PAID,  # terminal — not an open retention block
-            billing_run=run,
-        )
-
-        GDPRService.anonymize_user(user)
-
-        run.refresh_from_db()
-        assert run.sepa_xml_export.name  # still within retention — kept
+        assert delete_expired_files(tenant) == 1
+        run.refresh_from_db()  # the record stays
+        assert not run.sepa_xml_export
+        assert not stored.storage.exists(stored.name)
 
 
 @pytest.mark.django_db

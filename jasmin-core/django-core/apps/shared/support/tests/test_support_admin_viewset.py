@@ -5,18 +5,20 @@ tests)."""
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
+from django.utils import timezone
 from django_tenants.utils import schema_context
 from rest_framework.test import force_authenticate
 
 from apps.commissioning.tests.factories import JasminUserFactory
 from apps.shared.support.admin_viewsets import SupportTicketAdminViewSet
+from apps.shared.support.models import SupportTicket
 
 
 def _make_ticket(tenant_schema, subject="t"):
     with schema_context("public"):
-        from apps.shared.support.models import SupportTicket
-
         return SupportTicket.objects.create(
             tenant_schema=tenant_schema,
             subject=subject,
@@ -139,6 +141,36 @@ class TestAdminReplyAndStatus:
         with schema_context("public"):
             ticket.refresh_from_db()
         assert ticket.resolved_at is not None
+
+    @pytest.mark.parametrize(
+        ("action", "payload"),
+        [
+            ("reply", {"body": "we are on it"}),
+            ("set_status", {"status": "in_progress"}),
+        ],
+        ids=["reply", "set_status"],
+    )
+    def test_an_action_restarts_the_retention_window(
+        self, factory, super_admin, action, payload
+    ):
+        """The nightly clean-up counts a ticket's age from ``updated_at``."""
+        ticket = _make_ticket("test_pytest")
+        with schema_context("public"):
+            SupportTicket.objects.filter(pk=ticket.pk).update(
+                updated_at=timezone.now() - timedelta(days=300)
+            )
+        request = factory.post(
+            f"/api/super-admin/support-tickets/{ticket.id}/", payload, format="json"
+        )
+        force_authenticate(request, user=super_admin)
+        before = timezone.now()
+
+        resp = _dispatch({"post": action}, request, pk=ticket.id)
+
+        assert resp.status_code == 200
+        with schema_context("public"):
+            ticket.refresh_from_db()
+        assert ticket.updated_at >= before
 
     def test_retrieve_unknown_is_404(self, factory, super_admin):
         request = factory.get("/api/super-admin/support-tickets/NOPE/")

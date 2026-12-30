@@ -28,6 +28,7 @@ from ..models import (
 from ..models.choices import CREDIT_NOTE_TYPES
 from ..utils.iso_week_utils import coerce_document_date
 from .delivery_note_invoices import current_invoices_by_delivery_note
+from .einvoice_upload import delete_replaced_file
 from .email_dispatch import load_pdf_attachments, send_document_email
 from .finalize_utils import finalize_children, lock_invoice_numbers, lock_open_document
 from .invoice_hash import compute_document_hash
@@ -771,6 +772,7 @@ class InvoiceService:
                 ("has_been_sent_to_accounting_at", InvoiceService.send_to_accounting)
             )
 
+        replaced_pdf, replaced_xml = locked.file.name, locked.xml_file.name
         locked.file = pdf
         update_fields = ["file"]
         if xml:
@@ -781,6 +783,8 @@ class InvoiceService:
             setattr(locked, timestamp_field, claimed_at)
             update_fields.append(timestamp_field)
         locked.save(update_fields=update_fields)
+        delete_replaced_file(replaced_pdf, locked.file.name)
+        delete_replaced_file(replaced_xml, locked.xml_file.name)
 
         for timestamp_field, send in claims:
             transaction.on_commit(
@@ -830,6 +834,8 @@ class InvoiceService:
         office's send-again recovers it.
         """
         try:
+            # Another upload may have replaced and deleted the files meanwhile.
+            invoice.refresh_from_db(fields=["file", "xml_file"])
             sent = send(invoice)
         except Exception:
             # The send helpers catch the failures they expect. Anything else

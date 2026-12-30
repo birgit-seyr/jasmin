@@ -64,7 +64,8 @@ CONTROLLER_FIELDS: tuple[str, ...] = (
 # this list and the office UI lets the admin tick each one off. Rows
 # marked [tenant-specific] are the tenant's own choice; the rest come
 # with the platform. Error tracking (GlitchTip) and uptime monitoring run
-# on the platform's own server, so they add no party.
+# on the platform's own server, so they add no party. Another deployment
+# replaces them with its own (README.md, "Running your own deployment").
 PROCESSORS: list[dict[str, str]] = [
     {
         "role": "Platform operation (processor, under the AVV)",
@@ -210,8 +211,10 @@ ACTIVITIES: list[Activity] = [
         recipients="Office staff; the board; SEPA service provider (if any)",
         third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
-            "10 years per HGB §257 (1) Nr. 4; mandates plus 14 months "
-            "after last debit per SEPA rulebook"
+            "10 years per HGB §257 (1) Nr. 4; the SEPA file of a billing run is "
+            "deleted 10 years after the end of the calendar year of its "
+            "collection date; mandates plus 14 months after last debit per SEPA "
+            "rulebook"
         ),
         security_measures=(
             "django-encrypted-fields for IBAN at rest; mandate stored "
@@ -314,8 +317,10 @@ ACTIVITIES: list[Activity] = [
         third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
             "SAR exports: not retained — generated on-demand. "
-            "DeletionLog rows and the deletion requests, with the reason of a "
-            "refused one: indefinitely (regulator-facing accountability)"
+            "DeletionLog rows and executed deletion requests: indefinitely "
+            "(regulator-facing accountability). Rejected, cancelled and never "
+            "confirmed requests, with the reason of a refused one: 3 years, "
+            "their IP addresses 90 days"
         ),
         security_measures=(
             "Two-step deletion with admin gate; rate-limiting "
@@ -355,9 +360,11 @@ ACTIVITIES: list[Activity] = [
         third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
             "10 years from the end of the calendar year of the last order, "
-            "delivery note or invoice, then anonymisation; the finalized "
-            "documents stay, without their free-text notes; offer PDFs sent: "
-            "6 years"
+            "delivery note or invoice, or of the last purchase from the customer, "
+            "then anonymisation; one that is also an active supplier is kept; "
+            "the finalized documents stay, without their free-text notes; their "
+            "PDF and XML files are deleted 10 years after the end of the "
+            "calendar year; offer PDFs sent: 6 years"
         ),
         security_measures=(
             "Field-level encryption for IBAN; finalized documents protected "
@@ -391,11 +398,14 @@ ACTIVITIES: list[Activity] = [
         recipients="Office staff; the board; staff and gardeners",
         third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
-            "No automatic deletion: a supplier is kept until it is erased on "
-            "request, which clears the notes on its purchases; its organic "
-            "certificates then stay until 10 years after the end of the year "
-            "of the last purchase. Seed and seedling vendors: until the farm "
-            "deletes them"
+            "10 years from the end of the calendar year of the last purchase, "
+            "made or planned, then anonymisation, once the supplier is set to "
+            "inactive; one the farm only bought from also stays while it is an "
+            "active customer or donation recipient; one without any purchase is "
+            "kept until it is erased on request. An erasure clears the notes on "
+            "its purchases; after one on request its organic certificates stay "
+            "until 10 years after the end of the year of the last purchase. "
+            "Seed and seedling vendors: until the farm deletes them"
         ),
         security_measures=(
             "Field-level encryption for IBAN; role-based access; auditlog on writes"
@@ -463,9 +473,9 @@ ACTIVITIES: list[Activity] = [
         ),
         third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
-            "180 days after the last activity in a resolved or closed ticket; "
-            "an open ticket is kept; at the latest until the farm leaves the "
-            "platform"
+            "180 days after the last activity in a resolved or closed ticket, "
+            "1 year after it in any other; at the latest until the farm leaves "
+            "the platform"
         ),
         security_measures=(
             "Kept outside the farm's own schema, each farm reading only its "
@@ -517,7 +527,8 @@ TOMS: list[dict[str, str]] = [
     {
         "label": "Backups",
         "value": (
-            "AES-256 GPG-encrypted pg_dump; the DeletionLog is also kept "
+            "AES-256 GPG-encrypted pg_dump and media archive, deleted after "
+            "12 months, off-host copies included; the DeletionLog is also kept "
             "outside the database, with an encrypted off-host copy, and a "
             "restore replays it so anonymised PII doesn't resurrect; each "
             "day's application log is copied encrypted beside the backups "

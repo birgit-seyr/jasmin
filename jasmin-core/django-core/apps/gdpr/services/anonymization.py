@@ -51,6 +51,7 @@ from core.tenant_db import connection
 from ..errors import RetentionPeriodActive
 from ..field_classes import FieldClass, get_classification, resolve_replacement
 from ..models import DeletionLog
+from .lapsed_resellers import reseller_retention_cutoff
 from .reseller_notes import clear_reseller_document_notes
 from .retention import (
     refunded_coop_shares,
@@ -208,15 +209,9 @@ class AnonymizationMixin:
         GDPRService._anonymize_email_logs(email_keys)
         GDPRService._purge_axes_records(email_keys)
 
-        # Phase 4.6: purge the plaintext SEPA export. pain.008 files embed the
-        # debtor name + IBAN in cleartext (the encrypted DB columns are scrubbed
-        # above, but the on-disk file is not). Whoever was ever debited is
-        # anonymised ten years after they left, so every billing run that debited
-        # them is itself past the 10y GoBD/UStG retention, and the file may be
-        # erased (Art. 17). The BillingRun row — the financial record — is kept;
-        # only the plaintext file is removed.
-        if member is not None:
-            GDPRService._purge_member_sepa_exports(member)
+        # The SEPA files of the member's billing runs and the files of the
+        # reseller's documents name the subject in clear text. They follow their
+        # own retention, for everyone (:mod:`.expired_files`).
 
         # Phase 4.5: auditlog diffs. ``LogEntry.changes`` rows for the
         # scrubbed records hold pre-anonymization values (name changes,
@@ -254,32 +249,6 @@ class AnonymizationMixin:
     # ---- Per-model anonymization helpers ----
 
     @staticmethod
-    def _purge_member_sepa_exports(member: Member) -> None:
-        """Delete the plaintext pain.008 SEPA export files of the billing runs
-        that debited ``member`` (keeping the BillingRun rows).
-
-        Gated on the run being past the same ``EX_MEMBER_RETENTION_YEARS`` window
-        the member sweep uses — belt-and-braces, since a member anonymised that
-        long after exit can only have runs older than the window. A run's file
-        is shared across that period's members, but a run past its retention is
-        past it for everyone in it, so erasing it here is correct.
-        """
-        from apps.payments.models import BillingRun
-
-        from ..tasks import _retention_cutoff
-
-        cutoff = _retention_cutoff()
-        runs = BillingRun.objects.filter(charges__member=member).distinct()
-        for run in runs:
-            if not run.sepa_xml_export:
-                continue
-            if run.created_at.date() > cutoff:
-                # Still within statutory retention — leave it (unreachable for a
-                # correctly-aged anonymisation, but never erase a live record).
-                continue
-            run.sepa_xml_export.delete(save=True)
-
-    @staticmethod
     def _anonymize_jasmin_user(user: JasminUser) -> None:
         """Scrub the JasminUser row in place.
 
@@ -291,8 +260,7 @@ class AnonymizationMixin:
         # Remove the uploaded avatar FILE from storage BEFORE the
         # classification nulls the column — assigning None to an ImageField
         # only clears the path, leaving the image (a photo of the data subject)
-        # on disk, which would survive Art. 17 erasure. Mirrors the FileField
-        # delete used for ``run.sepa_xml_export`` elsewhere in this module.
+        # on disk, which would survive Art. 17 erasure.
         if user.avatar:
             user.avatar.delete(save=False)
         # The row stays, so CASCADE never removes the 2FA secret and codes.
@@ -400,58 +368,13 @@ class AnonymizationMixin:
         profile.save()
 
     @staticmethod
-    def _purge_reseller_documents(reseller: Reseller) -> None:
-        """Delete the plaintext rendered invoice / delivery-note PDFs (and the
-        ZUGFeRD XML) of ``reseller``. Their recipient block embeds the reseller's
-        name + postal address in cleartext, so they'd otherwise survive Art. 17
-        erasure on disk (recoverable from any media backup). Keeps the rows (GoBD
-        audit trail); only the on-disk artifacts are purged.
-
-        Same belt-and-braces retention gate as ``_purge_member_sepa_exports``: a
-        reseller anonymised 10y after their last activity can only have documents
-        older than the window, but never erase one still inside it. ``file`` /
-        ``xml_file`` are in InvoiceReseller's (and ``file`` in
-        DeliveryNoteReseller's) finalized-update allowlist, so clearing them is
-        permitted even on a finalized row. The immutable ``recipient_snapshot``
-        JSON is deliberately left — it is sealed into ``document_hash`` and can't
-        be scrubbed without breaking the GoBD document integrity the trigger
-        protects; the file purge is what removes the readable copy.
-        """
-        from apps.commissioning.models import DeliveryNoteReseller, InvoiceReseller
-
-        from ..tasks import _retention_cutoff
-
-        cutoff = _retention_cutoff()
-
-        for invoice in InvoiceReseller.objects.filter(reseller=reseller):
-            if invoice.date and invoice.date > cutoff:
-                continue
-            cleared = []
-            for field_name in ("file", "xml_file"):
-                field_file = getattr(invoice, field_name)
-                if field_file:
-                    field_file.delete(save=False)
-                    cleared.append(field_name)
-            if cleared:
-                invoice.save(update_fields=cleared)
-
-        for note in DeliveryNoteReseller.objects.filter(order__reseller=reseller):
-            if note.date and note.date > cutoff:
-                continue
-            if note.file:
-                note.file.delete(save=False)
-                note.save(update_fields=["file"])
-
-    @staticmethod
     def _delete_organic_certificates(reseller: Reseller) -> None:
         """Delete the reseller's organic certificates, whose number and link
         name their holder. While a purchase from the reseller lies inside the
         retention period they stay, as the proof that it was organic; the
         nightly sweep deletes them once that period has ended."""
-        from ..tasks import _reseller_retention_cutoff
-
         if not Purchase.objects.filter(
-            seller=reseller, year__gt=_reseller_retention_cutoff().year
+            seller=reseller, year__gt=reseller_retention_cutoff().year
         ).exists():
             reseller.organic_certificates.all().delete()
 
@@ -481,11 +404,6 @@ class AnonymizationMixin:
         # ``BackgroundJob.result`` payload and outlives Huey's TTL there, beyond
         # the classification walker's reach — scrub those copies.
         GDPRService._scrub_reseller_name_in_background_jobs(reseller.id)
-
-        # Purge the plaintext rendered documents (invoice / delivery-note PDFs +
-        # ZUGFeRD XML) whose recipient block embeds the (sole-trader) reseller's
-        # name + postal address — else they survive Art. 17 erasure on disk.
-        GDPRService._purge_reseller_documents(reseller)
 
         itself = Reseller.objects.filter(pk=reseller.pk)
         clear_reseller_document_notes(customers=itself, suppliers=itself)

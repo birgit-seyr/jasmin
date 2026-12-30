@@ -1,5 +1,6 @@
 """The retention sweep erases a reseller ten years after the end of the
-calendar year of its last order, delivery note or invoice.
+calendar year of its last order, delivery note or invoice, or of the farm's
+last purchase from it.
 
 The clock stands on 2026-06-03, so the last activity has to lie in 2015 or
 before.
@@ -20,7 +21,9 @@ from apps.commissioning.models import (
     Reseller,
 )
 from apps.commissioning.tests.factories import (
+    AdditionalTheoreticalPurchaseFactory,
     DeliveryNoteResellerFactory,
+    DeliveryStationFactory,
     HarvestFactory,
     InvoiceResellerFactory,
     JasminUserFactory,
@@ -32,16 +35,16 @@ from apps.commissioning.tests.factories import (
     ResellerFactory,
     ShareArticleFactory,
     TheoreticalHarvestFactory,
+    TheoreticalPurchaseFactory,
 )
 from apps.gdpr.models import DeletionLog
 from apps.gdpr.services import GDPRService
+from apps.gdpr.services.lapsed_resellers import reseller_retention_cutoff
 from apps.gdpr.services.subjects import ANONYMIZED_EMAIL_SUFFIX, ErasureSubject
 from apps.gdpr.tasks import (
     _clear_control_numbers_of_erased_resellers,
     _clear_document_notes_of_erased_resellers,
-    _purge_files_kept_by_erasure,
-    _reseller_retention_cutoff,
-    _retention_cutoff,
+    _delete_certificates_kept_by_erasure,
     _run_resellers_for_current_schema,
 )
 
@@ -55,7 +58,7 @@ def _june_2026():
 
 
 def _sweep() -> tuple[int, int]:
-    return _run_resellers_for_current_schema(_reseller_retention_cutoff())
+    return _run_resellers_for_current_schema(reseller_retention_cutoff())
 
 
 def _reseller_last_active_in(year: int, **reseller_fields):
@@ -64,6 +67,17 @@ def _reseller_last_active_in(year: int, **reseller_fields):
     DeliveryNoteResellerFactory(order=order, date=datetime.date(year, 3, 10))
     InvoiceResellerFactory(
         reseller=reseller, date=datetime.date(year, 3, 31), has_been_paid=True
+    )
+    return reseller
+
+
+def _supplier_last_bought_from_in(year: int, **reseller_fields):
+    """A reseller with one purchase of ``year``, by default a seller out of use
+    that was never a customer."""
+    fields = {"is_reseller": False, "is_seller": True, "is_active_seller": False}
+    reseller = ResellerFactory(linked_user=None, **(fields | reseller_fields))
+    PurchaseFactory(
+        seller=reseller, year=year, delivery_week=10, amount=5, note="vorher anrufen"
     )
     return reseller
 
@@ -90,7 +104,7 @@ def _is_erased(reseller) -> bool:
 @pytest.mark.django_db
 class TestResellerRetentionSweep:
     def test_the_cutoff_is_the_end_of_the_year_eleven_years_back(self):
-        assert _reseller_retention_cutoff() == CUTOFF
+        assert reseller_retention_cutoff() == CUTOFF
 
     def test_a_reseller_last_active_in_2015_is_erased(self, tenant):
         reseller = _reseller_last_active_in(2015, linked_user=None)
@@ -113,8 +127,14 @@ class TestResellerRetentionSweep:
         assert _sweep() == (0, 0)
         assert not _is_erased(reseller)
 
-    def test_a_reseller_with_no_order_or_document_stays(self, tenant):
-        reseller = ResellerFactory(linked_user=None, is_supplier=True)
+    @pytest.mark.parametrize("active", [True, False])
+    def test_a_supplier_without_any_activity_stays(self, tenant, active):
+        reseller = ResellerFactory(
+            linked_user=None,
+            is_reseller=False,
+            is_supplier=True,
+            is_active_supplier=active,
+        )
 
         assert _sweep() == (0, 0)
         assert not _is_erased(reseller)
@@ -133,6 +153,17 @@ class TestResellerRetentionSweep:
             2015, linked_user=None, is_seller=True, is_active_seller=False
         )
         PurchaseFactory(seller=reseller, year=2016, delivery_week=3)
+
+        assert _sweep() == (0, 0)
+        assert not _is_erased(reseller)
+
+    def test_a_purchase_planned_from_an_old_customer_keeps_it(self, tenant):
+        reseller = _reseller_last_active_in(
+            2015, linked_user=None, is_seller=True, is_active_seller=False
+        )
+        TheoreticalPurchaseFactory(
+            seller=reseller, year=2026, delivery_week=24, share_content=None
+        )
 
         assert _sweep() == (0, 0)
         assert not _is_erased(reseller)
@@ -187,13 +218,13 @@ class TestResellerRetentionSweep:
         purchase = PurchaseFactory(seller=reseller, year=2016, delivery_week=3)
 
         GDPRService.anonymize_subject(ErasureSubject.of_reseller(reseller))
-        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 0
+        assert _delete_certificates_kept_by_erasure(tenant) == 0
         reseller.refresh_from_db()
         assert reseller.organic_control_number is None
         assert reseller.organic_certificates.count() == 1
 
         Purchase.objects.filter(pk=purchase.pk).update(year=2015)
-        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 1
+        assert _delete_certificates_kept_by_erasure(tenant) == 1
         assert not reseller.organic_certificates.exists()
         assert still_in_use.organic_certificates.count() == 1
 
@@ -213,7 +244,7 @@ class TestResellerRetentionSweep:
             valid_from=datetime.date(2026, 1, 5),
         )
 
-        assert _purge_files_kept_by_erasure(tenant, _retention_cutoff()) == 0
+        assert _delete_certificates_kept_by_erasure(tenant) == 0
         _clear_control_numbers_of_erased_resellers()
 
         reseller.refresh_from_db()
@@ -318,3 +349,138 @@ class TestResellerRetentionSweep:
         if member is not None:
             member.refresh_from_db()
             assert member.user_id == login.pk
+
+
+@pytest.mark.django_db
+class TestSupplierRetentionSweep:
+    """A reseller the farm only bought from has no order, delivery note or
+    invoice: its last purchase starts the ten years."""
+
+    def test_a_supplier_last_bought_from_in_2015_is_erased(self, tenant):
+        reseller = _supplier_last_bought_from_in(2015)
+
+        assert _sweep() == (1, 0)
+        assert _is_erased(reseller)
+        assert reseller.contact.company_name == "Gelöscht"
+        assert reseller.contact.email is None
+        purchase = Purchase.objects.get(seller=reseller)
+        assert purchase.amount == 5
+        assert purchase.note is None
+
+    def test_a_purchase_in_the_first_week_of_2016_keeps_the_supplier(self, tenant):
+        reseller = _supplier_last_bought_from_in(2015)
+        PurchaseFactory(seller=reseller, year=2016, delivery_week=1)
+
+        assert _sweep() == (0, 0)
+        assert not _is_erased(reseller)
+
+    def test_a_purchase_without_an_amount_yet_keeps_the_supplier(self, tenant):
+        reseller = _supplier_last_bought_from_in(2015)
+        PurchaseFactory(seller=reseller, year=2026, delivery_week=24, amount=None)
+
+        assert _sweep() == (0, 0)
+        assert not _is_erased(reseller)
+
+    def test_a_planned_purchase_keeps_the_supplier(self, tenant):
+        reseller = _supplier_last_bought_from_in(2015)
+        TheoreticalPurchaseFactory(
+            seller=reseller, year=2026, delivery_week=24, share_content=None
+        )
+
+        assert _sweep() == (0, 0)
+        assert not _is_erased(reseller)
+
+    def test_an_additional_planned_purchase_keeps_the_supplier(self, tenant):
+        reseller = _supplier_last_bought_from_in(2015)
+        AdditionalTheoreticalPurchaseFactory(
+            seller=reseller, year=2026, delivery_week=24
+        )
+
+        assert _sweep() == (0, 0)
+        assert not _is_erased(reseller)
+
+    def test_a_purchase_planned_in_2015_does_not_keep_the_supplier(self, tenant):
+        reseller = _supplier_last_bought_from_in(2015)
+        TheoreticalPurchaseFactory(
+            seller=reseller, year=2015, delivery_week=24, share_content=None
+        )
+
+        assert _sweep() == (1, 0)
+        assert _is_erased(reseller)
+
+    @pytest.mark.parametrize(
+        "role",
+        [
+            {"is_active_seller": True},
+            {"is_seller": False, "is_supplier": True},
+            {"is_reseller": True},
+            {"is_donation_recipient": True},
+        ],
+        ids=["seller", "supplier", "customer", "donation recipient"],
+    )
+    def test_an_active_role_keeps_the_supplier(self, tenant, role):
+        reseller = _supplier_last_bought_from_in(2015, **role)
+
+        assert _sweep() == (0, 0)
+        assert not _is_erased(reseller)
+
+    @pytest.mark.parametrize(
+        "role",
+        [
+            {"is_seller": False, "is_supplier": True, "is_active_supplier": False},
+            {"is_reseller": True, "is_active_reseller": False},
+            {"is_donation_recipient": True, "is_active_donation_recipient": False},
+        ],
+        ids=["supplier", "customer", "donation recipient"],
+    )
+    def test_a_role_out_of_use_does_not_keep_the_supplier(self, tenant, role):
+        reseller = _supplier_last_bought_from_in(2015, **role)
+
+        assert _sweep() == (1, 0)
+        assert _is_erased(reseller)
+
+    def test_an_order_in_2016_keeps_the_supplier(self, tenant):
+        reseller = _supplier_last_bought_from_in(2015)
+        OrderFactory(reseller=reseller, year=2016, delivery_week=1)
+
+        assert _sweep() == (0, 0)
+        assert not _is_erased(reseller)
+
+    def test_its_organic_certificate_goes_with_it(self, tenant):
+        reseller = _supplier_last_bought_from_in(2015)
+        OrganicCertificate.objects.create(
+            reseller=reseller,
+            certificate_number="C-1",
+            valid_from=datetime.date(2015, 1, 5),
+        )
+
+        assert _sweep() == (1, 0)
+        assert not reseller.organic_certificates.exists()
+
+    def test_the_contact_of_a_delivery_station_stays(self, tenant):
+        reseller = _supplier_last_bought_from_in(
+            2015,
+            contact__company_name="Hofladen Huber",
+            contact__order_email="bestellung@example.com",
+        )
+        DeliveryStationFactory(contact=reseller.contact)
+
+        assert _sweep() == (1, 0)
+        assert _is_erased(reseller)
+        assert reseller.contact.company_name == "Hofladen Huber"
+        assert reseller.contact.order_email is None
+
+    def test_an_article_keeps_naming_its_erased_supplier(self, tenant):
+        reseller = _supplier_last_bought_from_in(2015)
+        article = ShareArticleFactory(is_purchased=True, seller_1=reseller)
+
+        assert _sweep() == (1, 0)
+        assert _is_erased(reseller)
+        article.refresh_from_db()
+        assert article.seller_1_id == reseller.pk
+
+    def test_an_erased_supplier_is_not_swept_again(self, tenant):
+        _supplier_last_bought_from_in(2015)
+        _sweep()
+
+        assert _sweep() == (0, 0)

@@ -513,6 +513,10 @@
   color: var(--color-text-secondary);
 }
 
+.sa-ticket-page {
+  margin: 0 12px;
+}
+
 .sa-ticket-status-filter {
   width: 10em;
 }

@@ -87,6 +87,7 @@ from ..serializers import (
 )
 from ..services import (
     CrateOrderContentService,
+    DeliveryNoteService,
     InvoiceService,
     OrderContentService,
     ResellerAndDeliveryStationService,
@@ -1256,9 +1257,8 @@ class DeliveryNoteResellerViewSet(
         uploaded_file, _ = validate_finalized_pdf_upload(
             delivery_note, request.FILES, doc_label="Delivery note"
         )
-        delivery_note.file = uploaded_file
-        delivery_note.save(update_fields=["file"])
-        return Response({"file": delivery_note.file.url}, status=status.HTTP_200_OK)
+        stored = DeliveryNoteService.store_uploaded_pdf(delivery_note, uploaded_file)
+        return Response({"file": stored.file.url}, status=status.HTTP_200_OK)
 
     @extend_schema(
         request=None,
@@ -1280,10 +1280,6 @@ class DeliveryNoteResellerViewSet(
         row has the error), or the tenant has no SMTP host, or the PDF
         or template could not be loaded (logged server-side).
         """
-        from apps.commissioning.services.delivery_note_service import (
-            DeliveryNoteService,
-        )
-
         delivery_note = self.get_object()
 
         raise_send_failure(send_failure(delivery_note, delivery_note.order.reseller))

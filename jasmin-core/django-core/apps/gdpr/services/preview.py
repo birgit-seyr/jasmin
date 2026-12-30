@@ -268,8 +268,9 @@ class PreviewMixin:
     def _preview_side_channels(
         member: Member | None, reseller: Reseller | None
     ) -> list[dict[str, str]]:
-        """The non-field-classified scrubs the executor also performs, described
-        for the preview (auditlog diffs, axes login records, on-disk exports)."""
+        """What goes beyond the classified fields, described for the preview: the
+        executor's other scrubs (auditlog diffs, axes login records), and the files
+        and certificates that go once their own retention is over."""
         channels: list[dict[str, str]] = [
             {
                 "target": "auditlog",
@@ -291,8 +292,9 @@ class PreviewMixin:
                 {
                     "target": "sepa_export",
                     "description": (
-                        "Plaintext pain.008 SEPA export files of the member's "
-                        "past billing runs are deleted (BillingRun rows kept)."
+                        "Plaintext pain.008 SEPA export files of the member's past "
+                        "billing runs are deleted by the nightly sweep once their "
+                        "retention is over (BillingRun rows kept)."
                     ),
                 }
             )
@@ -302,7 +304,8 @@ class PreviewMixin:
                     "target": "reseller_documents",
                     "description": (
                         "Rendered invoice / delivery-note PDFs + ZUGFeRD XML for "
-                        "the reseller are purged from disk (document rows kept)."
+                        "the reseller are deleted by the nightly sweep once their "
+                        "retention is over (document rows kept)."
                     ),
                 }
             )

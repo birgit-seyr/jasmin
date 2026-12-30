@@ -7,8 +7,8 @@ Three tasks live here:
     task, ``Member.objects.filter(cancelled_effective_at__lt=ten_years_ago)``
     would find PII the policy claims is erased. It erases rejected applicants
     and trial members who never joined after months, and the resellers past
-    their own retention the same way, and deletes the files an earlier
-    erasure had to keep until their own retention window closed.
+    their own retention the same way, and deletes the files of accounting
+    documents, organic certificates and deletion requests past theirs.
 
   * ``alert_on_mass_deletes`` — detects mass-deletion bursts on
     PII / legally-relevant tables. The brute-force alert in
@@ -42,21 +42,17 @@ from __future__ import annotations
 import datetime
 import logging
 from collections import Counter
-from collections.abc import Callable
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 from huey import crontab
 from huey.contrib.djhuey import db_periodic_task
 
 from apps.commissioning.models import (
-    DeliveryNoteReseller,
-    InvoiceReseller,
     Member,
-    Order,
     OrganicCertificate,
     Purchase,
     Reseller,
@@ -65,7 +61,12 @@ from apps.commissioning.services.member_cancellation import lock_open_subscripti
 from apps.commissioning.services.onboarding_policy import onboarding_mode_enabled
 from apps.gdpr.errors import RetentionPeriodActive
 from apps.gdpr.services import GDPRService, deletion_request_upkeep
+from apps.gdpr.services.expired_files import delete_expired_files
 from apps.gdpr.services.lapsed_applicants import lapsed_applicants
+from apps.gdpr.services.lapsed_resellers import (
+    reseller_retention_cutoff,
+    resellers_past_retention,
+)
 from apps.gdpr.services.reseller_notes import clear_reseller_document_notes
 from apps.gdpr.services.subjects import (
     ACTIVE_SUPPLIER,
@@ -115,43 +116,6 @@ def _candidates_for_anonymisation(cutoff: datetime.date):
     )
 
 
-def _reseller_retention_cutoff(today: datetime.date | None = None) -> datetime.date:
-    """The latest day a reseller's last activity may fall on and be past the
-    retention period, which runs from the end of that day's calendar year."""
-    year = (today or timezone.localdate()).year - RESELLER_RETENTION_YEARS - 1
-    return datetime.date(year, 12, 31)
-
-
-def _resellers_past_retention(cutoff: datetime.date) -> QuerySet[Reseller]:
-    """Resellers not yet anonymised whose orders, delivery notes and invoices
-    all lie on or before ``cutoff``: the newest of them is the last activity.
-
-    A reseller with none of the three (one only supplying, or never used) has
-    no last activity and stays. So does one that still supplies the farm: an
-    active seller or supplier, or one the farm bought from after the cutoff's
-    year. An order and a purchase count by their year, a document without a
-    date as recent.
-    """
-    orders = Order.objects.filter(reseller=OuterRef("pk"))
-    notes = DeliveryNoteReseller.objects.filter(order__reseller=OuterRef("pk"))
-    invoices = InvoiceReseller.objects.filter(reseller=OuterRef("pk"))
-    recent_purchases = Purchase.objects.filter(
-        seller=OuterRef("pk"), year__gt=cutoff.year
-    )
-    recent = Q(date__isnull=True) | Q(date__gt=cutoff)
-    still_supplying = ACTIVE_SUPPLIER | Exists(recent_purchases)
-    return (
-        Reseller.objects.filter(Exists(orders) | Exists(notes) | Exists(invoices))
-        .exclude(Exists(orders.filter(year__gt=cutoff.year)))
-        .exclude(Exists(notes.filter(recent)))
-        .exclude(Exists(invoices.filter(recent)))
-        .exclude(still_supplying)
-        .exclude(anonymized_reseller_q())
-        .select_related("linked_user", "contact")
-        .order_by("pk")
-    )
-
-
 @db_periodic_task(crontab(hour="3", minute="0"), retries=2, retry_delay=600)
 def anonymise_long_cancelled_members() -> dict[str, int]:
     """Anonymise ex-members past the 10-year retention window.
@@ -164,9 +128,11 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
     rest. Within a tenant, each member's anonymisation runs in its own
     ``@transaction.atomic`` block via
     ``GDPRService.anonymize_subject`` — one failed member doesn't roll
-    back the others. Then the files earlier erasures kept inside their
-    retention window are deleted once they are past it
-    (``_purge_files_kept_by_erasure``).
+    back the others. Then the rest past its own retention goes: the organic
+    certificates earlier erasures kept
+    (``_delete_certificates_kept_by_erasure``), the files of accounting
+    documents (:func:`delete_expired_files`) and the deletion requests that
+    ended without an erasure (``prune_deletion_requests``).
 
     Log channels per member:
 
@@ -191,8 +157,9 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
     ex-members, except in onboarding mode: the office is then still entering
     old records, and a trial from years ago may be about to get its shares.
 
-    Resellers go the same way once their last order, delivery note or invoice
-    is past their retention (``_resellers_past_retention``), logged as
+    Resellers go the same way once their last order, delivery note, invoice or
+    the last purchase from them is past their retention
+    (:func:`resellers_past_retention`), logged as
     ``gdpr.reseller_anonymised`` / ``_login_kept`` / ``_blocked`` /
     ``_anonymisation_failed``, with one operator email per tenant for the
     failed and the blocked ones.
@@ -202,7 +169,7 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
     operator about it.
     """
     cutoff = _retention_cutoff()
-    reseller_cutoff = _reseller_retention_cutoff()
+    reseller_cutoff = reseller_retention_cutoff()
     log.info(
         "gdpr.retention_sweep_start cutoff=%s retention_years=%s reseller_cutoff=%s",
         cutoff.isoformat(),
@@ -217,7 +184,8 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
         "resellers_anonymised": 0,
         "resellers_blocked": 0,
         "resellers_failed": 0,
-        "files_purged_for": 0,
+        "certificates_deleted_for": 0,
+        "files_deleted": 0,
         "tenants_scanned": 0,
         "tenants_failed": 0,
     }
@@ -230,8 +198,8 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
         counters["anonymised"] += anonymised
         counters["blocked"] += blocked
         counters["failed"] += len(failed_member_ids)
-        # The alerts go out before the file purge, so a purge that raises
-        # can't swallow them.
+        # The alerts go out before the clean-ups, so one that raises can't
+        # swallow them.
         if failed_member_ids:
             alert_operator(
                 f"{tenant.name}: {len(failed_member_ids)} ex-member erasure(s) failed",
@@ -257,9 +225,13 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
             )
         deletion_request_upkeep.alert_on_waiting_deletion_requests(tenant)
         _sweep_resellers(tenant, reseller_cutoff, counters)
-        counters["files_purged_for"] += _purge_files_kept_by_erasure(tenant, cutoff)
+        counters["certificates_deleted_for"] += _delete_certificates_kept_by_erasure(
+            tenant
+        )
         _clear_control_numbers_of_erased_resellers()
         _clear_document_notes_of_erased_resellers()
+        deletion_request_upkeep.prune_deletion_requests()
+        counters["files_deleted"] += delete_expired_files(tenant)
         counters["tenants_scanned"] += 1
 
     # ``include_inactive=True``: a legal retention obligation persists on a
@@ -273,14 +245,16 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
     log.info(
         "gdpr.retention_sweep_done anonymised=%s blocked=%s failed=%s "
         "resellers_anonymised=%s resellers_blocked=%s resellers_failed=%s "
-        "files_purged_for=%s tenants_scanned=%s tenants_failed=%s",
+        "certificates_deleted_for=%s files_deleted=%s tenants_scanned=%s "
+        "tenants_failed=%s",
         counters["anonymised"],
         counters["blocked"],
         counters["failed"],
         counters["resellers_anonymised"],
         counters["resellers_blocked"],
         counters["resellers_failed"],
-        counters["files_purged_for"],
+        counters["certificates_deleted_for"],
+        counters["files_deleted"],
         counters["tenants_scanned"],
         counters["tenants_failed"],
     )
@@ -417,7 +391,7 @@ def _run_resellers_for_current_schema(
     members. Returns ``(anonymised_count, blocked_count)``."""
     anonymised = 0
     blocked = 0
-    for reseller in _resellers_past_retention(cutoff).iterator():
+    for reseller in resellers_past_retention(cutoff).iterator():
         try:
             subject = ErasureSubject.of_ex_reseller(reseller)
             GDPRService.anonymize_subject(subject)
@@ -446,47 +420,16 @@ def _run_resellers_for_current_schema(
     return anonymised, blocked
 
 
-def _purge_files_kept_by_erasure(tenant, cutoff: datetime.date) -> int:
-    """Delete the files an erasure kept because they were still inside their
-    retention window, now that they are past it: the SEPA export files of
-    anonymised members' billing runs, and anonymised resellers' invoice and
-    delivery-note PDFs and ZUGFeRD XML. They embed the name (and the IBAN or
-    the postal address) in clear text. Anonymised resellers' organic
-    certificates go the same way, ten years after the end of the year of the
-    last purchase from them.
+def _delete_certificates_kept_by_erasure(tenant) -> int:
+    """Delete the organic certificates an erasure kept, ten years after the end
+    of the year of the last purchase from the anonymised reseller.
 
-    The erasure's own purge helpers do the deleting, with their retention
-    gate; this only finds the subjects that still have such a file or
-    certificate. Returns how many subjects it purged them for. A failure is
-    logged per subject and doesn't stop the others; the operator gets one email
-    listing them, at most once a day.
+    Returns how many resellers it deleted them for. A failure is logged per
+    reseller and doesn't stop the others; the operator gets one email listing
+    them, at most once a day.
     """
-    from apps.payments.models import BillingRun
-
-    no_file = Q(sepa_xml_export="") | Q(sepa_xml_export__isnull=True)
-    runs_past_retention = BillingRun.objects.filter(
-        created_at__date__lte=cutoff
-    ).exclude(no_file)
-    members = Member.objects.filter(
-        anonymized_member_q(), pk__in=runs_past_retention.values("charges__member")
-    )
-
-    dated_past_retention = Q(date__isnull=True) | Q(date__lte=cutoff)
-    reseller_ids = set(
-        InvoiceReseller.objects.filter(dated_past_retention)
-        .exclude(
-            (Q(file="") | Q(file__isnull=True))
-            & (Q(xml_file="") | Q(xml_file__isnull=True))
-        )
-        .values_list("reseller_id", flat=True)
-    ) | set(
-        DeliveryNoteReseller.objects.filter(dated_past_retention)
-        .exclude(Q(file="") | Q(file__isnull=True))
-        .values_list("order__reseller_id", flat=True)
-    )
-    resellers = Reseller.objects.filter(anonymized_reseller_q(), pk__in=reseller_ids)
     recent_purchases = Purchase.objects.filter(
-        seller=OuterRef("pk"), year__gt=_reseller_retention_cutoff().year
+        seller=OuterRef("pk"), year__gt=reseller_retention_cutoff().year
     )
     certificate_holders = Reseller.objects.filter(
         anonymized_reseller_q(),
@@ -494,33 +437,32 @@ def _purge_files_kept_by_erasure(tenant, cutoff: datetime.date) -> int:
     ).exclude(ACTIVE_SUPPLIER | Exists(recent_purchases))
 
     failed: list[str] = []
-    purged_for = (
-        _purge_files_of(
-            "member", members, GDPRService._purge_member_sepa_exports, failed
-        )
-        + _purge_files_of(
-            "reseller", resellers, GDPRService._purge_reseller_documents, failed
-        )
-        + _purge_files_of(
-            "reseller",
-            certificate_holders,
-            GDPRService._delete_organic_certificates,
-            failed,
-        )
-    )
+    deleted_for = 0
+    for reseller in certificate_holders.iterator():
+        try:
+            GDPRService._delete_organic_certificates(reseller)
+        except Exception:
+            log.exception(
+                "gdpr.retained_certificates_delete_failed reseller_id=%s", reseller.pk
+            )
+            failed.append(reseller.pk)
+        else:
+            log.info("gdpr.retained_certificates_deleted reseller_id=%s", reseller.pk)
+            deleted_for += 1
     if failed:
         alert_operator(
-            f"{tenant.name}: files of {len(failed)} erased record(s) not deleted",
+            f"{tenant.name}: certificates of {len(failed)} erased reseller(s) "
+            "not deleted",
             f"Tenant '{tenant.name}' (schema {tenant.schema_name}): deleting the "
-            "files or certificates of these erased people past their retention "
+            "organic certificates of these erased resellers past their retention "
             f"raised an error: {', '.join(failed)}. The huey container's log "
             "(docker compose logs huey) holds each traceback as "
-            "gdpr.retained_files_purge_failed; the sweep tries them again every "
-            "night.",
-            throttle_key=f"gdpr.retained_files_failed:{tenant.schema_name}",
+            "gdpr.retained_certificates_delete_failed; the sweep tries them again "
+            "every night.",
+            throttle_key=f"gdpr.retained_certificates_failed:{tenant.schema_name}",
             throttle_seconds=20 * 3600,
         )
-    return purged_for
+    return deleted_for
 
 
 def _clear_control_numbers_of_erased_resellers() -> None:
@@ -549,29 +491,6 @@ def _clear_document_notes_of_erased_resellers() -> None:
     )
     if cleared:
         log.info("gdpr.reseller_document_notes_cleared count=%s", cleared)
-
-
-def _purge_files_of[SubjectT: (Member, Reseller)](
-    subject_kind: str,
-    subjects: QuerySet[SubjectT],
-    purge: Callable[[SubjectT], None],
-    failed: list[str],
-) -> int:
-    """Run ``purge`` on each of ``subjects``, logging each outcome and adding
-    those it raised for to ``failed``; returns how many succeeded."""
-    purged_for = 0
-    for subject in subjects.iterator():
-        try:
-            purge(subject)
-        except Exception:
-            log.exception(
-                "gdpr.retained_files_purge_failed %s_id=%s", subject_kind, subject.pk
-            )
-            failed.append(f"{subject_kind} {subject.pk}")
-        else:
-            log.info("gdpr.retained_files_purged %s_id=%s", subject_kind, subject.pk)
-            purged_for += 1
-    return purged_for
 
 
 # ---------------------------------------------------------------

@@ -111,11 +111,11 @@ class SupportTicketViewSet(
                 author_name=user.name,
                 body=description,
             )
-        self._notify_admin(ticket)
+        self._notify_admin(ticket, "New support ticket")
         return ticket
 
     @staticmethod
-    def _notify_admin(ticket: SupportTicket) -> None:
+    def _notify_admin(ticket: SupportTicket, what_happened: str) -> None:
         # Prod only. Under pytest DEBUG defaults True, so this no-ops in tests;
         # the dedicated email test flips DEBUG=False.
         # The mail passes through a mail provider, so it says neither who wrote
@@ -125,7 +125,7 @@ class SupportTicketViewSet(
             return
         alert_operator(
             f"support {ticket.tenant_schema}: ticket {ticket.id}",
-            f"New support ticket on tenant '{ticket.tenant_schema}'.\n"
+            f"{what_happened} on tenant '{ticket.tenant_schema}'.\n"
             f"Ticket: {ticket.id}\n"
             f"Priority: {ticket.priority}\n"
             "Open the super-admin support page to read it.",
@@ -153,7 +153,13 @@ class SupportTicketViewSet(
                 author_name=request.user.name,
                 body=body,
             )
-            ticket.save(update_fields=["updated_at"])
+            # Locked, so a status the operator sets meanwhile isn't overwritten.
+            ticket = SupportTicket.objects.select_for_update().get(pk=ticket.pk)
+            if ticket.status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
+                ticket.status = TicketStatus.OPEN
+                ticket.resolved_at = None
+            ticket.save(update_fields=["status", "resolved_at", "updated_at"])
+        self._notify_admin(ticket, "New reply in a support ticket")
         # Re-fetch: get_object() prefetched ``messages``, so the just-created
         # reply isn't in that cached instance's message list.
         fresh = SupportTicket.objects.prefetch_related("messages").get(pk=ticket.pk)

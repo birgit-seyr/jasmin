@@ -29,6 +29,8 @@ const STATUS_RANK: Record<string, number> = Object.fromEntries(
   TICKET_STATUSES.map((status, index) => [status, index]),
 );
 
+const TICKETS_PER_PAGE = 50;
+
 function StatusPill({ status }: { status: string }) {
   const c = SUPPORT_STATUS_COLORS[status] ?? SUPPORT_STATUS_COLORS.closed;
   return (
@@ -47,6 +49,7 @@ export default function SuperAdminSupportTickets() {
   const authorized = !authLoading && isAuthenticated && isSuperAdmin;
 
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,21 +58,35 @@ export default function SuperAdminSupportTickets() {
   }, [authLoading, isAuthenticated, isSuperAdmin, navigate]);
 
   const listQuery = useQuery<Paginated<AdminTicketListRow>>({
-    queryKey: ["super-admin", "support-tickets", statusFilter],
+    queryKey: ["super-admin", "support-tickets", statusFilter, page],
     enabled: authorized,
-    // Keep the list on screen while another status filter loads, so the page
-    // doesn't swap to its loading screen and take the filter's focus.
+    // Keep the list on screen while another status or page loads, so the page
+    // doesn't swap to its loading screen and take the control's focus.
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const response = await axiosService.get(
         SUPER_ADMIN_ENDPOINTS.supportTickets,
-        { params: statusFilter ? { status: statusFilter } : undefined },
+        {
+          params: {
+            limit: TICKETS_PER_PAGE,
+            offset: (page - 1) * TICKETS_PER_PAGE,
+            ...(statusFilter && { status: statusFilter }),
+          },
+        },
       );
       return response.data;
     },
   });
 
   const rows = useMemo(() => listQuery.data?.results ?? [], [listQuery.data]);
+  const pageCount = Math.max(
+    1,
+    Math.ceil((listQuery.data?.count ?? 0) / TICKETS_PER_PAGE),
+  );
+  // Tickets that left the filter can take the last page with them.
+  if (listQuery.isSuccess && !listQuery.isPlaceholderData && page > pageCount) {
+    setPage(pageCount);
+  }
 
   // Group by tenant; within each tenant sort open-first, then most-recent-first.
   const groups = useMemo(() => {
@@ -146,7 +163,10 @@ export default function SuperAdminSupportTickets() {
               <h2 className="sa-section-title">Support Tickets</h2>
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
                 className="sa-form-input sa-ticket-status-filter"
                 aria-label="Filter by status"
               >
@@ -180,10 +200,45 @@ export default function SuperAdminSupportTickets() {
                 </div>
               ))
             )}
+            {pageCount > 1 && (
+              <Pager page={page} pageCount={pageCount} onChange={setPage} />
+            )}
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+function Pager({
+  page,
+  pageCount,
+  onChange,
+}: {
+  page: number;
+  pageCount: number;
+  onChange: (page: number) => void;
+}) {
+  return (
+    <nav className="flex-center mt-16" aria-label="Ticket pages">
+      <button
+        onClick={() => onChange(page - 1)}
+        disabled={page <= 1}
+        className="sa-btn sa-btn--info"
+      >
+        Previous
+      </button>
+      <span className="sa-ticket-page">
+        Page {page} of {pageCount}
+      </span>
+      <button
+        onClick={() => onChange(page + 1)}
+        disabled={page >= pageCount}
+        className="sa-btn sa-btn--info"
+      >
+        Next
+      </button>
+    </nav>
   );
 }
 
