@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Q
 from isoweek import Week
 
 from ..constants import (
@@ -575,12 +576,14 @@ class OrderContentService:
                         tax_rate=crate_tax_rate,
                     )
 
+        old_note = order_content.note
         if new_amount is not None:
             order_content.amount = new_amount
         for key, value in kwargs.items():
             if key in _UPDATABLE_ORDER_CONTENT_FIELDS:
                 setattr(order_content, key, value)
         order_content.save()
+        OrderContentService._carry_note_to_planned_rows(order_content, old_note)
 
         # Same canonical entry as the create path. The helper wipes the
         # existing theoreticals + ORDERCONTENT movements before
@@ -590,6 +593,28 @@ class OrderContentService:
         recompute_order_contents([order_content.id])
 
         return serialize_order_content(order_content)
+
+    @staticmethod
+    def _carry_note_to_planned_rows(
+        order_content: OrderContent, old_note: str | None
+    ) -> None:
+        """Give the line's planned rows its new note where they carry the old
+        one. A past day's rows aren't rebuilt: with the old text, a save of the
+        day's list would store a copy that no longer leads back to the line."""
+        if order_content.note == old_note:
+            return
+        # The lists save an empty note as "", the order line has none as NULL.
+        carries_the_old = (
+            Q(note=old_note) if old_note else Q(note__isnull=True) | Q(note="")
+        )
+        for model in (
+            TheoreticalHarvest,
+            TheoreticalWashAmount,
+            TheoreticalCleanAmount,
+        ):
+            model.objects.filter(carries_the_old, order_content=order_content).update(
+                note=order_content.note
+            )
 
     @staticmethod
     @transaction.atomic

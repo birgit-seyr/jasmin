@@ -34,10 +34,6 @@ from apps.commissioning.models import (
     Reseller,
     ShareDelivery,
     Subscription,
-    TheoreticalCleanAmount,
-    TheoreticalHarvest,
-    TheoreticalPurchase,
-    TheoreticalWashAmount,
     UserInvitation,
 )
 from apps.commissioning.models.choices import InvitationStatus
@@ -55,6 +51,7 @@ from core.tenant_db import connection
 from ..errors import RetentionPeriodActive
 from ..field_classes import FieldClass, get_classification, resolve_replacement
 from ..models import DeletionLog
+from .reseller_notes import clear_reseller_document_notes
 from .retention import (
     refunded_coop_shares,
     retention_reasons,
@@ -490,9 +487,8 @@ class AnonymizationMixin:
         # name + postal address — else they survive Art. 17 erasure on disk.
         GDPRService._purge_reseller_documents(reseller)
 
-        GDPRService.clear_reseller_document_notes(
-            Reseller.objects.filter(pk=reseller.pk)
-        )
+        itself = Reseller.objects.filter(pk=reseller.pk)
+        clear_reseller_document_notes(customers=itself, suppliers=itself)
 
         contact = reseller.contact
         if not GDPRService.contact_kept_for_station(reseller):
@@ -507,51 +503,6 @@ class AnonymizationMixin:
             contact.pk,
             reseller.pk,
         )
-
-    @staticmethod
-    def reseller_document_notes(resellers: QuerySet[Reseller]) -> list[QuerySet[Any]]:
-        """The rows of the resellers' orders, delivery notes and invoices, and
-        of their article and crate lines, that carry a note, with the planned
-        harvest, purchase, washing and cleaning amounts an order line's note
-        is copied to. One queryset per model classified with a ``note``."""
-        by_order = Q(order__reseller__in=resellers)
-        by_order_line = Q(order_content__order__reseller__in=resellers)
-        by_delivery_note = Q(delivery_note__order__reseller__in=resellers)
-        by_invoice = Q(invoice__reseller__in=resellers)
-        rows_of: list[tuple[type[Model], Q]] = [
-            (Order, Q(reseller__in=resellers)),
-            (OrderContent, by_order),
-            # A crate row of an order hangs off the order itself when the
-            # office added it, or off the order line whose offer brought it.
-            (CrateOrderContent, by_order | by_order_line),
-            (TheoreticalHarvest, by_order_line),
-            (TheoreticalPurchase, by_order_line),
-            (TheoreticalWashAmount, by_order_line),
-            (TheoreticalCleanAmount, by_order_line),
-            (DeliveryNoteContent, by_delivery_note),
-            (CrateDeliveryNoteContent, by_delivery_note),
-            (InvoiceReseller, Q(reseller__in=resellers)),
-            (InvoiceResellerContent, by_invoice),
-            (CrateContentInvoiceReseller, by_invoice),
-        ]
-        return [
-            model._base_manager.filter(rows).exclude(note__isnull=True).exclude(note="")
-            for model, rows in rows_of
-        ]
-
-    @staticmethod
-    def clear_reseller_document_notes(resellers: QuerySet[Reseller]) -> int:
-        """Clear the free text the customer and the office wrote on the
-        resellers' documents; returns how many rows had one.
-
-        The plain ``_base_manager`` on purpose: the note of a finalized line
-        may only become NULL, which the trigger allows and the models' own
-        queryset refuses. It writes no audit-log entry either."""
-        cleared = 0
-        for rows in GDPRService.reseller_document_notes(resellers):
-            _, replacement = get_classification(rows.model._meta.label)["note"]
-            cleared += rows.update(note=replacement)
-        return cleared
 
     @staticmethod
     def contact_kept_for_station(reseller: Reseller | None) -> bool:

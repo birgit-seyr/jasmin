@@ -21,12 +21,17 @@ from apps.commissioning.models import (
 )
 from apps.commissioning.tests.factories import (
     DeliveryNoteResellerFactory,
+    HarvestFactory,
     InvoiceResellerFactory,
     JasminUserFactory,
     MemberFactory,
+    MovementShareArticleFactory,
+    OrderContentFactory,
     OrderFactory,
     PurchaseFactory,
     ResellerFactory,
+    ShareArticleFactory,
+    TheoreticalHarvestFactory,
 )
 from apps.gdpr.models import DeletionLog
 from apps.gdpr.services import GDPRService
@@ -61,6 +66,20 @@ def _reseller_last_active_in(year: int, **reseller_fields):
         reseller=reseller, date=datetime.date(year, 3, 31), has_been_paid=True
     )
     return reseller
+
+
+def _order_line_with_copies(reseller) -> list:
+    """An order line with a note, its planned harvest, and the documented
+    harvest and its stock movement the note was copied to."""
+    article = ShareArticleFactory()
+    fields = {"share_article": article, "note": "bei Huber abgeben"}
+    line = OrderContentFactory(order=OrderFactory(reseller=reseller), **fields)
+    planned = TheoreticalHarvestFactory(
+        share_content=None, order_content=line, **fields
+    )
+    harvest = HarvestFactory(amount=20, **fields)
+    movement = MovementShareArticleFactory(harvest=harvest, **fields)
+    return [line, planned, harvest, movement]
 
 
 def _is_erased(reseller) -> bool:
@@ -239,6 +258,50 @@ class TestResellerRetentionSweep:
         assert orders[erased.pk].note is None
         assert orders[back_in_use.pk].note == "bei Huber abgeben"
         assert orders[other.pk].note == "bei Huber abgeben"
+
+    def test_the_copies_of_an_order_note_go_in_the_same_run(self, tenant):
+        """They are found through the order line's note, so clearing it first
+        would leave them behind for good."""
+        reseller = ResellerFactory(linked_user=None)
+        GDPRService.anonymize_subject(ErasureSubject.of_reseller(reseller))
+        rows = _order_line_with_copies(reseller)
+
+        _clear_document_notes_of_erased_resellers()
+
+        for row in rows:
+            row.refresh_from_db()
+            assert row.note is None, row._meta.label
+
+    def test_a_row_back_in_use_as_a_supplier_loses_only_its_customer_notes(
+        self, tenant
+    ):
+        reseller = ResellerFactory(linked_user=None)
+        GDPRService.anonymize_subject(ErasureSubject.of_reseller(reseller))
+        Reseller.objects.filter(pk=reseller.pk).update(
+            is_seller=True, is_active_seller=True
+        )
+        old = _order_line_with_copies(reseller)
+        purchase = PurchaseFactory(
+            seller=reseller, delivery_week=23, note="vorher anrufen"
+        )
+
+        _clear_document_notes_of_erased_resellers()
+
+        for row in old:
+            row.refresh_from_db()
+            assert row.note is None, row._meta.label
+        purchase.refresh_from_db()
+        assert purchase.note == "vorher anrufen"
+
+    def test_purchase_notes_left_by_an_earlier_erasure_are_cleared(self, tenant):
+        reseller = ResellerFactory(linked_user=None, is_seller=True)
+        GDPRService.anonymize_subject(ErasureSubject.of_reseller(reseller))
+        purchase = PurchaseFactory(seller=reseller, note="vorher anrufen")
+
+        _clear_document_notes_of_erased_resellers()
+
+        purchase.refresh_from_db()
+        assert purchase.note is None
 
     @pytest.mark.parametrize("roles", [[Role.MEMBER], [Role.OFFICE]])
     def test_a_members_or_staff_login_stays(self, tenant, roles):

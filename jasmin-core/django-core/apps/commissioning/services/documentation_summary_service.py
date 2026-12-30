@@ -31,7 +31,11 @@ from ..models import (
 )
 from ..models.choices import MovementTypeOptions
 from ..services.additional_amounts import additional_writes, refuse_past_day_change
-from ..services.documentation_service import GenericDocumentationService
+from ..services.documentation_service import (
+    SLOT_FIELDS,
+    GenericDocumentationService,
+    is_order_line_note,
+)
 from ..services.documentation_stock import StockKey, calculate_theoretical_stock
 from ..services.purchase_organic import add_organic_status
 from ..services.purchase_plan_rows import (
@@ -900,20 +904,16 @@ class DocumentationSummaryService:
     ) -> None:
         """Write ``note`` onto every theoretical + additional row of this
         (year, week, day, article, unit, size) grouping. Storage/seller-blind so
-        the whole grouping shares the office's note; no-op when ``note is None``.
+        the whole grouping shares the office's note; no-op when ``note`` is None
+        or an order line's, which stays on that line's rows.
         """
         if note is None:
             return
-        theoretical_filter = {
-            "year": common_fields["year"],
-            "delivery_week": common_fields["delivery_week"],
-            "day_number": common_fields["day_number"],
-            "share_article": common_fields["share_article"],
-            "unit": common_fields["unit"],
-            "size": common_fields["size"],
-        }
-        models["theoretical"].objects.filter(**theoretical_filter).update(note=note)
-        models["additional"].objects.filter(**theoretical_filter).update(note=note)
+        slot = {field: common_fields[field] for field in SLOT_FIELDS}
+        if is_order_line_note(models["theoretical"], slot, note):
+            return
+        models["theoretical"].objects.filter(**slot).update(note=note)
+        models["additional"].objects.filter(**slot).update(note=note)
 
     @staticmethod
     def _get_or_create_actual_instance(

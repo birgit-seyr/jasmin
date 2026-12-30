@@ -22,15 +22,22 @@ from pathlib import Path
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.authz.roles import Role
+from apps.commissioning.models import Reseller
 from apps.commissioning.tests.factories import (
     CoopShareFactory,
+    HarvestFactory,
     JasminUserFactory,
     MemberFactory,
+    OrderContentFactory,
+    OrderFactory,
+    PurchaseFactory,
     ResellerFactory,
+    ShareArticleFactory,
+    TheoreticalHarvestFactory,
 )
 from apps.gdpr.management.commands.replay_gdpr_deletions import (
     REPLAY_PENDING_MARK,
@@ -39,6 +46,7 @@ from apps.gdpr.management.commands.replay_gdpr_deletions import (
 )
 from apps.gdpr.models import DeletionLog
 from apps.gdpr.services import GDPRService
+from apps.gdpr.services.subjects import ErasureSubject
 
 BACKUP_SH = Path(__file__).resolve().parents[5] / "backups" / "backup.sh"
 
@@ -139,6 +147,44 @@ class TestReplayAfterRestore:
         reseller.refresh_from_db()
         assert reseller.name_for_member_pages == "Gelöscht"
         assert reseller.invoice_email is None
+
+    def test_a_restored_resellers_notes_go_as_in_the_first_erasure(
+        self, tenant, tmp_path
+    ):
+        """The order line's note, its copy on a harvest and the note on a
+        purchase; the office's own note on another harvest stays."""
+        reseller = ResellerFactory()
+        article = ShareArticleFactory()
+        fields = {"share_article": article, "note": "bei Huber abgeben"}
+        line = OrderContentFactory(order=OrderFactory(reseller=reseller), **fields)
+        rows = [
+            line,
+            TheoreticalHarvestFactory(share_content=None, order_content=line, **fields),
+            HarvestFactory(**fields),
+            PurchaseFactory(seller=reseller, note="vorher anrufen"),
+            HarvestFactory(note="Beet 3"),
+        ]
+
+        def notes():
+            for row in rows:
+                row.refresh_from_db()
+            return [row.note for row in rows]
+
+        # Rolled back, as a restore takes the erasure and its log row back.
+        with transaction.atomic():
+            GDPRService.anonymize_subject(
+                ErasureSubject.of_reseller(Reseller.objects.get(pk=reseller.pk))
+            )
+            first_erasure = notes()
+            transaction.set_rollback(True)
+        assert None not in notes()
+
+        _replay(
+            _ledger(tmp_path, _entry(tenant, "LoGrEsNoTeS1", reseller_pk=reseller.pk))
+        )
+
+        assert first_erasure == [None, None, None, None, "Beet 3"]
+        assert notes() == first_erasure
 
     def test_an_erasure_older_than_the_backup_changes_nothing(self, tenant, tmp_path):
         user = JasminUserFactory(email="early@example.com")

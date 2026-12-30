@@ -32,6 +32,7 @@ from apps.notifications.models import EmailLog
 from apps.payments.models import BillingProfile
 
 from ..field_classes import FieldClass, get_classification
+from .reseller_notes import reseller_document_notes
 from .retention import retention_reasons, unfunded_coop_shares
 from .subject_emails import SubjectEmailKeys, subject_email_keys
 from .subjects import ErasureSubject
@@ -244,9 +245,8 @@ class PreviewMixin:
                 not GDPRService.contact_kept_for_station(reseller),
                 1,
             )
-            for rows in GDPRService.reseller_document_notes(
-                Reseller.objects.filter(pk=reseller.pk)
-            ):
+            itself = Reseller.objects.filter(pk=reseller.pk)
+            for rows in reseller_document_notes(customers=itself, suppliers=itself):
                 row_count = rows.count()
                 presence[rows.model._meta.label] = (row_count > 0, row_count)
 

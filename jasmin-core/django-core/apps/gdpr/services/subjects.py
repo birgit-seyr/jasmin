@@ -25,6 +25,12 @@ if TYPE_CHECKING:
 # Anonymization rewrites a user's email to ``deleted_<pk>@deleted.invalid``.
 ANONYMIZED_EMAIL_SUFFIX = "@deleted.invalid"
 
+# A reseller the farm buys from today. An erasure switches both roles off, so an
+# anonymised row matching this was put back into use, and its data is new.
+ACTIVE_SUPPLIER = Q(is_seller=True, is_active_seller=True) | Q(
+    is_supplier=True, is_active_supplier=True
+)
+
 
 @dataclass(frozen=True)
 class ErasureSubject:

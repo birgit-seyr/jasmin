@@ -39,7 +39,10 @@ from apps.commissioning.services.documentation_service import (
 from apps.commissioning.services.documentation_summary_service import (
     DocumentationSummaryService,
 )
-from apps.commissioning.services.order_content_service import OrderContentService
+from apps.commissioning.services.order_content_service import (
+    AMOUNT_NOT_SENT,
+    OrderContentService,
+)
 from apps.commissioning.services.past_days import PastDays
 from apps.commissioning.services.planning_slots import PlanningSlot
 from apps.commissioning.services.share_content_service import ShareContentService
@@ -401,6 +404,12 @@ def _order_line():
     return OrderContent.objects.get(pk=result["id"])
 
 
+def _write_note(line, note):
+    """Write ``note`` on the order line and its planned harvest."""
+    OrderContent.objects.filter(pk=line.pk).update(note=note)
+    TheoreticalHarvest.objects.filter(order_content=line).update(note=note)
+
+
 @pytest.mark.django_db
 class TestOrderChangedAfterTheDay:
     def test_a_past_harvest_of_an_order_keeps_its_amount(self, tenant):
@@ -424,6 +433,109 @@ class TestOrderChangedAfterTheDay:
         assert (kept.order_content_id, kept.for_order_content) == (None, True)
         sums = DocumentationSummaryService._calculate_sums([kept], [], "harvest")
         assert sums[2:4] == (0, Decimal("10"))
+
+    @pytest.mark.parametrize("old_note", [None, "bei Huber abgeben"])
+    @pytest.mark.parametrize("new_note", ["bei Maier abgeben", None])
+    def test_a_note_changed_after_the_day_changes_on_its_harvest(
+        self, tenant, old_note, new_note
+    ):
+        line = _order_line()
+        _write_note(line, old_note)
+
+        with _on_thursday():
+            OrderContentService.update_order_content(
+                line.pk, AMOUNT_NOT_SENT, note=new_note
+            )
+
+        kept = TheoreticalHarvest.objects.get(order_content=line)
+        assert (kept.note, kept.amount) == (new_note, Decimal("10"))
+
+    def test_a_first_note_after_the_day_goes_over_an_empty_one(self, tenant):
+        """A save of the harvesting list stores an empty note as ""."""
+        line = _order_line()
+        TheoreticalHarvest.objects.filter(order_content=line).update(note="")
+
+        with _on_thursday():
+            OrderContentService.update_order_content(
+                line.pk, AMOUNT_NOT_SENT, note="bei Maier abgeben"
+            )
+
+        kept = TheoreticalHarvest.objects.get(order_content=line)
+        assert kept.note == "bei Maier abgeben"
+
+    def test_a_note_changed_after_the_day_leaves_the_offices_own(self, tenant):
+        line = _order_line()
+        _write_note(line, "bei Huber abgeben")
+        TheoreticalHarvest.objects.filter(order_content=line).update(note="Beet 3")
+
+        with _on_thursday():
+            OrderContentService.update_order_content(
+                line.pk, AMOUNT_NOT_SENT, note="bei Maier abgeben"
+            )
+
+        assert TheoreticalHarvest.objects.get(order_content=line).note == "Beet 3"
+
+    def test_the_note_of_a_deleted_order_line_goes_with_it(self, tenant):
+        """Two lines at once, as a deleted queryset collects their rows
+        together; the harvest of a third line keeps its note."""
+        first, second, kept = (_order_line() for _ in range(3))
+        for line in (first, second, kept):
+            _write_note(line, "bei Huber abgeben")
+        planned = [
+            TheoreticalHarvest.objects.get(order_content=line).pk
+            for line in (first, second)
+        ]
+
+        with _on_thursday():
+            OrderContent.objects.filter(pk__in=[first.pk, second.pk]).delete()
+
+        for harvest in TheoreticalHarvest.objects.filter(pk__in=planned):
+            assert (harvest.order_content_id, harvest.note) == (None, None)
+            assert harvest.amount == Decimal("10")
+        assert TheoreticalHarvest.objects.filter(pk__in=planned).count() == 2
+        assert (
+            TheoreticalHarvest.objects.get(order_content=kept).note
+            == "bei Huber abgeben"
+        )
+
+    def test_the_note_of_a_deleted_share_line_stays(self, tenant):
+        line = _share_content()
+        _plan(line)
+        planned = TheoreticalHarvest.objects.get(share_content=line)
+        TheoreticalHarvest.objects.filter(pk=planned.pk).update(note="Beet 3")
+
+        with _on_thursday():
+            line.delete()
+
+        planned.refresh_from_db()
+        assert (planned.share_content_id, planned.note) == (None, "Beet 3")
+
+
+@pytest.mark.django_db
+class TestClearingTheNotesOfDeletedOrderLines:
+    def test_the_migration_clears_only_order_harvests_without_a_line(self, tenant):
+        migration = importlib.import_module(
+            "apps.commissioning.migrations.0064_clear_notes_of_deleted_order_lines"
+        )
+        linked_line, deleted_line = _order_line(), _order_line()
+        share_line = _share_content()
+        _plan(share_line)
+        linked = TheoreticalHarvest.objects.get(order_content=linked_line)
+        deleted = TheoreticalHarvest.objects.get(order_content=deleted_line)
+        of_a_share = TheoreticalHarvest.objects.get(share_content=share_line)
+        rows = TheoreticalHarvest.objects.filter(
+            pk__in=[linked.pk, deleted.pk, of_a_share.pk]
+        )
+        rows.update(note="bei Huber abgeben")
+        rows.exclude(pk=linked.pk).update(order_content=None, share_content=None)
+
+        migration.clear_notes_of_deleted_order_lines(django_apps, None)
+
+        for row in (linked, deleted, of_a_share):
+            row.refresh_from_db()
+        assert (deleted.note, deleted.amount) == (None, Decimal("10"))
+        assert linked.note == "bei Huber abgeben"
+        assert of_a_share.note == "bei Huber abgeben"
 
 
 @pytest.mark.django_db

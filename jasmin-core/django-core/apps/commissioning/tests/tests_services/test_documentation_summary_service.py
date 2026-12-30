@@ -15,9 +15,11 @@ from apps.commissioning.services.documentation_summary_service import (
 )
 from apps.commissioning.services.stock_service import StockService
 from apps.commissioning.tests.factories import (
+    AdditionalTheoreticalHarvestFactory,
     AdditionalTheoreticalPurchaseFactory,
     ForecastFactory,
     HarvestFactory,
+    OrderContentFactory,
     PurchaseFactory,
     ResellerFactory,
     ShareArticleFactory,
@@ -802,6 +804,106 @@ class TestUpdateAdditionalPurchaseSellerScoping:
         add_b.refresh_from_db()
         assert add_a.amount == Decimal("9.00")
         assert add_b.amount == Decimal("2.00")
+
+
+# ---------------------------------------------------------------------------
+# The note a list save sends
+# ---------------------------------------------------------------------------
+@pytest.mark.django_db
+class TestNoteOfAListSave:
+    """The lists show the slot's first note and send it with every save. The
+    office's text goes to all plans of the slot; an order line's stays there."""
+
+    ORDER_NOTE = "bei Huber abgeben"
+
+    def _slot(self):
+        article = ShareArticleFactory()
+        line = OrderContentFactory(share_article=article, note=self.ORDER_NOTE)
+        harvest = HarvestFactory(share_article=article)
+        order_row = TheoreticalHarvestFactory(
+            share_article=article,
+            share_content=None,
+            order_content=line,
+            note=self.ORDER_NOTE,
+        )
+        other_rows = [
+            TheoreticalHarvestFactory(
+                share_article=article, share_content=None, note="Beet 3"
+            ),
+            AdditionalTheoreticalHarvestFactory(share_article=article, note="Beet 3"),
+        ]
+        return harvest, order_row, other_rows
+
+    @staticmethod
+    def _notes(rows):
+        for row in rows:
+            row.refresh_from_db()
+        return {row.note for row in rows}
+
+    def test_an_order_lines_note_leaves_the_other_rows_alone(self, tenant):
+        harvest, order_row, other_rows = self._slot()
+
+        DocumentationSummaryService.update_additional_theoretical_amount(
+            {"note": self.ORDER_NOTE}, harvest.pk, "harvest"
+        )
+
+        assert self._notes([order_row]) == {self.ORDER_NOTE}
+        assert self._notes(other_rows) == {"Beet 3"}
+
+    def test_an_order_lines_text_typed_over_the_offices_note_is_stored(self, tenant):
+        """The list shows the office's note, so whoever sends the line's text
+        typed it."""
+        from apps.commissioning.models import TheoreticalHarvest
+
+        harvest, order_row, other_rows = self._slot()
+        TheoreticalHarvest.objects.filter(pk=order_row.pk).update(note="Beet 3")
+
+        DocumentationSummaryService.update_additional_theoretical_amount(
+            {"note": self.ORDER_NOTE}, harvest.pk, "harvest"
+        )
+
+        assert self._notes([order_row, *other_rows]) == {self.ORDER_NOTE}
+
+    @pytest.mark.parametrize("note", ["Beet 4", ""], ids=["new-text", "emptied"])
+    def test_the_offices_note_goes_to_every_row(self, tenant, note):
+        harvest, order_row, other_rows = self._slot()
+
+        DocumentationSummaryService.update_additional_theoretical_amount(
+            {"note": note}, harvest.pk, "harvest"
+        )
+
+        assert self._notes([order_row, *other_rows]) == {note}
+
+    def test_a_new_additional_amount_does_not_take_an_order_lines_note(self, tenant):
+        from apps.commissioning.models import AdditionalTheoreticalHarvest
+
+        article = ShareArticleFactory()
+        line = OrderContentFactory(share_article=article, note=self.ORDER_NOTE)
+        TheoreticalHarvestFactory(
+            share_article=article,
+            share_content=None,
+            order_content=line,
+            note=self.ORDER_NOTE,
+        )
+
+        DocumentationSummaryService.add_additional_theoretical_amount(
+            {
+                "year": 2026,
+                "delivery_week": 15,
+                "day_number": 1,
+                "share_article": article.pk,
+                "unit": "KG",
+                "size": "M",
+                "amount_share_content": 3,
+                "amount_order_content": 0,
+                "note": self.ORDER_NOTE,
+            },
+            "harvest",
+        )
+
+        added = AdditionalTheoreticalHarvest.objects.filter(share_article=article)
+        assert added.exists()
+        assert not added.filter(note=self.ORDER_NOTE).exists()
 
 
 # ---------------------------------------------------------------------------

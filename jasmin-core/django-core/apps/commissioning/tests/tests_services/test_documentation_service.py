@@ -6,14 +6,19 @@ from decimal import Decimal
 
 import pytest
 
+from apps.commissioning.constants import PURCHASE_DAY
 from apps.commissioning.models import Harvest, MovementShareArticle, Purchase, Waste
 from apps.commissioning.services.documentation_service import (
     GenericDocumentationService,
 )
 from apps.commissioning.tests.factories import (
     HarvestFactory,
+    OrderContentFactory,
+    PurchaseFactory,
     ShareArticleFactory,
     StorageFactory,
+    TheoreticalHarvestFactory,
+    TheoreticalPurchaseFactory,
 )
 
 
@@ -176,6 +181,98 @@ class TestUpdateWithRelatedObjects:
 
         movement = MovementShareArticle.objects.get(waste=instance)
         assert movement.amount == Decimal("-8")
+
+
+# ---------------------------------------------------------------------------
+# The note of an order line
+# ---------------------------------------------------------------------------
+@pytest.mark.django_db
+class TestOrderLineNote:
+    """The pages show an order line's note in the row and send it back with
+    every save. The row and its movement take only the office's own text."""
+
+    ORDER_NOTE = "bei Huber abgeben"
+
+    def _plan_an_order_line(self, factory, article):
+        line = OrderContentFactory(share_article=article, note=self.ORDER_NOTE)
+        factory(
+            share_article=article,
+            day_number=PURCHASE_DAY,
+            share_content=None,
+            order_content=line,
+            note=self.ORDER_NOTE,
+        )
+
+    @pytest.mark.parametrize(
+        ("note", "stored"),
+        [(ORDER_NOTE, None), ("zwei Kisten matschig", "zwei Kisten matschig")],
+        ids=["order-note", "own-text"],
+    )
+    @pytest.mark.parametrize(
+        "kind",
+        [
+            (Harvest, _harvest_data, TheoreticalHarvestFactory, "harvest"),
+            (Purchase, _purchase_data, TheoreticalPurchaseFactory, "purchase"),
+        ],
+        ids=["harvest", "purchase"],
+    )
+    def test_a_new_row_stores_only_the_offices_text(self, tenant, kind, note, stored):
+        model, values, planned_factory, source = kind
+        article = ShareArticleFactory(is_purchased=True)
+        self._plan_an_order_line(planned_factory, article)
+
+        instance = GenericDocumentationService.create_with_related_objects(
+            model,
+            values(
+                article=article,
+                amount=Decimal("5"),
+                day_number=PURCHASE_DAY,
+                note=note,
+            ),
+        )
+
+        instance.refresh_from_db()
+        assert instance.note == stored
+        assert MovementShareArticle.objects.get(**{source: instance}).note == stored
+
+    @pytest.mark.parametrize(
+        ("factory", "planned_factory", "source"),
+        [
+            (HarvestFactory, TheoreticalHarvestFactory, "harvest"),
+            (PurchaseFactory, TheoreticalPurchaseFactory, "purchase"),
+        ],
+        ids=["harvest", "purchase"],
+    )
+    def test_an_edit_that_sends_no_slot_leaves_the_order_note_out(
+        self, tenant, factory, planned_factory, source
+    ):
+        article = ShareArticleFactory(is_purchased=True)
+        self._plan_an_order_line(planned_factory, article)
+        row = factory(
+            share_article=article, day_number=PURCHASE_DAY, amount=Decimal("5")
+        )
+
+        GenericDocumentationService.update_with_related_objects(
+            row, {"amount": Decimal("6"), "note": self.ORDER_NOTE}
+        )
+
+        row.refresh_from_db()
+        assert (row.amount, row.note) == (Decimal("6"), None)
+        assert MovementShareArticle.objects.get(**{source: row}).note is None
+
+    def test_the_same_text_without_an_order_line_is_the_offices(self, tenant):
+        article = ShareArticleFactory()
+        TheoreticalHarvestFactory(
+            share_article=article, share_content=None, note=self.ORDER_NOTE
+        )
+
+        harvest = GenericDocumentationService.create_with_related_objects(
+            Harvest,
+            _harvest_data(article=article, amount=Decimal("5"), note=self.ORDER_NOTE),
+        )
+
+        harvest.refresh_from_db()
+        assert harvest.note == self.ORDER_NOTE
 
 
 # ---------------------------------------------------------------------------

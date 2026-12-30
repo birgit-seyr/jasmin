@@ -1,7 +1,7 @@
 """The retention sweep erases a login with its ex-member only when the login is
 there for the membership alone.
 
-An admin with step-up may link a staff login on the member create, older data
+An admin with step-up may link a staff login to a member, older data
 holds such links from imports, and the office dates a member's exit, to any
 past day while the member has no entry date. A login with a staff or customer role outlives
 the member: the sweep erases the member, releases the login from it, and the

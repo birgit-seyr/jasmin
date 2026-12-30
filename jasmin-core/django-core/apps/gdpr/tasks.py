@@ -66,7 +66,9 @@ from apps.commissioning.services.onboarding_policy import onboarding_mode_enable
 from apps.gdpr.errors import RetentionPeriodActive
 from apps.gdpr.services import GDPRService, deletion_request_upkeep
 from apps.gdpr.services.lapsed_applicants import lapsed_applicants
+from apps.gdpr.services.reseller_notes import clear_reseller_document_notes
 from apps.gdpr.services.subjects import (
+    ACTIVE_SUPPLIER,
     ErasureSubject,
     anonymized_member_q,
     anonymized_reseller_q,
@@ -77,12 +79,6 @@ from apps.shared.tenants.sweep import for_each_tenant
 
 log = logging.getLogger("gdpr")
 ops_log = logging.getLogger("tasks")
-
-# A reseller the farm buys from today. An erasure switches both roles off, so an
-# anonymised row matching this was put back into use, and its data is new.
-ACTIVE_SUPPLIER = Q(is_seller=True, is_active_seller=True) | Q(
-    is_supplier=True, is_active_supplier=True
-)
 
 
 def _retention_cutoff(today: datetime.date | None = None) -> datetime.date:
@@ -543,11 +539,14 @@ def _clear_control_numbers_of_erased_resellers() -> None:
 
 
 def _clear_document_notes_of_erased_resellers() -> None:
-    """Clear the notes on the documents of anonymised resellers: an erasure by
-    a release that didn't clear them leaves them behind. A row that is a
-    customer again was put back into use, and its notes are new."""
-    erased = Reseller.objects.filter(anonymized_reseller_q(), is_active_reseller=False)
-    cleared = GDPRService.clear_reseller_document_notes(erased)
+    """Clear the notes on anonymised resellers' documents and purchases that an
+    erasure by a release that didn't clear them left behind. A row back in use
+    as a customer or as a supplier keeps the notes it has as one: they are new."""
+    erased = Reseller.objects.filter(anonymized_reseller_q())
+    cleared = clear_reseller_document_notes(
+        customers=erased.filter(is_active_reseller=False),
+        suppliers=erased.exclude(ACTIVE_SUPPLIER),
+    )
     if cleared:
         log.info("gdpr.reseller_document_notes_cleared count=%s", cleared)
 

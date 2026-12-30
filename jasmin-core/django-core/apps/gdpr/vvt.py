@@ -264,29 +264,38 @@ ACTIVITIES: list[Activity] = [
         data_subjects="All authenticated users",
         personal_data=(
             "Username, IP, user-agent, success/failure, timestamp; "
-            "two-factor secret and recovery codes"
+            "two-factor secret and recovery codes; for an office, management or "
+            "admin login, the time and IP address of each sign-in in an email "
+            "to its holder"
         ),
         source=(
             "Auto-captured by django-axes + auditlog; the two-factor data "
             "set up by the user"
         ),
         recipients=(
-            "Office staff and the board (read-only); the two-factor data is "
-            "read by no one"
+            "Office staff and the board (read-only); the login's holder, by "
+            "email through the tenant's own mail server, for each sign-in to an "
+            "office, management or admin login; the two-factor data is read by "
+            "no one"
         ),
-        third_country_transfers=PROCESSOR_TRANSFERS,
+        third_country_transfers=(
+            f"{PROCESSOR_TRANSFERS}; for the sign-in email it depends on the "
+            "mail provider the tenant configures"
+        ),
         retention=(
             "Failed sign-ins (django-axes): 7 days; auditlog: no time limit, an "
             "erasure wipes the erased person's entries; server logs: one year; "
-            "two-factor data until it is turned off, reset by an admin, or the "
-            "user is erased"
+            "the email log's row of a sign-in email, without the IP address: 90 "
+            "days, one year while pending or failed; two-factor data until it "
+            "is turned off, reset by an admin, or the user is erased"
         ),
         security_measures=(
             "JWT auth; rate limiting on /login (20/min) + /register "
             "(10/h); failed sign-ins recorded per email and IP address "
             "(django-axes), with a lockout after 5 that each deployment "
             "switches on (off by default); two-factor secrets and recovery "
-            "codes encrypted at rest"
+            "codes encrypted at rest; an email to the holder on each sign-in to "
+            "an office, management or admin login"
         ),
         code_locations=["apps/accounts/", "apps/authz/"],
     ),
@@ -305,7 +314,8 @@ ACTIVITIES: list[Activity] = [
         third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
             "SAR exports: not retained — generated on-demand. "
-            "DeletionLog rows: indefinitely (regulator-facing accountability)"
+            "DeletionLog rows and the deletion requests, with the reason of a "
+            "refused one: indefinitely (regulator-facing accountability)"
         ),
         security_measures=(
             "Two-step deletion with admin gate; rate-limiting "
@@ -374,17 +384,18 @@ ACTIVITIES: list[Activity] = [
         personal_data=(
             "Company and contact names, addresses, email addresses, phone "
             "numbers, VAT ID, IBAN, organic control number and certificates; "
-            "purchases with dates, amounts and prices; of a seed or seedling "
-            "vendor a name and an email address"
+            "purchases with dates, amounts, prices and notes; of a seed or "
+            "seedling vendor a name and an email address"
         ),
         source="Entered by the farm: office, staff and gardeners",
         recipients="Office staff; the board; staff and gardeners",
         third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
             "No automatic deletion: a supplier is kept until it is erased on "
-            "request; its organic certificates then stay until 10 years after "
-            "the end of the year of the last purchase. Seed and seedling "
-            "vendors: until the farm deletes them"
+            "request, which clears the notes on its purchases; its organic "
+            "certificates then stay until 10 years after the end of the year "
+            "of the last purchase. Seed and seedling vendors: until the farm "
+            "deletes them"
         ),
         security_measures=(
             "Field-level encryption for IBAN; role-based access; auditlog on writes"

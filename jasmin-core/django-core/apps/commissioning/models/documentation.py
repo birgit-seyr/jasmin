@@ -22,10 +22,17 @@ def cascade_unless_past(
     """``on_delete`` of a theoretical harvest, washing or cleaning amount's
     source. An amount of a day before today stays as it was, only no longer
     linked to the deleted source, so the past day's lists keep what was
-    planned; the others go with their source."""
+    planned; the others go with their source. With an order line goes the
+    amount's note, whoever wrote it: without the link, erasing the customer no
+    longer reaches it."""
     if not isinstance(sub_objs, QuerySet):
         sub_objs = field.model._base_manager.filter(pk__in=[obj.pk for obj in sub_objs])
     past = before_day_q(timezone.localdate())
+    if field.name == "order_content":
+        # Before the link: both updates find their rows through it, and Django
+        # runs them in the order they were registered.
+        note = field.model._meta.get_field("note")
+        collector.add_field_update(note, None, sub_objs.filter(past))
     models.SET_NULL(collector, field, sub_objs.filter(past), using)
     models.CASCADE(collector, field, sub_objs.exclude(past), using)
 

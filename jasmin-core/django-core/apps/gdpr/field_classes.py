@@ -185,12 +185,14 @@ FIELD_CLASSIFICATION: dict[str, dict[str, tuple[FieldClass, Replacement]]] = {
     },
     # ----------------------------------------------------------------
     # The reseller's documents — the free text the customer wrote on the
-    # order page and the office on the documents, and its copies on the
-    # planned harvest, purchase, washing and cleaning amounts of an order
-    # line. Cleared for the reseller's rows by
-    # ``GDPRService._anonymize_reseller``; the amounts and prices stay. An
-    # invoice's ``correction_reason`` is sealed into its hash and stays
-    # with it.
+    # order page and the office on the documents, with the copies of an
+    # order line's note on the planned, additional and documented amounts of
+    # its slot and their stock movements — and the notes on the purchases
+    # from the reseller. Cleared by ``clear_reseller_document_notes``; the
+    # amounts and prices stay. An invoice's ``correction_reason`` is sealed
+    # into its hash and stays with it. A copy is found by its text, which has
+    # to equal the note its order line has now: a reworded copy stays, and so
+    # does one whose order line was deleted.
     # ----------------------------------------------------------------
     **{
         model_label: {"note": (FieldClass.PII_IMMEDIATE, None)}
@@ -202,6 +204,13 @@ FIELD_CLASSIFICATION: dict[str, dict[str, tuple[FieldClass, Replacement]]] = {
             "commissioning.TheoreticalPurchase",
             "commissioning.TheoreticalWashAmount",
             "commissioning.TheoreticalCleanAmount",
+            "commissioning.AdditionalTheoreticalHarvest",
+            "commissioning.AdditionalTheoreticalPurchase",
+            "commissioning.AdditionalTheoreticalWashAmount",
+            "commissioning.AdditionalTheoreticalCleanAmount",
+            "commissioning.Harvest",
+            "commissioning.Purchase",
+            "commissioning.MovementShareArticle",
             "commissioning.DeliveryNoteContent",
             "commissioning.CrateDeliveryNoteContent",
             "commissioning.InvoiceReseller",

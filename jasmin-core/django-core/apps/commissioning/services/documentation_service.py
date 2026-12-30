@@ -12,6 +12,8 @@ from ..models import (
     Harvest,
     MovementShareArticle,
     Purchase,
+    TheoreticalHarvest,
+    TheoreticalPurchase,
     Waste,
 )
 from ..models.choices import MovementTypeOptions
@@ -44,6 +46,46 @@ _MOVEMENT_TYPE_BY_FK: dict[str, str] = {
     "waste": MovementTypeOptions.WASTE,
 }
 
+# The planned amounts whose note the page shows on a documented row.
+_PLANNED_MODELS: dict[type[models.Model], Any] = {
+    Harvest: TheoreticalHarvest,
+    Purchase: TheoreticalPurchase,
+}
+
+# What the planned and documented rows that show one note have in common.
+SLOT_FIELDS = ("year", "delivery_week", "day_number", "share_article", "unit", "size")
+
+
+def is_order_line_note(planned_model: Any, slot: dict[str, Any], note: Any) -> bool:
+    """Whether ``note`` is that of an order line planned on ``slot``. The pages
+    show it in the row and send it back with every save; a stored copy would
+    outlive the line. Where the office wrote its own note over the planned row,
+    the line's text doesn't show, so whoever sends it typed it."""
+    if not note:
+        return False
+    return planned_model.objects.filter(
+        order_content__note=note, note=note, **slot
+    ).exists()
+
+
+def _leave_out_order_line_note(
+    model_class: type[models.Model],
+    values: dict[str, Any],
+    instance: models.Model | None = None,
+) -> None:
+    """Take the note out of a harvest's or purchase's ``values`` when it is an
+    order line's. An edit's slot fields come from ``instance`` where the values
+    don't name them."""
+    planned_model = _PLANNED_MODELS.get(model_class)
+    if planned_model is None or not values.get("note"):
+        return
+    slot = {
+        field: values[field] if field in values else getattr(instance, field, None)
+        for field in SLOT_FIELDS
+    }
+    if is_order_line_note(planned_model, slot, values["note"]):
+        del values["note"]
+
 
 class GenericDocumentationService:
     """Service for Harvest / Purchase / Waste CRUD with automatic Movement creation."""
@@ -61,6 +103,7 @@ class GenericDocumentationService:
         clean_storage_fields(validated_data)
         if storage_id:
             validated_data["storage_id"] = storage_id
+        _leave_out_order_line_note(model_class, validated_data)
 
         instance = model_class.objects.create(**validated_data)
         GenericDocumentationService._create_movement(instance)
@@ -75,6 +118,7 @@ class GenericDocumentationService:
         clean_storage_fields(validated_data)
         if storage_id:
             validated_data["storage_id"] = storage_id
+        _leave_out_order_line_note(type(instance), validated_data, instance)
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
