@@ -37,7 +37,8 @@ in the public privacy-policy template. Keep them in sync.
 For a Solawi on the hosted platform. Rows marked † are sub-processors of the
 platform operator: they are covered by the operator's AVV (its §6), not by
 a contract of the Solawi's own. A Solawi that hosts Jasmin itself replaces
-them with its own providers.
+them with its own providers; the README lists every place that names them
+("Running your own deployment").
 
 | Role                                            | Party                                                                                              | Contract on file |
 |-------------------------------------------------|----------------------------------------------------------------------------------------------------|------------------|
@@ -90,7 +91,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of personal data | IBAN, account holder, mandate reference, mandate signature date, charge schedule, invoice history                    |
 | Source                      | Signed by the member on their own page, or recorded by the office from the signed mandate (member page, SEPA mandates page, CSV import) |
 | Recipients                  | Office staff; the board; SEPA service provider (if any)                                                              |
-| Retention                   | 10 years per HGB §257 (1) Nr. 4; mandates plus 14 months after last debit per SEPA rulebook                          |
+| Retention                   | 10 years per HGB §257 (1) Nr. 4; the SEPA file of a billing run is deleted 10 years after the end of the calendar year of its collection date; mandates plus 14 months after last debit per SEPA rulebook |
 | Security measures           | `django-encrypted-model-fields` for IBAN at rest; mandate stored separately; auditlog                                |
 | Code locations              | `apps/payments/`                                                                                                     |
 
@@ -134,7 +135,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of personal data | Full subject access bundle (everything the user touched); deletion-request metadata; DeletionLog audit row           |
 | Source                      | User initiates via Profile › Meine Daten                                                                             |
 | Recipients                  | The requesting user; office staff approving / rejecting                                                              |
-| Retention                   | SAR exports: not retained — generated on-demand. DeletionLog rows and the deletion requests, with the reason of a refused one: indefinitely (regulator-facing accountability) |
+| Retention                   | SAR exports: not retained — generated on-demand. DeletionLog rows and executed deletion requests: indefinitely (regulator-facing accountability). Rejected, cancelled and never confirmed requests, with the reason of a refused one: 3 years, their IP addresses 90 days |
 | Security measures           | Two-step deletion with admin gate; rate-limiting (2/h SAR, 5/h request-deletion, 10/min confirm)                     |
 | Code locations              | `apps/gdpr/`                                                                                                         |
 
@@ -148,7 +149,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of personal data | Company and contact names, addresses, email addresses, phone numbers, VAT ID, IBAN, invoice recipient, payment terms; orders, delivery notes and invoices with their free-text notes; which offers and reminders went to which address |
 | Source                      | Entered by the office; the customer completes its own data and places orders on the customer pages |
 | Recipients                  | Office staff; the board; staff and gardeners for packing and delivery; the customer itself |
-| Retention                   | 10 years from the end of the calendar year of the last order, delivery note or invoice, then anonymisation; the finalized documents stay, without their free-text notes; offer PDFs sent: 6 years |
+| Retention                   | 10 years from the end of the calendar year of the last order, delivery note or invoice, or of the last purchase from the customer, then anonymisation; one that is also an active supplier is kept; the finalized documents stay, without their free-text notes; their PDF and XML files are deleted 10 years after the end of the calendar year; offer PDFs sent: 6 years |
 | Security measures           | Field-level encryption for IBAN; finalized documents protected against change in the application and in the database, invoices sealed with a hash; a customer login reads only its own reseller's data; auditlog on writes |
 | Code locations              | `apps/commissioning/` |
 
@@ -162,7 +163,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of personal data | Company and contact names, addresses, email addresses, phone numbers, VAT ID, IBAN, organic control number and certificates; purchases with dates, amounts, prices and notes; of a seed or seedling vendor a name and an email address |
 | Source                      | Entered by the farm: office, staff and gardeners |
 | Recipients                  | Office staff; the board; staff and gardeners |
-| Retention                   | No automatic deletion: a supplier is kept until it is erased on request, which clears the notes on its purchases; its organic certificates then stay until 10 years after the end of the year of the last purchase. Seed and seedling vendors: until the farm deletes them |
+| Retention                   | 10 years from the end of the calendar year of the last purchase, made or planned, then anonymisation, once the supplier is set to inactive; one the farm only bought from also stays while it is an active customer or donation recipient; one without any purchase is kept until it is erased on request. An erasure clears the notes on its purchases; after one on request its organic certificates stay until 10 years after the end of the year of the last purchase. Seed and seedling vendors: until the farm deletes them |
 | Security measures           | Field-level encryption for IBAN; role-based access; auditlog on writes |
 | Code locations              | `apps/commissioning/`, `apps/cultivation/` |
 
@@ -190,7 +191,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of personal data | Name, email address and roles of the writer; subject and messages; page, browser, app version, window size and language |
 | Source                      | Written by the user in the support form; the technical context is captured with it |
 | Recipients                  | The platform's operators, who read the tickets of every farm; the farm's office, the board and admins for the farm's own tickets |
-| Retention                   | 180 days after the last activity in a resolved or closed ticket; an open ticket is kept; at the latest until the farm leaves the platform |
+| Retention                   | 180 days after the last activity in a resolved or closed ticket, 1 year after it in any other; at the latest until the farm leaves the platform |
 | Security measures           | Kept outside the farm's own schema, each farm reading only its own tickets and a staff or gardener login only its own; query strings removed from the page address; erasing a login clears its name, address and technical context |
 | Code locations              | `apps/shared/support/` |
 
@@ -213,7 +214,8 @@ Concrete platform measures that satisfy Art. 32 — all already in code:
   per-tenant schema isolation prevents cross-tenant reads
 - **Audit:** `django-auditlog` on writes; throttle-scope enforcement
   via class attribute
-- **Backups:** AES-256 GPG-encrypted `pg_dump`; the `DeletionLog` is also
+- **Backups:** AES-256 GPG-encrypted `pg_dump` and media archive, deleted
+  after 12 months, off-host copies included; the `DeletionLog` is also
   kept outside the database, with an encrypted off-host copy, and a restore
   replays it so anonymised PII doesn't resurrect; each day's application log
   is copied encrypted beside the backups and off-host, and deleted after one
@@ -238,4 +240,4 @@ appends a row below.
 | 2026-06-02 | Initial draft  | Extracted from codebase state  |
 | 2026-12-28 | Codebase review | Activities 3.6 to 3.9 added; transfers, sign-in and audit-log retention, TLS at the content delivery network and bot protection corrected |
 | 2026-12-29 | Codebase review | OpenStreetMap Foundation named as recipient of the station map's tile requests; the off-site backup storage also holds an encrypted copy of each day's application log, for one year |
-| 2026-12-30 | Codebase review | Email to the holder of an office, management or admin login on each sign-in added to 3.4 |
+| 2026-12-30 | Codebase review | Email to the holder of an office, management or admin login on each sign-in added to 3.4; retention of SEPA files (3.2), deletion requests that ended without an erasure (3.5), invoice and delivery-note files (3.6), inactive suppliers (3.7) and unresolved support tickets (3.9) added; backups deleted after 12 months, off-host copies included, instead of one a month kept |

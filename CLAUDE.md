@@ -469,6 +469,15 @@ old one), the next drops it and states why that is safe in a module-level
 `apps/shared/tests/test_migrations_keep_the_previous_release_running.py` holds
 every migration after its app's cut-off to this.
 
+**A data migration runs beside live writes.** `deploy.sh` migrates while the
+release before still serves, so that release can change a row between the
+migration's read and its update, and write rows in its own way after the
+migration ran. Write the change as one conditional UPDATE where that works, and
+let the new code cope with a row the migration never saw. If a migration can't
+bear that, its `CHANGELOG.md` entry says to stop backend and huey before the
+deploy, and to start them again (`docker compose start backend huey`) should
+the deploy stop before the switch.
+
 #### FinalizedProtectedMixin: keep Python + Postgres allowlists in sync
 
 `Offer`, `Order`, `DeliveryNoteReseller`, `InvoiceReseller`, and the 6 content
@@ -558,11 +567,16 @@ time.
   exist so the untyped read happens once, with the reason written down.
 - **Widening a type to silence mypy is a defect.** If the checker is right that
   a value can be `None`, handle the `None`.
+- **Every function's body is checked**, also where the function carries no
+  annotations; its own parameters count as `Any` there.
+- **A package without type information is listed by name** in the
+  `ignore_missing_imports` override in `pyproject.toml`; any other import mypy
+  can't resolve is an error. Add a new untyped dependency there, and delete the
+  entry when the package is removed or gains types.
 - **Three modules are strict** (`[[tool.mypy.overrides]]` in `pyproject.toml`):
   `apps.shared.money`, `apps.payments.sepa_export` and
-  `apps.commissioning.utils.iso_week_utils`. Every function there is annotated
-  and every body checked. Widen the list module by module, adding only a module
-  that passes clean.
+  `apps.commissioning.utils.iso_week_utils`. Every function there is annotated.
+  Widen the list module by module, adding only a module that passes clean.
 
 ### Hygiene gates
 
@@ -1471,8 +1485,9 @@ npm run lint:fix                 # Auto-fix issues
   `.trivyignore` skips one of those with an expiry date. It then boots them on
   production settings with the app logged in as its own database role, runs
   Django's deploy checks (`check --deploy --fail-level WARNING`; an accepted
-  warning is silenced in `SILENCED_SYSTEM_CHECKS` with its reason), and takes a
-  backup through a restore (`docker-smoke` boots the dev image)
+  warning is silenced in `SILENCED_SYSTEM_CHECKS` with its reason), runs the
+  migration trial and the deploy's migration command, and takes a backup
+  through a restore (`docker-smoke` boots the dev image)
 - Gateway: the nginx config check, shellcheck over the shell scripts, hadolint
   over the Dockerfiles and zizmor over the workflows
 - Two "you forgot to regenerate" gates fail PRs most often: `makemigrations
@@ -1497,17 +1512,19 @@ idempotent: validates `.env` (a secret under 32 characters stops it;
 of every image tag and builds under a release tag (`<UTC time>-<git hash>`, the
 last five kept), runs the new migrations on a copy of the database
 (`scripts/migration_trial.sh`), snapshots it — a failure of either stops the
-deploy before anything changes, the tag the services run included — then moves
-that tag to the release, brings the core stack up, waits for backend health,
-migrates. A bare `docker compose build` skips all of that and moves the running
-tag at once.
+deploy before anything changes, the tag the services run included — then runs
+them on the live database while the old release still serves, moves that tag to
+the release, brings the core stack up and waits for backend health. A failed
+migration stops the deploy before the switch. A bare `docker compose build`
+skips all of that and moves the running tag at once.
 `scripts/update.sh` is the "I pushed — now what?" wrapper around it, and it
 deploys only a commit CI and E2E passed: before it fast-forwards it asks the
 GitHub API (no token — the repository is public) for the newest CI run and the
 newest E2E run of that commit's push to `main`, and anything but `success` for
 either — still running, red, cancelled, no run, no answer — stops it.
 `--skip-ci-check` (or `SKIP_CI_CHECK=1`) skips both, the emergency override for
-a GitHub outage.
+a GitHub outage. Incoming changes to the deploy, the server setup or the CI
+workflows it lists and deploys only after a "y", the override included.
 `scripts/rollback.sh` switches back to a kept release whose migrations are a
 prefix of those the database has applied. Both end by probing
 `https://<domain>/health/ready/`, which answers 200 only while the backend
@@ -1518,6 +1535,9 @@ failed probe stops nothing, but makes the script exit 1 at the very end.
 **Database backups:** the `backup` service runs them — a nightly GPG-encrypted
 `pg_dump` plus a media archive (`backups/backup.sh`), with an rclone off-host
 push scaffold; deploy.sh adds a DB-only `predeploy` dump before every deploy.
+Every backup is deleted once it is a year old: on the server by Huey's
+`prune_old_backups` (after 30 days it keeps one a week), off-host by the nightly
+run itself.
 `BACKUP_ENCRYPTION_KEY` is required; compose refuses to start without it.
 Don't hand-roll `pg_dump`; that skips the encrypted path. The restore procedure
 is in the header of `backups/restore.sh`. The nightly run also keeps an
@@ -1567,10 +1587,11 @@ DETAIL that quotes the row and without the statement.
   has to be in the pull zone before it gets any answer
 - `certbot`: Let's Encrypt renewal (wildcard certs via Linode DNS plugin)
 - `backup`: nightly encrypted DB dump + media archive
-- `uptime-kuma`: uptime monitor with the push monitors for backup and huey;
-  its UI on `127.0.0.1:3001`, reached through an SSH tunnel. It sits on
-  `monitoring-net`, off the app's `jasmin-net`; a service of the app that
-  listens on a port must not join it. GlitchTip (`glitchtip-web`,
+- `uptime-kuma`: uptime monitor with the push monitors for backup, huey and the
+  login to the platform's mail account, which carries the operator alerts
+  (`KUMA_PUSH_SMTP_URL`); its UI on `127.0.0.1:3001`, reached through an SSH
+  tunnel. It sits on `monitoring-net`, off the app's `jasmin-net`; a service of
+  the app that listens on a port must not join it. GlitchTip (`glitchtip-web`,
   `127.0.0.1:8004`) starts once its database exists
 
 ### Management commands

@@ -202,6 +202,33 @@ reseller. Afterwards the demo rows can't be told apart from the farm's own, so
 start the real operation with a fresh tenant instead of cleaning up the test
 one.
 
+## Running your own deployment
+
+The default privacy text and the record of processing activities name the
+companies behind the platform this repository's maintainer hosts: Akamai
+(Linode) for the servers, bunny.net for the content delivery network and Hetzner
+for the backups. On a server of your own they would tell members that companies
+you don't use process their data. Before the first member signs in, put your own
+providers in their place, and drop those you have no counterpart for:
+
+- **The privacy text.** Each farm can write its own under Configuration → Data
+  protection, without a change to the code. To change the default for every farm,
+  edit `third_parties_text` and `third_parties_transfers` in
+  `jasmin-core/react-core/src/shared/i18n/locales/de/privacy.json` and in
+  `en/privacy.json` beside it.
+- **The record of processing activities (Art. 30).** Edit `PROCESSORS`,
+  `PROCESSOR_TRANSFERS` and the "Encryption in transit" entry of `TOMS` in
+  `jasmin-core/django-core/apps/gdpr/vvt.py`, and the same facts in
+  `docs/gdpr/processing-activities.md`: the table in section 2, the third-country
+  transfers in 3.1 and "In transit" in section 4. A test compares the two lists
+  of processors.
+- **The data processing agreement**, if you host other farms: the measures in §5
+  and the sub-processors in §6 of `docs/gdpr/avv-template.md`.
+- **The breach runbook.** Steps 1, 2 and 4 of the credential list in
+  `docs/gdpr/breach-runbook.md` name the provider where each one is revoked.
+- **The contact for security reports**, if you run changed code:
+  `nginx/render_config.sh` writes it into `/.well-known/security.txt`.
+
 ## How multi-tenancy works
 
 Worth understanding early — it's the thing that surprises people on first

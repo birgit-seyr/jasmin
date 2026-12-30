@@ -254,10 +254,8 @@ Two kinds of copies outlive this deletion, because they hold the data
 of all Controllers in one encrypted file and cannot be cut for a
 single one:
 
-- Backups follow the schedule in
-  [retention-policy.md](retention-policy.md): daily ones are kept for
-  30 days, weekly ones for 12 months, monthly ones for at least 10
-  years.
+- Backups, on the server and off-host, are deleted 12 months after they
+  were made, as set out in [retention-policy.md](retention-policy.md).
 - The server's log and its encrypted daily copies are deleted after
   one year at the latest.
 

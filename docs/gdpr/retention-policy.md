@@ -1,7 +1,7 @@
 # Data retention policy
 
 **Owner:** Operations
-**Last reviewed:** 2026-12-29
+**Last reviewed:** 2026-12-30
 **Next review:** 2027-06-03 (annual)
 
 This policy defines how long each data category is retained on the
@@ -16,15 +16,16 @@ answer to audit questions like:
 
 | Data category | Retention | Enforcement | Rationale |
 |---|---|---|---|
-| Finalized invoices (`InvoiceReseller`, `InvoiceResellerContent`, ZUGFeRD XML, PDF) | **10 years** from end of fiscal year | `FinalizedProtectedMixin` blocks delete; pg_dump backups retained ≥10y | GoBD §147 AO (DE), BAO §132 (AT) |
-| Finalized delivery notes (`DeliveryNoteReseller`, `DeliveryNoteContent`) | **10 years** from end of fiscal year | Same as above | Same — accompanying commercial document |
-| Finalized orders (`Order`, `OrderContent`) | **10 years** from end of fiscal year | Same as above | Same — pre-document, but part of the audit trail |
+| Finalized invoices (`InvoiceReseller`, `InvoiceResellerContent`, ZUGFeRD XML, PDF) | **10 years** from the end of the calendar year of the invoice's date, or of its finalizing when that is later; then the PDF and the XML are deleted, for everyone, erased or not, an invoice still owed included. The rows stay | `FinalizedProtectedMixin` blocks deleting the rows; the anonymisation cron deletes the files (`apps/gdpr/services/expired_files.py`, daily 03:00) | GoBD §147 AO (DE), BAO §132 (AT) |
+| Finalized delivery notes (`DeliveryNoteReseller`, `DeliveryNoteContent`, PDF) | **10 years** from the end of the calendar year, counted the same way; then the PDF is deleted. The rows stay | Same as above | Same — accompanying commercial document |
+| Finalized orders (`Order`, `OrderContent`) | **10 years** from the end of the calendar year; the rows stay after that too, and an order has no file | `FinalizedProtectedMixin` blocks delete | Same — pre-document, but part of the audit trail |
+| SEPA files of the billing runs (`BillingRun.sepa_xml_export`: name and IBAN of every member debited, in clear text) | **10 years** from the end of the calendar year of the collection date, then the file is deleted, for everyone. The run and its charges stay | The anonymisation cron (`apps/gdpr/services/expired_files.py`, daily 03:00) | HGB §257, GoBD §147 AO (DE) |
 | Offer PDFs sent to resellers (`OfferPdf`) | **6 years** from the end of the calendar year they were sent in; one that was never sent, **7 days**, until the next weekly run | `cleanup_offer_pdfs` (`apps/commissioning/tasks.py`, Huey periodic task, Sundays 02:50) deletes row and file; an erasure of the reseller doesn't | Sent commercial letters: HGB §257, GoBD §147 AO (DE) |
 | Member master data — active members | **For the duration of membership** + 10 years from the day the cancellation takes effect | DB row + backups; no automatic deletion | Tax law (joint liability for membership fees, SEPA mandate records) |
 | Ex-member personal data | **10 years** from the day the cancellation takes effect, then **anonymise** (replace PII with NULL while keeping aggregate/sequence integrity) | Anonymisation cron (see ACTION below) | DSGVO Art. 5(1)(e) "storage limitation"; balanced against tax-law obligation |
 | Rejected applicants, and trial members who never join (`Member`, its login) | **6 months** after the rejection or the end of the trial, then **anonymise**; **10 years** if they were charged for anything, paid for a cooperative share or had a regular subscription. A trial member without a subscription counts from their admission, and nobody before 6 months have passed since they or their last subscription were entered. An undecided application, an applicant invited again, a trial member on the waiting list or with cooperative shares requested, and a lender are kept | The same anonymisation cron, except while the tenant is in onboarding mode (`apps/gdpr/services/lapsed_applicants.py`) | DSGVO Art. 5(1)(e): no contract, or one that is over; charges are accounting records (GoBD §147 AO) |
-| Reseller personal data (`Reseller`, its `ContactEntity` and login) | **10 years** from the end of the calendar year of the reseller's last order, delivery note or invoice, then **anonymise**; a reseller with none of them is kept, and so is one that still supplies the farm (an active seller or supplier, or bought from within the period) | The same anonymisation cron, unless an invoice is still owed; a login that is also a member's or staff's stays, released from the reseller. After an erasure on request the `OrganicCertificate` rows stay until the period of the last purchase from the reseller has ended | HGB §257, GoBD §147 AO (DE); DSGVO Art. 5(1)(e) |
-| Support tickets (`SupportTicket`, `SupportTicketMessage`) | **180 days** after the last activity in a resolved or closed ticket; an open one is kept | `prune_old_support_tickets` (`apps/shared/support/tasks.py`, Huey periodic task, daily 04:50) deletes the ticket and its messages | DSGVO Art. 5(1)(e); the free text can name members |
+| Reseller personal data (`Reseller`, its `ContactEntity` and login) | **10 years** from the end of the calendar year of the reseller's last order, delivery note or invoice, or of the farm's last purchase from it, made or planned, whichever is latest; then **anonymise**. Kept: a reseller with no order, delivery note, invoice or purchase; an active seller or supplier; and one the farm only bought from while it is an active customer or donation recipient | The same anonymisation cron (`apps/gdpr/services/lapsed_resellers.py`), unless an invoice is still owed; a login that is also a member's or staff's stays, released from the reseller. After an erasure on request the `OrganicCertificate` rows stay until the period of the last purchase from the reseller has ended | HGB §257, GoBD §147 AO (DE); DSGVO Art. 5(1)(e) |
+| Support tickets (`SupportTicket`, `SupportTicketMessage`) | **180 days** after the last activity (a message or a change of status) in a resolved or closed ticket; **1 year** after it in any other | `prune_old_support_tickets` (`apps/shared/support/tasks.py`, Huey periodic task, daily 04:50) deletes the ticket and its messages | DSGVO Art. 5(1)(e); the free text can name members |
 | Email log (`EmailLog`) | **90 days**; a row still pending or failed, **1 year** | `cleanup_stale_email_logs` (`apps/notifications/tasks.py`, Huey periodic task, daily 02:15) | Long enough to answer "did this member get the invoice?"; DSGVO Art. 5(1)(e) |
 | Background jobs (`BackgroundJob`), finished or failed | **90 days** | `prune_old_background_jobs` (`apps/notifications/tasks.py`, daily 02:20) | A bulk send's result names its recipients, so it follows the email log |
 | Share import batches (`ShareImportBatch`) | Failed or only previewed: **90 days**; applied ones are kept | `cleanup_stale_import_batches` (`apps/commissioning/tasks.py`, Sundays 02:45) | An applied batch is the record of which membership changes were made |
@@ -38,9 +39,18 @@ answer to audit questions like:
 | Security events (`django.security` logger) | **1 year** rolling window | Same | Same |
 | App logs (all other loggers) | **1 year** rolling window | Same — one journal holds every container's log | Operational; kept as long as the auth and security events they sit next to |
 | GDPR deletion stubs (`DeletionLog`) | **Forever** | Default behaviour | Required as the audit trail of erasure requests, and to repeat them after a backup restore; keeps the person's email address and record ids for that, nothing else about them |
-| GDPR deletion requests (`DeletionRequest`), refused ones included | **Forever** | No pruning | Evidence of who asked, when, and what was decided: the email address and IP address of the request and, for a refused one, the office's reason. A later erasure doesn't clear them |
+| GDPR deletion requests (`DeletionRequest`) that were executed | **Forever** | No pruning | Proof that the erasure was asked for, approved and carried out: the email address and IP addresses of the request, and the dates |
+| GDPR deletion requests that were rejected, cancelled by a newer one, or never confirmed | **3 years** after the rejection, the cancellation or the day the confirmation link expired; their two IP addresses **90 days** after it. A request still waiting for the office is kept | `prune_deletion_requests` (`apps/gdpr/services/deletion_request_upkeep.py`), in the anonymisation cron, daily 03:00 | As long as someone may still complain about the decision; the IP addresses, to look into an abuse of the deletion endpoints. Until then an erasure doesn't clear the email address or the office's reason |
 | GDPR deletion ledger (a file beside the backups, with an encrypted off-host copy) | **Forever** | No pruning | The copy of the `DeletionLog` a restore replays, so it has to outlive every backup |
-| pg_dump backups and media archives | **Daily snapshots for 30 days, weekly for 12 months, monthly forever (or ≥10y)**, each of the two kinds on its own | `prune_old_backups` (`apps/shared/tenants/tasks.py`, daily 05:00), with the "≥10y monthly" floor as the hard rule | Disaster recovery (recent) + tax retention (long tail) |
+| pg_dump backups and media archives | **12 months**. On the server every one for 30 days, then one a week, each of the two kinds on its own; off-host every one until it is 12 months old. The newest of each kind stays until a newer one exists | On the server `prune_old_backups` (`apps/shared/tenants/tasks.py`, daily 05:00); off-host `backups/backup.sh`, in the nightly run | Disaster recovery. Records that have to be kept for longer are kept by the live database, not by its backups |
+
+A file the sweep deletes is gone from the running system only. It stays in the
+encrypted media archives, on the server and off-host, until those are deleted
+after 12 months.
+
+A document without a date keeps its files, as its age is unknown. Whoever needs
+a file for longer, for a tax audit still running for instance, downloads it
+before its period ends.
 
 ## What blocks accidental deletion
 
@@ -72,6 +82,10 @@ account is deleted, the two columns naming who created and who finalized
 the row become empty. They can't be changed to another person, and they
 aren't part of the document hash.
 
+The columns naming a document's PDF and XML stay changeable after finalizing:
+the files are stored after it and deleted at the end of their retention. An
+invoice's hash doesn't cover them, so it still fits once they are gone.
+
 ## Action items
 
 - [x] **Ex-member anonymisation cron** — DONE 2026-06-03.
@@ -85,8 +99,9 @@ aren't part of the document hash.
 - [x] **Backup pruning script** — DONE 2026-06-03.
   `prune_old_backups` in `apps/shared/tenants/tasks.py` (Huey
   periodic task, daily 05:00) enforces the retention window above
-  (daily 30d / weekly 12mo / monthly ≥10y) against the
-  `BACKUP_DIR` filesystem location.
+  (daily 30d / weekly 12mo, then deleted) against the
+  `BACKUP_DIR` filesystem location; `backups/backup.sh` deletes the
+  off-host copies older than 12 months.
 
 ## Enforcement mechanism for log retention
 

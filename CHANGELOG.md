@@ -39,12 +39,69 @@ refactors, tests and tooling stay in the commit log.
 - The first night after the deploy deletes the failed sign-ins older than 7
   days in every tenant, deactivated ones included (below). It can't be
   reversed.
+- The first night after the deploy also deletes the following in every tenant,
+  deactivated ones included (below). None of it can be reversed.
+  - The IP addresses on deletion requests that were rejected, replaced by a newer
+    one or never confirmed more than 90 days ago, and the whole request when that
+    was more than three years ago.
+  - The personal data of inactive suppliers the farm last bought from more than
+    ten full calendar years ago: in 2015 or earlier while it is 2026, in 2016 or
+    earlier in 2027. Set a supplier that should stay to active before the deploy.
+  - The SEPA files of billing runs and the PDF and XML files of invoices and
+    delivery notes from those same years, those of an unpaid invoice included.
+    Whoever still needs one, for a tax audit for instance, downloads it before
+    the deploy.
+- Backups are deleted once they are a year old, on the server and on the external
+  storage; until now the server kept one a month for good and the external storage
+  every one. Only the newest dump and the newest media archive on the server stay
+  at any age. Copy a backup elsewhere
+  before the deploy if it is older than that and should stay, and ask your tax
+  adviser first if you counted on the monthly ones as your ten-year archive: the
+  records themselves stay in the live database. The off-host user of
+  `RCLONE_REMOTE` needs the right to delete: while a delete is refused, the
+  backup monitor turns "down" every night with "off-host push or cleanup
+  failed", and `docker compose logs backup` says which of the two it was.
 - A migration cleans the formatted texts already stored: pickup instructions of
   station days, share size descriptions, and each farm's privacy policy and
   legal-notice text. Whatever the editor can't write goes: embedded styles,
   forms, images, positioning. It can't be reversed except from a backup; texts
   written in the editor, this one or the earlier one, look as they did.
   Consent documents are not touched: their text stays as members agreed to it.
+  Deploy at a quiet moment: the migrations of this release run while the old one
+  still serves, and miss a text saved or an erasure approved in those minutes.
+  Save such a text once more afterwards, and approve no erasure until the
+  deploy is through: one approved in between leaves the member's rejection
+  reasons and the notes on their cooperative shares and deliveries behind, and
+  nothing clears them later.
+- The worker can check every morning at 06:40 that the platform's mail account,
+  which carries every operator alert, still accepts its login. In Uptime Kuma
+  add a push monitor `smtp` (interval 93600 seconds), put its URL into `.env` as
+  `KUMA_PUSH_SMTP_URL` and run `docker compose up -d huey`; while it is empty,
+  nothing is checked. Give Kuma a second notification channel that doesn't use
+  this mail account, or the alert about it is lost with it. The weekly health
+  digest comes every Monday at 07:00: when it is missing, other alert mails may
+  not arrive either.
+- The gateway's content security policy allows images only from the farm's own
+  host and the map's tile servers (`*.tile.openstreetmap.org`), on the
+  super-admin host only from the host itself. A fork that shows images from
+  another host adds it to `img-src` in `nginx/security_headers.conf`. After the
+  deploy, load a station's map once on a tenant host and check that the tiles
+  appear. After a rollback to the release before this one, a station photo
+  given as a link to another site doesn't show.
+- The gateway answers `/.well-known/security.txt` on the apex and the tenant
+  hosts with the address for security reports, valid for 360 days from its last
+  start. A fork that runs changed code puts its own contact into
+  `nginx/render_config.sh`.
+- Whoever runs a deployment of their own: the default privacy text and the
+  record of processing activities name the hosted platform's providers. The
+  README lists where to put yours ("Running your own deployment").
+- The backend talks to Postgres through psycopg 3 instead of psycopg2; the
+  deploy builds it into the image. A fork's own code that imports `psycopg2`
+  moves to `psycopg`, and a fork with its own backend Dockerfile installs with
+  `poetry install --without dev --with production`.
+- `./scripts/update.sh` lists incoming changes to the deploy, the server setup
+  and the CI workflows, and deploys them only after a "y". The update that brings
+  this release still runs the old script; the question comes from the next one on.
 - The backend and the worker no longer print the Redis password when they
   start. Until this release it went into the server's journal at every start:
   set a new `REDIS_PASSWORD` in `.env` once this release runs, and deploy again.
@@ -122,7 +179,10 @@ refactors, tests and tooling stay in the commit log.
   pre-deploy snapshot have passed, the trial now first. When either fails,
   nothing has changed: a container restarted afterwards still comes up on the
   release that was running. A bare `docker compose build` moves that tag at
-  once, so deploy with the script.
+  once, so deploy with the script. The migrations then run on the live database
+  while the release before still serves, so the API is down only while the
+  containers are replaced. A migration that fails there stops the deploy with
+  that release still running; deploy again once the cause is gone.
 - `deploy.sh` stops when `.env` holds a secret shorter than 32 characters, and
   names the variables only. Rotate each the documented way, never by
   overwriting a key that data or backups were sealed with;
@@ -266,9 +326,9 @@ refactors, tests and tooling stay in the commit log.
   gateway can push the same lines out of and which is lost with the server,
   stays as it is.
   - With a remote, its credentials have to be allowed to list and delete below
-    `logs/`: the copies of days a year old are the first files a release
-    deletes there, and only ones named `app_*.log.gz.gpg`. A refused delete
-    shows only once a copy is that old.
+    `logs/` too, not only beside the dumps and media archives (above). Of the
+    files there, only ones named `app_*.log.gz.gpg` are deleted, once their day
+    is a year old.
   - The morning after the deploy, `docker compose exec backup ls /backups/logs`
     shows the first copy, and `docker compose run --rm --entrypoint rclone
     backup lsf <remote>/logs` the same on the remote.
@@ -342,9 +402,11 @@ refactors, tests and tooling stay in the commit log.
   farm, to pass on before the app starts again, and its header has it as a step
   of its own: direct debits the bank already has would be collected again by
   the next billing run, invoice and delivery-note numbers given out since the
-  backup are given out again, and payments marked since are open. It prints the
-  command that lists the files written since the backup, which show the runs
-  and documents concerned.
+  backup are given out again, and payments marked since are open. It names the
+  exported billing runs and the finalized invoices and delivery notes concerned,
+  by farm, read from the replaced database; copy the list before closing the
+  terminal. It also prints the command that lists the files written since the
+  backup, for when that database is gone.
 - The super-admin allowlist works with IPv4 addresses only: a visitor over IPv6
   reaches the gateway under Docker's own address (172.x.0.1). Never allow that
   address. Publish no AAAA record for a host that points at this server: the
@@ -373,6 +435,10 @@ refactors, tests and tooling stay in the commit log.
 
 ### Behaviour changes
 
+- A delivery station's photo link shows in the member's station dialog as a
+  link, "Open photo", no longer as the picture itself: until now each member's
+  browser loaded it from the linked site as soon as the dialog opened. Uploaded
+  photos show as before; upload one where members should see the picture at once.
 - The subscription an applicant picks while registering becomes a subscription
   to confirm, like one a member orders: it shows among the subscriptions
   awaiting confirmation, holds its place at the station, and the applicant sees
@@ -525,6 +591,10 @@ refactors, tests and tooling stay in the commit log.
   without an admin.
 - The mail that confirms an erasure no longer leaves the erased person's
   address in the email log or, when it can't be sent, in the server log.
+- That mail now says that the records kept by law (invoices, delivery notes,
+  direct debit files) may still contain the person's name, address or bank
+  details. Until now it said they held nothing that identifies them. A farm that
+  wrote its own text for this mail checks it for the same sentence.
 - A consent the office records for a member is stored without an IP address
   and browser. Until now it carried the office's own, as if they were the
   member's; who recorded it is in the change log.
@@ -578,8 +648,36 @@ refactors, tests and tooling stay in the commit log.
   while they are being typed.
 - Erasing a login clears its name and email address in the farm's support
   tickets.
-- A resolved or closed support ticket is deleted 180 days after the last
-  activity in it, the first time in the night after the deploy.
+- A resolved or closed support ticket is deleted 180 days after the last message
+  or change of status in it, any other ticket a year after it, the first time in
+  the night after the deploy.
+- A farm's reply in a support ticket mails the operator, as a new ticket does,
+  without its text, and reopens a resolved or closed one. The super-admin list
+  shows more than the first 50 tickets, page by page.
+- The lists anyone can read without a login (share types and sizes, station days,
+  delivery pauses, payment cycles, consent documents) answer at most 300 requests
+  a minute per address. Signed-in users aren't counted. The super-admin's token
+  refresh has the limit the farms' one has, 120 a minute.
+- Uploading an invoice's or delivery note's PDF again deletes the file it
+  replaces, and a SEPA export that fails leaves no file on the server. Files
+  left behind before this release stay there.
+- A deletion request that was rejected, replaced by a newer one or never
+  confirmed is deleted after three years, and its IP addresses after 90 days.
+  Until now it was kept forever. Executed requests stay, as the proof of the
+  erasure.
+- An inactive supplier's personal data, with its contact and its login, is
+  anonymised ten years after the end of the calendar year of the last purchase
+  from it, as a customer's already is. The purchases stay, without their notes.
+  An active supplier is kept, and so is one that is an active customer or
+  donation recipient without ever having ordered, or one without any purchase. A
+  purchase planned within the ten years keeps a supplier or customer too.
+- The SEPA file of a billing run and the PDF and XML files of invoices and
+  delivery notes are deleted ten years after the end of the calendar year, for
+  everyone. The billing runs, invoices and delivery notes themselves stay. The
+  invoice list marks such an invoice "PDF missing"; a PDF created again there is
+  deleted the next night, and is mailed out if the invoice never was. The files
+  of people already erased follow the same rule, so they stay up to a year longer
+  than before.
 - `deploy.sh` stops when the database isn't running although its data exists,
   instead of deploying without a backup.
 - Saving a reseller or supplier no longer switches its deactivated delivery
@@ -633,15 +731,17 @@ refactors, tests and tooling stay in the commit log.
 - A line can no longer slip into an invoice or delivery note while it is being
   finalized: it is refused, as on a finalized one. One emptied at that moment is
   no longer finalized without lines.
-- The operator gets an email when the files of an erased person can't be deleted
-  at the end of their retention period, and an alert that couldn't be sent is
-  tried again the next time instead of a day later.
+- The operator gets an email when the files of old documents, or an erased
+  supplier's organic certificates, can't be deleted at the end of their retention
+  period, and an alert that couldn't be sent is tried again the next time instead
+  of a day later.
 - The record of processing activities (Configuration → GDPR) lists four more
   activities: reseller customers, suppliers, delivery-station hosts and support
   requests. It now says that the content delivery network handles requests in
   clear, names the processors where it said "no third-country transfers", and
-  gives the audit log's and the failed sign-ins' real retention. A farm that
-  keeps its own copy of the record should bring it in line
+  gives the audit log's and the failed sign-ins' real retention and the new
+  periods for files, deletion requests, suppliers and support tickets. A farm
+  that keeps its own copy of the record should bring it in line
   (`docs/gdpr/processing-activities.md`).
 - Failed sign-ins (address, IP address, browser) are deleted after 7 days.
   Before, they stayed until the farm's next failed sign-in.

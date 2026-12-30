@@ -63,11 +63,11 @@ reseller, or any combination of them:
   addresses; consent IP addresses and user agents; the login records of
   django-axes (deleted); the audit-log entries of the records it touched (their
   `changes` and label wiped).
-- Files on disk: the SEPA export files and the reseller invoice and
-  delivery-note PDFs/XML older than the ten-year window are deleted; files
-  still inside the window stay. The offer PDFs sent to a reseller stay as well:
-  `cleanup_offer_pdfs` deletes them after six full calendar years, with or
-  without an erasure.
+- Files on disk: the avatar is deleted. The SEPA files and the reseller's invoice
+  and delivery-note PDFs/XML stay until the nightly sweep deletes them at the end
+  of their own retention (below), and the offer PDFs sent to a reseller until
+  `cleanup_offer_pdfs` does after six full calendar years, with or without an
+  erasure.
 - A cooperative share that was requested but never confirmed or paid, and then
   rejected or cancelled, is deleted.
 - A reseller's organic certificates are deleted, unless the farm bought from them
@@ -87,13 +87,25 @@ It also erases rejected applicants and trial members who never joined
 ten years if they were charged, paid for a cooperative share or had a regular
 subscription. It leaves them alone while the farm is in onboarding mode.
 
-The same task erases a reseller ten years after the end of the calendar year
-of its last order, delivery note or invoice; a reseller with none of them is
-kept, and so is one that still supplies the farm (an active seller or
-supplier, or one bought from within the period). Its login goes with it, unless the login is also a member's or holds a
-staff role: then the reseller is erased alone and the login released from it
-(`ErasureSubject.of_ex_reseller`). An invoice the reseller still owes blocks
-the erasure, and the operator is told.
+The same task erases a reseller (`lapsed_resellers`) ten years after the end of
+the calendar year of its last order, delivery note or invoice, or of the farm's
+last purchase from it, made or planned, whichever is latest. A reseller with no
+order, delivery note, invoice or purchase is kept, and so is an active seller or
+supplier. One the farm only bought from also stays while it is an active customer
+or donation recipient. Its login goes with it, unless the login is also a
+member's or holds a staff role: then the reseller is erased alone and the login
+released from it (`ErasureSubject.of_ex_reseller`). An invoice the reseller still
+owes blocks the erasure, and the operator is told.
+
+The same task deletes the SEPA files of billing runs and the PDF and XML files of
+invoices and delivery notes (`expired_files`) ten years after the end of their
+calendar year, for everyone, erased or not, an invoice still owed included. The
+rows stay, and a document without a date keeps its files.
+
+It also deletes a deletion request that ended without an erasure (rejected,
+cancelled by a newer one, or never confirmed) three years after that, and empties
+its two IP addresses after 90 days (`prune_deletion_requests`). Executed requests
+stay, and so does one still waiting for the office.
 
 ## Access requests (Art. 15)
 

@@ -22,12 +22,14 @@ exception in `cultivation`: a seed or seedling vendor (`SeedsVendor`,
 deletes the vendor; no sweep or erasure reaches them. The
 `gdpr` app is a special case: it holds no operational member data,
 only the erasure audit trail (`DeletionLog.user_email`,
-`DeletionRequest.requested_email` / `.requested_ip`), which is
-retained permanently on purpose — it has to outlive the data it
-evidences. A refused request also keeps the office's reason
-(`DeletionRequest.admin_rejection_reason`) as evidence, for as long as
-the request itself: free text about the person, which a later erasure
-doesn't clear.
+`DeletionRequest.requested_email` / `.requested_ip` /
+`.email_confirmed_ip`). The log and the executed requests are retained
+permanently on purpose: they have to outlive the data they evidence. A
+request that was rejected, cancelled by a newer one or never confirmed
+is deleted 3 years after that, and its IP addresses are emptied after 90
+days. A refused request keeps the office's reason
+(`DeletionRequest.admin_rejection_reason`) for as long as the request
+itself: free text about the person, which a later erasure doesn't clear.
 
 ## Legend
 
@@ -41,7 +43,7 @@ doesn't clear.
 | Retention window | Source |
 |---|---|
 | Membership + 10y | Mirrors invoice retention (tax law) — see [retention-policy.md §1](./retention-policy.md) |
-| 10y from end of fiscal year | GoBD §147 / BAO §132 — finalized commercial documents |
+| 10y from the end of the calendar year | GoBD §147 / BAO §132 — finalized commercial documents, their files and the SEPA files |
 | 90d rolling | The email log and finished background jobs |
 | 1y rolling | Server logs: application, security and auth events |
 | Forever | Audit trail (small rows, high evidentiary value) |
@@ -123,10 +125,12 @@ but Art. 4(1) DSGVO covers natural persons identifiable through a
 business contact, so we treat the data accordingly.
 
 A reseller's business relationship counts as ended with its last order,
-delivery note or invoice. Ten years after the end of that calendar year the
-retention sweep anonymises the reseller and its contact, unless the reseller
-still supplies the farm (an active seller or supplier, or one bought from
-within the period). While a delivery station runs on the same contact, the
+delivery note or invoice, or with the farm's last purchase from it, made or
+planned, whichever is latest. Ten years after the end of that calendar year the
+retention sweep anonymises the reseller and its contact, unless it is still an
+active seller or supplier. One the farm only bought from also stays while it is
+an active customer or donation recipient, and one with no order, delivery note,
+invoice or purchase stays. While a delivery station runs on the same contact, the
 contact stays, as the station still needs it; only `order_email`, which serves
 the reseller alone, is cleared. The same holds for an erasure on request
 (Art. 17), whose confirmation mail tells the person which data stays
@@ -139,7 +143,7 @@ the reseller alone, is cleared. The same holds for an erasure on request
 | `coords_lon`, `coords_lat` | Location | Tour planning | Contract | Same | Derived from address; not user-submitted |
 | `email`, `email_2`, `email_3`, `order_email` | Contact | Notifications, order forms | Contract | Same | |
 | `phone`, `phone_2`, `phone_3` | Contact | Telephony | Contract | Same | |
-| `uid` | Identification | VAT number — required on B2B invoices | Legal obligation | 10y from end of fiscal year | Public-ish (printed on every invoice) |
+| `uid` | Identification | VAT number — required on B2B invoices | Legal obligation | 10y from the end of the calendar year | Public-ish (printed on every invoice) |
 | `iban` | Financial | Outgoing payments to suppliers, reseller credits | Contract | While business relationship + 10y | **Encrypted at rest** |
 
 ### `commissioning.Reseller`
@@ -153,7 +157,8 @@ the reseller alone, is cleared. The same holds for an erasure on request
 | `organic_control_number`; `OrganicCertificate`: `certificate_number`, `link`, validity | Identification | Proof that bought produce is organic | Legal obligation | Same | Named in public organic registers. Erasing the reseller clears the control number; the certificates prove the purchases and stay until 10y after the end of the year of the last one |
 | `note` | Operational | Office-side free text | Legitimate interest | Same | |
 | `note` on the reseller's orders and invoices and on the lines and crate lines of its orders, delivery notes and invoices | Operational | Free text of the office or the customer about one document or line | Legitimate interest | Same | Could name a person ("hand over to …"). Cleared on erasure, on finalized documents too: a note is no part of an invoice's sealed hash. An order line's note is copied to its planned harvest, purchase, washing and cleaning amounts. The lists and the documentation pages show it from there; saving a row doesn't store it on the row, on other amounts or in the stock log. Erasing the customer clears the planned amounts of its order lines and every other copy of such a note, also on additional planned amounts, on documented harvests and purchases and on their stock movements, within the limits below. Deleting an order line clears the note of the planned amounts that stay for past days. An invoice's `correction_reason` is sealed and stays |
-| `note` on purchases from the reseller as a supplier, on their stock movements and on the planned and additional planned purchases | Operational | The office's free text about one purchase | Legitimate interest | Until the supplier is erased | Could name a person. Cleared on erasure; the dates, amounts and prices stay. A planned purchase keeps a note that comes from the share planning or an order line |
+| `note` on purchases from the reseller as a supplier, on their stock movements and on the planned and additional planned purchases | Operational | The office's free text about one purchase | Legitimate interest | Until the supplier is erased, on request or 10y after the end of the year of the last purchase | Could name a person. Cleared on erasure; the dates, amounts and prices stay. A planned purchase keeps a note that comes from the share planning or an order line |
+| `InvoiceReseller.file`, `.xml_file`, `DeliveryNoteReseller.file` | Identification / contact | The PDF and the e-invoice XML as issued, with the recipient's name and address in clear text | Legal obligation | 10y from the end of the calendar year of the document's date, or of its finalizing when that is later; then deleted by the nightly sweep, for everyone | An erasure doesn't delete them earlier. The rows stay |
 
 A copy of an order line's note is found by its exact text, on the week, day,
 article, unit and size its order line is planned on. It stays when a share or
@@ -215,6 +220,12 @@ Per-member SEPA mandate record. One per `Member`.
 | `sepa_mandate_first_use_at` | Operational | Drives FRST→RCUR sequence type | Legal obligation | Same | |
 | `notes` | Operational | Office-side free-text | Legitimate interest | Membership + 10y | |
 
+### `payments.BillingRun`
+
+| Field | Category | Purpose | Legal basis | Retention | Notes |
+|---|---|---|---|---|---|
+| `sepa_xml_export` (file) | Financial | The direct-debit file handed to the bank: name, IBAN, mandate reference and amount of every member debited | Legal obligation | 10y from the end of the calendar year of the collection date; then deleted by the nightly sweep, for everyone | In clear text. An erasure doesn't delete it earlier. The run and its charges stay |
+
 ---
 
 ## `notifications.EmailLog`
@@ -255,7 +266,7 @@ Questions a farm's staff send to the platform's operators. Lives in the
 
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|
-| `creator_id`, `creator_name`, `creator_email`, `creator_roles` | Identification / contact | Who asked | Legitimate interest | 180 days after the last activity in a resolved or closed ticket (`prune_old_support_tickets`, daily 04:50); at the latest until the tenant is removed (`prune_orphan_support_tickets`) | A copy taken when the ticket is created; an erasure of the login clears the name and address |
+| `creator_id`, `creator_name`, `creator_email`, `creator_roles` | Identification / contact | Who asked | Legitimate interest | 180 days after the last activity in a resolved or closed ticket, 1 year after it in any other (`prune_old_support_tickets`, daily 04:50); at the latest until the tenant is removed (`prune_orphan_support_tickets`) | A copy taken when the ticket is created; an erasure of the login clears the name and address |
 | `SupportTicketMessage.author_id`, `author_name` | Identification | Who wrote the message | Legitimate interest | Same | An erasure of the login clears the name |
 | `subject`, `SupportTicketMessage.body` | Communication | The question and its answers | Legitimate interest | Same | Free text; can name members, and an erasure doesn't reach it |
 | `context` (JSON) | Technical | Page, browser, app version, window size, language | Legitimate interest | Same | Query strings are removed; cleared when the login is erased |
@@ -337,7 +348,7 @@ Consequence the inventory has to acknowledge: encrypted columns
 |---|---|
 | **Art. 15 — Access** | `GET /api/gdpr/my-data/` (`gdpr_my_data_view`, `apps/gdpr/views.py`). Member portal also exposes `MemberConsentsCard` for the consent subset. The export leaves out, on purpose: the audit log's change history; the sign-in log, of which a copy is given on request; the lines of orders, delivery notes and invoices with their notes, which the stored documents carry; and in a support ticket a colleague opened, everything but the person's own messages. |
 | **Art. 16 — Rectification** | Member can edit their own profile (`PATCH /api/commissioning/members/{self}/`); office staff can edit any. |
-| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, rejected applicants and trial members who never joined as `retention-policy.md` says, resellers ten years after the end of the calendar year of their last order, delivery note or invoice. The office's inbox shows each request's due date, one month after the request (Art. 12(3)), and the operator is emailed daily while a request has waited three weeks or longer. |
+| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, rejected applicants and trial members who never joined as `retention-policy.md` says, resellers and inactive suppliers ten years after the end of the calendar year of their last order, delivery note, invoice or purchase from them. The same sweep deletes the SEPA files and the invoice and delivery-note files ten years after the end of their calendar year, whether or not the person was erased. The office's inbox shows each request's due date, one month after the request (Art. 12(3)), and the operator is emailed daily while a request has waited three weeks or longer. |
 | **Art. 7(3) — Withdraw consent** | `POST /api/commissioning/consents/{id}/revoke/` (and `MemberConsentsCard` in the UI). |
 | **Art. 20 — Portability** | Same as Art. 15 access — `my-data/` returns the full JSON. |
 
