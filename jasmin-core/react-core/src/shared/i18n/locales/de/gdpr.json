@@ -163,10 +163,17 @@
       "invoice": "Rechnungen",
       "invoice_content": "Rechnungspositionen",
       "crate_invoice_content": "Kistenpositionen der Rechnungen",
-      "planned_harvest": "Geplante Erntemengen der Bestellungen",
-      "planned_purchase": "Geplante Zukäufe der Bestellungen",
-      "planned_washing": "Geplante Waschmengen der Bestellungen",
-      "planned_cleaning": "Geplante Putzmengen der Bestellungen"
+      "planned_harvest": "Geplante Erntemengen",
+      "planned_purchase": "Geplante Zukäufe",
+      "planned_washing": "Geplante Waschmengen",
+      "planned_cleaning": "Geplante Putzmengen",
+      "additional_harvest": "Zusätzlich geplante Erntemengen",
+      "additional_purchase": "Zusätzlich geplante Zukäufe",
+      "additional_washing": "Zusätzlich geplante Waschmengen",
+      "additional_cleaning": "Zusätzlich geplante Putzmengen",
+      "harvest": "Aufgezeichnete Ernten",
+      "purchase": "Aufgezeichnete Zukäufe",
+      "stock_movement": "Lagerbewegungen"
     },
     "side_channel": {
       "auditlog": "Im Änderungsprotokoll die alten und neuen Werte dieser Datensätze",

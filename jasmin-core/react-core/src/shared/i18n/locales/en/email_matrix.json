@@ -13,7 +13,8 @@
         "welcome_user": "Welcome",
         "email_verification_code": "Verification code",
         "two_factor_enrolled": "2FA set up",
-        "two_factor_removed": "2FA turned off"
+        "two_factor_removed": "2FA turned off",
+        "signed_in": "Sign-in to the account"
     },
     "commissioning": {
         "trial_converted": "Trial → member",

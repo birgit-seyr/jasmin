@@ -2,7 +2,7 @@
 # Managed by scripts/ruff_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/ruff_baseline.py freeze
-# 162 finding(s).
+# 161 finding(s).
 
 apps/accounts/backends.py: N806 Variable `UserModel` in function should be lowercase
 apps/accounts/models.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
@@ -140,7 +140,6 @@ apps/commissioning/viewsets/share_delivery_viewsets.py: C901 `perform_update` is
 apps/commissioning/viewsets/share_planning_viewsets.py: C901 `export_csv` is too complex (12 > 10)
 apps/cultivation/models/base.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
 apps/gdpr/models.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
-apps/gdpr/tests/test_field_classification_guard.py: C901 `_gather_pii_field_violations` is too complex (11 > 10)
 apps/payments/models.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
 apps/payments/services.py: C901 `export` is too complex (11 > 10)
 apps/payments/services.py: PLR0913 Too many parameters in function definition (7 > 5)

@@ -24,7 +24,10 @@ deletes the vendor; no sweep or erasure reaches them. The
 only the erasure audit trail (`DeletionLog.user_email`,
 `DeletionRequest.requested_email` / `.requested_ip`), which is
 retained permanently on purpose — it has to outlive the data it
-evidences.
+evidences. A refused request also keeps the office's reason
+(`DeletionRequest.admin_rejection_reason`) as evidence, for as long as
+the request itself: free text about the person, which a later erasure
+doesn't clear.
 
 ## Legend
 
@@ -149,7 +152,25 @@ the reseller alone, is cleared. The same holds for an erasure on request
 | `payment_terms_in_days`, `early_payment_discount_percent`, `early_payment_discount_days` | Financial | Due date and discount on invoices | Contract | Same | Kept on the anonymised row, where they identify nobody |
 | `organic_control_number`; `OrganicCertificate`: `certificate_number`, `link`, validity | Identification | Proof that bought produce is organic | Legal obligation | Same | Named in public organic registers. Erasing the reseller clears the control number; the certificates prove the purchases and stay until 10y after the end of the year of the last one |
 | `note` | Operational | Office-side free text | Legitimate interest | Same | |
-| `note` on the reseller's orders and invoices and on the lines and crate lines of its orders, delivery notes and invoices | Operational | Free text of the office or the customer about one document or line | Legitimate interest | Same | Could name a person ("hand over to …"). Cleared on erasure, on finalized documents too: a note is no part of an invoice's sealed hash. An order line's note is copied to its planned harvest, purchase, washing and cleaning amounts, and cleared there too. An invoice's `correction_reason` is sealed and stays |
+| `note` on the reseller's orders and invoices and on the lines and crate lines of its orders, delivery notes and invoices | Operational | Free text of the office or the customer about one document or line | Legitimate interest | Same | Could name a person ("hand over to …"). Cleared on erasure, on finalized documents too: a note is no part of an invoice's sealed hash. An order line's note is copied to its planned harvest, purchase, washing and cleaning amounts. The lists and the documentation pages show it from there; saving a row doesn't store it on the row, on other amounts or in the stock log. Erasing the customer clears the planned amounts of its order lines and every other copy of such a note, also on additional planned amounts, on documented harvests and purchases and on their stock movements, within the limits below. Deleting an order line clears the note of the planned amounts that stay for past days. An invoice's `correction_reason` is sealed and stays |
+| `note` on purchases from the reseller as a supplier, on their stock movements and on the planned and additional planned purchases | Operational | The office's free text about one purchase | Legitimate interest | Until the supplier is erased | Could name a person. Cleared on erasure; the dates, amounts and prices stay. A planned purchase keeps a note that comes from the share planning or an order line |
+
+A copy of an order line's note is found by its exact text, on the week, day,
+article, unit and size its order line is planned on. It stays when a share or
+another customer's order planned there has the same text, and the same words
+typed there by the office are cleared with it. An erasure doesn't reach:
+
+- a copy the office reworded, or whose order line's note was changed later;
+- a copy on a harvest, a purchase, a stock movement or another planned amount
+  whose order line was deleted before the erasure;
+- planned washing and cleaning amounts that lost their order line and still
+  carry its note: they look the same as those of a share;
+- a note about one supplier that saving a list put on another supplier's row
+  of the same article and week;
+- the office's planning texts: `ShareContent.note`, `DefaultShareContent.note`
+  and `Offer.note`;
+- a page left open during the erasure, which can write the text back;
+- exported files, and backups until they expire.
 
 ### `commissioning.DeliveryStation`
 
@@ -161,7 +182,7 @@ subscriptions.
 |---|---|---|---|---|---|
 | `contact_name`, `contact_phone` | Contact | Whom members and drivers reach at the station | Contract | Until the office changes or empties them | No sweep reaches them |
 | `access_code` | Security | Door or lockbox code | Contract | Same | |
-| `info`, `messenger_group_link`, `picture`, `photo_link` | Operational | How to find and use the station | Contract | Same | Can show or name the host |
+| `info`, `messenger_group_link`, `picture`, `photo_link`; `DeliveryStationDay.special_instructions` | Operational | How to find and use the station | Contract | Same | Can show or name the host |
 
 ---
 
@@ -260,7 +281,10 @@ registered models — the `auditlog.register(...)` calls in
 ### `axes.AccessAttempt` (django-axes)
 
 Failed-login + lockout tracking, used for brute-force protection. Only
-failed sign-ins are stored; a successful one leaves no row.
+failed sign-ins are stored; a successful one leaves no row here. One to an
+office, management or admin login emails its holder the time and the IP
+address; `EmailLog` keeps that email's recipient, subject and time, not the
+IP address.
 
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|

@@ -38,6 +38,7 @@ answer to audit questions like:
 | Security events (`django.security` logger) | **1 year** rolling window | Same | Same |
 | App logs (all other loggers) | **1 year** rolling window | Same — one journal holds every container's log | Operational; kept as long as the auth and security events they sit next to |
 | GDPR deletion stubs (`DeletionLog`) | **Forever** | Default behaviour | Required as the audit trail of erasure requests, and to repeat them after a backup restore; keeps the person's email address and record ids for that, nothing else about them |
+| GDPR deletion requests (`DeletionRequest`), refused ones included | **Forever** | No pruning | Evidence of who asked, when, and what was decided: the email address and IP address of the request and, for a refused one, the office's reason. A later erasure doesn't clear them |
 | GDPR deletion ledger (a file beside the backups, with an encrypted off-host copy) | **Forever** | No pruning | The copy of the `DeletionLog` a restore replays, so it has to outlive every backup |
 | pg_dump backups and media archives | **Daily snapshots for 30 days, weekly for 12 months, monthly forever (or ≥10y)**, each of the two kinds on its own | `prune_old_backups` (`apps/shared/tenants/tasks.py`, daily 05:00), with the "≥10y monthly" floor as the hard rule | Disaster recovery (recent) + tax retention (long tail) |
 

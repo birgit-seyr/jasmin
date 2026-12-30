@@ -2,7 +2,7 @@
 
 **Legal basis:** GDPR Art. 30
 **Status:** Template — each tenant fills in its own copy
-**Last reviewed:** 2026-12-29
+**Last reviewed:** 2026-12-30
 
 Art. 30 requires every data controller to maintain a written record
 of all processing activities. This document is the per-tenant
@@ -75,7 +75,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name, birth date, and an IBAN and account holder of the record's own, which no page shows or edits and only the API and the member import still accept; direct debit reads only those of the SEPA mandate |
 | Source                      | Self-submitted via the public registration wizard; the member record is completed by the office and the member                     |
 | Recipients                  | Office staff (role `office`); the board (role `management`); admin users (role `admin`)                                            |
-| Third-country transfers     | None beyond the parties of section 2: the hosting provider is a US company and the content delivery network has edge servers outside the EU, each with the safeguard named there; a visitor who loads the station map fetches its tiles from the United Kingdom. The same holds for every activity below; 3.3 adds the mail provider |
+| Third-country transfers     | None beyond the parties of section 2: the hosting provider is a US company and the content delivery network has edge servers outside the EU, each with the safeguard named there; a visitor who loads the station map fetches its tiles from the United Kingdom. The same holds for every activity below; 3.3 and 3.4 add the mail provider |
 | Retention                   | Active membership + 10 years post-cancellation (GenG §31); rejected applicants and trial members who never join: 6 months after the rejection or the end of the trial, 10 years if they were charged, paid for a cooperative share or had a regular subscription; then anonymisation |
 | Security measures           | Field-level encryption for IBAN; TLS in transit; per-tenant schema isolation; role-based access; auditlog on writes; rate-limiting |
 | Code locations              | `apps/accounts/`, `apps/commissioning/`, `apps/authz/`                                                                             |
@@ -116,11 +116,12 @@ implements all of them — paths refer to `apps/` packages.
 | Purpose                     | Authentication; brute-force protection (Art. 32 security); audit-trail (Art. 5(2) accountability)                    |
 | Legal basis                 | Art. 6(1)(f) legitimate interest in platform security                                                                |
 | Categories of data subjects | All authenticated users                                                                                              |
-| Categories of personal data | Username, IP, user-agent, success/failure, timestamp; two-factor secret and recovery codes                           |
+| Categories of personal data | Username, IP, user-agent, success/failure, timestamp; two-factor secret and recovery codes; for an office, management or admin login, the time and IP address of each sign-in in an email to its holder |
 | Source                      | Auto-captured by `django-axes` + auditlog; the two-factor data set up by the user                                    |
-| Recipients                  | Office staff and the board (read-only); the two-factor data is read by no one                                        |
-| Retention                   | Failed sign-ins (django-axes): 7 days; auditlog: no time limit, an erasure wipes the erased person's entries; server logs: one year; two-factor data until it is turned off, reset by an admin, or the user is erased |
-| Security measures           | JWT auth; rate limiting on /login (20/min) + /register (10/h); failed sign-ins recorded per email and IP address (django-axes), with a lockout after 5 that each deployment switches on (off by default); two-factor secrets and recovery codes encrypted at rest |
+| Recipients                  | Office staff and the board (read-only); the login's holder, by email through your own mail server, for each sign-in to an office, management or admin login; the two-factor data is read by no one |
+| Third-country transfers     | As 3.1; for the sign-in email it depends on the mail provider you configure                                          |
+| Retention                   | Failed sign-ins (django-axes): 7 days; auditlog: no time limit, an erasure wipes the erased person's entries; server logs: one year; the email log's row of a sign-in email, without the IP address: 90 days, one year while pending or failed; two-factor data until it is turned off, reset by an admin, or the user is erased |
+| Security measures           | JWT auth; rate limiting on /login (20/min) + /register (10/h); failed sign-ins recorded per email and IP address (django-axes), with a lockout after 5 that each deployment switches on (off by default); two-factor secrets and recovery codes encrypted at rest; an email to the holder on each sign-in to an office, management or admin login |
 | Code locations              | `apps/accounts/`, `apps/authz/`                                                                                      |
 
 ### 3.5 Member-rights workflows (GDPR Art. 15 / 16 / 17 / 20)
@@ -133,7 +134,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of personal data | Full subject access bundle (everything the user touched); deletion-request metadata; DeletionLog audit row           |
 | Source                      | User initiates via Profile › Meine Daten                                                                             |
 | Recipients                  | The requesting user; office staff approving / rejecting                                                              |
-| Retention                   | SAR exports: not retained — generated on-demand. DeletionLog rows: indefinitely (regulator-facing accountability)    |
+| Retention                   | SAR exports: not retained — generated on-demand. DeletionLog rows and the deletion requests, with the reason of a refused one: indefinitely (regulator-facing accountability) |
 | Security measures           | Two-step deletion with admin gate; rate-limiting (2/h SAR, 5/h request-deletion, 10/min confirm)                     |
 | Code locations              | `apps/gdpr/`                                                                                                         |
 
@@ -158,10 +159,10 @@ implements all of them — paths refer to `apps/` packages.
 | Purpose                     | Buying produce, seeds and seedlings; documenting purchases and that bought produce is organic |
 | Legal basis                 | Art. 6(1)(b) contract; Art. 6(1)(c) HGB §257 / AO §147 and the organic certification rules (proof of origin) |
 | Categories of data subjects | Suppliers and their contact persons; seed and seedling vendors |
-| Categories of personal data | Company and contact names, addresses, email addresses, phone numbers, VAT ID, IBAN, organic control number and certificates; purchases with dates, amounts and prices; of a seed or seedling vendor a name and an email address |
+| Categories of personal data | Company and contact names, addresses, email addresses, phone numbers, VAT ID, IBAN, organic control number and certificates; purchases with dates, amounts, prices and notes; of a seed or seedling vendor a name and an email address |
 | Source                      | Entered by the farm: office, staff and gardeners |
 | Recipients                  | Office staff; the board; staff and gardeners |
-| Retention                   | No automatic deletion: a supplier is kept until it is erased on request; its organic certificates then stay until 10 years after the end of the year of the last purchase. Seed and seedling vendors: until the farm deletes them |
+| Retention                   | No automatic deletion: a supplier is kept until it is erased on request, which clears the notes on its purchases; its organic certificates then stay until 10 years after the end of the year of the last purchase. Seed and seedling vendors: until the farm deletes them |
 | Security measures           | Field-level encryption for IBAN; role-based access; auditlog on writes |
 | Code locations              | `apps/commissioning/`, `apps/cultivation/` |
 
@@ -237,3 +238,4 @@ appends a row below.
 | 2026-06-02 | Initial draft  | Extracted from codebase state  |
 | 2026-12-28 | Codebase review | Activities 3.6 to 3.9 added; transfers, sign-in and audit-log retention, TLS at the content delivery network and bot protection corrected |
 | 2026-12-29 | Codebase review | OpenStreetMap Foundation named as recipient of the station map's tile requests; the off-site backup storage also holds an encrypted copy of each day's application log, for one year |
+| 2026-12-30 | Codebase review | Email to the holder of an office, management or admin login on each sign-in added to 3.4 |

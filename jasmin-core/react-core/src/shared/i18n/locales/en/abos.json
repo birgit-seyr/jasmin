@@ -150,6 +150,7 @@
   "delivery": "Delivery",
   "payment_cycle": "Payment cycle",
   "price_per_delivery": "Price per delivery",
+  "quantity_limit_hint": "At most {{max}} shares",
   "reference_price_hint": "Reference price: {{price}}",
   "solidarity_floor_hint": "Lower limit: {{price}}",
   "solidarity_pricing_tooltip": "The price per delivery is chosen freely, with no upper limit. The reference price covers the costs; paying more makes up for others paying less. It can't go below the lower limit; if none is given, the reference price is the minimum.",

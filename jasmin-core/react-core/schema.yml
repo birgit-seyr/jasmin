@@ -12852,6 +12852,8 @@ paths:
           * ``pending_approval``, ``inactive`` → 409 conflict.
 
         A user with a staff or customer role is linked only by an admin, after step-up (403 ``auth.step_up_required`` without it); anyone else gets a 409 conflict.
+
+        An address whose login belongs to another member saves the member without a login (``email_has_login_of_other_member``).
       tags:
       - commissioning
       requestBody:
@@ -12872,7 +12874,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Member'
+                $ref: '#/components/schemas/MemberCreateResponse'
           description: ''
         '403':
           content:
@@ -13267,6 +13269,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedMemberEmailLogList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+  /api/commissioning/members/{id}/link_login/:
+    post:
+      operationId: commissioning_members_link_login_create
+      description: Link this member to the existing login that has its email address.
+        The login keeps its password, status and other roles, the member its admission,
+        and no email is sent. A login with a staff or customer role is linked only
+        by an admin, after step-up (403 ``auth.step_up_required`` without it); anyone
+        else gets a 409 conflict. A rejected member is refused with a 409 until the
+        application is re-opened.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        description: Ein eindeutiger Wert, der member identifiziert.
+        required: true
+      tags:
+      - commissioning
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '401':
           content:
@@ -39888,6 +39947,288 @@ components:
         note:
           type: string
           nullable: true
+    MemberCreateResponse:
+      type: object
+      description: Schema-only response of ``MemberViewSet.create``.
+      properties:
+        id:
+          type: string
+          readOnly: true
+        linked_user_info:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+        active_subscriptions_count:
+          type: integer
+          readOnly: true
+        coop_shares_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
+        coop_shares_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        coop_shares_pending_count:
+          type: integer
+          readOnly: true
+        payback_due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        iban_masked:
+          type: string
+          readOnly: true
+        account_owner_masked:
+          type: string
+          readOnly: true
+        email_has_login_of_other_member:
+          type: boolean
+          readOnly: true
+          description: True when the member was saved without a login because the
+            one with its address belongs to another member.
+        admin_confirmed:
+          type: boolean
+          readOnly: true
+        admin_confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        admin_rejected_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        admin_rejection_reason:
+          type: string
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_effective_at:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        on_waiting_list:
+          type: boolean
+        waiting_list_status:
+          allOf:
+          - $ref: '#/components/schemas/WaitingListStatusEnum'
+          readOnly: true
+        waiting_list_position:
+          type: integer
+          readOnly: true
+          nullable: true
+        notification_sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        notification_expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        response_received_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        notification_token:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_active:
+          type: boolean
+        entry_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        is_trial:
+          type: boolean
+        trial_converted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancellation_email_sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        birth_date:
+          type: string
+          format: date
+          nullable: true
+        member_number:
+          type: integer
+          readOnly: true
+          nullable: true
+        company_name:
+          type: string
+          nullable: true
+          maxLength: 255
+        first_name:
+          type: string
+          nullable: true
+          maxLength: 255
+        last_name:
+          type: string
+          nullable: true
+          maxLength: 255
+        pickup_name:
+          type: string
+          nullable: true
+          maxLength: 255
+        address:
+          type: string
+          nullable: true
+          maxLength: 255
+        zip_code:
+          type: string
+          nullable: true
+          maxLength: 10
+        city:
+          type: string
+          nullable: true
+          maxLength: 100
+        country:
+          type: string
+          nullable: true
+          maxLength: 100
+        number_of_rates:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        sepa_consent:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        withdrawal_consent:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        privacy_consent:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        consent_withdrawn_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        membership_paper_received_at:
+          type: string
+          format: date
+          nullable: true
+        cancellation_reason:
+          type: string
+          nullable: true
+        is_student:
+          type: boolean
+        email:
+          nullable: true
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 255
+          - type: string
+            maxLength: 0
+        email_2:
+          type: string
+          nullable: true
+          maxLength: 255
+        email_3:
+          type: string
+          nullable: true
+          maxLength: 255
+        note:
+          type: string
+          nullable: true
+        admin_confirmed_by:
+          type: string
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          readOnly: true
+          nullable: true
+        cancelled_by:
+          type: string
+          readOnly: true
+          nullable: true
+        user:
+          type: string
+          readOnly: true
+          nullable: true
+        can_be_deleted:
+          type: boolean
+          readOnly: true
+        admin_confirmed_by_name:
+          type: string
+          readOnly: true
+          nullable: true
+        created_by_name:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - account_owner_masked
+      - active_subscriptions_count
+      - admin_confirmed
+      - admin_confirmed_at
+      - admin_confirmed_by
+      - admin_confirmed_by_name
+      - admin_rejected_at
+      - admin_rejection_reason
+      - can_be_deleted
+      - cancellation_email_sent_at
+      - cancelled_at
+      - cancelled_by
+      - cancelled_effective_at
+      - consent_withdrawn_at
+      - coop_shares_pending_count
+      - coop_shares_total
+      - coop_shares_value
+      - created_at
+      - created_by
+      - created_by_name
+      - email_has_login_of_other_member
+      - entry_date
+      - iban_masked
+      - id
+      - linked_user_info
+      - member_number
+      - notification_expires_at
+      - notification_sent_at
+      - notification_token
+      - payback_due_date
+      - privacy_consent
+      - response_received_at
+      - sepa_consent
+      - trial_converted_at
+      - user
+      - waiting_list_position
+      - waiting_list_status
+      - withdrawal_consent
     MemberDashboardStatistics:
       type: object
       description: Snapshot ("today") of member + cooperative-share statistics.

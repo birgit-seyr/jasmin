@@ -406,6 +406,8 @@ export * from './marketProductGroupRequest';
 export * from './member';
 export * from './memberCancelResult';
 export * from './memberCreateRequest';
+export * from './memberCreateResponse';
+export * from './memberCreateResponseLinkedUserInfo';
 export * from './memberDashboardStatistics';
 export * from './memberEmail';
 export * from './memberEmailLog';

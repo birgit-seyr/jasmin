@@ -9,7 +9,7 @@ refactors, tests and tooling stay in the commit log.
 
 ### Before or after deploying
 
-- Uptime Kuma moves to version 2; the deploy pulls it. An instance that already
+- Uptime Kuma moves to version 2.5.13; the deploy pulls it. An instance that already
   watches something converts its data on the first start, which can take a
   while: back up its volume first, as going back to version 1 needs it, and
   don't restart it before its log says "Listening on" for the server.
@@ -19,8 +19,13 @@ refactors, tests and tooling stay in the commit log.
 - The first night after the deploy also clears the organic control number of
   resellers already erased, and deletes those organic certificates of theirs that
   no longer prove a purchase, and clears the notes on their orders, delivery
-  notes and invoices and on the planned amounts of their order lines (below).
-  None of it can be reversed.
+  notes and invoices and on the planned amounts of their order lines, the
+  copies of an order line's note on the other planned, additional, harvested
+  and purchased amounts of its day and in the stock log, and the notes on
+  purchases from them (below). None of it can be reversed.
+- A migration clears the notes of past planned harvests whose order line was
+  deleted: they lead back to no customer. The amounts stay. It can't be
+  reversed.
 - The first night after the deploy erases the applicants rejected more than six
   months ago, and the trial members whose trial ended more than six months ago
   without them joining (below). It can't be reversed. Whoever should stay
@@ -50,7 +55,11 @@ refactors, tests and tooling stay in the commit log.
   `<email>` for an address searched in the email log, and the frontend
   container no longer logs page requests. Lines written before this release
   still hold usable links until the journal drops them; nginx's error log keeps
-  the full request line of a request that failed.
+  the full request line of a request that failed. Each line now ends in `rid=`,
+  the request id the backend writes on its own log lines, and `xff=`, the
+  `X-Forwarded-For` header as it arrived: adjust a tool that reads the end of
+  the line. Downloads of stored files (invoice PDFs, SEPA files, pictures) are
+  logged too, without their link's token; until now only refused ones were.
 - The gateway answers only `/health/` and `/health/ready/` as health probes. A
   monitor that calls another path below `/health/` has to move to one of the
   two.
@@ -76,6 +85,32 @@ refactors, tests and tooling stay in the commit log.
   reboot would fall among them. When the backup container comes back after
   such a reboot it writes one extra dump and media archive, since the last
   ones are then more than 20 hours old.
+- A server set up with `scripts/bootstrap-server.sh` from this release on also
+  gets Docker's own updates by itself (engine, containerd, runc, compose), new
+  major versions included; until now they had to be installed by hand. All
+  automatic upgrades are installed at 23:05, the server's own time, instead of
+  between 06:00 and 07:00, because an upgrade of the Docker engine restarts
+  every container: a minute or two of outage in such a night. Don't deploy or
+  restore between 23:00 and 23:40. If Docker doesn't come back after an
+  upgrade, only a check from another machine reports it. A server already
+  running gets the same in a quiet hour, by hand the first time, as that can be
+  a jump over many versions. Note the versions first (`docker version`), then
+  as root:
+
+      apt-get update && apt-get install --only-upgrade docker-ce docker-ce-cli docker-ce-rootless-extras containerd.io docker-buildx-plugin docker-compose-plugin
+
+  Once `docker compose ps` shows everything healthy, still as root:
+
+      printf 'Unattended-Upgrade::Origins-Pattern { "origin=Docker"; };\n' > /etc/apt/apt.conf.d/53jasmin-docker-updates
+      mkdir -p /etc/systemd/system/apt-daily-upgrade.timer.d
+      printf '[Timer]\nOnCalendar=\nOnCalendar=23:05\nRandomizedDelaySec=0\n' > /etc/systemd/system/apt-daily-upgrade.timer.d/90-jasmin.conf
+      systemctl daemon-reload && systemctl restart apt-daily-upgrade.timer
+
+  The restart of the timer can start an upgrade run at once, hence the quiet
+  hour. Pick another time if the server's clock isn't UTC or `BACKUP_SCHEDULE`
+  moved the backup. To hold a Docker version back, or after going back to an
+  earlier one: `apt-mark hold docker-ce docker-ce-cli containerd.io docker-compose-plugin`;
+  without it the next night installs the newer version again.
 - `docker-compose.yml` defaults `TIME_ZONE` to `Europe/Berlin`, as the settings
   do; it used to default to UTC. A server whose `.env` sets `TIME_ZONE` is not
   affected. One that doesn't moves to Berlin time with this deploy: the nightly
@@ -103,6 +138,21 @@ refactors, tests and tooling stay in the commit log.
   runs on its own, remove it with
   `docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -n 2 flushdb'`
   (the app uses database 0 only).
+- Uptime Kuma leaves the app's network for `monitoring-net`, which the deploy
+  creates. It no longer reaches `backend`, `frontend`, `gateway`, `postgres` or
+  `redis` by name: a monitor on such an address turns "down", so point it at
+  the public URL, `https://<domain>/health/ready/`, before the deploy. The push
+  URLs (`http://uptime-kuma:3001/…`) and a monitor on
+  `http://glitchtip-web:8000/_health/` stay as they are. Before the deploy,
+  check that a container on another Docker network reaches the public address:
+  `docker run --rm nginx:1.31-alpine wget -qO- https://<domain>/health/ready/`
+  prints the readiness answer. If it times out, Kuma would report the hosts
+  that point straight at this server as down. A service of your own that
+  reports to Kuma joins `monitoring-net`; one that also listens on a port
+  should not, as Kuma could then reach it.
+- The frontend container runs with only the Linux capabilities nginx needs. A
+  fork that starts more in it, or mounts files into it that root doesn't own
+  and others can't read, may have to extend `cap_add` in `docker-compose.yml`.
 - The backup writes a dump or media archive as `<name>.partial` and gives it
   its name once it is verified, so a file cut short by a crash no longer counts
   as a backup. A `.partial` a killed run left is removed by the next night's
@@ -159,6 +209,28 @@ refactors, tests and tooling stay in the commit log.
   `$TMPDIR`. Without that container the log reports the erasure replay and the
   media archive as skipped, which means unverified. The ops checklist's drill
   item says so after the deploy.
+- `scripts/restore_drill.sh` also checks that the app's keys open the restored
+  data: it decrypts every encrypted value with `FIELD_ENCRYPTION_KEY` and
+  verifies every finalized invoice's hash with `INVOICE_HASH_KEY`, and fails
+  when one doesn't fit. By default it takes the running app's keys. After
+  deploying, run it once with the copies from the password manager, the ones a
+  rebuilt server would depend on:
+
+      ( read -rsp 'BACKUP_ENCRYPTION_KEY: ' BACKUP_ENCRYPTION_KEY; echo
+        read -rsp 'FIELD_ENCRYPTION_KEY: ' OFFSERVER_FIELD_ENCRYPTION_KEY; echo
+        read -rsp 'INVOICE_HASH_KEY: ' OFFSERVER_INVOICE_HASH_KEY; echo
+        export BACKUP_ENCRYPTION_KEY OFFSERVER_FIELD_ENCRYPTION_KEY OFFSERVER_INVOICE_HASH_KEY
+        ./scripts/restore_drill.sh )
+
+  The log says for each key where it came from. A backup from before a rotation
+  of the field key needs the retired key too, and an invoice hash key that was
+  ever rotated needs its fallbacks ("Keys" in the script's header), so a drill
+  can now fail for that reason.
+- After a rotation of `FIELD_ENCRYPTION_KEY`, keep the old key in the password
+  manager: backups from before the rotation hold values only it decrypts. The
+  restore procedure in the header of `backups/restore.sh` has a new step 5
+  that checks the keys before the app starts and says what to do with such a
+  backup.
 - The readiness probe at the end of `scripts/deploy.sh` and
   `scripts/rollback.sh` verifies the certificate. With an expired certificate,
   or one for another name, the script reports "HTTP 000" and exits 1, where it
@@ -247,6 +319,57 @@ refactors, tests and tooling stay in the commit log.
   which switches it to STARTTLS (587) or SSL (465):
 
       docker compose exec -T backend python manage.py shell -c "from apps.shared.tenants.models import TenantEmailConfig as C; print(list(C.objects.filter(smtp_use_tls=False, smtp_use_ssl=False).exclude(smtp_host__isnull=True).exclude(smtp_host='').values_list('tenant__schema_name', 'smtp_host', 'smtp_port')))"
+- Postgres starts with room for more table locks
+  (`max_locks_per_transaction=256`) and logs less about failed statements
+  (below), so the deploy restarts it once. The sites answer with errors for some
+  seconds longer than usual, and a background job running at that moment (a bulk
+  mail, a planner run) is cut off: deploy at a quiet time. With the default, the
+  nightly dump and the dump before a deploy would have failed at about 45 farms
+  (an estimate). On a server already on Postgres 18 whose dump fails with "out
+  of shared memory", check out the new compose file, run `docker compose up -d
+  --no-deps --wait postgres`, then `./scripts/deploy.sh`; never do this while
+  `deploy.sh` says the data still has to be copied to Postgres 18.
+- The nightly invoice check also reports a finalized invoice whose hash is
+  missing. There should be none. Count them per farm before deploying, because
+  each one is mailed to the operator every night from then on:
+
+      docker compose exec -T backend python manage.py shell -c "from django.db.models import Q; from apps.shared.tenants.sweep import for_each_tenant; from apps.commissioning.models import InvoiceReseller as I; for_each_tenant(lambda t: print(t.schema_name, I.objects.filter(is_finalized=True).filter(Q(document_hash__isnull=True) | Q(document_hash='')).count()), include_inactive=True)"
+- `scripts/deploy.sh` and `scripts/rollback.sh` name the data volume an earlier
+  Postgres upgrade left behind, on every run until it is removed. It is a full
+  copy of the database that still holds everyone erased since. Once Postgres 18
+  is confirmed: `docker volume rm jasmin-platform_postgres_data`.
+- `backups/restore.sh` ends with a list of what the restore undid for each
+  farm, to pass on before the app starts again, and its header has it as a step
+  of its own: direct debits the bank already has would be collected again by
+  the next billing run, invoice and delivery-note numbers given out since the
+  backup are given out again, and payments marked since are open. It prints the
+  command that lists the files written since the backup, which show the runs
+  and documents concerned.
+- The super-admin allowlist works with IPv4 addresses only: a visitor over IPv6
+  reaches the gateway under Docker's own address (172.x.0.1). Never allow that
+  address. Publish no AAAA record for a host that points at this server: the
+  apex, the super-admin host and, without a CDN in front, the tenants' hosts.
+  `dig +short AAAA <host>` should print nothing.
+- Over TLS 1.2 the gateway accepts only ECDHE with AES-GCM or ChaCha20. Every
+  browser the app supports has them; a very old monitoring client may not. Open
+  one tenant host after the deploy: with a CDN in front, that checks its
+  connection to the server.
+- The ops checklist's instructions for the Redis password, the field encryption
+  key and the Postgres upgrade are corrected. A Redis rotation recreates only
+  `redis`, `backend` and `huey`, then restarts the gateway. The old text told
+  whoever runs GlitchTip to add two of its services to the command; one of them
+  doesn't exist, so the command stopped there.
+- Friendly Captcha, off unless `FRIENDLY_CAPTCHA_ENABLED` is set, uses its EU
+  servers in Germany, in the browser and for the backend's check. Nothing to do
+  while it is off. `FRIENDLY_CAPTCHA_VERIFY_URL` is no longer read; delete it
+  from `.env` if it is there. The EU servers need a Friendly Captcha plan that
+  includes them (Advanced or Enterprise) and have to be enabled for the
+  application in its dashboard. Whoever has the captcha on already does both
+  before deploying, and leaves the global endpoint enabled until the deploy is
+  through: without the EU one, every login, registration and password reset is
+  refused after the deploy; without the global one, before it. A login page left
+  open over the deploy may need a reload. Turn the captcha off before rolling
+  back to an earlier release, whose widget the gateway's policy then blocks.
 
 ### Behaviour changes
 
@@ -374,10 +497,19 @@ refactors, tests and tooling stay in the commit log.
   payment terms.
 - Erasing a reseller also clears the notes on their orders and invoices and on
   the lines of their orders, delivery notes and invoices, finalized ones
-  included, and the copies of an order line's note on the harvesting, purchase,
-  washing and cleaning lists; the approval dialog lists them. An invoice's
+  included, the notes on purchases from them, and the copies of an order line's
+  note on the harvesting, purchase, washing and cleaning lists, on documented
+  harvests and purchases and in the stock log; the approval dialog lists them.
+  Copies are found by the exact text on the same article, unit, size and day,
+  so the same words written there by the office go too. An invoice's
   correction reason stays: it is part of the sealed invoice. A note written
   on an erased reseller's document afterwards is cleared the following night.
+- An order line's note stays with its line. Saving a row of the harvesting or
+  purchase list or of the documentation pages no longer copies it onto the
+  other planned amounts, the harvest or purchase, the stock log or the CSV
+  export; the pages still show it. A note changed after the harvest day shows
+  on that day's list too, and a line deleted after its day leaves its planned
+  amount without a note, also one the office wrote there.
 - A reseller who also hosts a delivery station keeps the contact data the
   station runs on when they are erased: name, address, phone numbers, email
   addresses, VAT ID and bank details. The email address for orders goes. The
@@ -671,6 +803,41 @@ refactors, tests and tooling stay in the commit log.
 - Share planning shows one alphabetical list. An article that is there only
   because stock is left stands where its name belongs, no longer below the
   planned ones, and stays there once it gets an amount.
+- A member can have at most five shares waiting for the office's confirmation,
+  counted over all their open requests, the waiting list included; the
+  registration form takes at most five as well. Until now a request for thirty
+  instead of three held thirty places at the station until the office rejected
+  it or the hold ran out, after 14 days by default. Subscriptions the office
+  enters or imports, and renewals, are not limited and don't count. Requests
+  already made stay as they are and count towards the five, and so do
+  unconfirmed drafts imported before this release, which don't say who
+  uploaded them; the office can still enter a subscription for such a member.
+- An existing member can be linked to a login that already exists. When a
+  member's invitation is refused because the address belongs to a login without
+  a member (someone hired after joining, or a customer), the window now offers
+  to link that login. It keeps its password and roles, the member keeps their
+  admission, and no email goes out. A staff or customer login is linked only by
+  an admin, who confirms with their password. A rejected application has to be
+  re-opened first. The offer needs a farm that can send invitations: it
+  doesn't come during onboarding or without a mail server of its own.
+- The office can add a second member with an email address whose login already
+  belongs to another member, such as a couple sharing one inbox. The member is
+  saved without a login, as the CSV import already did, and a message says so.
+  While the other member's login is deactivated or still waits for approval,
+  the address is refused as before.
+  Until now this was refused, which also stopped the office from entering the
+  same member twice; such a duplicate now has to be deleted by hand.
+- When jasmin runs inside a host application, ending a share type also ends its
+  sizes that are still open or end later, on the same Sunday. Until now the
+  host's sync stopped at a share type that was removed or no longer delivered
+  there, and nothing was synced any more. A size that starts only after that
+  Sunday still refuses the end. Without a host nothing changes: the
+  sizes have to be ended before their share type.
+- When jasmin runs inside a host application, closing a pickup location, moving
+  it to another weekday or ending a size no longer stops the sync over amounts
+  already imported for later weeks. They count as an estimate until the host
+  sends those weeks again, which its next visit does even where its file hasn't
+  changed.
 - Lists sorted by article name (planning, forecast, harvest and purchase lists,
   packing lists) ignore case and accents: "Äpfel" stands with "Apfel", no
   longer after "Zwiebeln".
@@ -742,6 +909,36 @@ refactors, tests and tooling stay in the commit log.
 - A member who also holds the staff or gardener role reads their own member
   record without the office's internal fields (the note, the approval trail),
   like every other member.
+- After each sign-in to a login with the office, management or admin role, its
+  holder gets an email with the time and the IP address, and what to do if it
+  wasn't them. Staying signed in sends none. It goes out through the farm's own
+  mail server, so a farm that has set up none sends no such email. A login
+  several people share sends one to the shared address each time. Its text can
+  be changed under the email templates ("Sign-in to the account").
+- The platform operator gets an email at `EMAIL_ADMIN` on every super-admin
+  sign-in, when a super-admin account is locked after too many wrong passwords,
+  and when the super-admin pages create a tenant, a tenant admin or a tenant
+  user, or change a login's roles. The emails name the tenant, never a person or
+  an account; the auth log has those.
+- Two operator emails no longer carry personal data. The one about a locked
+  login names the farm only; the security log's `account.locked` line has the
+  login and the address, and now the farm too (`tenant=`). The one about a new
+  support ticket gives the farm, the ticket's id and its priority, no longer its
+  subject or who wrote it. Adjust a mail filter that looks at the old subject.
+- The operator's nightly email about changed invoices also lists a finalized
+  invoice whose hash was emptied. Until now the check passed over it.
+- The server's logs no longer keep the row a database error quotes (names,
+  addresses, notes): the backend and the worker leave it out of their lines and
+  tracebacks, and Postgres logs a failed statement as its error line only,
+  without the row and the statement. A single value the database refuses as
+  malformed can still appear in that line. Lines written before this release
+  keep the rows until the journal drops them.
+- The auth log names the address and the farm of each password prompt
+  answered for a protected action (the address only on the super-admin host),
+  and the GDPR log names who exported the member register.
+- When jasmin runs inside a host application, the arrow behind a delivery
+  station's name is gone. It opened the station's dialog, where the office could
+  change delivery days the host writes over on its next visit.
 
 ## v2026.12.23.2
 

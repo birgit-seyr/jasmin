@@ -45,8 +45,10 @@ Likely detection paths:
   deletion of member or document rows
   (`audit.mass_delete`); a burst on the deletion endpoints
   (`gdpr.deletion_lodge_burst`, `gdpr.deletion_confirm_burst`); a
-  finalized invoice whose hash no longer matches
-  (`invoice.hash_drift`)
+  finalized invoice whose hash is missing or no longer matches
+  (`invoice.hash_drift`); a super-admin sign-in, a locked super-admin
+  account, or a tenant login created or given other roles on the
+  super-admin pages, when nobody on the team did it
 - Office staff notices content that should not be visible (e.g.
   one tenant's data leaking into another tenant's schema view)
 - Backup verification failure
@@ -295,7 +297,7 @@ In parallel with notification:
 | 5  | `DJANGO_SECRET_KEY` (signs sessions, password-reset links and document links) | — | `manage.py rotate_django_secret`, with one difference: after a leak leave `DJANGO_SECRET_KEY_FALLBACK` **empty**. With the old key as fallback, links forged with it keep working. Every user is signed out, and reset and document links issued before stop working |
 | 6  | Database passwords | — | `manage.py rotate_db_password`, once for the app's role and once for the superuser |
 | 7  | Redis password | — | "Rotate Redis password" in the operations checklist |
-| 8  | `FIELD_ENCRYPTION_KEY` | — | a comma-separated key list: the first key encrypts new writes, all keys are tried on read. Prepend the new key, deploy, run `manage.py rotate_field_encryption` to re-encrypt every stored value, then drop the old key and deploy again. Dropping it before that run leaves existing ciphertexts undecryptable |
+| 8  | `FIELD_ENCRYPTION_KEY` | — | a comma-separated key list: the first key encrypts new writes, all keys are tried on read. Prepend the new key, deploy, run `manage.py rotate_field_encryption` to re-encrypt every stored value, then drop the old key from the prod `.env` and deploy again. Dropping it before that run leaves existing ciphertexts undecryptable. Keep the old key in the password manager, off the server: backups made before that run hold values only it decrypts |
 | 9  | `INVOICE_HASH_KEY` | — | set a new key and move the leaked one to `INVOICE_HASH_KEY_FALLBACKS`; without it no invoice sealed so far verifies any more. While the leaked key is a fallback, a forged seal still passes: compare the finalized invoices with a backup from before the incident |
 | 10 | The operator's SMTP password (alert mails, `EMAIL_HOST_PASSWORD`) | the mail provider | the prod `.env`, then `docker compose up -d backend huey` and `docker compose restart gateway` |
 | 11 | Each farm's SMTP password | the farm, at its mail provider | `manage.py rotate_email_creds` clears every stored password; each office enters its new one under Configuration → Email. Mail of a farm stops until it has |
@@ -335,9 +337,8 @@ bank, HR system):
   farms' traffic in clear — steps 4 and 5; the backup storage,
   encrypted backups and log copies only — step 2, and step 3 only if the key was
   exposed too; the alert mail provider, the operator's alert mails,
-  which can carry record ids, IP addresses and attempted sign-in
-  addresses — step 10; Friendly Captcha, the bot check of the
-  public forms — step 14.
+  which can carry record ids and IP addresses — step 10; Friendly
+  Captcha, the bot check of the public forms — step 14.
 - An operator's provider: the operator tells the farms (section 3).
   A farm's own provider: the farm is the controller and continues
   with section 4; the operator helps with the facts and with steps

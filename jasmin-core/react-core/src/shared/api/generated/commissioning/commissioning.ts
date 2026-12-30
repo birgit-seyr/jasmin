@@ -257,6 +257,7 @@ import type {
   Member,
   MemberCancelResult,
   MemberCreateRequest,
+  MemberCreateResponse,
   MemberDashboardStatistics,
   MemberGrowthStatistic,
   MemberLoan,
@@ -18738,6 +18739,8 @@ export function useCommissioningMembersList<TData = Awaited<ReturnType<typeof co
  *   * ``pending_approval``, ``inactive`` → 409 conflict.
  *
  * A user with a staff or customer role is linked only by an admin, after step-up (403 ``auth.step_up_required`` without it); anyone else gets a 409 conflict.
+ *
+ * An address whose login belongs to another member saves the member without a login (``email_has_login_of_other_member``).
  */
 export const commissioningMembersCreate = (
     memberCreateRequest?: MemberCreateRequest,
@@ -18745,7 +18748,7 @@ export const commissioningMembersCreate = (
 ) => {
 
 
-      return axiosService<Member>(
+      return axiosService<MemberCreateResponse>(
       {url: `/api/commissioning/members/`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: memberCreateRequest, signal
@@ -18797,6 +18800,8 @@ const {mutation: mutationOptions} = options ?
  *   * ``pending_approval``, ``inactive`` → 409 conflict.
  *
  * A user with a staff or customer role is linked only by an admin, after step-up (403 ``auth.step_up_required`` without it); anyone else gets a 409 conflict.
+ *
+ * An address whose login belongs to another member saves the member without a login (``email_has_login_of_other_member``).
  */
 export const useCommissioningMembersCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersCreate>>, TError,CommissioningMembersCreateMutationVariables, TContext>, }
@@ -19352,6 +19357,72 @@ export function useCommissioningMembersEmailsList<TData = Awaited<ReturnType<typ
 
 
 /**
+ * Link this member to the existing login that has its email address. The login keeps its password, status and other roles, the member its admission, and no email is sent. A login with a staff or customer role is linked only by an admin, after step-up (403 ``auth.step_up_required`` without it); anyone else gets a 409 conflict. A rejected member is refused with a 409 until the application is re-opened.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
+export const commissioningMembersLinkLoginCreate = (
+    id: string,
+ signal?: AbortSignal
+) => {
+
+
+      return axiosService<Member>(
+      {url: `/api/commissioning/members/${id}/link_login/`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getCommissioningMembersLinkLoginCreateMutationKey = () => ['commissioningMembersLinkLoginCreate'] as const;
+
+export const getCommissioningMembersLinkLoginCreateMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersLinkLoginCreate>>, TError,CommissioningMembersLinkLoginCreateMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersLinkLoginCreate>>, TError,CommissioningMembersLinkLoginCreateMutationVariables, TContext> => {
+
+const mutationKey = getCommissioningMembersLinkLoginCreateMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningMembersLinkLoginCreate>>, CommissioningMembersLinkLoginCreateMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  commissioningMembersLinkLoginCreate(id,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommissioningMembersLinkLoginCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersLinkLoginCreate>>>
+
+    export type CommissioningMembersLinkLoginCreateMutationError = ErrorResponse
+    export type CommissioningMembersLinkLoginCreateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string}
+
+    /** Link this member to the existing login that has its email address. The login keeps its password, status and other roles, the member its admission, and no email is sent. A login with a staff or customer role is linked only by an admin, after step-up (403 ``auth.step_up_required`` without it); anyone else gets a 409 conflict. A rejected member is refused with a 409 until the application is re-opened. */
+export const useCommissioningMembersLinkLoginCreate = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersLinkLoginCreate>>, TError,CommissioningMembersLinkLoginCreateMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commissioningMembersLinkLoginCreate>>,
+        TError,
+        CommissioningMembersLinkLoginCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommissioningMembersLinkLoginCreateMutationOptions(options), queryClient);
+    }
+    /**
  * Office only. Marks the review of the member's withdrawn consent as done: clears ``consent_withdrawn_at``. The withdrawal itself stays on its consent record.
  * @param id Ein eindeutiger Wert, der member identifiziert.
  */

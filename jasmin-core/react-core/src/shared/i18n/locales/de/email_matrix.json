@@ -13,7 +13,8 @@
         "welcome_user": "Willkommen",
         "email_verification_code": "Bestätigungscode",
         "two_factor_enrolled": "2FA eingerichtet",
-        "two_factor_removed": "2FA ausgeschaltet"
+        "two_factor_removed": "2FA ausgeschaltet",
+        "signed_in": "Anmeldung am Konto"
     },
     "commissioning": {
         "trial_converted": "Probe → Mitglied",

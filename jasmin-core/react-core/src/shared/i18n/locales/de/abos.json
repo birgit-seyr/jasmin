@@ -153,6 +153,7 @@
   "delivery": "Lieferung",
   "payment_cycle": "Zahlungsrhythmus",
   "price_per_delivery": "Preis pro Lieferung",
+  "quantity_limit_hint": "Höchstens {{max}} Anteile",
   "reference_price_hint": "Richtpreis: {{price}}",
   "solidarity_floor_hint": "Untere Grenze: {{price}}",
   "solidarity_pricing_tooltip": "Der Preis pro Lieferung wird frei gewählt, nach oben ohne Grenze. Der Richtpreis deckt die Kosten; wer mehr zahlt, gleicht aus, was andere weniger zahlen. Weniger als die untere Grenze geht nicht; ist keine angegeben, ist der Richtpreis das Minimum.",

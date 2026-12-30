@@ -1545,7 +1545,9 @@ the `postgres` database (`postgres/pg_stat_statements.sh`, whose header has the
 query for the 20 slowest), never in the app's, whose dump has to load as the
 app's role. Slow statements are deliberately not logged: the app's queries carry
 their values in the text, personal data among them, and the journal would keep
-them.
+them. For the same reason a failed statement is logged as its error line only
+(`log_error_verbosity=terse`, `log_min_error_statement=panic`), without the
+DETAIL that quotes the row and without the statement.
 
 **Stack components** (`docker-compose.yml`):
 
@@ -1566,8 +1568,10 @@ them.
 - `certbot`: Let's Encrypt renewal (wildcard certs via Linode DNS plugin)
 - `backup`: nightly encrypted DB dump + media archive
 - `uptime-kuma`: uptime monitor with the push monitors for backup and huey;
-  its UI on `127.0.0.1:3001`, reached through an SSH tunnel. GlitchTip
-  (`glitchtip-web`, `127.0.0.1:8004`) starts once its database exists
+  its UI on `127.0.0.1:3001`, reached through an SSH tunnel. It sits on
+  `monitoring-net`, off the app's `jasmin-net`; a service of the app that
+  listens on a port must not join it. GlitchTip (`glitchtip-web`,
+  `127.0.0.1:8004`) starts once its database exists
 
 ### Management commands
 

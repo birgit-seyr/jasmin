@@ -163,10 +163,17 @@
       "invoice": "Invoices",
       "invoice_content": "Invoice lines",
       "crate_invoice_content": "Crate lines of invoices",
-      "planned_harvest": "Planned harvest amounts of orders",
-      "planned_purchase": "Planned purchases of orders",
-      "planned_washing": "Planned washing amounts of orders",
-      "planned_cleaning": "Planned cleaning amounts of orders"
+      "planned_harvest": "Planned harvest amounts",
+      "planned_purchase": "Planned purchases",
+      "planned_washing": "Planned washing amounts",
+      "planned_cleaning": "Planned cleaning amounts",
+      "additional_harvest": "Additional planned harvest amounts",
+      "additional_purchase": "Additional planned purchases",
+      "additional_washing": "Additional planned washing amounts",
+      "additional_cleaning": "Additional planned cleaning amounts",
+      "harvest": "Documented harvests",
+      "purchase": "Documented purchases",
+      "stock_movement": "Stock movements"
     },
     "side_channel": {
       "auditlog": "The old and new values of these records in the change log",
