@@ -6,8 +6,8 @@
     ``django_session``.
   - ``prune_old_sign_in_failures`` — daily housekeeping; drops the rows
     django-axes keeps of failed sign-ins.
-  - ``send_sign_in_email`` — the password-reset, registration-code and
-    two-factor-enrolled mails.
+  - ``send_sign_in_email`` — the password-reset and registration-code mails,
+    and the notices about two-factor sign-in and new sign-ins.
 
 Bootstrap reminder: nothing in this file runs until a Huey worker process
 starts. Decorators register tasks at import time but the scheduler
@@ -293,12 +293,13 @@ def prune_old_sign_in_failures() -> None:
 @db_task(retries=0)
 def send_sign_in_email(*, schema_name: str, log_event: str, **send_kwargs: Any) -> None:
     """Send a sign-in email from the worker: a password-reset link, a
-    registration code, or the notice that two-factor sign-in was set up.
+    registration code, or a notice to the account's owner (two-factor sign-in
+    set up or removed, a new sign-in).
 
     Sent here rather than in the request, so the request answers as fast
     whether or not the address has an account: an SMTP round trip in the
-    request alone would tell the two apart. The two-factor notice comes here so
-    its SMTP round trip doesn't hold up the enrolment response.
+    request alone would tell the two apart. The notices come here so their
+    SMTP round trip doesn't hold up the response.
 
     ``send_kwargs`` are the keywords of ``send_email_best_effort``; its failures
     log as ``<log_event>_failed`` and ``<log_event>_not_sent``.

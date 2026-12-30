@@ -20,10 +20,14 @@ Cookie, …) doesn't know, are dropped.
 Sentry's event shape is not a contract this code controls, so every hook skips
 a part whose shape it does not recognise instead of raising: an exception in
 ``before_send`` would drop the whole event.
+
+The app's own log handlers leave out the row values too, through
+``RowValueFormatter``; the sign-in and IP addresses stay in those logs.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
@@ -48,9 +52,14 @@ _RESET_PASSWORD_PATH_RE = re.compile(r"(/reset-password/)[^/?#\s]+/[^/?#\s]+")
 # ``DETAIL:  Key (email)=(…) already exists.`` for a unique or foreign key,
 # ``DETAIL:  Failing row contains (…).`` with the whole row for NOT NULL and
 # CHECK. Names, addresses and notes there have no shape the patterns above
-# would catch.
+# would catch. The values may span lines, so they go up to the end of the text;
+# in a formatted log record only up to the traceback that follows them.
 _ROW_DETAIL_RE = re.compile(
-    r"(DETAIL:\s+)(?:Key \(|Failing row contains \().*", re.DOTALL
+    r"(DETAIL:\s+)(?:Key \(|Failing row contains \().*?"
+    r"(?=\n+(?:Traceback \(most recent call last\):"
+    r"|The above exception was the direct cause of"
+    r"|During handling of the above exception)|\Z)",
+    re.DOTALL,
 )
 
 # Matched in lower case. The gateway drops X-Origin-Secret before proxying (the
@@ -75,6 +84,14 @@ def scrub_row_values(text):
     if not isinstance(text, str):
         return text
     return _ROW_DETAIL_RE.sub(r"\1<row values>", text)
+
+
+class RowValueFormatter(logging.Formatter):
+    """Formats a log record without the row values of a database error, in its
+    message and in its traceback."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return scrub_row_values(super().format(record))
 
 
 def scrub_pii(text):

@@ -111,29 +111,25 @@ class SupportTicketViewSet(
                 author_name=user.name,
                 body=description,
             )
-        self._notify_admin(ticket, user, schema)
+        self._notify_admin(ticket)
         return ticket
 
     @staticmethod
-    def _notify_admin(ticket: SupportTicket, user, schema: str) -> None:
+    def _notify_admin(ticket: SupportTicket) -> None:
         # Prod only. Under pytest DEBUG defaults True, so this no-ops in tests;
         # the dedicated email test flips DEBUG=False.
-        # Minimal body — NEVER the free-text description (could quote member PII).
+        # The mail passes through a mail provider, so it says neither who wrote
+        # nor what: the subject and the description are free text and can name
+        # a member.
         if settings.DEBUG:
             return
-        # Collapse internal whitespace/newlines: a subject with a "\n" would make
-        # Django build a multi-line Subject header → BadHeaderError, and the alert
-        # would only be logged as failed.
-        safe_subject = " ".join(ticket.subject.split())
-        subject = f"support {schema}: {safe_subject}"[:200]
-        body = (
-            f"New support ticket on tenant '{schema}'.\n"
-            f"From: {user.name} <{user.email}> "
-            f"(roles={list(user.roles or [])})\n"
+        alert_operator(
+            f"support {ticket.tenant_schema}: ticket {ticket.id}",
+            f"New support ticket on tenant '{ticket.tenant_schema}'.\n"
+            f"Ticket: {ticket.id}\n"
             f"Priority: {ticket.priority}\n"
-            f"Open the super-admin support page to read the details."
+            "Open the super-admin support page to read it.",
         )
-        alert_operator(subject, body)
 
     @extend_schema(
         request=SupportTicketReplyRequestSerializer,

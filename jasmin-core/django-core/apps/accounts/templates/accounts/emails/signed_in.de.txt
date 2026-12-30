@@ -1,0 +1,7 @@
+Hallo {{ user.first_name|default:"zusammen" }},
+
+an deinem Konto bei {{ tenant_name }} hat sich am {{ signed_in_at }} jemand mit deinem Passwort angemeldet, von der IP-Adresse {{ ip_address }}.
+
+Warst du das selbst, ist nichts zu tun. Wenn nicht, setze sofort ein neues Passwort über „Passwort vergessen?“ – das beendet alle laufenden Sitzungen – und gib jemandem mit der Admin-Rolle Bescheid.
+
+— Das Team von {{ tenant_name }}

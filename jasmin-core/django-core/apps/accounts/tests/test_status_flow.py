@@ -1016,16 +1016,79 @@ class TestMemberViewSetCreateEnrol:
         assert resp.status_code == status.HTTP_201_CREATED, resp.data
         assert Member.objects.get(email="staff@example.com").user_id == staff.id
 
-    def test_user_with_existing_member_rejected(self, office_client, tenant):
+    def test_an_address_of_another_members_login_creates_an_unlinked_member(
+        self, office_client, tenant
+    ):
         client, _ = office_client
-        u = JasminUserFactory(email="dup@example.com", account_status="active")
-        MemberFactory(user=u, email="dup@example.com")
+        login = JasminUserFactory(email="dup@example.com", account_status="active")
+        holder = MemberFactory(user=login, email="dup@example.com")
+
         resp = client.post(
             self.URL,
             data=self._payload(email="dup@example.com"),
             format="json",
         )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert resp.data["email_has_login_of_other_member"] is True
+        assert resp.data["linked_user_info"] is None
+        added = Member.objects.exclude(pk=holder.pk).get(email="dup@example.com")
+        assert added.user_id is None
+        assert added.admin_confirmed is False
+        holder.refresh_from_db()
+        assert holder.user_id == login.pk
+        login.refresh_from_db()
+        assert login.roles == [Role.MEMBER]
+        assert login.account_status == "active"
+
+    def test_a_staff_login_of_another_member_needs_no_admin(
+        self, office_client, tenant
+    ):
+        """Nothing is linked, so there is nothing for an admin to decide."""
+        client, _ = office_client
+        staff = JasminUserFactory(email="staff@example.com", roles=[Role.OFFICE])
+        holder = MemberFactory(user=staff, email="staff@example.com")
+
+        resp = client.post(
+            self.URL, data=self._payload(email="staff@example.com"), format="json"
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert resp.data["email_has_login_of_other_member"] is True
+        added = Member.objects.exclude(pk=holder.pk).get(email="staff@example.com")
+        assert added.user_id is None
+
+    def test_an_inactive_login_of_another_member_is_refused(
+        self, office_client, tenant
+    ):
+        client, _ = office_client
+        login = JasminUserFactory(email="left@example.com", account_status="inactive")
+        MemberFactory(user=login, email="left@example.com")
+
+        resp = client.post(
+            self.URL, data=self._payload(email="left@example.com"), format="json"
+        )
+
         assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "member.user_in_blocked_status"
+        assert Member.objects.filter(email="left@example.com").count() == 1
+
+    @pytest.mark.parametrize("has_login", [True, False])
+    def test_the_answer_flags_no_other_member_otherwise(
+        self, office_client, tenant, has_login
+    ):
+        client, _ = office_client
+        if has_login:
+            JasminUserFactory(email="own@example.com", account_status="active")
+
+        resp = client.post(
+            self.URL, data=self._payload(email="own@example.com"), format="json"
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert resp.data["email_has_login_of_other_member"] is False
+        member = Member.objects.get(email="own@example.com")
+        assert (member.user_id is not None) is has_login
 
 
 @pytest.mark.django_db

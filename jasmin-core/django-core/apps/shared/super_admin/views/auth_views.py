@@ -36,6 +36,7 @@ from core.jwt_tokens import encoded_token
 from core.serializers import ErrorResponseSerializer
 from core.throttling import set_throttle_scope
 
+from ..alerts import alert_super_admin_locked, alert_super_admin_sign_in
 from ..errors import (
     NotSuperAdminToken,
     RefreshTokenInvalid,
@@ -328,6 +329,8 @@ def super_admin_login_view(request: Request) -> Response:
 
     with schema_context("public"):
         if user is None:
+            # No alert when this locks: there is no account, and anyone could
+            # set such mails off.
             register_failure(account_key)
             logger.warning(
                 "superadmin.login.failed user=%s ip=%s reason=user_not_found",
@@ -337,12 +340,14 @@ def super_admin_login_view(request: Request) -> Response:
             raise SuperAdminInvalidCredentials("Invalid credentials")
 
         if not user.check_password(password):
-            register_failure(account_key)
+            locked = register_failure(account_key)
             logger.warning(
                 "superadmin.login.failed user=%s ip=%s reason=invalid_password",
                 email,
                 client_ip(request),
             )
+            if locked:
+                alert_super_admin_locked()
             raise SuperAdminInvalidCredentials("Invalid credentials")
 
         if not user.is_active:
@@ -361,7 +366,9 @@ def super_admin_login_view(request: Request) -> Response:
             user.email,
             client_ip(request),
         )
-        return _build_super_admin_session_response(user)
+        response = _build_super_admin_session_response(user)
+        alert_super_admin_sign_in()
+        return response
 
 
 # DRF reads ``throttle_scope`` off the wrapped view CLASS, not the function
@@ -565,11 +572,14 @@ def super_admin_step_up_view(request: Request) -> Response:
     # the ``super_admin_login`` throttle scope this endpoint shares.
     password = body(request).get("password") or ""
     if not password or not user.check_password(password):
-        register_failure(email)
+        locked = register_failure(email)
         logger.warning(
-            "superadmin.step_up.verify_failed user=%s",
+            "superadmin.step_up.verify_failed user=%s ip=%s",
             email,
+            client_ip(request),
         )
+        if locked:
+            alert_super_admin_locked()
         raise InvalidCredentials("Incorrect password.")
 
     current_payload = getattr(request.auth, "payload", None) or {}
@@ -585,8 +595,9 @@ def super_admin_step_up_view(request: Request) -> Response:
 
     reset_failures(email)
     logger.info(
-        "superadmin.step_up.verified user=%s ttl=%ss",
+        "superadmin.step_up.verified user=%s ip=%s ttl=%ss",
         email,
+        client_ip(request),
         settings.STEP_UP_TTL_SECONDS,
     )
     return Response(

@@ -49,12 +49,15 @@ def is_locked(email: str | None) -> bool:
     return cache.get(_LOCK_KEY.format(email=_normalise(email))) is not None
 
 
-def register_failure(email: str | None) -> None:
+def register_failure(email: str | None) -> bool:
     """Count a failed attempt and lock the account once the threshold is hit.
 
     The counter is seeded with its TTL on the first failure and incremented
     atomically thereafter, so the failure window slides from that first
     failure; the lock, once set, holds for the full lockout window.
+
+    Returns whether this failure reached the threshold. The count is atomic, so
+    of the failures that keep the lock going only the first answers True.
     """
     email = _normalise(email)
     window = settings.SUPER_ADMIN_LOGIN_LOCKOUT_SECONDS
@@ -72,6 +75,7 @@ def register_failure(email: str | None) -> None:
 
     if count >= settings.SUPER_ADMIN_LOGIN_MAX_FAILURES:
         cache.set(_LOCK_KEY.format(email=email), True, timeout=window)
+    return count == settings.SUPER_ADMIN_LOGIN_MAX_FAILURES
 
 
 def reset_failures(email: str | None) -> None:

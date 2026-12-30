@@ -10,6 +10,7 @@ What we lock here:
     canonical detail endpoint).
   * Fires once on the member and reseller lists for a caller who gets
     every row, not for a member or customer reading their own.
+  * Fires once on the member register's CSV export.
   * Does NOT fire on 404 — if the office didn't see the PII, no
     audit row.
   * Does NOT fire on 403 — same reason.
@@ -106,6 +107,32 @@ class TestMemberRetrieveLogging:
         assert response.status_code == 200
         [line] = _captured_pii_lines(caplog)
         assert "subject_id=list(filtered)" in line
+
+    def test_the_register_export_emits_one_pii_read_line(
+        self, api_client, tenant, user, caplog
+    ):
+        MemberFactory()
+        MemberFactory()
+
+        with caplog.at_level("INFO", logger="gdpr"):
+            response = api_client.get(
+                reverse("member-export-csv"),
+                {"date_from": "2026-01-01", "date_to": "2026-06-30"},
+            )
+
+        assert response.status_code == 200
+        [line] = _captured_pii_lines(caplog)
+        assert "subject_kind=commissioning.member" in line
+        assert "subject_id=export(register)" in line
+        assert f"actor={user.email}" in line
+        assert f"tenant={tenant.schema_name}" in line
+
+    def test_a_refused_register_export_emits_nothing(self, api_client, tenant, caplog):
+        with caplog.at_level("INFO", logger="gdpr"):
+            response = api_client.get(reverse("member-export-csv"))
+
+        assert response.status_code == 400
+        assert _captured_pii_lines(caplog) == []
 
     @pytest.mark.parametrize("roles", [["member"], ["member", "staff"]])
     def test_a_member_listing_their_own_row_emits_nothing(self, tenant, caplog, roles):

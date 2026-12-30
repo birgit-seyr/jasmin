@@ -8,10 +8,16 @@ that takes one; the query string goes whole and frame locals are never sent."""
 
 from __future__ import annotations
 
+import logging
+import sys
+
 import pytest
+from django.conf import settings
+from django.db import IntegrityError
 from django.urls import get_resolver
 
 from core.sentry_scrub import (
+    RowValueFormatter,
     before_breadcrumb,
     before_send,
     before_send_transaction,
@@ -31,6 +37,12 @@ NON_SECRET_PARAMS = {
     "member_id",
     "reseller_id",
 }
+
+# A constant, because a traceback prints the source line that raises.
+NAME_VIOLATION = (
+    'violates unique constraint "member_name_uniq"\n'
+    "DETAIL:  Key (last_name)=(Lovelace) already exists.\n"
+)
 
 
 def _url_formats(resolver, prefix=""):
@@ -91,6 +103,40 @@ class TestScrubPii:
         )
 
         assert scrub_pii(text) == text
+
+
+class TestRowValueFormatter:
+    def test_a_traceback_keeps_everything_but_the_row_values(self):
+        try:
+            try:
+                raise ValueError(NAME_VIOLATION)
+            except ValueError as error:
+                raise IntegrityError(NAME_VIOLATION) from error
+        except IntegrityError as error:
+            record = logging.LogRecord(
+                "jasmin.errors",
+                logging.ERROR,
+                __file__,
+                1,
+                "Unhandled exception: %s",
+                (error,),
+                sys.exc_info(),
+            )
+
+        text = RowValueFormatter("{message}", style="{").format(record)
+
+        assert "Lovelace" not in text
+        # In the message, in the driver's error and in Django's.
+        assert text.count("DETAIL:  <row values>") == 3
+        assert "member_name_uniq" in text
+        assert "The above exception was the direct cause" in text
+        assert text.count("Traceback (most recent call last):") == 2
+
+    def test_every_log_formatter_leaves_the_row_values_out(self):
+        assert {
+            formatter.get("class")
+            for formatter in settings.LOGGING["formatters"].values()
+        } == {"core.sentry_scrub.RowValueFormatter"}
 
 
 class TestBeforeBreadcrumb:

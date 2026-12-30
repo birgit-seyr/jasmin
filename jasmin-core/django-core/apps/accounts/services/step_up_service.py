@@ -41,6 +41,7 @@ from apps.accounts.errors import (
     TwoFactorCodeRequired,
     TwoFactorInvalidCode,
 )
+from core.tenant_db import connection
 
 from . import two_factor_service
 
@@ -65,6 +66,7 @@ def verify_and_issue_step_up_token(
     password: str,
     totp_code: str | None,
     current_access_payload: dict[str, Any] | None,
+    ip_address: str,
 ) -> str:
     """Verify password (and optionally TOTP) and mint a step-up token.
 
@@ -87,6 +89,8 @@ def verify_and_issue_step_up_token(
         ``request.auth.payload`` from the view. The carry-along
         claims (``tenant_id``, etc.) are copied to the new token so
         the rotation doesn't lose tenant context.
+    ip_address:
+        The caller's address, for the log lines.
 
     Returns
     -------
@@ -107,8 +111,10 @@ def verify_and_issue_step_up_token(
         # Log first, then raise — InvalidCredentials is mapped by the
         # global handler to a canonical Jasmin error response.
         logger.warning(
-            "step_up.verify_failed user=%s reason=password",
+            "step_up.verify_failed user=%s tenant=%s ip=%s reason=password",
             user.email,
+            connection.schema_name,
+            ip_address,
         )
         raise InvalidCredentials("Incorrect password.")
 
@@ -126,8 +132,10 @@ def verify_and_issue_step_up_token(
             two_factor_service.verify_code(user=user, code=totp_code)
         except TwoFactorInvalidCode:
             logger.warning(
-                "step_up.verify_failed user=%s reason=totp",
+                "step_up.verify_failed user=%s tenant=%s ip=%s reason=totp",
                 user.email,
+                connection.schema_name,
+                ip_address,
             )
             raise TwoFactorInvalidCode("Invalid two-factor code.") from None
 
@@ -143,8 +151,10 @@ def verify_and_issue_step_up_token(
     new_access["step_up_verified_at"] = int(time.time())
 
     logger.info(
-        "step_up.verified user=%s ttl=%ss",
+        "step_up.verified user=%s tenant=%s ip=%s ttl=%ss",
         user.email,
+        connection.schema_name,
+        ip_address,
         settings.STEP_UP_TTL_SECONDS,
     )
     return str(new_access)

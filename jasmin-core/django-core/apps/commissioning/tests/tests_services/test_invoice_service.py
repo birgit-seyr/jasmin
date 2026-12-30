@@ -26,6 +26,7 @@ from apps.commissioning.services.invoice_service import InvoiceService
 from apps.commissioning.tests.factories import (
     CrateFactory,
     DeliveryNoteContentFactory,
+    InvoiceResellerFactory,
     JasminUserFactory,
     OrderFactory,
     ResellerFactory,
@@ -308,7 +309,7 @@ class TestCreateSummaryInvoice:
 # ---------------------------------------------------------------------------
 
 
-def _corrupt_document_hash(invoice, value: str) -> None:
+def _corrupt_document_hash(invoice, value: str | None) -> None:
     """Overwrite a finalized invoice's stored ``document_hash`` OUT OF BAND."""
     _write_out_of_band(invoice, "document_hash", value)
 
@@ -469,6 +470,23 @@ class TestFindDriftedInvoices:
         assert record["number"] == invoice.number
         assert record["stored"] == "deadbeef" * 8
         assert record["recomputed"] == genuine_hash
+
+    @pytest.mark.parametrize("emptied", [None, ""])
+    def test_a_finalized_invoice_without_a_hash_is_reported(self, tenant, emptied):
+        invoice = _finalized_invoice(tenant)
+        genuine_hash = invoice.document_hash
+
+        _corrupt_document_hash(invoice, emptied)
+
+        [record] = find_drifted_invoices()
+        assert record["id"] == str(invoice.id)
+        assert record["stored"] == ""
+        assert record["recomputed"] == genuine_hash
+
+    def test_a_draft_without_a_hash_is_not_reported(self, tenant):
+        InvoiceResellerFactory()
+
+        assert find_drifted_invoices() == []
 
     def test_untampered_finalized_invoice_does_not_drift(self, tenant):
         # Guards the other direction: a correct detector must NOT flag an

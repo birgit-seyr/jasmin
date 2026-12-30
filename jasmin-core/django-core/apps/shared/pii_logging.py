@@ -2,10 +2,10 @@
 
 ``PIIReadLoggingMixin`` — Art. 5(2) accountability: writes one structured
 ``pii.read`` log line per successful ``.retrieve()`` on a PII-bearing
-viewset, and per list read where the viewset asks for it. The brute-force /
-mass-delete / SAR burst alerts already cover anomalous traffic; this fills
-the "routine office curiosity" gap that auditlog (which only records writes)
-doesn't catch.
+viewset, and per list read or export where the viewset asks for it. The
+alerts on bursts of failed sign-ins, mass deletions and deletion requests
+already cover anomalous traffic; this fills the "routine office curiosity"
+gap that auditlog (which only records writes) doesn't catch.
 
 Lives in the always-shared layer so any app can mount it without crossing a
 feature boundary — it's used by ``commissioning`` (Member / Reseller
@@ -21,8 +21,9 @@ Design choices baked in:
     is logged only where the viewset calls ``_log_pii_list_read`` from its
     own ``list()``: the member and reseller lists for the callers who get
     every row, which carry the whole record (address, email, birth date,
-    notes), and the billing profiles. One line per request, naming its
-    scope, never one per row.
+    notes), and the billing profiles. The member register's CSV export logs
+    itself the same way. One line per request, naming its scope, never one
+    per row.
   * Logs ONLY on success (HTTP 2xx). 403 / 404 paths never produce a
     ``pii.read`` line, because the office didn't actually see the PII.
 """
@@ -112,14 +113,15 @@ class PIIReadLoggingMixin:
             logger.exception("pii.read.logging_failed")
 
     def _log_pii_list_read(self, request: Any, subject_id: str) -> None:
-        """Accountability log for a list that carries personal data.
+        """Accountability log for a list or an export that carries personal data.
 
-        ``retrieve`` is logged automatically; a list only when its viewset calls
-        this from its own ``list()`` override, as the member, reseller and
-        billing-profile lists do, so a bulk read leaves an Art. 5(2) trail too.
-        ``subject_id`` describes the scope (e.g. ``"list(all)"`` /
-        ``"list(member=ab12)"``) and may embed a raw query-parameter value, so
-        it is sanitized like every other interpolated field.
+        ``retrieve`` is logged automatically; a bulk read only when its viewset
+        calls this, from its own ``list()`` override as the member, reseller and
+        billing-profile lists do, or from the action of an export, so it leaves
+        an Art. 5(2) trail too. ``subject_id`` describes the scope (e.g.
+        ``"list(all)"`` / ``"list(member=ab12)"`` / ``"export(register)"``) and
+        may embed a raw query-parameter value, so it is sanitized like every
+        other interpolated field.
         """
         try:
             logger.info(

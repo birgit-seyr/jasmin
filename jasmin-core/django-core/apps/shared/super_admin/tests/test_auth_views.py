@@ -1001,6 +1001,61 @@ class TestStepUpAccountLockout:
 
 
 # ---------------------------------------------------------------------------
+# Emails to the platform operator
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+class TestOperatorAlerts:
+    @pytest.fixture(autouse=True)
+    def _low_threshold(self, settings):
+        settings.SUPER_ADMIN_LOGIN_MAX_FAILURES = 3
+
+    def test_a_sign_in_is_mailed_without_naming_the_account(
+        self, factory, super_admin, mailoutbox, django_capture_on_commit_callbacks
+    ):
+        with django_capture_on_commit_callbacks(execute=True):
+            response = _login(
+                factory, email=SUPER_ADMIN_EMAIL, password=SUPER_ADMIN_PASSWORD
+            )
+
+        assert response.status_code == 200
+        assert len(mailoutbox) == 1
+        assert mailoutbox[0].subject.endswith("[jasmin] Super-admin sign-in")
+        assert SUPER_ADMIN_EMAIL not in mailoutbox[0].body
+
+    def test_a_lock_is_mailed_once_however_many_attempts_follow(
+        self, factory, super_admin, mailoutbox, django_capture_on_commit_callbacks
+    ):
+        with django_capture_on_commit_callbacks(execute=True):
+            for _ in range(5):
+                _login(factory, email=SUPER_ADMIN_EMAIL, password="wrong")
+
+        assert len(mailoutbox) == 1
+        assert mailoutbox[0].subject.endswith("[jasmin] Super-admin account locked")
+        assert SUPER_ADMIN_EMAIL not in mailoutbox[0].body
+
+    def test_wrong_passwords_at_the_step_up_mail_the_lock_once(
+        self, factory, super_admin, mailoutbox, django_capture_on_commit_callbacks
+    ):
+        with django_capture_on_commit_callbacks(execute=True):
+            for _ in range(5):
+                _step_up(factory, super_admin, {"password": "wrong"})
+
+        assert len(mailoutbox) == 1
+        assert mailoutbox[0].subject.endswith("[jasmin] Super-admin account locked")
+
+    def test_an_address_without_an_account_mails_nothing(
+        self, factory, _tenant_schema, mailoutbox, django_capture_on_commit_callbacks
+    ):
+        with django_capture_on_commit_callbacks(execute=True):
+            for _ in range(4):
+                _login(factory, email="nobody@example.com", password="wrong")
+
+        assert mailoutbox == []
+
+
+# ---------------------------------------------------------------------------
 # Non-object / non-string request bodies
 # ---------------------------------------------------------------------------
 

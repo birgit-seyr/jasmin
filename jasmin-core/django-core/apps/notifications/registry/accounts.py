@@ -277,4 +277,38 @@ ACCOUNTS_SPECS: dict[str, EmailTemplateSpec] = {
             "removed_at": "20.12.2026, 09:15",
         },
     ),
+    "accounts.signed_in": EmailTemplateSpec(
+        slug="accounts.signed_in",
+        label="Anmeldung am Konto",
+        description=(
+            "Wird nach jeder Anmeldung an einem Konto mit der Rolle Büro, "
+            "Vorstand oder Admin an dessen Inhaber*in gesendet. Wer sich nicht "
+            "selbst angemeldet hat, merkt so, dass jemand das eigene Passwort "
+            "kennt."
+        ),
+        default_template="accounts/emails/signed_in",
+        default_subject="Anmeldung an deinem Konto bei {{ tenant_name }}",
+        default_subject_en="Sign-in to your account at {{ tenant_name }}",
+        category="users",
+        variables=[
+            TENANT_NAME,
+            USER_FIRST,
+            EmailVariable(
+                name="signed_in_at",
+                label="Zeitpunkt",
+                description="Wann die Anmeldung war.",
+            ),
+            EmailVariable(
+                name="ip_address",
+                label="IP-Adresse",
+                description="Von welcher IP-Adresse die Anmeldung kam.",
+            ),
+        ],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "user": {"first_name": "Maria"},
+            "signed_in_at": "30.12.2026, 08:40",
+            "ip_address": "203.0.113.7",
+        },
+    ),
 }

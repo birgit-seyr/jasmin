@@ -192,13 +192,13 @@ LOGGING: dict = {
     "version": 1,
     "disable_existing_loggers": False,
     "filters": {
-        # Injects the request id onto every LogRecord as ``request_id`` so the
-        # formatter below can render it. Logs that run outside a request
-        # (Huey tasks, management commands) get "-".
+        # Puts the request id onto every LogRecord as ``request_id`` for the
+        # formatter below; outside a request (Huey, commands) it is "-".
         "request_id": {"()": "core.middleware.RequestIdLogFilter"},
     },
     "formatters": {
         "verbose": {
+            "class": "core.sentry_scrub.RowValueFormatter",
             "format": "{asctime} {request_id} {levelname:8s} {name:20s} {message}",
             "style": "{",
         },
@@ -782,8 +782,8 @@ AXES_CLIENT_IP_CALLABLE = "apps.shared.request_utils.lockout_client_ip"
 # it can't be bypassed by host routing, using the same trusted client IP
 # (``TRUSTED_PROXY_COUNT``) as throttle/lockout keying.
 #
-# Comma-separated IPs / CIDRs (v4 or v6), e.g.
-#   SUPER_ADMIN_ALLOWED_IPS="203.0.113.42,198.51.100.0/29,2001:db8::/64"
+# Comma-separated IPv4 addresses / CIDRs (the gateway sees no IPv6 client), e.g.
+#   SUPER_ADMIN_ALLOWED_IPS="203.0.113.42,198.51.100.0/29"
 # UNSET / empty -> middleware is a no-op (dev, and deployments relying solely on
 # the nginx allowlist, keep working). Keep this in sync with
 # nginx/super_admin_allowlist/super_admin_allowed_ips.conf when set.
@@ -968,7 +968,8 @@ TWO_FACTOR_REQUIRED_ROLES: list[str] = [
 # Ships dormant: when ``FRIENDLY_CAPTCHA_ENABLED=False`` the verifier
 # is a no-op and the endpoints accept requests with no FC solution
 # token. To turn it on:
-#   1. Sign the Friendly Captcha DPA, create an application, and copy its
+#   1. Sign the Friendly Captcha DPA on a plan that includes the EU endpoint,
+#      create an application, enable the EU endpoint for it, and copy its
 #      sitekey and an API key.
 #   2. Set ``FRIENDLY_CAPTCHA_SITEKEY`` and ``FRIENDLY_CAPTCHA_SECRET`` (the
 #      API key) in the prod env.
@@ -982,14 +983,11 @@ FRIENDLY_CAPTCHA_ENABLED = (
 )
 FRIENDLY_CAPTCHA_SITEKEY = os.environ.get("FRIENDLY_CAPTCHA_SITEKEY", "").strip()
 FRIENDLY_CAPTCHA_SECRET = os.environ.get("FRIENDLY_CAPTCHA_SECRET", "").strip()
-# The v2 siteverify endpoint on the API the frontend widget talks to (the
-# SDK's default, global). The EU endpoint,
-# https://eu.frcapi.com/api/v2/captcha/siteverify, only verifies tokens from a
-# widget pointed at the EU API, which the frontend doesn't do.
-FRIENDLY_CAPTCHA_VERIFY_URL = os.environ.get(
-    "FRIENDLY_CAPTCHA_VERIFY_URL",
-    "https://global.frcapi.com/api/v2/captcha/siteverify",
-)
+# The siteverify endpoint of the EU API, hosted in Germany, which the widget
+# uses too (react-core's FriendlyCaptcha.tsx). Not an environment variable: a
+# global URL in .env would send visitors' tokens to the global API with nothing
+# to show for it, while the GDPR records name Germany.
+FRIENDLY_CAPTCHA_VERIFY_URL = "https://eu.frcapi.com/api/v2/captcha/siteverify"
 # Hard timeout for the verification call. If FC's API is unreachable
 # within this window the verifier raises ``CaptchaVerificationFailed``
 # (fail-CLOSED). Flip to fail-open only if you're willing to accept

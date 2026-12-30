@@ -107,7 +107,7 @@ def _seal(canonical: bytes, key: str) -> str:
 
 def find_drifted_invoices() -> list[dict]:
     """Iterate every finalized invoice and return drift records for
-    any whose stored hash no longer matches the recomputed hash.
+    any whose stored hash is missing or no longer matches the recomputed hash.
 
     Returns ``[{"id", "number", "prefix", "stored", "recomputed"}, ...]``.
     Used for tamper detection on commercial documents by the nightly
@@ -117,8 +117,6 @@ def find_drifted_invoices() -> list[dict]:
     drift: list[dict] = []
     finalized = (
         InvoiceReseller.objects.filter(is_finalized=True)
-        .exclude(document_hash__isnull=True)
-        .exclude(document_hash="")
         # build_hash_payload reads invoice.reseller per row. (items /
         # crate_items are intentionally NOT prefetched: build_hash_payload
         # iterates them via .order_by("pk"), and that SQL ordering is part
@@ -128,9 +126,9 @@ def find_drifted_invoices() -> list[dict]:
         .select_related("reseller")
     )
     for invoice in finalized.iterator():
-        stored = invoice.document_hash
-        if not stored:  # the query leaves unsealed invoices out
-            continue
+        # Finalizing seals every invoice, so a missing hash is drift as well: it
+        # matches no key.
+        stored = invoice.document_hash or ""
         canonical = _canonical_bytes(invoice)
         recomputed = _seal(canonical, settings.INVOICE_HASH_KEY)
         # An invoice sealed before a key rotation verifies under the key it

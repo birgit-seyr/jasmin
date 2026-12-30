@@ -226,7 +226,7 @@ def confirm_enrollment(*, user: JasminUser, code: str) -> EnrolmentResult:
         device.pk,
         len(codes),
     )
-    _send_notice(
+    send_account_notice(
         user,
         slug="accounts.two_factor_enrolled",
         event="2fa.enrolled_email",
@@ -235,14 +235,20 @@ def confirm_enrollment(*, user: JasminUser, code: str) -> EnrolmentResult:
     return EnrolmentResult(recovery_codes=codes)
 
 
-def _send_notice(
-    user: JasminUser, *, slug: str, event: str, time_variable: str
+def send_account_notice(
+    user: JasminUser,
+    *,
+    slug: str,
+    event: str,
+    time_variable: str,
+    extra_context: dict[str, str] | None = None,
 ) -> None:
-    """Tell the account's owner that its 2FA was set up or removed, so a change
-    made with a stolen password or session doesn't go unnoticed. The worker
-    sends it: the change is saved by now, and a slow or failing SMTP server
-    mustn't hold up the response. The time goes into ``time_variable``, the
-    name the slug's templates use, a farm's own edited copy included."""
+    """Tell the account's owner that its 2FA was set up or removed, or that
+    someone signed in with it, so the use of a stolen password or session
+    doesn't go unnoticed. The worker sends it: the change is saved by now, and
+    a slow or failing SMTP server mustn't hold up the response. The time goes
+    into ``time_variable``, the name the slug's templates use, a farm's own
+    edited copy included."""
     from apps.accounts.tasks import send_sign_in_email
     from apps.shared.display_formats import DisplayFormats
     from apps.shared.tenant_urls import tenant_name
@@ -257,6 +263,7 @@ def _send_notice(
             "tenant_name": tenant_name(),
             "user": {"first_name": user.first_name},
             time_variable: DisplayFormats.current().format_datetime(timezone.now()),
+            **(extra_context or {}),
         },
         related_object_type="user",
         related_object_id=str(user.id),
@@ -345,7 +352,7 @@ def disable(*, user: JasminUser, code: str) -> None:
 
 
 def _send_removal_notice(user: JasminUser) -> None:
-    _send_notice(
+    send_account_notice(
         user,
         slug="accounts.two_factor_removed",
         event="2fa.removed_email",

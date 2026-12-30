@@ -721,7 +721,8 @@ class TestEndToEndInvitation:
         assert accept.status_code == status.HTTP_200_OK, accept.data
 
         # 4. The user can now log in.
-        login = _login(anon, "e2e_inv@example.com", "InvE2E!42xyzabc")
+        with patch("apps.accounts.tasks.send_sign_in_email"):
+            login = _login(anon, "e2e_inv@example.com", "InvE2E!42xyzabc")
         assert login.status_code == status.HTTP_200_OK, login.data
 
 

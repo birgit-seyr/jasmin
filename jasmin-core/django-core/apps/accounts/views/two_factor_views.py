@@ -60,6 +60,7 @@ from ..services import (
     end_replaced_sign_in,
     issue_post_two_factor_tokens,
     login_lockout,
+    notify_of_sign_in,
     restart_session,
     revoke_all_sessions,
     two_factor_service,
@@ -261,6 +262,7 @@ def two_factor_verify_view(request):
     end_replaced_sign_in(
         get_tenant_refresh_token(request), tenant_schema=tenant.schema_name
     )
+    notify_of_sign_in(user, ip_address=client_ip(request))
     response = Response(
         _login_payload(result=result, tenant=tenant),
         status=status.HTTP_200_OK,

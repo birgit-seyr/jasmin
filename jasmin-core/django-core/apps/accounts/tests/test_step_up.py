@@ -245,6 +245,37 @@ def test_step_up_correct_password_returns_rotated_token(api_client, user, step_u
     assert 0 <= age <= 5
 
 
+@override_settings(STEP_UP_TTL_SECONDS=300)
+def test_step_up_logs_the_user_the_tenant_and_the_address(
+    api_client, user, tenant, step_up_url
+):
+    user.set_password("step-up-test-pw-Zx9!")
+    user.save(update_fields=["password"])
+
+    with patch("apps.accounts.services.step_up_service.logger") as logger:
+        for password in ("definitely-not-the-password", "step-up-test-pw-Zx9!"):
+            api_client.post(
+                step_up_url,
+                {"password": password},
+                format="json",
+                REMOTE_ADDR="203.0.113.7",
+            )
+
+    logger.warning.assert_called_once_with(
+        "step_up.verify_failed user=%s tenant=%s ip=%s reason=password",
+        user.email,
+        tenant.schema_name,
+        "203.0.113.7",
+    )
+    logger.info.assert_called_once_with(
+        "step_up.verified user=%s tenant=%s ip=%s ttl=%ss",
+        user.email,
+        tenant.schema_name,
+        "203.0.113.7",
+        300,
+    )
+
+
 # --------------------------------------------------------------------- #
 # End-to-end: gated endpoint                                            #
 # --------------------------------------------------------------------- #
@@ -441,5 +472,6 @@ def test_step_up_token_ends_when_the_presented_token_would(user):
             password="step-up-test-pw-Zx9!",
             totp_code=None,
             current_access_payload=presented.payload,
+            ip_address="203.0.113.7",
         )
         assert AccessToken(issued)["exp"] == presented["exp"]

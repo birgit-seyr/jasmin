@@ -70,9 +70,9 @@ def check_all_invoice_hashes() -> list[str]:
     if drifted:
         alert_operator(
             "Finalized invoices changed after finalization",
-            "The nightly check found finalized invoices whose stored hash no "
-            "longer matches their content, which can mean tampering:\n\n"
-            + "\n".join(drifted),
+            "The nightly check found finalized invoices whose stored hash is "
+            "missing or no longer matches their content, which can mean "
+            "tampering:\n\n" + "\n".join(drifted),
         )
     return drifted
 

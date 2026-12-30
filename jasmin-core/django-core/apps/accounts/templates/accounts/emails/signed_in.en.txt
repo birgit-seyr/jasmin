@@ -1,0 +1,7 @@
+Hi {{ user.first_name|default:"there" }},
+
+Someone signed in to your account at {{ tenant_name }} with your password on {{ signed_in_at }}, from the IP address {{ ip_address }}.
+
+If that was you, there is nothing to do. If not, set a new password right away through "Forgot your password?", which ends every session, and tell one of the farm's admins.
+
+— The {{ tenant_name }} team

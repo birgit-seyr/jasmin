@@ -25,6 +25,7 @@ class TestInvoiceHashDriftAlert:
 
         assert len(mailoutbox) == 1
         assert "invoice RE7 (id inv-1)" in mailoutbox[0].body
+        assert "missing or no longer matches" in mailoutbox[0].body
 
     def test_no_drift_sends_nothing(
         self, tenant, mailoutbox, django_capture_on_commit_callbacks

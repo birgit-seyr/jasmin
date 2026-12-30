@@ -935,6 +935,17 @@ class TenantEmailConfig(models.Model):
             tenant__schema_name=schema_name, is_active=True
         ).first()
 
+    @classmethod
+    def schema_has_smtp_host(cls, schema_name: str) -> bool:
+        """Whether the tenant has an SMTP host of its own. Reads that column only:
+        a stored password no key decrypts must not fail the caller."""
+        host = (
+            cls.objects.filter(tenant__schema_name=schema_name, is_active=True)
+            .values_list("smtp_host", flat=True)
+            .first()
+        )
+        return bool((host or "").strip())
+
     @property
     def has_smtp_configured(self) -> bool:
         """Whether this tenant has its OWN SMTP host set.

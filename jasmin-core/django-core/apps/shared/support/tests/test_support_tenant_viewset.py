@@ -207,15 +207,20 @@ class TestAdminEmail:
     ):
         with mock.patch("apps.shared.ops_alerts.mail_admins") as m:
             with django_capture_on_commit_callbacks(execute=True):
-                api_client.post(
+                resp = api_client.post(
                     LIST_URL,
                     {"subject": "Secret member data", "description": "PII in body"},
                     format="json",
                 )
         m.assert_called_once()
-        # Minimal body — the free-text description must NOT leak into the alert.
-        body = m.call_args.kwargs["message"]
-        assert "PII in body" not in body
+        subject = m.call_args.kwargs["subject"]
+        message = m.call_args.kwargs["message"]
+        assert resp.data["id"] in subject
+        assert "test_pytest" in message
+        # Neither the free text nor who wrote it leaves by mail.
+        for private in ("Secret member data", "PII in body", user.email, user.name):
+            assert private not in subject
+            assert private not in message
 
 
 @pytest.mark.django_db

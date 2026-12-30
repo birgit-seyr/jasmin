@@ -23,6 +23,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken, Token
 
+from apps.authz.roles import Role
 from core.jwt_tokens import encoded_token
 
 from ..errors import (
@@ -155,6 +156,34 @@ def issue_post_two_factor_tokens(*, user: JasminUser, tenant) -> LoginResult:
     + 6-digit code have validated.
     """
     return _issue_login_tokens(user=user, tenant=tenant)
+
+
+def notify_of_sign_in(user: JasminUser, *, ip_address: str) -> None:
+    """Email the holder of an office, management or admin login that someone
+    signed in with it.
+
+    Called by the sign-in views, not where the tokens are issued: a restarted
+    session is no sign-in, and a host mints its own sessions there. A farm
+    without a mail server of its own sends none, and a queue that can't be
+    reached never fails the sign-in.
+    """
+    from apps.shared.tenants.models import TenantEmailConfig
+    from core.tenant_db import connection
+
+    if not user.has_any_role((Role.OFFICE, Role.MANAGEMENT, Role.ADMIN)):
+        return
+    if not TenantEmailConfig.schema_has_smtp_host(connection.schema_name):
+        return
+    try:
+        two_factor_service.send_account_notice(
+            user,
+            slug="accounts.signed_in",
+            event="login.notice_email",
+            time_variable="signed_in_at",
+            extra_context={"ip_address": ip_address},
+        )
+    except RedisError:
+        logger.exception("login.notice_not_queued user=%s", user.pk)
 
 
 def _issue_login_tokens(*, user: JasminUser, tenant) -> LoginResult:

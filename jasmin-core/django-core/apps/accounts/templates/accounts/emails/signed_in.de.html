@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Anmeldung am Konto</title>
+  </head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1f1f1f; max-width: 560px; margin: 0 auto; padding: 24px;">
+    <h1 style="font-size: 22px; font-weight: 600; margin-bottom: 16px;">
+      Hallo {{ user.first_name|default:"zusammen" }},
+    </h1>
+
+    <p>
+      an deinem Konto bei
+      {% if tenant_name %}<strong>{{ tenant_name }}</strong>{% else %}der Plattform{% endif %}
+      hat sich am {{ signed_in_at }} jemand mit deinem Passwort angemeldet, von der
+      IP-Adresse {{ ip_address }}.
+    </p>
+
+    <p>
+      Warst du das selbst, ist nichts zu tun. Wenn nicht, setze sofort ein neues
+      Passwort über „Passwort vergessen?“ – das beendet alle laufenden Sitzungen –
+      und gib jemandem mit der Admin-Rolle Bescheid.
+    </p>
+
+    <p style="color: #777; font-size: 13px; margin-top: 32px;">
+      — Das Team von {{ tenant_name }}
+    </p>
+  </body>
+</html>

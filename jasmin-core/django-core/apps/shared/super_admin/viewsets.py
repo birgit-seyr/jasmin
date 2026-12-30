@@ -55,6 +55,7 @@ from core.errors import BadRequestError, NotFoundError
 from core.lookup import get_or_404
 from core.serializers import ErrorResponseSerializer
 
+from .alerts import alert_tenant_login_change
 from .errors import (
     DomainInUse,
     InvalidRoles,
@@ -369,6 +370,7 @@ class TenantManagementViewSet(ViewSet):
             admin_email,
             client_ip(request),
         )
+        alert_tenant_login_change("Tenant and its first admin created", tenant)
         return Response(
             {
                 "id": tenant.id,
@@ -641,6 +643,7 @@ class TenantManagementViewSet(ViewSet):
                 email,
                 client_ip(request),
             )
+            alert_tenant_login_change("Tenant admin created", tenant)
 
             return Response(
                 {
@@ -748,6 +751,7 @@ class TenantManagementViewSet(ViewSet):
                     sorted(roles),
                     client_ip(request),
                 )
+                alert_tenant_login_change("Tenant user created", tenant)
 
                 return Response(
                     {
@@ -866,6 +870,8 @@ class TenantManagementViewSet(ViewSet):
                     sorted(roles),
                     client_ip(request),
                 )
+                if set(roles) != set(previous_roles):
+                    alert_tenant_login_change("Tenant user's roles changed", tenant)
 
                 return Response(
                     {

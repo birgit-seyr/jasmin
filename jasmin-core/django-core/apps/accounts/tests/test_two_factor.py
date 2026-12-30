@@ -919,6 +919,9 @@ class TestEnrolmentDeadlockFix:
         )
 
         assert confirm.status_code == status.HTTP_200_OK
+        # Only the enrolment notice: the sign-in follows with the code.
+        assert queued_emails.call_count == 1
+        assert queued_emails.call_args.kwargs["slug"] == "accounts.two_factor_enrolled"
         assert queued_emails.call_args.kwargs["to_emails"] == ["gated-ends@example.com"]
         assert TENANT_REFRESH_COOKIE not in confirm.cookies
         with pytest.raises(InvalidToken):
@@ -1053,6 +1056,7 @@ class TestStepUpWithTotp:
             password=self.PASSWORD,
             totp_code=totp_code,
             current_access_payload=None,
+            ip_address="203.0.113.7",
         )
 
     def test_a_valid_code_issues_the_token(self, tenant):
@@ -1086,7 +1090,10 @@ class TestStepUpWithTotp:
             self._step_up(user, code)
 
         logger.warning.assert_called_once_with(
-            "step_up.verify_failed user=%s reason=totp", user.email
+            "step_up.verify_failed user=%s tenant=%s ip=%s reason=totp",
+            user.email,
+            tenant.schema_name,
+            "203.0.113.7",
         )
 
     def test_the_endpoint_checks_the_password_before_it_asks_for_the_code(

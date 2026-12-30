@@ -24,6 +24,8 @@ schema, set ``is_super_admin=True`` on the instance, and pass it via
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from django.db import IntegrityError, ProgrammingError
 from django_tenants.utils import schema_context
@@ -1030,6 +1032,138 @@ class TestResellerLink:
         assert response.status_code == 200, response.data
         reseller.refresh_from_db()
         assert (reseller.linked_user_id == user.id) is stays_linked
+
+
+@pytest.mark.django_db
+class TestOperatorAlerts:
+    """The operator hears of a login created or given other roles here, by the
+    tenant's schema only."""
+
+    EMAIL = "alerted-login@example.com"
+
+    @pytest.fixture
+    def operator_alert(self):
+        with patch("apps.shared.super_admin.alerts.alert_operator") as alert:
+            yield alert
+
+    def _post(self, factory, super_admin, action, payload, **url_kwargs):
+        request = factory.post("/tenants/", payload, format="json")
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        return _dispatch({"post": action}, request, **url_kwargs)
+
+    def _set_roles(self, factory, tenant, super_admin, user, roles):
+        request = factory.patch(
+            f"/tenants/{tenant.id}/users/{user.id}/roles/",
+            {"roles": roles},
+            format="json",
+        )
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        return _dispatch(
+            {"patch": "update_user_roles"}, request, pk=tenant.id, user_id=user.id
+        )
+
+    @staticmethod
+    def _assert_alerted_once(operator_alert, subject, email):
+        operator_alert.assert_called_once()
+        sent_subject, message = operator_alert.call_args.args
+        assert sent_subject == subject
+        assert email not in message
+
+    def test_a_new_tenant_with_its_first_admin(
+        self, factory, tenant, super_admin, operator_alert, monkeypatch
+    ):
+        from apps.shared.tenants.services import TenantService
+
+        monkeypatch.setattr(
+            TenantService, "provision_tenant", lambda self, **kwargs: {"tenant": tenant}
+        )
+        response = self._post(
+            factory,
+            super_admin,
+            "create",
+            {
+                "schema_name": "alerted_tenant",
+                "name": "X",
+                "domain": "alerted.example.com",
+                "admin_email": self.EMAIL,
+                "admin_password": _STRONG_PW,
+            },
+        )
+
+        assert response.status_code == 201, response.data
+        self._assert_alerted_once(
+            operator_alert,
+            f"Tenant and its first admin created: {tenant.schema_name}",
+            self.EMAIL,
+        )
+
+    def test_a_new_tenant_admin(self, factory, tenant, super_admin, operator_alert):
+        payload = {
+            "first_name": "New",
+            "last_name": "Admin",
+            "email": self.EMAIL,
+            "password": _STRONG_PW,
+        }
+        response = self._post(
+            factory, super_admin, "create_admin", payload, pk=tenant.id
+        )
+
+        assert response.status_code == 201, response.data
+        self._assert_alerted_once(
+            operator_alert, f"Tenant admin created: {tenant.schema_name}", self.EMAIL
+        )
+
+    def test_a_new_tenant_user(self, factory, tenant, super_admin, operator_alert):
+        payload = {
+            "first_name": "New",
+            "last_name": "User",
+            "email": self.EMAIL,
+            "password": _STRONG_PW,
+            "roles": ["office"],
+        }
+        response = self._post(
+            factory, super_admin, "create_user", payload, pk=tenant.id
+        )
+
+        assert response.status_code == 201, response.data
+        self._assert_alerted_once(
+            operator_alert, f"Tenant user created: {tenant.schema_name}", self.EMAIL
+        )
+
+    def test_changed_roles(self, factory, tenant, super_admin, operator_alert):
+        user = JasminUserFactory(roles=["office"])
+        response = self._set_roles(
+            factory, tenant, super_admin, user, ["admin", "office"]
+        )
+
+        assert response.status_code == 200, response.data
+        self._assert_alerted_once(
+            operator_alert,
+            f"Tenant user's roles changed: {tenant.schema_name}",
+            user.email,
+        )
+
+    def test_the_same_roles_again_alert_nobody(
+        self, factory, tenant, super_admin, operator_alert
+    ):
+        user = JasminUserFactory(roles=["office"])
+        response = self._set_roles(factory, tenant, super_admin, user, ["office"])
+
+        assert response.status_code == 200, response.data
+        assert not operator_alert.called
+
+    def test_a_refused_change_alerts_nobody(
+        self, factory, tenant, super_admin, operator_alert
+    ):
+        user = JasminUserFactory(roles=["office"])
+        response = self._set_roles(factory, tenant, super_admin, user, ["offce"])
+
+        assert response.status_code == 400
+        assert not operator_alert.called
 
 
 @pytest.mark.django_db

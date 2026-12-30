@@ -11,9 +11,9 @@ Every email is blocked unless it is listed here as still sent, so a slug added
 later stays blocked until someone lists it. Still sent:
 
 * login and security emails (:data:`LOGIN_AND_SECURITY_SLUGS`): password
-  resets, registration codes, the notice that two-factor sign-in was set up,
-  and the invitation and welcome for staff, gardener, reseller-customer and
-  self-registered logins;
+  resets, registration codes, the notices about two-factor sign-in and new
+  sign-ins, and the invitation and welcome for staff, gardener,
+  reseller-customer and self-registered logins;
 * reseller and customer documents (:data:`RESELLER_AND_CUSTOMER_SLUGS`);
 * GDPR data-subject emails, which run on legal deadlines
   (:data:`GDPR_DATA_SUBJECT_SLUGS`);
@@ -56,6 +56,7 @@ LOGIN_AND_SECURITY_SLUGS = frozenset(
         "accounts.email_verification_code",
         "accounts.two_factor_enrolled",
         "accounts.two_factor_removed",
+        "accounts.signed_in",
         "accounts.invitation",
         "accounts.welcome_user",
     }

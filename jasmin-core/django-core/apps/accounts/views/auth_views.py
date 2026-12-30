@@ -78,6 +78,7 @@ from ..services import (
     email_verification_service,
     end_replaced_sign_in,
     login_lockout,
+    notify_of_sign_in,
     refresh_access_token,
     register_public_applicant,
     revoke_all_sessions,
@@ -188,6 +189,7 @@ def user_login_view(request):
     end_replaced_sign_in(
         get_tenant_refresh_token(request), tenant_schema=tenant.schema_name
     )
+    notify_of_sign_in(user, ip_address=client_ip(request))
     response = Response(
         _login_payload(result=result, tenant=tenant),
         status=status.HTTP_200_OK,
@@ -577,6 +579,7 @@ def step_up_view(request: Request) -> Response:
             password=password,
             totp_code=totp_code,
             current_access_payload=payload,
+            ip_address=client_ip(request),
         )
     except InvalidCredentials, TwoFactorInvalidCode:
         # Step-up checks the password and the code itself, outside

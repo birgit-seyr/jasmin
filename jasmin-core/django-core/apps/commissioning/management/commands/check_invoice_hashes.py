@@ -12,9 +12,10 @@ the tamperer can't also defeat.
 
 This command IS that step. It iterates every finalized invoice, recomputes
 the canonical payload's SHA-256, and emits a structured WARNING to the
-``security`` log stream for every row whose hash no longer matches. The
-``security`` log is the auditor's grep target (the container's stdout in
-Docker, ``logs/security.log`` on bare metal).
+``security`` log stream for every row whose hash is missing (an empty
+``stored_hash=``) or no longer matches. The ``security`` log is the auditor's
+grep target (the container's stdout in Docker, ``logs/security.log`` on bare
+metal).
 
 Usage
 -----
