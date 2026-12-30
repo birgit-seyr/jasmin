@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import gzip
 import os
+import re
 import subprocess
 import time
 from dataclasses import dataclass
@@ -431,6 +432,22 @@ def test_the_drill_unpacks_media_with_the_documented_command():
     assert "--cap-drop ALL" in drill
 
 
+def test_the_drill_hands_docker_the_keys_by_name():
+    # ps shows docker's arguments: "-e KEY" takes the value from the
+    # environment, "-e KEY=value" would put it on the command line.
+    if not RESTORE_DRILL_SH.is_file():
+        pytest.skip("restore_drill.sh is not in this checkout")
+    drill = RESTORE_DRILL_SH.read_text()
+
+    assert "-e FIELD_ENCRYPTION_KEY" in drill
+    assert "-e INVOICE_HASH_KEY" in drill
+    assert not re.search(
+        r"-e (BACKUP_ENCRYPTION_KEY|FIELD_ENCRYPTION_KEY"
+        r"|INVOICE_HASH_KEY(_FALLBACKS)?)=",
+        drill,
+    )
+
+
 @pytest.mark.parametrize(
     "path",
     [
@@ -550,6 +567,19 @@ class TestRestoreIntoANewDatabase:
         assert f'RENAME TO "{LIVE}_restored_' in result.stdout
         assert f'RENAME TO "{RESTORE}"' not in result.stdout
         assert "ledger --strict" in result.stdout
+
+    @pytest.mark.parametrize("databases", [("postgres", LIVE), ("postgres",)])
+    def test_the_banner_says_what_the_restore_undid(self, restore, databases):
+        # A farm has to know before its office can work in the app again.
+        restore.set_databases(*databases)
+
+        result = restore.run(CONFIRM_SWAP="1")
+
+        assert result.returncode == 0, result.stderr
+        start = result.stdout.index("docker compose up -d backend huey")
+        assert result.stdout.index("do NOT upload its file") < start
+        assert result.stdout.index(f"-newer {restore.dump}") < start
+        assert result.stdout.index("scripts/check_encrypted_values.py") < start
 
     def test_no_temp_file_is_left_next_to_the_dump(self, restore):
         result = restore.run(CONFIRM_SWAP="1")

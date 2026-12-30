@@ -15,12 +15,18 @@ const advisory = (id: string, severity: string) => ({
 });
 
 describe("evaluateAuditOutput", () => {
-  it("passes a report without high or critical advisories", () => {
+  it("passes a report with nothing above low", () => {
     const result = evaluateAuditOutput(
-      report({ lodash: advisory("GHSA-low", "moderate"), dep: { via: ["lodash"] } }),
+      report({ lodash: advisory("GHSA-low", "low"), dep: { via: ["lodash"] } }),
       {},
     );
     expect(result.status).toBe("ok");
+  });
+
+  it("fails on a moderate advisory outside the allowlist", () => {
+    const result = evaluateAuditOutput(report({ pkg: advisory("GHSA-mid", "moderate") }), {});
+    expect(result.status).toBe("fail");
+    expect(result.lines.join("\n")).toContain("MODERATE  GHSA-mid");
   });
 
   it("fails on a high advisory outside the allowlist and names it", () => {

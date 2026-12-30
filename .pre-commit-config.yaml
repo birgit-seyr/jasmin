@@ -20,7 +20,7 @@
 repos:
   # ── Secret scanning ─────────────────────────────────────────
   # Blocks commits that introduce credentials/keys. Known intentional
-  # dev placeholders (tracked .env.dev template, compose defaults) are
+  # dev placeholders (the .env templates' values, compose defaults) are
   # allowlisted in .gitleaks.toml so normal commits aren't blocked.
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.28.0

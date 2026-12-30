@@ -121,17 +121,17 @@ github_repo() {
 }
 
 # Reads the API's list of a workflow's runs on stdin and prints "<status>
-# <conclusion> <url>" of the newest run that a push of commit $1 started ("-"
-# for null), or nothing when there is none. Fails on anything but one complete
-# list of runs. Each value is cut to URL characters, so none can split the line
-# or reach the terminal as a control sequence.
+# <conclusion> <url>" of the newest run that a push of commit $1 to main
+# started ("-" for null), or nothing when there is none. Fails on anything but
+# one complete list of runs. Each value is cut to URL characters, so none can
+# split the line or reach the terminal as a control sequence.
 newest_run() {
     jq -r --slurp --arg sha "$1" '
         def text: if . == null or . == "" then "-"
             else tostring | gsub("[^A-Za-z0-9_.:/-]"; "?") end;
         if length != 1 or (.[0].workflow_runs | type) != "array"
             then error("not one list of runs") else .[0] end
-        | [.workflow_runs[] | select(.event == "push" and .head_sha == $sha)]
+        | [.workflow_runs[] | select(.event == "push" and .head_branch == "main" and .head_sha == $sha)]
         | max_by(.id) // empty
         | "\(.status | text) \(.conclusion | text) \(.html_url | text)"'
 }

@@ -27,8 +27,10 @@ The full rotation procedure is:
      ``python manage.py rotate_field_encryption``
      It iterates every row of every encrypted field and writes it
      back, which re-encrypts with the new (first) key.
-  4. After the command finishes cleanly, drop the old key:
+  4. After the command finishes cleanly, drop the old key from .env:
      ``FIELD_ENCRYPTION_KEY=<new>``
+     Keep it in the password manager: backups taken before step 3 hold
+     values only it decrypts.
   5. Deploy again.
 
 Usage

@@ -2,11 +2,11 @@
 
 Before it fast-forwards, update.sh asks GitHub's REST API about the commit it
 is about to deploy, CI first and then E2E, and for each the newest run a push
-of that commit started decides. Only "success" goes on; a run still queued or running, a failed or
-cancelled run, no run at all, or no usable answer — GitHub unreachable, an
-error status, a body that isn't a list of runs — stops it before the checkout
-moves. ``--skip-ci-check`` or ``SKIP_CI_CHECK=1`` deploys anyway, with a
-warning, for an outage.
+of that commit to main started decides. Only "success" goes on; a run still
+queued or running, a failed or cancelled run, no run at all, or no usable
+answer — GitHub unreachable, an error status, a body that isn't a list of runs
+— stops it before the checkout moves. ``--skip-ci-check`` or
+``SKIP_CI_CHECK=1`` deploys anyway, with a warning, for an outage.
 
 The first half of these tests runs the script's CI gate under bash with curl
 stubbed on the PATH, answering like the API or like a network that doesn't;
@@ -99,18 +99,20 @@ _DEPLOY = '#!/bin/sh\necho "deploy.sh ran at $(git rev-parse HEAD)"\n'
 def ci_run(
     *,
     sha: str = SHA,
-    status: str = "completed",
-    conclusion: str | None = "success",
     run_id: int = 38318648730,
-    event: str = "push",
+    branch: str = "main",
+    **fields: str | None,
 ) -> dict:
-    """A run as the API lists it, with the fields the script reads."""
+    """A run as the API lists it, with the fields the script reads: a completed,
+    successful push unless ``fields`` (event, status, conclusion) say otherwise."""
     return {
         "id": run_id,
+        "head_branch": branch,
         "head_sha": sha,
-        "event": event,
-        "status": status,
-        "conclusion": conclusion,
+        "event": "push",
+        "status": "completed",
+        "conclusion": "success",
+        **fields,
         "html_url": f"https://github.com/birgit-seyr/jasmin/actions/runs/{run_id}",
     }
 
@@ -287,10 +289,11 @@ class TestVerdict:
 
         assert_refused(run_gate(), "no CI run", "--skip-ci-check")
 
-    def test_only_a_push_run_of_this_commit_counts(self, run_gate, curl):
+    def test_only_a_push_run_of_this_commit_to_main_counts(self, run_gate, curl):
         curl.answer(
             pretty(
                 listing(
+                    ci_run(branch="release", run_id=4),
                     ci_run(sha=OTHER_SHA, run_id=3),
                     ci_run(event="pull_request", run_id=2),
                 )

@@ -74,7 +74,7 @@ x-backend-env: &backend-env
   # Defaults MUST match settings.py — ``${VAR:-}`` sets the var to an empty
   # STRING when unset, and os.environ.get(name, default) returns "" (not the
   # default) for a present-but-empty var, so a bare ``:-`` would blank a
-  # meaningful default (e.g. the captcha verify URL).
+  # meaningful default (e.g. the captcha timeout).
   SUPER_ADMIN_SUBDOMAIN: ${SUPER_ADMIN_SUBDOMAIN:-marillen}
   SUPER_ADMIN_ALLOWED_IPS: ${SUPER_ADMIN_ALLOWED_IPS:-}
   TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
@@ -93,7 +93,6 @@ x-backend-env: &backend-env
   FRIENDLY_CAPTCHA_ENABLED: ${FRIENDLY_CAPTCHA_ENABLED:-False}
   FRIENDLY_CAPTCHA_SITEKEY: ${FRIENDLY_CAPTCHA_SITEKEY:-}
   FRIENDLY_CAPTCHA_SECRET: ${FRIENDLY_CAPTCHA_SECRET:-}
-  FRIENDLY_CAPTCHA_VERIFY_URL: ${FRIENDLY_CAPTCHA_VERIFY_URL:-https://global.frcapi.com/api/v2/captcha/siteverify}
   FRIENDLY_CAPTCHA_TIMEOUT_SECONDS: ${FRIENDLY_CAPTCHA_TIMEOUT_SECONDS:-5.0}
   STEP_UP_TTL_SECONDS: ${STEP_UP_TTL_SECONDS:-300}
   STEP_UP_REQUIRES_TOTP: ${STEP_UP_REQUIRES_TOTP:-False}
@@ -154,7 +153,13 @@ services:
     # utility statements, whose text it would keep as written: CREATE ROLE ...
     # PASSWORD among them. Slow statements are not logged on purpose: the app's
     # queries carry their values in the text, personal data among them, and the
-    # log would keep them in the journal.
+    # log would keep them in the journal. For the same reason a failed statement
+    # is logged as its error line only, without the DETAIL that quotes the row
+    # and without the statement.
+    # pg_dump holds a lock on every table of every tenant until it ends, some 130
+    # a tenant. The lock table has max_locks_per_transaction x max_connections
+    # (100) places; the default of 64 is full at about 45 tenants, and then
+    # neither the nightly dump nor a deploy's trial and snapshot gets through.
     command:
       - postgres
       - -c
@@ -163,6 +168,12 @@ services:
       - shared_preload_libraries=pg_stat_statements
       - -c
       - pg_stat_statements.track_utility=off
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - max_locks_per_transaction=256
     restart: unless-stopped
     logging: *default-logging
     security_opt: *no-new-privileges
@@ -355,7 +366,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks: [jasmin-net]
+    # monitoring-net: the heartbeat to Uptime Kuma.
+    networks: [jasmin-net, monitoring-net]
 
   # Nightly encrypted backup: pg_dump | gzip | gpg(AES256), plus a media
   # archive and a copy of each finished day of the app's log, into the shared
@@ -425,7 +437,8 @@ services:
       - ./postgres/app_db_role.sh:/usr/local/bin/app_db_role.sh:ro
     depends_on:
       postgres: { condition: service_healthy }
-    networks: [jasmin-net]
+    # monitoring-net: the heartbeat to Uptime Kuma.
+    networks: [jasmin-net, monitoring-net]
 
   frontend:
     build:
@@ -446,6 +459,11 @@ services:
     restart: unless-stopped
     logging: *default-logging
     security_opt: *no-new-privileges
+    # What nginx's master needs: to bind port 80, to hand its cache
+    # directories to the nginx user, and to start its workers as that user.
+    # The workers have no capability.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID]
     mem_limit: 128m
     pids_limit: 64
     networks: [jasmin-net]
@@ -542,9 +560,9 @@ services:
     #
     # When you want to flip this into a public status page, add an
     # nginx server block under e.g. ``status.${FRONTEND_DOMAIN}`` that
-    # proxies to ``uptime-kuma:3001`` (it joins ``jasmin-net`` so the
-    # gateway can reach it via service-name DNS) and reuse the wildcard
-    # TLS cert.
+    # proxies to ``uptime-kuma:3001``, add ``monitoring-net`` to the
+    # gateway's networks so it can resolve that name, and reuse the
+    # wildcard TLS cert.
     #
     # Configure monitors against the public-facing URL, NOT the
     # internal ``backend`` service, so Kuma tests what an actual user
@@ -559,11 +577,14 @@ services:
     # Let's Encrypt sends no expiry mail. A monitor on the apex sees the
     # origin's wildcard certificate, one on a tenant host the CDN's.
     #
-    # backup.sh and huey push heartbeats to it over jasmin-net
+    # backup.sh and huey push heartbeats to it over monitoring-net
     # (KUMA_PUSH_BACKUP_URL, KUMA_PUSH_HUEY_URL). Kuma runs on the same VM,
     # so it cannot report the whole host going down — that needs one check
     # from another machine.
-    image: louislam/uptime-kuma:2
+    #
+    # Pinned to a patch release, like GlitchTip below. Bump via the docker
+    # Dependabot entry.
+    image: louislam/uptime-kuma:2.5.13
     environment:
       # Kuma's own file database, not the MariaDB the image also carries.
       UPTIME_KUMA_DB_TYPE: sqlite
@@ -579,7 +600,9 @@ services:
       - "127.0.0.1:3001:3001"
     volumes:
       - uptime_kuma_data:/app/data
-    networks: [jasmin-net]
+    # Not jasmin-net: there it would reach the backend past the gateway's
+    # allowlist and rate limits, and the ports of Postgres and Redis.
+    networks: [monitoring-net]
 
   # ---- GlitchTip (self-hosted, Sentry-compatible error monitor) -----------
   # Shares the prod postgres to keep the stack small:
@@ -660,7 +683,8 @@ services:
       glitchtip-redis: { condition: service_healthy }
       glitchtip-migrate:
         condition: service_completed_successfully
-    networks: [jasmin-net, glitchtip-net]
+    # monitoring-net: Uptime Kuma checks it there.
+    networks: [jasmin-net, glitchtip-net, monitoring-net]
 
   glitchtip-migrate:
     # glitchtip-web skips its database setup (SKIP_INIT): this one-shot run
@@ -760,3 +784,9 @@ networks:
   glitchtip-net:
     driver: bridge
     internal: true
+  # Uptime Kuma with what it watches or hears from: GlitchTip, and huey and
+  # backup, which listen on nothing. A container on two networks can be reached
+  # on both, so whatever serves the app stays off this one. The gateway may
+  # join it to publish Kuma's status page: its ports are public anyway.
+  monitoring-net:
+    driver: bridge

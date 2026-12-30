@@ -14,7 +14,8 @@
 # Usage, from the repo root, with the commit that names the new version
 # checked out (deploy.sh stops and points here while an upgrade is pending):
 #     ./scripts/upgrade_postgres.sh            then ./scripts/deploy.sh
-#     ./scripts/upgrade_postgres.sh --check    exit 0 unless an upgrade is pending
+#     ./scripts/upgrade_postgres.sh --check    exit 0 unless an upgrade is pending;
+#                                              names an old volume still there
 # Pending means: an older Postgres data volume of the project exists, and the
 # volume the compose file names doesn't hold the copy yet (the script marks it
 # once the row counts matched), or holds one while the postgres service runs an
@@ -146,7 +147,14 @@ fi
 OUTDATED="${TARGET_VOLUME} holds a copy from an earlier upgrade, while the live database runs Postgres ${CURRENT}: whatever was written since is missing from it. Remove it (docker volume rm ${TARGET_VOLUME})"
 
 if [ "${1:-}" = "--check" ]; then
-    [ "$PENDING" = "1" ] || exit 0
+    if [ "$PENDING" = "0" ]; then
+        # A full copy of the database from another major: nothing else says
+        # that it is still there. Named only while the service runs this
+        # major, so the live volume is never the one named.
+        [ -z "$OTHER_VOLUMES" ] || [ "$CURRENT" != "$TARGET" ] \
+            || log "WARN: the data of another Postgres version is still on this server, with the people erased since it was last used. If it is the one from before the upgrade, it is the way back until Postgres ${TARGET} is confirmed. Then remove it: docker volume rm $(echo "$OTHER_VOLUMES" | tr '\n' ' ')"
+        exit 0
+    fi
     if [ "$STALE_COPY" = "1" ]; then
         echo "${OUTDATED}, run ./scripts/upgrade_postgres.sh, then deploy again." >&2
     else

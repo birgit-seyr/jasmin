@@ -163,9 +163,9 @@ done
 PROJECT="$(envval COMPOSE_PROJECT_NAME)"
 DOMAIN="$(envval FRONTEND_DOMAIN)"
 EMAIL="$(envval EMAIL_ADMIN)"
-ADMIN_HOST="$(envval SUPER_ADMIN_SUBDOMAIN)"; ADMIN_HOST="${ADMIN_HOST:-admin}"
+ADMIN_HOST="$(envval SUPER_ADMIN_SUBDOMAIN)"; ADMIN_HOST="${ADMIN_HOST:-marillen}"
 [ "$PROJECT" = "jasmin-platform" ] || \
-    die "COMPOSE_PROJECT_NAME must be 'jasmin-platform' (the cert script hardcodes those volume names). Got '$PROJECT'."
+    die "COMPOSE_PROJECT_NAME must be 'jasmin-platform': the data volumes carry that name, and another one would start on empty volumes. Got '$PROJECT'."
 
 # 1c. certbots/linode.ini must exist BEFORE any `docker compose up` that starts
 # the certbot service — compose bind-mounts it as a single file, and Docker
@@ -302,9 +302,12 @@ if ! compose_release build --pull; then
     compose_release build
 fi
 # The images that come from a registry as published (the others are built
-# above). GlitchTip's is pinned to a patch release, so `up` fetches it once.
-docker compose pull --quiet postgres redis gateway certbot uptime-kuma || \
-    log "WARN: couldn't pull newer postgres/redis/nginx/certbot/uptime-kuma images — keeping the ones on this host"
+# above). GlitchTip's is pinned to a patch release, so its own `up` fetches it
+# once. Uptime Kuma's is pinned too, but fetched here, before anything switches.
+docker compose pull --quiet postgres redis gateway certbot || \
+    log "WARN: couldn't pull newer postgres/redis/nginx/certbot images — keeping the ones on this host"
+docker compose pull --quiet uptime-kuma || \
+    log "WARN: couldn't pull the uptime-kuma image — its start below tries again"
 
 for image in $JASMIN_IMAGES; do
     repository="${image%:*}"
@@ -406,8 +409,8 @@ log "refreshing the Bunny edge list"
 for image in $JASMIN_IMAGES; do
     docker tag "${image%:*}:${RELEASE}" "$image"
 done
-log "starting core services and uptime-kuma"
-docker compose up -d postgres redis backend huey frontend gateway certbot backup uptime-kuma
+log "starting core services"
+docker compose up -d postgres redis backend huey frontend gateway certbot backup
 
 # GlitchTip needs its own role and database, created once by hand (see the
 # glitchtip comment in docker-compose.yml); without it glitchtip-migrate can
@@ -432,6 +435,12 @@ fi
 # Restarting the gateway after every up forces a fresh resolve. Sub-second.
 log "restarting gateway (refresh upstream DNS after possible recreates)"
 docker compose restart gateway
+
+# On its own, after the gateway: a monitor that doesn't start mustn't end the
+# deploy.
+log "starting uptime-kuma"
+docker compose up -d uptime-kuma \
+    || log "WARN: uptime-kuma didn't start — see docker compose logs uptime-kuma"
 
 # ── 6. wait for the backend to migrate + go healthy ──────────────────────────
 log "waiting for the backend (runs migrations on first boot — can take minutes)"
@@ -529,6 +538,8 @@ echo "✅ Deploy run complete."
 echo "   Next (CLAUDE.md, \"Production deployment\", describes the stack):"
 echo "   1. Add your IP to nginx/super_admin_allowlist/super_admin_allowed_ips.conf, then:"
 echo "        docker compose exec gateway nginx -s reload"
+echo "      IPv4 only: IPv6 visitors arrive under Docker's bridge address (172.x.0.1)."
+echo "      Never allow that one, and publish no AAAA record for a host on this server."
 echo "   2. Log in at https://${ADMIN_HOST}.${DOMAIN} and create your tenants."
 echo "      While BUNNY_ORIGIN_SECRET is set, add each new tenant host to the Bunny"
 echo "      pull zone first: the gateway gives a host that bypasses Bunny no answer."

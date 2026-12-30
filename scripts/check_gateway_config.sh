@@ -12,11 +12,11 @@
 # with the origin gate off and on, runs `nginx -t` on each, and serves both:
 # which tenant requests get through, which client IP the backend sees, that
 # the origin secret never reaches it, that only the API takes a large body,
-# and that the access log masks the token of a mailed link. Last it runs the
-# gateway's refresh of the edge list (nginx/refresh_bunny_edges.sh) on answers
-# read from files. A throwaway self-signed certificate
-# satisfies the ssl_certificate paths, and the hosts entry lets nginx resolve
-# the upstream names.
+# and that the access log masks the token of a mailed link and carries the
+# backend's request id. Last it runs the gateway's refresh of the edge list
+# (nginx/refresh_bunny_edges.sh) on answers read from files. A throwaway
+# self-signed certificate satisfies the ssl_certificate paths, and the hosts
+# entry lets nginx resolve the upstream names.
 # =============================================================================
 set -eu
 apk add --no-cache openssl curl >/dev/null 2>&1
@@ -59,12 +59,17 @@ expect() {
 }
 tenant=farm.$FRONTEND_DOMAIN
 # What the backend receives: a one-shot listener on the backend port records
-# the proxied request. nc gets a stdin that stays open: in the background its
-# stdin would be /dev/null, and nc half-closes on that EOF as soon as nginx
-# connects — sometimes before nginx has sent the request, which then fails.
+# the proxied request and answers it after a second, with a request id. nc gets
+# a stdin that stays open: in the background its stdin would be /dev/null, and
+# nc half-closes on that EOF as soon as nginx connects — sometimes before nginx
+# has sent the request, which then fails.
 upstream_headers() {
   rm -f /tmp/upstream_request
-  sleep 5 | nc -l -p 8000 > /tmp/upstream_request &
+  {
+    sleep 1
+    printf 'HTTP/1.1 200 OK\r\nX-Request-ID: 0123456789ab\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'
+    sleep 4
+  } | nc -l -p 8000 > /tmp/upstream_request &
   listener=$!
   for _ in $(seq 50); do
     netstat -ltn 2>/dev/null | grep -q ':8000 ' && break
@@ -113,6 +118,8 @@ logged "\"https://$tenant/waiting-list-offer/<token>\""
 logged '"GET /api/auth/invitations/accept/ HTTP/'
 logged '"GET /api/?page=2&recipient=<email>&status=sent HTTP/'
 echo "ok: the access log masks tokens and the searched address"
+logged 'rid=0123456789ab xff="198.51.100.7"'
+echo "ok: the access log carries the backend's request id and X-Forwarded-For"
 # On, with both secrets and a stand-in edge list. A secret nginx could
 # misread is refused before anything is written.
 for bad in 'abc"; return 200; #0123456789abcdef0123456789' short; do

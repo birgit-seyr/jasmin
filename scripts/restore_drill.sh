@@ -2,9 +2,9 @@
 # Restore drill — restores a backup into a throwaway sandbox postgres with
 # backups/restore.sh itself and writes a per-table row-count comparison vs
 # the live prod DB, dry-runs the GDPR erasure replay against the restored
-# data, restores the backup once more over a migrated copy of it, then
-# unpacks the chosen media archive the way a real restore does, as the app's
-# own user, to prove that half restores too.
+# data, checks that the app's keys open it, restores the backup once more
+# over a migrated copy of it, then unpacks the chosen media archive the way a
+# real restore does, as the app's own user, to prove that half restores too.
 #
 # Usage:
 #     ./scripts/restore_drill.sh                       # newest file in ./backups/
@@ -26,6 +26,28 @@
 #     path or MEDIA_ARCHIVE always wins. Expect the row-count comparison to
 #     show more drift against live for an older dump.
 #
+# Keys:
+#     A dump restores whatever the app's keys are. So the drill also decrypts
+#     every encrypted value of the restored data with FIELD_ENCRYPTION_KEY
+#     and verifies the hash of every finalized invoice with INVOICE_HASH_KEY.
+#     By default it takes both from the huey container, which says nothing
+#     about the copies kept off the server. To check those, paste them from
+#     the password manager; the erasure replay then runs with them too:
+#
+#         ( read -rsp 'BACKUP_ENCRYPTION_KEY: ' BACKUP_ENCRYPTION_KEY; echo
+#           read -rsp 'FIELD_ENCRYPTION_KEY: ' OFFSERVER_FIELD_ENCRYPTION_KEY; echo
+#           read -rsp 'INVOICE_HASH_KEY: ' OFFSERVER_INVOICE_HASH_KEY; echo
+#           export BACKUP_ENCRYPTION_KEY OFFSERVER_FIELD_ENCRYPTION_KEY OFFSERVER_INVOICE_HASH_KEY
+#           ./scripts/restore_drill.sh )
+#
+#     The parentheses end the variables with the drill. The two have names of
+#     their own because compose prefers the shell to .env: under the app's
+#     names, a key left exported would reach the live containers with the next
+#     deploy. Either can be given alone. OFFSERVER_INVOICE_HASH_KEY_FALLBACKS
+#     goes with the invoice key once that key has been rotated, whatever the
+#     backup's age: an invoice keeps the hash it was sealed with. For the field
+#     key, a backup from before a rotation needs <current>,<retired>.
+#
 # Restores:
 #     Both restores run backups/restore.sh from this checkout in the backup
 #     image, the way a real restore runs: into a new database, which a
@@ -40,10 +62,11 @@
 #     restore.sh only renames its copy. The second meets what a real one
 #     meets: a live database that has grown since the dump, which the swap
 #     replaces. The sandbox database plays that part: the restored backup,
-#     migrated by the replay dry run when that ran, plus in every schema a
-#     table with a foreign key into a table of the dump, and a schema the
-#     dump doesn't know with a foreign key into public. These are what a
-#     dump's DROP statements fail on when it is replayed over a database.
+#     migrated by the replay dry run or the key check when one ran, plus in
+#     every schema a table with a foreign key into a table of the dump, and a
+#     schema the dump doesn't know with a foreign key into public. These are
+#     what a dump's DROP statements fail on when it is replayed over a
+#     database.
 #     The restore has to bring back the dump's tables and nothing else, and
 #     keep the replaced database, added objects included.
 #
@@ -58,11 +81,10 @@
 #       stages in its container's own filesystem, and under $TMPDIR for the
 #       drill's encrypted copy of a plain .sql dump (point TMPDIR elsewhere if
 #       /tmp is small)
-#     - for the media archive: the huey container, running or stopped (its
-#       image unpacks the archive, as a real restore does), and room in
-#       docker's storage
-#       for one unpacked copy of the media tree (the media tree is PDFs and
-#       images, not rows)
+#     - for the erasure replay, the keys and the media archive: the huey
+#       container, running or stopped (its image reads the data and unpacks
+#       the archive), and room in docker's storage for one unpacked copy of
+#       the media tree (the media tree is PDFs and images, not rows)
 #
 # Output:
 #     backups/restore-drills/YYYY-MM-DD_HHMMSS.md  (markdown; gitignored, next to
@@ -72,16 +94,18 @@
 #
 # Exit status:
 #     Non-zero if either restore failed, if the media archive was found but
-#     failed to restore, or if the erasure replay could not run against the
-#     restored data. A missing media archive is not a failure — a deployment
+#     failed to restore, if the erasure replay could not run against the
+#     restored data, or if a key does not open all of it or its check did not
+#     run to its end. A key reported as SKIPPED or NOT PROVEN is no failure,
+#     so read the Summary. Neither is a missing media archive — a deployment
 #     with no uploads yet legitimately has none.
 #
 # Safety:
-#     The sandbox container is fully isolated (no host port, default
-#     bridge network only) and torn down at the end, with every database
-#     the restores made in it. Prod is read-only for the row-count query —
-#     no writes anywhere near it. Every superuser session the drill opens
-#     looks names up in pg_catalog only and reads plain tables only, under
+#     The sandbox container has no network (the containers that use it join
+#     it and connect to localhost) and is torn down at the end, with every
+#     database the restores made in it. Prod is read-only for the row-count
+#     query — no writes anywhere near it. Every superuser session the drill
+#     opens looks names up in pg_catalog only and reads plain tables only, under
 #     quoted names: the app owns its database and may have put operators,
 #     functions or views there, which must not run with a superuser's
 #     rights. The dump is staged in a throwaway mktemp dir and the media
@@ -96,8 +120,7 @@ set -euo pipefail
 SANDBOX_CONTAINER="jasmin-restore-sandbox"
 SANDBOX_DB="jasmin_sandbox"
 SANDBOX_USER="jasmin_sandbox"
-# Passphrase is throwaway — the container lives for ~30s and never
-# accepts a connection from outside docker exec.
+# Throwaway: the container has no network, so only what joins it can connect.
 SANDBOX_PASSWORD="sandbox_$(date +%s)_$RANDOM"
 # The app's role in the sandbox: restore.sh fills its copies as it, as a real
 # restore does, and the erasure replay logs in as it, as huey does.
@@ -120,6 +143,10 @@ MEDIA_FAILED=0
 APP_ENV_FILE=""
 REPLAY_STATUS="not run"
 REPLAY_FAILED=0
+# Key-check state.
+FIELD_KEY_STATUS="not run"
+INVOICE_KEY_STATUS="not run"
+KEYS_FAILED=0
 # Restore state. SCRATCH_DIR is restore.sh's /backups and holds the dump; the
 # decrypted copy goes into the restore container's own filesystem. Declared up
 # front for the exit trap.
@@ -252,7 +279,7 @@ trap cleanup EXIT
 
 # ── Spin up sandbox postgres ───────────────────────────────────────────────
 echo "Starting sandbox postgres ($SANDBOX_CONTAINER)..."
-docker run -d --rm \
+docker run -d --rm --network none \
     --name "$SANDBOX_CONTAINER" \
     -e POSTGRES_DB="$SANDBOX_DB" \
     -e POSTGRES_USER="$SANDBOX_USER" \
@@ -492,25 +519,64 @@ done < <(awk -F '\t' -v OFS='\t' '
     $1 != "" { print $1, $2, ($3 == "" ? "n/a" : $3), (($1 OFS $2) in prod) ? prod[$1 OFS $2] : "n/a" }
 ' <(printf '%s\n' "$PROD_ROWS") <(printf '%s\n' "$SANDBOX_ROWS"))
 
+# ── The app against the sandbox ────────────────────────────────────────────
+# The erasure replay and the key checks run the live image with the live
+# environment, except for keys given in the shell (see "Keys" in the header).
+# The container shares only the sandbox's network: it reaches the sandbox
+# database on localhost and nothing of the running stack. It logs in as the
+# sandbox's app role, as huey logs in as the live one.
+#
+# Only the huey container's image and environment are read, so a stopped one
+# will do. The running one first, and one id only: ``ps -a`` also lists what a
+# ``docker compose run huey`` left behind.
+HUEY_CONTAINER="$(docker compose ps -q huey 2>/dev/null | head -n 1 || true)"
+if [ -z "$HUEY_CONTAINER" ]; then
+    HUEY_CONTAINER="$(docker compose ps -aq huey 2>/dev/null | head -n 1 || true)"
+fi
+if [ -n "$HUEY_CONTAINER" ]; then
+    APP_IMAGE="$(docker inspect -f '{{.Config.Image}}' "$HUEY_CONTAINER")"
+    APP_ENV_FILE="$(mktemp)"
+    docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$HUEY_CONTAINER" \
+        > "$APP_ENV_FILE"
+fi
+
+# Runs "manage.py $1" in the app's image against the sandbox; stdin is passed
+# on. It migrates first: an older backup may predate the code's tables. The
+# body is a subshell, so the keys it exports under the app's names end with it;
+# docker gets them by name, as ps shows its arguments.
+run_app() (
+    key_env=(-e SENTRY_DSN=)
+    if [ -n "${OFFSERVER_FIELD_ENCRYPTION_KEY:-}" ]; then
+        export FIELD_ENCRYPTION_KEY="$OFFSERVER_FIELD_ENCRYPTION_KEY"
+        key_env+=(-e FIELD_ENCRYPTION_KEY)
+    fi
+    if [ -n "${OFFSERVER_INVOICE_HASH_KEY:-}" ]; then
+        # No fallbacks unless they are given too: the live ones would hide
+        # that the copy lacks them.
+        export INVOICE_HASH_KEY="$OFFSERVER_INVOICE_HASH_KEY"
+        export INVOICE_HASH_KEY_FALLBACKS="${OFFSERVER_INVOICE_HASH_KEY_FALLBACKS:-}"
+        key_env+=(-e INVOICE_HASH_KEY -e INVOICE_HASH_KEY_FALLBACKS)
+    fi
+    docker run --rm -i \
+        --network "container:${SANDBOX_CONTAINER}" \
+        --env-file "$APP_ENV_FILE" \
+        -e POSTGRES_HOST=127.0.0.1 \
+        -e POSTGRES_PORT=5432 \
+        -e POSTGRES_DB="$SANDBOX_DB" \
+        -e POSTGRES_USER="$SANDBOX_APP_USER" \
+        -e POSTGRES_PASSWORD="$SANDBOX_APP_PASSWORD" \
+        "${key_env[@]}" \
+        --entrypoint sh "$APP_IMAGE" \
+        -c "python manage.py migrate_schemas --noinput > /dev/null && python manage.py $1" 2>&1
+)
+
 # ── GDPR erasure replay (dry run) ──────────────────────────────────────────
 # A real restore is followed by ``replay_gdpr_deletions``, which re-applies
 # the erasures made after the backup from the ledger kept outside the
 # database (backups/restore.sh prints the command). The dry run against the
 # sandbox shows what it would re-apply to THIS backup, and proves the app can
 # read the restored data and the ledger at all.
-#
-# The app container runs the live image with the live environment, but shares
-# only the sandbox's network: it reaches the sandbox database on localhost and
-# nothing of the running stack. It logs in as the sandbox's app role, as huey
-# logs in as the live one.
 LEDGER_FILE="backups/gdpr-deletion-ledger.jsonl"
-# Only the container's image and environment are read, so a stopped one will
-# do. The running one first, and one id only: ``ps -a`` also lists what a
-# ``docker compose run huey`` left behind.
-HUEY_CONTAINER="$(docker compose ps -q huey 2>/dev/null | head -n 1 || true)"
-if [ -z "$HUEY_CONTAINER" ]; then
-    HUEY_CONTAINER="$(docker compose ps -aq huey 2>/dev/null | head -n 1 || true)"
-fi
 
 {
     echo ""
@@ -535,23 +601,7 @@ elif [ -z "$HUEY_CONTAINER" ]; then
     } >> "$OUTPUT_FILE"
 else
     echo "Dry-running the GDPR erasure replay against the sandbox..."
-    APP_IMAGE="$(docker inspect -f '{{.Config.Image}}' "$HUEY_CONTAINER")"
-    APP_ENV_FILE="$(mktemp)"
-    docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$HUEY_CONTAINER" \
-        > "$APP_ENV_FILE"
-    # Migrates first: an older backup may predate the code's tables.
-    if REPLAY_OUTPUT="$(docker run --rm -i \
-            --network "container:${SANDBOX_CONTAINER}" \
-            --env-file "$APP_ENV_FILE" \
-            -e POSTGRES_HOST=127.0.0.1 \
-            -e POSTGRES_PORT=5432 \
-            -e POSTGRES_DB="$SANDBOX_DB" \
-            -e POSTGRES_USER="$SANDBOX_APP_USER" \
-            -e POSTGRES_PASSWORD="$SANDBOX_APP_PASSWORD" \
-            -e SENTRY_DSN= \
-            --entrypoint sh "$APP_IMAGE" \
-            -c 'python manage.py migrate_schemas --noinput > /dev/null && python manage.py replay_gdpr_deletions --dry-run --ledger -' \
-            < "$LEDGER_FILE" 2>&1)"; then
+    if REPLAY_OUTPUT="$(run_app 'replay_gdpr_deletions --dry-run --ledger -' < "$LEDGER_FILE")"; then
         REPLAY_STATUS="PASS"
         echo "  replay dry run OK"
         {
@@ -576,9 +626,89 @@ else
             echo '```'
         } >> "$OUTPUT_FILE"
     fi
-    rm -f "$APP_ENV_FILE"
-    APP_ENV_FILE=""
 fi
+
+# ── Keys ───────────────────────────────────────────────────────────────────
+# See "Keys" in the header. Before the second restore, which replaces the
+# database the checks read.
+
+# Runs the check scripts/$1 for the key $2, which comes from $3, logs the
+# result and sets KEY_STATUS. The checks print counts, never a value.
+check_key() {
+    local output verdict
+    echo "Checking the restored data with $2, from $3..."
+    if output="$(run_app shell < "scripts/$1")"; then
+        output="$(grep -E '^(\[|OK:|STOP:|Run )' <<< "$output" || true)"
+        verdict="$(grep -v '^\[' <<< "$output" | tail -n 1 || true)"
+    else
+        echo "$output" | tail -n 40 >&2
+        output="$(log_tail <<< "$output")"
+        verdict=""
+    fi
+    case "$verdict" in
+        "OK: all 0 "*) KEY_STATUS="NOT PROVEN (the backup holds nothing under this key)" ;;
+        "OK:"*) KEY_STATUS="PASS" ;;
+        # Values from before the field was encrypted: this release refuses to
+        # read them, and they say nothing about the key.
+        "Run rotate_field_encryption"*)
+            KEY_STATUS="NOT PROVEN (values in plain text, which the app refuses to read)"
+            ;;
+        *)
+            KEY_STATUS="FAIL"
+            KEYS_FAILED=1
+            ;;
+    esac
+    echo "  ${KEY_STATUS}"
+    {
+        echo "- **$2**, from $3: ${KEY_STATUS}"
+        case "$verdict" in
+            "STOP:"*)
+                echo "  The key does not open all of the restored data. If the backup is from"
+                echo "  before a rotation of FIELD_ENCRYPTION_KEY, or INVOICE_HASH_KEY was ever"
+                echo "  rotated, run the drill again with the retired key added (\"Keys\" in the"
+                echo "  header of scripts/restore_drill.sh). Otherwise treat this as an incident."
+                ;;
+            "")
+                echo "  The check did not run to its end; the output below says why. Unless it"
+                echo "  names the key as invalid, this says nothing about the key."
+                ;;
+        esac
+        echo ""
+        echo '```'
+        echo "$output"
+        echo '```'
+        echo ""
+    } >> "$OUTPUT_FILE"
+}
+
+LIVE_KEY="the running app, which says nothing about the copy kept off the server"
+FIELD_KEY_SOURCE="$LIVE_KEY"
+if [ -n "${OFFSERVER_FIELD_ENCRYPTION_KEY:-}" ]; then
+    FIELD_KEY_SOURCE="the operator's shell"
+fi
+INVOICE_KEY_SOURCE="$LIVE_KEY"
+if [ -n "${OFFSERVER_INVOICE_HASH_KEY:-}" ]; then
+    INVOICE_KEY_SOURCE="the operator's shell"
+fi
+
+{
+    echo ""
+    echo "## Keys"
+    echo ""
+} >> "$OUTPUT_FILE"
+if [ -z "$HUEY_CONTAINER" ]; then
+    FIELD_KEY_STATUS="SKIPPED (no huey container)"
+    INVOICE_KEY_STATUS="$FIELD_KEY_STATUS"
+    echo "WARNING: huey container not found — the keys are not checked." >&2
+    echo "- **Result:** SKIPPED — no huey container, so no app image to read the data with." >> "$OUTPUT_FILE"
+else
+    check_key check_encrypted_values.py "FIELD_ENCRYPTION_KEY" "$FIELD_KEY_SOURCE"
+    FIELD_KEY_STATUS="$KEY_STATUS"
+    check_key check_invoice_seals.py "INVOICE_HASH_KEY" "$INVOICE_KEY_SOURCE"
+    INVOICE_KEY_STATUS="$KEY_STATUS"
+fi
+[ -z "$APP_ENV_FILE" ] || rm -f "$APP_ENV_FILE"
+APP_ENV_FILE=""
 
 # ── Restore over a migrated copy ───────────────────────────────────────────
 # See "Restores" in the header. The added objects are what a migration or a
@@ -808,6 +938,8 @@ fi
     echo "- Tables compared: **$TOTAL_TABLES**"
     echo "- Tables with diff > ±1000 rows: **$LARGE_DIFFS** (eyeball these in sign-off)"
     echo "- GDPR erasure replay (dry run): **$REPLAY_STATUS**"
+    echo "- FIELD_ENCRYPTION_KEY, from ${FIELD_KEY_SOURCE}: **$FIELD_KEY_STATUS**"
+    echo "- INVOICE_HASH_KEY, from ${INVOICE_KEY_SOURCE}: **$INVOICE_KEY_STATUS**"
     echo "- Restore over a migrated copy: **$MIGRATED_STATUS**"
     echo "- Media archive: **$MEDIA_STATUS**"
     echo ""
@@ -824,8 +956,8 @@ echo "Drill complete."
 echo "Log: $OUTPUT_FILE"
 echo ""
 echo "Next steps:"
-echo "  1. Review the row-count table, the erasure replay, the restore over a migrated"
-echo "     copy and the media verification result"
+echo "  1. Review the row-count table, the erasure replay, the keys, the restore over"
+echo "     a migrated copy and the media verification result"
 echo "  2. Fill in the sign-off block (Outcome: PASS / FAIL + notes)"
 echo "  3. Mark the \"Restore-from-backup drill\" item of the super-admin ops checklist"
 echo "     done, with the outcome and the log's file name in the notes"
@@ -833,6 +965,10 @@ echo "     done, with the outcome and the log's file name in the notes"
 if [ "$REPLAY_FAILED" -ne 0 ]; then
     echo ""
     echo "GDPR ERASURE REPLAY FAILED — the drill did NOT pass. See $OUTPUT_FILE" >&2
+fi
+if [ "$KEYS_FAILED" -ne 0 ]; then
+    echo ""
+    echo "THE KEY CHECK FAILED — the drill did NOT pass. See $OUTPUT_FILE" >&2
 fi
 if [ "$MIGRATED_FAILED" -ne 0 ]; then
     echo ""
@@ -842,6 +978,7 @@ if [ "$MEDIA_FAILED" -ne 0 ]; then
     echo ""
     echo "MEDIA VERIFICATION FAILED — the drill did NOT pass. See $OUTPUT_FILE" >&2
 fi
-if [ "$REPLAY_FAILED" -ne 0 ] || [ "$MIGRATED_FAILED" -ne 0 ] || [ "$MEDIA_FAILED" -ne 0 ]; then
+if [ "$REPLAY_FAILED" -ne 0 ] || [ "$KEYS_FAILED" -ne 0 ] \
+        || [ "$MIGRATED_FAILED" -ne 0 ] || [ "$MEDIA_FAILED" -ne 0 ]; then
     exit 1
 fi

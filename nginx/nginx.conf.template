@@ -37,6 +37,11 @@ http {
     map_hash_bucket_size 128;
     server_tokens off;
 
+    # TLS 1.2 with forward secrecy and authenticated encryption only: Mozilla's
+    # intermediate list without its DHE suites, which need a parameter file.
+    # The TLS 1.3 suites are OpenSSL's own.
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+
     # A request's header, and the TLS handshake before it, has ten seconds in
     # all, and a body may pause fifteen between two reads. limit_conn counts a
     # connection only once its header is read, so until then these timeouts
@@ -82,24 +87,28 @@ http {
     # ``peer`` is the connecting address. It differs from the first field only
     # on the tenant hosts with the origin gate on, where the first is the client
     # Bunny forwarded — what a request that is then refused claims to be.
+    # ``rid`` is the request id Django stamps on its own log lines
+    # (core/middleware.py), "-" for a request that never reached it. ``xff`` is
+    # the X-Forwarded-For as it arrived: the client can write anything into it.
     log_format main '$remote_addr - $remote_user [$time_local] "$logged_request" '
                     '$status $body_bytes_sent "$logged_referer" "$http_user_agent" '
                     'host="$host" rt=$request_time ut=$upstream_response_time '
-                    'peer=$realip_remote_addr';
+                    'peer=$realip_remote_addr rid=$upstream_http_x_request_id '
+                    'xff="$http_x_forwarded_for"';
 
     # /media/ URLs carry a capability token in the query string (``?st=``,
-    # core/protected_media.py). ``$request`` is the full request line, so the
-    # default format would write every live token to disk in cleartext for the
-    # whole validity window — a log reader would hold the file. This format is
-    # identical except for ``$uri``, which is the path WITHOUT the query: who
-    # fetched which file, when, and with what status all stay auditable, the
-    # token does not. Media is the only location that needs this; /static/ and
-    # /_protected_media/ log nothing at all.
+    # core/protected_media.py), which ``main`` would write out: a log reader
+    # would hold the file. This format has ``$uri``, the path without the query,
+    # in its place, so who fetched which file, when and with what status stays
+    # auditable and the token does not. nginx logs a request in the location its
+    # processing ends in: one Django refuses in /media/, one it hands over with
+    # X-Accel-Redirect in /_protected_media/. Both use this format.
     log_format media '$remote_addr - $remote_user [$time_local] '
                      '"$request_method $uri $server_protocol" '
                      '$status $body_bytes_sent "$logged_referer" "$http_user_agent" '
                      'host="$host" rt=$request_time ut=$upstream_response_time '
-                     'peer=$realip_remote_addr';
+                     'peer=$realip_remote_addr rid=$upstream_http_x_request_id '
+                     'xff="$http_x_forwarded_for"';
     access_log /var/log/nginx/access.log main;
     error_log  /var/log/nginx/error.log warn;
 
@@ -237,7 +246,6 @@ http {
         ssl_certificate     /etc/letsencrypt/live/${FRONTEND_DOMAIN}/fullchain.pem;
         ssl_certificate_key /etc/letsencrypt/live/${FRONTEND_DOMAIN}/privkey.pem;
         ssl_protocols       TLSv1.2 TLSv1.3;
-        ssl_ciphers         HIGH:!aNULL:!MD5;
         ssl_prefer_server_ciphers on;
         ssl_session_cache   shared:SSL:10m;
         ssl_session_timeout 1d;
@@ -272,7 +280,6 @@ http {
         ssl_certificate     /etc/letsencrypt/live/${FRONTEND_DOMAIN}/fullchain.pem;
         ssl_certificate_key /etc/letsencrypt/live/${FRONTEND_DOMAIN}/privkey.pem;
         ssl_protocols       TLSv1.2 TLSv1.3;
-        ssl_ciphers         HIGH:!aNULL:!MD5;
         ssl_prefer_server_ciphers on;
         ssl_session_cache   shared:SSL:10m;
         ssl_session_timeout 1d;
@@ -449,7 +456,7 @@ http {
         location /_protected_media/ {
             internal;
             alias /app/media/;
-            access_log off;
+            access_log /var/log/nginx/access.log media;
             # ``private``: media holds tenant documents (invoice PDFs
             # with PII) — browsers may cache, shared proxies/CDNs must
             # not. ``nosniff`` pins the extension-derived MIME type so
@@ -493,6 +500,12 @@ http {
     # add/remove allowed IPs, then: docker compose exec gateway nginx -s reload
     # The gateway mounts that file's directory, not the file, so the reload
     # sees an edit however the editor writes it.
+    #
+    # IPv4 addresses only: the Docker network has no IPv6, so a visitor over
+    # IPv6 arrives here under the bridge's own address (172.x.0.1). An IPv6
+    # entry never matches, and allowing the bridge address would open this
+    # host to everyone on IPv6. Hosts that point at this server therefore get
+    # no AAAA record.
     server {
         listen      443 ssl;
         listen      [::]:443 ssl;
@@ -511,7 +524,6 @@ http {
         ssl_certificate     /etc/letsencrypt/live/${FRONTEND_DOMAIN}/fullchain.pem;
         ssl_certificate_key /etc/letsencrypt/live/${FRONTEND_DOMAIN}/privkey.pem;
         ssl_protocols       TLSv1.2 TLSv1.3;
-        ssl_ciphers         HIGH:!aNULL:!MD5;
         ssl_prefer_server_ciphers on;
         ssl_session_cache   shared:SSL:10m;
         ssl_session_timeout 1d;
@@ -611,7 +623,7 @@ http {
         location /_protected_media/ {
             internal;
             alias /app/media/;
-            access_log off;
+            access_log /var/log/nginx/access.log media;
             # ``private``: media holds tenant documents (invoice PDFs
             # with PII) — browsers may cache, shared proxies/CDNs must
             # not. ``nosniff`` pins the extension-derived MIME type so

@@ -31,10 +31,17 @@ const fake = vi.hoisted(() => {
     widgets.push(widget);
     return widget;
   });
+  // The options of every SDK created. The component keeps one per page load, so
+  // this is never cleared between tests.
+  const sdkOptions: unknown[] = [];
   class FriendlyCaptchaSDK {
     createWidget = createWidget;
+
+    constructor(options?: unknown) {
+      sdkOptions.push(options);
+    }
   }
-  return { widgets, createWidget, FriendlyCaptchaSDK };
+  return { widgets, createWidget, sdkOptions, FriendlyCaptchaSDK };
 });
 
 vi.mock("@friendlycaptcha/sdk", () => ({
@@ -139,7 +146,7 @@ describe("FriendlyCaptcha", () => {
     expect(first).not.toHaveBeenCalledWith("token-1");
   });
 
-  it("shares one SDK between widgets", () => {
+  it("shares one SDK, on the EU API, between widgets", () => {
     render(
       <>
         <FriendlyCaptcha onSolution={vi.fn()} />
@@ -152,5 +159,6 @@ describe("FriendlyCaptcha", () => {
     expect(fake.createWidget).toHaveBeenCalledTimes(2);
     expect(first).toBeInstanceOf(fake.FriendlyCaptchaSDK);
     expect(second).toBe(first);
+    expect(fake.sdkOptions).toEqual([{ apiEndpoint: "eu" }]);
   });
 });

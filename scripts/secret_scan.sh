@@ -7,7 +7,9 @@
 # checkout; a plain `gitleaks dir .` here would also read .env, logs, e2e login
 # states and the other gitignored files that never reach the repository, and
 # flag them. So this copies the tracked files plus the untracked ones git would
-# add (not ignored) into a temporary directory and scans that.
+# add (not ignored) into a temporary directory and scans that. CI also scans
+# the commits since the newest one on main whose CI passed; locally the
+# pre-commit hook covers each commit.
 #
 # Usage: scripts/secret_scan.sh     (or: make secrets)
 # =============================================================================

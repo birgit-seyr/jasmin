@@ -28,6 +28,9 @@ class TestSeededRunbooks:
             ("restore_drill", "two copies of the database"),
             ("restore_drill", "one unpacked copy of the media"),
             ("restore_drill", "huey container"),
+            ("restore_drill", "OFFSERVER_FIELD_ENCRYPTION_KEY"),
+            ("restore_drill", "verifies every invoice hash"),
+            ("restore_drill", "The erasure replay, the keys and the media archive"),
             ("csp_audit", "nginx/security_headers.conf"),
             ("csp_audit", "sudo journalctl"),
             ("rotate_django_secret", "DJANGO_SECRET_KEY_FALLBACK"),
@@ -37,14 +40,31 @@ class TestSeededRunbooks:
             ("rotate_bunny_token", "BUNNY_ORIGIN_SECRET_NEXT"),
             ("rotate_bunny_token", "./scripts/validate_gateway_config.sh"),
             ("user_account_review", "createsuperadmin --list"),
+            ("postgres_security_upgrade", "docker-compose.yml"),
+            ("rotate_redis_password", "up -d redis backend huey"),
         ],
     )
     def test_runbook_names_the_current_procedure(self, _tenant_schema, kind, expected):
+        assert any(expected in description for description in self._descriptions(kind))
+
+    @pytest.mark.parametrize(
+        ("kind", "stale"),
+        [
+            ("rotate_redis_password", "glitchtip"),
+            ("rotate_field_encryption", "6 fields"),
+            ("postgres_security_upgrade", "Postgres 15"),
+        ],
+    )
+    def test_runbook_names_nothing_the_stack_lacks(self, _tenant_schema, kind, stale):
+        descriptions = self._descriptions(kind)
+
+        assert descriptions
+        assert not any(stale in description for description in descriptions)
+
+    def _descriptions(self, kind):
         with schema_context("public"):
-            descriptions = list(
+            return list(
                 OpsChecklistItem.objects.filter(kind=kind).values_list(
                     "description", flat=True
                 )
             )
-
-        assert any(expected in description for description in descriptions)

@@ -88,7 +88,8 @@ jobs:
         run: npm run size
 
       - name: Security audit (npm, production deps only)
-        # Fails on high/critical advisories in the SHIPPED (runtime) tree.
+        # Fails on advisories of moderate severity or higher in the SHIPPED
+        # (runtime) tree.
         # ``--omit=dev`` excludes dev tooling (lint/build/codegen vulns), which
         # are surfaced advisory-only in the step below. npm has no native
         # per-advisory ignore, so the script filters ``npm audit --json`` and
@@ -648,22 +649,44 @@ jobs:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      # The commit scan asks for the newest commit on main whose CI passed.
+      actions: read
     # Backstop for the gitleaks pre-commit hook (.pre-commit-config.yaml): that
     # hook only protects developers who ran `pre-commit install` and can be
     # bypassed with `--no-verify`, so the secret scan is enforced here for
     # everyone too. The shared .gitleaks.toml (extends the default ruleset +
     # allowlists the known dev placeholders) drives both, and the version is
     # pinned to match the hook. Scans the working tree (gitleaks `dir`, which
-    # skips .git/dist/node_modules via the config) and fails on any
-    # non-allowlisted secret.
+    # skips .git/dist/node_modules via the config) and the commits not yet on a
+    # green main, and fails on any non-allowlisted secret.
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Run gitleaks
+        # The files as they are, then every commit since the newest one on main
+        # whose CI passed: a secret committed and removed again before the push
+        # is in no file but stays in the public history. A repository without
+        # such a commit (a new fork) scans its newest commit alone. The fetch
+        # brings that commit in after a force-push took it out of the history,
+        # and `git log` lists what is scanned and stops the step on a bad range.
+        # A real secret found in a commit has to be revoked; then its
+        # fingerprint goes into .gitleaksignore, as the commit stays.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          docker run --rm -v "$PWD:/repo" \
-            ghcr.io/gitleaks/gitleaks:v8.28.0@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854 \
-            dir /repo --config=/repo/.gitleaks.toml --no-banner --redact --verbose
+          image=ghcr.io/gitleaks/gitleaks:v8.28.0@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854
+          docker run --rm -v "$PWD:/repo" "$image" dir /repo --config=/repo/.gitleaks.toml --no-banner --redact --verbose
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          commits=-1
+          if [ -n "$passed" ]; then
+            git fetch --no-tags origin "$passed"
+            commits="$passed..HEAD"
+          fi
+          git log --oneline "$commits"
+          docker run --rm -v "$PWD:/repo" "$image" git /repo --log-opts="$commits" --config=/repo/.gitleaks.toml --no-banner --redact --verbose

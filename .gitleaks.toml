@@ -2,23 +2,18 @@
 # the project's known, intentional dev placeholders so the pre-commit
 # hook doesn't block normal commits.
 #
-# .env.dev is intentionally TRACKED as the dev template (do not gitignore
-# it). Its values, the compose `${VAR:-default}` fallbacks, and the
-# settings.py dev defaults are non-secret placeholders that must not be
-# flagged. Real secrets only ever live in the (untracked) .env / .env.local.
+# The env templates in git (.env.example, .env.dev.example) are scanned like
+# any other file: a value in them has to be one of the placeholders below, so
+# a real one pasted there is refused. The compose `${VAR:-default}` fallbacks
+# and the settings.py dev defaults are placeholders of the same kind.
 
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Jasmin intentional dev placeholders and template env files"
+description = "Jasmin intentional dev placeholders"
 
-# Template / dev env files that legitimately carry placeholder values.
 paths = [
-  '''\.env\.dev$''',
-  '''\.env\.dev\.example$''',
-  '''\.env\.example$''',
-  '''\.env\.local$''',
   # Build output / dependencies / git internals: never a source of secrets,
   # and scanning them only yields false positives (minified vendor bundles,
   # packed objects). dist/ + node_modules/ are gitignored (absent in a CI
@@ -29,7 +24,7 @@ paths = [
 ]
 
 # Exact dev placeholder values (settings.py dev defaults, compose
-# `${VAR:-default}` fallbacks, .env.dev template). These are well-known,
+# `${VAR:-default}` fallbacks, .env.dev.example). These are well-known,
 # non-secret, and shared in the public repo on purpose.
 regexes = [
   '''dev-secret-key-change-in-production''',

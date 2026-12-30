@@ -32,8 +32,10 @@ import { FriendlyCaptchaSDK, type WidgetHandle } from "@friendlycaptcha/sdk";
 import { useTenant } from "@hooks/index";
 
 // One SDK for the whole page; it runs the background agent iframe that every
-// widget shares. Created on first use, because constructing it starts that
-// agent.
+// widget shares. Created on first use, because only a page with a widget needs
+// it. It uses the EU API, hosted in Germany: the frame-src in
+// nginx/security_headers.conf has to allow that API's hosts, and the backend's
+// FRIENDLY_CAPTCHA_VERIFY_URL names the same API.
 let sdk: FriendlyCaptchaSDK | undefined;
 
 export interface FriendlyCaptchaHandle {
@@ -87,7 +89,7 @@ export default function FriendlyCaptcha({
     // a child React doesn't own.
     const element = document.createElement("div");
     container.appendChild(element);
-    sdk ??= new FriendlyCaptchaSDK();
+    sdk ??= new FriendlyCaptchaSDK({ apiEndpoint: "eu" });
     const widget = sdk.createWidget({ element, sitekey, startMode: "auto" });
     widgetRef.current = widget;
 

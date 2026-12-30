@@ -305,6 +305,17 @@ class TestGatewayMediaHeaders:
         for body in locations:
             assert self.PROTECTED_MEDIA_DIRECTIVES <= _directives(body)
 
+    def test_every_media_location_logs_without_the_token(self):
+        # nginx logs a refused request in /media/ and a served one in
+        # /_protected_media/; the ``media`` format leaves out the query string.
+        locations = _block_bodies(
+            _nginx_config("nginx.conf.template"),
+            r"location\s+(?:/media/|/_protected_media/)",
+        )
+        assert len(locations) == 4, "expected both paths in both server blocks"
+        for body in locations:
+            assert "access_log /var/log/nginx/access.log media;" in _directives(body)
+
     def test_the_gateway_disposition_only_stands_in_for_the_backend(self):
         # Django sends the disposition itself, and a second header line would
         # make the response invalid.

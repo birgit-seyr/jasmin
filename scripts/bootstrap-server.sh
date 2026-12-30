@@ -6,9 +6,9 @@
 #   1. create a non-root sudo user (key-login, passwordless sudo)
 #   2. copy root's SSH key to that user
 #   3. install Docker Engine + compose plugin
-#   4. unattended-upgrades (auto security patches, with a reboot at 23:35 in a
-#      night one needs it), journald retention for
-#      container logs (1 year, 4 GB), and optional Ubuntu Pro
+#   4. unattended-upgrades (auto security patches, Docker's packages included,
+#      at 23:05, with a reboot at 23:35 in a night one needs it), journald
+#      retention for container logs (1 year, 4 GB), and optional Ubuntu Pro
 #      Livepatch (live kernel CVE patches, no reboot) when UBUNTU_PRO_TOKEN is set
 #   5. fail2ban (ban brute-force SSH)
 #   6. ufw (allow SSH/80/443, deny the rest) — host ports only; it does not
@@ -115,6 +115,14 @@ cat > /etc/apt/apt.conf.d/52jasmin-auto-reboot <<'EOF'
 Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "23:35";
 EOF
+# Docker's packages come from Docker's own apt repository, which Ubuntu's list
+# of origins leaves out; this adds it. New major versions are taken too: a pin
+# to one major would stop the updates without a sign once only the next major
+# gets fixes.
+cat > /etc/apt/apt.conf.d/53jasmin-docker-updates <<'EOF'
+Unattended-Upgrade::Origins-Pattern { "origin=Docker"; };
+EOF
+# The hour these upgrades run at is set after step 6.
 systemctl enable --now unattended-upgrades >/dev/null 2>&1 || true
 systemctl enable --now fail2ban >/dev/null 2>&1 || true
 
@@ -179,6 +187,27 @@ ufw allow 443/tcp        >/dev/null
 ufw default deny incoming  >/dev/null
 ufw default allow outgoing >/dev/null
 ufw --force enable       >/dev/null
+
+# ── 6a. the hour of the automatic upgrades ───────────────────────────────────
+# An upgrade of docker-ce restarts the Docker daemon and with it every
+# container, a minute or two of outage. So all upgrades are installed at 23:05,
+# ahead of the reboot at 23:35 (step 4), and not between 06:00 and 07:00,
+# Ubuntu's default, which the empty OnCalendar= clears.
+# "live-restore" in daemon.json would keep the containers running through it,
+# but on the old runtime until their next start, and Docker doesn't support it
+# across major versions.
+# Written only here, after the last apt step: the new hour can start an upgrade
+# run at once, which then holds the apt lock, and any reload of systemd applies
+# it, the one in "systemctl enable" included.
+install -d -m 755 /etc/systemd/system/apt-daily-upgrade.timer.d
+cat > /etc/systemd/system/apt-daily-upgrade.timer.d/90-jasmin.conf <<'EOF'
+[Timer]
+OnCalendar=
+OnCalendar=23:05
+RandomizedDelaySec=0
+EOF
+systemctl daemon-reload
+systemctl restart apt-daily-upgrade.timer
 
 # ── 7. SSH hardening (guarded) ───────────────────────────────────────────────
 if [ "$HARDEN_SSH" -eq 1 ]; then

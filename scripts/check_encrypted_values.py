@@ -10,8 +10,9 @@ whose release doesn't have this file yet. From the repo root:
 
 For every field with such values it prints one line:
 
-* plain text: written before the field was encrypted. ``rotate_field_encryption``
-  encrypts it.
+* plain text: written before the field was encrypted. Only a release whose
+  library hands such a value back as it is can encrypt it, with
+  ``rotate_field_encryption``; the current one refuses to read it.
 * unreadable: encrypted with a key that isn't in FIELD_ENCRYPTION_KEY. Add that
   key back first. Until then don't run ``rotate_field_encryption``: a release
   whose library hands an unreadable value back as it is would encrypt it again.
@@ -93,6 +94,9 @@ for tenant_schema in tenant_schemas:
 if total["unreadable"] or total["encrypted twice"]:
     print("STOP: unreadable values. Don't rotate and don't deploy yet.")
 elif total["plain text"]:
-    print("Run rotate_field_encryption before deploying, then this check again.")
+    print(
+        "Run rotate_field_encryption under a release that still reads plain "
+        "text, then this check again."
+    )
 else:
     print(f"OK: all {total['fine']} encrypted values decrypt.")

@@ -27,7 +27,7 @@ set -euo pipefail
 
 DOMAIN="${DOMAIN:?DOMAIN is required (e.g. mydomain.com)}"
 EMAIL="${EMAIL:?EMAIL is required (the contact address of the Lets Encrypt account, which sends no expiry notices)}"
-CREDENTIALS="${CREDENTIALS:-./certbots/linode.ini}"
+CREDENTIALS=./certbots/linode.ini
 
 if [[ ! -f "${CREDENTIALS}" ]]; then
     echo "❌ Credentials file not found at ${CREDENTIALS}"
@@ -38,16 +38,9 @@ if [[ ! -f "${CREDENTIALS}" ]]; then
     exit 1
 fi
 
-# Ensure named volumes exist by bringing up the certbot service briefly.
-docker compose up --no-start certbot >/dev/null
-
-# The image is docker-compose.yml's certbot image, which Dependabot moves; keep
-# the two in step.
-docker run --rm \
-    -v jasmin-platform_certbot_conf:/etc/letsencrypt \
-    -v jasmin-platform_certbot_www:/var/www/certbot \
-    -v "$(realpath "${CREDENTIALS}"):/linode.ini:ro" \
-    certbot/dns-linode:v5.12.1 \
+# Through the certbot service, which has the image, the volumes and the
+# credentials that the renewals use.
+docker compose run --rm --no-deps -T --entrypoint certbot certbot \
     certonly \
     --dns-linode \
     --dns-linode-credentials /linode.ini \

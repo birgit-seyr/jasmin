@@ -1,8 +1,8 @@
 // Production-dependency npm audit gate for CI.
 //
 // `npm audit` has no native per-advisory ignore (unlike pip-audit's
-// --ignore-vuln), so we run it and filter its JSON here: fail on ANY
-// high/critical advisory in the production tree EXCEPT those explicitly
+// --ignore-vuln), so we run it and filter its JSON here: fail on ANY advisory
+// of moderate severity or higher in the production tree EXCEPT those explicitly
 // allow-listed below with a documented reason. Dev-only tooling vulns are
 // excluded via --omit=dev (surfaced separately, advisory-only, in CI).
 //
@@ -56,9 +56,9 @@ function describeError(report) {
  * @param {Record<string, string>} [allowlist]
  * @returns {{ status: "ok" | "fail" | "no-report", lines: string[] }}
  *
- * Returns ``{ status, lines }``: status ``"ok"`` (a report with no high or
- * critical advisory outside the allowlist), ``"fail"`` (a report with such
- * advisories), or ``"no-report"`` (anything else — npm's error object,
+ * Returns ``{ status, lines }``: status ``"ok"`` (a report with no advisory of
+ * moderate severity or higher outside the allowlist), ``"fail"`` (a report with
+ * such advisories), or ``"no-report"`` (anything else — npm's error object,
  * unparseable output), which is worth one more attempt and fails the gate in
  * the end.
  */
@@ -91,7 +91,7 @@ export function evaluateAuditOutput(raw, allowlist = ALLOWLIST) {
     for (const via of vuln.via ?? []) {
       // String entries are transitive links, not root advisories — skip them.
       if (typeof via !== "object") continue;
-      if (!["high", "critical"].includes(via.severity)) continue;
+      if (!["moderate", "high", "critical"].includes(via.severity)) continue;
       const id = (via.url ?? "").split("/").pop();
       if (allowlist[id]) continue;
       offenders.add(`${via.severity.toUpperCase()}  ${id}  ${via.title ?? via.name ?? ""}`);
@@ -102,7 +102,7 @@ export function evaluateAuditOutput(raw, allowlist = ALLOWLIST) {
     return {
       status: "fail",
       lines: [
-        "Production high/critical npm advisories outside the allowlist:",
+        "Production npm advisories (moderate or higher) outside the allowlist:",
         ...[...offenders].map((o) => "  " + o),
         "",
         "Fix the dependency, or — if there is genuinely no upstream fix — add the",
@@ -114,7 +114,7 @@ export function evaluateAuditOutput(raw, allowlist = ALLOWLIST) {
   return {
     status: "ok",
     lines: [
-      "npm prod audit OK — no high/critical advisories outside the allowlist" +
+      "npm prod audit OK — no advisories (moderate or higher) outside the allowlist" +
         (ids.length ? ` (allow-listed: ${ids.join(", ")})` : "") +
         ".",
     ],

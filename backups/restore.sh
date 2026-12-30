@@ -93,10 +93,37 @@ set -eu
 #      doesn't know the mark leaves it; remove it by hand then:
 #        docker compose exec -e PGOPTIONS='-c search_path=pg_catalog' postgres sh -c \
 #            'psql -U "$POSTGRES_USER" -d postgres -c "COMMENT ON DATABASE \"$POSTGRES_DB\" IS NULL"'
-#   5. docker compose up -d backend huey && docker compose restart gateway
+#   5. Check that the keys in .env open the restored data, before the app
+#      starts:
+#        docker compose run --rm --no-deps -T --entrypoint python huey \
+#            manage.py shell < scripts/check_encrypted_values.py
+#      "unreadable" means the backup is older than a rotation of
+#      FIELD_ENCRYPTION_KEY: append the retired key from the password manager
+#      (FIELD_ENCRYPTION_KEY=<current>,<retired>) and run the check again. Once
+#      the app runs, rotate_field_encryption re-encrypts the values and the
+#      retired key can go from .env again; never run it while a value is
+#      unreadable. If step 4 stops on an unreadable value, append the key and
+#      repeat step 4. "plain text" means the backup is older than the
+#      encryption of that field: this release can't read such a value, and
+#      rotate_field_encryption can't either. scripts/check_invoice_seals.py,
+#      run the same way, checks INVOICE_HASH_KEY; an earlier one goes into
+#      INVOICE_HASH_KEY_FALLBACKS.
+#   6. Tell every farm what the restore undid, before the app starts and an
+#      office can start a billing run or finalize a document; the list is
+#      printed at the end. What went out stays out: a direct debit the bank
+#      already has counts as not collected and would be sent again, and the
+#      numbers of invoices and delivery notes finalized since the backup are
+#      given out a second time. The files written since show which they are,
+#      unless the media volume was lost too:
+#        docker compose exec backup find /app/media -type f -newer /backups/<file>.sql.gz.gpg
+#      The list leaves out files written while the backup ran, and proves
+#      nothing if the backup file was copied here since. To go by the time in
+#      its name (UTC), when the backup started, replace -newer <file> with
+#      -mmin -<minutes from that time until now>.
+#   7. docker compose up -d backend huey && docker compose restart gateway
 #      (nginx resolves the backend once, at startup, and it may come back on
 #      a new address).
-#   6. Once the restored data has proven good, drop the replaced database
+#   8. Once the restored data has proven good, drop the replaced database
 #      with the command printed at the end. It holds personal data no later
 #      erasure reaches, as does a copy a run left unswapped or a swap back
 #      kept; every deploy lists them until they are dropped.
@@ -771,6 +798,39 @@ echo " (migrates first, then replays the ledger):"
 echo ""
 echo "     docker compose run --rm --no-deps -T -e SKIP_MIGRATIONS=0 \\"
 echo "         huey manage replay_gdpr_deletions --ledger ${LEDGER_FILE}"
+echo ""
+echo " Then check that FIELD_ENCRYPTION_KEY in .env opens the restored data:"
+echo ""
+echo "     docker compose run --rm --no-deps -T --entrypoint python huey \\"
+echo "         manage.py shell < scripts/check_encrypted_values.py"
+echo ""
+echo " If it names unreadable values, the backup is older than a key rotation:"
+echo " step 5 in the header of backups/restore.sh says what to do."
+echo ""
+echo " What was entered after the backup is gone from the app, while what"
+echo " it sent out stands. Tell every farm before the app starts again:"
+echo "  - Direct debits sent to the bank since count as not collected, and"
+echo "    the next billing run would debit those members again. Export each"
+echo "    such run again and do NOT upload its file. Where the run is"
+echo "    missing, or its collection date has passed (delete it then),"
+echo "    create it first, with a collection date from today on."
+echo "  - Invoices and delivery notes finalized since are missing or drafts"
+echo "    again, and their numbers are given out again. Enter the missing"
+echo "    ones and finalize them again in the order of their numbers,"
+echo "    before any new one."
+echo "  - Invoices and cooperative shares marked paid since are unpaid"
+echo "    again, and mail sent since is missing from the email log."
+echo "  - Registrations, orders and every other entry since are lost."
+echo " The files written since the backup show what went out. Unless the"
+echo " media volume was lost too, it still has them, one directory per farm"
+echo " (billing_runs, invoicesresellers, deliverynotesresellers):"
+echo ""
+echo "     docker compose exec backup find /app/media -type f -newer ${BACKUP_FILE}"
+echo ""
+echo " The list leaves out files written while the backup ran, and proves"
+echo " nothing if the backup file was copied here since. To go by the time"
+echo " in its name (UTC), when the backup started, replace -newer <file>"
+echo " with -mmin -<minutes from that time until now>."
 echo ""
 echo " Only then start the app again:"
 echo ""
