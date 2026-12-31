@@ -164,8 +164,8 @@ describe("two tabs refreshing at once", () => {
 
     const sessions = await Promise.all([first.refresh(), second.refresh()]);
 
-    // Both send the same cookie. The second is refused, gives the first
-    // tab's answer time to set the new cookie, and tries again with it.
+    // Both send the same cookie. The one that arrives second is refused, gives
+    // the other's answer time to set the new cookie, and tries again with it.
     expect(events).toEqual([
       "sent cookie 1",
       "sent cookie 1",
@@ -174,7 +174,8 @@ describe("two tabs refreshing at once", () => {
       "sent cookie 2",
       "set cookie 3",
     ]);
-    expect(sessions.map((session) => session.access)).toEqual([
+    // Either tab may arrive first.
+    expect(sessions.map((session) => session.access).sort()).toEqual([
       "access 2",
       "access 3",
     ]);

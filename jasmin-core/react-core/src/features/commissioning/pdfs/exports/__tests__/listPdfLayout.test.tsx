@@ -1,8 +1,8 @@
 /**
  * @vitest-environment node
  *
- * Lays the list documents out with the real react-pdf engine (Node's Blob has
- * ``arrayBuffer()``, jsdom's does not): a long list must flow onto more pages
+ * Lays the list documents out with the real react-pdf engine, which needs no
+ * DOM: a long list must flow onto more pages
  * rather than fail or get cut off, and every document must come out as a PDF.
  */
 import { inflateSync } from "node:zlib";

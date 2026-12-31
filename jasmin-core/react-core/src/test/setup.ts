@@ -53,6 +53,15 @@ vi.mock("@friendlycaptcha/sdk", () => ({}));
     const reactId = useReactId();
     return id || reactId;
   };
+
+  // AntD animates where the browser knows the CSS animation properties, and
+  // keeps a closing dialog or a spinner in the page until the animation's end
+  // event. jsdom knows the properties but runs no animation, so the event
+  // never comes. Switched off before AntD reads it.
+  const motionSupport = requireFromNodeModules(
+    "@rc-component/motion/lib/util/motion",
+  ) as { supportTransition: boolean };
+  motionSupport.supportTransition = false;
 }
 
 // MSW intercepts every HTTP call. Tests that don't expect any traffic stay
@@ -83,13 +92,21 @@ afterAll(() => server.close());
 // timers can't hold it back.
 // Animation frames stop first: a toast the last test opened renders only after
 // the cleanup below and then sets state on every frame, without end.
+// A frame runs in the next turn instead of up to 16 ms later: an opened table
+// cell takes the focus and selects its value a frame after it renders, and
+// user-event types faster than that, so the selection would swallow the first
+// letters.
 let testsFinished = false;
 if (typeof window !== "undefined") {
-  const requestFrame = window.requestAnimationFrame.bind(window);
+  const runNextTurn = window.setTimeout.bind(window);
+  const cancelTurn = window.clearTimeout.bind(window);
   window.requestAnimationFrame = (callback) =>
-    requestFrame((time) => {
-      if (!testsFinished) callback(time);
-    });
+    Number(
+      runNextTurn(() => {
+        if (!testsFinished) callback(performance.now());
+      }, 0),
+    );
+  window.cancelAnimationFrame = (handle) => cancelTurn(handle);
 }
 const queueImmediate = globalThis.setImmediate;
 afterAll(async () => {
@@ -119,20 +136,6 @@ afterEach(async () => {
   }
 });
 
-// AntD's Modal/Drawer measure the scrollbar width by reading the
-// ``::-webkit-scrollbar`` pseudo-element via ``getComputedStyle(el, pseudoElt)``
-// (rc-util ``getScrollBarSize``). jsdom has no layout engine and emits a noisy
-// "Not implemented: window.getComputedStyle(elt, pseudoElt)" jsdomError for the
-// pseudo-element form — it still returns a style object, so it is log noise, not
-// a failure. Drop the pseudo argument so every modal-opening test falls back to
-// the supported single-arg path (the measured scrollbar width is 0 in jsdom
-// either way, since there is no real layout).
-if (typeof window !== "undefined") {
-  const realGetComputedStyle = window.getComputedStyle.bind(window);
-  window.getComputedStyle = ((element: Element) =>
-    realGetComputedStyle(element)) as typeof window.getComputedStyle;
-}
-
 // The rich-text editor (ProseMirror) measures the selection to scroll it into
 // view and asks which element a click landed on. jsdom has no layout: a range
 // has no boxes and no point holds an element.
@@ -153,19 +156,4 @@ if (typeof window !== "undefined" && typeof window.ResizeObserver === "undefined
     unobserve() {}
     disconnect() {}
   };
-}
-
-// Some libraries (antd, MUI) probe matchMedia. jsdom doesn't ship it.
-if (typeof window !== "undefined" && !window.matchMedia) {
-  window.matchMedia = (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    }) as unknown as MediaQueryList;
 }

@@ -1,9 +1,7 @@
 /**
  * @vitest-environment node
  *
- * PDF tests need Node's native Blob (which has .arrayBuffer()). jsdom's
- * Blob does not implement it, so we override the global vitest env for
- * this file only.
+ * Lays out real documents and writes them to disk, which needs no DOM.
  */
 import { pdf } from "@react-pdf/renderer";
 import fs from "node:fs";

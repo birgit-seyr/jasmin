@@ -1,8 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The zip util reads blobs via ``Blob.arrayBuffer()``. jsdom's Blob does not
- * implement it, so run this suite in Node's env where the native Blob does.
+ * The zip util needs no DOM.
  */
 import { unzipSync, strFromU8 } from "fflate";
 import { describe, expect, it } from "vitest";

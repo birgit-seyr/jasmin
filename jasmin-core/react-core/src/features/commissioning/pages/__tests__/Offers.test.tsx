@@ -610,7 +610,7 @@ describe("Offers prices", () => {
     await pickOfferGroup();
 
     const changed = within(screen.getByTestId("offer-1-price_1")).getByText("2,90 €");
-    expect(changed).toHaveStyle({ fontWeight: "bold" });
+    expect(changed).toHaveStyle({ fontWeight: "700" });
   });
 
   it("does not highlight a price that matches the article's default price", async () => {
@@ -618,7 +618,7 @@ describe("Offers prices", () => {
     await pickOfferGroup();
 
     const unchanged = within(screen.getByTestId("offer-1-price_1")).getByText("2,40 €");
-    expect(unchanged).toHaveStyle({ fontWeight: "normal" });
+    expect(unchanged).toHaveStyle({ fontWeight: "400" });
   });
 
   describe("tier prices derived from the base price", () => {

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// jsdom's Blob can't be read back as text; a download's body is read in Node.
+// Reads a download's body back; no code here needs a DOM.
 import { AxiosError, AxiosHeaders } from "axios";
 import { describe, expect, it, vi } from "vitest";
 

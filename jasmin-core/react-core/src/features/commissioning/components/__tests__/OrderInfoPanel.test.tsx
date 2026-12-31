@@ -246,7 +246,8 @@ describe("OrderInfoPanel note", () => {
     renderPanel(ORDERED);
 
     expect(noteDisplay()).toHaveTextContent("—");
-    expect(noteDisplay()).toHaveAccessibleName("— common.edit");
+    // The stylesheet that sets the two apart isn't loaded here.
+    expect(noteDisplay()).toHaveAccessibleName(/^—\s*common\.edit$/);
     expect(within(row(NOTE)).queryByRole("textbox")).not.toBeInTheDocument();
   });
 

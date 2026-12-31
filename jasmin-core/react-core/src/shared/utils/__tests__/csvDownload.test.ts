@@ -2,7 +2,7 @@
 /**
  * downloadCsvBlob: every saved CSV starts with exactly one UTF-8 BOM, whether
  * the frontend built the text or the backend wrote the file with its own BOM.
- * Runs in node, whose Blob reads its bytes back (jsdom's lacks `arrayBuffer`);
+ * Runs in node, as it needs no DOM;
  * the browser download is recorded instead of saved.
  */
 

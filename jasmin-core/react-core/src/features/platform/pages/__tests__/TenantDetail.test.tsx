@@ -598,7 +598,7 @@ describe("TenantDetail users", () => {
       renderPage();
       const row = await findUserRow("sam@north.example.org");
 
-      expect(within(row).getByText(status)).toHaveStyle({ background, color });
+      expect(within(row).getByText(status).style).toMatchObject({ background, color });
     },
   );
 
@@ -610,7 +610,7 @@ describe("TenantDetail users", () => {
     renderPage();
     const row = await findUserRow("sam@north.example.org");
 
-    expect(within(row).getByText("locked")).toHaveStyle({
+    expect(within(row).getByText("locked").style).toMatchObject({
       background: "var(--color-error-bg)",
       color: "var(--color-error-text)",
     });

@@ -72,11 +72,6 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "react-i18next"
         update-types: ["version-update:semver-major"]
-      # jsdom 25 -> 30 is five majors of the test ENVIRONMENT at once. Every
-      # vitest suite runs on it, so a behavioural change surfaces as unrelated
-      # test failures across the board. Upgrade on its own, not in a bot PR.
-      - dependency-name: "jsdom"
-        update-types: ["version-update:semver-major"]
       # TypeScript 7: typescript-eslint doesn't accept it as a peer yet (its
       # range stops below 6.1), so `npm ci` fails. The e2e package stays on the
       # same major.

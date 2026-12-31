@@ -409,7 +409,7 @@ describe("SuperAdminSupportTickets list", () => {
 
       const pill = within(row).getByText(label);
       expect(pill).toHaveClass("sa-status-pill");
-      expect(pill).toHaveStyle({ background, color });
+      expect(pill.style).toMatchObject({ background, color });
     },
   );
 
@@ -420,7 +420,7 @@ describe("SuperAdminSupportTickets list", () => {
       "tr",
     ) as HTMLElement;
 
-    expect(within(row).getByText("on hold")).toHaveStyle({
+    expect(within(row).getByText("on hold").style).toMatchObject({
       background: "var(--color-bg-hover)",
       color: "var(--color-text-secondary)",
     });

@@ -69,15 +69,6 @@ function renderActions(onErased = vi.fn()) {
   return onErased;
 }
 
-// jsdom's Blob has no text(); FileReader reads it.
-function readBlob(blob: Blob): Promise<string> {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.readAsText(blob);
-  });
-}
-
 async function chooseChannelAndErase(channelLabel: string) {
   const user = userEvent.setup();
   await user.click(
@@ -125,7 +116,7 @@ describe("GdprSubjectActions", () => {
     expect(state.exportMember).toHaveBeenCalledWith("MeMbEr000001");
     const [blob, filename] = state.downloadBlob.mock.calls[0]!;
     expect(filename).toBe("personal-data-member-MeMbEr000001.json");
-    expect(JSON.parse(await readBlob(blob as Blob))).toEqual({
+    expect(JSON.parse(await (blob as Blob).text())).toEqual({
       subject: { member_id: "x" },
     });
   });
