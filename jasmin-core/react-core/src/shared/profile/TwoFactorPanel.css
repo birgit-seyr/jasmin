@@ -1,4 +1,5 @@
-/* Two-factor panel in the profile modal: setup wizard and recovery codes. */
+/* Two-factor panel in the profile modal, and the setup wizard it shares with
+   the login page. */
 .two-factor-panel__status-icon {
   font-size: 22px;
 }

@@ -25,7 +25,15 @@ const { api, notify, status } = vi.hoisted(() => ({
     regenerate: vi.fn(),
   },
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
-  status: { current: { enrolled: false, recovery_codes_remaining: 0 } },
+  status: {
+    current: { enrolled: false, recovery_codes_remaining: 0 },
+    fetching: false,
+  } as {
+    current:
+      | { enrolled: boolean; recovery_codes_remaining: number }
+      | undefined;
+    fetching: boolean;
+  },
 }));
 
 vi.mock("@shared/api/generated/auth-—-two-factor/auth-—-two-factor", () => ({
@@ -35,7 +43,7 @@ vi.mock("@shared/api/generated/auth-—-two-factor/auth-—-two-factor", () => (
   authTwoFactorRecoveryCodesRegenerateCreate: (body: unknown) => api.regenerate(body),
   useAuthTwoFactorStatusRetrieve: () => ({
     data: status.current,
-    isFetching: false,
+    isFetching: status.fetching,
     refetch: vi.fn().mockResolvedValue({}),
   }),
 }));
@@ -49,6 +57,7 @@ import TwoFactorPanel from "../TwoFactorPanel";
 beforeEach(() => {
   vi.clearAllMocks();
   status.current = { enrolled: false, recovery_codes_remaining: 0 };
+  status.fetching = false;
 });
 
 describe("TwoFactorPanel while off", () => {
@@ -88,6 +97,45 @@ describe("TwoFactorPanel while off", () => {
 
     await waitFor(() => expect(notify.error).toHaveBeenCalledWith("common.copy_failed"));
     expect(notify.success).not.toHaveBeenCalled();
+  });
+
+  it("activates with the first code and shows the recovery codes", async () => {
+    api.enrollStart.mockResolvedValue({ provisioning_uri: "otpauth://x", secret: "ABC123" });
+    api.enrollConfirm.mockResolvedValue({ recovery_codes: ["aaaa1111", "bbbb2222"] });
+    render(<TwoFactorPanel />);
+
+    await userEvent.click(screen.getByRole("button", { name: /profile.two_factor.enable/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "profile.two_factor.added_continue" }),
+    );
+    await userEvent.type(screen.getByLabelText("profile.two_factor.code_label"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "profile.two_factor.activate" }));
+
+    expect(await screen.findByText(/aaaa1111/)).toBeInTheDocument();
+    expect(api.enrollConfirm).toHaveBeenCalledWith({ code: "123456" });
+    expect(
+      screen.getByRole("button", { name: "profile.two_factor.codes_saved_done" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the recovery codes while a status that never loaded is fetched again", async () => {
+    status.current = undefined;
+    api.enrollStart.mockResolvedValue({ provisioning_uri: "otpauth://x", secret: "ABC123" });
+    api.enrollConfirm.mockResolvedValue({ recovery_codes: ["aaaa1111", "bbbb2222"] });
+    const { rerender } = render(<TwoFactorPanel />);
+
+    await userEvent.click(screen.getByRole("button", { name: /profile.two_factor.enable/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "profile.two_factor.added_continue" }),
+    );
+    await userEvent.type(screen.getByLabelText("profile.two_factor.code_label"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "profile.two_factor.activate" }));
+    await screen.findByText(/aaaa1111/);
+
+    status.fetching = true;
+    rerender(<TwoFactorPanel />);
+
+    expect(screen.getByText(/aaaa1111/)).toBeInTheDocument();
   });
 
   it("shows the server's reason when an enrolment could not start", async () => {

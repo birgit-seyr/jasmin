@@ -6,7 +6,11 @@ import { useAuth } from "@shared/contexts/AuthContext";
 import { PasswordIcon, TwoFactorIcon, UserIcon } from "@shared/icons";
 import { AboutModal } from "@shared/modals";
 import { LanguageSwitcher } from "@shared/ui";
-import { getErrorMessage } from "@shared/utils/apiError";
+import {
+  getErrorCode,
+  getErrorDetails,
+  getErrorMessage,
+} from "@shared/utils/apiError";
 import {
   Alert,
   Button,
@@ -22,13 +26,23 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import { HomeScreenSignInNotice } from "../components/HomeScreenSignInNotice";
+import { LoginTwoFactorSetup } from "../components/LoginTwoFactorSetup";
 import { SessionNoticeAlert } from "../components/SessionNoticeAlert";
+import { useLoginTwoFactorSetup } from "../hooks/useLoginTwoFactorSetup";
 
 const { Title, Text } = Typography;
 
 interface LoginFormValues {
   username: string;
   password: string;
+}
+
+/** The token a login refused for want of two-factor hands out for setting it
+ *  up, or `null` for any other failure. */
+function enrolmentTokenOf(err: unknown): string | null {
+  if (getErrorCode(err) !== "auth.two_factor.enrolment_required") return null;
+  const token = getErrorDetails(err)?.enrolment_token;
+  return typeof token === "string" ? token : null;
 }
 
 const LoginPage = () => {
@@ -38,8 +52,11 @@ const LoginPage = () => {
 
   // Two-step state. Default ``credentials``. When the server responds
   // with ``{ requires_2fa: true, challenge_token }`` we flip to
-  // ``code`` and ask for the 6-digit TOTP.
-  const [step, setStep] = useState<"credentials" | "code">("credentials");
+  // ``code`` and ask for the 6-digit TOTP. A role that needs 2FA and has none
+  // goes through ``setup`` instead, then signs in from ``credentials`` again.
+  const [step, setStep] = useState<"credentials" | "code" | "setup">(
+    "credentials",
+  );
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
 
   // Friendly Captcha solution. Empty string when FC is disabled
@@ -77,6 +94,13 @@ const LoginPage = () => {
   // the anonymous tenant payload via the shared term hook.
   const { trialDurationInDeliveries } = useSubscriptionTerm();
 
+  // The form keeps what was typed, so signing in again takes one click.
+  const leaveTwoFactorSetup = (message = "") => {
+    setStep("credentials");
+    setLocalError(message);
+  };
+  const twoFactorSetup = useLoginTwoFactorSetup(leaveTwoFactorSetup);
+
   const handleLogin = async (values: LoginFormValues) => {
     setLocalError("");
 
@@ -95,7 +119,13 @@ const LoginPage = () => {
       }
       // Navigation is handled by the auth context on the normal path.
     } catch (err: unknown) {
-      setLocalError(getErrorMessage(err, t("auth.login_card.login_failed")));
+      const enrolmentToken = enrolmentTokenOf(err);
+      if (enrolmentToken) {
+        setStep("setup");
+        void twoFactorSetup.start(enrolmentToken);
+      } else {
+        setLocalError(getErrorMessage(err, t("auth.login_card.login_failed")));
+      }
     } finally {
       // The captcha token is spent either way; a retry needs a fresh one.
       captchaRef.current?.reset();
@@ -336,6 +366,13 @@ const LoginPage = () => {
                     {t("auth.two_factor.back_to_password")}
                   </Button>
                 </Form>
+              )}
+
+              {step === "setup" && (
+                <LoginTwoFactorSetup
+                  setup={twoFactorSetup.setup}
+                  onLeave={leaveTwoFactorSetup}
+                />
               )}
             </Space>
           </Card>

@@ -51,6 +51,8 @@ from ..serializers import (
     LoginResponseSerializer,
     MessageResponseSerializer,
     TwoFactorCodeRequestSerializer,
+    TwoFactorEnrolConfirmRequestSerializer,
+    TwoFactorEnrolStartRequestSerializer,
     TwoFactorEnrolStartResponseSerializer,
     TwoFactorRecoveryCodesResponseSerializer,
     TwoFactorStatusResponseSerializer,
@@ -131,7 +133,7 @@ def two_factor_status_view(request):
         "``auth.step_up_required`` otherwise); called with an enrolment token, "
         "it doesn't."
     ),
-    request=None,
+    request=TwoFactorEnrolStartRequestSerializer,
     responses={
         200: TwoFactorEnrolStartResponseSerializer,
         400: ErrorResponseSerializer,
@@ -163,7 +165,7 @@ def two_factor_enroll_start_view(request):
 @extend_schema(
     tags=["Auth — Two-factor"],
     summary="Confirm enrolment by submitting the first TOTP code",
-    request=TwoFactorCodeRequestSerializer,
+    request=TwoFactorEnrolConfirmRequestSerializer,
     responses={
         200: TwoFactorRecoveryCodesResponseSerializer,
         400: ErrorResponseSerializer,
@@ -176,9 +178,9 @@ def two_factor_enroll_start_view(request):
 def two_factor_enroll_confirm_view(request):
     # AllowAny + manual resolution — same enrolment-token path as enroll-start.
     user = _resolve_enrolling_user(request)
-    # is_valid gates ``code``; the enrolment_token resolved above is an
-    # undeclared key, so it is read from request.data (not validated_data).
-    serializer = TwoFactorCodeRequestSerializer(data=request.data)
+    # The enrolment_token is resolved above, before the body is validated, so a
+    # bad one is refused with its own code rather than as a validation error.
+    serializer = TwoFactorEnrolConfirmRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     code = serializer.validated_data["code"].strip()
     result = two_factor_service.confirm_enrollment(user=user, code=code)

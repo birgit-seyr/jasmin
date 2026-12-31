@@ -128,6 +128,15 @@ logger = logging.getLogger("authentication")
         ),
         400: ErrorResponseSerializer,
         401: ErrorResponseSerializer,
+        403: OpenApiResponse(
+            response=ErrorResponseSerializer,
+            description=(
+                "``auth.two_factor.enrolment_required``: the user's role needs "
+                "2FA and no device is set up. ``details.enrolment_token`` opens "
+                "``two-factor/enroll-start/`` and ``enroll-confirm/`` only; the "
+                "user signs in again afterwards."
+            ),
+        ),
         429: ErrorResponseSerializer,
     },
 )

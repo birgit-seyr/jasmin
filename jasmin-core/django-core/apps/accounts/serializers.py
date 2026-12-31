@@ -171,6 +171,18 @@ class TwoFactorCodeRequestSerializer(serializers.Serializer):
     code = serializers.CharField()
 
 
+class TwoFactorEnrolStartRequestSerializer(serializers.Serializer):
+    """``enrolment_token`` comes from the ``details`` of a login refused with
+    ``auth.two_factor.enrolment_required``. It replaces the session, which that
+    caller doesn't have yet; a signed-in caller leaves it out."""
+
+    enrolment_token = serializers.CharField(required=False, allow_blank=True)
+
+
+class TwoFactorEnrolConfirmRequestSerializer(TwoFactorEnrolStartRequestSerializer):
+    code = serializers.CharField()
+
+
 class TwoFactorVerifyRequestSerializer(serializers.Serializer):
     challenge_token = serializers.CharField()
     code = serializers.CharField()

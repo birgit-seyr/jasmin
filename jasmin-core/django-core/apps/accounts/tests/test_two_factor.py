@@ -46,6 +46,7 @@ from apps.accounts.models import RecoveryCode, TwoFactorDevice
 from apps.accounts.services import (
     issue_post_two_factor_tokens,
     refresh_access_token,
+    revoke_all_sessions,
     two_factor_service,
 )
 from apps.accounts.services.step_up_service import verify_and_issue_step_up_token
@@ -866,6 +867,162 @@ class TestEnrolmentDeadlockFix:
             assert confirm.status_code == status.HTTP_200_OK
             assert confirm.data["recovery_codes"]
             assert TwoFactorDevice.objects.filter(user=u, confirmed=True).exists()
+
+    def test_a_wrong_password_gets_no_enrolment_token(self, tenant):
+        user = JasminUserFactory(roles=["admin"], email="gated-wrong@example.com")
+        _set_password(user, "Z3rgRushIsScary!42")
+        with patch.object(settings, "TWO_FACTOR_REQUIRED_ROLES", ["admin"]):
+            login = APIClient().post(
+                "/api/auth/login/",
+                data={"email": "gated-wrong@example.com", "password": "not-this-one"},
+                format="json",
+            )
+
+        assert login.status_code == status.HTTP_400_BAD_REQUEST
+        assert login.data["code"] == "auth.invalid_credentials"
+        assert "enrolment_token" not in str(login.data)
+
+    def test_the_next_sign_in_after_enrolling_asks_for_the_code(self, tenant):
+        user = JasminUserFactory(roles=["admin"], email="gated-next@example.com")
+        _set_password(user, "Z3rgRushIsScary!42")
+        credentials = {
+            "email": "gated-next@example.com",
+            "password": "Z3rgRushIsScary!42",
+        }
+        client = APIClient()
+        with patch.object(settings, "TWO_FACTOR_REQUIRED_ROLES", ["admin"]):
+            refused = client.post("/api/auth/login/", data=credentials, format="json")
+            token = refused.data["details"]["enrolment_token"]
+            client.post(
+                "/api/auth/two-factor/enroll-start/",
+                data={"enrolment_token": token},
+                format="json",
+            )
+            device = TwoFactorDevice.objects.get(user=user, confirmed=False)
+            client.post(
+                "/api/auth/two-factor/enroll-confirm/",
+                data={"enrolment_token": token, "code": _current_totp(device)},
+                format="json",
+            )
+            # The code that confirmed the device is spent; let this window's
+            # code count again instead of waiting for the next one.
+            TwoFactorDevice.objects.filter(user=user).update(last_t=-1)
+
+            login = client.post("/api/auth/login/", data=credentials, format="json")
+            assert login.status_code == status.HTTP_200_OK, login.data
+            verify = client.post(
+                "/api/auth/two-factor/verify/",
+                data={
+                    "challenge_token": login.data["challenge_token"],
+                    "code": _current_totp(device),
+                },
+                format="json",
+            )
+
+        assert verify.status_code == status.HTTP_200_OK, verify.data
+        assert verify.data["access"]
+
+    def test_the_enrolment_token_opens_nothing_but_the_enrolment(self, tenant):
+        user = JasminUserFactory(roles=["admin"], email="gated-only@example.com")
+        # With an active device, only the token itself can be what is refused.
+        device = _enrol(user)
+        token = two_factor_service.issue_enrolment_token(
+            user=user, tenant_schema=tenant.schema_name
+        )
+        session = issue_post_two_factor_tokens(user=user, tenant=tenant)
+
+        with_session, with_token = APIClient(), APIClient()
+        with_session.credentials(HTTP_AUTHORIZATION=f"Bearer {session.access}")
+        with_token.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        allowed = with_session.get("/api/auth/two-factor/status/")
+        refused = with_token.get("/api/auth/two-factor/status/")
+        assert allowed.status_code == status.HTTP_200_OK
+        assert refused.status_code == status.HTTP_401_UNAUTHORIZED
+
+        refreshing = APIClient()
+        refreshing.cookies[TENANT_REFRESH_COOKIE] = token
+        refreshed = refreshing.post("/api/auth/refresh/", data={}, format="json")
+        assert refreshed.status_code == status.HTTP_401_UNAUTHORIZED
+
+        verified = APIClient().post(
+            "/api/auth/two-factor/verify/",
+            data={"challenge_token": token, "code": _current_totp(device)},
+            format="json",
+        )
+        assert verified.status_code == status.HTTP_400_BAD_REQUEST
+        assert verified.data["code"] == "auth.two_factor.challenge_invalid"
+
+    def test_the_enrolment_token_cannot_replace_an_active_device(self, tenant):
+        user = JasminUserFactory(roles=["admin"], email="gated-again@example.com")
+        device = _enrol(user)
+        token = two_factor_service.issue_enrolment_token(
+            user=user, tenant_schema=tenant.schema_name
+        )
+
+        resp = APIClient().post(
+            "/api/auth/two-factor/enroll-start/",
+            data={"enrolment_token": token},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "auth.two_factor.already_enrolled"
+        assert list(TwoFactorDevice.objects.filter(user=user)) == [device]
+
+    def test_an_enrolment_token_that_expired_mid_way_confirms_nothing(
+        self, tenant, settings
+    ):
+        settings.TWO_FACTOR_ENROLMENT_LIFETIME = timedelta(minutes=15)
+        user = JasminUserFactory(roles=["admin"], email="gated-late@example.com")
+        start = datetime.datetime(2026, 4, 6, 12, 0, tzinfo=datetime.UTC)
+        with time_machine.travel(start, tick=False) as traveller:
+            token = two_factor_service.issue_enrolment_token(
+                user=user, tenant_schema=tenant.schema_name
+            )
+            started = APIClient().post(
+                "/api/auth/two-factor/enroll-start/",
+                data={"enrolment_token": token},
+                format="json",
+            )
+            assert started.status_code == status.HTTP_200_OK
+            device = TwoFactorDevice.objects.get(user=user, confirmed=False)
+
+            traveller.move_to(start + timedelta(minutes=15, seconds=1))
+            confirm = APIClient().post(
+                "/api/auth/two-factor/enroll-confirm/",
+                data={"enrolment_token": token, "code": _current_totp(device)},
+                format="json",
+            )
+
+        assert confirm.status_code == status.HTTP_400_BAD_REQUEST
+        assert confirm.data["code"] == "auth.two_factor.challenge_invalid"
+        assert not two_factor_service.has_two_factor(user)
+
+    def test_a_pass_from_before_a_password_reset_enrols_nothing(self, tenant):
+        user = JasminUserFactory(roles=["admin"], email="gated-reset@example.com")
+        start = datetime.datetime(2026, 4, 6, 12, 0, tzinfo=datetime.UTC)
+        with time_machine.travel(start, tick=False) as traveller:
+            before = two_factor_service.issue_enrolment_token(
+                user=user, tenant_schema=tenant.schema_name
+            )
+            traveller.move_to(start + timedelta(minutes=2))
+            revoke_all_sessions(user)
+            after = two_factor_service.issue_enrolment_token(
+                user=user, tenant_schema=tenant.schema_name
+            )
+
+            refused, started = (
+                APIClient().post(
+                    "/api/auth/two-factor/enroll-start/",
+                    data={"enrolment_token": token},
+                    format="json",
+                )
+                for token in (before, after)
+            )
+
+        assert refused.status_code == status.HTTP_400_BAD_REQUEST
+        assert refused.data["code"] == "auth.two_factor.challenge_invalid"
+        assert started.status_code == status.HTTP_200_OK, started.data
 
     def test_enroll_start_without_token_or_session_is_rejected(self, tenant):
         resp = APIClient().post(

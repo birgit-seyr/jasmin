@@ -62,6 +62,11 @@ vi.mock("@shared/auth/FriendlyCaptcha", async () => {
   };
 });
 
+// jsdom has no canvas to draw the set-up's QR code on.
+vi.mock("qrcode", () => ({
+  default: { toDataURL: () => Promise.resolve("data:image/png;base64,") },
+}));
+
 const navigateMock = vi.fn();
 vi.mock("react-router", async () => {
   const actual =
@@ -492,5 +497,209 @@ describe("LoginPage (integration)", () => {
     // Healthy baseline: ~6 commits. Bound is loose so legitimate refactors
     // don't trip it — a real loop would be in the thousands.
     expect(profiler.onRender.mock.calls.length).toBeLessThan(50);
+  });
+});
+
+describe("LoginPage for a role that needs two-factor and has none", () => {
+  const CREDENTIALS = {
+    email: "alice@example.com",
+    password: "supersecret",
+    frc_captcha_solution: "",
+  };
+
+  const setupRequired = (details?: Record<string, unknown>) =>
+    HttpResponse.json(
+      {
+        code: "auth.two_factor.enrolment_required",
+        message: "Your role requires two-factor authentication.",
+        details,
+      },
+      { status: 403 },
+    );
+
+  const refuse = (code: string) =>
+    HttpResponse.json({ code, message: "refused" }, { status: 400 });
+
+  const startsSetup = () =>
+    http.post("/api/auth/two-factor/enroll-start/", () =>
+      HttpResponse.json({ secret: "ABC123", provisioning_uri: "otpauth://x" }),
+    );
+
+  /** The app's own text for an error code. */
+  function errorText(code: string): string {
+    const message = i18n.t(`errors.${code}`);
+    expect(message).not.toBe(`errors.${code}`);
+    return message;
+  }
+
+  async function signIn(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(
+      screen.getByPlaceholderText("auth.login_card.email"),
+      CREDENTIALS.email,
+    );
+    await user.type(
+      screen.getByPlaceholderText("auth.login_card.password"),
+      CREDENTIALS.password,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "auth.login_card.sign_in" }),
+    );
+  }
+
+  async function submitFirstCode(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      await screen.findByRole("button", {
+        name: "profile.two_factor.added_continue",
+      }),
+    );
+    await user.type(await screen.findByPlaceholderText("123456"), "123456");
+    await user.click(
+      screen.getByRole("button", { name: "profile.two_factor.activate" }),
+    );
+  }
+
+  it("sets it up with the login's token, then signs in with a code", async () => {
+    const logins: unknown[] = [];
+    let started: unknown = null;
+    let confirmed: unknown = null;
+    server.use(
+      http.post("/api/auth/login/", async ({ request }) => {
+        logins.push(await request.json());
+        return logins.length === 1
+          ? setupRequired({ enrolment_token: "setup-pass" })
+          : HttpResponse.json({ requires_2fa: true, challenge_token: "c-1" });
+      }),
+      http.post("/api/auth/two-factor/enroll-start/", async ({ request }) => {
+        started = await request.json();
+        return HttpResponse.json({
+          secret: "ABC123",
+          provisioning_uri: "otpauth://x",
+        });
+      }),
+      http.post("/api/auth/two-factor/enroll-confirm/", async ({ request }) => {
+        confirmed = await request.json();
+        return HttpResponse.json({ recovery_codes: ["aaaa1111", "bbbb2222"] });
+      }),
+      http.post("/api/auth/two-factor/verify/", () =>
+        HttpResponse.json({
+          access: "good-jwt",
+          user: { id: "u-1", roles: ["office"], permissions: [] },
+        }),
+      ),
+    );
+    renderLogin();
+    const user = userEvent.setup();
+
+    await signIn(user);
+    expect(await screen.findByDisplayValue("ABC123")).toBeInTheDocument();
+    expect(
+      screen.getByText("auth.two_factor.setup_reload_hint"),
+    ).toBeInTheDocument();
+    expect(started).toEqual({ enrolment_token: "setup-pass" });
+    // The refusal is answered with the set-up, not shown as an error.
+    expect(
+      screen.queryByText(errorText("auth.two_factor.enrolment_required")),
+    ).not.toBeInTheDocument();
+
+    await submitFirstCode(user);
+    expect(await screen.findByText(/aaaa1111/)).toBeInTheDocument();
+    // The app's entry counts from here on: a reload no longer voids it.
+    expect(
+      screen.queryByText("auth.two_factor.setup_reload_hint"),
+    ).not.toBeInTheDocument();
+    expect(confirmed).toEqual({
+      code: "123456",
+      enrolment_token: "setup-pass",
+    });
+    expect(getAccessToken()).toBeNull();
+
+    await user.click(
+      screen.getByRole("button", { name: "auth.two_factor.setup_go_to_sign_in" }),
+    );
+    expect(
+      screen.queryByText(errorText("auth.two_factor.enrolment_required")),
+    ).not.toBeInTheDocument();
+    // What was typed is still there, so one click signs in again.
+    await user.click(
+      await screen.findByRole("button", { name: "auth.login_card.sign_in" }),
+    );
+    await user.type(await screen.findByPlaceholderText("123456"), "654321");
+    await user.click(
+      screen.getByRole("button", { name: "auth.two_factor.verify" }),
+    );
+
+    await waitFor(() => expect(getAccessToken()).toBe("good-jwt"));
+    expect(logins).toEqual([CREDENTIALS, CREDENTIALS]);
+  });
+
+  it("goes back to the password with the reason once the token has run out", async () => {
+    server.use(
+      http.post("/api/auth/login/", () =>
+        setupRequired({ enrolment_token: "setup-pass" }),
+      ),
+      startsSetup(),
+      http.post("/api/auth/two-factor/enroll-confirm/", () =>
+        refuse("auth.two_factor.challenge_invalid"),
+      ),
+    );
+    renderLogin();
+    const user = userEvent.setup();
+
+    await signIn(user);
+    await submitFirstCode(user);
+
+    expect(
+      await screen.findByText(errorText("auth.two_factor.challenge_invalid")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("auth.login_card.password"),
+    ).toBeInTheDocument();
+  });
+
+  it("goes back to the password when the set-up can't be started", async () => {
+    server.use(
+      http.post("/api/auth/login/", () =>
+        setupRequired({ enrolment_token: "setup-pass" }),
+      ),
+      http.post("/api/auth/two-factor/enroll-start/", () =>
+        refuse("auth.two_factor.already_enrolled"),
+      ),
+    );
+    renderLogin();
+
+    await signIn(userEvent.setup());
+
+    expect(
+      await screen.findByText(errorText("auth.two_factor.already_enrolled")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("auth.login_card.password"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the refusal when it carries no token", async () => {
+    server.use(http.post("/api/auth/login/", () => setupRequired()));
+    renderLogin();
+
+    await signIn(userEvent.setup());
+
+    expect(
+      await screen.findByText(errorText("auth.two_factor.enrolment_required")),
+    ).toBeInTheDocument();
+  });
+
+  it("has no axe violations in the set-up step", async () => {
+    server.use(
+      http.post("/api/auth/login/", () =>
+        setupRequired({ enrolment_token: "setup-pass" }),
+      ),
+      startsSetup(),
+    );
+    const { container } = renderLogin();
+
+    await signIn(userEvent.setup());
+
+    await screen.findByRole("img", { name: "profile.two_factor.qr_alt" });
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

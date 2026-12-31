@@ -95,8 +95,8 @@ def _request_coop_shares(member, coop_shares_count: int, tenant) -> None:
 
     settings = TenantSettings.get_current_settings(tenant)
     # Snapshotted from the current settings, so the equity record survives a
-    # later change of the value (GenG §31 — 10-year retention of paid-in
-    # capital). A whole-unit PositiveIntegerField, so nothing to round.
+    # later change of the value (paid-in capital is kept for 10 years). A
+    # whole-unit PositiveIntegerField, so nothing to round.
     share_value = int(settings.value_one_coop_share) if settings else 100
     # Cap at the tenant maximum — a raw caller could post an absurd count
     # past the UI's bound. (The GenG MINIMUM is enforced at office confirm

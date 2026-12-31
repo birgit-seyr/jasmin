@@ -415,6 +415,31 @@ describe("AuthContext.login", () => {
     expect(probedAuth?.isAuthenticated).toBe(false);
     expect(navigateMock).not.toHaveBeenCalled();
   });
+
+  it("hands a login that needs the 2FA set-up on without an error to show", async () => {
+    const refusal = Object.assign(new Error("Forbidden"), {
+      isAxiosError: true,
+      response: {
+        status: 403,
+        data: { code: "auth.two_factor.enrolment_required", message: "Enrol" },
+      },
+    });
+    axiosPostMock.mockRejectedValue(refusal);
+    renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId("auth-loading").textContent).toBe("false"),
+    );
+
+    let caught: unknown;
+    await act(async () => {
+      caught = await probedAuth!
+        .login({ email: "x", password: "y" })
+        .catch((err: unknown) => err);
+    });
+
+    expect(caught).toBe(refusal);
+    expect(probedAuth?.error).toBeNull();
+  });
 });
 
 describe("AuthContext.logout", () => {

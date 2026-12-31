@@ -269,7 +269,7 @@ export default [
     files: [
       'src/features/auth/pages/**/*.{jsx,tsx}',
       'src/shared/auth/**/*.{jsx,tsx}',
-      'src/shared/profile/TwoFactorPanel.tsx',
+      'src/shared/profile/TwoFactorSetupWizard.tsx',
       'src/features/commissioning/components/OrderInfoPanel.tsx',
     ],
     rules: {

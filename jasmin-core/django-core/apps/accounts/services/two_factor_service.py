@@ -490,7 +490,9 @@ def consume_enrolment_token(*, enrolment: str, tenant_schema: str) -> JasminUser
     """Validate an enrolment token and return its bound user. Lets a user
     blocked at login by ``TwoFactorEnrolmentRequired`` reach enroll-start /
     enroll-confirm without a full session. Raises ``TwoFactorChallengeInvalid``
-    on any failure — expired, malformed, wrong tenant, wrong step, unknown."""
+    on any failure — expired, malformed, wrong tenant, wrong step, unknown, or
+    issued before the user's sessions were revoked: whoever signed in with the
+    password a reset replaced must not enrol their own device."""
     try:
         token = _EnrolmentToken(enrolment)
     except TokenError as exc:
@@ -506,6 +508,10 @@ def consume_enrolment_token(*, enrolment: str, tenant_schema: str) -> JasminUser
     )
     if user is None:
         raise TwoFactorChallengeInvalid("Unknown or inactive user.")
+    revoked_at = user.sessions_revoked_at
+    # ``iat`` counts whole seconds.
+    if revoked_at is not None and int(token["iat"]) < int(revoked_at.timestamp()):
+        raise TwoFactorChallengeInvalid("Issued before the sessions were revoked.")
     return user
 
 
