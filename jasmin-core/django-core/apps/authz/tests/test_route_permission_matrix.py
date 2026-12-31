@@ -164,6 +164,10 @@ MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/crate_contents/", "post", "staff", "deny"),
     ("/api/commissioning/crate_contents/", "post", "gardener", "deny"),
     ("/api/commissioning/crate_contents/", "post", "office", "4xx"),
+    # ------- Organic purchases (Staff read) -------
+    # "4xx": the date range is required and the harness sends none.
+    ("/api/commissioning/organic_purchases/", "get", "member", "deny"),
+    ("/api/commissioning/organic_purchases/", "get", "staff", "4xx"),
     # ------- Finalized share contents (Staff read, Office write) -------
     # The office plans and finalizes the share contents members get in their
     # box; the crew reads them but never adds, changes or deletes one. The

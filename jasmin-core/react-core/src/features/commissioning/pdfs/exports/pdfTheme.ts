@@ -25,9 +25,14 @@ export const pdfTheme = {
       guide: "#e8ede9",
     },
 
-    // An article in conversion to organic on the members' notice.
+    // An article in conversion to organic.
     organic: {
       inConversion: "#b45309",
+    },
+
+    // An organic certificate that is missing or not valid.
+    certificate: {
+      missing: "#b42318",
     },
   },
 

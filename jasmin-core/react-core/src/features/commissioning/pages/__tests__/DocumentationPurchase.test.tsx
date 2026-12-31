@@ -107,8 +107,7 @@ const articleForm = vi.hoisted(() => ({ defaultValues: undefined as unknown }));
 // of the app. The article form is a stub whose save stands for the article
 // the office created in it.
 vi.mock("@features/commissioning/modals", async () => ({
-  ExportCsvPurchase: (await import("@features/commissioning/modals/csv/ExportCsvPurchase"))
-    .default,
+  ExportCsvPurchase: (await import("@features/commissioning/modals/csv/ExportCsvPurchase")).default,
   ShareArticleModal: function ShareArticleModal(props: {
     open: boolean; onSuccess?: (saved: object) => void; defaultValues?: object;
   }) {
@@ -787,6 +786,7 @@ describe("DocumentationPurchase organic status", () => {
     renderPage();
     await listed();
     expect(cellOf(rowOf("Carrots"), ORGANIC)).toHaveTextContent("commissioning.organic.organic");
+    expect(screen.getByRole("button", { name: /organic_purchases_pdf\.button/ })).toBeInTheDocument();
     await startNewPurchase("Leeks", "Sunny Hill Farm");
     expect(cellOf(editingRow(), ORGANIC)).toHaveTextContent("commissioning.organic.organic");
     expect(within(editingRow()).queryByRole("combobox", { name: ORGANIC })).not.toBeInTheDocument();

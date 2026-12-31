@@ -14,8 +14,12 @@ from core.serializers import ErrorResponseSerializer
 
 from ..errors import InvalidQueryParam
 from ..models import Harvest, Purchase, Waste
-from ..schemas import catalogue_param
-from ..serializers import DocumentationAggregationItemSerializer
+from ..schemas import EXPORT_DATE_RANGE_PARAMETERS, catalogue_param
+from ..serializers import (
+    DocumentationAggregationItemSerializer,
+    OrganicPurchaseSerializer,
+)
+from ..services.purchase_organic import organic_purchase_rows
 from ..utils.query_params import PARAM_CATALOGUE, validate_query_params
 
 logger = logging.getLogger(__name__)
@@ -168,3 +172,26 @@ class DocumentationOverviewView(APIViewRolePermissionsMixin, APIView):
         serializer = DocumentationAggregationItemSerializer(data, many=True)
 
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class OrganicPurchasesView(APIViewRolePermissionsMixin, APIView):
+    """The purchases of organic and in-conversion articles in a date range."""
+
+    read_permission = IsStaff
+    write_permission = IsStaff
+
+    @extend_schema(
+        summary="Organic purchases of a date range",
+        description=(
+            "Lists every ISO week the range touches, a partly touched one whole."
+        ),
+        parameters=EXPORT_DATE_RANGE_PARAMETERS,
+        responses={
+            200: OrganicPurchaseSerializer(many=True),
+            400: ErrorResponseSerializer,
+        },
+    )
+    def get(self, request: Request) -> Response:
+        params = validate_query_params(request, required=["date_from", "date_to"])
+        rows = organic_purchase_rows(params["date_from"], params["date_to"])
+        return Response(OrganicPurchaseSerializer(rows, many=True).data)

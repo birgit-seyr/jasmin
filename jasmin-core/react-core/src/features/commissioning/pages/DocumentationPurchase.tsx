@@ -37,6 +37,7 @@ import {
 } from "@shared/ui";
 import { AddShareArticleEntry } from "@features/commissioning/components";
 import OpenOrganicCertificatesButton from "@features/commissioning/components/OpenOrganicCertificatesButton";
+import OrganicPurchasesPrint from "@features/commissioning/components/OrganicPurchasesPrint";
 import { useNoteColumn, useTableRowSelection } from "@hooks/index";
 import {
   useAmountUnitSizeColumns,
@@ -136,7 +137,6 @@ export default function DocumentationPurchase() {
     onDeleteSuccess,
     selectedStorage,
     setSelectedStorage,
-    storages,
     data,
     tableKey,
     customSave,
@@ -332,10 +332,7 @@ export default function DocumentationPurchase() {
                 selectedData,
               });
             }}
-            buttonText={t("commissioning.set_as_expected_purchase_for", {
-              storage:
-                storages.find((s) => s.id === selectedStorage)?.name ?? "",
-            })}
+            buttonText={t("commissioning.set_as_expected_purchase_for")}
             buttonProps={{ type: "primary" }}
             disabled={
               selectedRowKeys.length === 0 ||
@@ -383,7 +380,7 @@ export default function DocumentationPurchase() {
         defaultValues={{ is_purchased: true }}
         onSuccess={() => refetchShareArticles()}
       />
-      <div>
+      <div className="button-row-spaced">
         <Button
           onClick={() => setCsvExportVisible(true)}
           className="download-button"
@@ -391,6 +388,7 @@ export default function DocumentationPurchase() {
         >
           {t("commissioning.csv_export_purchase")}
         </Button>
+        <OrganicPurchasesPrint />
       </div>
       <ExplainerText>
         {t("explainers.purchase")}

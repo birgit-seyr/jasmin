@@ -28,6 +28,7 @@ vi.mock("@shared/i18n", () => ({
   default: { t: (key: string) => key, language: "de", on: () => {} },
 }));
 
+import { pageTexts, printedTexts } from "../../__tests__/pdfPageText";
 import "../../registerFonts";
 import CleaningListPDF from "../CleaningListPDF";
 import HarvestingListPDF from "../HarvestingListPDF";
@@ -35,6 +36,7 @@ import { HeadedSection } from "../ListPDFSharedComponents";
 import MarketMemberListPDF from "../MarketMemberListPDF";
 import MarketOrderListPDF from "../MarketOrderListPDF";
 import MarketPriceListPDF from "../MarketPriceListPDF";
+import OrganicPurchasesPDF from "../OrganicPurchasesPDF";
 import PurchaseListPDF from "../PurchaseListPDF";
 import WashingListPDF from "../WashingListPDF";
 
@@ -268,4 +270,45 @@ describe("list PDF layout", () => {
     expect(result.pages).toBeLessThanOrEqual(7);
   }, 30_000);
 
+  const CERTIFICATE_NUMBER = "DE/ÖKO/006/0012345/2026/001";
+  const organicPurchases = (count: number) => (
+    <OrganicPurchasesPDF
+      purchases={Array.from({ length: count }, (_, index) => ({
+        key: String(index),
+        week: "36/2026",
+        article: `Article ${index}`,
+        inConversion: index % 3 === 0,
+        amount: "1.234,50",
+        unit: "kg",
+        supplier: "Supplier",
+        controlNumber: "DE-ÖKO-006",
+        certificateNumber: CERTIFICATE_NUMBER,
+        certificateMissing: false,
+      }))}
+      tenant={farm}
+      period="01.09.2026 – 30.09.2026"
+      asOf="05.10.2026"
+      decimalChar=","
+      // A label as short as the real one, so that it stays on one line.
+      t={((key: string) =>
+        key === "resellers.certificates_pdf.certificate_number"
+          ? "Certificate no."
+          : key) as unknown as TFunction}
+    />
+  );
+
+  it("flows a long list of organic purchases onto further pages, its column labels repeated", async () => {
+    expect((await layout(organicPurchases(150))).isPdf).toBe(true);
+    const pages = await pageTexts(organicPurchases(150));
+    expect(pages.length).toBeGreaterThan(2);
+    expect(pages[1]).toContain("certificate no.");
+    expect(pages.at(-1)).toContain("article 149");
+  }, 30_000);
+
+  it("breaks a long certificate number after its own marks to keep it in its column", async () => {
+    const texts = await printedTexts(organicPurchases(1));
+    const number = texts.find(({ lines }) => lines.join("") === CERTIFICATE_NUMBER);
+    expect(number?.lines.length).toBeGreaterThan(1);
+    expect(number?.overflows).toBe(false);
+  }, 30_000);
 });

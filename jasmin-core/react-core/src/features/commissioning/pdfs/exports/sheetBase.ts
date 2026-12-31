@@ -210,3 +210,8 @@ export function rowStyle(last: boolean, ...own: Style[]): Style[] {
     ? [sheetStyles.row, ...own, sheetStyles.lastRow]
     : [sheetStyles.row, ...own];
 }
+
+/** Breaks an email address or a number only after a mark of its own: react-pdf
+ *  would break it by English syllables and print a hyphen it doesn't have. */
+export const breakAfterMarks = (word: string) =>
+  word.split(/(?<=[@._/-])/).map((string) => ({ string, hyphen: null }));

@@ -8,7 +8,7 @@ from .delivery_views import (
     DeliveryStationFeesView,
     DeliveryStationsToursOverviewView,
 )
-from .documentation_views import DocumentationOverviewView
+from .documentation_views import DocumentationOverviewView, OrganicPurchasesView
 from .email_distribution_views import (
     subscription_member_emails,
 )

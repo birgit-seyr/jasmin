@@ -23,7 +23,7 @@ def catalogue_param(name, *, description=None, required=False, **overrides):
     )
 
 
-# DATE_FROM / DATE_TO — the required date-range pair shared by the CSV export
+# DATE_FROM / DATE_TO — the required date-range pair shared by the export
 # endpoints. Derived from the catalogue that validates them, so the documented
 # type is the enforced one: a ``date``, parsed from YYYY-MM-DD.
 EXPORT_DATE_RANGE_PARAMETERS = [

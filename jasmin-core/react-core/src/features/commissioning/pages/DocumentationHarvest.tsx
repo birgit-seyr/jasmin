@@ -304,10 +304,7 @@ export default function DocumentationHarvest() {
                   }),
                 })
               }
-              buttonText={t("commissioning.set_as_expected_harvest_for", {
-                storage:
-                  storages.find((s) => s.id === selectedStorage)?.name ?? "",
-              })}
+              buttonText={t("commissioning.set_as_expected_harvest_for")}
               buttonProps={{ type: "primary" }}
               disabled={
                 !isShortTermStorage ||

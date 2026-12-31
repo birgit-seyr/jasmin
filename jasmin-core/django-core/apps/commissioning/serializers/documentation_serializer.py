@@ -325,6 +325,25 @@ class DocumentationAggregationItemSerializer(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=10, decimal_places=3)
 
 
+class OrganicPurchaseSerializer(serializers.Serializer):
+    """What was bought of one organic or in-conversion article in one ISO week
+    from one seller, in one unit and size, summed over the storages. The
+    seller's fields are null without a seller. The certificate is the one valid
+    in that week; it may have no number, which isn't a missing certificate."""
+
+    year = serializers.IntegerField()
+    delivery_week = serializers.IntegerField()
+    share_article_name = serializers.CharField()
+    organic_status = serializers.ChoiceField(choices=ShareArticle.OrganicStatus.choices)
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    unit = serializers.CharField()
+    size = serializers.CharField()
+    seller_name = serializers.CharField(allow_null=True)
+    organic_control_number = serializers.CharField(allow_null=True)
+    organic_certificate_number = serializers.CharField(allow_null=True)
+    organic_certificate_missing = serializers.BooleanField()
+
+
 class PurchaseBulkSetAsExpectedItemSerializer(IsoWeekBodyMixin):
     id = serializers.CharField()
     # The query-param catalogue's bounds: the week is checked against the

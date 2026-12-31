@@ -84,6 +84,11 @@ _REQUIRED_SCOPES = [
         "share-get-days",
         {"year", "delivery_week"},
     ),
+    (
+        "/api/commissioning/organic_purchases/",
+        "organic_purchases",
+        {"date_from", "date_to"},
+    ),
 ]
 
 # (path, URL name, filters the endpoint narrows by when they are sent)

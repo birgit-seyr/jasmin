@@ -29,6 +29,7 @@ from .views import (
     MyMemberDataView,
     MyMembershipCancelView,
     MySubscriptionSubscribeView,
+    OrganicPurchasesView,
     SetInvoiceNoteView,
     SetOrderNoteView,
     ShareContentGranularityView,
@@ -376,6 +377,11 @@ urlpatterns = [
         "documentation_overview/",
         DocumentationOverviewView.as_view(),
         name="documentation_overview",
+    ),
+    path(
+        "organic_purchases/",
+        OrganicPurchasesView.as_view(),
+        name="organic_purchases",
     ),
     path(
         "share_type_variation_amounts_for_planning/",

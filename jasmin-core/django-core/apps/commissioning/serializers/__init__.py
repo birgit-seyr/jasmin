@@ -56,6 +56,7 @@ from .documentation_serializer import (
     HarvestBulkSetAsExpectedItemSerializer,
     HarvestBulkSetAsExpectedRequestSerializer,
     HarvestSerializer,
+    OrganicPurchaseSerializer,
     PlotSerializer,
     PurchaseBulkSetAsExpectedItemSerializer,
     PurchaseBulkSetAsExpectedRequestSerializer,

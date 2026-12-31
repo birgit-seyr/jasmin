@@ -255,12 +255,12 @@ function renderPage() {
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   });
   const tenantContext = { tenant: deployment } as unknown as Parameters<typeof TenantContext.Provider>[0]["value"];
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <TenantContext.Provider value={tenantContext}>{profiler.wrap(<ListSellers />)}</TenantContext.Provider>
     </QueryClientProvider>,
   );
-  return { user, profiler };
+  return { user, profiler, unmount };
 }
 
 function rowAround(element: HTMLElement, what: string): HTMLElement {
@@ -724,6 +724,23 @@ describe("ListSellers organic certificates", () => {
     expect(columnTitles()).not.toContain(CONTROL_NUMBER);
     expect(columnTitles()).not.toContain(CERTIFICATES);
     expect(screen.queryByRole("button", { name: MANAGE_CERTIFICATES })).not.toBeInTheDocument();
+  });
+
+  it("offers the list for the organic inspection only on a certified farm, and only to the office", async () => {
+    const inspectionList = () =>
+      screen.queryByRole("button", { name: /resellers\.certificates_pdf\.button/ });
+    const uncertified = await renderLoaded();
+    expect(inspectionList()).not.toBeInTheDocument();
+    uncertified.unmount();
+
+    certifyFarm();
+    const certified = await renderLoaded();
+    expect(inspectionList()).toBeEnabled();
+    certified.unmount();
+
+    auth.roles = ["staff"];
+    await renderLoaded();
+    expect(inspectionList()).not.toBeInTheDocument();
   });
 
   it("shows each seller's control number after its company on a certified farm", async () => {
