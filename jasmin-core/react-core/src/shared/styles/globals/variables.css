@@ -1,4 +1,9 @@
 :root {
+  /* The app's font, bundled in app/main.tsx under this name. The others only
+     show until it has loaded. */
+  --font-family: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    'Roboto', sans-serif;
+
   /* Brand Colors */
   /* --color-primary: rgb(156, 20, 131); */
   --color-primary: rgb(34, 108, 71);

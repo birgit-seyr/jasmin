@@ -82,8 +82,7 @@ export default function JasminApp() {
       algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
       token: {
         ...themeTokens,
-        fontFamily:
-          "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif",
+        fontFamily: "var(--font-family)",
       },
       components: componentTokens,
     }),

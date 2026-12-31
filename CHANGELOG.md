@@ -91,6 +91,13 @@ refactors, tests and tooling stay in the commit log.
 - The restore drill names the farms and tables that are in the live database but
   not in the backup. A farm created after the backup is the harmless case.
 
+### Appearance
+
+- Every device now shows the app in the same font, Inter, which comes with jasmin.
+  Until now the pages used the font of the device's own system.
+- The sections of the configuration menu can be opened and closed, as in the other
+  menus. The current page's section opens by itself.
+
 ### Staff
 
 - The weekly plan shows an employee's planned hours beside the weekly hours

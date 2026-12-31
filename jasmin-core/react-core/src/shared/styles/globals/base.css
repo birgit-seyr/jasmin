@@ -1,11 +1,10 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  font-family: var(--font-family);
   line-height: 1.5;
   font-weight: 400;
 
-  font-synthesis: none;
+  /* Inter's web files have no small capitals of their own. */
+  font-synthesis: small-caps;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -279,6 +278,13 @@ a {
 }
 a:hover {
   color: var(--color-primary-hover);
+}
+
+/* Browsers give form fields a font of their own. */
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 button {

@@ -16,6 +16,7 @@ export default function SuperAdminApp() {
   const antdTheme = useMemo(
     () => ({
       algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+      token: { fontFamily: "var(--font-family)" },
     }),
     [isDark],
   );

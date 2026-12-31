@@ -20,7 +20,9 @@
  * proves something once the same href is proven to exist while the flag is off.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -133,11 +135,18 @@ const untouchedGroupEntries = [
 const deliveryExceptionsEntry = "commissioning.delivery_exceptions";
 const deliveryExceptionsRoute = "/configuration/delivery-exceptions";
 
+const sections = [
+  "configuration-group-general",
+  "configuration-group-members",
+  "configuration-group-commissioning",
+];
+
+/** With every section open, so each entry is on the page. */
 function renderSidebar() {
   return render(
     <MemoryRouter initialEntries={["/configuration/app"]}>
       <NavigationProvider>
-        <ConfigurationSidebar />
+        <ConfigurationSidebar openKeys={sections} />
       </NavigationProvider>
     </MemoryRouter>,
   );
@@ -180,6 +189,35 @@ describe("ConfigurationSidebar", () => {
     renderSidebar();
 
     expectEveryGroupRendered();
+  });
+
+  it("opens the section of the current page, and a click on another title opens that one instead", async () => {
+    function StatefulSidebar() {
+      const [openKeys, setOpenKeys] = useState<string[]>([]);
+      return (
+        <ConfigurationSidebar openKeys={openKeys} onOpenChange={setOpenKeys} />
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={["/configuration/app"]}>
+        <NavigationProvider>
+          <StatefulSidebar />
+        </NavigationProvider>
+      </MemoryRouter>,
+    );
+    const title = (group: string) =>
+      screen.getByRole("menuitem", { name: `configuration.group.${group}` });
+
+    await waitFor(() =>
+      expect(title("general")).toHaveAttribute("aria-expanded", "true"),
+    );
+    expect(title("members")).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(title("members"));
+
+    expect(title("members")).toHaveAttribute("aria-expanded", "true");
+    expect(title("general")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText("configuration.members")).toBeInTheDocument();
   });
 
   it("keeps only the payments page, for the bank account the invoices print, when the flag is on and the farm sells to resellers", () => {

@@ -72,9 +72,12 @@ export default function ConfigurationSidebar({
 
   const items = [
     {
-      type: "group",
       key: "configuration-group-general",
-      label: t("configuration.group.general"),
+      label: (
+        <div className="sidebar-section-header">
+          {t("configuration.group.general")}
+        </div>
+      ),
       children: [
         {
           key: "configuration-app",
@@ -135,9 +138,12 @@ export default function ConfigurationSidebar({
       ? []
       : [
           {
-            type: "group",
             key: "configuration-group-members",
-            label: t("configuration.group.members"),
+            label: (
+              <div className="sidebar-section-header">
+                {t("configuration.group.members")}
+              </div>
+            ),
             children: [
               {
                 key: "configuration-members",
@@ -185,9 +191,12 @@ export default function ConfigurationSidebar({
           },
         ]),
     {
-      type: "group",
       key: "configuration-group-commissioning",
-      label: t("configuration.group.commissioning"),
+      label: (
+        <div className="sidebar-section-header">
+          {t("configuration.group.commissioning")}
+        </div>
+      ),
       children: [
         {
           key: "configuration-share-type-variations",
