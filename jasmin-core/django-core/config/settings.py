@@ -73,28 +73,26 @@ if not DEBUG:
         raise ValueError(
             "INVOICE_HASH_KEY must be set in production (and must not be the dev default)."
         )
-    # Ops-alert email: ``mail_admins()`` and ``AdminEmailHandler`` send
-    # to whatever's in ADMINS. If EMAIL_ADMIN is unset or still points
-    # at one of the placeholder domains nobody owns, those alerts go
-    # to /dev/null and the team finds out about outages on Twitter.
+    # Operator alerts: ``mail_admins()`` sends them to ADMINS. While EMAIL_ADMIN
+    # is unset or one of the placeholder addresses nobody owns, nobody would
+    # read them.
     _email_admin = os.environ.get("EMAIL_ADMIN", "").strip()
     if _email_admin in ("", "admin@jasmin.coop", "admin@jasmin.example.com"):
         raise ValueError(
             "EMAIL_ADMIN must be set in production to a real ops inbox "
-            "(used by mail_admins / AdminEmailHandler for critical alerts)."
+            "(mail_admins sends the operator alerts there)."
         )
     # The alert is only as good as the SMTP transport that carries it.
     # docker-compose passes ``EMAIL_HOST: ${EMAIL_HOST:-}`` (empty-string
     # default), and a set-but-empty value bypasses the ``localhost`` fallback
     # at EMAIL_HOST below — so mail_admins() would connect to loopback and
-    # every alert is swallowed by ``fail_silently=True``. Refuse to boot
-    # unless a real SMTP host is configured, mirroring the EMAIL_ADMIN guard.
+    # every alert would fail with only a log line. Refuse to boot unless a
+    # real SMTP host is configured, mirroring the EMAIL_ADMIN guard.
     _email_host = os.environ.get("EMAIL_HOST", "").strip()
     if _email_host in ("", "localhost", "127.0.0.1"):
         raise ValueError(
             "EMAIL_HOST must be set in production to a reachable SMTP host "
-            "(mail_admins / AdminEmailHandler alerts connect to it; an empty "
-            "or loopback host silently drops every ops alert)."
+            "(mail_admins sends the operator alerts through it)."
         )
     # The CSRF trusted origins and FRONTEND_BASE_URL (the link base for a tenant
     # without a Domain row) are DERIVED from FRONTEND_DOMAIN. Unset, CSRF trusts
@@ -296,7 +294,9 @@ LOGGING: dict = {
             "propagate": False,
         },
         # Framework
-        "apps.shared.tenants": {
+        # Without this entry Django's own handler stays on the logger and mails
+        # ADMINS the settings with every error, passwords in URLs included.
+        "django": {
             "handlers": ["app_file", "console"],
             "level": "INFO",
             "propagate": False,

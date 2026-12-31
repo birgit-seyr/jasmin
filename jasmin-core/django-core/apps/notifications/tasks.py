@@ -3,13 +3,10 @@
 Housekeeping tasks: ``cleanup_stale_email_logs`` (EmailLog retention pruning),
 ``reconcile_stale_background_jobs`` (marks worker-lost jobs failed + alerts),
 ``prune_old_background_jobs`` (BackgroundJob retention pruning),
-``huey_heartbeat`` (liveness signal for the consumer's Docker healthcheck and
-the Uptime Kuma push monitor), and ``check_alert_mail_login`` (daily login to
+``alert_on_unsent_emails`` (tells the operator when a tenant's emails don't go
+out), ``huey_heartbeat`` (liveness signal for the consumer's Docker healthcheck
+and the Uptime Kuma push monitor), and ``check_alert_mail_login`` (daily login to
 the platform's mail account, reported to a push monitor of its own).
-
-Bootstrap reminder: nothing in this file runs until the ``HUEY`` config
-block in ``config/settings.py`` is uncommented and a worker process
-starts.
 """
 
 from __future__ import annotations
@@ -18,9 +15,11 @@ import datetime
 import http.client
 import logging
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
+from collections import Counter
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -232,6 +231,77 @@ def prune_old_background_jobs() -> None:
         counters["deleted"],
         NOTIFICATION_LOG_RETENTION_DAYS,
     )
+
+
+# The exception class ``EmailService`` puts in front of a failed row's error.
+_ERROR_CLASS_RE = re.compile(r"([A-Za-z_]+): ")
+
+
+def _error_class(error: str) -> str:
+    """The exception class a failed row names, and nothing else of its text,
+    which can hold the recipient's address."""
+    match = _ERROR_CLASS_RE.match(error)
+    return match.group(1) if match else "unknown"
+
+
+@db_periodic_task(crontab(hour="6", minute="35"), retries=2, retry_delay=600)
+def alert_on_unsent_emails() -> None:
+    """Tell the operator which tenants' emails failed or were held back by their
+    hourly limit in the last 24 hours.
+
+    The digests to the office go out through the same mail account, so a tenant
+    whose account is broken can't be told by email. The alert carries counts and
+    error classes only, no address and no error text. The number of emails sent
+    in the same time tells one bad address from an account that is down.
+
+    A run missed while the worker is down isn't made up for: an account that
+    stays broken shows in the next alert, a single failure of that day only in
+    the email log.
+    """
+    from apps.notifications.models import EmailLog
+
+    since = timezone.now() - datetime.timedelta(days=1)
+    lines: list[str] = []
+
+    def collect(tenant) -> None:
+        rows = EmailLog.objects.filter(created_at__gte=since)
+        errors = Counter(
+            _error_class(error)
+            for error in rows.filter(status="failed").values_list("error", flat=True)
+        )
+        failed = errors.total()
+        rate_limited = rows.filter(status="rate_limited").count()
+        if not failed and not rate_limited:
+            return
+        sent = rows.filter(status="sent").count()
+        log.warning(
+            "housekeeping.unsent_emails tenant=%s failed=%s rate_limited=%s sent=%s",
+            tenant.schema_name,
+            failed,
+            rate_limited,
+            sent,
+        )
+        classes = ", ".join(f"{name} {count}" for name, count in errors.most_common())
+        failures = f"{failed} failed ({classes})" if failed else "0 failed"
+        lines.append(
+            f"  {tenant.schema_name}: {failures}, "
+            f"{rate_limited} rate-limited, {sent} sent"
+        )
+
+    for_each_tenant(collect, label="housekeeping.unsent_emails", logger=log)
+
+    if lines:
+        detail = "\n".join(lines)
+        alert_operator(
+            f"emails not sent at {len(lines)} tenant(s)",
+            "In the last 24 hours these tenants had emails that did not go out:\n\n"
+            f"{detail}\n\n"
+            "Failed: the mail server refused the email or could not be reached. "
+            "Check the tenant's email settings; the backend and huey logs hold "
+            'each traceback as "Failed to send email".\n'
+            "Rate-limited: the tenant's own hourly limit was reached. The office "
+            "has to send these again.",
+        )
 
 
 # Liveness heartbeat for the Huey container. The consumer rewrites

@@ -14,7 +14,6 @@ browser runs script from.
 
 from __future__ import annotations
 
-import functools
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any
 from xml.etree.ElementTree import Element, ParseError, TreeBuilder
@@ -121,8 +120,9 @@ def delete_replaced_file(replaced_name: str | None, stored_name: str | None) -> 
     A replaced file missing from the media folder gave its name to the new one,
     which stays."""
     if replaced_name and replaced_name != stored_name:
+        # Not a ``functools.partial``: Django logs a failed hook by its name.
         transaction.on_commit(
-            functools.partial(default_storage.delete, replaced_name), robust=True
+            lambda: default_storage.delete(replaced_name), robust=True
         )
 
 

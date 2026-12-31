@@ -611,13 +611,24 @@ class EmailService:
             )
             return False
 
-        # Rows are created only AFTER message setup succeeds (just before send),
-        # so a failure in connection / header / attachment setup can't
-        # leave behind a "pending" EmailLog that never transitions to a final
-        # status (the cleanup task keeps pending rows forever). The log lives in
+        # The rows (one INSERT for all recipients) come before the message setup,
+        # so a connection that can't be opened, or a bad header or attachment,
+        # leaves a "failed" row. Only an exception not caught below leaves one
+        # "pending"; the cleanup task deletes it after a year. The log lives in
         # the current tenant schema — schema separation enforces isolation.
         log_rows: list[EmailLog] = []
         try:
+            log_rows = _create_log_rows(
+                to_emails,
+                subject=subject,
+                template=log_template_name,
+                purpose=purpose or slug,
+                related_object_type=related_object_type,
+                related_object_id=related_object_id,
+                provider_message_id=message_id,
+                status="pending",
+            )
+
             # Create email message
             email = EmailMultiAlternatives(
                 subject=subject,
@@ -653,18 +664,7 @@ class EmailService:
                 email.extra_headers["X-Priority"] = "5"
                 email.extra_headers["Importance"] = "low"
 
-            # Setup is done — create the audit rows now (one INSERT for all
-            # recipients), then stamp the breadcrumb header from their IDs.
-            log_rows = _create_log_rows(
-                to_emails,
-                subject=subject,
-                template=log_template_name,
-                purpose=purpose or slug,
-                related_object_type=related_object_type,
-                related_object_id=related_object_id,
-                provider_message_id=message_id,
-                status="pending",
-            )
+            # Stamp the breadcrumb header from the rows' IDs.
             if log_rows:
                 email.extra_headers["X-Jasmin-Log-Ids"] = ",".join(
                     str(r.id) for r in log_rows
@@ -698,10 +698,15 @@ class EmailService:
             ValueError,
             TypeError,
         ) as exc:
-            # SMTP / connection / config failure. Mark every row we DID create
-            # as failed (none if setup failed before their INSERT — so no
-            # orphaned pending rows), then return False. Real bugs propagate.
-            _update_log_rows(log_rows, status="failed", error=str(exc)[:2000])
+            # SMTP / connection / config failure. Mark the rows as failed (there
+            # are none if their own INSERT failed), then return False. Real bugs
+            # propagate. The class in front is what the operator's alert on
+            # unsent emails names, as the text itself can hold an address.
+            _update_log_rows(
+                log_rows,
+                status="failed",
+                error=f"{type(exc).__name__}: {exc}"[:2000],
+            )
             # Same PII reasoning as the success line above — no recipient
             # addresses in the message. ``exc_info`` is kept for debugging the
             # delivery failure (the SMTP exception may itself name a recipient,

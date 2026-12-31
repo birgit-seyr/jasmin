@@ -7,10 +7,12 @@ it doesn't fail. The fallback tests are pure Python and always run.
 
 from __future__ import annotations
 
+import logging
 import shutil
 
 import pytest
 
+from apps.commissioning.services import facturx_pdfa3
 from apps.commissioning.services.facturx_pdfa3 import (
     FacturxConversionError,
     build_e_invoice_pdf,
@@ -226,6 +228,20 @@ class TestUploadFallback:
         assert result is pdf
         assert result.read() == b"%PDF-1.4 fake"
         assert xml.read() == b"<x/>"
+
+    def test_a_failed_conversion_is_logged_as_an_error(self, monkeypatch):
+        """The upload succeeds all the same, so the log is the only place that
+        says the stored invoice is no e-invoice."""
+        records: list[logging.LogRecord] = []
+        monkeypatch.setattr(facturx_pdfa3.logger, "handle", records.append)
+        self._patch_converter(monkeypatch, FacturxConversionError("gs blew up"))
+
+        self._run()
+
+        (record,) = records
+        assert record.levelno == logging.ERROR
+        assert record.exc_info
+        assert "INV1" in record.getMessage()
 
     def test_falls_back_on_read_error(self):
         # An I/O error reading a disk-backed TemporaryUploadedFile must not

@@ -14,7 +14,8 @@ template rendering, EmailLog creation) is exercised for real.
 
 from __future__ import annotations
 
-from unittest.mock import patch
+import smtplib
+from unittest.mock import Mock, patch
 
 import pytest
 from django.core import mail
@@ -263,6 +264,44 @@ class TestEmailDispatch:
         assert seen["language"] == "de", (
             f"explicit 'deu' should normalize to 'de', got {seen['language']!r}"
         )
+
+    @pytest.mark.parametrize(
+        ("connection", "error"),
+        [
+            pytest.param(
+                {
+                    "return_value": Mock(
+                        send_messages=Mock(
+                            side_effect=smtplib.SMTPAuthenticationError(535, b"refused")
+                        )
+                    )
+                },
+                "SMTPAuthenticationError: ",
+                id="login refused",
+            ),
+            pytest.param(
+                {"side_effect": OSError("host not found")},
+                "OSError: host not found",
+                id="no connection",
+            ),
+        ],
+    )
+    def test_an_email_that_cannot_be_sent_is_logged_as_failed(
+        self, tenant, email_config, connection, error
+    ):
+        before_ids = set(EmailLog.objects.values_list("id", flat=True))
+
+        with patch.object(EmailService, "_get_connection", **connection):
+            sent = EmailService(schema_name=tenant.schema_name).send_email(
+                slug="tenants.smtp_test",
+                to_emails=["maria@example.org", "tom@example.org"],
+                context={"tenant_name": "Test Tenant"},
+            )
+
+        assert sent is False
+        rows = EmailLog.objects.exclude(id__in=before_ids)
+        assert [row.status for row in rows] == ["failed", "failed"]
+        assert all(row.error.startswith(error) for row in rows)
 
     def test_no_config_returns_false(self, tenant):
         # No TenantEmailConfig at all → service should bail out, not crash.

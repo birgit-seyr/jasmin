@@ -295,6 +295,27 @@ class TestPaymentReceipts:
             "invoice_ids": [invoice.pk],
         }
 
+    def test_a_receipt_that_cannot_be_queued_leaves_the_invoice_paid(
+        self, api_client, tenant
+    ):
+        invoice, order_ids = self._summary_invoice(tenant)
+
+        with (
+            patch(
+                "apps.commissioning.tasks.run_payment_receipt_send",
+                side_effect=ConnectionError("queue down"),
+            ) as run_receipts,
+            TestCase.captureOnCommitCallbacks(execute=True),
+        ):
+            response = api_client.post(
+                _PAID_URL, {"ids": order_ids, "model": "invoice"}, format="json"
+            )
+
+        run_receipts.assert_called_once()
+        assert response.status_code == status.HTTP_200_OK, response.data
+        invoice.refresh_from_db()
+        assert invoice.has_been_paid is True
+
     def test_undoing_a_payment_queues_nothing(self, api_client, tenant):
         _invoice, order_ids = self._summary_invoice(tenant)
         self._mark(api_client, order_ids)

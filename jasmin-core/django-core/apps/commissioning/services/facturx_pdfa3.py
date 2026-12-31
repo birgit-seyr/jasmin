@@ -193,18 +193,16 @@ def embed_facturx_or_fallback(uploaded_file, uploaded_xml, *, invoice_pk):
         xml_bytes = uploaded_xml.read()
         hybrid_pdf = to_facturx_pdfa3(pdf_bytes, xml_bytes)
         return ContentFile(hybrid_pdf, name=uploaded_file.name)
-    except Exception as exc:
+    except Exception:
         # Deliberately broad: the upload path is load-bearing, so it must
         # survive any post-process failure — disk-full temp, a non-executable
         # gs (PermissionError, not FileNotFoundError), a bug in the converter.
-        # Fall back to storing the raw upload; log with the traceback so an
-        # unexpected failure is still diagnosable.
-        logger.warning(
-            "factur-x PDF/A-3 conversion failed for invoice %s: %s — "
+        # Fall back to storing the raw upload; logged as an error, since the
+        # upload itself succeeds and nobody else would notice.
+        logger.exception(
+            "factur-x PDF/A-3 conversion failed for invoice %s — "
             "storing the un-converted upload",
             invoice_pk,
-            exc,
-            exc_info=True,
         )
         return uploaded_file
     finally:

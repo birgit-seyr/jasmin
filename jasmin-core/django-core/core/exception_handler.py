@@ -16,7 +16,8 @@ Translation table
 ``core.errors.JasminError``           → ``exc.http_status`` + ``exc.to_dict()``
 ``django ValidationError``           → 400 (field map preserved in ``details``)
 ``django ObjectDoesNotExist``        → 404
-``django IntegrityError``            → 409 (logged as warning — likely race)
+``django IntegrityError``            → 409 (logged as warning — likely race; a
+                                     missing value or broken CHECK as error)
 ``django DataError``                 → 400 ``data.value_invalid`` (logged as error)
 DRF ``APIException`` & subclasses    → original status, payload normalised
 DRF unique refusal of one field      → 400 ``data.value_taken``
@@ -35,6 +36,9 @@ from typing import Any
 from django.core.exceptions import NON_FIELD_ERRORS, ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import DataError, IntegrityError
+
+# The driver Django itself uses: a host application may still run psycopg2.
+from django.db.backends.postgresql.psycopg_any import errors as driver_errors
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
@@ -80,14 +84,17 @@ def jasmin_exception_handler(
         )
 
     if isinstance(exc, IntegrityError):
-        # Almost always a unique/FK violation. Log it because they often
-        # indicate a race condition or missing validation upstream. The
-        # constraint's name is enough for that; the values Postgres quotes
-        # after it are a person's row.
-        logger.warning(
+        # Usually a unique or foreign key violation from a race, so a warning. A
+        # missing value or a broken CHECK is a bug of ours and logged as an
+        # error, which is what Sentry turns into an event. The constraint's
+        # name is kept; the values Postgres quotes after it are a person's row.
+        is_bug = _breaks_a_column_rule(exc)
+        logger.log(
+            logging.ERROR if is_bug else logging.WARNING,
             "IntegrityError in %s: %s",
             view_name,
             scrub_row_values(str(exc)),
+            exc_info=exc if is_bug else None,
             extra={"request_id": request_id},
         )
         # The finalized-protection Postgres triggers raise check_violation with a
@@ -165,6 +172,18 @@ def jasmin_exception_handler(
     if request_id:
         payload["request_id"] = request_id
     return Response(payload, status=500)
+
+
+def _breaks_a_column_rule(exc: IntegrityError) -> bool:
+    """Whether the database refused a missing value or one a CHECK constraint
+    rules out. The request validation should have caught either, so it is a bug
+    here; a unique, foreign key or overlap violation can be a race. The triggers
+    of finalized documents raise check_violation as well, but name no
+    constraint."""
+    cause = exc.__cause__
+    if isinstance(cause, driver_errors.CheckViolation):
+        return bool(cause.diag.constraint_name)
+    return isinstance(cause, driver_errors.NotNullViolation)
 
 
 def _respond(

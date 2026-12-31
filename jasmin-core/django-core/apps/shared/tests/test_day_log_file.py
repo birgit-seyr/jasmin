@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+from django.utils.log import AdminEmailHandler
 
 from apps.shared.tests.test_same_origin import _production_settings
 from core.day_log_file import DAY_FILE_FULL, DayFileHandler
@@ -173,8 +174,18 @@ class TestContainerLogging:
         assert set(logging_config["handlers"]) == {"console", "day_file"}
         # The worker reports a crashed task on huey's own logger.
         assert "huey" in logging_config["loggers"]
+        # Django reports a failed hook after a commit on its own logger.
+        assert logging_config["loggers"]["django"]["propagate"] is False
         for name, logger in logging_config["loggers"].items():
             assert logger["handlers"] == ["console", "day_file"], name
+
+    def test_djangos_own_errors_are_not_mailed(self):
+        """Django's error mail lists the settings, passwords in URLs included."""
+        logger = logging.getLogger("django")
+
+        assert logger.propagate is False
+        assert logger.handlers
+        assert not any(isinstance(h, AdminEmailHandler) for h in logger.handlers)
 
     def test_a_dev_container_keeps_stdout_only(self, monkeypatch):
         settings = _production_settings(monkeypatch, DEBUG="True")

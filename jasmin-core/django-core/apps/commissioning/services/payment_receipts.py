@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import logging
 import time
 
@@ -30,16 +29,18 @@ def queue_payment_receipts(invoice_ids: list[str]) -> None:
     if has_email_records():
         from ..tasks import run_payment_receipt_send
 
-        send = functools.partial(
-            run_payment_receipt_send,
-            schema_name=connection.schema_name,
-            invoice_ids=invoice_ids,
-        )
+        schema_name = connection.schema_name
+
+        def send() -> None:
+            run_payment_receipt_send(schema_name=schema_name, invoice_ids=invoice_ids)
+
     else:
-        send = functools.partial(
-            send_payment_receipts, invoice_ids, budget_seconds=SEND_BUDGET_SECONDS
-        )
+
+        def send() -> None:
+            send_payment_receipts(invoice_ids, budget_seconds=SEND_BUDGET_SECONDS)
+
     # The payment is recorded: a failure to queue is logged, not a failed request.
+    # Django logs it by the hook's name, which a ``functools.partial`` lacks.
     transaction.on_commit(send, robust=True)
 
 
