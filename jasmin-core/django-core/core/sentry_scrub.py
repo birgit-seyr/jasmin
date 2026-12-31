@@ -4,7 +4,7 @@
 NOT PII the application itself put into a log message or an exception. INFO/
 WARNING log lines become breadcrumbs on the next ERROR event (and the event's
 own message), which land in the monitoring store beyond the reach of the GDPR
-erasure pipeline. These hooks scrub email-, IPv4- and IBAN-shaped substrings
+erasure pipeline. These hooks scrub email-, IP- and IBAN-shaped substrings
 and the row values of a database error from breadcrumbs (their message and data), the event's log entry (the
 template, the formatted text and every string argument), its exception values
 and its ``extra`` — defence-in-depth on top of logging stable PKs (not emails)
@@ -31,7 +31,16 @@ import logging
 import re
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
-_IPV4_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+# An address may follow an underscore or a colon, as in a throttle's cache key.
+_IPV4_RE = re.compile(r"(?<![0-9A-Za-z])\d{1,3}(?:\.\d{1,3}){3}(?![0-9A-Za-z])")
+# All eight groups, or fewer with the ``::`` that stands for the missing ones. A
+# time of day and a MAC address have neither.
+_IPV6_RE = re.compile(
+    r"(?<![0-9A-Za-z])"
+    r"(?:(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}"
+    r"|(?:[0-9A-Fa-f]{1,4}:){1,7}:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)"
+    r"(?![0-9A-Za-z])"
+)
 # Country code, check digits, then the account part either compact or in the
 # printed groups of four. Upper case only: an IBAN is written that way, and the
 # mixed-case record IDs must stay readable in the events.
@@ -40,10 +49,11 @@ _IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})
 # The URL paths that carry a mailed link's token: the pages the link opens and
 # the API calls they make. The prefix stays; ``/gdpr/confirm-deletion/`` matches
 # its API path too, the invitation's ``accept/`` takes its token in the body, and
-# a route pattern's ``{token}`` stays.
+# a route pattern's ``{token}`` stays. ``/api/push/`` is Uptime Kuma's: an
+# outgoing request leaves its URL in the breadcrumbs.
 _SECRET_PATH_RE = re.compile(
     r"(/(?:set-password|gdpr/confirm-deletion|waiting-list-offer"
-    r"|api/auth/invitations|api/commissioning/waiting_list_offers)/)"
+    r"|api/auth/invitations|api/commissioning/waiting_list_offers|api/push)/)"
     r"(?!accept/|\{)[^/?#\s]+"
 )
 _RESET_PASSWORD_PATH_RE = re.compile(r"(/reset-password/)[^/?#\s]+/[^/?#\s]+")
@@ -95,7 +105,7 @@ class RowValueFormatter(logging.Formatter):
 
 
 def scrub_pii(text):
-    """Replace email-, IPv4- and IBAN-shaped substrings, the token in a
+    """Replace email-, IP- and IBAN-shaped substrings, the token in a
     mailed link's URL path and the row values of a database error with
     placeholders. Non-strings pass through unchanged."""
     if not isinstance(text, str):
@@ -103,6 +113,7 @@ def scrub_pii(text):
     text = scrub_row_values(scrub_secret_paths(text))
     text = _EMAIL_RE.sub("<email>", text)
     text = _IBAN_RE.sub("<iban>", text)
+    text = _IPV6_RE.sub("<ip>", text)
     return _IPV4_RE.sub("<ip>", text)
 
 

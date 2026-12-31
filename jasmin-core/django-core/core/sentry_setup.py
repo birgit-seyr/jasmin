@@ -9,6 +9,7 @@ import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.huey import HueyIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.redis import RedisIntegration
 
 from core.sentry_scrub import (
     before_breadcrumb,
@@ -31,9 +32,14 @@ def init_sentry(dsn: str, *, debug: bool) -> None:
             # would catch the bare exception line but lose the context).
             HueyIntegration(),
         ],
-        # 5% perf sampling — cheap baseline; raise once you have a
-        # specific endpoint you want to drill into.
-        traces_sample_rate=0.05,
+        # The SDK switches this one on by itself. It writes every cache key into
+        # the breadcrumbs, and the keys of the throttles and of the email
+        # verification hold IP and email addresses.
+        disabled_integrations=[RedisIntegration],
+        # ``traces_sample_rate`` stays unset, which turns performance samples
+        # off: their spans name outgoing URLs and cache keys, and no hook scrubs
+        # them. A rate of 0 would not do, as a request's own ``sentry-trace``
+        # header then decides.
         # No outgoing request carries ``sentry-trace`` or ``baggage`` (the DSN's
         # public key, environment, release): the backend calls no service that
         # traces, only third parties such as the HR system.

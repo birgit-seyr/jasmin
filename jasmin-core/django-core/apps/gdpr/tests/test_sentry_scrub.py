@@ -65,6 +65,29 @@ class TestScrubPii:
     def test_scrubs_ipv4(self):
         assert scrub_pii("logout.success ip=203.0.113.42") == "logout.success ip=<ip>"
 
+    @pytest.mark.parametrize(
+        "address",
+        [
+            "2a02:8109:9c00::1",
+            "2a02:8109:9c00:1::",
+            "2001:db8:1:2:3:4:5:6",
+            "::ffff:203.0.113.42",
+        ],
+    )
+    def test_scrubs_ipv6(self, address):
+        assert address not in scrub_pii(f"login.success ip={address} ok")
+        assert "<ip> ok" in scrub_pii(f"login.success ip={address} ok")
+        assert scrub_pii(f"{address}: refused").endswith("<ip>: refused")
+
+    @pytest.mark.parametrize("address", ["203.0.113.7", "2a02:8109:9c00:1::"])
+    @pytest.mark.parametrize("prefix", [":1:throttle_login_", "throttle:"])
+    def test_scrubs_an_address_inside_a_cache_key(self, prefix, address):
+        assert scrub_pii(f"GET '{prefix}{address}'") == f"GET '{prefix}<ip>'"
+
+    @pytest.mark.parametrize("text", ["at 12:30:45", "mac 00:1a:2b:3c:4d:5e"])
+    def test_leaves_a_time_and_a_mac_address_alone(self, text):
+        assert scrub_pii(text) == text
+
     def test_scrubs_both(self):
         assert scrub_pii("u=bob@x.co ip=10.0.0.1") == "u=<email> ip=<ip>"
 
@@ -284,6 +307,23 @@ class TestInitSentry:
         assert captured["trace_propagation_targets"] == []
         assert captured["environment"] == "production"
 
+    def test_sends_no_performance_samples_and_no_cache_keys(self, monkeypatch):
+        """A sample rate of 0 would leave the choice to a request's own
+        ``sentry-trace`` header, so no rate is given at all."""
+        from sentry_sdk.integrations.redis import RedisIntegration
+
+        from core import sentry_setup
+
+        captured: dict = {}
+        monkeypatch.setattr(
+            sentry_setup.sentry_sdk, "init", lambda **kwargs: captured.update(kwargs)
+        )
+        sentry_setup.init_sentry("https://key@example.invalid/1", debug=False)
+
+        assert "traces_sample_rate" not in captured
+        assert "traces_sampler" not in captured
+        assert captured["disabled_integrations"] == [RedisIntegration]
+
     @pytest.mark.parametrize(
         ("value", "release"),
         [
@@ -324,6 +364,10 @@ class TestScrubSecretPaths:
                 "/api/gdpr/confirm-deletion/<token>/",
             ),
             ("/waiting-list-offer/tok3n", "/waiting-list-offer/<token>"),
+            (
+                "http://uptime-kuma:3001/api/push/tok3n?status=up",
+                "http://uptime-kuma:3001/api/push/<token>?status=up",
+            ),
             (
                 "https://farm.example.org/set-password/tok3n",
                 "https://farm.example.org/set-password/<token>",
