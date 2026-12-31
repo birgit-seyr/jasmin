@@ -87,7 +87,7 @@ ul{margin:0;padding-left:20px;max-width:70ch}li+li{margin-top:8px}
 <li><b>The access files</b> for the external storage and the domain's DNS.</li>
 <li><b>Uptime Kuma's and GlitchTip's setup and history.</b> After losing the server, you would set both up again.</li>
 </ul>
-<p style="margin-top:18px">A picture of the code and of retention-policy.md as of release v2026.12.31. Where they differ, those two count.</p>
+<p style="margin-top:18px">A picture of the code and of retention-policy.md. Where they differ, those two count.</p>
 </div></section>
 
 <script>{
@@ -95,9 +95,8 @@ const night=[
 ["All day","Every 10 minutes, the list of erased people is saved and copied to the external storage.","blue"],
 ["02:15 to 02:50","Small cleanups: old email log entries, finished background jobs, expired sessions and sign-ins, failed sign-in attempts. On Sundays also abandoned imports and old offer PDFs.","red"],
 ["03:00","Retention check: erases people whose period is over, and deletes invoice, delivery-note and SEPA files older than ten years.","red"],
-["03:00, in summer 04:00","Backup: yesterday's app log, the database, all uploaded files. Each is encrypted, checked and copied to the external storage. Copies there that are over a year old are deleted.","green"],
+["03:00, in summer 04:00","Backup: yesterday's app log, the database, all uploaded files. Each is encrypted, checked and copied to the external storage. Copies there that are over a year old are deleted. The server's own backups are thinned out first: one per week after 30 days, none after a year.","green"],
 ["04:45 to 04:50","Old support tickets are deleted.","red"],
-["05:00","The server's own backups are thinned out: one per week after 30 days, none after a year.","red"],
 ["06:10","Check that a fresh backup exists. If not, you get an email.","blue"]];
 document.getElementById("night").innerHTML=night.map(([t,x,c])=>`<li style="--c:var(--${c})"><time>${t}</time><span>${x}</span></li>`).join("");
 const w={"7 days":6,"90 days":15,"180 days":20,"6 months":20,"1 year":27,"3 years":38,"6 years":46,"10 years":54,"For good":66};

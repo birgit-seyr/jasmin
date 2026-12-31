@@ -9,11 +9,23 @@ refactors, tests and tooling stay in the commit log.
 
 ### Before or after deploying
 
-- Nothing to do for this release, but keep working through the list of
-  `report_member_record_bank_details` (v2026.12.31). The bank details stored on
-  member records stay for now, and the command still lists them. A later release
-  deletes them, and after that nobody can look up which other account a member
-  had entered.
+- Keep working through the list of `report_member_record_bank_details`
+  (v2026.12.31). The bank details stored on member records stay for now, and the
+  command still lists them. A later release deletes them, and after that nobody
+  can look up which other account a member had entered.
+- With `RCLONE_REMOTE` set, push the erasure ledger once after the deploy, and in
+  any case before the next change of `BACKUP_ENCRYPTION_KEY`:
+  `docker compose exec backup touch -c /backups/gdpr-deletion-ledger.jsonl`, then
+  `docker compose exec backup /usr/local/bin/backup.sh ledger`. Without it the
+  script refuses to replace the copy on the external storage after such a change,
+  and says so. If the key was already changed and nobody has been erased since,
+  the second command reports that it can't read that copy. Where this server is
+  the one that pushed it, its own ledger holds every entry: run the
+  `rclone moveto … .unreadable` command it prints, then the second one again.
+- Leave `SENTRY_DSN` empty until this release runs. Before it, error reports could
+  carry email and IP addresses. If it is already set, delete the reports and
+  performance samples collected so far, or let them expire (GlitchTip keeps them
+  for 90 days by default).
 
 ### Subscriptions
 
@@ -48,19 +60,34 @@ refactors, tests and tooling stay in the commit log.
 ### Purchases
 
 - On farms with organic documentation, the office can download the organic
-  purchases of a chosen period as a PDF for the organic inspection: per week the
-  article, amount, supplier with control number, and the number of the
-  certificate valid in that week. A purchase without one is marked in red. Goods
-  in conversion are included and labeled.
+  purchases of a chosen period as a PDF for the organic inspection, sorted by
+  article and supplier: the supplier's control number, and per week the amount
+  and the number of the certificate valid in that week. A purchase without one is
+  marked in red. Goods in conversion are included and labeled.
 - The help texts of the harvest and purchase documentation now say that saving as
   expected books the expected amount including the manual correction, as it does.
 
 ### Operations
 
-- On a rebuilt server that has no erasure ledger yet, a copy fetched from the
-  external storage by hand but not decrypted no longer lets an emptier ledger
-  replace the one there. The backup container fetches and decrypts the ledger
-  itself; the header of `backups/restore.sh` says how.
+- A copy of the erasure ledger fetched from the external storage by hand but not
+  decrypted no longer lets an emptier ledger replace the one there. The backup
+  container fetches and decrypts the ledger itself; the header of
+  `backups/restore.sh` says how. The script replaces a copy it can't decrypt only
+  when this server pushed it, which it now records at each push.
+- The background worker (huey) can only read `backups/` now. Before, it could
+  delete backups, or replace files there that run with full rights, such as
+  `restore.sh`. The backup container deletes the expired backups on the server
+  itself in its nightly run, by the same rule: all for 30 days, then one a week
+  for a year. A failure turns its monitor in Uptime Kuma to "down". With a compose
+  file of your own, change huey's mount to `./backups:/backups:ro`. After a
+  rollback, expired backups stay until the next deploy.
+- New and optional: `sudo ./scripts/setup_login_notice.sh`, run once on the server,
+  sends a push message through ntfy for each SSH or console login, normally one per
+  user and address in twelve hours. It never delays or refuses a login. The
+  script's header says how to remove it.
+- Error reports to GlitchTip or Sentry (`SENTRY_DSN`) no longer carry IPv6
+  addresses, cache keys, which can hold an email or IP address, or the address of
+  a monitor in Uptime Kuma. Performance samples are off.
 - The restore drill names the farms and tables that are in the live database but
   not in the backup. A farm created after the backup is the harmless case.
 

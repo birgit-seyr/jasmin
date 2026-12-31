@@ -288,6 +288,8 @@ ACTIVITIES: list[Activity] = [
         retention=(
             "Failed sign-ins (django-axes): 7 days; auditlog: no time limit, an "
             "erasure wipes the erased person's entries; server logs: one year; "
+            "error reports: 90 days, the entry that groups the same error about "
+            "a week longer after it last occurred; "
             "the email log's row of a sign-in email, without the IP address: 90 "
             "days, one year while pending or failed; two-factor data until it "
             "is turned off, reset by an admin, or the user is erased"

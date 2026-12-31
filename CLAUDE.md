@@ -675,9 +675,10 @@ failures land in the same logs as the rest of the app; and there is no host
 crontab, which nothing commits and every redeploy can drift from. Three jobs stay
 outside Huey on purpose:
 
-- the database dump, with the media archive and the copy of the app's log, on
-  the backup sidecar's own cron (`backups/backup.sh`), so
-  a dead worker can't silently stop the backups;
+- the database dump, with the media archive, the copy of the app's log and the
+  deletion of expired backups, on the backup sidecar's own cron
+  (`backups/backup.sh`), so a dead worker can't silently stop the backups and
+  huey needs no write access to them;
 - certificate renewal, in certbot's renewal loop, with the gateway's 12-hourly
   nginx reload that picks the renewed certificate up. The same loop refreshes
   Bunny's edge list before each reload (`nginx/refresh_bunny_edges.sh`), where
@@ -1002,7 +1003,7 @@ vi.mock("react-i18next", () => ({
 | --- | --- |
 | Runner | Vitest 5 + jsdom + @testing-library/react |
 | Configs | `vitest.config.ts` (jsdom default); per-file `// @vitest-environment node` pragma for Node-only suites (PDF generation, file I/O) |
-| Setup | `src/test/setup.ts` — jest-dom matchers, RTL cleanup, matchMedia/window polyfills (env-guarded so node-env files don't crash) |
+| Setup | `src/test/setup.ts` — jest-dom matchers, RTL cleanup, stand-ins for what jsdom lacks (env-guarded so node-env files don't crash) |
 | MSW | `src/test/msw/server.ts` — `setupServer` with default 401 on `/auth/refresh/` so pages start logged-out. `setup.ts` wires `listen()` / `resetHandlers` / `close` — with an `onUnhandledFrame` callback, not `'error'`: it returns silently for static assets and wasm (`yoga.wasm`, pulled in by @react-pdf) and calls `defaults.error()` for everything else, so an unmocked API call still fails the test without dumping a binary blob into the output. |
 | Run | `npm test` (watch), `npm run test:run` (CI-style single run), `npm run test:ui` (browser UI) |
 
@@ -1019,8 +1020,8 @@ vi.mock("react-i18next", () => ({
 - Prefer 400 over 401 for credential/validation failures unless intentionally
   testing the silent-refresh chain — 401 has special-cased behaviour in
   `src/shared/services/api.ts`.
-- Per-file `// @vitest-environment node` pragma for PDF tests (jsdom `Blob` lacks
-  `arrayBuffer()`).
+- Per-file `// @vitest-environment node` pragma for PDF tests: they lay out real
+  documents and need no DOM.
 - **react-i18next mock:** minimal stub returning the fallback when given (or the
   key otherwise). Do NOT spread `vi.importActual('react-i18next')` — the real
   i18n isn't initialised inside vitest. Same when unit-testing a hook that calls
@@ -1535,9 +1536,10 @@ failed probe stops nothing, but makes the script exit 1 at the very end.
 **Database backups:** the `backup` service runs them — a nightly GPG-encrypted
 `pg_dump` plus a media archive (`backups/backup.sh`), with an rclone off-host
 push scaffold; deploy.sh adds a DB-only `predeploy` dump before every deploy.
-Every backup is deleted once it is a year old: on the server by Huey's
-`prune_old_backups` (after 30 days it keeps one a week), off-host by the nightly
-run itself.
+Every backup is deleted once it is a year old, by the nightly run itself: on the
+server, where it keeps one a week after 30 days, and off-host. Huey mounts
+`backups/` read-only, as the directory also holds `restore.sh`, the image's build
+files and the rclone config.
 `BACKUP_ENCRYPTION_KEY` is required; compose refuses to start without it.
 Don't hand-roll `pg_dump`; that skips the encrypted path. The restore procedure
 is in the header of `backups/restore.sh`. The nightly run also keeps an

@@ -53,7 +53,9 @@ them with its own providers; the README lists every place that names them
 | Map tiles of the delivery-station map, loaded on a click | OpenStreetMap Foundation (United Kingdom) — a recipient of its own, not a processor: the visitor's browser fetches the tiles from its servers, which see the IP address, the browser and the Solawi's web address | none needed      |
 
 Error tracking (GlitchTip) and uptime monitoring run on the platform's own
-server and add no party.
+server and add no party; their alerts reach the operator by email. Email
+addresses, IP addresses, IBANs and the row values of a database error are
+removed from an error report before it is sent; how long it stays is under 3.4.
 
 See [avv-template.md](avv-template.md) for the AVV template you sign
 WITH your sub-processors AND, if you host this platform for OTHER
@@ -121,7 +123,7 @@ implements all of them — paths refer to `apps/` packages.
 | Source                      | Auto-captured by `django-axes` + auditlog; the two-factor data set up by the user                                    |
 | Recipients                  | Office staff and the board (read-only); the login's holder, by email through your own mail server, for each sign-in to an office, management or admin login; the two-factor data is read by no one |
 | Third-country transfers     | As 3.1; for the sign-in email it depends on the mail provider you configure                                          |
-| Retention                   | Failed sign-ins (django-axes): 7 days; auditlog: no time limit, an erasure wipes the erased person's entries; server logs: one year; the email log's row of a sign-in email, without the IP address: 90 days, one year while pending or failed; two-factor data until it is turned off, reset by an admin, or the user is erased |
+| Retention                   | Failed sign-ins (django-axes): 7 days; auditlog: no time limit, an erasure wipes the erased person's entries; server logs: one year; error reports: 90 days, the entry that groups the same error about a week longer after it last occurred; the email log's row of a sign-in email, without the IP address: 90 days, one year while pending or failed; two-factor data until it is turned off, reset by an admin, or the user is erased |
 | Security measures           | JWT auth; rate limiting on /login (20/min) + /register (10/h); failed sign-ins recorded per email and IP address (django-axes), with a lockout after 5 that each deployment switches on (off by default); two-factor secrets and recovery codes encrypted at rest; an email to the holder on each sign-in to an office, management or admin login |
 | Code locations              | `apps/accounts/`, `apps/authz/`                                                                                      |
 
@@ -241,4 +243,4 @@ appends a row below.
 | 2026-12-28 | Codebase review | Activities 3.6 to 3.9 added; transfers, sign-in and audit-log retention, TLS at the content delivery network and bot protection corrected |
 | 2026-12-29 | Codebase review | OpenStreetMap Foundation named as recipient of the station map's tile requests; the off-site backup storage also holds an encrypted copy of each day's application log, for one year |
 | 2026-12-30 | Codebase review | Email to the holder of an office, management or admin login on each sign-in added to 3.4; retention of SEPA files (3.2), deletion requests that ended without an erasure (3.5), invoice and delivery-note files (3.6), inactive suppliers (3.7) and unresolved support tickets (3.9) added; backups deleted after 12 months, off-host copies included, instead of one a month kept |
-| 2026-12-31 | Codebase review | The member record's own IBAN and account holder (3.1) can no longer be entered anywhere; the organic control body named as a recipient of supplier data (3.7) |
+| 2026-12-31 | Codebase review | The member record's own IBAN and account holder (3.1) can no longer be entered anywhere; the organic control body named as a recipient of supplier data (3.7); error reports and their retention added (section 2, 3.4) |

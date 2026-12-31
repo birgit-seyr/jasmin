@@ -1,7 +1,7 @@
 # Data retention policy
 
 **Owner:** Operations
-**Last reviewed:** 2026-12-30
+**Last reviewed:** 2026-12-31
 **Next review:** 2027-06-03 (annual)
 
 This policy defines how long each data category is retained on the
@@ -38,11 +38,12 @@ answer to audit questions like:
 | Auth events (`authentication` / `axes` loggers) | **1 year** rolling window | Container logs in the host's systemd journal, age- and size-capped by journald; an encrypted copy of each day beside the backups and off-host, deleted after a year by `backups/backup.sh` | Industry baseline for security forensics |
 | Security events (`django.security` logger) | **1 year** rolling window | Same | Same |
 | App logs (all other loggers) | **1 year** rolling window | Same — one journal holds every container's log | Operational; kept as long as the auth and security events they sit next to |
+| Error reports (GlitchTip, on the platform's own server) | **90 days**; the entry that groups the same error about a week longer after it last occurred | GlitchTip's own nightly maintenance, at its default | Finding and fixing faults. Email addresses, IP addresses, IBANs and row values are removed before a report is sent; a name inside an error text can remain. An erasure doesn't reach them, and they are not in the backups |
 | GDPR deletion stubs (`DeletionLog`) | **Forever** | Default behaviour | Required as the audit trail of erasure requests, and to repeat them after a backup restore; keeps the person's email address and record ids for that, nothing else about them |
 | GDPR deletion requests (`DeletionRequest`) that were executed | **Forever** | No pruning | Proof that the erasure was asked for, approved and carried out: the email address and IP addresses of the request, and the dates |
 | GDPR deletion requests that were rejected, cancelled by a newer one, or never confirmed | **3 years** after the rejection, the cancellation or the day the confirmation link expired; their two IP addresses **90 days** after it. A request still waiting for the office is kept | `prune_deletion_requests` (`apps/gdpr/services/deletion_request_upkeep.py`), in the anonymisation cron, daily 03:00 | As long as someone may still complain about the decision; the IP addresses, to look into an abuse of the deletion endpoints. Until then an erasure doesn't clear the email address or the office's reason |
 | GDPR deletion ledger (a file beside the backups, with an encrypted off-host copy) | **Forever** | No pruning | The copy of the `DeletionLog` a restore replays, so it has to outlive every backup |
-| pg_dump backups and media archives | **12 months**. On the server every one for 30 days, then one a week, each of the two kinds on its own; off-host every one until it is 12 months old. The newest of each kind stays until a newer one exists | On the server `prune_old_backups` (`apps/shared/tenants/tasks.py`, daily 05:00); off-host `backups/backup.sh`, in the nightly run | Disaster recovery. Records that have to be kept for longer are kept by the live database, not by its backups |
+| pg_dump backups and media archives | **12 months**. On the server every one for 30 days, then one a week, each of the two kinds on its own; off-host every one until it is 12 months old. The newest of each kind stays until a newer one exists | `backups/backup.sh`, in the nightly run, on the server and off-host | Disaster recovery. Records that have to be kept for longer are kept by the live database, not by its backups |
 
 A file the sweep deletes is gone from the running system only. It stays in the
 encrypted media archives, on the server and off-host, until those are deleted
@@ -97,11 +98,9 @@ invoice's hash doesn't cover them, so it still fits once they are gone.
   trial members who never joined go the same way after 6 months or 10 years
   (table above).
 - [x] **Backup pruning script** — DONE 2026-06-03.
-  `prune_old_backups` in `apps/shared/tenants/tasks.py` (Huey
-  periodic task, daily 05:00) enforces the retention window above
-  (daily 30d / weekly 12mo, then deleted) against the
-  `BACKUP_DIR` filesystem location; `backups/backup.sh` deletes the
-  off-host copies older than 12 months.
+  The nightly run of `backups/backup.sh` enforces the retention window
+  above (daily 30d / weekly 12mo, then deleted) on the server and
+  deletes the off-host copies older than 12 months.
 
 ## Enforcement mechanism for log retention
 
