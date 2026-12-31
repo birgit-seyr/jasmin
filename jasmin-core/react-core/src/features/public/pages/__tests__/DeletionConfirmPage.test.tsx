@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MutationCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -24,20 +28,31 @@ const gdpr = vi.hoisted(() => ({ confirm: vi.fn() }));
 vi.mock("@shared/api/generated/gdpr/gdpr", async () => {
   const { useMutation } = await import("@tanstack/react-query");
   return {
-    useGdprConfirmDeletionCreate: () =>
+    useGdprConfirmDeletionCreate: (options?: {
+      mutation?: { meta?: Record<string, unknown> };
+    }) =>
       useMutation({
         mutationFn: ({ token }: { token: string }) => gdpr.confirm(token),
+        ...options?.mutation,
       }),
   };
 });
 
 import DeletionConfirmPage from "../DeletionConfirmPage";
 
+/** ``appToast`` stands for the app-wide toast of a failed mutation. */
 function renderPage() {
+  const appToast = vi.fn();
+  const queryClient = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _context, mutation) => {
+        if (!mutation.meta?.silent) appToast(error);
+      },
+    }),
+  });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}
-    >
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={["/gdpr/confirm-deletion/token-1"]}>
         <Routes>
           <Route
@@ -48,6 +63,7 @@ function renderPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { appToast };
 }
 
 describe("DeletionConfirmPage", () => {
@@ -76,7 +92,7 @@ describe("DeletionConfirmPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("says why a link no longer works", async () => {
+  it("says once why a link no longer works", async () => {
     gdpr.confirm.mockRejectedValue({
       isAxiosError: true,
       response: {
@@ -84,7 +100,7 @@ describe("DeletionConfirmPage", () => {
         data: { code: "gdpr.deletion_token_expired", message: "The confirmation link has expired." },
       },
     });
-    renderPage();
+    const { appToast } = renderPage();
 
     await userEvent.click(
       screen.getByRole("button", { name: "gdpr.confirm_page_button" }),
@@ -97,5 +113,6 @@ describe("DeletionConfirmPage", () => {
     expect(
       screen.getByText(/Bestätigungslink zur Löschung ist abgelaufen/),
     ).toBeInTheDocument();
+    expect(appToast).not.toHaveBeenCalled();
   });
 });

@@ -136,6 +136,7 @@ _EXPECTED_VIEW_MODULES = frozenset(
         "apps.cultivation.viewsets.solutions",
         "apps.cultivation.viewsets.spatials",
         "apps.economics.viewsets",
+        "apps.gdpr.office_request_views",
         "apps.gdpr.views",
         "apps.notifications.viewsets",
         "apps.payments.views",

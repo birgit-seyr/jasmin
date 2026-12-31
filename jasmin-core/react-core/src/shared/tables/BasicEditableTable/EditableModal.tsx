@@ -91,6 +91,8 @@ const EditableModal = <T extends TableRecord = TableRecord>({
     );
     if (firstEditableColumn) {
       setTimeout(() => {
+        // Whoever is already in a field keeps the cursor there.
+        if (document.activeElement?.closest("form")) return;
         form.getFieldInstance(firstEditableColumn.dataIndex)?.focus?.();
       }, 100);
     }

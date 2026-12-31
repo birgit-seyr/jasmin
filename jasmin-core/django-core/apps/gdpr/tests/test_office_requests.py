@@ -1,13 +1,16 @@
-"""Tests for the requests the office handles for a member or reseller.
+"""Requests handled for a member, a reseller or a login.
 
 Someone without a login, or who asks by letter, email, phone or in person,
 can't use the self-service GDPR endpoints. The office erases them (Art. 17)
-or exports their data (Art. 15) keyed by the member or reseller record:
+or exports their data (Art. 15) keyed by the member or reseller record; an
+admin does it for a login that belongs to neither:
 
   - ``POST /api/gdpr/admin/members/<id>/erase/``
   - ``POST /api/gdpr/admin/resellers/<id>/erase/``
+  - ``POST /api/gdpr/admin/users/<id>/erase/``
   - ``GET  /api/gdpr/admin/members/<id>/subject-access/``
   - ``GET  /api/gdpr/admin/resellers/<id>/subject-access/``
+  - ``GET  /api/gdpr/admin/users/<id>/subject-access/``
 
 Erasing files a ``DeletionRequest`` recording who filed it and how the
 person asked, then runs it; when retention obligations block it, the request
@@ -22,6 +25,9 @@ import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.accounts.models import JasminUser
+from apps.commissioning.models import UserInvitation
+from apps.commissioning.models.choices import InvitationStatus
 from apps.commissioning.tests.conftest import make_step_up_token
 from apps.commissioning.tests.factories import (
     CoopShareFactory,
@@ -556,6 +562,151 @@ class TestOfficeSubjectAccess:
 
         assert bundle["subject"] == {"user_id": user.pk, "email": "self@example.com"}
         assert bundle["account"]["email"] == "self@example.com"
+
+
+@pytest.mark.django_db
+class TestLoginWithoutMemberOrReseller:
+    @staticmethod
+    def _erase(client, user_id, channel="letter"):
+        return client.post(
+            reverse("gdpr-admin-erase-user", args=[user_id]),
+            {"channel": channel},
+            format="json",
+        )
+
+    @staticmethod
+    def _export(client, user_id):
+        return client.get(reverse("gdpr-admin-user-subject-access", args=[user_id]))
+
+    def test_an_admin_erases_a_former_employees_login(self, tenant):
+        client, admin = _admin_client()
+        login = JasminUserFactory(roles=["gardener"], email="gone@example.com")
+
+        response = self._erase(client, login.pk, channel="email")
+
+        assert response.status_code == 200, response.content
+        login.refresh_from_db()
+        assert login.email == f"deleted_{login.pk}@deleted.invalid"
+        assert login.first_name == "Gelöscht"
+        assert login.roles == []
+        assert login.is_active is False
+        request = DeletionRequest.objects.get(pk=response.json()["request_id"])
+        assert request.state == DeletionRequestState.EXECUTED
+        assert (request.user_id, request.member_id, request.reseller_id) == (
+            login.pk,
+            None,
+            None,
+        )
+        assert (request.channel, request.requested_by_id) == ("email", admin.pk)
+        assert request.requested_email == "gone@example.com"
+        assert request.deletion_log.user_pk == login.pk
+
+    def test_an_invitation_nobody_accepted_goes_with_its_login(self, tenant):
+        client, _ = _admin_client()
+        login = JasminUserFactory(
+            roles=["staff"], account_status="pending_invitation", is_active=False
+        )
+        invitation = UserInvitation.objects.create(
+            user=login, email=login.email, status=InvitationStatus.SENT
+        )
+
+        response = self._erase(client, login.pk)
+
+        assert response.status_code == 200, response.content
+        login.refresh_from_db()
+        invitation.refresh_from_db()
+        assert login.first_name == "Gelöscht"
+        assert login.account_status == "inactive"
+        assert invitation.email == f"deleted_{login.pk}@deleted.invalid"
+        assert invitation.status == InvitationStatus.CANCELLED
+
+    def test_a_members_login_keeps_the_members_retention_blocks(self, tenant):
+        client, _ = _admin_client()
+        member = MemberFactory(user=JasminUserFactory(roles=["member"]))
+        CoopShareFactory(member=member)
+
+        response = self._erase(client, member.user_id)
+
+        assert response.status_code == 409
+        assert response.json()["code"] == "gdpr.retention_active"
+
+    def test_the_last_active_admin_is_not_erased(self, tenant):
+        client, admin = _admin_client()
+        for other in JasminUser.objects.filter(
+            roles__contains=["admin"], is_active=True
+        ).exclude(pk=admin.pk):
+            other.account_status = "inactive"
+            other.save(update_fields=["account_status"])
+        email = admin.email
+
+        response = self._erase(client, admin.pk)
+
+        assert response.status_code == 400
+        assert response.json()["code"] == "admin_user.last_active_admin"
+        admin.refresh_from_db()
+        assert admin.email == email
+        assert admin.is_active is True
+
+    def test_an_erased_login_is_refused(self, tenant):
+        client, _ = _admin_client()
+        login = JasminUserFactory(roles=["staff"])
+        self._erase(client, login.pk)
+
+        response = self._erase(client, login.pk)
+
+        assert response.status_code == 409
+        assert response.json()["code"] == "gdpr.subject_already_erased"
+
+    def test_an_admin_exports_its_data(self, tenant):
+        client, _ = _admin_client()
+        login = JasminUserFactory(roles=["gardener"], email="asked@example.com")
+
+        response = self._export(client, login.pk)
+
+        assert response.status_code == 200, response.content
+        bundle = response.json()
+        assert bundle["subject"] == {
+            "user_id": login.pk,
+            "member_id": None,
+            "reseller_id": None,
+            "email": "asked@example.com",
+        }
+        assert bundle["account"]["email"] == "asked@example.com"
+        assert (bundle["member"], bundle["reseller"]) == (None, None)
+
+    @pytest.mark.parametrize(
+        "role", ["office", "management", "staff", "gardener", "member"]
+    )
+    def test_is_refused_below_an_admin(self, tenant, role):
+        client, _ = _admin_client(roles=(role,))
+        login = JasminUserFactory(roles=["staff"], first_name="Kept")
+
+        answers = [self._erase(client, login.pk), self._export(client, login.pk)]
+
+        assert [answer.status_code for answer in answers] == [403, 403]
+        assert not DeletionRequest.objects.filter(user=login).exists()
+        login.refresh_from_db()
+        assert login.first_name == "Kept"
+
+    def test_needs_a_fresh_step_up(self, tenant):
+        client, _ = _admin_client(step_up=False)
+        login = JasminUserFactory(roles=["staff"], first_name="Kept")
+
+        answers = [self._erase(client, login.pk), self._export(client, login.pk)]
+
+        assert [answer.status_code for answer in answers] == [403, 403]
+        login.refresh_from_db()
+        assert login.first_name == "Kept"
+
+    def test_an_unknown_login_is_not_found(self, tenant):
+        client, _ = _admin_client()
+
+        answers = [
+            self._erase(client, "NoSuChLoGiN0"),
+            self._export(client, "NoSuChLoGiN0"),
+        ]
+
+        assert [answer.status_code for answer in answers] == [404, 404]
 
 
 @pytest.mark.django_db

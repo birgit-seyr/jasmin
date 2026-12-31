@@ -7,8 +7,10 @@ import { getCommissioningMembersRetrieveQueryKey } from "@shared/api/generated/c
 import {
   gdprAdminMembersSubjectAccessRetrieve,
   gdprAdminResellersSubjectAccessRetrieve,
+  gdprAdminUsersSubjectAccessRetrieve,
 } from "@shared/api/generated/gdpr/gdpr";
 import { useRoles } from "@shared/auth";
+import { useAuth } from "@shared/contexts/AuthContext";
 import { DeleteIcon, DownloadIcon } from "@shared/icons";
 import { useCapability } from "@hooks/index";
 import { downloadBlob, notify } from "@shared/utils";
@@ -20,8 +22,19 @@ const { Paragraph, Text } = Typography;
 
 /** Whom the office's data-protection actions are about. */
 export interface GdprSubject {
-  kind: "member" | "reseller";
+  kind: "member" | "reseller" | "user";
   id: string;
+}
+
+function retrievePersonalData({ kind, id }: GdprSubject) {
+  switch (kind) {
+    case "member":
+      return gdprAdminMembersSubjectAccessRetrieve(id);
+    case "reseller":
+      return gdprAdminResellersSubjectAccessRetrieve(id);
+    case "user":
+      return gdprAdminUsersSubjectAccessRetrieve(id);
+  }
 }
 
 interface GdprSubjectActionsProps {
@@ -50,10 +63,7 @@ export default function GdprSubjectActions({
   const handleExport = async () => {
     setExporting(true);
     try {
-      const bundle =
-        subject.kind === "member"
-          ? await gdprAdminMembersSubjectAccessRetrieve(subject.id)
-          : await gdprAdminResellersSubjectAccessRetrieve(subject.id);
+      const bundle = await retrievePersonalData(subject);
       const blob = new Blob([JSON.stringify(bundle, null, 2)], {
         type: "application/json",
       });
@@ -138,6 +148,48 @@ export function ResellerDataProtection({
       </Paragraph>
       <GdprSubjectActions
         subject={{ kind: "reseller", id: String(reseller.id) }}
+      />
+    </>
+  );
+}
+
+interface LoginDataProtectionProps {
+  user: {
+    id: string;
+    member_id?: string | null;
+    reseller_id?: string | null;
+  } | null;
+  onErased?: () => void;
+}
+
+/**
+ * An admin's data-protection actions for a login that belongs to no member
+ * or reseller. One that does has them on the member's page or in the
+ * reseller's dialog, and the admin's own data is under "My data".
+ */
+export function LoginDataProtection({
+  user,
+  onErased,
+}: LoginDataProtectionProps) {
+  const { t } = useTranslation();
+  const { isAdmin } = useRoles();
+  const { user: signedIn } = useAuth();
+  const offersGdpr = useCapability("gdpr");
+  if (!isAdmin || !offersGdpr || !user) return null;
+  if (user.member_id || user.reseller_id || user.id === signedIn?.id) {
+    return null;
+  }
+
+  return (
+    <>
+      <Divider />
+      <Text strong>{t("gdpr.office_actions.title")}</Text>
+      <Paragraph type="secondary">
+        {t("gdpr.office_actions.login_description")}
+      </Paragraph>
+      <GdprSubjectActions
+        subject={{ kind: "user", id: user.id }}
+        onErased={onErased}
       />
     </>
   );

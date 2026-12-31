@@ -728,15 +728,21 @@ class AnonymizationMixin:
 
     @staticmethod
     def _anonymize_user_invitations(user: JasminUser) -> None:
-        """Scrub the recipient email on every historical invitation
-        sent to the user. The token + status stay so the audit trail
-        of who-was-invited-when remains intact.
+        """Scrub the recipient email on every invitation sent to the
+        user, and cancel an open one: accepting it would activate the
+        erased login. The token and an accepted or expired status stay,
+        so the audit trail of who-was-invited-when remains intact.
 
         Per-instance loop (not a bulk ``.update``) so the
         FIELD_CLASSIFICATION lambda — which builds the placeholder
         from the row's ``user_id`` — fires for each row through the
-        central ``_apply_classification``."""
-        for invitation in UserInvitation.objects.filter(user=user):
+        central ``_apply_classification``. It reads the rows after the
+        cancellation, so its full save doesn't undo it."""
+        invitations = UserInvitation.objects.filter(user=user)
+        invitations.filter(status=InvitationStatus.SENT).update(
+            status=InvitationStatus.CANCELLED
+        )
+        for invitation in invitations:
             _apply_classification(invitation, "commissioning.UserInvitation")
             invitation.save()
 

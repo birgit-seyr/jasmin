@@ -1,6 +1,7 @@
 import {  Checkbox, Form, Modal } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LoginDataProtection } from "@features/members/components/GdprSubjectActions";
 import { CUSTOMER_COMPATIBLE_ROLES, ROLES, type Role } from "@shared/auth/roles";
 import { useRoleOptions } from "@shared/auth/useRoleOptions";
 import ResellerSelector from "@shared/selectors/ResellerSelector";
@@ -15,13 +16,15 @@ export interface EditUserRolesModalUser {
   last_name: string;
   roles: string[];
   reseller_id?: string | null;
+  member_id?: string | null;
 }
 
 interface EditUserRolesModalProps {
   /** When non-null, the modal is open and editing this user's roles. */
   user: EditUserRolesModalUser | null;
   onClose: () => void;
-  /** Called after a successful save so the parent can refresh its list. */
+  /** Called after a successful save, or once the login's personal data is
+   *  erased, so the parent can refresh its list. */
   onSaved?: () => void;
 }
 
@@ -147,6 +150,13 @@ export default function EditUserRolesModal({
           </Form.Item>
         )}
       </Form>
+      <LoginDataProtection
+        user={user}
+        onErased={() => {
+          onSaved?.();
+          onClose();
+        }}
+      />
     </Modal>
   );
 }

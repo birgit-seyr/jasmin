@@ -46,10 +46,10 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 
 import ConsentsSection from "../ConsentsSection";
 
-function renderSection(consents: unknown[]) {
+function renderSection(consents: unknown[], body = "Mandatstext") {
   myDataMock.consents = consents;
   currentDocumentMock.mockReset().mockReturnValue({
-    data: { title: "SEPA-Lastschriftmandat", body: "Mandatstext", version: "v1" },
+    data: { title: "SEPA-Lastschriftmandat", body, version: "v1" },
     isLoading: false,
     error: null,
   });
@@ -102,6 +102,22 @@ describe("ConsentsSection", () => {
       { kind: "sepa", locale: "de" },
       expect.anything(),
     );
+  });
+
+  it("shows the text formatted, and only its formatting", () => {
+    renderSection(
+      [{ ...SUPERSEDED, revoked_at: null, revoked_reason: "" }],
+      "<p>Der Hof darf <strong>abbuchen</strong>.</p><img src=x onerror=alert(1)><script>alert(1)</script>",
+    );
+
+    fireEvent.click(screen.getByText("gdpr.view_consent_text"));
+
+    const formatted = screen.getByText("abbuchen");
+    expect(formatted.tagName).toBe("STRONG");
+    expect(formatted.closest("[lang]")).toHaveAttribute("lang", "de");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).not.toHaveTextContent("<p>");
+    expect(dialog.querySelector("img, script")).toBeNull();
   });
 
   it.each([

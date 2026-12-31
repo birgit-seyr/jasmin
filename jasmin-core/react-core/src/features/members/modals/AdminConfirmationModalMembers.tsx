@@ -94,7 +94,9 @@ export const AdminConfirmationModalMembers: FC<
 
   // Office-only: tick once the signed paper membership declaration arrives
   // (stamps Member.membership_paper_received_at).
-  const patchMember = useCommissioningMembersPartialUpdate();
+  const patchMember = useCommissioningMembersPartialUpdate({
+    mutation: { meta: { silent: true } },
+  });
   const { paperReceived, handlePaperToggle } = usePaperReceivedToggle({
     initialValue: Boolean(member?.membership_paper_received_at),
     id: member?.id ? String(member.id) : undefined,

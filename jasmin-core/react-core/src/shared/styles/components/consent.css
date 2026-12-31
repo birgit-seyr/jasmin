@@ -23,11 +23,9 @@
   font-size: 12px;
 }
 
-/* A document the member opens from their own consents: plain text, so its
-   line breaks are kept. */
+/* A document the member opens from their own consents. */
 .consent-document-own {
   max-height: 360px;
-  white-space: pre-wrap;
   font-size: 13px;
 }
 

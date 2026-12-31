@@ -227,10 +227,19 @@ export default function SepaSetupModal({
   const ibanLocked = mandateInUse && !replacingMandate;
   const memberLock = officeMode ? null : memberMandateLock(existing);
 
-  const createMutation = usePaymentsBillingProfilesCreate();
-  const patchMutation = usePaymentsBillingProfilesPartialUpdate();
-  const replaceMandateMutation = usePaymentsBillingProfilesReplaceMandateCreate();
-  const signOwnMandateMutation = usePaymentsMySepaMandateCreate();
+  // runSave shows the error in the dialog, so the app-wide toast stays silent.
+  const createMutation = usePaymentsBillingProfilesCreate({
+    mutation: { meta: { silent: true } },
+  });
+  const patchMutation = usePaymentsBillingProfilesPartialUpdate({
+    mutation: { meta: { silent: true } },
+  });
+  const replaceMandateMutation = usePaymentsBillingProfilesReplaceMandateCreate({
+    mutation: { meta: { silent: true } },
+  });
+  const signOwnMandateMutation = usePaymentsMySepaMandateCreate({
+    mutation: { meta: { silent: true } },
+  });
 
   // The office records the mandate FOR the member, from the signed paper form.
   const saveOfficeMandate = async (values: FormValues) => {

@@ -1,6 +1,7 @@
 /**
  * ``usePaperReceivedToggle`` stores the day the paper arrived as today's local
- * date. Boundary mocked: ``notify``.
+ * date, and takes the tick back with the reason when that fails. Boundary
+ * mocked: ``notify``.
  */
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +42,7 @@ function renderToggle(patch: (id: string, value: string | null) => Promise<unkno
 
 describe("usePaperReceivedToggle", () => {
   beforeEach(() => {
+    notifyMock.error.mockClear();
     vi.stubEnv("TZ", "Europe/Berlin");
     vi.useFakeTimers({ toFake: ["Date"] });
     // 00:30 in Berlin on 16 October is still 15 October in UTC.
@@ -69,5 +71,22 @@ describe("usePaperReceivedToggle", () => {
     await act(() => result.current.handlePaperToggle(false));
 
     expect(patch).toHaveBeenCalledWith("m-1", null);
+  });
+
+  it.each([
+    [
+      "the server's reason",
+      { status: 400, data: { code: "validation_error", message: "The profile is locked." } },
+      "The profile is locked.",
+    ],
+    ["a general message without one", undefined, "common.error"],
+  ])("takes the tick back and shows %s", async (_case, response, message) => {
+    const patch = vi.fn().mockRejectedValue({ isAxiosError: true, response });
+    const { result } = renderToggle(patch);
+
+    await act(() => result.current.handlePaperToggle(true));
+
+    expect(result.current.paperReceived).toBe(false);
+    expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith(message);
   });
 });

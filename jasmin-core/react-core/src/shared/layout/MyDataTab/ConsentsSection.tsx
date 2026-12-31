@@ -23,6 +23,7 @@ import {
 import { CommissioningConsentDocumentsCurrentRetrieveKind } from "@shared/api/generated/models";
 import { isSupersededConsent } from "@shared/consent/supersededConsent";
 import { useLocale } from "@shared/contexts/LocaleContext";
+import { toDisplayHtml } from "@shared/richText/storedHtml";
 import { useDateFormat } from "@hooks/index";
 import { CancelIcon, ViewIcon } from "@shared/icons";
 import { notify } from "@shared/utils";
@@ -230,9 +231,13 @@ function ConsentDocumentModal({
         />
       ) : (
         <>
-          <div className="consent-document-box consent-document-own">
-            {data.body}
-          </div>
+          <div
+            // The language agreed to can differ from the page's.
+            lang={data.locale || locale}
+            className="consent-document-box consent-document-own"
+            // Body is office-authored HTML; sanitise before rendering.
+            dangerouslySetInnerHTML={{ __html: toDisplayHtml(data.body) }}
+          />
           <Paragraph type="secondary" className="text-11 mt-8 mb-0">
             {t("consent.block.version_label")} {data.version}
             {data.valid_from

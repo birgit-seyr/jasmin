@@ -30,11 +30,16 @@ export default function StepConfirmEmail({ data, update, next, back }: StepProps
   const [captchaSolution, setCaptchaSolution] = useState("");
   const captchaRef = useRef<FriendlyCaptchaHandle>(null);
 
+  // The step shows every error itself, so the app-wide toast stays silent.
   const sendCode = useAuthRegisterSendCodeCreate({
-    mutation: { onMutate: () => setError("") },
+    mutation: { meta: { silent: true }, onMutate: () => setError("") },
   });
-  const verifyCode = useAuthRegisterVerifyCodeCreate();
-  const register = useAuthRegisterCreate();
+  const verifyCode = useAuthRegisterVerifyCodeCreate({
+    mutation: { meta: { silent: true } },
+  });
+  const register = useAuthRegisterCreate({
+    mutation: { meta: { silent: true } },
+  });
 
   const email = data.email ?? "";
   const sentForEmail = useRef<string | null>(null);

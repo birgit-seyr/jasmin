@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify, todayApiDate } from "@shared/utils";
+import { getErrorMessage } from "@shared/utils/apiError";
 
 interface UsePaperReceivedToggleOptions {
   /** Current stored value (true once the ``*_paper_received_at`` field is set). */
@@ -8,7 +9,8 @@ interface UsePaperReceivedToggleOptions {
   /** Record id, or undefined while it loads (the toggle is a no-op then). */
   id: string | undefined;
   /** Persist the new value — the caller builds its own typed Orval mutation.
-   *  ``value`` is the ISO date (paper received) or null (un-received). */
+   *  ``value`` is the ISO date (paper received) or null (un-received). Its
+   *  mutation sets ``meta: { silent: true }``, as this hook shows the error. */
   patch: (id: string, value: string | null) => Promise<unknown>;
   /** Run after a successful patch — typically a query invalidation. */
   onPatched: () => void;
@@ -42,9 +44,9 @@ export function usePaperReceivedToggle({
     try {
       await patch(id, checked ? todayApiDate() : null);
       onPatched();
-    } catch {
+    } catch (error) {
       setPaperReceived(!checked); // revert on failure
-      notify.error(t("common.error"));
+      notify.error(getErrorMessage(error, t("common.error")));
     }
   };
 

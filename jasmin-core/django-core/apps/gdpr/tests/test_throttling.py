@@ -5,7 +5,7 @@
   - ``gdpr_request_deletion``  (5/hour)   — anti-mailbomb on the
                                             lodge endpoint
   - ``gdpr_confirm_deletion``  (10/minute) — anti-token-guess
-  - ``gdpr_sar_export``        (2/hour)   — anti-DoS on the
+  - ``gdpr_sar_export``        (30/hour)  — anti-DoS on the
                                             expensive SAR DB pass
 
 The rates live in ``settings.REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']``.

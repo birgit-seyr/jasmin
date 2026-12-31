@@ -23,6 +23,11 @@ interface ConsentBlockProps {
   kind: ConsentKind;
   /** Locale code (e.g. ``"de"``, ``"en"``). Defaults to ``"de"``. */
   locale?: string;
+  /**
+   * Language to show the document in when ``locale`` has none. Defaults to the
+   * tenant's, in which the office publishes.
+   */
+  fallbackLocale?: string;
   /** Whether the user has ticked the checkbox. Controlled by the parent. */
   checked: boolean;
   /**
@@ -50,6 +55,7 @@ interface ConsentBlockProps {
 export default function ConsentBlock({
   kind,
   locale = "de",
+  fallbackLocale: requestedFallback,
   checked,
   onChange,
 }: ConsentBlockProps) {
@@ -78,7 +84,7 @@ export default function ConsentBlock({
   // One query for both lookups, so a document once found stays shown through
   // background refetches. Only "no document in this locale" falls back, never
   // another failure. Silent: the block renders its own error alert.
-  const fallbackLocale = tenant?.tenant_language;
+  const fallbackLocale = requestedFallback || tenant?.tenant_language;
   const {
     data: document,
     isLoading,

@@ -324,14 +324,59 @@ describe("SetPasswordPage (integration)", () => {
   it("renders a 'Back to sign in' link to /login even on the error branch", async () => {
     server.use(
       http.get(`/api/auth/invitations/${TOKEN}/`, () =>
-        HttpResponse.json({ detail: "gone" }, { status: 410 }),
+        HttpResponse.json(
+          {
+            code: "invitation.invalid",
+            message: "This invitation link is invalid or expired.",
+          },
+          { status: 404 },
+        ),
       ),
     );
     renderPage();
     await screen.findByText(
       "Dieser Einladungslink ist ungültig oder abgelaufen. Bitte fordere bei einem Administrator einen neuen an.",
     );
+    // A dead link stays dead, so there is nothing to retry.
+    expect(
+      screen.queryByRole("button", { name: "table.retry" }),
+    ).not.toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Zurück zur Anmeldung" });
     expect(link).toHaveAttribute("href", "/login");
   });
+
+  it.each([
+    [
+      "the server is down for a moment",
+      () => HttpResponse.json({ detail: "unavailable" }, { status: 503 }),
+    ],
+    ["the connection drops", () => HttpResponse.error()],
+  ])(
+    "offers a retry instead of calling the link invalid when %s",
+    async (_case, failure) => {
+      let failing = true;
+      server.use(
+        http.get(`/api/auth/invitations/${TOKEN}/`, () =>
+          failing ? failure() : HttpResponse.json(validInvitation),
+        ),
+      );
+      renderPage();
+
+      expect(
+        await screen.findByText("table.load_failed_title"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(/Dieser Einladungslink ist ungültig/),
+      ).not.toBeInTheDocument();
+
+      failing = false;
+      await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+      expect(await screen.findByText("Willkommen, Alice!")).toBeInTheDocument();
+      expect(screen.getByLabelText("Passwort wählen")).toBeInTheDocument();
+      expect(
+        screen.queryByText("table.load_failed_title"),
+      ).not.toBeInTheDocument();
+    },
+  );
 });

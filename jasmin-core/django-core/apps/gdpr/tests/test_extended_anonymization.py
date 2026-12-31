@@ -31,7 +31,7 @@ from apps.commissioning.models import (
     ConsentRecord,
     UserInvitation,
 )
-from apps.commissioning.models.choices import ConsentKind
+from apps.commissioning.models.choices import ConsentKind, InvitationStatus
 from apps.commissioning.services.consent_service import SUPERSEDED_REASON
 from apps.commissioning.tests.factories import (
     ContactEntityFactory,
@@ -43,6 +43,8 @@ from apps.gdpr.services import GDPRService
 from apps.notifications.models import EmailLog
 from apps.payments.constants import PaymentMethodOptions
 from apps.payments.models import BillingProfile
+from apps.shared.errors import InvitationNotAcceptable
+from apps.shared.invitations import accept_invitation
 from apps.shared.support.models import (
     AuthorKind,
     SupportTicket,
@@ -617,6 +619,25 @@ class TestUserInvitationAnonymization:
             UserInvitation.objects.filter(user=user).values_list("status", flat=True)
         )
         assert statuses == {"accepted", "expired"}
+
+    def test_an_open_link_no_longer_activates_the_erased_login(self, tenant):
+        user = JasminUserFactory(
+            email="open@example.com", account_status="pending_invitation"
+        )
+        invitation = UserInvitation.objects.create(
+            user=user, email="open@example.com", status=InvitationStatus.SENT
+        )
+
+        GDPRService.anonymize_user(user)
+
+        invitation.refresh_from_db()
+        assert invitation.status == InvitationStatus.CANCELLED
+        assert invitation.email == f"deleted_{user.pk}@deleted.invalid"
+        with pytest.raises(InvitationNotAcceptable):
+            accept_invitation(token=str(invitation.token), password="N3wPass!Long123")
+        user.refresh_from_db()
+        assert user.account_status == "inactive"
+        assert user.is_active is False
 
 
 @pytest.mark.django_db

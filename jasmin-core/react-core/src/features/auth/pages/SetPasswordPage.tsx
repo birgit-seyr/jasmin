@@ -8,10 +8,14 @@ import {
 } from "@shared/api/generated/auth/auth";
 import type { InvitationVerifyResponse } from "@shared/api/generated/models";
 import { PasswordIcon } from "@shared/icons";
-import { getErrorCode, getErrorMessage } from "@shared/utils/apiError";
+import {
+  getErrorCode,
+  getErrorMessage,
+  getErrorStatus,
+} from "@shared/utils/apiError";
 import { PasswordStrengthMeter } from "../components/PasswordStrengthMeter";
 import { passwordConfirmValidator } from "../utils/password";
-import { LanguageSwitcher, LoadingState } from "@shared/ui";
+import { LanguageSwitcher, LoadFailedAlert, LoadingState } from "@shared/ui";
 
 const { Title, Text } = Typography;
 
@@ -35,6 +39,8 @@ export default function SetPasswordPage() {
     useState<InvitationVerifyResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shownError = token ? error : t("auth.set_password.missing_token");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [success, setSuccess] = useState(false);
   const [password, setPassword] = useState("");
 
@@ -50,9 +56,22 @@ export default function SetPasswordPage() {
     if (!token) return;
     authInvitationsRetrieve(token)
       .then(setInvitation)
-      .catch(() => setError(t("auth.set_password.invalid_link")))
+      .catch((err: unknown) => {
+        // 404 is the server's word on the link: unknown, expired, used, or
+        // mangled on its way. Anything else is a passing failure.
+        const linkInvalid = getErrorStatus(err) === 404;
+        if (linkInvalid) setError(t("auth.set_password.invalid_link"));
+        setLoadFailed(!linkInvalid);
+      })
       .finally(() => setLoading(false));
-  }, [token, t]);
+  }, [token, t, loadAttempt]);
+
+  // The token is no longer in the address bar, so a reload couldn't retry.
+  const retryLoad = () => {
+    setLoading(true);
+    setLoadFailed(false);
+    setLoadAttempt((attempt) => attempt + 1);
+  };
 
   // Redirect to /login after a short success message. Driven by an effect
   // (not a bare setTimeout in the handler) so the timer is cleaned up if the
@@ -120,6 +139,9 @@ export default function SetPasswordPage() {
           </div>
 
           {shownError && <Alert type="error" title={shownError} showIcon />}
+          {loadFailed && !invitation && !shownError && (
+            <LoadFailedAlert onRetry={retryLoad} />
+          )}
 
           {success ? (
             <Alert

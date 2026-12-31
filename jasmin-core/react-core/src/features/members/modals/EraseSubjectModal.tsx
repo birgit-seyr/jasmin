@@ -9,6 +9,7 @@ import {
   getGdprAdminPendingDeletionsRetrieveQueryKey,
   useGdprAdminMembersEraseCreate,
   useGdprAdminResellersEraseCreate,
+  useGdprAdminUsersEraseCreate,
 } from "@shared/api/generated/gdpr/gdpr";
 import { ChannelEnum } from "@shared/api/generated/models";
 import type { RetentionBlocker } from "@shared/api/generated/models";
@@ -32,10 +33,10 @@ interface EraseSubjectModalProps {
 }
 
 /**
- * Erase a member's or reseller's personal data on their request, recording
- * how they asked. When obligations the law makes us keep the data for still
- * block it, the modal lists them: the request then waits in the deletion
- * inbox until they are settled.
+ * Erase a member's, reseller's or login's personal data on their request,
+ * recording how they asked. When obligations the law makes us keep the data
+ * for still block it, the modal lists them: the request then waits in the
+ * deletion inbox until they are settled.
  */
 export default function EraseSubjectModal({
   open,
@@ -56,7 +57,22 @@ export default function EraseSubjectModal({
   const eraseReseller = useGdprAdminResellersEraseCreate({
     mutation: { meta: { silent: true } },
   });
-  const erasing = eraseMember.isPending || eraseReseller.isPending;
+  const eraseUser = useGdprAdminUsersEraseCreate({
+    mutation: { meta: { silent: true } },
+  });
+  const erasing =
+    eraseMember.isPending || eraseReseller.isPending || eraseUser.isPending;
+
+  const erase = (data: { channel: ChannelEnum }) => {
+    switch (subject.kind) {
+      case "member":
+        return eraseMember.mutateAsync({ memberId: subject.id, data });
+      case "reseller":
+        return eraseReseller.mutateAsync({ resellerId: subject.id, data });
+      case "user":
+        return eraseUser.mutateAsync({ userId: subject.id, data });
+    }
+  };
 
   const close = () => {
     setChannel(undefined);
@@ -80,12 +96,8 @@ export default function EraseSubjectModal({
 
   const handleErase = async () => {
     if (!channel) return;
-    const data = { channel };
     try {
-      const erased =
-        subject.kind === "member"
-          ? await eraseMember.mutateAsync({ memberId: subject.id, data })
-          : await eraseReseller.mutateAsync({ resellerId: subject.id, data });
+      const erased = await erase({ channel });
       notify.success(t("gdpr.office_actions.erased"));
       refreshInbox();
       if (erased.contact_kept_for_station) setContactKept(true);

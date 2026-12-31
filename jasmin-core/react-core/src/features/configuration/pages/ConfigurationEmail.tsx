@@ -33,6 +33,7 @@ import {
   AutoSaveIndicator,
   ExplainerText,
   LabeledSwitch,
+  LoadFailedAlert,
   PageHeader,
   StatusTag,
   LoadingState,
@@ -71,6 +72,21 @@ const EMPTY_CONFIG: EmailConfigForm = {
   is_verified: false,
 };
 
+function VerificationStatus({ isVerified }: { isVerified: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Alert
+      className="page-narrow mb-16"
+      type={isVerified ? "success" : "warning"}
+      showIcon
+      icon={isVerified ? <SuccessIcon /> : <WarningIcon />}
+      title={
+        isVerified ? t("email_config.verified") : t("email_config.not_verified")
+      }
+    />
+  );
+}
+
 export default function ConfigurationEmail() {
   const [config, setConfig] = useState<EmailConfigForm>(EMPTY_CONFIG);
   const [testModalOpen, setTestModalOpen] = useState(false);
@@ -106,7 +122,11 @@ export default function ConfigurationEmail() {
   }, [user, tenant]);
 
   // Fetch config via generated query hook
-  const { data: configData, isLoading: loading } = useTenantsEmailConfigList({
+  const {
+    data: configData,
+    isError,
+    refetch,
+  } = useTenantsEmailConfigList({
     query: {
       select: (data) => {
         // Backend returns a single object, orval types it as array
@@ -165,7 +185,7 @@ export default function ConfigurationEmail() {
   // ``markChanged(fieldType)`` drives the per-change delay (switch → instant,
   // text → 500 ms).
   const { hasChanges, saving, markChanged } = useAutoSave({
-    enabled: !loading && Boolean(tenant?.id),
+    enabled: Boolean(configData) && Boolean(tenant?.id),
     save: handleSave,
   });
 
@@ -363,8 +383,13 @@ export default function ConfigurationEmail() {
     [config, updateField],
   );
 
-  if (loading) {
-    return <LoadingState />;
+  // Never the empty form: it saves itself as a whole, over the stored settings.
+  if (!configData) {
+    return isError ? (
+      <LoadFailedAlert onRetry={() => void refetch()} />
+    ) : (
+      <LoadingState />
+    );
   }
 
   return (
@@ -374,19 +399,7 @@ export default function ConfigurationEmail() {
 
       {/* Verification status */}
       {config.from_email && (
-        <Alert
-          className="page-narrow mb-16"
-          type={config.is_verified ? "success" : "warning"}
-          showIcon
-          icon={
-            config.is_verified ? <SuccessIcon /> : <WarningIcon />
-          }
-          title={
-            config.is_verified
-              ? t("email_config.verified")
-              : t("email_config.not_verified")
-          }
-        />
+        <VerificationStatus isVerified={Boolean(config.is_verified)} />
       )}
 
       <Space orientation="vertical" size="medium" className="w-full">

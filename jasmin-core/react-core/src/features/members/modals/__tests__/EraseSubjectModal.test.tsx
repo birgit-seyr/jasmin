@@ -16,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   eraseMember: vi.fn(),
   eraseReseller: vi.fn(),
+  eraseUser: vi.fn(),
   pending: false,
   notify: { success: vi.fn(), error: vi.fn() },
 }));
@@ -42,6 +43,10 @@ vi.mock("@shared/api/generated/gdpr/gdpr", () => ({
   }),
   useGdprAdminResellersEraseCreate: () => ({
     mutateAsync: state.eraseReseller,
+    isPending: false,
+  }),
+  useGdprAdminUsersEraseCreate: () => ({
+    mutateAsync: state.eraseUser,
     isPending: false,
   }),
   getGdprAdminPendingDeletionsRetrieveQueryKey: () => ["pending"],
@@ -103,6 +108,7 @@ function invalidatedKeys(invalidate: { mock: { calls: unknown[][] } }) {
 beforeEach(() => {
   state.eraseMember.mockReset();
   state.eraseReseller.mockReset();
+  state.eraseUser.mockReset();
   state.pending = false;
   state.notify.success.mockReset();
   state.notify.error.mockReset();
@@ -121,6 +127,21 @@ describe("EraseSubjectModal", () => {
       data: { channel: "in_person" },
     });
     expect(state.eraseMember).not.toHaveBeenCalled();
+  });
+
+  it("erases a login through the login endpoint", async () => {
+    state.eraseUser.mockResolvedValue({ request_id: "r", state: "executed" });
+    const { onErased } = renderModal({ kind: "user", id: "LoGiN0000001" });
+
+    await chooseChannelAndErase("gdpr.channel.letter");
+
+    await waitFor(() => expect(onErased).toHaveBeenCalledOnce());
+    expect(state.eraseUser).toHaveBeenCalledWith({
+      userId: "LoGiN0000001",
+      data: { channel: "letter" },
+    });
+    expect(state.eraseMember).not.toHaveBeenCalled();
+    expect(state.eraseReseller).not.toHaveBeenCalled();
   });
 
   it("refreshes both deletion lists and closes after the erasure", async () => {

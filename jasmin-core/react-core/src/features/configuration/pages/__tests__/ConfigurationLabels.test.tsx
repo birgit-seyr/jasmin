@@ -7,13 +7,14 @@
  * library, which is stubbed.
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LabelTemplate, LabelTemplateRequest } from "@shared/api/generated/models";
 import { DEFAULT_LAYOUT, templateRequest } from "@features/commissioning/utils/labelLayout";
+import { notify } from "@shared/utils";
 import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 
 vi.mock("react-i18next", () => ({
@@ -41,18 +42,21 @@ const api = vi.hoisted(() => ({
 vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
   const { useMutation, useQuery } = await import("@tanstack/react-query");
   const listKey = () => ["/api/commissioning/label_templates/"];
+  type Options = { mutation?: { meta?: Record<string, unknown> } };
   return {
     getCommissioningLabelTemplatesListQueryKey: listKey,
     useCommissioningLabelTemplatesList: () =>
       useQuery({ queryKey: listKey(), queryFn: async () => api.list() }),
-    useCommissioningLabelTemplatesCreate: () =>
+    useCommissioningLabelTemplatesCreate: (options?: Options) =>
       useMutation({
         mutationFn: async ({ data }: { data: LabelTemplateRequest }) => api.create(data),
+        ...options?.mutation,
       }),
-    useCommissioningLabelTemplatesUpdate: () =>
+    useCommissioningLabelTemplatesUpdate: (options?: Options) =>
       useMutation({
         mutationFn: async ({ id, data }: { id: string; data: LabelTemplateRequest }) =>
           api.update(id, data),
+        ...options?.mutation,
       }),
   };
 });
@@ -91,17 +95,24 @@ const STORED: LabelTemplate = {
 
 let stored: LabelTemplate[];
 
+/** ``appToast`` stands for the app-wide toast of a failed mutation. */
 function renderPage() {
   const profiler = profileRenders();
+  const appToast = vi.fn();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _context, mutation) => {
+        if (!mutation.meta?.silent) appToast(error);
+      },
+    }),
   });
   render(
     <QueryClientProvider client={queryClient}>
       {profiler.wrap(<ConfigurationLabels />)}
     </QueryClientProvider>,
   );
-  return { profiler };
+  return { profiler, appToast };
 }
 
 const SAVE = "commissioning.labels.save";
@@ -169,6 +180,34 @@ describe("ConfigurationLabels", () => {
       width_mm: 40,
       height_mm: 6,
     });
+  });
+
+  it.each([
+    ["first", (): LabelTemplate[] => [], api.create],
+    ["changed", (): LabelTemplate[] => [STORED], api.update],
+  ])("reports a refused save of the %s template once and keeps the draft", async (_case, templates, request) => {
+    stored = templates();
+    request.mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: { code: "validation_error", message: "The label is too wide." },
+      },
+    });
+    const toast = vi.spyOn(notify, "error").mockImplementation(() => {});
+    const { appToast } = renderPage();
+    await screen.findByText("commissioning.labels.sample.sort");
+    await userEvent.click(
+      screen.getByRole("button", { name: "commissioning.labels.fields.order_number" }),
+    );
+
+    await saved();
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledExactlyOnceWith("The label is too wide."),
+    );
+    expect(appToast).not.toHaveBeenCalled();
+    expect(screen.getByText("commissioning.labels.unsaved")).toBeInTheDocument();
   });
 
   it("moves a field with the arrow keys, by 5 mm with Shift, and resizes it with Alt", async () => {

@@ -18,7 +18,10 @@ export default function DeletionConfirmPage() {
   const { t } = useTranslation();
   const { token = "" } = useParams<{ token: string }>();
   const { logoUrl } = useTenant();
-  const confirmation = useGdprConfirmDeletionCreate();
+  // The page shows the error itself, so the app-wide toast stays silent.
+  const confirmation = useGdprConfirmDeletionCreate({
+    mutation: { meta: { silent: true } },
+  });
 
   if (confirmation.isSuccess) {
     return (

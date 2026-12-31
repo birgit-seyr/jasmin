@@ -5,10 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   isOffice: true,
+  isAdmin: true,
   eraseMember: vi.fn(),
   eraseReseller: vi.fn(),
+  eraseUser: vi.fn(),
   exportMember: vi.fn(),
   exportReseller: vi.fn(),
+  exportUser: vi.fn<(id: string) => Promise<unknown>>(),
   downloadBlob: vi.fn(),
   notify: { success: vi.fn(), error: vi.fn() },
 }));
@@ -24,7 +27,11 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("@shared/auth", () => ({
-  useRoles: () => ({ isOffice: state.isOffice }),
+  useRoles: () => ({ isOffice: state.isOffice, isAdmin: state.isAdmin }),
+}));
+
+vi.mock("@shared/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "AdMiN0000001" } }),
 }));
 
 vi.mock("@shared/utils", () => ({
@@ -36,6 +43,11 @@ vi.mock("@shared/api/generated/gdpr/gdpr", () => ({
   gdprAdminMembersSubjectAccessRetrieve: (id: string) => state.exportMember(id),
   gdprAdminResellersSubjectAccessRetrieve: (id: string) =>
     state.exportReseller(id),
+  gdprAdminUsersSubjectAccessRetrieve: (id: string) => state.exportUser(id),
+  useGdprAdminUsersEraseCreate: () => ({
+    mutateAsync: state.eraseUser,
+    isPending: false,
+  }),
   useGdprAdminMembersEraseCreate: () => ({
     mutateAsync: state.eraseMember,
     isPending: false,
@@ -52,6 +64,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { TenantContext } from "@shared/contexts/TenantContext";
 import GdprSubjectActions, {
+  LoginDataProtection,
   MemberDataProtectionCard,
   ResellerDataProtection,
 } from "../GdprSubjectActions";
@@ -85,9 +98,12 @@ async function chooseChannelAndErase(channelLabel: string) {
 
 beforeEach(() => {
   state.isOffice = true;
+  state.isAdmin = true;
   state.eraseMember.mockReset();
   state.eraseReseller.mockReset();
+  state.eraseUser.mockReset();
   state.exportMember.mockReset();
+  state.exportUser.mockReset();
   state.downloadBlob.mockReset();
   state.notify.success.mockReset();
   state.notify.error.mockReset();
@@ -238,6 +254,92 @@ describe("ResellerDataProtection", () => {
   it("shows nothing to anyone below the office", () => {
     state.isOffice = false;
     renderInDeployment({ gdpr: true });
+
+    expect(screen.queryByText("gdpr.office_actions.title")).not.toBeInTheDocument();
+  });
+});
+
+describe("LoginDataProtection", () => {
+  const FORMER_GARDENER = {
+    id: "LoGiN0000001",
+    member_id: null,
+    reseller_id: null,
+  };
+
+  function renderFor(
+    user: Parameters<typeof LoginDataProtection>[0]["user"],
+    capabilities: Record<string, boolean> = { gdpr: true },
+  ) {
+    const value = { tenant: { capabilities } } as unknown as Parameters<
+      typeof TenantContext.Provider
+    >[0]["value"];
+    const onErased = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TenantContext.Provider value={value}>
+          <LoginDataProtection user={user} onErased={onErased} />
+        </TenantContext.Provider>
+      </QueryClientProvider>,
+    );
+    return onErased;
+  }
+
+  it("says that the staff plan is in neither the export nor the erasure", () => {
+    renderFor(FORMER_GARDENER);
+
+    expect(
+      screen.getByText("gdpr.office_actions.login_description"),
+    ).toBeInTheDocument();
+  });
+
+  it("downloads the login's personal data as JSON", async () => {
+    state.exportUser.mockResolvedValue({ subject: { user_id: "x" } });
+    renderFor(FORMER_GARDENER);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /gdpr.office_actions.export/ }),
+    );
+
+    await waitFor(() => expect(state.downloadBlob).toHaveBeenCalledOnce());
+    expect(state.exportUser).toHaveBeenCalledWith("LoGiN0000001");
+    expect(state.downloadBlob.mock.calls[0]![1]).toBe(
+      "personal-data-user-LoGiN0000001.json",
+    );
+  });
+
+  it("erases the login", async () => {
+    state.eraseUser.mockResolvedValue({ request_id: "r", state: "executed" });
+    const onErased = renderFor(FORMER_GARDENER);
+
+    await chooseChannelAndErase("gdpr.channel.letter");
+
+    await waitFor(() => expect(onErased).toHaveBeenCalledOnce());
+    expect(state.eraseUser).toHaveBeenCalledWith({
+      userId: "LoGiN0000001",
+      data: { channel: "letter" },
+    });
+  });
+
+  it.each([
+    ["a member's login", { ...FORMER_GARDENER, member_id: "MeMbEr000001" }],
+    ["a reseller's login", { ...FORMER_GARDENER, reseller_id: "ReSeLlEr0001" }],
+    ["the admin's own login", { ...FORMER_GARDENER, id: "AdMiN0000001" }],
+    ["no login", null],
+  ])("shows nothing for %s", (_whose, user) => {
+    renderFor(user);
+
+    expect(screen.queryByText("gdpr.office_actions.title")).not.toBeInTheDocument();
+  });
+
+  it("shows nothing to the office", () => {
+    state.isAdmin = false;
+    renderFor(FORMER_GARDENER);
+
+    expect(screen.queryByText("gdpr.office_actions.title")).not.toBeInTheDocument();
+  });
+
+  it("shows nothing where the deployment has no data-protection actions", () => {
+    renderFor(FORMER_GARDENER, { gdpr: false });
 
     expect(screen.queryByText("gdpr.office_actions.title")).not.toBeInTheDocument();
   });

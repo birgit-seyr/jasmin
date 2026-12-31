@@ -83,8 +83,13 @@ export default function ConfigurationLabels() {
     setSelectedId(element.id);
   };
 
-  const create = useCommissioningLabelTemplatesCreate();
-  const update = useCommissioningLabelTemplatesUpdate();
+  // save() shows the error itself, so the app-wide toast stays silent.
+  const create = useCommissioningLabelTemplatesCreate({
+    mutation: { meta: { silent: true } },
+  });
+  const update = useCommissioningLabelTemplatesUpdate({
+    mutation: { meta: { silent: true } },
+  });
   const saving = create.isPending || update.isPending;
   const save = async () => {
     const savedDraft = draft;

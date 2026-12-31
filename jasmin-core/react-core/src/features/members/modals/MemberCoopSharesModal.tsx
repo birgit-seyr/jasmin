@@ -5,15 +5,15 @@ import { useTranslation } from "react-i18next";
 import {
   getCommissioningMembersRetrieveQueryKey,
   getCommissioningMyMemberDataRetrieveQueryKey,
-  useCommissioningConsentDocumentsCurrentRetrieve,
   useCommissioningMyCoopSharesSubscribeCreate,
   useCommissioningMyMemberDataRetrieve,
 } from "@shared/api/generated/commissioning/commissioning";
 import ConsentBlock, { ConsentDocumentKind } from "@shared/consent/ConsentBlock";
+import { useCurrentConsentDoc } from "@shared/consent/useCurrentConsentDoc";
 import NumberInput from "@shared/ui/NumberInput";
 import { getErrorMessage } from "@shared/utils/apiError";
 import { blockNonNumericKeys } from "@shared/utils/numberFormat";
-import { useCurrency, useTenant } from "@hooks/index";
+import { useCurrency, useNumberFormat, useTenant } from "@hooks/index";
 
 const { Text } = Typography;
 
@@ -40,7 +40,10 @@ export default function MemberCoopSharesModal({
 }: MemberCoopSharesModalProps) {
   const { t, i18n } = useTranslation();
   const { getSetting } = useTenant();
-  const { currencySymbol, formatCurrency } = useCurrency();
+  const { formatCurrency } = useCurrency();
+  const { format } = useNumberFormat();
+  const formatShares = (shares: number) =>
+    format(shares, shares % 1 === 0 ? 0 : 2);
   const queryClient = useQueryClient();
   const locale = i18n.language || "de";
 
@@ -88,6 +91,8 @@ export default function MemberCoopSharesModal({
 
   const { mutate, isPending } = useCommissioningMyCoopSharesSubscribeCreate({
     mutation: {
+      // The dialog shows the error itself, so the app-wide toast stays silent.
+      meta: { silent: true },
       onSuccess: () => {
         void queryClient.invalidateQueries({
           queryKey: getCommissioningMembersRetrieveQueryKey(memberId),
@@ -106,12 +111,11 @@ export default function MemberCoopSharesModal({
   });
 
   // A published coop-share contract (ConsentKind.coop_contract) is a
-  // first-class consent document: when one is active the member must agree,
-  // and the backend records a ConsentRecord as proof. No document → no gate.
-  const { data: contractDoc } = useCommissioningConsentDocumentsCurrentRetrieve(
-    { kind: ConsentDocumentKind.coop_contract, locale },
-    { query: { enabled: open, retry: false } },
-  );
+  // first-class consent document: while one is in force, in any language, the
+  // member must agree, and the backend records a ConsentRecord as proof. No
+  // document → no gate.
+  const { doc: contractDoc, isLoading: contractLoading } =
+    useCurrentConsentDoc("coop_contract");
   const contractRequired = Boolean(contractDoc);
   // A member who has left the co-op cannot subscribe new shares (the backend
   // rejects with MemberAlreadyCancelled) — block submit + explain why.
@@ -119,6 +123,7 @@ export default function MemberCoopSharesModal({
   const canSubmit =
     !!amount &&
     amount > 0 &&
+    !contractLoading &&
     (!contractRequired || agreed) &&
     !isPending &&
     !memberCancelled;
@@ -155,15 +160,12 @@ export default function MemberCoopSharesModal({
         <Space size="large">
           <Statistic
             title={t("members.shares_current_total")}
-            value={currentTotal}
-            precision={currentTotal % 1 === 0 ? 0 : 2}
+            value={formatShares(currentTotal)}
           />
           {valueOne > 0 && (
             <Statistic
               title={t("members.coop_shares_total_value")}
-              value={currentValue}
-              prefix={currencySymbol}
-              precision={2}
+              value={formatCurrency(currentValue)}
             />
           )}
         </Space>
@@ -186,7 +188,10 @@ export default function MemberCoopSharesModal({
 
         {!!amount && amount > 0 && valueOne > 0 && (
           <Text type="secondary">
-            {t("members.coop_subscribe_new_total", { total: newTotal })} —{" "}
+            {t("members.coop_subscribe_new_total", {
+              total: formatShares(newTotal),
+            })}{" "}
+            —{" "}
             {formatCurrency(currentValue + amount * valueOne)}
           </Text>
         )}
@@ -195,6 +200,9 @@ export default function MemberCoopSharesModal({
           <ConsentBlock
             kind={ConsentDocumentKind.coop_contract}
             locale={locale}
+            // The contract in force may be in neither the member's language
+            // nor the farm's, after the farm changed its own.
+            fallbackLocale={contractDoc?.locale}
             checked={agreed}
             onChange={(checked) => setAgreed(checked)}
           />

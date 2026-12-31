@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import office_request_views, views
 
 urlpatterns = [
     path("my-data/", views.gdpr_my_data_view, name="gdpr-my-data"),
@@ -61,27 +61,38 @@ urlpatterns = [
         views.gdpr_admin_preview_pending_deletion_view,
         name="gdpr-admin-preview-pending-deletion",
     ),
-    # Requests the office handles for a member or reseller (e.g. one without a
-    # login, or who wrote a letter). Office + step-up.
+    # Requests handled for a member or reseller (e.g. one without a login, or
+    # who wrote a letter), or for a login that belongs to neither. Office +
+    # step-up; for a login admin + step-up.
     path(
         "admin/members/<str:member_id>/erase/",
-        views.gdpr_admin_erase_member_view,
+        office_request_views.gdpr_admin_erase_member_view,
         name="gdpr-admin-erase-member",
     ),
     path(
         "admin/resellers/<str:reseller_id>/erase/",
-        views.gdpr_admin_erase_reseller_view,
+        office_request_views.gdpr_admin_erase_reseller_view,
         name="gdpr-admin-erase-reseller",
     ),
     path(
+        "admin/users/<str:user_id>/erase/",
+        office_request_views.gdpr_admin_erase_user_view,
+        name="gdpr-admin-erase-user",
+    ),
+    path(
         "admin/members/<str:member_id>/subject-access/",
-        views.gdpr_admin_member_subject_access_view,
+        office_request_views.gdpr_admin_member_subject_access_view,
         name="gdpr-admin-member-subject-access",
     ),
     path(
         "admin/resellers/<str:reseller_id>/subject-access/",
-        views.gdpr_admin_reseller_subject_access_view,
+        office_request_views.gdpr_admin_reseller_subject_access_view,
         name="gdpr-admin-reseller-subject-access",
+    ),
+    path(
+        "admin/users/<str:user_id>/subject-access/",
+        office_request_views.gdpr_admin_user_subject_access_view,
+        name="gdpr-admin-user-subject-access",
     ),
     path("deletion-log/", views.gdpr_deletion_log_view, name="gdpr-deletion-log"),
     # Art. 30 Record of Processing Activities (VVT) — structured

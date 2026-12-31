@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-i18next", () => ({
@@ -102,5 +102,26 @@ describe("EditableModal sections", () => {
     ]);
 
     expect(outline(dialog)).toEqual(["Name", "Harvest", "Kg per PU"]);
+  });
+});
+
+describe("EditableModal cursor", () => {
+  const columns: EditableColumnConfig<Row>[] = [
+    { title: "Name", dataIndex: "name", inputType: "text" },
+    { title: "Note", dataIndex: "note", inputType: "text" },
+  ];
+
+  it("starts in the first field", async () => {
+    renderModal(columns);
+
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+  });
+
+  it("stays in a field the user has already gone to", async () => {
+    renderModal(columns);
+    screen.getByLabelText("Note").focus();
+
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.getByLabelText("Note")).toHaveFocus();
   });
 });
