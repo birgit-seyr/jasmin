@@ -585,6 +585,34 @@ class TestOffHostCopy:
         assert backups.pushed.read_text() == backups.ledger.read_text()
         assert backups.leftovers() == []
 
+    def test_a_copy_fetched_by_hand_does_not_stand_in_for_the_missing_ledger(
+        self, backups, ledger_section, offsite
+    ):
+        backups.ledger.unlink()
+        backups.encrypted.write_text(offsite.read_text())
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 0, result.stderr
+        assert backups.ledger.read_text().splitlines() == sorted(
+            [*SEEDED, OFFSITE_ONLY, NEW_ENTRY]
+        )
+        assert backups.pushed.read_text() == backups.ledger.read_text()
+
+    def test_a_copy_fetched_by_hand_that_does_not_decrypt_is_not_replaced(
+        self, backups, ledger_section, offsite
+    ):
+        backups.ledger.unlink()
+        backups.encrypted.write_text(offsite.read_text())
+        (backups.dir / "decrypt.fails").touch()
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 1
+        assert "this host has no ledger" in result.stderr
+        assert not backups.ledger.exists()
+        assert not backups.pushed.exists()
+
     @pytest.mark.parametrize("failing", ["lsf.status", "decrypt.fails"])
     def test_it_writes_no_ledger_while_the_off_host_one_cannot_be_read(
         self, backups, ledger_section, offsite, failing

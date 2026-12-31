@@ -451,6 +451,56 @@ def test_the_drill_unpacks_media_with_the_documented_command():
     assert "--cap-drop ALL" in drill
 
 
+@pytest.mark.parametrize(
+    ("live_rows", "missing", "warned"),
+    [
+        ("public\ttenants\t2\nfarm\tmember\t12\n", "none", False),
+        (
+            "public\ttenants\t2\nfarm\tmember\t12\nnew_farm\tmember\t7\n",
+            "new_farm",
+            True,
+        ),
+    ],
+    ids=["the-same-farms", "a-farm-only-live"],
+)
+def test_the_drill_names_a_farm_the_backup_lacks(tmp_path, live_rows, missing, warned):
+    # The drill's own comparison, run on two prepared table lists.
+    if not RESTORE_DRILL_SH.is_file():
+        pytest.skip("restore_drill.sh is not in this checkout")
+    drill = RESTORE_DRILL_SH.read_text()
+    comparison = drill[
+        drill.index("# ── Row-count comparison") : drill.index("# ── The app against")
+    ]
+    (tmp_path / "sandbox").write_text("public\ttenants\t2\nfarm\tmember\t10\n")
+    (tmp_path / "live").write_text(live_rows)
+    log = tmp_path / "log.md"
+
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            "set -euo pipefail\n"
+            'cd "$1"\n'
+            "OUTPUT_FILE=log.md SANDBOX_CONTAINER=sandbox SANDBOX_USER=u\n"
+            "SANDBOX_DB=d PROD_POSTGRES_CONTAINER=live PROD_USER=u PROD_DB=d\n"
+            'table_rows() { cat "$1"; }\n'
+            f"{comparison}\n"
+            'echo "missing: $MISSING_STATUS"\n',
+            "bash",
+            str(tmp_path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "| farm | member | 10 | 12 | +2 |" in log.read_text()
+    assert f"missing: {missing}" in result.stdout
+    assert ("not in this backup" in result.stderr) == warned
+    assert ("| new_farm | member | n/a | 7 | n/a |" in log.read_text()) == warned
+
+
 def test_the_drill_hands_docker_the_keys_by_name():
     # ps shows docker's arguments: "-e KEY" takes the value from the
     # environment, "-e KEY=value" would put it on the command line.

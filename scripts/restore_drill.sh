@@ -501,7 +501,8 @@ SANDBOX_ROWS="$(table_rows "$SANDBOX_CONTAINER" "$SANDBOX_USER" "$SANDBOX_DB")" 
 }
 PROD_ROWS="$(table_rows "$PROD_POSTGRES_CONTAINER" "$PROD_USER" "$PROD_DB" 2>/dev/null)" || PROD_ROWS=""
 
-# The sandbox's tables, each with its prod count, or n/a where prod has none.
+# The sandbox's tables, each with its prod count, or n/a where prod has none,
+# then the tables only prod has.
 while IFS="$(printf '\t')" read -r schema table sandbox_count prod_count; do
     [ -z "$schema" ] && continue
     TOTAL_TABLES=$((TOTAL_TABLES + 1))
@@ -527,9 +528,33 @@ while IFS="$(printf '\t')" read -r schema table sandbox_count prod_count; do
     printf "| %s | %s | %s | %s | %s |\n" \
         "$schema" "$table" "$sandbox_count" "$prod_count" "$diff" >> "$OUTPUT_FILE"
 done < <(awk -F '\t' -v OFS='\t' '
-    NR == FNR { if ($3 != "") prod[$1 OFS $2] = $3; next }
-    $1 != "" { print $1, $2, ($3 == "" ? "n/a" : $3), (($1 OFS $2) in prod) ? prod[$1 OFS $2] : "n/a" }
+    NR == FNR { if ($3 != "") { prod[$1 OFS $2] = $3; names[++count] = $1 OFS $2 } next }
+    $1 != "" {
+        restored[$1 OFS $2] = 1
+        print $1, $2, ($3 == "" ? "n/a" : $3), (($1 OFS $2) in prod) ? prod[$1 OFS $2] : "n/a"
+    }
+    END {
+        for (i = 1; i <= count; i++)
+            if (!(names[i] in restored)) print names[i], "n/a", prod[names[i]]
+    }
 ' <(printf '%s\n' "$PROD_ROWS") <(printf '%s\n' "$SANDBOX_ROWS"))
+
+# A schema only prod has is a farm the backup lacks. The drill can't tell one
+# created since the backup from one the dump left out, so it only says so.
+MISSING_SCHEMAS=""
+MISSING_STATUS="not checked, the live database gave no row counts"
+if [ -z "$SANDBOX_ROWS" ]; then
+    MISSING_STATUS="not checked, the restored copy gave no row counts"
+elif [ -n "$PROD_ROWS" ]; then
+    MISSING_SCHEMAS="$(comm -13 \
+        <(printf '%s\n' "$SANDBOX_ROWS" | cut -f 1 | sort -u) \
+        <(printf '%s\n' "$PROD_ROWS" | cut -f 1 | sort -u) | paste -s -d ' ' -)"
+    MISSING_STATUS="${MISSING_SCHEMAS:-none}"
+fi
+if [ -n "$MISSING_SCHEMAS" ]; then
+    echo "WARNING: not in this backup, but in the live database: $MISSING_SCHEMAS" >&2
+    echo "  Expected only for a farm created after the backup was taken." >&2
+fi
 
 # ── The app against the sandbox ────────────────────────────────────────────
 # The erasure replay and the key checks run the live image with the live
@@ -949,6 +974,7 @@ fi
     echo "- Restore (backups/restore.sh): **$RESTORE_STATUS**"
     echo "- Tables compared: **$TOTAL_TABLES**"
     echo "- Tables with diff > ±1000 rows: **$LARGE_DIFFS** (eyeball these in sign-off)"
+    echo "- Schemas missing from the backup: **$MISSING_STATUS** (expected only for a farm created since)"
     echo "- GDPR erasure replay (dry run): **$REPLAY_STATUS**"
     echo "- FIELD_ENCRYPTION_KEY, from ${FIELD_KEY_SOURCE}: **$FIELD_KEY_STATUS**"
     echo "- INVOICE_HASH_KEY, from ${INVOICE_KEY_SOURCE}: **$INVOICE_KEY_STATUS**"

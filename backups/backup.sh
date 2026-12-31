@@ -325,13 +325,16 @@ absorb_offsite_ledger() {
     fi
     [ -n "$listing" ] || return 0
     rclone copyto "${RCLONE_REMOTE}/${offsite_name}" "$1/offsite.gpg" || return 1
-    # The copy this host pushed last holds nothing the ledger lacks, and after
-    # a change of BACKUP_ENCRYPTION_KEY it no longer decrypts: the next push
-    # replaces it with one under the new key.
-    if cmp -s "$1/offsite.gpg" "${LEDGER_FILE}.gpg"; then
-        return 0
+    if ! decrypt_gpg "$1/offsite.gpg" > "$1/offsite"; then
+        # After a change of BACKUP_ENCRYPTION_KEY the copy this host pushed
+        # last no longer decrypts. It holds nothing the ledger lacks, so the
+        # next push may replace it with one under the new key. Without a ledger
+        # the .gpg beside it was fetched by hand, and only it has the entries.
+        if [ -f "$LEDGER_FILE" ] && cmp -s "$1/offsite.gpg" "${LEDGER_FILE}.gpg"; then
+            return 0
+        fi
+        return 1
     fi
-    decrypt_gpg "$1/offsite.gpg" > "$1/offsite" || return 1
     # Like the merge in write_gdpr_ledger: one the disk cut short fails, or
     # differs from a second one that writes nothing.
     merged_ledger "$1/offsite" > "$1/absorbed" || return 1

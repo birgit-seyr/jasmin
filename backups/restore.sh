@@ -137,11 +137,11 @@ set -eu
 # data, so the replay reads the copy kept outside the database,
 # /backups/gdpr-deletion-ledger.jsonl (``backup.sh ledger``). It runs in a
 # Python/Django container, because this image has none. After losing the host,
-# fetch the off-host copy first and decrypt it into place:
-#   rclone copyto <remote>/gdpr-deletion-ledger.jsonl.gpg /backups/gdpr-deletion-ledger.jsonl.gpg
-#   printf '%s\n' "$BACKUP_ENCRYPTION_KEY" | gpg --batch --decrypt --passphrase-fd 0 \
-#       --output /backups/gdpr-deletion-ledger.jsonl /backups/gdpr-deletion-ledger.jsonl.gpg
-# (the passphrase goes in on a pipe: on gpg's command line ``ps`` would show it)
+# put rclone.conf and the storage's key into ./backups (header of backup.sh),
+# then start the backup container: at its start, and every 10 minutes, it
+# fetches the off-host copy and decrypts it into place. Its log says "took in
+# entries only the off-host copy held". To repeat that by hand:
+#   docker compose exec backup /usr/local/bin/backup.sh ledger --strict
 # ───────────────────────────────────────────────────────────────
 
 BACKUP_FILE="${1:?Usage: sh /backups/restore.sh <backup_file.sql.gz.gpg>}"
