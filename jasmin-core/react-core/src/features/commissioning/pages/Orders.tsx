@@ -385,6 +385,7 @@ export default function Orders() {
               loading={cratesLoading}
               onDataChange={handleCratesDataChange}
               onSaveSuccess={handleSaveSuccess}
+              onDeleteSuccess={fetchData}
               customSave={customSaveCrates}
               customEdit={customEdit}
               customDelete={customDeleteCrates}
@@ -432,6 +433,7 @@ export default function Orders() {
       handleDataChange,
       handleCratesDataChange,
       handleSaveSuccess,
+      fetchData,
       customSave,
       customSaveOffers,
       customSaveCrates,

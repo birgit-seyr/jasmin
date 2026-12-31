@@ -74,16 +74,14 @@ class DeliveryNoteService:
             models.Q(order=order) | models.Q(order_content__order=order)
         )
         crates_on_documents = crates_should_be_on_documents()
-        # A line set back to 0 delivers nothing. An order of only such lines gets
-        # no document, which would also close the order for good.
+        # A line set back to 0 delivers nothing. An order without anything to
+        # deliver gets no document, which would also close the order for good.
         lines = order.ordercontent_set.exclude(amount=0)
-        if (
-            order.ordercontent_set.exists()
-            and not lines.exists()
-            and not (crates_on_documents and crate_lines.exclude(amount=0).exists())
+        if not lines.exists() and not (
+            crates_on_documents and crate_lines.exclude(amount=0).exists()
         ):
             raise CommissioningError(
-                "Every line of this order has the amount 0.",
+                "No line of this order has an amount above 0.",
                 code="delivery_note.nothing_ordered",
             )
 

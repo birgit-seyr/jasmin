@@ -133,7 +133,7 @@ class ShareContentFrontendData(ShareContentStock):
             return {}
         forecast_by_key: dict[tuple, Forecast] = {}
         for forecast in Forecast.objects.filter(q_filter).prefetch_related(
-            "forecastsharetypevariation_set__share_type_variation"
+            "forecastsharetypevariation_set"
         ):
             forecast_by_key[
                 (
@@ -250,11 +250,10 @@ class ShareContentFrontendData(ShareContentStock):
             forecast_unit = forecast.unit
             forecast_note = forecast.note
             forecast_id = forecast.id
-            forecast_share_type_variation_ids = list(
-                forecast.forecastsharetypevariation_set.values_list(
-                    "share_type_variation_id", flat=True
-                )
-            )
+            forecast_share_type_variation_ids = [
+                link.share_type_variation_id
+                for link in forecast.forecastsharetypevariation_set.all()
+            ]
         else:
             forecast_available_amount = None
             forecast_unit = None

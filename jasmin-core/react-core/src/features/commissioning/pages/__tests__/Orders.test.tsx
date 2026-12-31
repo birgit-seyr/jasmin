@@ -68,6 +68,7 @@ const ordersState = vi.hoisted(() => ({
   loadFailed: false,
   cratesLoading: false,
   selectedReseller: null as string | null,
+  fetchData: vi.fn(),
   orderDays: {
     harvesting_day: null,
     packing_day: null,
@@ -138,7 +139,7 @@ vi.mock("@features/commissioning/hooks/useOrdersData", () => ({
     listParams: { year: 2026, delivery_week: 24, day_number: 0, reseller: null },
 
     // Callbacks
-    fetchData: vi.fn(),
+    fetchData: ordersState.fetchData,
     handleDataChange: { offers: vi.fn(), articles: vi.fn() },
     handleCratesDataChange: vi.fn(),
     handleSaveSuccess: vi.fn(),
@@ -316,6 +317,15 @@ describe("Orders crate lines", () => {
       day_number: 0,
       reseller: null,
     });
+  });
+
+  it("reads the order again after a crate line is deleted, as the order goes with its last line", async () => {
+    ordersState.activeTab = "crates";
+    ordersState.dataCrates = [SMALL_CRATES_AT_125];
+    renderOrders();
+    await screen.findByText("commissioning.orders");
+
+    expect(crateTable().onDeleteSuccess).toBe(ordersState.fetchData);
   });
 
   it("spins only the crate table while only the crate list is read again", async () => {

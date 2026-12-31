@@ -117,6 +117,45 @@ class TestCreateFromOrder:
 
         assert refused.value.code == "delivery_note.nothing_ordered"
 
+    def test_refuses_an_order_without_any_line(self, tenant):
+        order = OrderFactory()
+
+        with pytest.raises(JasminError) as refused:
+            DeliveryNoteService.create_from_order(order)
+
+        assert refused.value.code == "delivery_note.nothing_ordered"
+        order.refresh_from_db()
+        assert order.is_finalized is False
+
+    @pytest.mark.parametrize("crates_on_documents", [True, False])
+    def test_an_order_of_crates_alone_needs_crates_on_documents(
+        self, tenant, crates_on_documents
+    ):
+        order = OrderFactory()
+        CrateOrderContent.objects.create(
+            order=order,
+            crate_type=CrateFactory(),
+            amount=2,
+            price_per_unit=Decimal("1.00"),
+            tax_rate=Decimal("19.00"),
+        )
+
+        with patch(
+            "apps.commissioning.services.delivery_note_service."
+            "crates_should_be_on_documents",
+            return_value=crates_on_documents,
+        ):
+            if crates_on_documents:
+                dn = DeliveryNoteService.create_from_order(order)
+                assert dn.crate_items.get().amount == 2
+            else:
+                with pytest.raises(JasminError) as refused:
+                    DeliveryNoteService.create_from_order(order)
+                assert refused.value.code == "delivery_note.nothing_ordered"
+
+        order.refresh_from_db()
+        assert order.is_finalized is crates_on_documents
+
     def test_finalizes_order_on_creation(self, tenant):
         order = OrderFactory()
         OrderContentFactory(order=order)

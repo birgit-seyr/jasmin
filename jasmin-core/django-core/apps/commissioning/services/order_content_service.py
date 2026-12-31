@@ -419,6 +419,8 @@ class OrderContentService:
             price_per_unit=price_per_unit,
             rabatt=rabatt,
             sort=sort,
+            description=kwargs.get("description"),
+            note=kwargs.get("note"),
             tax_rate=tax_rate,
             washing=kwargs.get("washing", offer.washing if offer else False),
             cleaning=kwargs.get("cleaning", offer.cleaning if offer else False),

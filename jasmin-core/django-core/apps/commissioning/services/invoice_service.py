@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import functools
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -786,17 +785,15 @@ class InvoiceService:
         delete_replaced_file(replaced_pdf, locked.file.name)
         delete_replaced_file(replaced_xml, locked.xml_file.name)
 
+        # Not a ``functools.partial``: Django logs a failed hook by its name.
         for timestamp_field, send in claims:
-            transaction.on_commit(
-                functools.partial(
-                    InvoiceService.send_claimed,
-                    locked,
-                    send,
-                    timestamp_field=timestamp_field,
-                    claimed_at=claimed_at,
-                ),
-                robust=True,
-            )
+
+            def send_claim(send=send, timestamp_field=timestamp_field) -> None:
+                InvoiceService.send_claimed(
+                    locked, send, timestamp_field=timestamp_field, claimed_at=claimed_at
+                )
+
+            transaction.on_commit(send_claim, robust=True)
         return locked
 
     @staticmethod

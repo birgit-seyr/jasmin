@@ -91,14 +91,18 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
     ),
     useCommissioningDeliveryStationsList: queryHook("delivery_stations", api.stations),
     useCommissioningDeliveryToursList: queryHook("delivery_tours", api.tours),
-    useCommissioningDeliveryToursUpdateToursCreate: (options?: {
-      mutation?: { onError?: (error: unknown) => void; meta?: Record<string, unknown> };
-    }) =>
+    getCommissioningDeliveryToursListQueryKey: (params: CommissioningDeliveryToursListParams) => [
+      "/api/commissioning/delivery_tours/",
+      params,
+    ],
+    getCommissioningDeliveryToursUpdateToursCreateMutationKey: () => [
+      "commissioningDeliveryToursUpdateToursCreate",
+    ],
+    useCommissioningDeliveryToursUpdateToursCreate: (options?: { mutation?: object }) =>
       useMutation({
+        ...options?.mutation,
         mutationKey: ["commissioningDeliveryToursUpdateToursCreate"],
         mutationFn: async ({ data }: { data: DeliveryToursUpdateRequest }) => api.saveTours(data),
-        onError: options?.mutation?.onError,
-        meta: options?.mutation?.meta,
       }),
   };
 });

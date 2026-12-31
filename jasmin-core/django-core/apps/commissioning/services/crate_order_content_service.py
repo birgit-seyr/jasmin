@@ -459,7 +459,8 @@ class CrateOrderContentService:
         sets them anew whenever it is saved. A line of offer-bound rows alone
         answers 409 ``crate_line.offer_bound``. The line is found among the
         period's rows of the crate type, or the order's when no period is
-        given, under the lock the order's crate line writes take.
+        given, under the lock the order's crate line writes take. An order left
+        without any line goes with its last crate line.
 
         ``scope`` is an optional queryset transform the caller supplies to bind
         the otherwise reseller-blind ``order_id`` branch to an authorization
@@ -504,7 +505,11 @@ class CrateOrderContentService:
         # Checked on the scoped rows, so another reseller's order stays unseen.
         if order is not None and order.is_finalized and qs.exists():
             raise FinalizedError("Cannot modify the crates of a finalized order.")
-        deleted_count, _ = qs.delete()
-        if not deleted_count and line and all(row.order_content_id for row in line):
+        rows = list(qs)
+        # One by one: a queryset delete skips the row's own ``delete()``, which
+        # removes an order left without lines.
+        for row in rows:
+            row.delete()
+        if not rows and line and all(row.order_content_id for row in line):
             CrateOrderContentService._refuse_offer_bound(line, 0)
-        return deleted_count > 0
+        return bool(rows)

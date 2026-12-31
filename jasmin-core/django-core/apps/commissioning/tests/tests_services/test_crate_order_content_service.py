@@ -525,6 +525,25 @@ class TestDeleteCrateOrderContentLine:
 
         assert deleted is True
         assert CrateOrderContent.objects.filter(crate_type=crate).count() == 0
+        assert not Order.objects.filter(pk=order.pk).exists()
+
+    @pytest.mark.parametrize("remaining", ["article_line", "other_crate_line"])
+    def test_an_order_with_another_line_stays(self, tenant, remaining):
+        order = OrderFactory(year=2026, delivery_week=15, day_number=2)
+        if remaining == "article_line":
+            OrderContentFactory(order=order)
+        else:
+            _direct_row(order, CrateFactory())
+        crate = CrateFactory()
+        row = _direct_row(order, crate)
+
+        deleted = CrateOrderContentService.delete_crate_order_content_line(
+            line_id=f"{crate.pk}_{row.pk}", order_id=order.pk
+        )
+
+        assert deleted is True
+        assert not CrateOrderContent.objects.filter(pk=row.pk).exists()
+        assert Order.objects.filter(pk=order.pk).exists()
 
     def test_deposit_crates_alone_are_refused(self, tenant):
         """Deposit crates come with their order line; the period branch leaves

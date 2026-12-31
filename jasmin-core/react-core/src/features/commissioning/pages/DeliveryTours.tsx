@@ -8,12 +8,8 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { notify, toApiDate } from "@shared/utils";
-import { getErrorMessage } from "@shared/utils/apiError";
-import {
-  useCommissioningDeliveryToursList,
-  useCommissioningDeliveryToursUpdateToursCreate,
-} from "@shared/api/generated/commissioning/commissioning";
+import { toApiDate } from "@shared/utils";
+import { useCommissioningDeliveryToursList } from "@shared/api/generated/commissioning/commissioning";
 import type {
   CommissioningDeliveryToursListParams,
   CommissioningSharesDeliveryDaysListParams,
@@ -34,6 +30,7 @@ import {
 import type { DndDragPayload, GridPos } from "@shared/ui";
 import {
   useDeliveryStations,
+  useSaveTourPlan,
   useShareDeliveryDays,
 } from "@features/commissioning/hooks";
 import type { DeliveryStationOption } from "@features/commissioning/hooks/useDeliveryStations";
@@ -107,12 +104,16 @@ export default function DeliveryTours() {
     }),
     [selectedDay],
   );
-  const { data: toursData, refetch: refetchTours } =
-    useCommissioningDeliveryToursList(listParams, {
-      query: {
-        enabled: !!selectedDay,
-      },
-    });
+  const { savePlan, isSaving, isSavingDay, saveFailed } =
+    useSaveTourPlan(selectedDay);
+
+  // Not while a save of this day runs: read before the save lands, the plan
+  // would come back without it. It is read again once the save is through.
+  const { data: toursData } = useCommissioningDeliveryToursList(listParams, {
+    query: {
+      enabled: !!selectedDay && !isSavingDay,
+    },
+  });
 
   // The selected day's own tour count, out of every day the day picker
   // offers (ended ones too), and never fewer tours than the saved plan uses:
@@ -131,9 +132,6 @@ export default function DeliveryTours() {
   // plan, so the grid takes edits only once it holds the selected day's.
   const [planDay, setPlanDay] = useState<string | null>(null);
   const canEdit = isOffice && planDay === selectedDay;
-  // Bumped by a refused save, so the grid reloads the saved plan even when
-  // the refetch returns the same data and the query keeps its object.
-  const [planReload, setPlanReload] = useState(0);
 
   // Another day starts from an empty grid, not the last day's plan, and the
   // grid follows the number of stations and tours.
@@ -270,27 +268,7 @@ export default function DeliveryTours() {
 
     setTourPlans(emptyTourPlans);
     setPlanDay(selectedDay);
-  }, [toursData, numberOfTours, stationKey, selectedDay, planReload]);
-
-  // Auto-save via TanStack mutation. The grid is optimistic local state; on a
-  // failure we surface it AND reload the saved plan so the UI can't keep
-  // showing a plan that wasn't persisted. The whole-day payload is a full
-  // replace, so last write wins. The page shows the error itself, so the
-  // app-wide mutation toast stays silent.
-  const {
-    mutate: saveTours,
-    isPending: isSaving,
-    isError: saveFailed,
-  } = useCommissioningDeliveryToursUpdateToursCreate({
-    mutation: {
-      meta: { silent: true },
-      onError: (error) => {
-        notify.error(getErrorMessage(error, t("commissioning.tour_save_failed")));
-        setPlanReload((count) => count + 1);
-        void refetchTours();
-      },
-    },
-  });
+  }, [toursData, numberOfTours, stationKey, selectedDay]);
 
   // Only a genuine user edit (place / remove / move) should POST. The other
   // writers of tourPlans — padding the grid when the station or tour count
@@ -302,10 +280,7 @@ export default function DeliveryTours() {
   useEffect(() => {
     if (!userEditedRef.current) return;
     userEditedRef.current = false;
-    if (!selectedDay) return;
-    saveTours({
-      data: { delivery_day: selectedDay, tours: buildTourData(tourPlans) },
-    });
+    savePlan(buildTourData(tourPlans));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- saves only on a user edit, reading the day as of it
   }, [tourPlans]);
 

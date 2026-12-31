@@ -154,6 +154,46 @@ class TestCreateTheoreticalHarvest:
 
         assert not TheoreticalHarvest.objects.exists()
 
+    @pytest.mark.parametrize(
+        ("processing", "processing_model"),
+        [("washing", TheoreticalWashAmount), ("cleaning", TheoreticalCleanAmount)],
+    )
+    def test_a_new_lines_note_is_stored_and_reaches_its_planned_rows(
+        self, tenant, processing, processing_model
+    ):
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        OrdersDeliveryDayFactory(
+            day_number=2,
+            default_harvesting_day=1,
+            default_washing_day=1,
+            default_cleaning_day=1,
+        )
+        article = ShareArticleFactory()
+        ForecastFactory(
+            share_article=article,
+            year=2026,
+            delivery_week=15,
+            size="M",
+            storage=storage,
+        )
+        offer = OfferFactory(share_article=article, amount=Decimal("100"))
+
+        result = _create(
+            ResellerFactory(),
+            offer,
+            Decimal("10"),
+            note="Small heads please",
+            description="Loose",
+            **{processing: True},
+        )
+
+        assert result["note"] == "Small heads please"
+        line = OrderContent.objects.get(pk=result["id"])
+        assert (line.note, line.description) == ("Small heads please", "Loose")
+        for model in (TheoreticalHarvest, processing_model):
+            planned = model.objects.get(order_content=line)
+            assert planned.note == "Small heads please"
+
 
 # ═══════════════════════════════════════════════════════
 # CREATE – TheoreticalPurchase

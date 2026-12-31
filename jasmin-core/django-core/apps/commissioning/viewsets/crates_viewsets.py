@@ -250,10 +250,11 @@ def _write_crate_line(
 
 def _delete_crate_line(rows: _DocumentCrateRows, line_id: CrateLineId) -> None:
     """Delete the rows of the line ``line_id`` names, under the lock the line's
-    writes take."""
+    writes take. One by one: a queryset delete skips the row's own ``delete()``,
+    which removes a document left without lines."""
     acquire_advisory_xact_lock(rows.lock_key)
-    line_pks = [row.pk for row in crate_line_rows(rows.queryset(), line_id)]
-    rows.model.objects.filter(pk__in=line_pks).delete()
+    for row in crate_line_rows(rows.queryset(), line_id):
+        row.delete()
 
 
 # The crate lines of one kind of reseller document, read and written as lines
