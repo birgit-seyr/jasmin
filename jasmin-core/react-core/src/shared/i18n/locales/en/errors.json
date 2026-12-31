@@ -124,7 +124,8 @@
     "exit_before_transfer": "The exit date is before a coop share transfer of this member ({{transfer_date}}). A member can't leave before their own transfer: if the exit really is earlier, the transfer was recorded wrongly.",
     "number_unknown": "No member has member number {{member_number}}.",
     "import": {
-      "already_imported": "A member with these names, email addresses and birth date already exists. The row was skipped (already imported). If it is a different person, add them in the member list."
+      "already_imported": "A member with these names, email addresses and birth date already exists. The row was skipped (already imported). If it is a different person, add them in the member list.",
+      "bank_details_refused": "Bank details aren't imported with the members. Please empty the columns iban and account_owner in the file and bring the mandates in through 'Import existing SEPA mandates'."
     }
   },
   "coop_share": {
@@ -679,7 +680,7 @@
   "waiting_list_offer": {
     "expired": "This offer has expired. Please contact the office.",
     "invalid": "This offer link is invalid or has already been used.",
-    "not_available": "This subscription is not a pending waiting-list entry.",
+    "not_available": "No spot can be offered to this entry: it isn't waiting for an offer (already offered, declined or approved), or the subscription's term is over.",
     "member_has_no_email": "This member has no email address to send the offer to. Add one to the member, then offer the spot.",
     "entry_closed": "No spot can be offered to this entry: the subscription was canceled or rejected, or the member canceled their membership or was rejected."
   },

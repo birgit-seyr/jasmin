@@ -121,6 +121,7 @@ import type {
   CommissioningOrderContentsListParams,
   CommissioningOrdersOverviewListParams,
   CommissioningOrganicCertificatesListParams,
+  CommissioningOrganicPurchasesListParams,
   CommissioningPackingListBoxesMatrixRetrieveParams,
   CommissioningPackingListBulkListParams,
   CommissioningPackingListListParams,
@@ -283,6 +284,7 @@ import type {
   OrdersDeliveryDayRequest,
   OrganicCertificate,
   OrganicCertificateRequest,
+  OrganicPurchase,
   PackingBoxesMatrix,
   PackingListBulkRow,
   PackingListRow,
@@ -1038,7 +1040,7 @@ export const useCommissioningAbosConfirmCreate = <TError = ErrorResponse,
       return useMutation(getCommissioningAbosConfirmCreateMutationOptions(options), queryClient);
     }
     /**
- * Offer a freed spot to a queued waiting-list member: holds both capacity axes (station-day reservation + status-counted variation hold) for the response window and emails the member a magic link to accept/decline without logging in. Optional ``price_per_delivery`` lets the office set the price at offer time (a waiting_list entry may be a year old). Only a PENDING waiting-list entry can be offered; a capacity 409 means the slot filled up between the office's view and the click. Refused with 409 while the tenant's onboarding mode is on, because no member emails are sent then: no capacity is held and no magic link is minted. Refused with 409 for a member without an email address, whom the offer would never reach.
+ * Offer a freed spot to a queued waiting-list member: holds both capacity axes (station-day reservation + status-counted variation hold) for the response window and emails the member a magic link to accept/decline without logging in. Optional ``price_per_delivery`` lets the office set the price at offer time (a waiting_list entry may be a year old). Only a PENDING or EXPIRED entry can be offered; a capacity 409 means the slot filled up between the office's view and the click. Refused with 409 while the tenant's onboarding mode is on, because no member emails are sent then: no capacity is held and no magic link is minted. Refused with 409 for a member without an email address, whom the offer would never reach.
  * @param id Ein eindeutiger Wert, der subscription identifiziert.
  */
 export const commissioningAbosOfferSpotCreate = (
@@ -1095,7 +1097,7 @@ const {mutation: mutationOptions} = options ?
 /** Ein eindeutiger Wert, der subscription identifiziert. */
 id: string;data?: OfferSpotRequest}
 
-    /** Offer a freed spot to a queued waiting-list member: holds both capacity axes (station-day reservation + status-counted variation hold) for the response window and emails the member a magic link to accept/decline without logging in. Optional ``price_per_delivery`` lets the office set the price at offer time (a waiting_list entry may be a year old). Only a PENDING waiting-list entry can be offered; a capacity 409 means the slot filled up between the office's view and the click. Refused with 409 while the tenant's onboarding mode is on, because no member emails are sent then: no capacity is held and no magic link is minted. Refused with 409 for a member without an email address, whom the offer would never reach. */
+    /** Offer a freed spot to a queued waiting-list member: holds both capacity axes (station-day reservation + status-counted variation hold) for the response window and emails the member a magic link to accept/decline without logging in. Optional ``price_per_delivery`` lets the office set the price at offer time (a waiting_list entry may be a year old). Only a PENDING or EXPIRED entry can be offered; a capacity 409 means the slot filled up between the office's view and the click. Refused with 409 while the tenant's onboarding mode is on, because no member emails are sent then: no capacity is held and no magic link is minted. Refused with 409 for a member without an email address, whom the offer would never reach. */
 export const useCommissioningAbosOfferSpotCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningAbosOfferSpotCreate>>, TError,CommissioningAbosOfferSpotCreateMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
@@ -20110,8 +20112,7 @@ export const useCommissioningMyCustomerDataPartialUpdate = <TError = ErrorRespon
  * reverse OneToOne — the same ownership-link convention used by
  * ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
  * PK on this endpoint, so a member cannot reach another member's
- * row regardless of role. Encrypted columns (IBAN, ``account_owner``)
- * come back as ``*_stored`` booleans, never plaintext.
+ * row regardless of role.
  */
 export const commissioningMyMemberDataRetrieve = (
 
@@ -20165,8 +20166,7 @@ export type CommissioningMyMemberDataRetrieveQueryError = ErrorResponse
  * reverse OneToOne — the same ownership-link convention used by
  * ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
  * PK on this endpoint, so a member cannot reach another member's
- * row regardless of role. Encrypted columns (IBAN, ``account_owner``)
- * come back as ``*_stored`` booleans, never plaintext.
+ * row regardless of role.
  */
 export function useCommissioningMyMemberDataRetrieve<TData = Awaited<ReturnType<typeof commissioningMyMemberDataRetrieve>>, TError = ErrorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMyMemberDataRetrieve>>, TError, TData>> & Pick<
@@ -20185,8 +20185,7 @@ export function useCommissioningMyMemberDataRetrieve<TData = Awaited<ReturnType<
  * reverse OneToOne — the same ownership-link convention used by
  * ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
  * PK on this endpoint, so a member cannot reach another member's
- * row regardless of role. Encrypted columns (IBAN, ``account_owner``)
- * come back as ``*_stored`` booleans, never plaintext.
+ * row regardless of role.
  */
 export function useCommissioningMyMemberDataRetrieve<TData = Awaited<ReturnType<typeof commissioningMyMemberDataRetrieve>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMyMemberDataRetrieve>>, TError, TData>> & Pick<
@@ -20205,8 +20204,7 @@ export function useCommissioningMyMemberDataRetrieve<TData = Awaited<ReturnType<
  * reverse OneToOne — the same ownership-link convention used by
  * ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
  * PK on this endpoint, so a member cannot reach another member's
- * row regardless of role. Encrypted columns (IBAN, ``account_owner``)
- * come back as ``*_stored`` booleans, never plaintext.
+ * row regardless of role.
  */
 export function useCommissioningMyMemberDataRetrieve<TData = Awaited<ReturnType<typeof commissioningMyMemberDataRetrieve>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMyMemberDataRetrieve>>, TError, TData>>, }
@@ -20219,8 +20217,7 @@ export function useCommissioningMyMemberDataRetrieve<TData = Awaited<ReturnType<
  * reverse OneToOne — the same ownership-link convention used by
  * ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
  * PK on this endpoint, so a member cannot reach another member's
- * row regardless of role. Encrypted columns (IBAN, ``account_owner``)
- * come back as ``*_stored`` booleans, never plaintext.
+ * row regardless of role.
  */
 export function useCommissioningMyMemberDataRetrieve<TData = Awaited<ReturnType<typeof commissioningMyMemberDataRetrieve>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningMyMemberDataRetrieve>>, TError, TData>>, }
@@ -20246,8 +20243,7 @@ export function useCommissioningMyMemberDataRetrieve<TData = Awaited<ReturnType<
  * reverse OneToOne — the same ownership-link convention used by
  * ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
  * PK on this endpoint, so a member cannot reach another member's
- * row regardless of role. Encrypted columns (IBAN, ``account_owner``)
- * come back as ``*_stored`` booleans, never plaintext.
+ * row regardless of role.
  */
 export const commissioningMyMemberDataPartialUpdate = (
     patchedMyMemberDataUpdateRequest?: PatchedMyMemberDataUpdateRequest,
@@ -20307,8 +20303,7 @@ const {mutation: mutationOptions} = options ?
  * reverse OneToOne — the same ownership-link convention used by
  * ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
  * PK on this endpoint, so a member cannot reach another member's
- * row regardless of role. Encrypted columns (IBAN, ``account_owner``)
- * come back as ``*_stored`` booleans, never plaintext.
+ * row regardless of role.
  */
 export const useCommissioningMyMemberDataPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMyMemberDataPartialUpdate>>, TError,CommissioningMyMemberDataPartialUpdateMutationVariables, TContext>, }
@@ -23065,6 +23060,113 @@ export const useCommissioningOrganicCertificatesDestroy = <TError = ErrorRespons
       return useMutation(getCommissioningOrganicCertificatesDestroyMutationOptions(options), queryClient);
     }
     /**
+ * Lists every ISO week the range touches, a partly touched one whole.
+ * @summary Organic purchases of a date range
+ */
+export const commissioningOrganicPurchasesList = (
+    params: CommissioningOrganicPurchasesListParams,
+ signal?: AbortSignal
+) => {
+
+
+      return axiosService<OrganicPurchase[]>(
+      {url: `/api/commissioning/organic_purchases/`, method: 'GET',
+        params, signal
+    },
+      );
+    }
+
+
+
+
+export const getCommissioningOrganicPurchasesListQueryKey = (params?: CommissioningOrganicPurchasesListParams,) => {
+    const queryKey = [
+    `/api/commissioning/organic_purchases/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, ErrorResponse>;
+    }
+
+
+export const getCommissioningOrganicPurchasesListQueryOptions = <TData = Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError = ErrorResponse>(params: CommissioningOrganicPurchasesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCommissioningOrganicPurchasesListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>> = ({ signal }) => commissioningOrganicPurchasesList(params, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError> }
+}
+
+export type CommissioningOrganicPurchasesListQueryResult = NonNullable<Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>>
+export type CommissioningOrganicPurchasesListQueryError = ErrorResponse
+
+
+/**
+ * Lists every ISO week the range touches, a partly touched one whole.
+ * @summary Organic purchases of a date range
+ */
+export function useCommissioningOrganicPurchasesList<TData = Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError = ErrorResponse>(
+ params: CommissioningOrganicPurchasesListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>,
+          TError,
+          Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError> }
+/**
+ * Lists every ISO week the range touches, a partly touched one whole.
+ * @summary Organic purchases of a date range
+ */
+export function useCommissioningOrganicPurchasesList<TData = Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError = ErrorResponse>(
+ params: CommissioningOrganicPurchasesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>,
+          TError,
+          Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError> }
+/**
+ * Lists every ISO week the range touches, a partly touched one whole.
+ * @summary Organic purchases of a date range
+ */
+export function useCommissioningOrganicPurchasesList<TData = Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError = ErrorResponse>(
+ params: CommissioningOrganicPurchasesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError> }
+/**
+ * Lists every ISO week the range touches, a partly touched one whole.
+ * @summary Organic purchases of a date range
+ */
+export function useCommissioningOrganicPurchasesList<TData = Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError = ErrorResponse>(
+ params: CommissioningOrganicPurchasesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError> } {
+
+  const queryOptions = getCommissioningOrganicPurchasesListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof commissioningOrganicPurchasesList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * Get packing list for a given week + delivery day (day_number).
  */
 export const commissioningPackingListList = (

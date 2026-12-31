@@ -29,8 +29,6 @@ export interface Member {
   readonly coop_shares_pending_count: number;
   /** @nullable */
   readonly payback_due_date: string | null;
-  readonly iban_masked: string;
-  readonly account_owner_masked: string;
   readonly admin_confirmed: boolean;
   /** @nullable */
   readonly admin_confirmed_at: string | null;

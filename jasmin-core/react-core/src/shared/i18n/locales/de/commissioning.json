@@ -763,8 +763,8 @@
   "only_even_weeks": "nur gerade KW",
   "send_invoices_bulk_via_email": "Rechnungen per email versenden",
   "only_every_three_weeks": "nur alle drei KW",
-  "set_as_expected_purchase_for": "speichern wie erwartet im Lager: {{storage}}",
-  "set_as_expected_harvest_for": "speichern wie erwartet im Lager: {{storage}}",
+  "set_as_expected_purchase_for": "speichern wie erwartet",
+  "set_as_expected_harvest_for": "speichern wie erwartet",
   "invoice_date": "Rechnungsdatum: ",
   "total_sum_brutto_invoice_details": "Gesamtsumme brutto: ",
   "payment_information": "Zahlungsinformationen",
@@ -946,6 +946,14 @@
     "organic_footer": "aus kontrolliert biologischem Anbau"
   },
   "organic_status": "Biostatus",
+  "organic_purchases_pdf": {
+    "button": "Bio-Zukauf für Biokontrolle (PDF)",
+    "title": "Bio-Zukauf",
+    "note": "Biostatus laut Artikelliste, Stand {{date}}. Wochen, die der Zeitraum nur teilweise umfasst, sind ganz aufgeführt.",
+    "none": "Kein Bio-Zukauf in diesem Zeitraum.",
+    "without_supplier": "kein Lieferant eingetragen",
+    "without_certificate": "kein gültiges Zertifikat hinterlegt"
+  },
   "labels": {
     "page_title": "Etiketten",
     "template_title": "Etikettenvorlage",

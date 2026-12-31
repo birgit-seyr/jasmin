@@ -18,6 +18,27 @@
   "organic_certificate_number": "Certificate number",
   "organic_certificate_link": "Link",
   "organic_certificates_for": "Organic certificates for",
+  "certificates_pdf": {
+    "button": "Organic suppliers for inspection (PDF)",
+    "title": "Organic suppliers",
+    "as_of": "As of {{date}}",
+    "supplier": "Supplier",
+    "control_number": "Control no.",
+    "certificate_number": "Certificate no.",
+    "validity": "Validity",
+    "open_ended": "from {{date}}, no end date",
+    "state": {
+      "valid": "valid",
+      "expired": "expired",
+      "upcoming": "not valid yet"
+    },
+    "none": "No organic suppliers in the list.",
+    "without_certificate": "no certificate",
+    "without_number": "no number",
+    "without_control_number": "none on file",
+    "open_link": "View certificate online",
+    "inactive": "inactive"
+  },
   "is_reseller": "Is also reseller",
   "order_date": "Order date",
   "order_number": "Order number",

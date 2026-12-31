@@ -18,7 +18,7 @@ asks "where do we stand on Art. X?".
 | **Art. 32** | Security of processing | *Security documentation is maintained internally.* |
 | **Art. 33, 34** | Breach notification (72h) | [`breach-runbook.md`](breach-runbook.md) |
 | **Art. 35** | Data Protection Impact Assessment (DPIA) | [`dpia-assessment.md`](dpia-assessment.md) |
-| **Art. 5(1)(e) + DSGVO §§ 257 HGB / 147 AO** | Retention | [`retention-policy.md`](retention-policy.md) |
+| **Art. 5(1)(e) + DSGVO §§ 257 HGB / 147 AO** | Retention | [`retention-policy.md`](retention-policy.md), as a picture with the backups: [`backups-and-retention.html`](backups-and-retention.html) (download it and open it in a browser) |
 
 ## Review cadence
 
@@ -26,6 +26,7 @@ asks "where do we stand on Art. X?".
 |---|---|
 | `data-inventory.md` | Annual (next: see header) |
 | `retention-policy.md` | Annual |
+| `backups-and-retention.html` | With every change to `retention-policy.md` or the backup schedule |
 | `processing-activities.md` | Annual + on any vendor change |
 | `breach-runbook.md` | Annual + after any drill |
 | `dpia-assessment.md` | On any "high risk" scope change |

@@ -23,8 +23,6 @@ export interface MemberCreateResponse {
   readonly coop_shares_pending_count: number;
   /** @nullable */
   readonly payback_due_date: string | null;
-  readonly iban_masked: string;
-  readonly account_owner_masked: string;
   /** True when the member was saved without a login because the one with its address belongs to another member. */
   readonly email_has_login_of_other_member: boolean;
   readonly admin_confirmed: boolean;

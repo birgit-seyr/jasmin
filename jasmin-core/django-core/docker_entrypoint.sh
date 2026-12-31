@@ -148,8 +148,8 @@ fi
 # (keyed on email) — NOT ``accounts.JasminUser``, which is a TENANT-only model
 # with no table in the public schema. ``createsuperadmin --bootstrap`` creates
 # one from DJANGO_SUPERUSER_EMAIL / DJANGO_SUPERUSER_PASSWORD only while no
-# SuperAdmin exists, and never touches an existing account: a password rotated
-# in the UI, or an account deactivated during an incident, must survive the
+# SuperAdmin exists, and never touches an existing account: a password reset
+# since, or an account deactivated during an incident, must survive the
 # next restart. With no SuperAdmin and the vars unset it prints a hint and
 # boot continues. Failures (e.g. a password below the policy minimum) are
 # non-fatal too: log and boot anyway rather than crash-looping the container

@@ -1635,9 +1635,9 @@ paths:
         capacity axes (station-day reservation + status-counted variation hold) for
         the response window and emails the member a magic link to accept/decline without
         logging in. Optional ``price_per_delivery`` lets the office set the price
-        at offer time (a waiting_list entry may be a year old). Only a PENDING waiting-list
-        entry can be offered; a capacity 409 means the slot filled up between the
-        office''s view and the click. Refused with 409 while the tenant''s onboarding
+        at offer time (a waiting_list entry may be a year old). Only a PENDING or
+        EXPIRED entry can be offered; a capacity 409 means the slot filled up between
+        the office''s view and the click. Refused with 409 while the tenant''s onboarding
         mode is on, because no member emails are sent then: no capacity is held and
         no magic link is minted. Refused with 409 for a member without an email address,
         whom the offer would never reach.'
@@ -13764,8 +13764,7 @@ paths:
         reverse OneToOne — the same ownership-link convention used by
         ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
         PK on this endpoint, so a member cannot reach another member's
-        row regardless of role. Encrypted columns (IBAN, ``account_owner``)
-        come back as ``*_stored`` booleans, never plaintext.
+        row regardless of role.
       tags:
       - commissioning
       security:
@@ -13798,8 +13797,7 @@ paths:
         reverse OneToOne — the same ownership-link convention used by
         ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
         PK on this endpoint, so a member cannot reach another member's
-        row regardless of role. Encrypted columns (IBAN, ``account_owner``)
-        come back as ``*_stored`` booleans, never plaintext.
+        row regardless of role.
       tags:
       - commissioning
       requestBody:
@@ -15531,6 +15529,51 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+  /api/commissioning/organic_purchases/:
+    get:
+      operationId: commissioning_organic_purchases_list
+      description: Lists every ISO week the range touches, a partly touched one whole.
+      summary: Organic purchases of a date range
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+        description: Start date (YYYY-MM-DD)
+        required: true
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+        description: End date (YYYY-MM-DD)
+        required: true
+      tags:
+      - commissioning
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrganicPurchase'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
           content:
             application/json:
               schema:
@@ -39596,12 +39639,6 @@ components:
           format: date
           readOnly: true
           nullable: true
-        iban_masked:
-          type: string
-          readOnly: true
-        account_owner_masked:
-          type: string
-          readOnly: true
         admin_confirmed:
           type: boolean
           readOnly: true
@@ -39802,7 +39839,6 @@ components:
           readOnly: true
           nullable: true
       required:
-      - account_owner_masked
       - active_subscriptions_count
       - admin_confirmed
       - admin_confirmed_at
@@ -39823,7 +39859,6 @@ components:
       - created_by
       - created_by_name
       - entry_date
-      - iban_masked
       - id
       - linked_user_info
       - member_number
@@ -39909,16 +39944,6 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
-        account_owner:
-          type: string
-          writeOnly: true
-          nullable: true
-          maxLength: 255
-        iban:
-          type: string
-          writeOnly: true
-          nullable: true
-          maxLength: 34
         membership_paper_received_at:
           type: string
           format: date
@@ -39980,12 +40005,6 @@ components:
           format: date
           readOnly: true
           nullable: true
-        iban_masked:
-          type: string
-          readOnly: true
-        account_owner_masked:
-          type: string
-          readOnly: true
         email_has_login_of_other_member:
           type: boolean
           readOnly: true
@@ -40191,7 +40210,6 @@ components:
           readOnly: true
           nullable: true
       required:
-      - account_owner_masked
       - active_subscriptions_count
       - admin_confirmed
       - admin_confirmed_at
@@ -40213,7 +40231,6 @@ components:
       - created_by_name
       - email_has_login_of_other_member
       - entry_date
-      - iban_masked
       - id
       - linked_user_info
       - member_number
@@ -40562,16 +40579,6 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
-        account_owner:
-          type: string
-          writeOnly: true
-          nullable: true
-          maxLength: 255
-        iban:
-          type: string
-          writeOnly: true
-          nullable: true
-          maxLength: 34
         membership_paper_received_at:
           type: string
           format: date
@@ -40830,11 +40837,8 @@ components:
       description: |-
         Outgoing shape for ``GET /commissioning/my_member_data/``.
 
-        Editable fields appear here so the form can pre-fill them.
-        Encrypted columns (IBAN, account_owner) are returned as
-        boolean "stored" indicators instead of the plaintext — mirrors
-        the GDPR SAR UX. A user who wants to change them types the new
-        value; we don't echo the old one back over the wire.
+        Editable fields appear here so the form can pre-fill them. The member's
+        bank account is not among them: it is the one of their SEPA mandate.
       properties:
         first_name:
           type: string
@@ -40873,12 +40877,6 @@ components:
           format: date
           readOnly: true
           nullable: true
-        iban_stored:
-          type: boolean
-          readOnly: true
-        account_owner_stored:
-          type: boolean
-          readOnly: true
         email:
           type: string
           format: email
@@ -40908,7 +40906,6 @@ components:
           type: boolean
           readOnly: true
       required:
-      - account_owner_stored
       - address
       - admin_confirmed
       - birth_date
@@ -40919,7 +40916,6 @@ components:
       - email
       - entry_date
       - first_name
-      - iban_stored
       - is_active
       - is_trial
       - last_name
@@ -42236,6 +42232,53 @@ components:
       required:
       - reseller
       - valid_from
+    OrganicPurchase:
+      type: object
+      description: |-
+        What was bought of one organic or in-conversion article in one ISO week
+        from one seller, in one unit and size, summed over the storages. The
+        seller's fields are null without a seller. The certificate is the one valid
+        in that week; it may have no number, which isn't a missing certificate.
+      properties:
+        year:
+          type: integer
+        delivery_week:
+          type: integer
+        share_article_name:
+          type: string
+        organic_status:
+          $ref: '#/components/schemas/OrganicStatusEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        unit:
+          type: string
+        size:
+          type: string
+        seller_name:
+          type: string
+          nullable: true
+        organic_control_number:
+          type: string
+          nullable: true
+        organic_certificate_number:
+          type: string
+          nullable: true
+        organic_certificate_missing:
+          type: boolean
+      required:
+      - amount
+      - delivery_week
+      - organic_certificate_missing
+      - organic_certificate_number
+      - organic_control_number
+      - organic_status
+      - seller_name
+      - share_article_name
+      - size
+      - unit
+      - year
     OrganicStatusEnum:
       enum:
       - organic
@@ -43966,16 +44009,6 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
-        account_owner:
-          type: string
-          writeOnly: true
-          nullable: true
-          maxLength: 255
-        iban:
-          type: string
-          writeOnly: true
-          nullable: true
-          maxLength: 34
         membership_paper_received_at:
           type: string
           format: date
@@ -44098,8 +44131,8 @@ components:
         entry_date, coop-share totals) are NOT in this list and silently
         ignored if a client tries to send them — DRF only deserialises
         what's declared. ``email`` is the address the co-op writes to, and
-        nothing here could confirm that the member owns a new one. The IBAN
-        format validator comes from the model field automatically.
+        nothing here could confirm that the member owns a new one. Bank
+        details are not in it either: they belong to the SEPA mandate.
       properties:
         first_name:
           type: string
@@ -44137,14 +44170,6 @@ components:
           type: string
           format: date
           nullable: true
-        iban:
-          type: string
-          nullable: true
-          maxLength: 34
-        account_owner:
-          type: string
-          nullable: true
-          maxLength: 255
     PatchedOfferGroupRequest:
       type: object
       description: |-
@@ -52539,6 +52564,11 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        renewal_declined_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         subscription_number:
           type: integer
           readOnly: true
@@ -52625,6 +52655,7 @@ components:
       - previous_subscription
       - price_per_delivery
       - quantity
+      - renewal_declined_at
       - renewal_display_id
       - renewal_generation
       - requires_optin

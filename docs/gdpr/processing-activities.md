@@ -2,7 +2,7 @@
 
 **Legal basis:** GDPR Art. 30
 **Status:** Template — each tenant fills in its own copy
-**Last reviewed:** 2026-12-30
+**Last reviewed:** 2026-12-31
 
 Art. 30 requires every data controller to maintain a written record
 of all processing activities. This document is the per-tenant
@@ -73,7 +73,7 @@ implements all of them — paths refer to `apps/` packages.
 | Purpose                     | Onboarding new cooperative members; KYC; consent capture                                                                           |
 | Legal basis                 | Art. 6(1)(b) contract performance; Art. 6(1)(c) GenG §15                                                                           |
 | Categories of data subjects | Applicants, members                                                                                                                |
-| Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name, birth date, and an IBAN and account holder of the record's own, which no page shows or edits and only the API and the member import still accept; direct debit reads only those of the SEPA mandate |
+| Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name, birth date, and in older records an IBAN and account holder of the record's own, which only the data export and an operator's report read and nothing can enter; direct debit reads only those of the SEPA mandate |
 | Source                      | Self-submitted via the public registration wizard; the member record is completed by the office and the member                     |
 | Recipients                  | Office staff (role `office`); the board (role `management`); admin users (role `admin`)                                            |
 | Third-country transfers     | None beyond the parties of section 2: the hosting provider is a US company and the content delivery network has edge servers outside the EU, each with the safeguard named there; a visitor who loads the station map fetches its tiles from the United Kingdom. The same holds for every activity below; 3.3 and 3.4 add the mail provider |
@@ -162,7 +162,7 @@ implements all of them — paths refer to `apps/` packages.
 | Categories of data subjects | Suppliers and their contact persons; seed and seedling vendors |
 | Categories of personal data | Company and contact names, addresses, email addresses, phone numbers, VAT ID, IBAN, organic control number and certificates; purchases with dates, amounts, prices and notes; of a seed or seedling vendor a name and an email address |
 | Source                      | Entered by the farm: office, staff and gardeners |
-| Recipients                  | Office staff; the board; staff and gardeners |
+| Recipients                  | Office staff; the board; staff and gardeners; the organic control body, for the organic inspection |
 | Retention                   | 10 years from the end of the calendar year of the last purchase, made or planned, then anonymisation, once the supplier is set to inactive; one the farm only bought from also stays while it is an active customer or donation recipient; one without any purchase is kept until it is erased on request. An erasure clears the notes on its purchases; after one on request its organic certificates stay until 10 years after the end of the year of the last purchase. Seed and seedling vendors: until the farm deletes them |
 | Security measures           | Field-level encryption for IBAN; role-based access; auditlog on writes |
 | Code locations              | `apps/commissioning/`, `apps/cultivation/` |
@@ -241,3 +241,4 @@ appends a row below.
 | 2026-12-28 | Codebase review | Activities 3.6 to 3.9 added; transfers, sign-in and audit-log retention, TLS at the content delivery network and bot protection corrected |
 | 2026-12-29 | Codebase review | OpenStreetMap Foundation named as recipient of the station map's tile requests; the off-site backup storage also holds an encrypted copy of each day's application log, for one year |
 | 2026-12-30 | Codebase review | Email to the holder of an office, management or admin login on each sign-in added to 3.4; retention of SEPA files (3.2), deletion requests that ended without an erasure (3.5), invoice and delivery-note files (3.6), inactive suppliers (3.7) and unresolved support tickets (3.9) added; backups deleted after 12 months, off-host copies included, instead of one a month kept |
+| 2026-12-31 | Codebase review | The member record's own IBAN and account holder (3.1) can no longer be entered anywhere; the organic control body named as a recipient of supplier data (3.7) |

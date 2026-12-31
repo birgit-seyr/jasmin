@@ -10,11 +10,8 @@ import type { MyDataCoopShare } from './myDataCoopShare';
 /**
  * Outgoing shape for ``GET /commissioning/my_member_data/``.
  *
- * Editable fields appear here so the form can pre-fill them.
- * Encrypted columns (IBAN, account_owner) are returned as
- * boolean "stored" indicators instead of the plaintext — mirrors
- * the GDPR SAR UX. A user who wants to change them types the new
- * value; we don't echo the old one back over the wire.
+ * Editable fields appear here so the form can pre-fill them. The member's
+ * bank account is not among them: it is the one of their SEPA mandate.
  */
 export interface MyMemberDataRead {
   /** @nullable */
@@ -35,8 +32,6 @@ export interface MyMemberDataRead {
   readonly country: string | null;
   /** @nullable */
   readonly birth_date: string | null;
-  readonly iban_stored: boolean;
-  readonly account_owner_stored: boolean;
   /** @nullable */
   readonly email: string | null;
   /** @nullable */

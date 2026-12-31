@@ -7,6 +7,69 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+### Before or after deploying
+
+- Nothing to do for this release, but keep working through the list of
+  `report_member_record_bank_details` (v2026.12.31). The bank details stored on
+  member records stay for now, and the command still lists them. A later release
+  deletes them, and after that nobody can look up which other account a member
+  had entered.
+
+### Subscriptions
+
+- Deleting an unapproved renewal now counts as "no renewal": the nightly job
+  doesn't create it again, and its place at the delivery station is free. The
+  question before deleting says so, and the previous subscription shows "no
+  renewal" in the "Cancel by" column. To renew it after all, select it and click
+  "Renew selected". A renewal deleted before this release comes back once more.
+- An expired waiting-list offer can be sent again: "Offer again" stands beside
+  "Offer expired" while there is room. It holds the place for another seven days,
+  sends a new link by email and keeps the member's place in the queue. Without
+  room, the list says what is full. A declined offer can't be sent again.
+- A spot from the waiting list is no longer offered for a subscription whose term
+  is over, or whose station no longer delivers on that day for the whole term.
+
+### Members
+
+- The API ignores an IBAN or account holder sent for a member record, without an
+  error, and its answers no longer carry `iban_masked`, `account_owner_masked`,
+  `iban_stored` and `account_owner_stored`. Change a script that used them to the
+  billing profiles. The member import refuses a row that carries either, with the
+  reason; bank details come in through "Import existing SEPA mandates". Empty
+  columns do no harm.
+
+### Suppliers
+
+- On farms with organic documentation, the office can download the organic
+  suppliers as a PDF for the organic inspection: contact details, control number,
+  and the most recent certificate with its number and validity. A search narrows
+  the PDF as it does the list.
+
+### Purchases
+
+- On farms with organic documentation, the office can download the organic
+  purchases of a chosen period as a PDF for the organic inspection: per week the
+  article, amount, supplier with control number, and the number of the
+  certificate valid in that week. A purchase without one is marked in red. Goods
+  in conversion are included and labeled.
+- The help texts of the harvest and purchase documentation now say that saving as
+  expected books the expected amount including the manual correction, as it does.
+
+### Operations
+
+- On a rebuilt server that has no erasure ledger yet, a copy fetched from the
+  external storage by hand but not decrypted no longer lets an emptier ledger
+  replace the one there. The backup container fetches and decrypts the ledger
+  itself; the header of `backups/restore.sh` says how.
+- The restore drill names the farms and tables that are in the live database but
+  not in the backup. A farm created after the backup is the harmless case.
+
+### Staff
+
+- The weekly plan shows an employee's planned hours beside the weekly hours
+  without green or red: a shift counts eight hours, so most part-time hours could
+  never match.
+
 ## v2026.12.31
 
 ### Before or after deploying

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Backups and retention</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#f3f4f6);--soft:light-dark(#565b63,#aab1bc);--rule:light-dark(#d9dce1,#2c333d);--red:light-dark(#d81f18,#ff5a50);--blue:light-dark(#0a5cff,#5b93ff);--amber:#ffb400;--green:light-dark(#008a4c,#2fc27c);--field:light-dark(#0a5cff,#12357d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4.5vw,60px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+h1{font-size:clamp(32px,5.4vw,52px);line-height:1.05;font-weight:800;margin:0 0 14px;max-width:18ch;text-wrap:balance}
+h2{font-size:clamp(24px,3.4vw,34px);line-height:1.1;font-weight:800;margin:0 0 8px;text-wrap:balance}
+h3{font-size:17px;font-weight:800;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:68ch}.soft{color:var(--soft)}
+.hero{background:var(--field);color:#fff}
+.life{margin-top:30px;display:grid;gap:26px}
+.life b{display:block;font-size:18px;margin-bottom:8px}
+.track{position:relative;height:30px;display:flex}
+.track span{display:block;height:100%}
+.all{background:#fff}.week{background:repeating-linear-gradient(90deg,#fff 0 5px,transparent 5px 14px)}
+.end{position:absolute;right:0;top:-6px;width:42px;height:42px;border-radius:50%;background:var(--amber);border:6px solid #111}
+.marks{position:relative;height:46px;font-size:14px;line-height:1.3;margin-top:8px}
+.marks i{position:absolute;font-style:normal;top:0}.marks i:last-child{right:0;text-align:right}
+.note{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px 32px;margin-top:22px}
+.note p{margin:0}
+ol{list-style:none;margin:24px 0 0;padding:0 0 0 14px}
+ol li{position:relative;padding:0 0 22px 34px;border-left:8px solid var(--c)}
+ol li:last-child{padding-bottom:0}
+ol li::before{content:"";position:absolute;left:-17px;top:1px;width:26px;height:26px;border-radius:50%;background:var(--bg);border:6px solid var(--ink)}
+ol time{font-weight:800;font-size:20px;line-height:1.2;display:block}
+ol span{display:block;max-width:66ch}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px 56px}
+.row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:4px 20px;padding:10px 0;border-top:1px solid var(--rule);align-items:center}
+.row strong{font-weight:600}.row small{display:block;font-size:14px;color:var(--soft);line-height:1.4}
+.bar{display:flex;align-items:center;gap:10px;font-weight:800;white-space:nowrap}
+.bar i{height:16px;background:var(--c);flex:none;border-radius:0 8px 8px 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0;margin-top:24px}
+.steps div{border-top:10px solid var(--c);padding:14px 20px 18px 0}
+.steps b{display:block;font-size:20px;line-height:1.2;margin-bottom:6px}
+.warn{background:var(--amber);color:#111}
+ul{margin:0;padding-left:20px;max-width:70ch}li+li{margin-top:8px}
+@media(max-width:600px){.row{grid-template-columns:1fr}.end{width:34px;height:34px;top:-2px}}
+</style></head><body>
+
+<section class="band hero"><div class="in">
+<h1>Every backup is gone after a year</h1>
+<p>Records you must keep for ten years stay in the running system, not in old backups. Each night writes one database dump and one archive of all files, both encrypted. This is how they age:</p>
+<div class="life">
+<div><b>On the server</b><div class="track"><span class="all" style="width:20%"></span><span class="week" style="width:80%"></span><i class="end"></i></div>
+<div class="marks"><i style="left:0">First 30 days:<br>every night</i><i style="left:32%">Then one<br>per week</i><i>1 year:<br>deleted</i></div></div>
+<div><b>On the external storage</b><div class="track"><span class="all" style="width:100%"></span><i class="end"></i></div>
+<div class="marks"><i style="left:0">Every night, for the whole year</i><i>1 year:<br>deleted</i></div></div>
+</div>
+<div class="note"><p>The newest dump and the newest archive always stay, however old, in case new ones stop arriving.</p><p>Every deploy adds one more database dump. It ages like the others.</p></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>What happens each night</h2>
+<p class="soft">German time. The backup follows the server's clock, so it runs an hour later in summer.</p>
+<ol id="night"></ol>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<h2>How long each kind of data is kept</h2>
+<p class="soft">Bars show the order of the periods, not their exact proportions.</p>
+<div class="two" id="keep"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<h2>When someone asks to be erased</h2>
+<p>Some things block an erasure until they are settled: cooperative shares not paid back yet, an open loan, an unpaid invoice or debit, a running subscription. Once the office approves it:</p>
+<div class="steps">
+<div style="--c:var(--red)"><b>At once</b>Name, address, contact and bank details go from the person's records, along with their traces in the change history and email log. What has to stay is listed below.</div>
+<div style="--c:var(--blue)"><b>Within 10 minutes</b>The erasure is noted in a separate list, with an encrypted copy on the external storage.</div>
+<div style="--c:var(--green)"><b>If a backup is restored</b>That list is replayed first. The app won't start on the restored data until it has run.</div>
+<div style="--c:var(--amber)"><b>After a year at the latest</b>The last backup and the last log copy that still hold the person are deleted.</div>
+</div>
+<h3>What stays after an erasure</h3>
+<ul><li>Invoices, delivery notes and their files, for the ten years the law asks for.</li><li>SEPA files of past debits, with name and IBAN, for ten years.</li><li>For resellers and suppliers: offer PDFs already sent, for six years, and organic certificates until ten years after the last purchase.</li><li>The proof of the erasure: the email address, the IP addresses of the request, the record numbers and the dates, for good.</li></ul>
+</div></section>
+
+<section class="band warn"><div class="in">
+<h2>Not in any backup</h2>
+<ul>
+<li><b>The server's settings file with all keys</b> (.env). Without its backup key, no backup can be opened, so a current copy has to be in the password manager.</li>
+<li><b>The access files</b> for the external storage and the domain's DNS.</li>
+<li><b>Uptime Kuma's and GlitchTip's setup and history.</b> After losing the server, you would set both up again.</li>
+</ul>
+<p style="margin-top:18px">A picture of the code and of retention-policy.md as of release v2026.12.31. Where they differ, those two count.</p>
+</div></section>
+
+<script>{
+const night=[
+["All day","Every 10 minutes, the list of erased people is saved and copied to the external storage.","blue"],
+["02:15 to 02:50","Small cleanups: old email log entries, finished background jobs, expired sessions and sign-ins, failed sign-in attempts. On Sundays also abandoned imports and old offer PDFs.","red"],
+["03:00","Retention check: erases people whose period is over, and deletes invoice, delivery-note and SEPA files older than ten years.","red"],
+["03:00, in summer 04:00","Backup: yesterday's app log, the database, all uploaded files. Each is encrypted, checked and copied to the external storage. Copies there that are over a year old are deleted.","green"],
+["04:45 to 04:50","Old support tickets are deleted.","red"],
+["05:00","The server's own backups are thinned out: one per week after 30 days, none after a year.","red"],
+["06:10","Check that a fresh backup exists. If not, you get an email.","blue"]];
+document.getElementById("night").innerHTML=night.map(([t,x,c])=>`<li style="--c:var(--${c})"><time>${t}</time><span>${x}</span></li>`).join("");
+const w={"7 days":6,"90 days":15,"180 days":20,"6 months":20,"1 year":27,"3 years":38,"6 years":46,"10 years":54,"For good":66};
+const keep=[
+["People","red",[
+["Active members","while they are members","For good","No limit"],
+["Former members","from the day the cancellation takes effect","10 years"],
+["Rejected applicants, trials that never joined","10 years if they were ever charged","6 months"],
+["Resellers and suppliers","from the end of the year of the last order, invoice or purchase","10 years"]]],
+["Documents","green",[
+["Invoices and delivery notes: PDF and XML","from the end of the year; the record itself stays","10 years"],
+["SEPA files","names and IBANs of everyone debited","10 years"],
+["Offer PDFs that were sent","from the end of the year","6 years"],
+["Offer PDFs never sent","deleted on the following Sunday","7 days"]]],
+["Logs and messages","blue",[
+["App log with sign-ins and security events","server journal and encrypted copies","1 year"],
+["Email log","pending or failed emails stay for 1 year","90 days"],
+["Failed sign-in attempts","address, IP and browser","7 days"],
+["Support tickets, closed","a ticket never closed stays for 1 year without a message","180 days"],
+["Imports that were never applied","applied ones stay","90 days"]]],
+["Proof","amber",[
+["Change history","who changed what; an erasure removes the personal values","For good"],
+["Erasures that were carried out","request and proof","For good"],
+["Erasure requests refused or never confirmed","their IP addresses only 90 days","3 years"]]]];
+document.getElementById("keep").innerHTML=keep.map(([h,c,rows])=>`<div><h3>${h}</h3>${rows.map(([a,b,p,l])=>`<div class="row"><div><strong>${a}</strong><small>${b}</small></div><div class="bar" style="--c:var(--${c})"><i style="width:${w[p]}%"></i>${l||p}</div></div>`).join("")}</div>`).join("");
+}</script>
+</body></html>

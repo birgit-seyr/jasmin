@@ -124,7 +124,8 @@
     "exit_before_transfer": "Das Austrittsdatum liegt vor einer Übertragung von Genossenschaftsanteilen dieses Mitglieds ({{transfer_date}}). Ein Mitglied kann nicht vor seiner eigenen Übertragung austreten: Liegt der Austritt wirklich davor, ist die Übertragung falsch erfasst.",
     "number_unknown": "Kein Mitglied hat die Mitgliedsnummer {{member_number}}.",
     "import": {
-      "already_imported": "Ein Mitglied mit diesen Namen, E-Mail-Adressen und diesem Geburtsdatum gibt es schon – die Zeile wurde übersprungen (schon importiert). Ist es eine andere Person, lege sie in der Mitgliederliste an."
+      "already_imported": "Ein Mitglied mit diesen Namen, E-Mail-Adressen und diesem Geburtsdatum gibt es schon – die Zeile wurde übersprungen (schon importiert). Ist es eine andere Person, lege sie in der Mitgliederliste an.",
+      "bank_details_refused": "Bankdaten werden nicht mit den Mitgliedern importiert. Bitte die Spalten iban und account_owner in der Datei leeren und die Mandate über „Bestehende SEPA-Mandate importieren“ einspielen."
     }
   },
   "coop_share": {
@@ -679,7 +680,7 @@
   "waiting_list_offer": {
     "expired": "Dieses Angebot ist abgelaufen. Bitte kontaktiere das Büro.",
     "invalid": "Dieser Angebotslink ist ungültig oder wurde bereits verwendet.",
-    "not_available": "Dieses Abo ist kein offener Wartelisteneintrag und kann nicht angeboten werden.",
+    "not_available": "Diesem Eintrag kann kein Platz angeboten werden: Er wartet nicht auf ein Angebot (schon angeboten, abgelehnt oder freigegeben), oder der Zeitraum des Abos ist vorbei.",
     "member_has_no_email": "Dieses Mitglied hat keine E-Mail-Adresse, an die das Angebot gehen könnte. Trage beim Mitglied eine Adresse ein und biete den Platz dann an.",
     "entry_closed": "Diesem Eintrag kann kein Platz angeboten werden: Das Abo wurde gekündigt oder abgelehnt, oder das Mitglied hat gekündigt oder wurde abgelehnt."
   },

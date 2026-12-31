@@ -66,16 +66,6 @@ export interface PatchedMemberRequest {
      * @maximum 32767
      */
   number_of_rates?: number;
-  /**
-     * @maxLength 255
-     * @nullable
-     */
-  account_owner?: string | null;
-  /**
-     * @maxLength 34
-     * @nullable
-     */
-  iban?: string | null;
   /** @nullable */
   membership_paper_received_at?: string | null;
   /** @nullable */

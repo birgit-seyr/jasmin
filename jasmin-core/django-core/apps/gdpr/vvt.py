@@ -159,10 +159,10 @@ ACTIVITIES: list[Activity] = [
             "Name, address, email, language, requested shares and delivery "
             "station, optional message, consents with IP address and browser; "
             "in the member record also optional company name, pickup name, "
-            "birth date, and an IBAN and account holder of the record's own, "
-            "which no page shows or edits and only the API and the member "
-            "import still accept; direct debit reads only those of the SEPA "
-            "mandate"
+            "birth date, and in older records an IBAN and account holder of "
+            "the record's own, which only the data export and an operator's "
+            "report read and nothing can enter; direct debit reads only those "
+            "of the SEPA mandate"
         ),
         source=(
             "Self-submitted via the public registration wizard; the member "
@@ -395,7 +395,10 @@ ACTIVITIES: list[Activity] = [
             "seedling vendor a name and an email address"
         ),
         source="Entered by the farm: office, staff and gardeners",
-        recipients="Office staff; the board; staff and gardeners",
+        recipients=(
+            "Office staff; the board; staff and gardeners; the organic control "
+            "body, for the organic inspection"
+        ),
         third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
             "10 years from the end of the calendar year of the last purchase, "

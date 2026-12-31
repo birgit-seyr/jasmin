@@ -751,8 +751,8 @@
   "only_even_weeks": "Only even weeks",
   "send_invoices_bulk_via_email": "Send invoices via email",
   "only_every_three_weeks": "Only every three weeks",
-  "set_as_expected_purchase_for": "Save as expected in storage: {{storage}}",
-  "set_as_expected_harvest_for": "Save as expected in storage: {{storage}}",
+  "set_as_expected_purchase_for": "Save as expected",
+  "set_as_expected_harvest_for": "Save as expected",
   "invoice_date": "Invoice date: ",
   "total_sum_brutto_invoice_details": "Total sum gross: ",
   "payment_information": "Payment information",
@@ -933,6 +933,14 @@
     "organic_footer": "From certified organic farming"
   },
   "organic_status": "Organic status",
+  "organic_purchases_pdf": {
+    "button": "Organic purchases for inspection (PDF)",
+    "title": "Organic purchases",
+    "note": "Organic status as in the article list on {{date}}. Weeks only partly in the period are listed in full.",
+    "none": "No organic purchases in this period.",
+    "without_supplier": "no supplier recorded",
+    "without_certificate": "no valid certificate on file"
+  },
   "labels": {
     "page_title": "Labels",
     "template_title": "Label template",

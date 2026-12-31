@@ -18,6 +18,27 @@
     "organic_certificate_number": "Zertifikatsnummer",
     "organic_certificate_link": "Link",
     "organic_certificates_for": "Biozertifikate für",
+    "certificates_pdf": {
+        "button": "Biolieferanten für Biokontrolle (PDF)",
+        "title": "Biolieferanten",
+        "as_of": "Stand {{date}}",
+        "supplier": "Lieferant",
+        "control_number": "Kontrollnr.",
+        "certificate_number": "Zertifikatsnr.",
+        "validity": "Gültigkeit",
+        "open_ended": "ab {{date}}, unbefristet",
+        "state": {
+            "valid": "gültig",
+            "expired": "abgelaufen",
+            "upcoming": "gilt noch nicht"
+        },
+        "none": "Keine Biolieferanten in der Liste.",
+        "without_certificate": "kein Zertifikat",
+        "without_number": "ohne Nummer",
+        "without_control_number": "keine hinterlegt",
+        "open_link": "Zertifikat online ansehen",
+        "inactive": "inaktiv"
+    },
     "is_reseller": "ist auch Wiederverkäufer", 
     "order_date": "Bestelldatum",
     "order_number": "Bestell-Nr.",

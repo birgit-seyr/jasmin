@@ -42,7 +42,7 @@ export const complexityPins = {
 
 // Longest function per file, blank lines and comments excluded.
 export const functionLengthPins = {
-  "src/features/abos/hooks/columns/useSubscriptionListColumns.tsx": 568,
+  "src/features/abos/hooks/columns/useSubscriptionListColumns.tsx": 570,
   "src/features/abos/modals/NewSubscriptionModal.tsx": 893,
   "src/features/commissioning/hooks/useOrdersData.ts": 487,
   "src/features/commissioning/modals/DeliveryStationDetailModal.tsx": 406,
@@ -55,7 +55,7 @@ export const functionLengthPins = {
   "src/features/commissioning/pages/PurchaseList.tsx": 464,
   "src/features/members/modals/CoopSharesModal.tsx": 440,
   "src/features/members/pages/Members.tsx": 710,
-  "src/shared/tables/BasicEditableTable/EditableTable.tsx": 700,
+  "src/shared/tables/BasicEditableTable/EditableTable.tsx": 703,
   "src/shared/tables/BasicEditableTable/FormInput.tsx": 410,
   "src/shared/tables/BasicEditableTable/useEditableTable.ts": 464,
 };

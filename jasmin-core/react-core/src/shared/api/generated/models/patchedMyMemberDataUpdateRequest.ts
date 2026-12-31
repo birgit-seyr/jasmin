@@ -14,8 +14,8 @@
  * entry_date, coop-share totals) are NOT in this list and silently
  * ignored if a client tries to send them — DRF only deserialises
  * what's declared. ``email`` is the address the co-op writes to, and
- * nothing here could confirm that the member owns a new one. The IBAN
- * format validator comes from the model field automatically.
+ * nothing here could confirm that the member owns a new one. Bank
+ * details are not in it either: they belong to the SEPA mandate.
  */
 export interface PatchedMyMemberDataUpdateRequest {
   /**
@@ -60,14 +60,4 @@ export interface PatchedMyMemberDataUpdateRequest {
   country?: string | null;
   /** @nullable */
   birth_date?: string | null;
-  /**
-     * @maxLength 34
-     * @nullable
-     */
-  iban?: string | null;
-  /**
-     * @maxLength 255
-     * @nullable
-     */
-  account_owner?: string | null;
 }

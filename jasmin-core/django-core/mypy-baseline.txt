@@ -2,7 +2,7 @@
 # Managed by scripts/mypy_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/mypy_baseline.py freeze
-# 219 finding(s).
+# 218 finding(s).
 
 apps/accounts/models.py: "_T" has no attribute "set_password"  [attr-defined]
 apps/accounts/services/auth_service.py: Argument 1 to "update_last_login" has incompatible type "None"; expected "type[JasminUser]"  [arg-type]
@@ -132,7 +132,6 @@ apps/commissioning/utils/delivery_utils.py: Dict entry 0 has incompatible type "
 apps/commissioning/utils/weight.py: Incompatible types in assignment (expression has type "str", variable has type "Decimal | float")  [assignment]
 apps/commissioning/views/documentation_views.py: "type[JasminModel]" has no attribute "objects"  [attr-defined]
 apps/commissioning/views/finalize_views.py: "Model" has no attribute "unfinalize"  [attr-defined]
-apps/commissioning/views/my_data_views.py: "Sequence[_SupportsHasPermission]" has no attribute "append"  [attr-defined]
 apps/commissioning/views/my_data_views.py: "Sequence[_SupportsHasPermission]" has no attribute "append"  [attr-defined]
 apps/commissioning/views/share_views.py: "object" has no attribute "id"  [attr-defined]
 apps/commissioning/views/share_views.py: "object" has no attribute "id"  [attr-defined]

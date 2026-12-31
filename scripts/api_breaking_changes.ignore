@@ -7,50 +7,36 @@
 #   <METHOD> <path> removed the required property `<name>` from the response with the `200` status
 # Delete the lines once the release they compare against carries the change.
 
-# The station's pickup sheet reads share_delivery_details/matrix/; no page of an
-# earlier release calls the plain list or a single row of it.
-GET /api/commissioning/share_delivery_details/ API path removed without deprecation
-GET /api/commissioning/share_delivery_details/{id}/ API path removed without deprecation
-
-# The office pages count what waits for confirmation from their own lists; no
-# page of an earlier release calls these four counters.
-GET /api/commissioning/unconfirmed_coop_shares/unconfirmed_count/ API path removed without deprecation
-GET /api/commissioning/unconfirmed_members/unconfirmed_count/ API path removed without deprecation
-GET /api/commissioning/unconfirmed_subscriptions/unconfirmed_count/ API path removed without deprecation
-GET /api/commissioning/unconfirmed_trial_subscriptions/unconfirmed_count/ API path removed without deprecation
-
-# An unpaid member loan now blocks an erasure. A tab of an earlier release shows
-# that one blocker as its untranslated key in the office's erasure dialogs until
-# it reloads; the server refuses the erasure either way.
-GET /api/gdpr/admin/pending-deletions/ added the new `open_loans` enum value to the `pending/items/blocker_codes/items/code` response property for the response status `200`
-GET /api/gdpr/admin/pending-deletions/{request_id}/preview/ added the new `open_loans` enum value to the `retention_block_codes/items/code` response property for the response status `200`
-GET /api/gdpr/admin/preview-deletion/{user_id}/ added the new `open_loans` enum value to the `retention_block_codes/items/code` response property for the response status `200`
-
-# PATCH on a harvest or a purchase has always answered the summary row its PUT
-# documents; only the documented shape was the model's, so the answer never
-# carried the fields that now leave the schema.
-PATCH /api/commissioning/harvest/{id}/ removed the enum constraint from the `size` response property for the response status `200`
-PATCH /api/commissioning/harvest/{id}/ removed the enum constraint from the `unit` response property for the response status `200`
-PATCH /api/commissioning/harvest/{id}/ the response property `is_finalized` became nullable for the status `200`
-PATCH /api/commissioning/harvest/{id}/ the response property `share_article` became nullable for the status `200`
-PATCH /api/commissioning/harvest/{id}/ the response property `is_finalized` became optional for the status `200`
-PATCH /api/commissioning/harvest/{id}/ removed the required property `created_at` from the response with the `200` status
-PATCH /api/commissioning/harvest/{id}/ removed the required property `created_by` from the response with the `200` status
-PATCH /api/commissioning/harvest/{id}/ removed the required property `delivery_week` from the response with the `200` status
-PATCH /api/commissioning/harvest/{id}/ removed the required property `finalized_at` from the response with the `200` status
-PATCH /api/commissioning/harvest/{id}/ removed the required property `finalized_by` from the response with the `200` status
-PATCH /api/commissioning/harvest/{id}/ removed the required property `storage` from the response with the `200` status
-PATCH /api/commissioning/harvest/{id}/ removed the required property `year` from the response with the `200` status
-PATCH /api/commissioning/purchase/{id}/ removed the enum constraint from the `size` response property for the response status `200`
-PATCH /api/commissioning/purchase/{id}/ removed the enum constraint from the `unit` response property for the response status `200`
-PATCH /api/commissioning/purchase/{id}/ the response property `share_article` became nullable for the status `200`
-PATCH /api/commissioning/purchase/{id}/ the response property `organic_status` became optional for the status `200`
-PATCH /api/commissioning/purchase/{id}/ removed the required property `created_at` from the response with the `200` status
-PATCH /api/commissioning/purchase/{id}/ removed the required property `created_by` from the response with the `200` status
-PATCH /api/commissioning/purchase/{id}/ removed the required property `delivery_week` from the response with the `200` status
-PATCH /api/commissioning/purchase/{id}/ removed the required property `storage` from the response with the `200` status
-PATCH /api/commissioning/purchase/{id}/ removed the required property `year` from the response with the `200` status
-
-# The weekly plan's save has always answered 200; only the documented status
-# was 201, and the client reads the body of any 2xx.
-POST /api/staff/weekly_plan/ removed the success response with the status `201`
+# A member's bank account is the one of their SEPA mandate. No page of the
+# release before reads the member record's own; a tab of an older one shows an
+# empty bank column in the members list until it reloads.
+GET /api/commissioning/members/ removed the required property `items/account_owner_masked` from the response with the `200` status
+GET /api/commissioning/members/ removed the required property `items/iban_masked` from the response with the `200` status
+POST /api/commissioning/members/ removed the required property `account_owner_masked` from the response with the `201` status
+POST /api/commissioning/members/ removed the required property `iban_masked` from the response with the `201` status
+GET /api/commissioning/members/{id}/ removed the required property `account_owner_masked` from the response with the `200` status
+GET /api/commissioning/members/{id}/ removed the required property `iban_masked` from the response with the `200` status
+PATCH /api/commissioning/members/{id}/ removed the required property `account_owner_masked` from the response with the `200` status
+PATCH /api/commissioning/members/{id}/ removed the required property `iban_masked` from the response with the `200` status
+PUT /api/commissioning/members/{id}/ removed the required property `account_owner_masked` from the response with the `200` status
+PUT /api/commissioning/members/{id}/ removed the required property `iban_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/cancel/ removed the required property `member/account_owner_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/cancel/ removed the required property `member/iban_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/confirm/ removed the required property `account_owner_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/confirm/ removed the required property `iban_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/link_login/ removed the required property `account_owner_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/link_login/ removed the required property `iban_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/mark_consent_reviewed/ removed the required property `account_owner_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/mark_consent_reviewed/ removed the required property `iban_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/reject/ removed the required property `account_owner_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/reject/ removed the required property `iban_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/reopen/ removed the required property `account_owner_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/reopen/ removed the required property `iban_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/send_invitation/ removed the required property `account_owner_masked` from the response with the `200` status
+POST /api/commissioning/members/{id}/send_invitation/ removed the required property `iban_masked` from the response with the `200` status
+GET /api/commissioning/my_member_data/ removed the required property `account_owner_stored` from the response with the `200` status
+GET /api/commissioning/my_member_data/ removed the required property `iban_stored` from the response with the `200` status
+PATCH /api/commissioning/my_member_data/ removed the required property `account_owner_stored` from the response with the `200` status
+PATCH /api/commissioning/my_member_data/ removed the required property `iban_stored` from the response with the `200` status
+POST /api/commissioning/my_membership/cancel/ removed the required property `account_owner_stored` from the response with the `200` status
+POST /api/commissioning/my_membership/cancel/ removed the required property `iban_stored` from the response with the `200` status
