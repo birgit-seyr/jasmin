@@ -23,6 +23,8 @@ import type { SubscriptionRecord } from "../types";
 interface TableProps {
   initialData: SubscriptionRecord[];
   loading: boolean;
+  loadError: boolean;
+  onRetry: () => void;
   permissions: {
     canAdd: boolean;
     canEdit: boolean;
@@ -57,6 +59,7 @@ const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   rows: [] as unknown[],
   isFetching: false,
+  isError: false,
   paymentCycles: [] as { value: string; label: string; choice: string }[],
   recentlyAddedIds: new Set<string>(),
   invalidateData: vi.fn(),
@@ -108,6 +111,7 @@ vi.mock("@features/abos/hooks/useSubscriptionListData", () => {
     useSubscriptionListData: () => ({
       data: state.rows,
       isFetching: state.isFetching,
+      isError: state.isError,
       invalidateData: state.invalidateData,
       onSaveSuccess: noop,
       onDeleteSuccess: noop,
@@ -275,6 +279,7 @@ beforeEach(() => {
   state.settings = {};
   state.rows = [];
   state.isFetching = false;
+  state.isError = false;
   state.paymentCycles = [];
   state.recentlyAddedIds = new Set();
   state.invalidateData.mockReset();
@@ -307,6 +312,16 @@ describe("Subscriptions", () => {
 
     expect(screen.getByText("Anna")).toBeInTheDocument();
     expect(screen.getByTestId("table")).toHaveAttribute("data-loading", "true");
+  });
+
+  it("tells the table about a failed load and loads again on retry", () => {
+    state.isError = true;
+
+    renderPage();
+
+    expect(table().loadError).toBe(true);
+    table().onRetry();
+    expect(state.invalidateData).toHaveBeenCalledOnce();
   });
 
   it("locks confirmed and rejected rows, and keeps protected ones", () => {

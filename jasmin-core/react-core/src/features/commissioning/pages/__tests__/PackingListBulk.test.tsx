@@ -836,12 +836,39 @@ describe("PackingListBulk when the list cannot be loaded", () => {
 
     await waitFor(() => expect(tableIsBusy()).toBe(false));
     expect(bodyRows()).toHaveLength(0);
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: DOWNLOAD_LIST })).toBeDisabled();
+
+    api.bulkList.mockImplementation(async () => [POTATOES]);
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(await screen.findByText("Potatoes")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
 
     api.bulkList.mockImplementation(async () => [CARROTS]);
     await choose(STATION, "Farm shop");
 
     expect(await screen.findByText("Carrots")).toBeInTheDocument();
+  });
+
+  it("says so when only the day's lists fail, and offers them after a retry", async () => {
+    let dayFails = true;
+    api.bulkList.mockImplementation(async (params: ListParams) => {
+      if (dayFails && params.delivery_station === undefined) {
+        throw new Error("Network Error");
+      }
+      return [CARROTS];
+    });
+    renderPage();
+
+    expect(await screen.findByText("Carrots")).toBeInTheDocument();
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: DOWNLOAD_LIST })).toBeEnabled();
+    expect(screen.getByRole("button", { name: DOWNLOAD_DAY })).toBeDisabled();
+
+    dayFails = false;
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: DOWNLOAD_DAY })).toBeEnabled());
   });
 });
 

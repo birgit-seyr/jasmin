@@ -4,7 +4,7 @@
  * client is the mocking boundary.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -105,11 +105,35 @@ describe("useDeliveryStationsPerDay", () => {
 
     const { result } = renderHook(() => useDeliveryStationsPerDay(["tue", "thu"]), { wrapper });
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(client.stationsQueryOptions).toHaveBeenCalledWith({ is_active: true, delivery_day: "tue" });
     expect(
       result.current.stationsPerDay.map((stations) => stations.map((s) => s.value)),
     ).toEqual([["tue-station"], ["thu-station"]]);
+  });
+
+  it("says that a day's stations failed to load, and loads that day again on retry", async () => {
+    const requests = vi.fn(async (day: string) => [{ id: `${day}-station`, short_name: day }]);
+    requests.mockImplementationOnce(() => Promise.reject(new Error("Network Error")));
+    client.stationsQueryOptions.mockImplementation((params: { delivery_day: string }) => ({
+      queryKey: ["stations", params],
+      queryFn: () => requests(params.delivery_day),
+    }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const { result } = renderHook(() => useDeliveryStationsPerDay(["tue", "thu"]), { wrapper });
+
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.loaded).toBe(false);
+
+    act(() => result.current.retry());
+
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.failed).toBe(false);
+    expect(requests.mock.calls).toEqual([["tue"], ["thu"], ["tue"]]);
   });
 
   it("asks for a week's stations, keeping deactivated ones only for a past week", async () => {

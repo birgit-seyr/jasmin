@@ -889,3 +889,60 @@ describe("PurchaseList PDF", () => {
     });
   });
 });
+
+describe("PurchaseList when a week's amounts are missing", () => {
+  const FAILED = { ...IDLE, isError: true };
+
+  /** What the selected week's query answers, and next week's once it is on. */
+  const weeksAnswer = (selectedWeek: unknown, nextWeek: unknown) =>
+    api.summaryRetrieve.mockImplementation(
+      (_params: unknown, options?: { query?: { enabled?: boolean } }) => {
+        if (options === undefined) return selectedWeek;
+        return options.query?.enabled === false ? IDLE : nextWeek;
+      },
+    );
+
+  it.each([
+    ["loads", { ...IDLE, isFetching: true }],
+    ["failed to load", FAILED],
+    ["waits offline for the network", IDLE],
+  ])("holds the PDF of both weeks back while next week %s", async (_state, nextWeek) => {
+    weeksAnswer(SELECTED_WEEK, nextWeek);
+    renderPage();
+    expect(pdfGenerator.props?.isReady).toBe(true);
+
+    await includeNextWeek();
+    expect(pdfGenerator.props?.isReady).toBe(false);
+
+    // Unticked, the sheet is for the selected week alone again.
+    await includeNextWeek();
+    expect(pdfGenerator.props?.isReady).toBe(true);
+  });
+
+  it("offers the PDF of both weeks once both are in, and none without the selected week", async () => {
+    renderPage();
+    await includeNextWeek();
+    expect(pdfGenerator.props?.isReady).toBe(true);
+
+    weeksAnswer(FAILED, NEXT_WEEK);
+    await includeNextWeek();
+    expect(pdfGenerator.props?.isReady).toBe(false);
+    expect(grid().loadError).toBe(true);
+  });
+
+  it("tells the table that next week failed to load, and loads both weeks again on retry", async () => {
+    weeksAnswer(SELECTED_WEEK, FAILED);
+    const { invalidateSpy } = renderPage();
+    expect(grid().loadError).toBe(false);
+
+    await includeNextWeek();
+    expect(grid().loadError).toBe(true);
+    grid().onRetry!();
+
+    const selected = selectedWeekParams();
+    expect(invalidateSpy.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
+      [SUMMARY_URL, selected[selected.length - 1]],
+      [SUMMARY_URL, lastNextWeekParams()],
+    ]);
+  });
+});

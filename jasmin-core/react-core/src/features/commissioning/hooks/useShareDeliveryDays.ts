@@ -11,7 +11,7 @@ export type ShareDeliveryDayOption = Option<SharesDeliveryDay>;
 export const useShareDeliveryDays = (params: CommissioningSharesDeliveryDaysListParams = {}) => {
   const { t } = useTranslation();
 
-  const { data, isLoading, isPending, error, refetch } = useCommissioningSharesDeliveryDaysList(params);
+  const { data, isLoading, isPending, isError, error, refetch } = useCommissioningSharesDeliveryDaysList(params);
 
   const shareDeliveryDays: ShareDeliveryDayOption[] = useMemo(() => {
     let filteredData = data ?? [];
@@ -70,6 +70,8 @@ export const useShareDeliveryDays = (params: CommissioningSharesDeliveryDaysList
     // taken for one without days.
     noDaysListed: !isPending && !error && shareDeliveryDays.length === 0,
     error,
+    // The list failed to load; a failed refetch keeps the list it has.
+    failed: isError && data === undefined,
     refetch,
   };
 };

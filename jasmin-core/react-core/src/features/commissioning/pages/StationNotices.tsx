@@ -14,7 +14,12 @@ import {
 import { DeliveryStationSelector } from "@features/commissioning/selectors";
 import { useCapability, useYearWeekState } from "@hooks/index";
 import { DaySelector, WeekSelector } from "@shared/selectors";
-import { ExplainerText, PageHeader, PastWarningMessage } from "@shared/ui";
+import {
+  ExplainerText,
+  LoadFailedAlert,
+  PageHeader,
+  PastWarningMessage,
+} from "@shared/ui";
 import { activeAtDateForWeek } from "@shared/utils";
 
 /**
@@ -33,8 +38,13 @@ export default function StationNotices() {
     }),
     [selectedYear, selectedWeek],
   );
-  const { shareDeliveryDays, dayNumbers, shareDeliveryDayOf } =
-    useShareDeliveryDays(shareDeliveryDaysFilters);
+  const {
+    shareDeliveryDays,
+    dayNumbers,
+    shareDeliveryDayOf,
+    failed: deliveryDaysFailed,
+    refetch: refetchDeliveryDays,
+  } = useShareDeliveryDays(shareDeliveryDaysFilters);
 
   const [selectedDeliveryDay, setSelectedDeliveryDay] =
     useListedDeliveryDay(dayNumbers);
@@ -51,7 +61,11 @@ export default function StationNotices() {
       ? { delivery_day: selectedDeliveryDayId, active_at_date: weekDate }
       : {},
   );
-  const weekSlots = useWeekStationSlots(dayNumbers, shareDeliveryDays, weekDate);
+  const weekStations = useWeekStationSlots(
+    dayNumbers,
+    shareDeliveryDays,
+    weekDate,
+  );
   const downloadsProps = {
     year: selectedYear,
     week: selectedWeek,
@@ -60,7 +74,9 @@ export default function StationNotices() {
       (station) => station.value === selectedDeliveryStation,
     ),
     dayStations: deliveryStations,
-    weekSlots,
+    weekSlots: weekStations.weekSlots,
+    weekSlotsFailed: weekStations.failed,
+    retryWeekSlots: weekStations.retry,
     showWeek: dayNumbers.length > 1,
   };
 
@@ -86,6 +102,9 @@ export default function StationNotices() {
           suffix={t("commissioning.delivery_day")}
         />
       </div>
+      {deliveryDaysFailed && (
+        <LoadFailedAlert onRetry={() => void refetchDeliveryDays()} />
+      )}
       <DownloadScopeSection
         title={t("commissioning.download_scopes.all_stations")}
       >

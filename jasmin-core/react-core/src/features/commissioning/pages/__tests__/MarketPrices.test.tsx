@@ -313,6 +313,17 @@ describe("MarketPrices", () => {
     expect(prices.map((price) => price.tagName)).toEqual(["TD", "TD"]);
   });
 
+  it("tells the table about a failed load and loads the week again on retry", async () => {
+    api.pricesList.mockRejectedValueOnce(new Error("Network Error"));
+    renderPage();
+    await waitFor(() => expect(grid().loadError).toBe(true));
+
+    act(() => grid().onRetry?.());
+
+    expect(await screen.findByTestId("row-price-1")).toBeInTheDocument();
+    expect(grid().loadError).toBe(false);
+  });
+
   it("stamps a new price with the chosen week", async () => {
     renderPage();
     await screen.findByTestId("row-price-1");

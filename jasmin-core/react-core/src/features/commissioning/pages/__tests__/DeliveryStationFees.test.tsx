@@ -328,16 +328,21 @@ describe("DeliveryStationFees loading and layout", () => {
     expect(bodyRows()).toHaveLength(0);
   });
 
-  it("keeps the page usable when the fees fail to load", async () => {
-    api.listFees.mockRejectedValue(new Error("Network Error"));
-    renderPage();
+  it("says when the fees failed to load, keeps the page usable and loads them again", async () => {
+    api.listFees.mockRejectedValueOnce(new Error("Network Error"));
+    const { user } = renderPage();
 
-    await waitFor(() => expect(api.listFees).toHaveBeenCalled());
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
     await waitFor(() => expect(spinner()).not.toBeInTheDocument());
     expect(bodyRows()).toHaveLength(0);
     expect(screen.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
     expect(weekArrow("common.next")).toBeEnabled();
     expect(screen.getByRole("button", { name: /commissioning\.download_csv/ })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(await screen.findByText("Farm shop")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
   });
 
   it("settles after loading instead of re-rendering in a loop", async () => {

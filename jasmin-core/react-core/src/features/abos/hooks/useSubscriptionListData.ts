@@ -110,8 +110,11 @@ export function useSubscriptionListData() {
   // Fetch abos data using Orval-generated hook. ``isFetching`` (not
   // ``isLoading``) so the grid overlay shows on every refetch — with the
   // global ``staleTime: 0`` a cached remount has ``isLoading === false``.
-  const { data: subscriptionsData, isFetching } =
-    useCommissioningAbosList(SUBSCRIPTION_LIST_PARAMS);
+  const {
+    data: subscriptionsData,
+    isFetching,
+    isError,
+  } = useCommissioningAbosList(SUBSCRIPTION_LIST_PARAMS);
 
   const data = useMemo(
     () => (subscriptionsData ?? []) as unknown as SubscriptionRecord[],
@@ -299,6 +302,7 @@ export function useSubscriptionListData() {
   return {
     data,
     isFetching,
+    isError,
     invalidateData,
     onSaveSuccess,
     onDeleteSuccess,

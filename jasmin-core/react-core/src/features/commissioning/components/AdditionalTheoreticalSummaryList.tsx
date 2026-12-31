@@ -160,6 +160,7 @@ export default function AdditionalTheoreticalSummaryList(
     isPast,
     rows,
     isFetching,
+    isError,
     invalidateData,
     onDeleteSuccess,
     customSaveBase,
@@ -494,6 +495,8 @@ export default function AdditionalTheoreticalSummaryList(
         focusIndex="share_article_name"
         initialData={processedData}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         customSave={customSave}

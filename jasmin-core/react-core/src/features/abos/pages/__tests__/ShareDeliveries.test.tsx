@@ -47,6 +47,7 @@ vi.mock("@hooks/index", async (importOriginal) => ({
 }));
 
 const listCalls = vi.hoisted(() => [] as unknown[]);
+const listState = vi.hoisted(() => ({ isError: false, refetch: vi.fn() }));
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   getCommissioningShareDeliveryOverviewListQueryKey: (params?: unknown) => [
     "share-delivery-overview",
@@ -56,7 +57,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   getCommissioningShareTypeVariationsListQueryKey: () => ["variations"],
   useCommissioningShareDeliveryOverviewList: (params: unknown) => {
     listCalls.push(params);
-    return { data: [], isFetching: false };
+    return { data: [], isFetching: false, ...listState };
   },
   commissioningShareDeliveryOverviewCreate: vi.fn(),
   commissioningShareDeliveryOverviewPartialUpdate: vi.fn(),
@@ -99,6 +100,8 @@ const table = vi.hoisted(() => ({
       ) => void)
     | undefined,
   onDeleteSuccess: undefined as (() => void) | undefined,
+  loadError: undefined as boolean | undefined,
+  onRetry: undefined as (() => void) | undefined,
 }));
 vi.mock("@shared/tables", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@shared/tables")>()),
@@ -106,6 +109,8 @@ vi.mock("@shared/tables", async (importOriginal) => ({
     table.columns = props.columns;
     table.onSaveSuccess = props.onSaveSuccess;
     table.onDeleteSuccess = props.onDeleteSuccess;
+    table.loadError = props.loadError;
+    table.onRetry = props.onRetry;
     return null;
   },
 }));
@@ -130,6 +135,8 @@ describe("ShareDeliveries", () => {
   beforeEach(() => {
     stationDayParams.length = 0;
     listCalls.length = 0;
+    listState.isError = false;
+    listState.refetch.mockReset();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 5, 15, 12));
   });
@@ -161,6 +168,15 @@ describe("ShareDeliveries", () => {
     fireEvent.click(screen.getByRole("button", { name: "all weeks" }));
 
     expect(listCalls.at(-1)).toEqual({ year: 2026 });
+  });
+
+  it("tells the table about a failed load and loads again on retry", () => {
+    listState.isError = true;
+    renderPage();
+
+    expect(table.loadError).toBe(true);
+    table.onRetry!();
+    expect(listState.refetch).toHaveBeenCalledOnce();
   });
 
   it("writes an edited delivery's joker counts onto its subscription's other rows", () => {

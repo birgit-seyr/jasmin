@@ -107,12 +107,12 @@ export default function DeliveryStationFees() {
 
   // ``isFetching`` drives the spinner (staleTime=0 means a revisited key still
   // refetches).
-  const { data: rawFees, isFetching } = useCommissioningDeliveryStationFeesList(
-    {
-      start_date,
-      end_date,
-    },
-  );
+  const {
+    data: rawFees,
+    isFetching,
+    isError,
+    refetch,
+  } = useCommissioningDeliveryStationFeesList({ start_date, end_date });
 
   const data = useMemo<FeeRow[]>(
     () =>
@@ -219,6 +219,8 @@ export default function DeliveryStationFees() {
         columns={columns}
         initialData={data}
         loading={isFetching}
+        loadError={isError}
+        onRetry={() => void refetch()}
         permissions={READ_ONLY_PERMISSION}
         pagination={false}
         className="custom-jasmin-table delivery-station-fees__table"

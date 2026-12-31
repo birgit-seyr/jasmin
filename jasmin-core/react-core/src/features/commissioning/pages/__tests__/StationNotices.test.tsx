@@ -451,6 +451,80 @@ describe("StationNotices", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("holds the notices of all stations back while one failed to load, but not another station's own", async () => {
+    let marketFails = true;
+    api.stationContents.mockImplementation(async (params: ContentsParams) => {
+      if (marketFails && params.delivery_station === MARKET.id) {
+        throw new Error("Network Error");
+      }
+      return (
+        farm.contents[
+          `${params.delivery_week}/${params.day_number}/${params.delivery_station}`
+        ] ?? { shares: [] }
+      );
+    });
+    renderPage();
+
+    expect(
+      await screen.findByText("table.load_failed_title"),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(download(STATION_NOTICE)).toBeEnabled());
+    expect(download(DAY_NOTICE)).toBeDisabled();
+    expect(download(WEEK_NOTICE)).toBeDisabled();
+
+    marketFails = false;
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(download(DAY_NOTICE)).toBeEnabled());
+    await waitFor(() => expect(download(WEEK_NOTICE)).toBeEnabled());
+    expect(
+      screen.queryByText("table.load_failed_title"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("holds the week's notices back when a day's stations failed to load, and says so once", async () => {
+    let fridayFails = true;
+    api.stations.mockImplementation(
+      async (params: { delivery_day?: string }) => {
+        if (fridayFails && params.delivery_day === "day-fri") {
+          throw new Error("Network Error");
+        }
+        return [
+          ...(farm.stationsByDeliveryDay[params.delivery_day ?? ""] ?? []),
+        ];
+      },
+    );
+    renderPage();
+
+    await waitFor(() => expect(download(DAY_NOTICE)).toBeEnabled());
+    expect(
+      await screen.findAllByText("table.load_failed_title"),
+    ).toHaveLength(1);
+    expect(download(WEEK_NOTICE)).toBeDisabled();
+
+    fridayFails = false;
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(download(WEEK_NOTICE)).toBeEnabled());
+  });
+
+  it("doesn't take failed delivery days for a week without any", async () => {
+    api.deliveryDays.mockRejectedValueOnce(new Error("Network Error"));
+    renderPage();
+
+    expect(
+      await screen.findAllByText("table.load_failed_title"),
+    ).toHaveLength(1);
+    expect(download(DAY_NOTICE)).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(download(WEEK_NOTICE)).toBeEnabled());
+    expect(
+      screen.queryByText("table.load_failed_title"),
+    ).not.toBeInTheDocument();
+  });
+
   it("refuses a member and loads nothing", async () => {
     session.roles = ["member"];
     renderPage();

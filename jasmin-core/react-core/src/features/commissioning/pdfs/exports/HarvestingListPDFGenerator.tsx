@@ -8,16 +8,19 @@ import ListPDFGenerator from "./ListPDFGenerator";
 type HarvestingListPDFGeneratorProps = HarvestingListPDFProps & {
   filename: string;
   buttonText: string;
+  isReady?: boolean;
 };
 
 export default function HarvestingListPDFGenerator({
   filename,
   buttonText,
+  isReady,
   ...documentProps
 }: HarvestingListPDFGeneratorProps) {
   return (
     <ListPDFGenerator
       data={documentProps.rows}
+      isReady={isReady}
       filename={filename}
       buttonText={buttonText}
       documentLoader={() => import("./HarvestingListPDF")}

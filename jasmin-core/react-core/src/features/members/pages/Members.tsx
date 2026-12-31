@@ -28,7 +28,6 @@ import {
   useDateFormat,
   useInvalidateAfterTableMutation,
   useNoteColumn,
-  useTableRowSelection,
   useTenant,
   useUserInfoModal,
 } from "@hooks/index";
@@ -115,13 +114,6 @@ export default function Members() {
   const { formatDate } = useDateFormat();
   const { noteColumn } = useNoteColumn();
 
-  const {
-    selectedRowKeys,
-    onSelectedRowsChange: handleRowSelectionChange,
-    rowSelection: rowSelectionConfig,
-  } = useTableRowSelection(
-    (record: TableRecord) => isNewRow(record) || Boolean(record.is_approved),
-  );
   const [loggingModalOpen, setLoggingModalOpen] = useState(false);
   const [loggingRecord, setLoggingRecord] = useState<MemberRecord | null>(null);
   const [exportCsvVisible, setExportCsvVisible] = useState(false);
@@ -202,7 +194,7 @@ export default function Members() {
   } = useRejectMemberModal();
 
   const membersList = useCommissioningMembersList();
-  const { data: rawData, isLoading } = membersList;
+  const { data: rawData, isLoading, isError } = membersList;
   // ONE directional boundary cast: the generated ``Member`` rows lack the
   // table-only ``key`` / index-signature surface EditableTable requires.
   // Everything downstream reads the checked ``MemberRecord`` fields.
@@ -722,6 +714,8 @@ export default function Members() {
         focusIndex="first_name"
         initialData={attention.rows}
         loading={isLoading}
+        loadError={isError}
+        onRetry={invalidateMembersList}
         onSaveSuccess={writeSavedMember}
         onDeleteSuccess={onDeleteSuccess}
         customEdit={customEdit}
@@ -732,9 +726,6 @@ export default function Members() {
         permissions={permissions}
         pagination={true}
         showSearchBar={true}
-        rowSelection={rowSelectionConfig}
-        onSelectedRowsChange={handleRowSelectionChange}
-        selectedRowKeys={selectedRowKeys}
         rowClassName={(record) => {
           // Cancelled wins (terminal): struck-through + muted. Otherwise tint
           // the name cells dark green when the member holds active subscriptions.

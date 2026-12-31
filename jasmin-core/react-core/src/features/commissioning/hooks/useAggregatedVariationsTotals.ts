@@ -59,11 +59,19 @@ export interface VariationsTotalsFilters {
  *
  * ``shareOptions``, where given, keeps only the sizes of share types in those
  * options — the harvest list's, for instance, counts only the harvest shares.
+ *
+ * The entries are complete only once ``loaded``; before that, and after a
+ * day's totals ``failed`` to load, they may miss a day.
  */
 export function useAggregatedVariationsTotals(
   filters?: VariationsTotalsFilters,
   shareOptions?: ReadonlySet<string> | null,
-): { entries: VariationsTotalEntry[]; loading: boolean } {
+): {
+  entries: VariationsTotalEntry[];
+  loaded: boolean;
+  failed: boolean;
+  retry: () => void;
+} {
   const deliveryDays = useMemo(() => {
     const raw = filters?.delivery_day;
     if (raw == null) return [];
@@ -108,8 +116,16 @@ export function useAggregatedVariationsTotals(
 
   // The totals carry only the variation's id, size and name; its share type's name
   // and the size's place among the type's sizes come from the variations.
-  const { shareTypeVariations } = useShareTypeVariations({});
-  const { shareTypes } = useShareTypes();
+  const {
+    shareTypeVariations,
+    error: variationsError,
+    refetch: refetchVariations,
+  } = useShareTypeVariations({});
+  const {
+    shareTypes,
+    error: shareTypesError,
+    refetch: refetchShareTypes,
+  } = useShareTypes();
   const variationMeta = useMemo(() => {
     const optionOfShareType = new Map(
       shareTypes.map((shareType) => [shareType.value, shareType.share_option]),
@@ -161,7 +177,28 @@ export function useAggregatedVariationsTotals(
       );
   }, [queries, variationMeta, shareOptions]);
 
-  const loading = queries.some((q) => q.isLoading);
+  // A size in the totals belongs to a variation and a share type, so either
+  // list being empty means that it isn't in. Without them the sizes of every
+  // share option stay in the entries.
+  const lacksVariations = entries.length > 0 && shareTypeVariations.length === 0;
+  const lacksShareTypes = entries.length > 0 && shareTypes.length === 0;
 
-  return { entries, loading };
+  return {
+    entries,
+    loaded:
+      queries.every((q) => q.data !== undefined) &&
+      !lacksVariations &&
+      !lacksShareTypes,
+    failed:
+      queries.some((q) => q.isError && q.data === undefined) ||
+      (lacksVariations && !!variationsError) ||
+      (lacksShareTypes && !!shareTypesError),
+    retry: () => {
+      queries.forEach((q) => {
+        if (q.isError) void q.refetch();
+      });
+      if (variationsError) void refetchVariations();
+      if (shareTypesError) void refetchShareTypes();
+    },
+  };
 }

@@ -20,19 +20,24 @@ import { useShareTypeVariations } from "./useShareTypeVariations";
 export function useStationDeliveryNote(activeAtDate: string): {
   deliveryNote: StationDeliveryNoteDetails | undefined;
   withDeliveryNote: <Pages>(pages: Pages | null) => Pages | null;
+  /** The sizes or crates failed to load, which holds the pages back. */
+  failed: boolean;
+  retry: () => void;
 } {
   const { tenant, tenantName, getSetting } = useTenant();
   const enabled = getSetting("pickup_lists_include_delivery_note", true) as boolean;
   const {
     shareTypeVariations,
     loading: variationsLoading,
-    error: variationsError,
+    failed: variationsFailed,
+    refetch: refetchVariations,
   } = useShareTypeVariations(enabled ? { active_at_date: activeAtDate } : null);
   // Inactive crates too: a size may still be packed in one.
   const {
     data: crates,
     isLoading: cratesLoading,
-    isError: cratesFailed,
+    isError: cratesError,
+    refetch: refetchCrates,
   } = useCommissioningCratesList({}, { query: { enabled } });
 
   const deliveryNote = useMemo(() => {
@@ -59,13 +64,18 @@ export function useStationDeliveryNote(activeAtDate: string): {
 
   // A note whose crates failed to load would ask the station to sign for
   // boxes without them, so a failure holds the downloads back as well.
-  const unknown =
-    enabled &&
-    (variationsLoading || cratesLoading || Boolean(variationsError) || cratesFailed);
+  const cratesFailed = cratesError && crates === undefined;
+  const failed = enabled && (variationsFailed || cratesFailed);
+  const unknown = failed || (enabled && (variationsLoading || cratesLoading));
   const withDeliveryNote = useCallback(
     <Pages,>(pages: Pages | null) => (unknown ? null : pages),
     [unknown],
   );
 
-  return { deliveryNote, withDeliveryNote };
+  const retry = () => {
+    if (variationsFailed) void refetchVariations();
+    if (cratesFailed) void refetchCrates();
+  };
+
+  return { deliveryNote, withDeliveryNote, failed, retry };
 }

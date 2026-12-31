@@ -1,17 +1,12 @@
-import { useQueries } from "@tanstack/react-query";
 import { Checkbox } from "antd";
 import type { TableColumnsType } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  getCommissioningShareDeliveryDetailsMatrixRetrieveQueryOptions,
-  useCommissioningShareDeliveryDetailsMatrixRetrieve,
-} from "@shared/api/generated/commissioning/commissioning";
+import { useCommissioningShareDeliveryDetailsMatrixRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import type {
   CommissioningShareDeliveryDetailsMatrixRetrieveParams,
   PackingModeEnum,
   PackingBoxesMatrixColumn,
-  StationMemberMatrix,
 } from "@shared/api/generated/models";
 import {
   DownloadScopeSection,
@@ -30,6 +25,7 @@ import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import {
   EmptyHint,
   ExplainerText,
+  LoadFailedAlert,
   PageHeader,
   PastWarningMessage,
   ToolTipIcon,
@@ -48,6 +44,7 @@ import {
   useWeekStationSlots,
   useListedDeliveryDay,
 } from "@features/commissioning/hooks";
+import { useAllStationsPickupPages } from "@features/commissioning/hooks/useAllStationsPickupPages";
 import { PICKUP_WEEKS_PER_SHEET } from "@features/commissioning/utils/pickupWeeksSheet";
 import { stationRecipient } from "@features/commissioning/utils/stationDeliveryNote";
 import {
@@ -57,26 +54,22 @@ import {
   generatePdfFilename,
 } from "@shared/utils";
 
-type StationQuery = { data?: unknown; isLoading: boolean };
-
-/**
- * One PDF page per station and day that has pickups, the pickup matrix read
- * from the query at the same index. Null while any of them loads, or when no
- * station has pickups.
- */
-function buildStationPages(
-  stations: Pick<StationPageData, "stationName" | "sheetDate" | "recipient">[],
-  matrixQueries: StationQuery[],
-): StationPageData[] | null {
-  if (stations.length === 0 || matrixQueries.some((query) => query.isLoading))
-    return null;
-  const pages = stations.flatMap((station, index) => {
-    const matrix = matrixQueries[index]?.data as StationMemberMatrix | undefined;
-    const rows = (matrix?.rows ?? []) as unknown as StationPageData["rows"];
-    if (rows.length === 0) return [];
-    return [{ ...station, columns: matrix?.columns ?? [], rows }];
-  });
-  return pages.length > 0 ? pages : null;
+/** Says why the downloads stay disabled once one of their lists failed to load. */
+function ListsLoadFailed({
+  lists,
+}: {
+  lists: { failed: boolean; retry: () => void }[];
+}) {
+  if (!lists.some((list) => list.failed)) return null;
+  return (
+    <LoadFailedAlert
+      onRetry={() => {
+        lists.forEach((list) => {
+          if (list.failed) list.retry();
+        });
+      }}
+    />
+  );
 }
 
 export default function DeliveryStationsDetails() {
@@ -99,8 +92,13 @@ export default function DeliveryStationsDetails() {
     [selectedYear, selectedWeek],
   );
 
-  const { shareDeliveryDays, dayNumbers, shareDeliveryDayOf } =
-    useShareDeliveryDays(shareDeliveryDaysFilters);
+  const {
+    shareDeliveryDays,
+    dayNumbers,
+    shareDeliveryDayOf,
+    failed: deliveryDaysFailed,
+    refetch: refetchDeliveryDays,
+  } = useShareDeliveryDays(shareDeliveryDaysFilters);
 
   const [selectedDeliveryDay, setSelectedDeliveryDay] =
     useListedDeliveryDay(dayNumbers);
@@ -112,11 +110,12 @@ export default function DeliveryStationsDetails() {
   const weekDate = activeAtDateForWeek(selectedYear, selectedWeek);
   const [selectedDeliveryStation, setSelectedDeliveryStation, isStationOfDay] =
     useDeliveryStationOfDay(selectedDeliveryDayId, { activeAtDate: weekDate });
-  const { deliveryStations, noStationsListed } = useDeliveryStations(
+  const dayStations = useDeliveryStations(
     selectedDeliveryDayId
       ? { delivery_day: selectedDeliveryDayId, active_at_date: weekDate }
       : {},
   );
+  const { deliveryStations, noStationsListed } = dayStations;
 
   const isQueryEnabled =
     !usesExternalDemand && selectedDeliveryDay !== null && isStationOfDay;
@@ -138,8 +137,8 @@ export default function DeliveryStationsDetails() {
     isFetching: matrixFetching,
     isError: matrixError,
   } = useCommissioningShareDeliveryDetailsMatrixRetrieve(matrixParams, {
-      query: { enabled: isQueryEnabled },
-    });
+    query: { enabled: isQueryEnabled },
+  });
   const matrixColumns = useMemo<PackingBoxesMatrixColumn[]>(
     () => (isQueryEnabled ? (matrix?.columns ?? []) : []),
     [isQueryEnabled, matrix],
@@ -154,43 +153,18 @@ export default function DeliveryStationsDetails() {
   // A failed load is shown as such, never as a station nobody collects at.
   const matrixFailed = isQueryEnabled && !loading && matrixError;
 
-  // Bulk fetch: the combination matrix for every station on the selected day,
-  // fired once the day's stations are known — independent of the station on
-  // screen, which may have nobody collecting. Each result carries that
-  // station's own columns + member rows.
-  const allStationsDayQueries = useQueries({
-    queries:
-      selectedDeliveryDay !== null
-        ? deliveryStations.map((station) =>
-            getCommissioningShareDeliveryDetailsMatrixRetrieveQueryOptions(
-              {
-                year: selectedYear,
-                delivery_week: selectedWeek,
-                day_number: selectedDeliveryDay,
-                delivery_station: station.value,
-              },
-              { query: { enabled: !usesExternalDemand } },
-            ),
-          )
-        : [],
-  });
-
-  const weekSlots = useWeekStationSlots(dayNumbers, shareDeliveryDays, weekDate);
-
-  // Bulk fetch: the combination matrix for every station on every day of the
-  // week it serves.
-  const allStationsWeekQueries = useQueries({
-    queries: weekSlots.map(({ dayNum, station }) =>
-      getCommissioningShareDeliveryDetailsMatrixRetrieveQueryOptions(
-        {
-          year: selectedYear,
-          delivery_week: selectedWeek,
-          day_number: dayNum,
-          delivery_station: station.value,
-        },
-        { query: { enabled: !usesExternalDemand } },
-      ),
-    ),
+  const weekStations = useWeekStationSlots(
+    dayNumbers,
+    shareDeliveryDays,
+    weekDate,
+  );
+  const allStations = useAllStationsPickupPages({
+    year: selectedYear,
+    week: selectedWeek,
+    dayNumber: selectedDeliveryDay,
+    stations: deliveryStations,
+    weekSlots: weekStations.weekSlots,
+    enabled: !usesExternalDemand,
   });
 
   const selectedStation = deliveryStations.find(
@@ -223,36 +197,6 @@ export default function DeliveryStationsDetails() {
     matrixRows,
   ]);
 
-  // Build PDF pages for all stations on the selected day.
-  const allStationsDayPages = useMemo(
-    () =>
-      selectedDeliveryDay === null
-        ? null
-        : buildStationPages(
-            deliveryStations.map((station) => ({
-              stationName: station.label,
-              sheetDate: sheetDate(selectedDeliveryDay),
-              recipient: stationRecipient(station),
-            })),
-            allStationsDayQueries,
-          ),
-    [allStationsDayQueries, deliveryStations, selectedDeliveryDay, sheetDate],
-  );
-
-  // Build PDF pages for all stations across all days in the week.
-  const allStationsWeekPages = useMemo(
-    () =>
-      buildStationPages(
-        weekSlots.map(({ dayNum, station }) => ({
-          stationName: station.label,
-          sheetDate: sheetDate(dayNum),
-          recipient: stationRecipient(station),
-        })),
-        allStationsWeekQueries,
-      ),
-    [allStationsWeekQueries, weekSlots, sheetDate],
-  );
-
   // A sheet over several weeks, for farms that hang one up for a stretch of
   // weeks instead of a new one each week.
   const [printsSeveralWeeks, setPrintsSeveralWeeks] = useState(false);
@@ -267,7 +211,20 @@ export default function DeliveryStationsDetails() {
     ? tenantT("commissioning.pickup_weeks.file_name", { count: PICKUP_WEEKS_PER_SHEET })
     : undefined;
 
-  const { deliveryNote, withDeliveryNote } = useStationDeliveryNote(weekDate);
+  const stationDeliveryNote = useStationDeliveryNote(weekDate);
+  const { deliveryNote, withDeliveryNote } = stationDeliveryNote;
+
+  // What the downloads offered wait for: a sheet over several weeks needs
+  // neither the week's other days nor the delivery notes.
+  const awaitedLists = [
+    {
+      failed: deliveryDaysFailed,
+      retry: () => void refetchDeliveryDays(),
+    },
+    ...(printsSeveralWeeks
+      ? [dayStations, pickupWeeks]
+      : [weekStations, allStations, stationDeliveryNote]),
+  ];
 
   // With one delivery day in the week, the week's PDFs would be the day's.
   const hasSeveralDeliveryDays = dayNumbers.length > 1;
@@ -386,7 +343,7 @@ export default function DeliveryStationsDetails() {
             />
           ) : (
             <DeliveryStationDetailsPDFGenerator
-              pages={withDeliveryNote(allStationsDayPages)}
+              pages={withDeliveryNote(allStations.dayPages)}
               packingMode={packingMode}
               tenant={tenantInfo}
               deliveryNote={deliveryNote}
@@ -409,7 +366,7 @@ export default function DeliveryStationsDetails() {
           {hasSeveralDeliveryDays && !printsSeveralWeeks && (
             <>
               <DeliveryStationDetailsPDFGenerator
-                pages={withDeliveryNote(allStationsWeekPages)}
+                pages={withDeliveryNote(allStations.weekPages)}
                 packingMode={packingMode}
                 tenant={tenantInfo}
                 deliveryNote={deliveryNote}
@@ -429,6 +386,7 @@ export default function DeliveryStationsDetails() {
             </>
           )}
         </div>
+        <ListsLoadFailed lists={awaitedLists} />
       </DownloadScopeSection>
 
       <DownloadScopeSection

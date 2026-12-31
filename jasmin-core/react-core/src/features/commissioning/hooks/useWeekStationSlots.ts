@@ -11,14 +11,14 @@ export interface WeekStationSlot {
 /**
  * The week's delivery days, each paired with the stations IT serves that week
  * (`activeAtDate`, a date in it) — every day has its own, so the week's pages
- * pair a day only with its stations. Empty until every day's stations have
- * loaded.
+ * pair a day only with its stations. No slots until every day's stations have
+ * loaded, so a day whose list failed to load is never left out unnoticed.
  */
 export function useWeekStationSlots(
   dayNumbers: number[],
   shareDeliveryDays: { id?: unknown; day_number?: unknown }[],
   activeAtDate: string,
-): WeekStationSlot[] {
+) {
   const weekDeliveryDays = useMemo(
     () =>
       dayNumbers.flatMap((dayNum) => {
@@ -29,20 +29,21 @@ export function useWeekStationSlots(
       }),
     [dayNumbers, shareDeliveryDays],
   );
-  const { stationsPerDay, loading } = useDeliveryStationsPerDay(
+  const { stationsPerDay, loaded, failed, retry } = useDeliveryStationsPerDay(
     weekDeliveryDays.map((day) => day.id),
     activeAtDate,
   );
-  return useMemo(
+  const weekSlots = useMemo<WeekStationSlot[]>(
     () =>
-      loading
-        ? []
-        : weekDeliveryDays.flatMap(({ dayNum }, index) =>
+      loaded
+        ? weekDeliveryDays.flatMap(({ dayNum }, index) =>
             (stationsPerDay[index] ?? []).map((station) => ({
               dayNum,
               station,
             })),
-          ),
-    [weekDeliveryDays, stationsPerDay, loading],
+          )
+        : [],
+    [weekDeliveryDays, stationsPerDay, loaded],
   );
+  return { weekSlots, failed, retry };
 }

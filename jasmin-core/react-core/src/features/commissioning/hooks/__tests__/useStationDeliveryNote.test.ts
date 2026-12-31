@@ -11,6 +11,9 @@ const farm = vi.hoisted(() => ({
   cratesFailed: false,
   cratesEnabled: [] as boolean[],
   variationParams: [] as unknown[],
+  variationsFailed: false,
+  refetchVariations: vi.fn(),
+  refetchCrates: vi.fn(),
 }));
 
 vi.mock("@hooks/configuration/useTenant", async () => {
@@ -35,6 +38,8 @@ vi.mock("../useShareTypeVariations", () => ({
     return {
       shareTypeVariations: params ? farm.variations : [],
       loading: Boolean(params) && farm.variationsLoading,
+      failed: Boolean(params) && farm.variationsFailed,
+      refetch: farm.refetchVariations,
     };
   },
 }));
@@ -49,6 +54,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
       data: options.query.enabled ? farm.crates : undefined,
       isLoading: options.query.enabled && farm.crates === undefined && !farm.cratesFailed,
       isError: options.query.enabled && farm.cratesFailed,
+      refetch: farm.refetchCrates,
     };
   },
 }));
@@ -61,6 +67,9 @@ beforeEach(() => {
   farm.cratesFailed = false;
   farm.cratesEnabled = [];
   farm.variationParams = [];
+  farm.variationsFailed = false;
+  farm.refetchVariations.mockReset();
+  farm.refetchCrates.mockReset();
 });
 
 describe("useStationDeliveryNote", () => {
@@ -104,6 +113,33 @@ describe("useStationDeliveryNote", () => {
     const { result } = renderHook(() => useStationDeliveryNote("2026-10-05"));
 
     expect(result.current.withDeliveryNote([{ stationName: "Farm shop" }])).toBeNull();
+    expect(result.current.failed).toBe(true);
+
+    result.current.retry();
+    expect(farm.refetchCrates).toHaveBeenCalledTimes(1);
+    expect(farm.refetchVariations).not.toHaveBeenCalled();
+  });
+
+  it("says when the sizes failed to load and loads only them again", () => {
+    farm.variationsFailed = true;
+
+    const { result } = renderHook(() => useStationDeliveryNote("2026-10-05"));
+
+    expect(result.current.withDeliveryNote([{ stationName: "Farm shop" }])).toBeNull();
+    expect(result.current.failed).toBe(true);
+    result.current.retry();
+    expect(farm.refetchVariations).toHaveBeenCalledTimes(1);
+    expect(farm.refetchCrates).not.toHaveBeenCalled();
+  });
+
+  it("keeps the downloads when only a refresh of the loaded crates fails", () => {
+    farm.cratesFailed = true;
+    const pages = [{ stationName: "Farm shop" }];
+
+    const { result } = renderHook(() => useStationDeliveryNote("2026-10-05"));
+
+    expect(result.current.failed).toBe(false);
+    expect(result.current.withDeliveryNote(pages)).toBe(pages);
   });
 
   it("loads nothing and lets every download through while the farm prints no notes", () => {

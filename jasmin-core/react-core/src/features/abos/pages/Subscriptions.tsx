@@ -154,6 +154,7 @@ export default function Subscriptions() {
   const {
     data,
     isFetching,
+    isError,
     invalidateData,
     onSaveSuccess,
     onDeleteSuccess,
@@ -396,6 +397,8 @@ export default function Subscriptions() {
         focusIndex="member_string"
         initialData={attentionFilteredRows}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         savedRowLeavesList={isOnWaitingList}

@@ -64,8 +64,11 @@ export default function PaymentsResellers() {
     [selectedYear, selectedWeek, selectedReseller],
   );
 
-  const { data: rawData, isFetching } =
-    useCommissioningOrdersOverviewList(listParams);
+  const {
+    data: rawData,
+    isFetching,
+    isError,
+  } = useCommissioningOrdersOverviewList(listParams);
   const data = useMemo<CombinedOrderOverviewRow[]>(
     () => (rawData ?? []).map((item) => ({ ...item, key: item.id })),
     [rawData],
@@ -252,6 +255,8 @@ export default function PaymentsResellers() {
         apiFunctions={apiFunctions}
         initialData={filteredData}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         permissions={permissions}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}

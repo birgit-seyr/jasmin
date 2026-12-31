@@ -81,7 +81,9 @@ export const AdminConfirmationModalSubscriptions: FC<
   }, [profiles]);
   const hasActiveMandate = Boolean(billingProfile?.is_sepa_ready);
 
-  const patchProfile = usePaymentsBillingProfilesPartialUpdate();
+  const patchProfile = usePaymentsBillingProfilesPartialUpdate({
+    mutation: { meta: { silent: true } },
+  });
   const { paperReceived, handlePaperToggle } = usePaperReceivedToggle({
     initialValue: Boolean(billingProfile?.sepa_mandate_paper_received_at),
     id: billingProfile?.id,

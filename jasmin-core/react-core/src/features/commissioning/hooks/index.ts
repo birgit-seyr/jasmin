@@ -27,6 +27,7 @@ export { usePackingModeShareGroups } from './usePackingModeShareGroups';
 export { usePackingStationCount } from './usePackingStationCount';
 export { usePlanningSummaryData, computePlannedAmountForDay } from './usePlanningSummaryData';
 export { usePlots } from './usePlots';
+export { useSaveTourPlan } from './useSaveTourPlan';
 export { useSellers } from './useSellers';
 export { useShareArticles } from './useShareArticles';
 export { useShareContentGranularity } from './useShareContentGranularity';

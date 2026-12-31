@@ -608,8 +608,8 @@ describe("loading", () => {
     });
     renderPage(WashingList);
 
-    await waitFor(() => expect(api.summary).toHaveBeenCalled());
-    await waitFor(() => expect(tableIsBusy()).toBe(false));
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "table.retry" })).toBeEnabled();
     expect(bodyRows()).toHaveLength(0);
     expect(downloadButton(WASHING)).toBeDisabled();
 

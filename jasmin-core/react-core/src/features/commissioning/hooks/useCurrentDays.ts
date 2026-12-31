@@ -71,6 +71,10 @@ export const useCurrentDays = (delivery_week?: number, year?: number) => {
 
   const loading = currentWeekQuery.isLoading || nextWeekQuery.isLoading;
   const error = currentWeekQuery.error || nextWeekQuery.error;
+  // A week failed to load; a failed refetch keeps the shares it has.
+  const failed = [currentWeekQuery, nextWeekQuery].some(
+    (query) => query.isError && query.data === undefined,
+  );
   const isLoaded = !loading && (currentWeekQuery.isFetched || !enabled);
 
   const currentDays = useMemo(() => {
@@ -187,6 +191,7 @@ export const useCurrentDays = (delivery_week?: number, year?: number) => {
     getRelatedDays,
     loading,
     error,
+    failed,
     isLoaded,
     refetch,
   };

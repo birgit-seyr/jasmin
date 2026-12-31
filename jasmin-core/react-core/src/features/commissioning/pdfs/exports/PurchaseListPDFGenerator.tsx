@@ -8,16 +8,19 @@ import type { PurchaseListPDFProps } from "./PurchaseListPDF";
 type PurchaseListPDFGeneratorProps = PurchaseListPDFProps & {
   filename: string;
   buttonText: string;
+  isReady?: boolean;
 };
 
 export default function PurchaseListPDFGenerator({
   filename,
   buttonText,
+  isReady,
   ...documentProps
 }: PurchaseListPDFGeneratorProps) {
   return (
     <ListPDFGenerator
       data={documentProps.rows}
+      isReady={isReady}
       filename={filename}
       buttonText={buttonText}
       documentLoader={() => import("./PurchaseListPDF")}

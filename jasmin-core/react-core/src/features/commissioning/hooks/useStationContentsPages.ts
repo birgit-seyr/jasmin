@@ -28,13 +28,13 @@ export interface StationContentsSlot {
 /**
  * The station notices of the given slots: one page per slot whose station has
  * shares collected that day, in the slots' order. None for no slots, and null
- * while any slot loads.
+ * until every slot's contents are in.
  */
 export function useStationContentsPages(
   year: number,
   week: number,
   slots: StationContentsSlot[],
-): StationContentsPage[] | null {
+) {
   const tenantT = useTenantLanguageT();
   const { getSetting } = useTenant();
   const { format } = useNumberFormat();
@@ -58,8 +58,8 @@ export function useStationContentsPages(
     ),
   });
 
-  return useMemo(() => {
-    if (queries.some((query) => query.isLoading)) return null;
+  const pages = useMemo<StationContentsPage[] | null>(() => {
+    if (queries.some((query) => query.data === undefined)) return null;
     const labels = {
       marksOrganic,
       showsSellers,
@@ -102,4 +102,15 @@ export function useStationContentsPages(
     format,
     tenantT,
   ]);
+
+  return {
+    pages,
+    /** A slot's contents failed to load; a failed refetch keeps what it has. */
+    failed: queries.some((query) => query.isError && query.data === undefined),
+    retry: () => {
+      queries.forEach((query) => {
+        if (query.isError) void query.refetch();
+      });
+    },
+  };
 }

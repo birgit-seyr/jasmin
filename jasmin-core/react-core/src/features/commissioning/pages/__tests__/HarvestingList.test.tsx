@@ -593,7 +593,7 @@ describe("loading and rows", () => {
     expect(downloadButton()).toBeDisabled();
     await choose(DAY, `${HARVEST_DAY} Wednesday, 07.10.2026`);
     expect(await within(harvestTable()).findByText("Kohlrabi")).toBeInTheDocument();
-    expect(downloadButton()).toBeEnabled();
+    await waitFor(() => expect(downloadButton()).toBeEnabled());
   });
 });
 
@@ -649,7 +649,7 @@ describe("team view", () => {
     expect(cellsOf(rowOf("Lettuce (commissioning.large)"))).toMatchObject({ [PLOT]: "Field A", [BED]: "1" });
     expect(cellsOf(rowOf("Leeks"))).toMatchObject({ [PLOT]: "Field B", [BED]: "2" });
     expect(screen.queryByRole("button", { name: ADD_ROW })).not.toBeInTheDocument();
-    expect(downloadButton()).toBeEnabled();
+    await waitFor(() => expect(downloadButton()).toBeEnabled());
 
     await userEvent.click(screen.getByRole("button", { name: containing(OFFICE_VIEW) }));
     await waitFor(() => expect(columnNames()).toContain(under(PLANNED, SHARES)));
@@ -844,7 +844,7 @@ describe("past weeks and roles", () => {
     auth.roles = ["member"];
     await openPage();
     await expectReadOnly("Carrots", "5,00");
-    expect(downloadButton()).toBeEnabled();
+    await waitFor(() => expect(downloadButton()).toBeEnabled());
   });
 });
 
@@ -853,7 +853,7 @@ describe("download", () => {
     // Planned on no plot, the pumpkins come last.
     farm.entries.push(entry("h-pumpkins", PUMPKINS, { shares: { planned: 9 }, crate: E1 }));
     await openPage();
-    await waitFor(() => expect(shareTotals()).toHaveLength(2));
+    await waitFor(() => expect(downloadButton()).toBeEnabled());
 
     await userEvent.click(downloadButton());
     await waitFor(() => expect(printed.files).toEqual(["commissioning.harvesting_list_2026_commissioning.KW41_COMMONWEEKDAYTUESDAY.pdf"]));
@@ -885,6 +885,7 @@ describe("download", () => {
     tenantHas({ sells_to_resellers: false });
     await openPage();
     expect(columnNames().some((name) => name.includes(ORDERS))).toBe(false);
+    await waitFor(() => expect(downloadButton()).toBeEnabled());
 
     await userEvent.click(downloadButton());
     await waitFor(() => expect(printed.documents).toHaveLength(1));

@@ -38,6 +38,10 @@ const pageState = vi.hoisted(() => ({
   // The members the list endpoint answers, and the rows the page hands on.
   members: [] as Array<Record<string, unknown>>,
   rows: [] as Array<Record<string, unknown>>,
+  // Whether the list failed to load, and what the page tells the table then.
+  listFailed: false,
+  loadError: undefined as boolean | undefined,
+  onRetry: undefined as (() => void) | undefined,
   columns: [] as Array<Record<string, unknown>>,
   invitationDisabledReason: undefined as string | null | undefined,
   // What the cancel, correct-exit-date, confirm and reject modals call once the
@@ -84,13 +88,6 @@ vi.mock("@hooks/index", async () => {
     city: { title: "city", dataIndex: "city", key: "city" },
     country: { title: "country", dataIndex: "country", key: "country" },
   };
-  const rowSelection = {
-    selectedRowKeys: [] as React.Key[],
-    setSelectedRowKeys: noop,
-    onSelectedRowsChange: noop,
-    rowSelection: {},
-    clearSelection: noop,
-  };
   const userInfoModal = {
     isUserInfoModalOpen: false,
     selectedUserRecord: null,
@@ -115,7 +112,6 @@ vi.mock("@hooks/index", async () => {
       currencySymbol: "€",
       formatCurrency: (v: unknown) => String(v ?? ""),
     }),
-    useTableRowSelection: () => rowSelection,
     useTenantSettingToggle: () => ({
       value: false,
       onChange: noop,
@@ -145,7 +141,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     data: pageState.members,
     isLoading: false,
     isFetching: false,
-    isError: false,
+    isError: pageState.listFailed,
     refetch: vi.fn(),
   }),
   getCommissioningMembersListQueryKey: () => ["members", "list"],
@@ -175,12 +171,18 @@ vi.mock("@shared/tables", () => ({
   EditableTable: ({
     columns,
     initialData,
+    loadError,
+    onRetry,
   }: {
     columns: Array<Record<string, unknown>>;
     initialData: Array<Record<string, unknown>>;
+    loadError?: boolean;
+    onRetry?: () => void;
   }) => {
     pageState.columns = columns;
     pageState.rows = initialData;
+    pageState.loadError = loadError;
+    pageState.onRetry = onRetry;
     return <div data-testid="editable-table" />;
   },
   gatedByPermission: () => ({}),
@@ -392,6 +394,7 @@ beforeEach(() => {
   pageState.onboardingMode = false;
   pageState.members = [];
   pageState.rows = [];
+  pageState.listFailed = false;
   pageState.columns = [];
   pageState.invitationDisabledReason = undefined;
   pageState.onSendInvitation = undefined;
@@ -667,6 +670,23 @@ describe("Members attention link", () => {
     await screen.findByTestId("editable-table");
 
     expect(pageState.rows.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("Members failed load", () => {
+  it("tells the table so and loads the list again on retry", async () => {
+    pageState.listFailed = true;
+    const client = makeQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderMembers(client);
+    await screen.findByTestId("editable-table");
+
+    expect(pageState.loadError).toBe(true);
+    pageState.onRetry!();
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["members", "list"],
+      exact: true,
+    });
   });
 });
 

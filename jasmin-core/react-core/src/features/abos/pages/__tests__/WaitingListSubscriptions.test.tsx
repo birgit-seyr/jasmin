@@ -48,17 +48,21 @@ vi.mock("@hooks/index", async (importOriginal) => ({
 const rows = vi.hoisted(() => ({
   queued: [] as Record<string, unknown>[],
   declinedOrExpired: [] as Record<string, unknown>[],
+  declinedOrExpiredFailed: false,
   variations: [] as Record<string, unknown>[],
   params: [] as unknown[],
 }));
 const { offerSpot } = vi.hoisted(() => ({ offerSpot: vi.fn() }));
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   getCommissioningAbosListQueryKey: (params?: unknown) => ["abos", params],
+  getCommissioningDeliveryStationsDaysListQueryKey: () => ["station-days"],
+  getCommissioningShareTypeVariationsListQueryKey: () => ["variations"],
   useCommissioningAbosList: (params: CommissioningAbosListParams) => {
     rows.params.push(params);
     return {
       data: params.on_waiting_list ? rows.queued : rows.declinedOrExpired,
       isLoading: false,
+      isError: !params.on_waiting_list && rows.declinedOrExpiredFailed,
     };
   },
   useCommissioningAbosOfferSpotCreate: () => ({
@@ -131,13 +135,15 @@ const entry = (over: Record<string, unknown>) => ({
 function renderPage(
   wrap: (node: React.ReactNode) => React.ReactNode = (node) => node,
 ) {
+  const queryClient = new QueryClient();
   render(
     wrap(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={queryClient}>
         <WaitingListSubscriptions />
       </QueryClientProvider>,
     ),
   );
+  return queryClient;
 }
 
 const expiredEntry = (over: Record<string, unknown> = {}) =>
@@ -156,6 +162,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 16, 12));
   rows.queued = [];
   rows.declinedOrExpired = [];
+  rows.declinedOrExpiredFailed = false;
   rows.variations = [];
   offerSpot.mockClear();
 });
@@ -223,6 +230,31 @@ describe("WaitingListSubscriptions", () => {
     expect(screen.getByText("Expired").closest("tr")).toHaveTextContent(
       "abos.offer_expired",
     );
+  });
+
+  it("has no checkboxes in front of the rows", () => {
+    rows.queued = [entry({ id: "q1", member_string: "Queued first" })];
+    renderPage();
+
+    expect(screen.getByText("Queued first")).toBeInTheDocument();
+    expect(document.querySelector(".ant-table-selection-column")).toBeNull();
+  });
+
+  it("says when one of its two lists failed to load, and loads both again", async () => {
+    rows.queued = [entry({ id: "q1", member_string: "Queued first" })];
+    rows.declinedOrExpiredFailed = true;
+    const invalidate = vi.spyOn(renderPage(), "invalidateQueries");
+
+    expect(screen.getByText("Queued first")).toBeInTheDocument();
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["abos", { on_waiting_list: true }],
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["abos", { waiting_list_offer_declined_or_expired: true }],
+    });
   });
 
   it("offers an expired entry again, a declined one not", async () => {

@@ -60,6 +60,7 @@ export default function SepaMandates() {
   const {
     data: profiles,
     isLoading,
+    isError,
     refetch,
   } = usePaymentsBillingProfilesList();
 
@@ -268,6 +269,8 @@ export default function SepaMandates() {
         columns={columns}
         initialData={data}
         loading={isLoading}
+        loadError={isError}
+        onRetry={() => void refetch()}
         permissions={READ_ONLY_PERMISSION}
         pagination={true}
         showSearchBar={true}

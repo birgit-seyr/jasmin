@@ -52,6 +52,7 @@ export function useWaitingListEntries() {
   return {
     data,
     isLoading: queued.isLoading || declinedOrExpired.isLoading,
+    isError: queued.isError || declinedOrExpired.isError,
     invalidateData,
   };
 }

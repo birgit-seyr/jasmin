@@ -106,15 +106,19 @@ export default function HarvestingList() {
   const {
     loading,
     isFetching,
+    isError,
     filteredData,
     sheetRows,
     plotGroupFirstIds,
     crateSummary,
     deliveryDaysForHarvesting,
     deliveryDateOf,
+    deliveryDaysFailed,
+    retryDeliveryDays,
     variationsTotalsFilters,
     harvestedShareOptions,
     variationsTotals,
+    variationsTotalsReady,
     invalidateData,
     onSaveSuccess,
     onDeleteSuccess,
@@ -279,6 +283,7 @@ export default function HarvestingList() {
           dayName={getDayName(selectedDay, tenantT)}
           filename={generateFilename}
           buttonText={t("download.harvesting_list")}
+          isReady={variationsTotalsReady}
           t={tenantT}
         />
       )}
@@ -294,6 +299,8 @@ export default function HarvestingList() {
         )}
         <VariationsTotalsCard
           filters={variationsTotalsFilters}
+          loadError={deliveryDaysFailed}
+          onRetry={retryDeliveryDays}
           shareOptions={harvestedShareOptions}
           tooltip={t("tooltip.variations_totals_packing_list_boxes")}
         />
@@ -306,6 +313,8 @@ export default function HarvestingList() {
         focusIndex="share_article_name"
         initialData={filteredData}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         customSave={customSave}

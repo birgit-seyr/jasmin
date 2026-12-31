@@ -36,7 +36,6 @@ import {
   useInvalidateAfterTableMutation,
   useMembers,
   useShareTypes,
-  useTableRowSelection,
   useTenant,
 } from "@hooks/index";
 import { useWaitingListEntries } from "@features/abos/hooks/useWaitingListEntries";
@@ -113,14 +112,7 @@ export default function WaitingListSubscriptions() {
   const { shareTypeVariations: allShareTypeVariations } =
     useAllShareTypeVariations(shareTypeRefs, variationParams);
 
-  // row selection state and handler:
-  const {
-    selectedRowKeys,
-    onSelectedRowsChange: handleRowSelectionChange,
-    rowSelection: rowSelectionConfig,
-  } = useTableRowSelection();
-
-  const { data, isLoading, invalidateData } = useWaitingListEntries();
+  const { data, isLoading, isError, invalidateData } = useWaitingListEntries();
   const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);
 
   // ── Waiting-list offer: "is this row claimable now?" + the Notify button ──
@@ -425,14 +417,13 @@ export default function WaitingListSubscriptions() {
         apiFunctions={apiFunctions}
         initialData={data}
         loading={isLoading}
+        loadError={isError}
+        onRetry={invalidateData}
         onDeleteSuccess={onDeleteSuccess}
         deleteConfirmMessage={deleteConfirmMessage}
         permissions={permissions}
         pagination={true}
         showSearchBar={true}
-        rowSelection={rowSelectionConfig}
-        onSelectedRowsChange={handleRowSelectionChange}
-        selectedRowKeys={selectedRowKeys}
       />
       <DateRangeStatusLegend />
 

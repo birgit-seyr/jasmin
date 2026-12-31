@@ -784,20 +784,6 @@ describe("DeliveryStationsDetails downloads", () => {
     ).toEqual(["Market"]);
   });
 
-  it("offers the day's and the week's PDFs when the station on screen fails to load", async () => {
-    api.pickups.mockImplementation((params: ListParams) =>
-      listAskedFor(params) === listOf(41, TUESDAY, FARM_SHOP)
-        ? Promise.reject(new Error("Network Error"))
-        : answerPickups(params),
-    );
-    renderPage();
-    await screen.findByText("common.error_loading_data");
-
-    await waitFor(() => expect(download(DAY_PDF)).toBeEnabled());
-    await waitFor(() => expect(download(WEEK_PDF)).toBeEnabled());
-    expect(download(STATION_PDF)).toBeDisabled();
-  });
-
   it("prints every delivery day's stations with pickups for the whole week, each page headed by its day", async () => {
     // Both delivery days serve the same two stations; nobody collects at the
     // market on Tuesday.

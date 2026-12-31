@@ -50,6 +50,7 @@ import type {
 } from "@shared/tables/BasicEditableTable/types";
 import {
   ExplainerText,
+  LoadFailedAlert,
   MobileStack,
   PageHeader,
   PastWarningMessage,
@@ -304,7 +305,11 @@ export default function PackingListBulk() {
   const queryEnabled =
     selectedDeliveryDay !== null && selectedDeliveryStation !== null;
 
-  const { data: rawData, isFetching } = useCommissioningPackingListBulkList(
+  const {
+    data: rawData,
+    isFetching,
+    isError,
+  } = useCommissioningPackingListBulkList(
     listParams as unknown as CommissioningPackingListBulkListParams,
     { query: { enabled: queryEnabled } },
   );
@@ -342,7 +347,11 @@ export default function PackingListBulk() {
 
   // Asked once the day's stations are known, like the station's own list,
   // and only where its download is offered: a phone shows no downloads.
-  const { data: dayRows } = useCommissioningPackingListBulkList(
+  const {
+    data: dayRows,
+    isError: dayError,
+    refetch: refetchDay,
+  } = useCommissioningPackingListBulkList(
     dayParams as unknown as CommissioningPackingListBulkListParams,
     { query: { enabled: queryEnabled && !isMobile } },
   );
@@ -437,6 +446,9 @@ export default function PackingListBulk() {
               className="tooltip-icon-beside-button"
             />
           </div>
+          {dayError && dayRows === undefined && (
+            <LoadFailedAlert onRetry={() => void refetchDay()} />
+          )}
         </DownloadScopeSection>
       )}
 
@@ -471,6 +483,8 @@ export default function PackingListBulk() {
                 apiFunctions={apiFunctions}
                 initialData={data}
                 loading={isFetching}
+                loadError={isError}
+                onRetry={invalidateData}
                 onSaveSuccess={onSaveSuccess}
                 onDeleteSuccess={onDeleteSuccess}
                 permissions={READ_ONLY_PERMISSION}

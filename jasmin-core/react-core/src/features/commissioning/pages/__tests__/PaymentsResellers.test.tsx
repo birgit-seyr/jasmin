@@ -245,6 +245,8 @@ vi.mock("@shared/tables", async () => {
       columns,
       initialData,
       onSelectedRowsChange,
+      loadError,
+      onRetry,
     }: {
       columns?: Array<{
         key?: string;
@@ -255,6 +257,8 @@ vi.mock("@shared/tables", async () => {
       }>;
       initialData?: Array<Record<string, unknown>>;
       onSelectedRowsChange?: (ids: (string | number)[]) => void;
+      loadError?: boolean;
+      onRetry?: () => void;
     }) => {
       const rows = initialData ?? [];
       const actionsCol = columns?.find((c) => c.key === "actions");
@@ -281,6 +285,11 @@ vi.mock("@shared/tables", async () => {
           >
             select-first
           </button>
+          {loadError && (
+            <button data-testid="retry" onClick={onRetry}>
+              retry
+            </button>
+          )}
           <span data-testid="row-count">{rows.length}</span>
           <span data-testid="column-keys">
             {columns?.map((c) => c.key).join(",")}
@@ -411,6 +420,23 @@ describe("PaymentsResellers mount", () => {
     expect(screen.getByTestId("show-only-not-paid")).toBeInTheDocument();
     expect(screen.getByTestId("editable-table")).toBeInTheDocument();
     expect(screen.getByTestId("explainer")).toBeInTheDocument();
+  });
+
+  it("tells the table about a failed load and loads again on retry", async () => {
+    ordersOverviewHookMock.mockReturnValue({ data: undefined, isError: true });
+    const client = makeQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    render(
+      <QueryClientProvider client={client}>
+        <PaymentsResellers />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(screen.getByTestId("retry"));
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["orders", ordersOverviewHookMock.mock.lastCall![0] as unknown],
+    });
   });
 });
 

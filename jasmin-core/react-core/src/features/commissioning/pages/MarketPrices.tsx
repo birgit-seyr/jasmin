@@ -92,8 +92,11 @@ export default function MarketPrices() {
   );
   // ``isFetching``, not ``isLoading``: with the global ``staleTime: 0`` a
   // revisited week has ``isLoading === false`` while it refetches.
-  const { data: prices, isFetching } =
-    useCommissioningMarketPricesList(listParams);
+  const {
+    data: prices,
+    isFetching,
+    isError,
+  } = useCommissioningMarketPricesList(listParams);
   // The cached rows themselves, not copies: the table keeps a row it saved
   // only while the list hands back the same object for it.
   const allPrices = useMemo<TableRecord[]>(
@@ -302,6 +305,8 @@ export default function MarketPrices() {
         focusIndex="name"
         initialData={shownPrices}
         loading={isFetching}
+        loadError={isError}
+        onRetry={invalidateData}
         customSave={customSave}
         customEdit={customEdit}
         onSaveSuccess={handleSaveSuccess}

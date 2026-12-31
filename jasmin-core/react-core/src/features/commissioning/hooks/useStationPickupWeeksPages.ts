@@ -15,8 +15,8 @@ interface Station {
 /**
  * The pickup lists over several weeks from ``year``/``week`` on, for each of
  * the day's ``stations`` that has a member there in one of the weeks. Loads
- * only while ``enabled``; ``null`` until every station's list is in, or when
- * none has members.
+ * only while ``enabled``. The day's pages are ``null`` until every station's
+ * list is in, or when none has members; one station's need only its own.
  */
 export function useStationPickupWeeksPages({
   year,
@@ -51,13 +51,8 @@ export function useStationPickupWeeksPages({
   });
 
   const pagesByStation = useMemo(() => {
-    if (
-      loadedDay === null ||
-      queries.length === 0 ||
-      queries.some((query) => query.isLoading)
-    )
-      return null;
     const pages = new Map<string, PickupWeeksPageData>();
+    if (loadedDay === null) return pages;
     stations.forEach((station, index) => {
       const pickupWeeks = queries[index]?.data;
       if (!pickupWeeks || pickupWeeks.rows.length === 0) return;
@@ -90,15 +85,26 @@ export function useStationPickupWeeksPages({
   }, [loadedDay, queries, stations, formatDate, week, tenantT]);
 
   const dayPages = useMemo(() => {
-    const pages = pagesByStation ? [...pagesByStation.values()] : [];
+    if (queries.some((query) => query.data === undefined)) return null;
+    const pages = [...pagesByStation.values()];
     return pages.length > 0 ? pages : null;
-  }, [pagesByStation]);
+  }, [queries, pagesByStation]);
 
-  /** The one station's list, ``null`` while loading or without members. */
+  /** The one station's list, ``null`` until it is in or without members. */
   const stationPages = (stationId: string | null): PickupWeeksPageData[] | null => {
-    const page = stationId ? pagesByStation?.get(stationId) : undefined;
+    const page = stationId ? pagesByStation.get(stationId) : undefined;
     return page ? [page] : null;
   };
 
-  return { dayPages, stationPages };
+  return {
+    dayPages,
+    stationPages,
+    /** A station's list failed to load; a failed refetch keeps the list it has. */
+    failed: queries.some((query) => query.isError && query.data === undefined),
+    retry: () => {
+      queries.forEach((query) => {
+        if (query.isError) void query.refetch();
+      });
+    },
+  };
 }

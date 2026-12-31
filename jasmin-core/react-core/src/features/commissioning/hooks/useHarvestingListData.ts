@@ -104,10 +104,13 @@ export function useHarvestingListData({
 
   // The selected week is the harvest's week.
   const harvestWeek = selectedWeek;
-  const { getRelatedDays, isLoaded: daysLoaded } = useCurrentDays(
-    harvestWeek,
-    selectedYear,
-  );
+  const {
+    getRelatedDays,
+    isLoaded: daysLoaded,
+    error: relatedDaysError,
+    failed: relatedDaysFailed,
+    refetch: refetchRelatedDays,
+  } = useCurrentDays(harvestWeek, selectedYear);
 
   const deliveryDaysForHarvesting = useMemo(() => {
     if (!daysLoaded || selectedDay === null) {
@@ -153,10 +156,20 @@ export function useHarvestingListData({
       }),
       [nextWeek],
     );
-  const { shareDeliveryDays } = useShareDeliveryDays(shareDeliveryDaysParams);
-  const { shareDeliveryDays: nextWeekShareDeliveryDays } = useShareDeliveryDays(
-    nextWeekShareDeliveryDaysParams,
-  );
+  const {
+    shareDeliveryDays,
+    pending: shareDeliveryDaysPending,
+    error: shareDeliveryDaysError,
+    failed: shareDeliveryDaysFailed,
+    refetch: refetchShareDeliveryDays,
+  } = useShareDeliveryDays(shareDeliveryDaysParams);
+  const {
+    shareDeliveryDays: nextWeekShareDeliveryDays,
+    pending: nextWeekShareDeliveryDaysPending,
+    error: nextWeekShareDeliveryDaysError,
+    failed: nextWeekShareDeliveryDaysFailed,
+    refetch: refetchNextWeekShareDeliveryDays,
+  } = useShareDeliveryDays(nextWeekShareDeliveryDaysParams);
   const variationsTotalsFilters = useMemo(() => {
     if (deliveryDaysForHarvesting.length === 0) return undefined;
     const deliveryDays = deliveryDaysForHarvesting.flatMap((dayNumber) => {
@@ -193,14 +206,33 @@ export function useHarvestingListData({
   // raw (and filtered to non-zero, matching the card's hideZero default)
   // so the printed sheet's box counts are identical numbers. Both count only
   // the harvest shares (vegetables and fruit).
-  const { entries: aggregatedVariationsTotals } = useAggregatedVariationsTotals(
-    variationsTotalsFilters,
-    harvestedShareOptions,
-  );
+  const { entries: aggregatedVariationsTotals, loaded: totalsLoaded } =
+    useAggregatedVariationsTotals(
+      variationsTotalsFilters,
+      harvestedShareOptions,
+    );
   const variationsTotals = useMemo(
     () => aggregatedVariationsTotals.filter((v) => v.totalQuantity > 0),
     [aggregatedVariationsTotals],
   );
+
+  // Without the related days or a week's delivery days the filters above lack
+  // a delivery, which the totals can't tell from one that isn't there.
+  const deliveryDaysFailed =
+    relatedDaysFailed ||
+    shareDeliveryDaysFailed ||
+    nextWeekShareDeliveryDaysFailed;
+  const retryDeliveryDays = () => {
+    if (relatedDaysError) refetchRelatedDays();
+    if (shareDeliveryDaysError) void refetchShareDeliveryDays();
+    if (nextWeekShareDeliveryDaysError) void refetchNextWeekShareDeliveryDays();
+  };
+  const variationsTotalsReady =
+    daysLoaded &&
+    !shareDeliveryDaysPending &&
+    !nextWeekShareDeliveryDaysPending &&
+    !deliveryDaysFailed &&
+    totalsLoaded;
 
   // ── Summary query + row pipeline ──
 
@@ -226,6 +258,7 @@ export function useHarvestingListData({
     data: rawData,
     isLoading: loading,
     isFetching,
+    isError,
   } = useCommissioningDocumentationSummarySummaryRetrieve(listParams);
 
   const data = useMemo(() => {
@@ -461,15 +494,19 @@ export function useHarvestingListData({
   return {
     loading,
     isFetching,
+    isError,
     filteredData,
     sheetRows,
     plotGroupFirstIds,
     crateSummary,
     deliveryDaysForHarvesting,
     deliveryDateOf,
+    deliveryDaysFailed,
+    retryDeliveryDays,
     variationsTotalsFilters,
     harvestedShareOptions,
     variationsTotals,
+    variationsTotalsReady,
     invalidateData,
     onSaveSuccess,
     onDeleteSuccess,

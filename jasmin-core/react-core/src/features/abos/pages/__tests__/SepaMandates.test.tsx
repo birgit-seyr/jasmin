@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   roles: ["office"] as string[],
   settings: {} as Record<string, unknown>,
   profiles: [] as unknown[],
+  isError: false,
   patch: vi.fn(),
   refetch: vi.fn(),
   notify: { success: vi.fn(), error: vi.fn() },
@@ -62,6 +63,7 @@ vi.mock(
     usePaymentsBillingProfilesList: () => ({
       data: state.profiles,
       isLoading: false,
+      isError: state.isError,
       refetch: state.refetch,
     }),
     usePaymentsBillingProfilesPartialUpdate: () => ({
@@ -171,6 +173,7 @@ beforeEach(() => {
   state.roles = ["office"];
   state.settings = {};
   state.profiles = [];
+  state.isError = false;
   state.patch.mockReset().mockResolvedValue({});
   state.refetch.mockReset();
   state.notify.success.mockReset();
@@ -215,6 +218,16 @@ describe("SepaMandates", () => {
     expect(rowOf("On SEPA")).toHaveTextContent("sepa.status_ready");
     expect(rowOf("Withdrawn")).toHaveTextContent("sepa.status_revoked");
     expect(screen.queryByText("Pays by transfer")).not.toBeInTheDocument();
+  });
+
+  it("says when the mandates failed to load, and loads them again", async () => {
+    state.isError = true;
+    renderPage();
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(state.refetch).toHaveBeenCalledOnce();
   });
 
   it("deactivates an active mandate after confirmation", async () => {

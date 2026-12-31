@@ -104,6 +104,29 @@ function pdfFilename({
   return generatePdfFilename([title, resellerLabel, period]);
 }
 
+function customEdit(record: TableRecord, form: FormInstance) {
+  // If it's a new row (key === -1), set default values
+  if (isNewRow(record)) {
+    const defaultValues = {
+      size: "M",
+    };
+
+    form.setFieldsValue(defaultValues);
+    return { ...record, ...defaultValues };
+  }
+
+  const updatedRecord = {
+    ...record,
+    additional_theoretical_purchase: record.amount_per_pu
+      ? Number(record.additional_theoretical_purchase_amount) /
+        Number(record.amount_per_pu)
+      : "",
+  };
+
+  form.setFieldsValue(updatedRecord);
+  return updatedRecord;
+}
+
 export default function PurchaseList() {
   const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
     useYearWeekState();
@@ -184,16 +207,27 @@ export default function PurchaseList() {
       };
     }, [selectedYear, selectedWeek]);
 
-  const { data: rawCurrentWeek, isFetching: currentWeekFetching } =
-    useCommissioningDocumentationSummarySummaryRetrieve(listParams);
+  const {
+    data: rawCurrentWeek,
+    isFetching: currentWeekFetching,
+    isError: currentWeekFailed,
+  } = useCommissioningDocumentationSummarySummaryRetrieve(listParams);
 
-  const { data: rawNextWeek, isFetching: nextWeekFetching } =
-    useCommissioningDocumentationSummarySummaryRetrieve(nextWeekParams, {
-      query: { enabled: includeNextWeek },
-    });
+  const {
+    data: rawNextWeek,
+    isFetching: nextWeekFetching,
+    isError: nextWeekFailed,
+  } = useCommissioningDocumentationSummarySummaryRetrieve(nextWeekParams, {
+    query: { enabled: includeNextWeek },
+  });
 
   // Both weeks feed the table; show the spinner while either is in flight.
   const isFetching = currentWeekFetching || nextWeekFetching;
+  const loadFailed = currentWeekFailed || (includeNextWeek && nextWeekFailed);
+  // The sheet names every week it is for, so it waits for each one's amounts.
+  const weeksLoaded =
+    rawCurrentWeek !== undefined &&
+    (!includeNextWeek || rawNextWeek !== undefined);
 
   // Directional casts at the orval boundary: the raw rows don't carry the
   // table-only ``key`` yet (EditableTable derives it from ``id``).
@@ -344,29 +378,6 @@ export default function PurchaseList() {
     },
     [selectedYear, selectedWeek, selectedReseller, t],
   );
-
-  const customEdit = useCallback((record: TableRecord, form: FormInstance) => {
-    // If it's a new row (key === -1), set default values
-    if (isNewRow(record)) {
-      const defaultValues = {
-        size: "M",
-      };
-
-      form.setFieldsValue(defaultValues);
-      return { ...record, ...defaultValues };
-    }
-
-    const updatedRecord = {
-      ...record,
-      additional_theoretical_purchase: record.amount_per_pu
-        ? Number(record.additional_theoretical_purchase_amount) /
-          Number(record.amount_per_pu)
-        : "",
-    };
-
-    form.setFieldsValue(updatedRecord);
-    return updatedRecord;
-  }, []);
 
   const columns: EditableColumnConfig<TableRecord>[] = [
     {
@@ -611,6 +622,7 @@ export default function PurchaseList() {
         supplier={selectedResellerLabel}
         filename={generateFilename}
         buttonText={t("download.purchase_list")}
+        isReady={weeksLoaded}
         t={tenantT}
       />
 
@@ -624,6 +636,8 @@ export default function PurchaseList() {
         focusIndex="share_article_name"
         initialData={processedData}
         loading={isFetching}
+        loadError={loadFailed}
+        onRetry={invalidateData}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         customSave={customSave}

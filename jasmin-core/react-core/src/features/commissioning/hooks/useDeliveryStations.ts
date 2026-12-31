@@ -39,7 +39,7 @@ export const useDeliveryStations = (
 ) => {
   const queryParams = stationListParams(params);
 
-  const { data, isLoading, error } = useCommissioningDeliveryStationsList(queryParams, {
+  const { data, isLoading, isError, error, refetch } = useCommissioningDeliveryStationsList(queryParams, {
     // By default the fetch waits for a ``delivery_day`` (the selector's
     // day-scoped use). Callers that want ALL active stations regardless of day
     // pass ``{ enabled: true }``.
@@ -55,6 +55,11 @@ export const useDeliveryStations = (
     deliveryStations,
     loading: isLoading,
     error,
+    /** The list failed to load; a failed refetch keeps the list it has. */
+    failed: isError && data === undefined,
+    retry: () => {
+      if (isError) void refetch();
+    },
     /** The list came back empty: the day serves no delivery station. */
     noStationsListed: data !== undefined && data.length === 0,
   };
@@ -66,7 +71,15 @@ const combineStationsPerDay = (
   results: UseQueryResult<DeliveryStation[], ErrorResponse>[],
 ) => ({
   stationsPerDay: results.map((result) => toOptions(result.data, deliveryStationLabel)),
-  loading: results.some((result) => result.isLoading),
+  /** Every day's list is in; until then a day without stations may have some. */
+  loaded: results.every((result) => result.data !== undefined),
+  /** A day's list failed to load; a failed refetch keeps the list it has. */
+  failed: results.some((result) => result.isError && result.data === undefined),
+  retry: () => {
+    results.forEach((result) => {
+      if (result.isError) void result.refetch();
+    });
+  },
 });
 
 /**

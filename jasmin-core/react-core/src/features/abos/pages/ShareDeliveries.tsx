@@ -38,7 +38,6 @@ import {
   useDateFormat,
   useDeliveryStationDays,
   useNoteColumn,
-  useTableRowSelection,
   useTenant,
   useVariationLabel,
   useYearWeekState,
@@ -138,19 +137,6 @@ export default function ShareDeliveries() {
   const variationLabel = useVariationLabel();
   const { noteColumn } = useNoteColumn({ disabled: true });
 
-  // row selection state and handler:
-  const {
-    selectedRowKeys,
-    onSelectedRowsChange: handleRowSelectionChange,
-    rowSelection: rowSelectionConfig,
-  } = useTableRowSelection((record: ShareDeliveryRecord) =>
-    Boolean(
-      isNewRow(record) ||
-      (record.delivery_date &&
-        dayjs(record.delivery_date).isSameOrBefore(dayjs(), "day")),
-    ),
-  );
-
   // Capacity is shown per row as ``(occupied/capacity)`` for the row's week,
   // keyed ``${selectedYear}-${week}``. Fetch the capacity window for the whole
   // selected year, week 53 included where the year has one, so every row's key
@@ -221,10 +207,14 @@ export default function ShareDeliveries() {
   // ``isFetching`` (not ``isLoading``): each selector changes the query key,
   // and with the global ``staleTime: 0`` a revisited (cached) key would have
   // ``isLoading === false`` → no spinner.
-  const { data: rawData, isFetching } =
-    useCommissioningShareDeliveryOverviewList(listParams, {
-      query: { enabled: !!selectedYear },
-    });
+  const {
+    data: rawData,
+    isFetching,
+    isError,
+    refetch,
+  } = useCommissioningShareDeliveryOverviewList(listParams, {
+    query: { enabled: !!selectedYear },
+  });
 
   // Single directional cast at the generated-client boundary: the overview
   // rows flow into the table as ``ShareDeliveryRecord`` (the ``key`` field
@@ -493,6 +483,8 @@ export default function ShareDeliveries() {
         focusIndex="delivery_week"
         initialData={data}
         loading={isFetching}
+        loadError={isError}
+        onRetry={() => void refetch()}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         customSave={customSave}
@@ -500,9 +492,6 @@ export default function ShareDeliveries() {
         permissions={permissions}
         pagination={true}
         showSearchBar={true}
-        rowSelection={rowSelectionConfig}
-        onSelectedRowsChange={handleRowSelectionChange}
-        selectedRowKeys={selectedRowKeys}
         rowClassName={rowClassName}
       />
 
