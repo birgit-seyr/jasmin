@@ -135,7 +135,7 @@ test-cross-stack:
 makemigrations:
 	cd $(DJANGO_DIR) && $(PYTHON) manage.py makemigrations
 
-# Replace lines 18-23 with:
+# The shared schema first, then every tenant's.
 migrate:
 	cd $(DJANGO_DIR) && $(PYTHON) manage.py migrate_schemas --shared
 	cd $(DJANGO_DIR) && $(PYTHON) manage.py migrate_schemas --tenant
@@ -170,7 +170,8 @@ generate-frontend-api:
 	cd $(REACT_DIR) && npm run generate-api
 	@echo "🔧 Frontend client regenerated under $(REACT_DIR)/src/shared/api/generated/"
 
-# this one is used
+# Both steps in order, after a backend API change. Needs DEBUG=True in the
+# environment (`DEBUG=True make generate-api`), or the boot guards stop the first.
 .PHONY: generate-api
 generate-api: generate-schema generate-frontend-api
 	@echo "✅ API generated successfully!"
@@ -179,8 +180,9 @@ generate-api: generate-schema generate-frontend-api
 shell: 
 	cd $(DJANGO_DIR) && $(PYTHON) manage.py shell
 
+# A shell in one tenant's schema, e.g.  make shell-tenant SCHEMA=e2e  (default: test)
 shell-tenant:
-	cd $(DJANGO_DIR) && $(PYTHON) manage.py tenant_command shell --schema=test_tenant
+	cd $(DJANGO_DIR) && $(PYTHON) manage.py tenant_command shell --schema=$(or $(SCHEMA),test)
 
 # Load specific fixture from specific app
 loaddata-app:
@@ -207,11 +209,10 @@ format:
 format-fix:
 	$(COMPOSE_DEV) exec backend ruff format apps config core scripts
 
-# ruff runs against a frozen baseline, same shape as mypy below: the strict
-# rules (E,F,B,BLE,UP,I) have no baseline entries so they still fail hard, while
-# the hygiene rules (N naming, C901 complexity, PLR0913/PLR0915 size) are held at
-# the 201 findings that predate them. Fix findings, then `make ruff-freeze` and
-# commit the smaller baseline. This is exactly what CI runs.
+# ruff runs against a frozen baseline, same shape as mypy below: only the hygiene
+# rules (N naming, C901 complexity, PLR0913/PLR0915 size) have entries there, so
+# any other finding fails. Fix findings, then `make ruff-freeze` and commit the
+# smaller baseline. This is exactly what CI runs.
 .PHONY: ruff
 ruff:
 	$(COMPOSE_DEV) exec backend python scripts/ruff_baseline.py check
@@ -224,7 +225,7 @@ ruff-freeze:
 # findings have no autofix and are left for a human.
 .PHONY: ruff-fix
 ruff-fix:
-	$(COMPOSE_DEV) exec backend ruff check apps core config --fix
+	$(COMPOSE_DEV) exec backend ruff check apps config core scripts --fix
 
 # One-way import layering: apps/commissioning must stay extractable, apps/shared
 # must stay the bottom layer. Known extraction blockers are named exemptions
@@ -386,6 +387,17 @@ schema-check:
 	  | diff -u $(REACT_DIR)/schema.yml - \
 	  || { echo "✗ schema.yml is out of date. Run: make generate-api"; exit 1; }
 
+# Runs orval on schema.yml and fails when that changes the generated client,
+# which is then already regenerated in place. Compared with a copy, not with
+# git, as the client is usually uncommitted when `make check` runs.
+.PHONY: client-check
+client-check:
+	@before=$$(mktemp -d) && trap 'rm -rf "$$before"' EXIT \
+	  && cp -R $(REACT_DIR)/src/shared/api/generated/. "$$before" \
+	  && $(COMPOSE_DEV) exec -T frontend npm run generate-api \
+	  && { diff -rq "$$before" $(REACT_DIR)/src/shared/api/generated \
+	    || { echo "✗ The generated API client was out of date. It has been regenerated: commit it."; exit 1; }; }
+
 # CI's oasdiff check: fails when schema.yml breaks the API of the newest v* tag
 # or of origin/main for the tabs still open on them. A deliberate break goes into
 # scripts/api_breaking_changes.ignore with its reason.
@@ -429,7 +441,7 @@ release:
 # runs on the host (test-local), as in CI's checkout: some tests read repo files
 # outside django-core (scripts/, backups/), which the backend container lacks.
 BACKEND_GATES = format ruff import-contracts module-length vulture mypy migrations-check schema-check api-breaking-changes audit-backend
-FRONTEND_GATES = type-check lint lint-pins knip audit-frontend
+FRONTEND_GATES = client-check type-check lint lint-pins knip audit-frontend
 
 .PHONY: check
 check: deps-check lock-check secrets lint-shell $(BACKEND_GATES) $(FRONTEND_GATES) test-local test-frontend size

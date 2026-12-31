@@ -224,7 +224,7 @@ jobs:
             section "Backend (mutmut)" "$BACKEND_RESULT" "$BACKEND_SUMMARY"
             echo "## Pinned tools Dependabot doesn't read"
             echo
-            echo "Check each for a newer release. One named in several places (the number) moves in all of them; the postgres tag follows docker-compose.yml, Poetry follows poetry.lock, and the pre-commit revs follow the gitleaks image and the ruff in poetry.lock."
+            echo "Check each for a newer release. One named in several places (the number) moves in all of them; the postgres tag follows docker-compose.yml, Poetry follows poetry.lock, and the pre-commit rev follows the gitleaks image."
             echo
             echo '```'
             pins

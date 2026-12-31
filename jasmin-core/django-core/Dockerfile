@@ -125,16 +125,20 @@ CMD ["runserver"]
 # -----------------------------------------------------------------------------
 FROM base AS runtime
 
-# The security fixes the distribution has shipped since the base image was
-# published, so the image carries them on the day it is built; then the
-# non-root user.
-RUN apt-get update && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd --system django && useradd --system --gid django --home /app django
+# The non-root user.
+RUN groupadd --system django && useradd --system --gid django --home /app django
 
 # Bring in the venv from the builder stage (without dev deps).
 COPY --from=builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:${PATH}"
+
+# The security fixes the distribution has shipped since the base image was
+# published. deploy.sh passes the day, which is part of this step's cache key:
+# the first build of a day installs them again instead of reusing an older
+# layer. Below the venv, which every release kept would otherwise store anew.
+ARG SYSTEM_PACKAGES_DATE=""
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 
 # The source stays root's, so code running as django can't rewrite the app it
 # runs; django owns only what the app writes: static files, media and logs.

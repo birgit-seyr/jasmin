@@ -4,9 +4,13 @@
 # runs INSIDE the gateway's nginx image, with the repo's nginx/ directory at
 # /work; from the repo root:
 #
-#   docker run --rm -v "$PWD/nginx:/work:ro" \
+#   docker network create gateway-check
+#   docker run --rm --network gateway-check \
+#     --network-alias backend --network-alias frontend \
+#     -v "$PWD/nginx:/work:ro" \
 #     -v "$PWD/scripts/check_gateway_config.sh:/check.sh:ro" \
 #     <the gateway's image in docker-compose.yml> sh /check.sh
+#   docker network rm gateway-check
 #
 # It renders the config through nginx/render_config.sh, as the gateway does,
 # with the origin gate off and on, runs `nginx -t` on each, and serves both:
@@ -16,14 +20,13 @@
 # token of a mailed link and carries the backend's request id. Last it runs the
 # gateway's refresh of the edge list (nginx/refresh_bunny_edges.sh) on answers
 # read from files. A throwaway self-signed certificate satisfies the
-# ssl_certificate paths, and the hosts entry lets nginx resolve the upstream
-# names.
+# ssl_certificate paths. nginx asks Docker's DNS for the upstream names, which
+# only a network created by hand has; the aliases point both at this container.
 # =============================================================================
 set -eu
 apk add --no-cache openssl curl >/dev/null 2>&1
 export FRONTEND_DOMAIN=ci.example.test SUPER_ADMIN_SUBDOMAIN=adminci
 export BACKEND_HOST=backend BACKEND_PORT=8000 FRONTEND_HOST=frontend FRONTEND_PORT=80
-echo "127.0.0.1 backend frontend" >> /etc/hosts
 mkdir -p /etc/letsencrypt/live/$FRONTEND_DOMAIN /etc/nginx/templates /etc/nginx/bunny_edges
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
   -keyout /etc/letsencrypt/live/$FRONTEND_DOMAIN/privkey.pem \
@@ -86,6 +89,7 @@ check_config
 # Off, the edge's address stays the client: a forwarded one isn't trusted.
 echo "set_real_ip_from 127.0.0.1;" > /etc/nginx/bunny_edges/edges.conf
 nginx
+sleep 1  # nginx's first lookup of the upstream names
 upstream_headers -H 'X-Origin-Secret: anything' > /tmp/off
 grep -qx 'X-Real-IP: 127.0.0.1' /tmp/off || { echo "FAIL: with the gate off the client IP came from X-Forwarded-For"; cat /tmp/off; exit 1; }
 grep -qE '^X-Forwarded-For: .*, 127\.0\.0\.1$' /tmp/off || { echo "FAIL: with the gate off X-Forwarded-For doesn't end with the peer"; cat /tmp/off; exit 1; }
@@ -147,6 +151,7 @@ check_config
 # closed (curl reports 000); with either secret, or for /health/, it is
 # proxied (the CI container has no backend, so 502 or the port-80 redirect).
 nginx
+sleep 1  # nginx's first lookup of the upstream names
 expect closed "$(code $tenant /)" "tenant without a secret"
 expect closed "$(code $tenant /api/ -H 'X-Origin-Secret: wrong')" "tenant with a wrong secret"
 expect closed "$(code $tenant /api/ -H 'X-Origin-Secret: ')" "tenant with an empty secret"

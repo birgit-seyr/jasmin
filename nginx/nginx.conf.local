@@ -33,8 +33,17 @@ http {
     gzip_types text/plain text/css application/json application/javascript
                text/xml application/xml application/xml+rss image/svg+xml;
 
-    upstream jasmin_backend  { server backend:8000; }
-    upstream jasmin_frontend { server frontend:5173; }
+    # Looked up again every ten seconds through Docker's DNS, as on the
+    # production gateway: a recreated container gets a new address.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    upstream jasmin_backend {
+        zone jasmin_backend 64k;
+        server backend:8000 resolve;
+    }
+    upstream jasmin_frontend {
+        zone jasmin_frontend 64k;
+        server frontend:5173 resolve;
+    }
 
     # Map for websocket upgrade (Vite HMR)
     map $http_upgrade $connection_upgrade {

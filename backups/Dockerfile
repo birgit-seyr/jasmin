@@ -8,12 +8,17 @@
 # starts a database server of its own.
 FROM postgres:18-alpine
 
-# apk upgrade: the security fixes Alpine has shipped since the base image was
-#         published, so the image carries them on the day it is built.
 # gnupg: AES256 symmetric encryption piped through backup.sh.
 # rclone: optional off-host push (scaffold) — used only when RCLONE_REMOTE is
 #         set; harmless to ship otherwise.
-RUN apk upgrade --no-cache && apk add --no-cache gnupg rclone
+RUN apk add --no-cache gnupg rclone
+
+# The security fixes Alpine has shipped since the base image was published, the
+# two packages above included. deploy.sh passes the day, which is part of this
+# step's cache key: the first build of a day installs them again instead of
+# reusing an older layer.
+ARG SYSTEM_PACKAGES_DATE=""
+RUN apk upgrade --no-cache
 
 COPY backup.sh /usr/local/bin/backup.sh
 RUN chmod +x /usr/local/bin/backup.sh

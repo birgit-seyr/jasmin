@@ -225,15 +225,15 @@ for image in $IMAGES; do
     docker tag "${image%:*}:${RELEASE}" "$image"
 done
 # From here the tag the services run points at ${RELEASE}. A step that fails is
-# recorded and the rest still runs: the gateway has to follow whichever
-# containers were recreated, and the probe says what the stack serves.
+# recorded and the rest still runs: the gateway is still recreated, and the
+# probe says what the stack serves.
 switched=1
 log "recreating the containers on ${RELEASE} (up -d waits until the backend is healthy)"
 docker compose up -d --no-build backend huey frontend backup || switched=0
-# nginx resolves the upstreams once, at startup — see deploy.sh. Recreated, not
-# restarted: a restart renders the checkout's template but keeps the mounts the
-# container was created with, and nginx doesn't start when the template includes
-# a file they lack.
+# The gateway renders its config only at its start. Recreated, not restarted: a
+# restart renders the checkout's template but keeps the mounts the container was
+# created with, and nginx doesn't start when the template includes a file they
+# lack.
 docker compose up -d --no-build --no-deps --force-recreate gateway || switched=0
 
 # ── readiness smoke test ─────────────────────────────────────────────────────

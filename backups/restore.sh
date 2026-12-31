@@ -125,9 +125,7 @@ set -eu
 #      nothing if the backup file was copied here since. To go by the time in
 #      its name (UTC), when the backup started, replace -newer <file> with
 #      -mmin -<minutes from that time until now>.
-#   7. docker compose up -d backend huey && docker compose restart gateway
-#      (nginx resolves the backend once, at startup, and it may come back on
-#      a new address).
+#   7. docker compose up -d backend huey
 #   8. Once the restored data has proven good, drop the replaced database
 #      with the command printed at the end. It holds personal data no later
 #      erasure reaches, as does a copy a run left unswapped or a swap back
@@ -921,7 +919,6 @@ echo ""
 echo " Only then start the app again:"
 echo ""
 echo "     docker compose up -d backend huey"
-echo "     docker compose restart gateway"
 echo ""
 if [ "$replay_pending" = "1" ]; then
     echo " Until that run has finished, backend and huey refuse to start on"

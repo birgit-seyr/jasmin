@@ -9,6 +9,8 @@ on:
   # a new advisory against main's dependencies shows up here.
   schedule:
     - cron: "17 5 * * 1"
+  # By hand it does what the weekly run does.
+  workflow_dispatch:
 
 # Cancel an in-flight run if a new commit lands on the same branch/PR.
 # Saves CI minutes and surfaces only the freshest result on a PR. The event is
@@ -18,7 +20,8 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
-# No job writes through the workflow's token.
+# Only published-images-issue writes through the workflow's token, and only
+# issues.
 permissions:
   contents: read
 
@@ -48,6 +51,20 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Generated API client is up-to-date
+        # The backend job proves schema.yml current, this step the client made
+        # from it. `git status` also lists new and deleted files.
+        # Fix when this fails: run `make generate-frontend-api` locally and
+        # commit src/shared/api/generated/.
+        run: |
+          npm run generate-api
+          changed="$(git status --porcelain src/shared/api/generated)"
+          if [ -n "$changed" ]; then
+            echo "The generated API client doesn't match schema.yml:"
+            echo "$changed"
+            exit 1
+          fi
 
       - name: Type check
         run: npm run type-check
@@ -204,12 +221,11 @@ jobs:
         # Runs the FULL rule set from pyproject.toml and fails on any finding not
         # already in jasmin-core/django-core/ruff-baseline.txt.
         #
-        # The strict rules (E,F,B,BLE,UP,I and the Django-style
-        # W291,W293,G004,RUF005,DJ012) contribute ZERO baseline entries, so
-        # anything they report is a hard failure. The hygiene rules (N naming,
-        # C901 complexity, PLR0913/PLR0915 signature and function size) carry 201
-        # accepted findings, held still by the baseline: blocking every PR on all
-        # of them would stop delivery, refusing new ones does not.
+        # Only the hygiene rules (N naming, C901 complexity, PLR0913/PLR0915
+        # signature and function size) have entries there, so any other finding
+        # is a hard failure. The accepted ones are held still by the baseline:
+        # blocking every PR on all of them would stop delivery, refusing new
+        # ones does not.
         #
         # It also fails when the baseline lists a finding ruff no longer reports,
         # so the file can only shrink: fix findings, then run
@@ -376,10 +392,13 @@ jobs:
         # serve it with the origin gate off and on, so a broken template, or a
         # gate that refuses every tenant or lets anyone in, is caught here
         # rather than in production. The image is the gateway's in
-        # docker-compose.yml, the file's only nginx tag.
+        # docker-compose.yml, the file's only nginx tag. nginx looks the
+        # upstream names up in Docker's DNS, which the default network lacks.
         run: |
           image="$(grep -m1 -oE 'nginx:[0-9.]+-alpine' docker-compose.yml)"
-          docker run --rm \
+          docker network create gateway-check
+          docker run --rm --network gateway-check \
+            --network-alias backend --network-alias frontend \
             -v "$PWD/nginx:/work:ro" \
             -v "$PWD/scripts/check_gateway_config.sh:/check.sh:ro" \
             "$image" sh /check.sh
@@ -450,6 +469,10 @@ jobs:
     name: Production images (build + boot)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      # The scan's own result, which continue-on-error hides from the job's.
+      scan: ${{ steps.published.outcome }}
+      findings: ${{ steps.published.outputs.findings }}
     # docker-smoke boots the DEV image. Production runs other build stages: the
     # backend's runtime stage (non-root, gunicorn, collectstatic under
     # DEBUG=False behind the settings' boot guards), the frontend's nginx stage
@@ -519,20 +542,39 @@ jobs:
         # nothing: a fix means moving the tag, or waiting for the image's next
         # build, which the deploy pulls for the floating tags. Their libraries
         # are scanned as well: nothing else audits Uptime Kuma's npm or
-        # GlitchTip's Python packages. Same Trivy as the step above.
-        if: github.event_name == 'schedule'
+        # GlitchTip's Python packages. Same Trivy as the step above; it exits
+        # with 10 on a finding, so any other status is a scan that failed.
+        # published-images-issue reports the images named in `findings`.
+        id: published
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         continue-on-error: true
         run: |
-          for image in $($COMPOSE config --images | grep -v '^jasmin/' | sort -u); do
+          images="$($COMPOSE config --images | grep -v '^jasmin/' | sort -u)"
+          [ -n "$images" ]
+          touch "$RUNNER_TEMP/findings.md"
+          for image in $images; do
+            status=0
+            docker run --rm -v trivy-cache:/root/.cache \
+              aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+              image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 10 --no-progress "$image" \
+              > "$RUNNER_TEMP/scan.txt" || status=$?
+            case "$status" in
+              0) ;;
+              10) echo "| $image | $(awk '/^Total: / { total += $2 } END { print total }' "$RUNNER_TEMP/scan.txt") |" >> "$RUNNER_TEMP/findings.md" ;;
+              *) echo "| $image | the scan failed |" >> "$RUNNER_TEMP/findings.md" ;;
+            esac
             {
               echo "### $image"
               echo '```'
-              docker run --rm -v trivy-cache:/root/.cache \
-                aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
-                image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress "$image" || true
+              cat "$RUNNER_TEMP/scan.txt"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           done
+          {
+            echo "findings<<FINDINGS_END"
+            cat "$RUNNER_TEMP/findings.md"
+            echo "FINDINGS_END"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Boot backend, huey and frontend on production settings
         # --wait returns once each service's healthcheck passes and fails the
@@ -686,6 +728,58 @@ jobs:
       - name: Tear down
         if: always()
         run: $COMPOSE down -v
+
+  published-images-issue:
+    name: Issue for the published images (weekly)
+    needs: prod-images
+    # Also when prod-images failed: its scan runs all the same. A manual run on
+    # another branch, whose compose file may name other tags, leaves the issue
+    # alone.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # gh issue create, edit, comment and close
+    steps:
+      - name: Open, update or close the issue
+        # One issue stays open while there is something to report, assigned to
+        # the owner, which notifies them. A comment, which notifies them too,
+        # only when the table has changed. The search takes only issues this
+        # workflow's token opened: anyone can open one under the same title.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: Vulnerabilities in the published images
+          SCAN: ${{ needs.prod-images.outputs.scan }}
+          FINDINGS: ${{ needs.prod-images.outputs.findings }}
+        run: |
+          number="$(gh issue list --state open --app github-actions --limit 200 --json number,title --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')"
+          if [ "$SCAN" = success ] && [ -z "$FINDINGS" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "The scan found nothing any more. Run: $RUN_URL"
+            fi
+            exit 0
+          fi
+          {
+            echo "HIGH and CRITICAL vulnerabilities with a fixed version, in the images production runs as published. The full tables are in the summary of the weekly CI run. A fix means moving the tag in docker-compose.yml; a floating tag gets it with the next deploy. The first run that finds nothing closes this issue."
+            echo
+            if [ "$SCAN" != success ]; then
+              echo "The scan did not finish; the run's log says why."
+              echo
+            fi
+            if [ -n "$FINDINGS" ]; then
+              echo "| Image | Findings |"
+              echo "| ----- | -------- |"
+              echo "$FINDINGS"
+            fi
+          } > "$RUNNER_TEMP/issue.md"
+          if [ -z "$number" ]; then
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md" --assignee "$GITHUB_REPOSITORY_OWNER"
+          elif [ "$(gh issue view "$number" --json body --jq .body)" != "$(cat "$RUNNER_TEMP/issue.md")" ]; then
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/issue.md"
+            gh issue comment "$number" --body "The result changed; the text above is the current one. Run: $RUN_URL"
+          fi
 
   secret-scan:
     name: Secret scan (gitleaks)

@@ -19,9 +19,8 @@ cd "$REPO_ROOT"
 [ -f .env ] || { echo "❌ .env not found"; exit 1; }
 
 # A one-off container of the gateway service: compose gives it the service's
-# image, environment, mounts and network, so the ``upstream`` hostnames
-# (backend/frontend) resolve during nginx -t. It publishes none of the
-# service's ports, and --no-deps leaves the running stack alone.
+# image, environment, mounts and network. It publishes none of the service's
+# ports, and --no-deps leaves the running stack alone.
 docker compose run --rm --no-deps --entrypoint sh gateway \
     -c "sh /etc/nginx/render_config.sh && nginx -t"
 

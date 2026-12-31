@@ -252,11 +252,16 @@ export VITE_BUILD_ID
 # where error reports (Sentry/GlitchTip) name it.
 RELEASE="$(date -u +%Y%m%d-%H%M%S)-${VITE_BUILD_ID}"
 export JASMIN_RELEASE="$RELEASE"
+# The day, for the step in each Dockerfile that installs the distribution's
+# newest packages: while the base image is unchanged, the build would otherwise
+# reuse that step from an earlier deploy. Two deploys on one day share it.
+SYSTEM_PACKAGES_DATE="${SYSTEM_PACKAGES_DATE:-$(date -u +%F)}"
+export SYSTEM_PACKAGES_DATE
 
 # Each release keeps its images under a release tag, <UTC time>-<build id>, so
 # scripts/rollback.sh can switch back to one of the last KEEP_RELEASES without
-# a rebuild. The time is in the tag because an unchanged image (the backup one,
-# mostly) keeps its old creation time across builds.
+# a rebuild. The time is in the tag because an image whose layers all come from
+# the build cache keeps its old creation time.
 KEEP_RELEASES=5
 # The release tags of repository $1, newest first.
 release_tags() {
@@ -301,7 +306,7 @@ compose_release() { IMAGE_TAG="$RELEASE" docker compose "$@"; }
 # already on the host and say so.
 if ! compose_release build --pull; then
     log "WARN: build with --pull failed — retrying with the base images already on this host"
-    compose_release build
+    compose_release build || die "the build failed (above) — nothing deployed. If the package upgrade is what fails (a mirror is down), reuse the packages of the last deploy: SYSTEM_PACKAGES_DATE=<its day, YYYY-MM-DD> ./scripts/deploy.sh. That works only while the base images and the backend's Python packages (poetry.lock) are the same as then; otherwise wait for the mirror"
 fi
 # The images that come from a registry as published (the others are built
 # above). GlitchTip's is pinned to a patch release, so its own `up` fetches it
@@ -439,12 +444,10 @@ else
     log "no glitchtip database yet — glitchtip stays stopped (see docker-compose.yml)"
 fi
 
-# nginx resolves the backend/frontend upstream hostnames ONCE, at startup.
-# `up -d` may RECREATE those containers with NEW network IPs while the
-# (config-unchanged) gateway keeps running against the stale ones — result:
-# static pages still load but every /api/ call 502s ("nobody can log in").
-# Restarting the gateway after every up forces a fresh resolve. Sub-second.
-log "restarting gateway (refresh upstream DNS after possible recreates)"
+# nginx renders its template and reads the mounted files only at its start, and
+# `up -d` leaves the gateway running while its own definition is unchanged: the
+# restart brings this release's config in. Sub-second.
+log "restarting gateway (it reads this release's config at its start)"
 docker compose restart gateway
 
 # On its own, after the gateway: a monitor that doesn't start mustn't end the

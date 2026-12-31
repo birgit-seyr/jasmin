@@ -1,13 +1,9 @@
 # Run on every `git commit` after `pre-commit install`.
 #
-# Backend formatters/linters run via pre-commit's own isolated repo hooks.
-# Version drift control: the ruff `rev:` pin below must stay in sync with what
-# `poetry show ruff` reports inside `jasmin-core/django-core`, or the hook
-# formats differently from CI. Run `pre-commit autoupdate` periodically and
-# bump pyproject.toml in tandem.
-#
-# Frontend lint runs via npm in the local repo because it needs the
-# project's eslint config + plugin tree.
+# The backend hooks run the ruff of the backend's Poetry venv on the host
+# (`poetry install` in jasmin-core/django-core), the frontend one eslint through
+# npm: both need the project's own version and config. Neither needs the dev
+# containers.
 #
 # To skip on a one-off commit:
 #   SKIP=ruff git commit -m "wip"          # skip one hook
@@ -28,10 +24,14 @@ repos:
       - id: gitleaks
 
   # ── Backend lint & format ───────────────────────────────────
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.7
+  # The ruff poetry.lock pins, so the hooks format as CI does. Poetry has to be
+  # on the PATH git sees: an editor started outside a shell may lack it, and the
+  # commit then fails with "poetry not found". --force-exclude: ruff applies its
+  # excludes (the migrations) to files named on the command line only with it.
+  - repo: local
     hooks:
       - id: ruff
+        name: ruff (backend lint)
         # The hygiene rules (naming, complexity, argument/statement counts) are
         # gated in CI through a frozen baseline (scripts/ruff_baseline.py), not
         # at commit time. ruff reports every finding in a file you touch, not just
@@ -41,13 +41,17 @@ repos:
         # without a migration, which would make those files permanently
         # uncommittable. Every other rule still blocks the commit exactly as
         # before. N818 needs no entry: it is ignored project-wide in pyproject.
-        args:
-          - --fix
-          - --extend-ignore=N801,N802,N806,N811,N814,N815,N817,C901,PLR0913,PLR0915
+        entry: poetry -P jasmin-core/django-core run ruff check --force-exclude --fix --extend-ignore=N801,N802,N806,N811,N814,N815,N817,C901,PLR0913,PLR0915
+        language: system
         files: ^jasmin-core/django-core/(apps|config|core|scripts)/.*\.py$
+        require_serial: true
       # After the lint hook, whose --fix can leave code to reformat.
       - id: ruff-format
+        name: ruff-format (backend format)
+        entry: poetry -P jasmin-core/django-core run ruff format --force-exclude
+        language: system
         files: ^jasmin-core/django-core/(apps|config|core|scripts)/.*\.py$
+        require_serial: true
 
   # ── Frontend lint ───────────────────────────────────────────
   - repo: local

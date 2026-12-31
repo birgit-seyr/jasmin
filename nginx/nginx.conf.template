@@ -122,8 +122,21 @@ http {
         application/javascript application/xml+rss
         application/atom+xml image/svg+xml;
 
-    upstream jasmin_backend  { server ${BACKEND_HOST}:${BACKEND_PORT}; keepalive 32; }
-    upstream jasmin_frontend { server ${FRONTEND_HOST}:${FRONTEND_PORT}; keepalive 32; }
+    # The containers' addresses change when they are recreated, so nginx looks
+    # them up again every ten seconds. 127.0.0.11 is Docker's DNS, on every
+    # network compose creates; valid= replaces its ten-minute TTL. `resolve`
+    # needs the shared memory of a zone.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    upstream jasmin_backend {
+        zone jasmin_backend 64k;
+        server ${BACKEND_HOST}:${BACKEND_PORT} resolve;
+        keepalive 32;
+    }
+    upstream jasmin_frontend {
+        zone jasmin_frontend 64k;
+        server ${FRONTEND_HOST}:${FRONTEND_PORT} resolve;
+        keepalive 32;
+    }
 
     # ---- Rate limiting -----------------------------------------------------
     # `login_zone`  - protects credential endpoints from brute-force / spray

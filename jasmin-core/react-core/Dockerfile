@@ -83,9 +83,11 @@ RUN npm run build
 # -----------------------------------------------------------------------------
 FROM nginx:1.31-alpine AS nginx
 
-# The security fixes Alpine has shipped since the base image was published, so
-# the image carries them on the day it is built; then our SPA-friendly config
-# in place of the default site.
+# The security fixes Alpine has shipped since the base image was published.
+# deploy.sh passes the day, which is part of this step's cache key: the first
+# build of a day installs them again instead of reusing an older layer. Then our
+# SPA-friendly config in place of the default site.
+ARG SYSTEM_PACKAGES_DATE=""
 RUN apk upgrade --no-cache \
     && rm /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf

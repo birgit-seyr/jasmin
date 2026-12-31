@@ -258,6 +258,8 @@ services:
         # Set by deploy.sh to the release it tags; error reports name it. The
         # image keeps it, so huey (same image) and a rollback report it too.
         JASMIN_RELEASE: ${JASMIN_RELEASE:-}
+        # Set by deploy.sh to the day; see the Dockerfile.
+        SYSTEM_PACKAGES_DATE: ${SYSTEM_PACKAGES_DATE:-}
     image: jasmin/backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     logging: *default-logging
@@ -380,6 +382,9 @@ services:
   backup:
     build:
       context: ./backups
+      args:
+        # Set by deploy.sh to the day; see the Dockerfile.
+        SYSTEM_PACKAGES_DATE: ${SYSTEM_PACKAGES_DATE:-}
     image: jasmin/backup:${IMAGE_TAG:-latest}
     restart: unless-stopped
     logging: *default-logging
@@ -458,6 +463,8 @@ services:
         VITE_SUPER_ADMIN_SUBDOMAIN: ${VITE_SUPER_ADMIN_SUBDOMAIN:-marillen}
         # Set by deploy.sh to the git sha; lets running apps notice a new deploy.
         VITE_BUILD_ID: ${VITE_BUILD_ID:-}
+        # Set by deploy.sh to the day; see the Dockerfile.
+        SYSTEM_PACKAGES_DATE: ${SYSTEM_PACKAGES_DATE:-}
     image: jasmin/frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     logging: *default-logging

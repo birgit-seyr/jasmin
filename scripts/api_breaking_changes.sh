@@ -8,7 +8,9 @@
 # between two releases, so a field added after the newest tag may already be in
 # use: the arguments name the commit to check for that.
 #
-# oasdiff compares the two schemas. A deliberate break goes into
+# oasdiff compares the two schemas. --flatten-allof merges each allOf first: the
+# schema writes a nullable or read-only reference as an allOf with one entry, and
+# a change inside an allOf is only a warning. A deliberate break goes into
 # scripts/api_breaking_changes.ignore with its reason; the file's header says
 # how. scripts/api_breaking_changes.levels takes rules out of the check
 # altogether (one "<rule id> NONE" per line, no comments possible there):
@@ -40,7 +42,7 @@ for revision in "$tag" "$@"; do
   git show "$revision:$schema" \
     | docker run --rm -i -v "$PWD:/repo:ro" -w /repo \
         tufin/oasdiff:v1.46.0@sha256:67581554d27e2ea46d16723da327be473d4d5480541f57dabb91fee8a7ae06cf \
-        breaking - "$schema" --fail-on ERR \
+        breaking - "$schema" --flatten-allof --fail-on ERR \
         --err-ignore scripts/api_breaking_changes.ignore \
         --severity-levels scripts/api_breaking_changes.levels \
     || failed=1

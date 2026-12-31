@@ -40,3 +40,14 @@ PATCH /api/commissioning/my_member_data/ removed the required property `account_
 PATCH /api/commissioning/my_member_data/ removed the required property `iban_stored` from the response with the `200` status
 POST /api/commissioning/my_membership/cancel/ removed the required property `account_owner_stored` from the response with the `200` status
 POST /api/commissioning/my_membership/cancel/ removed the required property `iban_stored` from the response with the `200` status
+
+# The data export leaves out the member record's own bank details for the same
+# reason. The app only saves the export as a file and reads neither field.
+GET /api/gdpr/admin/members/{member_id}/subject-access/ removed the required property `member/account_owner` from the response with the `200` status
+GET /api/gdpr/admin/members/{member_id}/subject-access/ removed the required property `member/iban` from the response with the `200` status
+GET /api/gdpr/admin/resellers/{reseller_id}/subject-access/ removed the required property `member/account_owner` from the response with the `200` status
+GET /api/gdpr/admin/resellers/{reseller_id}/subject-access/ removed the required property `member/iban` from the response with the `200` status
+GET /api/gdpr/my-data/ removed the required property `member/account_owner` from the response with the `200` status
+GET /api/gdpr/my-data/ removed the required property `member/iban` from the response with the `200` status
+GET /api/gdpr/my-data/export/ removed the required property `member/account_owner` from the response with the `200` status
+GET /api/gdpr/my-data/export/ removed the required property `member/iban` from the response with the `200` status
