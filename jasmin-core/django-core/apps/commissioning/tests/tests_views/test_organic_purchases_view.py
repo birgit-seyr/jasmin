@@ -245,26 +245,68 @@ class TestOrganicPurchasesRange:
 
 @pytest.mark.django_db
 class TestOrganicPurchasesOrderAndQueries:
-    def test_rows_run_by_week_then_article_then_seller(self, api_client, tenant):
+    def test_rows_run_by_article_then_seller_then_week(self, api_client, tenant):
         onions, apples = _article("Zwiebeln"), _article("Äpfel")
         first = ResellerFactory(contact__company_name="Ökohof Adler")
         second = ResellerFactory(contact__company_name="Gärtnerei Zander")
         _purchase(apples, seller=first, delivery_week=16)
         _purchase(onions, seller=first)
         _purchase(apples, seller=first)
-        _purchase(apples, seller=second)
+        _purchase(apples, seller=second, delivery_week=16)
 
         rows = _rows(api_client, "2026-04-06", "2026-04-19")
 
         assert [
-            (row["delivery_week"], row["share_article_name"], row["seller_name"])
+            (row["share_article_name"], row["seller_name"], row["delivery_week"])
             for row in rows
         ] == [
-            (15, "Äpfel", "Gärtnerei Zander"),
-            (15, "Äpfel", "Ökohof Adler"),
-            (15, "Zwiebeln", "Ökohof Adler"),
-            (16, "Äpfel", "Ökohof Adler"),
+            ("Äpfel", "Gärtnerei Zander", 16),
+            ("Äpfel", "Ökohof Adler", 15),
+            ("Äpfel", "Ökohof Adler", 16),
+            ("Zwiebeln", "Ökohof Adler", 15),
         ]
+
+    def test_another_unit_does_not_split_a_seller_from_its_weeks(
+        self, api_client, tenant
+    ):
+        article = _article()
+        first = ResellerFactory(contact__company_name="Biohof Adler")
+        second = ResellerFactory(contact__company_name="Biohof Zander")
+        for seller in (second, first):
+            for unit in ("PCS", "KG"):
+                for week in (16, 15):
+                    _purchase(article, seller=seller, unit=unit, delivery_week=week)
+
+        rows = _rows(api_client, "2026-04-06", "2026-04-19")
+
+        assert [
+            (row["seller_name"], row["delivery_week"], row["unit"]) for row in rows
+        ] == [
+            (name, week, unit)
+            for name in ("Biohof Adler", "Biohof Zander")
+            for week in (15, 16)
+            for unit in ("KG", "PCS")
+        ]
+
+    def test_two_sellers_of_one_name_each_keep_their_weeks_together(
+        self, api_client, tenant
+    ):
+        article = _article()
+        sellers = [
+            ResellerFactory(
+                contact__company_name="Biohof Huber", organic_control_number=number
+            )
+            for number in ("DE-ÖKO-001", "DE-ÖKO-006")
+        ]
+        for week in (15, 16):
+            for seller in sellers:
+                _purchase(article, seller=seller, delivery_week=week)
+
+        rows = _rows(api_client, "2026-04-06", "2026-04-19")
+
+        numbers = [row["organic_control_number"] for row in rows]
+        assert numbers[0] == numbers[1] != numbers[2] == numbers[3]
+        assert [row["delivery_week"] for row in rows] == [15, 16, 15, 16]
 
     def test_more_weeks_and_sellers_add_no_query(self, tenant):
         article = _article()

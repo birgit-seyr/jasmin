@@ -81,7 +81,8 @@ def purchases_missing_a_certificate(purchases: Iterable[Purchase]) -> set[str]:
 def organic_purchase_rows(date_from: date, date_to: date) -> list[dict[str, Any]]:
     """The documented purchases of organic and in-conversion articles in every
     ISO week the dates touch, archived ones included, summed over the storages
-    per week, article, unit, size and seller."""
+    per week, article, unit, size and seller. They run by article, then seller,
+    then week, each with the certificate valid in its week."""
     purchases = list(
         Purchase.objects.filter(
             iso_week_window_for_dates(date_from, date_to),
@@ -128,12 +129,14 @@ def organic_purchase_rows(date_from: date, date_to: date) -> list[dict[str, Any]
             "organic_certificate_missing": certificate is None,
         }
     article_order = create_share_article_sorter()
-    return sorted(
-        rows.values(),
-        key=lambda row: (
-            row["year"],
-            row["delivery_week"],
-            article_order(row),
-            alphabetical_key(row["seller_name"] or ""),
-        ),
-    )
+
+    def inspection_order(
+        entry: tuple[tuple[Any, ...], dict[str, Any]],
+    ) -> tuple[Any, ...]:
+        (*_, seller_id), row = entry
+        article, unit, size = article_order(row)
+        # The id keeps two sellers of one name apart.
+        seller = (alphabetical_key(row["seller_name"] or ""), seller_id or "")
+        return (article, seller, row["year"], row["delivery_week"], unit, size)
+
+    return [row for _, row in sorted(rows.items(), key=inspection_order)]

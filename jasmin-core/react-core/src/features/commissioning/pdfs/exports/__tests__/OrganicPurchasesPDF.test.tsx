@@ -108,25 +108,27 @@ describe("OrganicPurchasesPDF", () => {
   it("repeats the column labels on every page", () => {
     renderList();
 
-    for (const label of [
-      "commissioning.KW",
-      "commissioning.share_article",
-      "commissioning.amount",
-      `${SUPPLIER_TEXT}.supplier`,
-      `${SUPPLIER_TEXT}.certificate_number`,
-    ]) {
-      expect(
-        screen.getByText(label).closest("[data-fixed='true']"),
-      ).not.toBeNull();
-    }
+    expect(
+      screen
+        .getByText("commissioning.share_article")
+        .closest("[data-fixed='true']")!.textContent,
+    ).toBe(
+      [
+        "commissioning.share_article",
+        `${SUPPLIER_TEXT}.supplier`,
+        "commissioning.KW",
+        "commissioning.amount",
+        `${SUPPLIER_TEXT}.certificate_number`,
+      ].join(""),
+    );
   });
 
-  it("prints a purchase's week, article, amount, supplier and certificate", () => {
+  it("prints a purchase's article, supplier, week, amount and certificate", () => {
     renderList();
 
     expect(rowOf("Karotten (klein)").textContent).toBe(
-      "36/2026Karotten (klein)12,50kgGemüsebau Gruber" +
-        `${SUPPLIER_TEXT}.control_number DE-ÖKO-006Z-2026`,
+      "Karotten (klein)Gemüsebau Gruber" +
+        `${SUPPLIER_TEXT}.control_number DE-ÖKO-00636/202612,50kgZ-2026`,
     );
   });
 
@@ -134,8 +136,8 @@ describe("OrganicPurchasesPDF", () => {
     renderList();
 
     expect(rowOf("Äpfel").textContent).toBe(
-      `37/2026Äpfel${IN_CONVERSION}30StückObsthof Maier` +
-        `${SUPPLIER_TEXT}.control_number ${SUPPLIER_TEXT}.without_control_number` +
+      `Äpfel${IN_CONVERSION}Obsthof Maier` +
+        `${SUPPLIER_TEXT}.control_number ${SUPPLIER_TEXT}.without_control_number37/202630Stück` +
         `${SUPPLIER_TEXT}.without_number`,
     );
     expect(screen.getAllByText(IN_CONVERSION)).toHaveLength(1);
@@ -145,7 +147,7 @@ describe("OrganicPurchasesPDF", () => {
     renderList();
 
     expect(rowOf("Zwiebeln").textContent).toBe(
-      `38/2026Zwiebeln12,50kg${TEXT}.without_supplier${TEXT}.without_certificate`,
+      `Zwiebeln${TEXT}.without_supplier38/202612,50kg${TEXT}.without_certificate`,
     );
   });
 

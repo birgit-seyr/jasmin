@@ -150,7 +150,6 @@ function PurchaseRow({
 }) {
   return (
     <View style={rowStyle(last, styles.row)} wrap={false}>
-      <Text style={columns.week}>{purchase.week}</Text>
       <View style={columns.article}>
         <Text style={styles.article}>{purchase.article}</Text>
         {purchase.inConversion && (
@@ -159,6 +158,10 @@ function PurchaseRow({
           </Text>
         )}
       </View>
+      <View style={columns.supplier}>
+        <Supplier purchase={purchase} t={t} />
+      </View>
+      <Text style={columns.week}>{purchase.week}</Text>
       <SheetAmount
         text={purchase.amount}
         unit={purchase.unit}
@@ -166,9 +169,6 @@ function PurchaseRow({
         wholeWidth={36}
         style={columns.amount}
       />
-      <View style={columns.supplier}>
-        <Supplier purchase={purchase} t={t} />
-      </View>
       <View style={columns.certificateNumber}>
         <CertificateNumber purchase={purchase} t={t} />
       </View>
@@ -176,8 +176,8 @@ function PurchaseRow({
   );
 }
 
-/** The organic and in-conversion goods bought in a period, by week, each with
- *  its supplier and the certificate valid in that week, for the organic
+/** The organic and in-conversion goods bought in a period, by article and
+ *  supplier, each week with the certificate valid in it, for the organic
  *  inspection. A period without any prints too, as the record of that. */
 export default function OrganicPurchasesPDF({
   purchases,
@@ -199,15 +199,15 @@ export default function OrganicPurchasesPDF({
         </Text>
         <View>
           <View style={sheetStyles.columnLabels} fixed>
-            <Text style={[label, columns.week]}>{t("commissioning.KW")}</Text>
             <Text style={[label, columns.article]}>
               {t("commissioning.share_article")}
             </Text>
-            <Text style={[label, columns.amountLabel]}>
-              {t("commissioning.amount")}
-            </Text>
             <Text style={[label, columns.supplier]}>
               {t("resellers.certificates_pdf.supplier")}
+            </Text>
+            <Text style={[label, columns.week]}>{t("commissioning.KW")}</Text>
+            <Text style={[label, columns.amountLabel]}>
+              {t("commissioning.amount")}
             </Text>
             <Text style={[label, columns.certificateNumber]}>
               {t("resellers.certificates_pdf.certificate_number")}
