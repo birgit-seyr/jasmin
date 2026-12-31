@@ -138,7 +138,7 @@ implements all of them — paths refer to `apps/` packages.
 | Source                      | User initiates via Profile › Meine Daten                                                                             |
 | Recipients                  | The requesting user; office staff approving / rejecting                                                              |
 | Retention                   | SAR exports: not retained — generated on-demand. DeletionLog rows and executed deletion requests: indefinitely (regulator-facing accountability). Rejected, cancelled and never confirmed requests, with the reason of a refused one: 3 years, their IP addresses 90 days |
-| Security measures           | Two-step deletion with approval by the office, the board or an admin; rate-limiting (2/h SAR, 5/h request-deletion, 10/min confirm)                     |
+| Security measures           | Two-step deletion with approval by the office, the board or an admin; rate-limiting (30/h SAR, 5/h request-deletion, 10/min confirm)                     |
 | Code locations              | `apps/gdpr/`                                                                                                         |
 
 ### 3.6 Reseller customers: offers, orders, delivery notes, invoices
@@ -262,3 +262,4 @@ appends a row below.
 | 2026-12-31 | Codebase review | The member record's own IBAN and account holder (3.1) can no longer be entered anywhere; the organic control body named as a recipient of supplier data (3.7); error reports and their retention added (section 2, 3.4) |
 | 2026-12-31 | Codebase review | Staff plan added as 3.10; roles completed, and the change history's gap named (section 4); retention of former members (3.1) described without paragraphs |
 | 2026-12-31 | Codebase review | The member record's own IBAN and account holder (3.1) deleted; a member's bank details are only those of the SEPA mandate (3.2). Backups taken before hold them, encrypted, for up to a year |
+| 2026-12-31 | Codebase review | Limit of the data export corrected to 30 an hour (3.5); data inventory: loans, transfers, charges, offer PDFs and the records of sent offers and reminders added, route for corrections and the unused `last_login_ip` corrected; export and erasure of a login without a member or reseller, by an admin, added |

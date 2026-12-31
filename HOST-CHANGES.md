@@ -16,6 +16,24 @@ notice is in `CHANGELOG.md`.
   (`DeliveryStationDay.objects.filter(tour_number__lt=1).update(tour_number=1)`),
   and migrate again. It also drops columns that packages older than v2026.12.05
   still read: stop every process of such a package before migrating.
+- Schedule four upkeep jobs in the host's own scheduler. jasmin runs them in its
+  background worker, which a host doesn't start, so there nothing runs them yet.
+  Each is a function without arguments that goes through every tenant itself:
+  - `apps.commissioning.services.scheduled_upkeep.check_all_invoice_hashes`,
+    nightly: compares the finalized invoices with their sealed hashes and emails
+    `ADMINS` when one has changed;
+  - `apps.shared.tenants.rate_limits.prune_action_rate_log`, daily: deletes the
+    rate limits' records older than 30 days;
+  - `apps.commissioning.services.scheduled_upkeep.prune_stale_import_batches`,
+    weekly: deletes share imports that failed or were only previewed, with their
+    files, after 90 days;
+  - `apps.commissioning.services.scheduled_upkeep.prune_offer_pdfs`, weekly:
+    deletes the PDFs of sent offers after six full calendar years and those never
+    sent after a week.
+
+  The first run deletes everything that is past these periods by then. Without
+  the step nothing breaks, but the files stay and a changed invoice goes
+  unnoticed.
 
 ## v2026.12.31
 

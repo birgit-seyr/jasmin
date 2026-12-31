@@ -1,7 +1,7 @@
 # GDPR erasure — how it works, and what is open
 
 **Owner:** Engineering
-**Status (2026-10-02):** erasure on request, requests the office files on
+**Status (2026-12-31):** erasure on request, requests the office files on
 someone's behalf, the Art. 15 bundle and the replay after a restore are in
 place. Open: statutory data kept for a period and then scrubbed (see the end).
 
@@ -28,7 +28,11 @@ this page in the same commit.
    `POST /api/gdpr/admin/members/<id>/erase/` and
    `POST /api/gdpr/admin/resellers/<id>/erase/` (office + step-up) record who
    filed the request and how the person asked, skip the email step and run it
-   straight away.
+   straight away. For a login that belongs to no member or reseller (a former
+   employee's, or an invitation nobody accepted),
+   `POST /api/gdpr/admin/users/<id>/erase/` does the same; only an admin can
+   call it (admin + step-up), as only admins manage logins. Nothing erases such
+   a login automatically.
 4. **Approval.** Every request needs the office's approval — there is no
    per-tenant or per-role opt-out.
    `POST /api/gdpr/admin/approve-deletion/<id>/` (office + step-up) runs the
@@ -59,18 +63,22 @@ runs in one transaction for an `ErasureSubject` — a login user, a member, a
 reseller, or any combination of them:
 
 - Each field is scrubbed or replaced by a placeholder as
-  `apps/gdpr/field_classes.py` classifies it. Twelve models are classified:
-  `accounts.JasminUser`, `commissioning.Member`, `Subscription`, `CoopShare`,
-  `CoopShareTransfer`, `MemberLoan`, `Reseller`, `ContactEntity`,
+  `apps/gdpr/field_classes.py` classifies it: those of `accounts.JasminUser`,
+  `commissioning.Member`, `Subscription`, `CoopShare`, `CoopShareTransfer`,
+  `ShareDelivery`, `MemberLoan`, `Reseller`, `ContactEntity`,
   `UserInvitation`, `ConsentRecord`, `notifications.EmailLog` and
-  `payments.BillingProfile`. A guard test fails when a new field that looks
-  like personal data has no classification.
-- A contact shared with another reseller or a delivery station is left as it
-  is; the other records depend on it.
+  `payments.BillingProfile`, and the `note` of a reseller's orders, delivery
+  notes and invoices, of their lines and of the planned and documented amounts
+  that copy it. A guard test fails when a new field that looks like personal
+  data has no classification.
+- A contact a delivery station also runs on stays, as the station needs it;
+  only its `order_email`, which serves the reseller alone, is cleared.
 - Side channels: email-log recipients, subjects and errors; invitation
   addresses; consent IP addresses and user agents; the login records of
   django-axes (deleted); the audit-log entries of the records it touched (their
   `changes` and label wiped).
+- An invitation still open for the login is cancelled, so its link can't
+  activate the erased login.
 - Files on disk: the avatar is deleted. The SEPA files and the reseller's invoice
   and delivery-note PDFs/XML stay until the nightly sweep deletes them at the end
   of their own retention (below), and the offer PDFs sent to a reseller until
@@ -117,9 +125,10 @@ stay, and so does one still waiting for the office.
 
 ## Access requests (Art. 15)
 
-`GET /api/gdpr/my-data/` (the person themselves) and
+`GET /api/gdpr/my-data/` (the person themselves),
 `GET /api/gdpr/admin/members/<id>/subject-access/` /
-`GET /api/gdpr/admin/resellers/<id>/subject-access/` (office + step-up) return
+`GET /api/gdpr/admin/resellers/<id>/subject-access/` (office + step-up) and
+`GET /api/gdpr/admin/users/<id>/subject-access/` (admin + step-up) return
 `GDPRService.get_subject_access_bundle`; every top-level key is present even
 when empty.
 

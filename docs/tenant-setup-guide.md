@@ -97,8 +97,8 @@ Each row of the weekly CSV names its delivery station, delivery day and share
 type variation by the other system's codes. Map every one of them to the
 station, delivery day and variation created above before the first upload: a
 single code without a mapping makes the whole file unusable, and the page lists
-each row that failed and why. Only an `office` login can open the import and its
-mappings (section 8).
+each row that failed and why. An `office`, `management` or `admin` login can open
+the import and its mappings (section 8); the crew can't.
 
 ## 6. Before a large import: raise the weekly limits
 
@@ -179,18 +179,20 @@ Each login carries a list of roles, out of these seven:
 | ---- | -------------- |
 | `admin` | Configuration, and the only role that manages logins |
 | `office` | The commissioning desk — imports, orders, invoices, planning |
-| `management` | Oversight: sees what the crew sees, plus every member's subscriptions, billing profiles and share deliveries, but edits nothing on the crew's screens |
-| `staff`, `gardener` | The crew — picking, packing, harvest documentation. The two grant the same access to every working screen; pick whichever describes the person |
+| `management` | The board. Everything the office can do, changing and deleting included (erasing a person's data too), plus the economics pages |
+| `staff` | The crew: picking, packing, harvest documentation. No cultivation pages |
+| `gardener` | The same as `staff`, plus the cultivation pages, which it edits |
 | `member` | Granted automatically when a member record is linked to the login; never assigned by hand |
 | `customer` | Binds a login to a reseller; valid only alongside `member` |
 
-Because `management` reads members' billing profiles, give it only to people who
-need that oversight.
+There is no read-only role. Someone who only needs to look, an auditor for
+example, gets an export or a look at the office's screen, not a login:
+`management` can change and delete everything the office can.
 
 A tenant that takes its share demand from an external feed needs at least one
-`office` login: the import, its code mappings and the applied demand are
-office-only for reading as well as writing, so the crew can't run the weekly
-upload.
+login with the office's rights (`office`, `management` or `admin`): the import,
+its code mappings and the applied demand are closed to the crew, for reading as
+well as writing, so the crew can't run the weekly upload.
 
 Creating a login sends an invitation email, so the tenant's mail server
 (section 7) has to be set up first — until it is, the invite button is

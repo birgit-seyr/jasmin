@@ -30,11 +30,6 @@ the three "alert_on_*" tasks answer the canonical anomaly classes
 an auditor checks under Art. 5(2) accountability + Art. 32 security
 of processing: credential stuffing, insider data destruction, and
 abuse of public-facing data-subject endpoints.
-
-Bootstrap reminder: nothing in this file runs until the ``HUEY``
-config block in ``config/settings.py`` is uncommented and a worker
-process starts. Decorators register tasks at import time but the
-scheduler needs to be alive to fire them.
 """
 
 from __future__ import annotations
@@ -759,7 +754,7 @@ def alert_on_deletion_endpoint_bursts() -> dict[str, int]:
 
     **SAR exports are deliberately NOT included.** The SAR view
     (apps/gdpr/views.py, ``gdpr_my_data_view``) is authenticated +
-    rate-limited at 2/h per user via the ``gdpr_sar_export`` throttle
+    rate-limited at 30/h per user via the ``gdpr_sar_export`` throttle
     scope. Cross-user abuse from one IP would require multiple
     compromised credentials, which has its own control via
     ``alert_on_axes_bursts``. Adding a SAR-access model + view rewire

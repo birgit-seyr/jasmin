@@ -249,7 +249,7 @@
     "already_exists": "A delivery note already exists for this order.",
     "already_finalized": "This delivery note is already finalized and can no longer be changed.",
     "empty": "Cannot finalize a delivery note with no items.",
-    "nothing_ordered": "Every amount in this order is 0, so there is nothing to deliver."
+    "nothing_ordered": "No line of this order has an amount above 0, so there is nothing to deliver."
   },
   "delivery_day": {
     "not_found": "Delivery day not found.",

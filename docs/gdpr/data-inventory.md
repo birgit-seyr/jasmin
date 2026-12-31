@@ -1,8 +1,8 @@
 # Personal data inventory
 
 **Owner:** Operations
-**Last reviewed:** 2026-05-20
-**Next review:** 2027-05-20 (annual)
+**Last reviewed:** 2026-12-31
+**Next review:** 2027-12-31 (annual)
 **Companion docs:** [`retention-policy.md`](./retention-policy.md)
 
 This inventory lists every database **field** that holds personal
@@ -64,10 +64,14 @@ person who has a login.
 | `first_name`, `last_name` | Identification | Personalisation, display in UI / emails | Contract | Membership + 10y | Indexed for search |
 | `email` | Contact | Login + transactional emails | Contract | Membership + 10y | Unique, indexed |
 | `avatar` | Identification (image) | Optional profile picture | Consent | Until revoked or membership end | Uploaded by user |
-| `last_login_ip` | Auth / security | Forensic value if account is compromised | Legitimate interest | 1y rolling (rotated on each login) | Stored as `GenericIPAddressField` |
+| `last_login_ip` | Auth / security | None: nothing fills it | – | Always empty | The IP address of a sign-in is in the auth log; that of a failed one also in `axes.AccessAttempt` |
 | `roles` (JSON) | Identification | Authorisation — what the user may do | Contract | Membership + 10y | Functional, not PII per se |
 | `account_status`, `activated_at`, `inactivated_at` | Membership | Account lifecycle | Contract | Forever (audit trail) | Drives the offboarding flow |
 | `password` (Django auth) | Auth | Login credential | Contract | Membership + 10y | Hashed (Argon2 / PBKDF2 — never plaintext) |
+
+A login without a member or reseller has no automatic deletion: an admin
+exports or erases it on request (`/api/gdpr/admin/users/<id>/subject-access/`
+and `/erase/`). The `Employee` row of the staff plan is separate and stays.
 
 ### `accounts.TwoFactorDevice` / `accounts.RecoveryCode`
 
@@ -113,8 +117,16 @@ paid for a cooperative share or had a regular subscription (see
 
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|
-| `email` | Contact | Where the invite was sent | Contract | As long as the login it was sent for | Cleared when the login is erased. Kept until then: sending an invitation again and the retention of rejected applicants read the earlier ones |
+| `email` | Contact | Where the invite was sent | Contract | As long as the login it was sent for | Cleared when the login is erased, which also cancels an open invitation, so its link stops working. Kept until then: sending an invitation again and the retention of rejected applicants read the earlier ones |
 | `token` (UUID) | Auth | One-time invite secret | Contract | Same as row | Worthless once the invitation is accepted, cancelled or expired (7 days) |
+
+### `commissioning.MemberLoan` / `CoopShareTransfer`
+
+| Field | Category | Purpose | Legal basis | Retention | Notes |
+|---|---|---|---|---|---|
+| `MemberLoan.amount`, `interest_rate`, `start_date`, `end_date`, `paid_back_date` | Financial | The loan a member gives the farm | Contract / Legal obligation | Forever, on the anonymised member | A loan not yet paid back blocks an erasure. Its reasons are listed under `cancellation_reason` above |
+| `CoopShareTransfer.from_member`, `to_member`, `amount_of_coop_shares`, `transfer_date` | Membership / financial | Cooperative shares moved from one member to another | Legal obligation | Forever, on the anonymised members | |
+| `CoopShareTransfer.note` | Operational | The office's note on the transfer | Legitimate interest | Membership + 10y | Free text; cleared when either member is erased |
 
 ---
 
@@ -159,6 +171,8 @@ the reseller alone, is cleared. The same holds for an erasure on request
 | `note` on the reseller's orders and invoices and on the lines and crate lines of its orders, delivery notes and invoices | Operational | Free text of the office or the customer about one document or line | Legitimate interest | Same | Could name a person ("hand over to …"). Cleared on erasure, on finalized documents too: a note is no part of an invoice's sealed hash. An order line's note is copied to its planned harvest, purchase, washing and cleaning amounts. The lists and the documentation pages show it from there; saving a row doesn't store it on the row, on other amounts or in the stock log. Erasing the customer clears the planned amounts of its order lines and every other copy of such a note, also on additional planned amounts, on documented harvests and purchases and on their stock movements, within the limits below. Deleting an order line clears the note of the planned amounts that stay for past days. An invoice's `correction_reason` is sealed and stays |
 | `note` on purchases from the reseller as a supplier, on their stock movements and on the planned and additional planned purchases | Operational | The office's free text about one purchase | Legitimate interest | Until the supplier is erased, on request or 10y after the end of the year of the last purchase | Could name a person. Cleared on erasure; the dates, amounts and prices stay. A planned purchase keeps a note that comes from the share planning or an order line |
 | `InvoiceReseller.file`, `.xml_file`, `DeliveryNoteReseller.file` | Identification / contact | The PDF and the e-invoice XML as issued, with the recipient's name and address in clear text | Legal obligation | 10y from the end of the calendar year of the document's date, or of its finalizing when that is later; then deleted by the nightly sweep, for everyone | An erasure doesn't delete them earlier. The rows stay |
+| `OfferPdf.file` | Identification / contact | The offer as sent by email, made out to the reseller | Legal obligation | 6y from the end of the calendar year it was sent in; one never sent, 7 days, until the next weekly run (`cleanup_offer_pdfs`) | An erasure doesn't delete it earlier |
+| `OfferSending`, `ReminderSending`: reseller, offer group and week, or invoice and day | Operational | Which offer or payment reminder went out, so none goes out twice | Legitimate interest | As long as the reseller's row | No name or address of their own |
 
 A copy of an order line's note is found by its exact text, on the week, day,
 article, unit and size its order line is planned on. It stays when a share or
@@ -226,6 +240,12 @@ Per-member SEPA mandate record. One per `Member`.
 |---|---|---|---|---|---|
 | `sepa_xml_export` (file) | Financial | The direct-debit file handed to the bank: name, IBAN, mandate reference and amount of every member debited | Legal obligation | 10y from the end of the calendar year of the collection date; then deleted by the nightly sweep, for everyone | In clear text. An erasure doesn't delete it earlier. The run and its charges stay |
 
+### `payments.ChargeSchedule`
+
+| Field | Category | Purpose | Legal basis | Retention | Notes |
+|---|---|---|---|---|---|
+| `member`, `subscription`, `period_start`, `period_end`, `due_date`, `expected_amount`, `status`, `description` | Financial | What a member owes for each billing period | Contract / Legal obligation | Forever, on the anonymised member | `description` is built from the share size and the period; an open charge blocks an erasure |
+
 ---
 
 ## `notifications.EmailLog`
@@ -237,7 +257,7 @@ Operational record of every email sent.
 | `recipient` | Contact | Delivery target | Contract | 90 days rolling — pruned daily (02:15) by `cleanup_stale_email_logs` (`apps/notifications/tasks.py`); rows in a still-actionable status (pending / failed) are kept for one year | Indexed |
 | `subject`, `template`, `purpose` | Comms | What was sent + why | Contract | 90 days | |
 | `provider_message_id` | Audit | The Message-ID header the platform stamps on the mail, to trace a bounce or a mail-server log line back to the row | Legitimate interest | 90 days | |
-| `error` | Audit | Failure reason | Legitimate interest | 90 days | |
+| `error` | Audit | Error class and failure reason | Legitimate interest | 90 days | The operator's daily alert on unsent emails (`alert_on_unsent_emails`, `apps/notifications/tasks.py`) names the class and counts only, never the text or an address |
 | `related_object_type`, `related_object_id` | Audit | Link back to the invoice / membership event | Legitimate interest | 90 days | Indexed |
 | `created_at`, `sent_at`, `delivered_at` | Audit | Delivery confirmation | Legitimate interest | 90 days | |
 
@@ -385,9 +405,9 @@ Consequence the inventory has to acknowledge: encrypted columns
 
 | Right | Endpoint / mechanism |
 |---|---|
-| **Art. 15 — Access** | `GET /api/gdpr/my-data/` (`gdpr_my_data_view`, `apps/gdpr/views.py`). Member portal also exposes `MemberConsentsCard` for the consent subset. The export leaves out, on purpose: the audit log's change history; the sign-in log, of which a copy is given on request; the lines of orders, delivery notes and invoices with their notes, which the stored documents carry; and in a support ticket a colleague opened, everything but the person's own messages. The staff plan isn't part of it either. |
-| **Art. 16 — Rectification** | Member can edit their own profile (`PATCH /api/commissioning/members/{self}/`); office staff can edit any. |
-| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, rejected applicants and trial members who never joined as `retention-policy.md` says, resellers and inactive suppliers ten years after the end of the calendar year of their last order, delivery note, invoice or purchase from them. The same sweep deletes the SEPA files and the invoice and delivery-note files ten years after the end of their calendar year, whether or not the person was erased. The office's inbox shows each request's due date, one month after the request (Art. 12(3)), and the operator is emailed daily while a request has waited three weeks or longer. The staff plan is not covered: an employee's names, planned days and absences stay. |
+| **Art. 15 — Access** | `GET /api/gdpr/my-data/` (`gdpr_my_data_view`, `apps/gdpr/views.py`). Member portal also exposes `MemberConsentsCard` for the consent subset. The office exports a member's or reseller's bundle, an admin that of a login that is neither (`apps/gdpr/office_request_views.py`). The export leaves out, on purpose: the audit log's change history; the sign-in log, of which a copy is given on request; the lines of orders, delivery notes and invoices with their notes, which the stored documents carry; and in a support ticket a colleague opened, everything but the person's own messages. The staff plan isn't part of it either. |
+| **Art. 16 — Rectification** | Members correct their own name, pickup name, address and, until their membership is confirmed, date of birth (`PATCH /api/commissioning/my_member_data/`); customers their contact data, except a name and address already in use or shared with a delivery station (`PATCH /api/commissioning/my_customer_data/`). The office changes everything else, a member's email address included; a member's bank details are those of the SEPA mandate. |
+| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, rejected applicants and trial members who never joined as `retention-policy.md` says, resellers and inactive suppliers ten years after the end of the calendar year of their last order, delivery note, invoice or purchase from them. The same sweep deletes the SEPA files and the invoice and delivery-note files ten years after the end of their calendar year, whether or not the person was erased. The office's inbox shows each request's due date, one month after the request (Art. 12(3)), and the operator is emailed daily while a request has waited three weeks or longer. A login without a member or reseller is erased only on request, by an admin. The staff plan is not covered: an employee's names, planned days and absences stay. |
 | **Art. 7(3) — Withdraw consent** | `POST /api/commissioning/consents/{id}/revoke/` (and `MemberConsentsCard` in the UI). |
 | **Art. 20 — Portability** | Same as Art. 15 access — `my-data/` returns the full JSON. |
 

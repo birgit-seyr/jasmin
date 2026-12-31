@@ -323,7 +323,7 @@ ACTIVITIES: list[Activity] = [
         ),
         security_measures=(
             "Two-step deletion with approval by the office, the board or an "
-            "admin; rate-limiting (2/h SAR, 5/h request-deletion, 10/min confirm)"
+            "admin; rate-limiting (30/h SAR, 5/h request-deletion, 10/min confirm)"
         ),
         code_locations=["apps/gdpr/"],
     ),

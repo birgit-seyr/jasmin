@@ -29,9 +29,9 @@ import type { SarSupportTicket } from './sarSupportTicket';
 import type { SarUserInvitation } from './sarUserInvitation';
 
 /**
- * The Art. 15 bundle the office exports for a member or reseller, who
- * may have no login: then ``account`` is None. A separate component, so
- * the self-service bundle keeps its non-null ``account``.
+ * The Art. 15 bundle exported for a member, a reseller or a login. A
+ * member or reseller may have no login: then ``account`` is None. A separate
+ * component, so the self-service bundle keeps its non-null ``account``.
  */
 export interface AdminSubjectAccessBundle {
   format_version: number;

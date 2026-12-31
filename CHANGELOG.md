@@ -70,16 +70,29 @@ refactors, tests and tooling stay in the commit log.
      others, but not for themselves.
   4. Give everyone in the chosen roles a date to set it up by.
   5. Set `TWO_FACTOR_REQUIRED_ROLES=admin,management,office` in `.env`, then run
-     `docker compose up -d backend huey` and `docker compose restart gateway`. A
-     plain `restart` of backend and huey doesn't read `.env`.
+     `docker compose up -d backend huey`. A plain `restart` doesn't read `.env`.
 
   Whoever has no two-factor by then is signed out within 15 minutes and sets it
-  up at the next sign-in. To go back, empty the line and run the same two
-  commands.
+  up at the next sign-in. To go back, empty the line and run the same command.
 - The record of processing activities under Configuration → Data protection has a
-  new activity for the staff plan. A farm that has filed its download should
-  download it again. The legal basis of that activity is left for the farm to
-  confirm as the employer.
+  new activity for the staff plan, and names the right limit for the data export:
+  30 downloads an hour, not 2. A farm that has filed its download should download
+  it again. The legal basis of the staff plan is left for the farm to confirm as
+  the employer.
+- The inventory of personal data in `docs/gdpr/` now lists loans, transferred
+  cooperative shares, charges, offer PDFs and the record of sent offers and
+  reminders, and the documents there cover logins without a member or reseller
+  (below). If you keep a copy of your own, take the changes over.
+- Errors that Django itself logs now go into the app's log. Until this release
+  some were emailed to `EMAIL_ADMIN` with a list of the settings, the Redis
+  password among them in clear text. If the mailbox holds such an email (its
+  subject starts with `[Django] ERROR`), delete it, set a new `REDIS_PASSWORD` in
+  `.env` once this release runs, and deploy again. The operator alerts, whose
+  subject contains `[jasmin]`, still come by email.
+- The tenant setup guide described the management role as read-only. It has all
+  the rights of the office, erasing a person's data included, plus the economics
+  pages. If someone got the role only to look at things, take it away under
+  Configuration → Users.
 - A farm that saved its own version of the email sent after an erasure keeps its
   text, paragraph numbers included. To get the new wording, edit that text or
   reset it to the default.
@@ -98,6 +111,8 @@ refactors, tests and tooling stay in the commit log.
   password and the next code. Until now the page only showed an error. The set-up
   has to be finished within 15 minutes; after that, or after a reload, it starts
   over. A tab opened before the deploy shows the error until it is reloaded.
+- The page of an invitation link calls the link invalid only when it is. After a
+  dropped connection, or during an update, it offers to try again.
 
 ### Subscriptions
 
@@ -153,6 +168,25 @@ refactors, tests and tooling stay in the commit log.
 - The `member` section of a person's data export no longer has the fields `iban`
   and `account_owner`. The bank details of the SEPA mandate are in the section
   `billing_profile`, as before. The export's `format_version` is now 8.
+- An admin can now export or erase the personal data of a login that belongs to no
+  member or reseller, such as a former employee's or an invitation nobody
+  accepted: under Configuration → Users, in the dialog for changing the roles.
+  Both ask for the password, and the farm's last active admin can't be erased. The
+  person's name, planned days and absences in the weekly staff plan are in neither
+  the export nor the erasure.
+- An invitation link that is still open when a person's data is erased no longer
+  works. Until now it could activate the erased login again.
+- A member whose app is set to another language than the cooperative share contract
+  sees the contract in the language it is in force in and can subscribe cooperative
+  shares. On farms without a contract, the dialog opens without an error message.
+  It shows the total in the farm's number format.
+- "My data" shows the text a member agreed to formatted, without HTML tags.
+- An error in the dialogs for cooperative shares and the SEPA mandate, in the
+  registration, the deletion confirmation and the label editor is shown once
+  instead of twice. If ticking that a signed paper form has arrived fails, the
+  message gives the server's reason.
+- The members list, the waiting list and the deliveries list no longer show
+  checkboxes in front of the rows; they had no function.
 
 ### Share planning
 
@@ -163,6 +197,25 @@ refactors, tests and tooling stay in the commit log.
   planning. Share types without weekly planning, such as honey, have no such page;
   for them a change still counts from next week on, or from the current week if
   saved on a Monday.
+
+### Delivery tours
+
+- Planning the tours no longer loses a move when stations are placed in quick
+  succession, or when the office switches the delivery day while a save is still
+  running.
+
+### Orders
+
+- A note typed on a new order line is saved with it, and the planned harvest,
+  washing and cleaning amounts show it. Until now it was lost, and only a second
+  save kept it.
+- Deleting the last crate line of an order that holds only crates deletes the order
+  too, as deleting the last article line does. The same goes for the draft of a
+  delivery note or invoice that holds only crates.
+- An order without any line, or with only crates while "Empties are charged" is
+  off, is refused when a delivery note or invoice is made from it. Until now it got
+  an empty delivery note, which closed the order for good. Empty orders left from
+  before stay in the list; adding a line and deleting it again removes one.
 
 ### Suppliers
 
@@ -212,6 +265,51 @@ refactors, tests and tooling stay in the commit log.
   review": provider accounts and renewals, the emergency sheet, the checklist for
   a lost server, the contracts with the providers and the Bunny settings. The
   first reminder comes a year after this deploy, so go through it once now.
+- When a list can't be loaded, the page says so and offers to try again, instead of
+  looking empty. This covers the harvest, purchase, loose packing, washing and
+  cleaning lists, the pickup lists and station notices, and the lists of members,
+  subscriptions, the waiting list, deliveries, SEPA mandates, reseller payments,
+  market prices and delivery station fees.
+- The PDFs of the harvest list, of the purchase list and for all stations can only
+  be downloaded once everything on them has loaded. Until now a part that failed to
+  load was left out without a word: a station, a delivery day, or the following
+  week on a purchase list that names both weeks. A station whose own data did load
+  can still be printed on its own.
+- In the dialogs for adding or editing a row, the cursor stays in the field you have
+  already gone to. Until now it could jump back to the first one just after the
+  dialog opened, and what was typed landed there.
+- When the email settings can't be loaded, the page says so and offers to try
+  again. Until now it showed an empty form that could overwrite the stored mail
+  server.
+- When emails of a farm fail or are held back by its hourly limit, the operator now
+  gets one email the next morning at 06:35, with the numbers per farm and the kind
+  of error, without addresses. A farm without a mail server of its own, or in
+  onboarding mode, triggers none. An email that failed because the mail server's
+  name couldn't be found now shows as failed in the email log; until now it was
+  missing there.
+- More failures are logged as errors and so show up in GlitchTip: a write the
+  database refuses because a required value is missing or breaks a CHECK rule, and
+  an uploaded invoice that can't be turned into an e-invoice PDF, of which the
+  plain PDF is still stored. The answers to the browser are unchanged.
+- If a receipt can't be queued while an invoice is marked as paid, the payment is
+  saved without an error message; the failure is in the log.
+- Every deploy now installs the security fixes the distributions have published by
+  that day, also when the base images haven't changed. Until now such a build could
+  reuse the packages of an earlier deploy. The first build of a day takes a little
+  longer and needs the Debian and Alpine mirrors; if one is down,
+  `SYSTEM_PACKAGES_DATE=<day of the last deploy> ./scripts/deploy.sh` reuses that
+  day's packages (the day as `YYYY-MM-DD`, in UTC). That works only while the base
+  images and the backend's Python packages are the same as on that day; otherwise
+  the deploy has to wait for the mirror.
+- The gateway notices a recreated backend or frontend container by itself, within
+  about ten seconds. After `docker compose up -d backend` it no longer needs
+  `docker compose restart gateway`; the deploy still restarts it, to load its
+  configuration.
+- The weekly CI run opens an issue, assigned to the repository's owner, when an
+  image that runs as published (Postgres, Redis, nginx, certbot, Uptime Kuma,
+  GlitchTip) has fixable HIGH or CRITICAL vulnerabilities, or when the scan failed.
+  Only a changed result adds a comment, and a run that finds nothing closes the
+  issue. The CI workflow can also be started by hand.
 
 ### Appearance
 

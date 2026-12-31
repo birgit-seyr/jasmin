@@ -1168,6 +1168,194 @@ export function useGdprAdminResellersSubjectAccessRetrieve<TData = Awaited<Retur
 
 
 /**
+ * Erase the person behind a login, with the member or reseller tied to it
+ * if there is one.
+ * @summary Admin: erase a login's personal data on their request (Art. 17)
+ */
+export const gdprAdminUsersEraseCreate = (
+    userId: string,
+    adminFileDeletionRequest: AdminFileDeletionRequest,
+ signal?: AbortSignal
+) => {
+
+
+      return axiosService<AdminFiledDeletion>(
+      {url: `/api/gdpr/admin/users/${userId}/erase/`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: adminFileDeletionRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getGdprAdminUsersEraseCreateMutationKey = () => ['gdprAdminUsersEraseCreate'] as const;
+
+export const getGdprAdminUsersEraseCreateMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof gdprAdminUsersEraseCreate>>, TError,GdprAdminUsersEraseCreateMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof gdprAdminUsersEraseCreate>>, TError,GdprAdminUsersEraseCreateMutationVariables, TContext> => {
+
+const mutationKey = getGdprAdminUsersEraseCreateMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof gdprAdminUsersEraseCreate>>, GdprAdminUsersEraseCreateMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  gdprAdminUsersEraseCreate(userId,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GdprAdminUsersEraseCreateMutationResult = NonNullable<Awaited<ReturnType<typeof gdprAdminUsersEraseCreate>>>
+    export type GdprAdminUsersEraseCreateMutationBody = AdminFileDeletionRequest
+    export type GdprAdminUsersEraseCreateMutationError = ErrorResponse
+    export type GdprAdminUsersEraseCreateMutationVariables = {userId: string;data: AdminFileDeletionRequest}
+
+    /**
+ * Erase the person behind a login, with the member or reseller tied to it
+ * if there is one.
+ * @summary Admin: erase a login's personal data on their request (Art. 17)
+ */
+export const useGdprAdminUsersEraseCreate = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof gdprAdminUsersEraseCreate>>, TError,GdprAdminUsersEraseCreateMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof gdprAdminUsersEraseCreate>>,
+        TError,
+        GdprAdminUsersEraseCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGdprAdminUsersEraseCreateMutationOptions(options), queryClient);
+    }
+    /**
+ * What is stored about the person behind a login, for an admin to send
+ * them. An employee's name, planned days and absences in the staff plan
+ * aren't in it.
+ * @summary Admin: a login's Subject Access Request bundle (Art. 15)
+ */
+export const gdprAdminUsersSubjectAccessRetrieve = (
+    userId: string,
+ signal?: AbortSignal
+) => {
+
+
+      return axiosService<AdminSubjectAccessBundle>(
+      {url: `/api/gdpr/admin/users/${userId}/subject-access/`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGdprAdminUsersSubjectAccessRetrieveQueryKey = (userId: string,) => {
+    const queryKey = [
+    `/api/gdpr/admin/users/${userId}/subject-access/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, ErrorResponse>;
+    }
+
+
+export const getGdprAdminUsersSubjectAccessRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError = ErrorResponse>(userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGdprAdminUsersSubjectAccessRetrieveQueryKey(userId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>> = ({ signal }) => gdprAdminUsersSubjectAccessRetrieve(userId, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: userId !== null && userId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError> }
+}
+
+export type GdprAdminUsersSubjectAccessRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>>
+export type GdprAdminUsersSubjectAccessRetrieveQueryError = ErrorResponse
+
+
+/**
+ * What is stored about the person behind a login, for an admin to send
+ * them. An employee's name, planned days and absences in the staff plan
+ * aren't in it.
+ * @summary Admin: a login's Subject Access Request bundle (Art. 15)
+ */
+export function useGdprAdminUsersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError = ErrorResponse>(
+ userId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError> }
+/**
+ * What is stored about the person behind a login, for an admin to send
+ * them. An employee's name, planned days and absences in the staff plan
+ * aren't in it.
+ * @summary Admin: a login's Subject Access Request bundle (Art. 15)
+ */
+export function useGdprAdminUsersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError = ErrorResponse>(
+ userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError> }
+/**
+ * What is stored about the person behind a login, for an admin to send
+ * them. An employee's name, planned days and absences in the staff plan
+ * aren't in it.
+ * @summary Admin: a login's Subject Access Request bundle (Art. 15)
+ */
+export function useGdprAdminUsersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError = ErrorResponse>(
+ userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError> }
+/**
+ * What is stored about the person behind a login, for an admin to send
+ * them. An employee's name, planned days and absences in the staff plan
+ * aren't in it.
+ * @summary Admin: a login's Subject Access Request bundle (Art. 15)
+ */
+export function useGdprAdminUsersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError = ErrorResponse>(
+ userId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError> } {
+
+  const queryOptions = getGdprAdminUsersSubjectAccessRetrieveQueryOptions(userId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminUsersSubjectAccessRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * Confirm a pending deletion request.
  *
  * ``AllowAny`` because the JWT may already be expired by the time

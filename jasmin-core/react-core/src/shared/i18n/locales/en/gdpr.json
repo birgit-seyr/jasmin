@@ -123,6 +123,7 @@
   "office_actions": {
     "title": "Data protection",
     "description": "For requests made by email, letter, phone or in person — also from people without a login.",
+    "login_description": "For requests made by email, letter, phone or in person. The name, planned days and absences in the weekly staff plan are in neither the export nor the erasure.",
     "export": "Personal data (JSON)",
     "erase": "Erase personal data",
     "erase_title": "Erase personal data",

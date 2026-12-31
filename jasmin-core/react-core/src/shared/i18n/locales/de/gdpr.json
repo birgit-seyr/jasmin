@@ -123,6 +123,7 @@
   "office_actions": {
     "title": "Datenschutz",
     "description": "Für Anfragen per E-Mail, Brief, Telefon oder persönlich — auch von Personen ohne Login.",
+    "login_description": "Für Anfragen per E-Mail, Brief, Telefon oder persönlich. Name, geplante Tage und Abwesenheiten im Wochenplan der MitarbeiterInnen sind weder im Export noch in der Löschung enthalten.",
     "export": "Personenbezogene Daten (JSON)",
     "erase": "Personenbezogene Daten löschen",
     "erase_title": "Personenbezogene Daten löschen",

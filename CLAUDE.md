@@ -1400,8 +1400,10 @@ README holds the details; the rules:
 `make check` runs everything CI checks except the image builds and the nginx
 config check, in the dev containers (`make dev-up` first): deps-check, lock-check,
 secrets, lint-shell, format, ruff, import-contracts, module-length, vulture,
-mypy, migrations-check, schema-check, api-breaking-changes, type-check, lint,
-lint-pins, knip, audit, test-local, test-frontend, size.
+mypy, migrations-check, schema-check, api-breaking-changes, client-check,
+type-check, lint, lint-pins, knip, audit, test-local, test-frontend, size.
+`client-check` runs orval on `schema.yml` and fails when that changes the
+generated client, which it then leaves regenerated in place.
 `api-breaking-changes` (`scripts/api_breaking_changes.sh`) runs oasdiff between
 `schema.yml` and the one of the newest release tag, and the one of `origin/main`
 (in CI the newest main commit whose CI passed), and fails on a change that
@@ -1427,7 +1429,8 @@ test reads a backend file; the backend reaches the frontend only through
 Much of it also runs on `git commit` through pre-commit (once you have run
 `pre-commit install`): gitleaks secret scanning, `ruff --fix` and `ruff
 format` over `jasmin-core/django-core/(apps|config|core|scripts)`, and `npm
-run lint` over the frontend `src`. The ruff hook passes `--extend-ignore` for
+run lint` over the frontend `src`. The ruff hooks run the locked ruff from the
+backend's Poetry venv on the host. The lint one passes `--extend-ignore` for
 the hygiene rules (naming, complexity, argument and statement counts) because
 those are gated in CI through `scripts/ruff_baseline.py` instead — ruff reports
 every finding in a file you touch rather than only your lines, so leaving them
@@ -1471,10 +1474,12 @@ npm run lint:fix                 # Auto-fix issues
 
 **CI/CD** — configured in `.github/workflows/ci.yml`:
 
-- Runs on all pushes to main and all PRs, and weekly on main so the dependency
-  audits catch new advisories between pushes; six jobs
-- Frontend: type-check, lint, `lint:pins`, knip, vitest, production build,
-  bundle-size budget, npm audit (fails closed when npm returns no audit report)
+- Runs on all pushes to main and all PRs, and weekly on main (or on demand) so
+  the dependency audits catch new advisories between pushes; seven jobs, one of
+  them only on the weekly and manual runs
+- Frontend: the generated client matches `schema.yml`, type-check, lint,
+  `lint:pins`, knip, vitest, production build, bundle-size budget, npm audit
+  (fails closed when npm returns no audit report)
 - Backend: ruff format, ruff baseline, mypy baseline, import contracts, module
   length, vulture, the oasdiff check against the newest release's `schema.yml`,
   pytest (with a Postgres service for django-tenants tests)
@@ -1488,7 +1493,9 @@ npm run lint:fix                 # Auto-fix issues
   Django's deploy checks (`check --deploy --fail-level WARNING`; an accepted
   warning is silenced in `SILENCED_SYSTEM_CHECKS` with its reason), runs the
   migration trial and the deploy's migration command, and takes a backup
-  through a restore (`docker-smoke` boots the dev image)
+  through a restore (`docker-smoke` boots the dev image). The weekly run also
+  scans the images run as published (Postgres, nginx, Uptime Kuma, …) and keeps
+  one open issue with the counts, which a run without findings closes
 - Gateway: the nginx config check, shellcheck over the shell scripts, hadolint
   over the Dockerfiles and zizmor over the workflows
 - Two "you forgot to regenerate" gates fail PRs most often: `makemigrations

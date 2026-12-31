@@ -152,6 +152,9 @@ export default [
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // The preset only warns, and a warning never fails the lint. A missing
+      // dependency leaves a stale value in the hook silently.
+      'react-hooks/exhaustive-deps': 'error',
       // Fast Refresh hot-swaps a module in place only when it exports nothing
       // but components. Edit one that also exports a hook or a helper and the
       // update falls through to its importers or a full page reload, losing

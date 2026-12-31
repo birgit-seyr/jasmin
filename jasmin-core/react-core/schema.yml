@@ -27487,6 +27487,115 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/gdpr/admin/users/{user_id}/erase/:
+    post:
+      operationId: gdpr_admin_users_erase_create
+      description: |-
+        Erase the person behind a login, with the member or reseller tied to it
+        if there is one.
+      summary: 'Admin: erase a login''s personal data on their request (Art. 17)'
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - gdpr
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminFileDeletionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdminFileDeletionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdminFileDeletionRequest'
+        required: true
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminFiledDeletion'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/gdpr/admin/users/{user_id}/subject-access/:
+    get:
+      operationId: gdpr_admin_users_subject_access_retrieve
+      description: |-
+        What is stored about the person behind a login, for an admin to send
+        them. An employee's name, planned days and absences in the staff plan
+        aren't in it.
+      summary: 'Admin: a login''s Subject Access Request bundle (Art. 15)'
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - gdpr
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSubjectAccessBundle'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/gdpr/confirm-deletion/{token}/:
     post:
       operationId: gdpr_confirm_deletion_create
@@ -31506,9 +31615,9 @@ components:
     AdminSubjectAccessBundle:
       type: object
       description: |-
-        The Art. 15 bundle the office exports for a member or reseller, who
-        may have no login: then ``account`` is None. A separate component, so
-        the self-service bundle keeps its non-null ``account``.
+        The Art. 15 bundle exported for a member, a reseller or a login. A
+        member or reseller may have no login: then ``account`` is None. A separate
+        component, so the self-service bundle keeps its non-null ``account``.
       properties:
         format_version:
           type: integer
