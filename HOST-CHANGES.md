@@ -10,6 +10,8 @@ notice is in `CHANGELOG.md`.
 
 ## Unreleased
 
+## v2026.12.31
+
 - Recommended: put `core.parsers.SizeLimitedJSONParser` in place of DRF's
   `JSONParser` in `REST_FRAMEWORK["DEFAULT_PARSER_CLASSES"]`. DRF parses a JSON
   body whole in memory, at about 26 MB per MB for a hostile one, and Django's

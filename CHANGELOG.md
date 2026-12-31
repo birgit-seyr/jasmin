@@ -7,6 +7,8 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+## v2026.12.31
+
 ### Before or after deploying
 
 - Uptime Kuma moves to version 2.5.13; the deploy pulls it. An instance that already
