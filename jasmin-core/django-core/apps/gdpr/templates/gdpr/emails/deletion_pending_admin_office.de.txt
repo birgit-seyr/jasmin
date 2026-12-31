@@ -13,5 +13,5 @@ Im Büro öffnen:
 {{ review_url }}
 
 Diese E-Mail enthält bewusst keine Angaben zur antragstellenden Person —
-die Details zur Anfrage sind nur nach der Anmeldung als Admin unter
-Mitglieder → DSGVO-Löschanträge sichtbar.
+die Details zur Anfrage sind nur nach der Anmeldung mit der Rolle Büro,
+Vorstand oder Admin unter Mitglieder → DSGVO-Löschanträge sichtbar.

@@ -61,14 +61,12 @@ relabel_migration = importlib.import_module(
 # A new value for every masked field, unlike anything the factories set.
 NEW_VALUES = {
     Member: {
-        "iban": "DE89370400440532013000",
         "email": "masked.member@example.com",
         "email_2": "masked.member.2@example.com",
         "email_3": "masked.member.3@example.com",
         "address": "Maskenweg 12",
         "zip_code": "12345",
         "city": "Maskenstadt",
-        "account_owner": "Anna Maskiert",
         "note": "Calls only in the evening",
         "cancellation_reason": "Moving to Maskenstadt",
         "admin_rejection_reason": "Lives too far from Maskenstadt",
@@ -263,9 +261,7 @@ class TestMaskInFullMigration:
         cleared, created and deleted alike."""
 
         def record_changes():
-            member = MemberFactory(
-                user=JasminUserFactory(), iban="DE89370400440532013000"
-            )
+            member = MemberFactory(user=JasminUserFactory())
             member.email = None
             member.save()
             member.email = "second@example.com"

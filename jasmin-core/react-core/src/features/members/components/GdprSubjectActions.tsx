@@ -33,19 +33,19 @@ interface GdprSubjectActionsProps {
 /**
  * The office answers a data-protection request the person made by email,
  * letter, phone or in person — also for someone without a login: export
- * their personal data (Art. 15) or erase it (Art. 17). Admins only; both
- * ask for the password again (step-up).
+ * their personal data (Art. 15) or erase it (Art. 17). Both ask for the
+ * password again (step-up).
  */
 export default function GdprSubjectActions({
   subject,
   onErased,
 }: GdprSubjectActionsProps) {
   const { t } = useTranslation();
-  const { isAdmin } = useRoles();
+  const { isOffice } = useRoles();
   const [exporting, setExporting] = useState(false);
   const [eraseOpen, setEraseOpen] = useState(false);
 
-  if (!isAdmin) return null;
+  if (!isOffice) return null;
 
   const handleExport = async () => {
     setExporting(true);
@@ -96,10 +96,10 @@ export default function GdprSubjectActions({
 /** The office's data-protection actions on a member's page. */
 export function MemberDataProtectionCard({ memberId }: { memberId: string }) {
   const { t } = useTranslation();
-  const { isAdmin } = useRoles();
+  const { isOffice } = useRoles();
   const queryClient = useQueryClient();
   const offersGdpr = useCapability("gdpr");
-  if (!isAdmin || !offersGdpr) return null;
+  if (!isOffice || !offersGdpr) return null;
 
   return (
     <Card title={t("gdpr.office_actions.title")} className="section-card mt-24">
@@ -125,9 +125,9 @@ export function ResellerDataProtection({
   reseller: { id?: unknown } | null;
 }) {
   const { t } = useTranslation();
-  const { isAdmin } = useRoles();
+  const { isOffice } = useRoles();
   const offersGdpr = useCapability("gdpr");
-  if (!isAdmin || !offersGdpr || !reseller?.id) return null;
+  if (!isOffice || !offersGdpr || !reseller?.id) return null;
 
   return (
     <>

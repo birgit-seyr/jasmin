@@ -216,13 +216,212 @@ class TestEraseMember:
         member.refresh_from_db()
         assert member.first_name == "Kept"
 
-    def test_is_for_admins_only(self, tenant):
-        client, _ = _admin_client(roles=("office",))
-        member = MemberFactory(user=None)
+    @pytest.mark.parametrize("role", ["office", "management"])
+    def test_the_office_and_the_management_erase_too(self, tenant, role):
+        client, _ = _admin_client(roles=(role,))
+        member = MemberFactory(user=JasminUserFactory(roles=["member"]))
+
+        response = _erase_member(client, member)
+
+        assert response.status_code == 200, response.content
+        member.refresh_from_db()
+        assert member.first_name == "Gelöscht"
+
+    @pytest.mark.parametrize("role", ["staff", "gardener", "member"])
+    def test_is_refused_below_the_office(self, tenant, role):
+        client, _ = _admin_client(roles=(role,))
+        member = MemberFactory(user=None, first_name="Kept")
 
         response = _erase_member(client, member)
 
         assert response.status_code == 403
+        assert not DeletionRequest.objects.filter(member=member).exists()
+        member.refresh_from_db()
+        assert member.first_name == "Kept"
+
+
+@pytest.mark.django_db
+class TestLoginAboveTheCaller:
+    """A login with the admin role is erased by an admin only, one with the
+    management role by the management or an admin."""
+
+    REFUSED = [
+        ("office", ["member", "admin"], "gdpr.erasure_needs_admin"),
+        ("management", ["member", "admin"], "gdpr.erasure_needs_admin"),
+        ("office", ["member", "management"], "gdpr.erasure_needs_management"),
+    ]
+
+    @staticmethod
+    def _member_with_login(roles):
+        return MemberFactory(first_name="Kept", user=JasminUserFactory(roles=roles))
+
+    @pytest.mark.parametrize("role,login_roles,code", REFUSED)
+    def test_the_refused_erasure_waits_in_the_inbox(
+        self, tenant, role, login_roles, code
+    ):
+        client, _ = _admin_client(roles=(role,))
+        member = self._member_with_login(login_roles)
+
+        response = _erase_member(client, member)
+
+        assert response.status_code == 403
+        assert response.json()["code"] == code
+        member.refresh_from_db()
+        member.user.refresh_from_db()
+        assert member.first_name == "Kept"
+        assert member.user.is_active is True
+        request = DeletionRequest.objects.get(member=member)
+        assert request.state == DeletionRequestState.PENDING_ADMIN
+        assert request.admin_confirmed_by_id is None
+
+    def test_the_persons_own_waiting_request_keeps_its_date(self, tenant):
+        client, _ = _admin_client(roles=("office",))
+        member = self._member_with_login(["member", "admin"])
+        own_request = GDPRService.file_deletion_for_subject(
+            ErasureSubject.of_member(member), admin_user=member.user, channel="letter"
+        )
+
+        response = _erase_member(client, member)
+
+        assert response.status_code == 403
+        assert response.json()["code"] == "gdpr.erasure_needs_admin"
+        assert list(DeletionRequest.objects.filter(member=member)) == [own_request]
+        requested_at = own_request.requested_at
+        own_request.refresh_from_db()
+        assert own_request.state == DeletionRequestState.PENDING_ADMIN
+        assert own_request.requested_at == requested_at
+
+    def test_an_own_request_never_confirmed_gives_way_to_the_letter(self, tenant):
+        """The inbox doesn't show it, so the letter has to be recorded."""
+        client, caller = _admin_client(roles=("office",))
+        member = self._member_with_login(["member", "admin"])
+        unconfirmed = GDPRService.request_deletion(member.user)
+
+        response = _erase_member(client, member)
+
+        assert response.status_code == 403
+        assert response.json()["code"] == "gdpr.erasure_needs_admin"
+        unconfirmed.refresh_from_db()
+        assert unconfirmed.state == DeletionRequestState.CANCELLED
+        letter = DeletionRequest.objects.get(
+            user=member.user, state=DeletionRequestState.PENDING_ADMIN
+        )
+        assert (letter.channel, letter.requested_by_id) == ("letter", caller.pk)
+
+    @pytest.mark.parametrize("role,login_roles,code", REFUSED)
+    def test_their_data_is_not_exported_either(self, tenant, role, login_roles, code):
+        client, _ = _admin_client(roles=(role,))
+        member = self._member_with_login(login_roles)
+        reseller = ResellerFactory(linked_user=JasminUserFactory(roles=login_roles))
+
+        answers = [
+            client.get(reverse("gdpr-admin-member-subject-access", args=[member.pk])),
+            client.get(
+                reverse("gdpr-admin-reseller-subject-access", args=[reseller.pk])
+            ),
+        ]
+
+        for answer in answers:
+            assert (answer.status_code, answer.json()["code"]) == (403, code)
+
+    def test_an_admin_exports_an_admins_data(self, tenant):
+        client, _ = _admin_client(roles=("admin",))
+        member = self._member_with_login(["member", "admin"])
+
+        response = client.get(
+            reverse("gdpr-admin-member-subject-access", args=[member.pk])
+        )
+
+        assert response.status_code == 200, response.content
+
+    @pytest.mark.parametrize("role,login_roles,code", REFUSED)
+    def test_a_waiting_request_is_neither_previewed_nor_decided(
+        self, tenant, role, login_roles, code
+    ):
+        client, caller = _admin_client(roles=(role,))
+        member = self._member_with_login(login_roles)
+        request = GDPRService.file_deletion_for_subject(
+            ErasureSubject.of_member(member), admin_user=caller, channel="letter"
+        )
+
+        answers = [
+            client.get(
+                reverse("gdpr-admin-preview-pending-deletion", args=[request.pk])
+            ),
+            client.get(reverse("gdpr-admin-preview-deletion", args=[member.user_id])),
+            client.post(reverse("gdpr-admin-approve-deletion", args=[request.pk])),
+            client.post(
+                reverse("gdpr-admin-reject-deletion", args=[request.pk]),
+                {"reason": "Not now"},
+                format="json",
+            ),
+        ]
+
+        for answer in answers:
+            assert (answer.status_code, answer.json()["code"]) == (403, code)
+        request.refresh_from_db()
+        assert request.state == DeletionRequestState.PENDING_ADMIN
+
+    def test_an_admin_rejects_an_admins_request(self, tenant):
+        client, admin = _admin_client(roles=("admin",))
+        member = self._member_with_login(["member", "admin"])
+        request = GDPRService.file_deletion_for_subject(
+            ErasureSubject.of_member(member), admin_user=admin, channel="letter"
+        )
+
+        response = client.post(
+            reverse("gdpr-admin-reject-deletion", args=[request.pk]),
+            {"reason": "Withdrawn by phone"},
+            format="json",
+        )
+
+        assert response.status_code == 200, response.content
+        request.refresh_from_db()
+        assert request.state == DeletionRequestState.REJECTED
+
+    def test_a_reseller_with_such_a_login_is_refused_as_well(self, tenant):
+        client, _ = _admin_client(roles=("office",))
+        reseller = ResellerFactory(linked_user=JasminUserFactory(roles=["admin"]))
+
+        response = client.post(
+            reverse("gdpr-admin-erase-reseller", args=[reseller.pk]),
+            {"channel": "email"},
+            format="json",
+        )
+
+        assert response.status_code == 403
+        assert response.json()["code"] == "gdpr.erasure_needs_admin"
+
+    @pytest.mark.parametrize(
+        "role,login_roles",
+        [
+            ("admin", ["member", "admin"]),
+            ("admin", ["member", "management"]),
+            ("management", ["member", "management"]),
+            ("office", ["member", "office"]),
+        ],
+    )
+    def test_the_same_role_or_a_higher_one_erases_it(self, tenant, role, login_roles):
+        client, _ = _admin_client(roles=(role,))
+        member = self._member_with_login(login_roles)
+        login = member.user
+        request = GDPRService.file_deletion_for_subject(
+            ErasureSubject.of_member(member),
+            admin_user=JasminUserFactory(roles=["office"]),
+            channel="letter",
+        )
+
+        preview = client.get(
+            reverse("gdpr-admin-preview-pending-deletion", args=[request.pk])
+        )
+        approval = client.post(
+            reverse("gdpr-admin-approve-deletion", args=[request.pk])
+        )
+
+        assert preview.status_code == 200, preview.content
+        assert approval.status_code == 200, approval.content
+        login.refresh_from_db()
+        assert login.email.endswith("@deleted.invalid")
 
 
 @pytest.mark.django_db
@@ -324,6 +523,28 @@ class TestOfficeSubjectAccess:
         )
 
         assert response.status_code == 403
+
+    @pytest.mark.parametrize(
+        "role,status", [("office", 200), ("management", 200), ("staff", 403)]
+    )
+    def test_is_open_to_the_office_and_the_management(self, tenant, role, status):
+        client, _ = _admin_client(roles=(role,))
+
+        answers = [
+            client.get(
+                reverse(
+                    "gdpr-admin-member-subject-access",
+                    args=[MemberFactory(user=None).pk],
+                )
+            ),
+            client.get(
+                reverse(
+                    "gdpr-admin-reseller-subject-access", args=[ResellerFactory().pk]
+                )
+            ),
+        ]
+
+        assert [answer.status_code for answer in answers] == [status, status]
 
     def test_the_self_service_export_keeps_its_shape(self, tenant):
         user = JasminUserFactory(email="self@example.com")

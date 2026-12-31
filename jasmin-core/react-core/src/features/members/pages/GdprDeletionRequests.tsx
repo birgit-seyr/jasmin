@@ -17,7 +17,7 @@ import PendingDeletionsTable from "@features/members/components/PendingDeletions
 const { Paragraph } = Typography;
 
 /**
- * Admin GDPR deletion-request queue (member offboarding): the pending-request
+ * The office's GDPR deletion-request queue (member offboarding): the pending-request
  * inbox + the decided-request history, with the reject-reason modal hoisted
  * here. Lives in the Members section — it's a member-lifecycle tool, not a
  * tenant setting. The privacy policy + Art. 30 VVT records stay on the

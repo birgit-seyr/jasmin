@@ -9,6 +9,7 @@ import type {
 
 import { retentionBlockerText } from "../utils/retentionBlockers";
 import { LoadingState } from "@shared/ui";
+import { getErrorMessage } from "@shared/utils/apiError";
 
 const { Paragraph, Text } = Typography;
 
@@ -88,8 +89,10 @@ export default function ApproveDeletionModal({
     data: preview,
     isLoading,
     isError,
+    error,
   } = useGdprAdminPendingDeletionsPreviewRetrieve(request?.id ?? "", {
-    query: { enabled: Boolean(request) },
+    // The modal shows a refused preview itself.
+    query: { enabled: Boolean(request), meta: { silent: true } },
   });
   const blocked = !preview || !preview.can_anonymize_now;
 
@@ -107,7 +110,11 @@ export default function ApproveDeletionModal({
     >
       {isLoading && <LoadingState />}
       {isError && (
-        <Alert type="error" showIcon title={t("gdpr.preview.load_error")} />
+        <Alert
+          type="error"
+          showIcon
+          title={getErrorMessage(error, t("gdpr.preview.load_error"))}
+        />
       )}
       {preview && request && (
         <DeletionPreviewDetails

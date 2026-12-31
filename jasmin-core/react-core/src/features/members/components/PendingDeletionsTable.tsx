@@ -31,7 +31,7 @@ interface PendingDeletionsTableProps {
 }
 
 /**
- * Admin inbox of GDPR deletion requests in ``PENDING_ADMIN``.
+ * The office's inbox of GDPR deletion requests in ``PENDING_ADMIN``.
  *
  * Owns its own query + approve mutation; Approve opens a modal showing what
  * the erasure would delete before it runs. The reject flow is parent-

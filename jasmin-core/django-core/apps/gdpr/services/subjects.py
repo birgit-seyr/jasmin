@@ -65,7 +65,8 @@ class ErasureSubject:
         erasure releases it from the member. The member create and the CSV
         import link any login whose email matches, an admin's included, and the
         office dates the exit, to any past day while the member has no entry
-        date. Erasing such a login is an admin's decision, made with step-up.
+        date. Erasing such a login takes a request someone decides on with
+        step-up: the office, or whoever ``refuse_login_above`` leaves it to.
         """
         user = member.user
         if user is not None and user.has_any_role(STAFF_ROLES | {Role.CUSTOMER}):

@@ -576,14 +576,36 @@ class TestAdminApproveRejectViews:
         assert response.status_code == 400
         assert response.json()["code"] == "gdpr.missing_rejection_reason"
 
-    def test_admin_endpoints_forbidden_for_non_admin(self, tenant):
+    @pytest.mark.parametrize("role", ["office", "management"])
+    def test_the_office_and_the_management_reject_a_request(self, tenant, role):
+        deletion_request = GDPRService.request_deletion(
+            JasminUserFactory(roles=["member"])
+        )
+        GDPRService.confirm_deletion_token(str(deletion_request.token))
+
+        client = APIClient()
+        client.force_authenticate(user=JasminUserFactory(roles=[role]))
+        response = client.post(
+            reverse(
+                "gdpr-admin-reject-deletion",
+                kwargs={"request_id": str(deletion_request.pk)},
+            ),
+            data={"reason": "retention duty"},
+            format="json",
+        )
+
+        assert response.status_code == 200
+        deletion_request.refresh_from_db()
+        assert deletion_request.state == DeletionRequestState.REJECTED
+
+    def test_admin_endpoints_forbidden_below_the_office(self, tenant):
         user = JasminUserFactory(roles=["member"])
-        not_admin = JasminUserFactory(roles=["member"])
+        not_office = JasminUserFactory(roles=["staff"])
         deletion_request = GDPRService.request_deletion(user)
         GDPRService.confirm_deletion_token(str(deletion_request.token))
 
         client = APIClient()
-        client.force_authenticate(user=not_admin)
+        client.force_authenticate(user=not_office)
         approve = client.post(
             reverse(
                 "gdpr-admin-approve-deletion",

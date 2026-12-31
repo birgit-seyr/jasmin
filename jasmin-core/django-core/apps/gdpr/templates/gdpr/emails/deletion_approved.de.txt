@@ -4,6 +4,6 @@ deine Anfrage, alle deine personenbezogenen Daten bei {{ tenant_name }} zu lösc
 
 Entfernt bzw. anonymisiert sind: Name, Anschrift, Kontaktdaten, Zahlungsinformationen und alle weiteren direkt mit deiner Person verknüpften Felder.
 
-Hinweis zur gesetzlichen Aufbewahrung: Einzelne Unterlagen (z. B. Historie der Genossenschaftsanteile, Rechnungen, Lieferscheine, Lastschriftdateien) müssen wir gemäß § 31 GenG bzw. § 257 HGB noch aufbewahren. Darin können dein Name, deine Anschrift oder deine Bankverbindung weiterhin stehen.
+Hinweis zur gesetzlichen Aufbewahrung: Einzelne Unterlagen (z. B. Historie der Genossenschaftsanteile, Rechnungen, Lieferscheine, Lastschriftdateien) müssen wir aufgrund gesetzlicher Aufbewahrungspflichten (zum Beispiel aus dem Handels-, Steuer- oder Genossenschaftsrecht) noch aufbewahren. Darin können dein Name, deine Anschrift oder deine Bankverbindung weiterhin stehen.
 
 Bei Rückfragen antworte gerne auf diese E-Mail.

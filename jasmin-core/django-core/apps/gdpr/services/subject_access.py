@@ -152,8 +152,10 @@ class SubjectAccessMixin:
     # v7: added the ``reseller_delivery_notes``, ``supplier_purchases``,
     #     ``offer_sendings``, ``reminder_sendings`` and ``support_tickets``
     #     sections.
+    # v8: the ``member`` section has no bank details; they are the mandate's, in
+    #     ``billing_profile``.
 
-    SAR_FORMAT_VERSION = 7
+    SAR_FORMAT_VERSION = 8
 
     # The EmailLog can grow without bound for a long-tenured user. The SAR
     # endpoint is rate-limited per-user (caller authenticates), but we still
@@ -279,14 +281,12 @@ class SubjectAccessMixin:
         read of a bare session shows them: the IBAN's country code and last
         four digits, the first letter of each name. Only the export behind
         step-up carries them in full."""
-        for section, holder_key in (
-            ("member", "account_owner"),
-            ("billing_profile", "account_holder"),
-        ):
-            row = bundle.get(section)
-            if row:
-                row["iban"] = mask_iban(row["iban"]) or None
-                row[holder_key] = mask_account_holder(row[holder_key]) or None
+        profile = bundle.get("billing_profile")
+        if profile:
+            profile["iban"] = mask_iban(profile["iban"]) or None
+            profile["account_holder"] = (
+                mask_account_holder(profile["account_holder"]) or None
+            )
         reseller = bundle.get("reseller")
         if reseller:
             contact = reseller["contact"]
@@ -356,9 +356,6 @@ class SubjectAccessMixin:
             "email": member.email,
             "email_2": member.email_2,
             "email_3": member.email_3,
-            # Banking (encrypted at rest, plaintext on read).
-            "account_owner": member.account_owner,
-            "iban": str(member.iban) if member.iban else None,
             "number_of_rates": member.number_of_rates,
             # Denormalised consent timestamps (verbatim model field
             # names; the model columns predate the ``_at`` naming
@@ -404,10 +401,9 @@ class SubjectAccessMixin:
     def _sar_billing_profile(member: Member | None) -> dict | None:
         """The member's SEPA Direct Debit mandate (``payments.BillingProfile``).
 
-        Distinct from the ``member.iban`` copy in ``_sar_member`` — the mandate
-        reference + signing/first-use dates live ONLY here and are classified
+        The member's bank account and mandate live only here and are classified
         PII_IMMEDIATE, so Art. 15 must surface them. IBAN + holder are encrypted
-        at rest, decrypted to string on read like ``_sar_member``."""
+        at rest, decrypted to string on read."""
         if member is None:
             return None
         profile = BillingProfile.objects.filter(member=member).first()

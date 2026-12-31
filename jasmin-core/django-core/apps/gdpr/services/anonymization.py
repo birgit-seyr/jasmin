@@ -151,10 +151,10 @@ class AnonymizationMixin:
         # the member's subscriptions, as that path takes them.
         if subject.member is not None:
             from apps.commissioning.services.member_cancellation import (
-                lock_open_subscriptions,
+                lock_subscriptions,
             )
 
-            lock_open_subscriptions(subject.member.pk)
+            lock_subscriptions(subject.member.pk)
             subject = replace(
                 subject,
                 member=Member.objects.select_for_update().get(pk=subject.member.pk),

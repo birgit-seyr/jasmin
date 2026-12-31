@@ -82,7 +82,9 @@ describe("MyDataTab export", () => {
   });
 
   it("downloads the bundle of the export endpoint", async () => {
-    exportBundle.mockResolvedValue({ member: { iban: "DE89370400440532013000" } });
+    exportBundle.mockResolvedValue({
+      billing_profile: { iban: "DE89370400440532013000" },
+    });
     renderTab();
 
     await userEvent.click(screen.getByRole("button", { name: /gdpr.export_json/ }));

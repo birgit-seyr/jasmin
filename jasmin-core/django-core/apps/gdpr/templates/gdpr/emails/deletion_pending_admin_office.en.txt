@@ -13,5 +13,5 @@ Open in the office:
 {{ review_url }}
 
 This email intentionally does not include any details about the requesting
-person — the request details are only visible to a signed-in admin, under
-Members → GDPR deletion requests.
+person — the request details are only visible after signing in with the
+office, management or admin role, under Members → GDPR deletion requests.

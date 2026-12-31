@@ -3,7 +3,7 @@
 Covers persona detection (Member / Customer / Staff), the ``preview_deletion``
 payload shape + fidelity to ``FIELD_CLASSIFICATION`` and the retention check,
 the preview of a member or reseller without a login, the "writes nothing"
-guarantee, and the two admin-only endpoints — by user and by pending request.
+guarantee, and the office's two endpoints — by user and by pending request.
 """
 
 from __future__ import annotations
@@ -234,15 +234,17 @@ class TestPreviewEndpoint:
             {"code": "open_coop_shares", "count": 1}
         ]
 
-    def test_non_admin_forbidden(self, tenant):
-        member_user = JasminUserFactory(roles=["member"])
+    @pytest.mark.parametrize(
+        "role,status", [("office", 200), ("management", 200), ("member", 403)]
+    )
+    def test_is_open_to_the_office_and_the_management(self, tenant, role, status):
         target = JasminUserFactory(roles=["member"])
 
         client = APIClient()
-        client.force_authenticate(user=member_user)
+        client.force_authenticate(user=JasminUserFactory(roles=[role]))
         resp = client.get(self._url(str(target.id)))
 
-        assert resp.status_code == 403
+        assert resp.status_code == status
 
     def test_unknown_user_id_404(self, tenant):
         admin = JasminUserFactory(roles=["admin"])
@@ -331,18 +333,21 @@ class TestPendingRequestPreviewEndpoint:
         assert resp.status_code == 409
         assert resp.data["code"] == "gdpr.deletion_not_pending_admin"
 
-    def test_non_admin_forbidden(self, tenant):
+    @pytest.mark.parametrize(
+        "role,status", [("office", 200), ("management", 200), ("staff", 403)]
+    )
+    def test_is_open_to_the_office_and_the_management(self, tenant, role, status):
         _client, admin = self._admin_client()
         member = MemberFactory(user=None)
         deletion_request = GDPRService.file_deletion_for_subject(
             ErasureSubject.of_member(member), admin_user=admin, channel="phone"
         )
         client = APIClient()
-        client.force_authenticate(user=JasminUserFactory(roles=["office"]))
+        client.force_authenticate(user=JasminUserFactory(roles=[role]))
 
         resp = client.get(self._url(str(deletion_request.pk)))
 
-        assert resp.status_code == 403
+        assert resp.status_code == status
 
     def test_unknown_request_404(self, tenant):
         client, _admin = self._admin_client()

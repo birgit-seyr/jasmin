@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   preview: undefined as unknown,
   isLoading: false,
   isError: false,
+  error: null as unknown,
   calls: [] as { requestId: string; enabled: boolean }[],
 }));
 
@@ -48,6 +49,7 @@ vi.mock("@shared/api/generated/gdpr/gdpr", () => ({
       data: options.query.enabled ? state.preview : undefined,
       isLoading: state.isLoading,
       isError: state.isError,
+      error: state.error,
     };
   },
 }));
@@ -115,6 +117,7 @@ beforeEach(() => {
   state.preview = undefined;
   state.isLoading = false;
   state.isError = false;
+  state.error = null;
   state.calls = [];
 });
 
@@ -149,6 +152,23 @@ describe("ApproveDeletionModal", () => {
     renderModal();
 
     expect(screen.getByText("gdpr.preview.load_error")).toBeInTheDocument();
+    expect(approveButton()).toBeDisabled();
+  });
+
+  it("shows why the server refused the preview and can't approve", () => {
+    state.isError = true;
+    state.error = {
+      isAxiosError: true,
+      response: {
+        status: 403,
+        // No entry in errors.json, so the server's own message shows.
+        data: { code: "gdpr.unlisted_refusal", message: "Only an admin may." },
+      },
+    };
+    renderModal();
+
+    expect(screen.getByText("Only an admin may.")).toBeInTheDocument();
+    expect(screen.queryByText("gdpr.preview.load_error")).not.toBeInTheDocument();
     expect(approveButton()).toBeDisabled();
   });
 

@@ -196,7 +196,8 @@ class RetentionChecksMixin:
 
         - **GenG §5 / §15** — a ``CoopShare`` attached to the
           subject's Member blocks anonymization, unless it was requested and
-          came to nothing (registry obligation
+          came to nothing, or was never paid for and the exit date is over
+          (registry obligation
           while shares are held). Future: also block for 10 years
           after the last share is paid back (handled by a
           retention cron once it's wired).
@@ -221,10 +222,10 @@ class RetentionChecksMixin:
         today = timezone.localdate()
 
         # Soft retention: only OPEN shares / active subs / open charges block
-        # anonymisation. GenG §31 keeps the equity-history rows; anonymisation
-        # scrubs the member's PII columns while leaving CoopShare.amount /
-        # cancelled_at intact. Member-based obligations only apply when the
-        # subject has a Member row.
+        # anonymisation. The equity-history rows stay as statutory records;
+        # anonymisation scrubs the member's PII columns while leaving
+        # CoopShare.amount / cancelled_at intact. Member-based obligations only
+        # apply when the subject has a Member row.
         member = subject.member
         coop_count = open_loan_count = active_sub_count = open_charge_count = 0
         if member is not None:
@@ -234,9 +235,10 @@ class RetentionChecksMixin:
             # Block while equity is live (open) OR cancelled-but-not-yet-paid-
             # back: the co-op still owes the ex-member their Geschäftsanteile
             # (GenG §73 Auseinandersetzung, Art. 17(3)(b)) and must keep their
-            # identity + payout details until ``paid_back_date`` is stamped. Rows a
-            # coop share transfer settled owe nothing: the equity moved to another
-            # member.
+            # identity + payout details until ``paid_back_date`` is stamped.
+            # Nothing is owed on a cancelled share nobody paid for, from the exit
+            # date on, or on rows a coop share transfer settled: the equity moved
+            # to another member.
             coop_count = GDPRService._open_coop_share_counts([member.pk]).get(
                 member.pk, 0
             )
@@ -270,8 +272,10 @@ class RetentionChecksMixin:
         Live (uncancelled) equity blocks. Cancelled rows block while their equity
         isn't paid back: rows without ``paid_back_date`` that no transfer settled
         count as long as their amounts sum above zero, because a negative
-        transfer row nets against the rows its shares came from. A request that
-        came to nothing, or whose money was given back, doesn't block.
+        transfer row nets against the rows its shares came from. A cancelled row
+        nobody paid for blocks only before its exit date, while its holder is
+        still a member. A request that came to nothing, or whose money was given
+        back, doesn't block.
         """
         if not member_ids:
             return {}
@@ -291,6 +295,8 @@ class RetentionChecksMixin:
         not_paid_back = (
             CoopShare.objects.filter(
                 ~unfunded_coop_shares(),
+                Q(paid_at__isnull=False)
+                | Q(cancelled_effective_at__gt=timezone.localdate()),
                 member_id__in=member_ids,
                 cancelled_at__isnull=False,
                 paid_back_date__isnull=True,

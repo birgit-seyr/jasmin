@@ -85,8 +85,8 @@ class TestCheckRetentionBlocks:
         assert "2 open CoopShare(s)" in reasons[0]
         assert "GenG" in reasons[0]
 
-    def test_cancelled_but_unpaid_coop_share_blocks(self, tenant):
-        """A CANCELLED share whose equity was never paid back
+    def test_cancelled_but_not_paid_back_coop_share_blocks(self, tenant):
+        """A CANCELLED share that was paid and never paid back
         (``paid_back_date`` is None) still blocks anonymisation — the co-op
         still owes the ex-member their Geschäftsanteile (GenG §73 / Art.
         17(3)(b)) and must keep their identity + payout details."""
@@ -97,12 +97,62 @@ class TestCheckRetentionBlocks:
         CoopShareFactory(
             member=member,
             admin_confirmed=True,
+            paid_at=timezone.now(),
             cancelled_at=timezone.now(),
             paid_back_date=None,
         )
 
         reasons = GDPRService.check_retention_blocks(user)
         assert any("CoopShare" in reason for reason in reasons)
+
+    PAID = datetime.datetime(2025, 1, 13, tzinfo=datetime.UTC)
+    EXIT_OVER = datetime.date(2026, 3, 31)
+    EXIT_TODAY = datetime.date(2026, 4, 6)
+    EXIT_AHEAD = datetime.date(2026, 12, 31)
+
+    @pytest.mark.parametrize(
+        ("rows", "count"),
+        [
+            ([(2, None, EXIT_OVER)], 0),
+            ([(2, None, EXIT_TODAY)], 0),
+            ([(2, None, EXIT_AHEAD)], 1),
+            ([(3, PAID, EXIT_OVER), (2, None, EXIT_OVER)], 1),
+            # Gave the paid shares away by a transfer, whose negative row nets
+            # them, and left with the unpaid ones.
+            ([(3, PAID, EXIT_OVER), (-3, PAID, EXIT_OVER), (2, None, EXIT_OVER)], 0),
+        ],
+        ids=[
+            "unpaid",
+            "unpaid_exit_today",
+            "unpaid_exit_ahead",
+            "paid_and_unpaid",
+            "paid_ones_given",
+        ],
+    )
+    def test_a_cancelled_share_nobody_paid_for_blocks_only_until_the_exit(
+        self, tenant, rows, count
+    ):
+        user = JasminUserFactory()
+        member = MemberFactory(user=user)
+        for amount, paid_at, exit_date in rows:
+            CoopShareFactory(
+                member=member,
+                amount_of_coop_shares=amount,
+                admin_confirmed=True,
+                paid_at=paid_at,
+                cancelled_at=timezone.now(),
+                cancelled_effective_at=exit_date,
+                payback_due_date=exit_date,
+            )
+
+        blockers = GDPRService.retention_blockers_for_subject(
+            ErasureSubject.of_user(user)
+        )
+
+        assert blockers == (
+            [{"code": "open_coop_shares", "count": count}] if count else []
+        )
+        assert GDPRService.retention_blockers_bulk([user]) == {user.id: blockers}
 
     def test_cancelled_and_paid_back_coop_share_does_not_block(self, tenant):
         """Once the share is both cancelled AND paid back, the retention
@@ -546,6 +596,32 @@ class TestAnonymizeUserRefusal:
         assert user.first_name == "Gelöscht"
         assert user.last_name == "Gelöscht"
         assert user.email == f"deleted_{user.pk}@deleted.invalid"
+
+    def test_a_departed_member_who_never_paid_is_anonymized(self, tenant):
+        """The confirmed share stays as equity history."""
+        exit_date = datetime.date(2026, 3, 31)
+        cancelled = {
+            "cancelled_at": timezone.now(),
+            "cancelled_effective_at": exit_date,
+        }
+        user = JasminUserFactory(first_name="Dora")
+        member = MemberFactory(
+            user=user, entry_date=datetime.date(2025, 1, 13), **cancelled
+        )
+        share = CoopShareFactory(
+            member=member,
+            admin_confirmed=True,
+            paid_at=None,
+            payback_due_date=exit_date,
+            **cancelled,
+        )
+
+        GDPRService.anonymize_user(user)
+
+        user.refresh_from_db()
+        assert user.first_name == "Gelöscht"
+        share.refresh_from_db()
+        assert share.cancelled_effective_at == exit_date
 
     def test_anonymize_proceeds_after_obligations_settled(self, tenant):
         """A previously-blocked user becomes deletable once the

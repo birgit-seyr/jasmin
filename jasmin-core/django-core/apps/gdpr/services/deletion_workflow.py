@@ -15,6 +15,8 @@ from ..errors import (
     DeletionRequestNotPending,
     DeletionTokenExpired,
     DeletionTokenInvalid,
+    ErasureNeedsAdmin,
+    ErasureNeedsManagement,
     RetentionPeriodActive,
 )
 from ..models import DeletionRequest, DeletionRequestState
@@ -136,7 +138,13 @@ class DeletionWorkflowMixin:
             same_subject |= DeletionRequest.objects.filter(member=subject.member)
         if subject.reseller is not None:
             same_subject |= DeletionRequest.objects.filter(reseller=subject.reseller)
-        same_subject.filter(state__in=open_states).update(
+        open_requests = same_subject.filter(state__in=open_states)
+        if open_requests.filter(state=DeletionRequestState.PENDING_ADMIN).exists():
+            # Whoever can't decide it leaves the person's own request, whose
+            # date the answer is due by, in the list. One whose email was never
+            # confirmed isn't in the list, so it doesn't stand for this one.
+            GDPRService.refuse_login_above(subject.user, admin_user)
+        open_requests.update(
             state=DeletionRequestState.CANCELLED, superseded_at=timezone.now()
         )
 
@@ -317,7 +325,7 @@ class DeletionWorkflowMixin:
         deletion_request.confirm(admin_user=admin_user)
         deletion_request.state = DeletionRequestState.APPROVED
         deletion_request.save(update_fields=["state"])
-        return GDPRService._execute_deletion(deletion_request)
+        return GDPRService._execute_deletion(deletion_request, approved_by=admin_user)
 
     @staticmethod
     @transaction.atomic
@@ -345,6 +353,9 @@ class DeletionWorkflowMixin:
         )
         if deletion_request.state != DeletionRequestState.PENDING_ADMIN:
             raise DeletionRequestNotPending(str(deletion_request.state))
+        subject = GDPRService.subject_of_request(deletion_request)
+        if subject is not None:
+            GDPRService.refuse_login_above(subject.user, admin_user)
 
         deletion_request.reject(admin_user=admin_user, reason=reason)
 
@@ -360,7 +371,31 @@ class DeletionWorkflowMixin:
         return deletion_request
 
     @staticmethod
-    def _execute_deletion(deletion_request: DeletionRequest) -> DeletionRequest:
+    def refuse_login_above(user: JasminUser | None, actor: JasminUser) -> None:
+        """Nobody exports the data of a login above their own, or decides on its
+        erasure: one with the admin role stays with an admin, one with the
+        management role with the management or an admin. ``user`` is ``None``
+        for a person without a login."""
+        if user is None:
+            return
+        if user.has_any_role({Role.ADMIN}):
+            if not actor.has_any_role({Role.ADMIN}):
+                raise ErasureNeedsAdmin(
+                    "This person's login has the admin role; only an admin can "
+                    "export their data or decide on its deletion."
+                )
+        elif user.has_any_role({Role.MANAGEMENT}):
+            if not actor.has_any_role({Role.MANAGEMENT, Role.ADMIN}):
+                raise ErasureNeedsManagement(
+                    "This person's login has the management role; only the "
+                    "management or an admin can export their data or decide on "
+                    "its deletion."
+                )
+
+    @staticmethod
+    def _execute_deletion(
+        deletion_request: DeletionRequest, *, approved_by: JasminUser
+    ) -> DeletionRequest:
         """Run the anonymization and stamp the request as executed.
         Called by ``admin_approve_deletion``, the only path that
         executes a request.
@@ -379,6 +414,7 @@ class DeletionWorkflowMixin:
             raise DeletionRequestNotPending(
                 "This deletion request has no subject left and cannot be executed."
             )
+        GDPRService.refuse_login_above(subject.user, approved_by)
 
         # Late retention re-check — see docstring above.
         blockers = GDPRService.retention_blockers_for_subject(subject)

@@ -106,8 +106,6 @@ class TestMemberAnonymization:
             zip_code="12345",
             city="Beispielstadt",
             country="DE",
-            account_owner="Alice Beispiel",
-            iban="DE89370400440532013000",
             note="internal note",
             birth_date=datetime.date(1985, 3, 14),
         )
@@ -119,7 +117,7 @@ class TestMemberAnonymization:
         # has a sortable name on the legal Mitgliederliste).
         assert member.first_name == "Gelöscht"
         assert member.last_name == "Gelöscht"
-        # PII_IMMEDIATE fields → NULL / empty.
+        # PII_IMMEDIATE fields → NULL.
         assert member.company_name is None
         assert member.email is None
         assert member.email_2 is None
@@ -129,13 +127,8 @@ class TestMemberAnonymization:
         assert member.zip_code is None
         assert member.city is None
         assert member.country is None
-        assert member.account_owner is None
         assert member.note is None
         assert member.birth_date is None
-        # iban: PII_IMMEDIATE with explicit empty-string replacement
-        # (not None) because the IBANValidator on the column rejects
-        # None; "" survives validation + leaks zero info.
-        assert str(member.iban) == ""
 
     def test_anonymise_persists_scrub_when_member_already_cancelled(self, tenant):
         """Production flow: admin cancels the member via

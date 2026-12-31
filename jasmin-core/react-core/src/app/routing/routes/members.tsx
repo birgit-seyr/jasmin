@@ -96,7 +96,7 @@ export const membersRoutes: AppRoute[] = [
     path: "/members/data-protection",
     element: (
       <RequireCapability name="gdpr">
-        <RequireRole flag="isAdmin">
+        <RequireRole flag="isOffice">
           <GdprDeletionRequests />
         </RequireRole>
       </RequireCapability>

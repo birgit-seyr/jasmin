@@ -110,8 +110,6 @@ FIELD_CLASSIFICATION: dict[str, dict[str, tuple[FieldClass, Replacement]]] = {
         "zip_code": (FieldClass.PII_IMMEDIATE, None),
         "city": (FieldClass.PII_IMMEDIATE, None),
         "country": (FieldClass.PII_IMMEDIATE, None),
-        "account_owner": (FieldClass.PII_IMMEDIATE, None),
-        "iban": (FieldClass.PII_IMMEDIATE, ""),
         "note": (FieldClass.PII_IMMEDIATE, None),
         # Free-text "why" of a cancellation — routinely holds personal data
         # (health reasons, complaints, "moved to <address>"). Scrubbed on

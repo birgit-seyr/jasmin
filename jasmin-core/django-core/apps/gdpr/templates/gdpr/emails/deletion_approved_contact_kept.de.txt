@@ -6,6 +6,6 @@ Deine Kundendaten sind entfernt bzw. anonymisiert: Rechnungsanschrift, Notizen, 
 
 Deine Kontaktdaten bleiben gespeichert, solange bei dir eine Verteilstation besteht: Name, Anschrift, Telefonnummern, E-Mail-Adressen, USt-IdNr. und Bankverbindung.
 
-Hinweis zur gesetzlichen Aufbewahrung: Einzelne Unterlagen (z. B. Historie der Genossenschaftsanteile, Rechnungen, Lieferscheine, Lastschriftdateien) müssen wir gemäß § 31 GenG bzw. § 257 HGB noch aufbewahren. Darin können dein Name, deine Anschrift oder deine Bankverbindung weiterhin stehen.
+Hinweis zur gesetzlichen Aufbewahrung: Einzelne Unterlagen (z. B. Historie der Genossenschaftsanteile, Rechnungen, Lieferscheine, Lastschriftdateien) müssen wir aufgrund gesetzlicher Aufbewahrungspflichten (zum Beispiel aus dem Handels-, Steuer- oder Genossenschaftsrecht) noch aufbewahren. Darin können dein Name, deine Anschrift oder deine Bankverbindung weiterhin stehen.
 
 Bei Rückfragen antworte gerne auf diese E-Mail.

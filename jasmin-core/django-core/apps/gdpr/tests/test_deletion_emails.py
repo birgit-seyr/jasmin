@@ -239,6 +239,42 @@ def test_approved_mail_says_what_stays_for_a_station_host(
     assert kept_phrase not in rendered("gdpr.deletion_approved")
 
 
+@pytest.mark.parametrize(
+    "language, retention_reason, what_may_remain",
+    [
+        (
+            "de",
+            "aufgrund gesetzlicher Aufbewahrungspflichten (zum Beispiel aus dem "
+            "Handels-, Steuer- oder Genossenschaftsrecht)",
+            "Darin können dein Name, deine Anschrift oder deine Bankverbindung "
+            "weiterhin stehen.",
+        ),
+        (
+            "en",
+            "due to statutory retention obligations (for example under "
+            "commercial, tax, or cooperative law)",
+            "They may still contain your name, address, or bank details.",
+        ),
+    ],
+)
+@pytest.mark.parametrize("extension", ["txt", "html"])
+@pytest.mark.parametrize(
+    "slug", ["gdpr.deletion_approved", "gdpr.deletion_approved_contact_kept"]
+)
+def test_approved_mail_names_the_retention_in_plain_words(
+    slug, extension, language, retention_reason, what_may_remain
+):
+    """Every farm sends the same text, also to a customer who never held a
+    cooperative share, so it names the areas of law and no single paragraph."""
+    spec = get_spec(slug)
+    path = template_path(spec.default_template, language, extension)
+    body = " ".join(render_to_string(path, spec.sample).split())
+
+    assert retention_reason in body
+    assert what_may_remain in body
+    assert "§" not in body
+
+
 @pytest.mark.django_db
 class TestSendDeletionRejectedEmail:
     def test_includes_reason_in_context(self, tenant):

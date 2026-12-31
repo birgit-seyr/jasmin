@@ -57,7 +57,7 @@ from apps.commissioning.models import (
     Purchase,
     Reseller,
 )
-from apps.commissioning.services.member_cancellation import lock_open_subscriptions
+from apps.commissioning.services.member_cancellation import lock_subscriptions
 from apps.commissioning.services.onboarding_policy import onboarding_mode_enabled
 from apps.gdpr.errors import RetentionPeriodActive
 from apps.gdpr.services import GDPRService, deletion_request_upkeep
@@ -339,7 +339,7 @@ def _erase_if_still_due(
 
     Asked again under the locks the erasure takes itself, in its order.
     """
-    lock_open_subscriptions(member.pk)
+    lock_subscriptions(member.pk)
     member = Member.objects.select_for_update().get(pk=member.pk)
     if not still_due.filter(pk=member.pk).exists():
         return None

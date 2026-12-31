@@ -92,7 +92,8 @@ export default function EraseSubjectModal({
       else closeAfterErasing();
     } catch (error) {
       // A request that was filed before the erasure was refused now waits in
-      // the inbox: with open obligations, or for a farm's last admin.
+      // the inbox: with open obligations, for a farm's last admin, or for a
+      // login whose role is above the caller's.
       refreshInbox();
       const blockerTexts = retentionBlockersOf(error, t);
       if (blockerTexts) {

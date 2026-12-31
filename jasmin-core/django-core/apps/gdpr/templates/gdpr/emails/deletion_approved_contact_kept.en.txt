@@ -6,6 +6,6 @@ Your customer data has been removed or anonymized: invoice address, notes, the e
 
 Your contact details stay on file for as long as you host a delivery station: name, address, phone numbers, email addresses, VAT ID, and bank details.
 
-Note on statutory retention: A few records (e.g., cooperative share history, invoices, delivery notes, direct debit files) must legally be kept under § 31 GenG / § 257 HGB. They may still contain your name, address, or bank details.
+Note on statutory retention: A few records (e.g., cooperative share history, invoices, delivery notes, direct debit files) must still be kept due to statutory retention obligations (for example under commercial, tax, or cooperative law). They may still contain your name, address, or bank details.
 
 Questions? Just reply to this email.

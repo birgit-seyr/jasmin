@@ -4,6 +4,6 @@ Your request to delete all your personal data at {{ tenant_name }} has been appr
 
 Removed or anonymized: name, address, contact details, payment information, and every other field directly tied to your identity.
 
-Note on statutory retention: A few records (e.g., cooperative share history, invoices, delivery notes, direct debit files) must legally be kept under § 31 GenG / § 257 HGB. They may still contain your name, address, or bank details.
+Note on statutory retention: A few records (e.g., cooperative share history, invoices, delivery notes, direct debit files) must still be kept due to statutory retention obligations (for example under commercial, tax, or cooperative law). They may still contain your name, address, or bank details.
 
 Questions? Just reply to this email.

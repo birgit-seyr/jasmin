@@ -121,9 +121,6 @@ class SarMemberSerializer(serializers.Serializer):
     email_2 = serializers.CharField(allow_blank=True, allow_null=True)
     email_3 = serializers.CharField(allow_blank=True, allow_null=True)
 
-    # Banking (encrypted at rest, plaintext on read)
-    account_owner = serializers.CharField(allow_blank=True, allow_null=True)
-    iban = serializers.CharField(allow_blank=True, allow_null=True)
     number_of_rates = serializers.IntegerField()
 
     # Denormalised consent timestamps (verbatim model field names —

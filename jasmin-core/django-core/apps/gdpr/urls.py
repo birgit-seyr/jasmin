@@ -48,7 +48,7 @@ urlpatterns = [
         name="gdpr-admin-reject-deletion",
     ),
     # Dry-run: what would a deletion anonymize for this user (persona +
-    # retention blockers + per-model field list), writing nothing. Admin-only.
+    # retention blockers + per-model field list), writing nothing.
     path(
         "admin/preview-deletion/<str:user_id>/",
         views.gdpr_admin_preview_deletion_view,
@@ -62,7 +62,7 @@ urlpatterns = [
         name="gdpr-admin-preview-pending-deletion",
     ),
     # Requests the office handles for a member or reseller (e.g. one without a
-    # login, or who wrote a letter). Admin + step-up.
+    # login, or who wrote a letter). Office + step-up.
     path(
         "admin/members/<str:member_id>/erase/",
         views.gdpr_admin_erase_member_view,

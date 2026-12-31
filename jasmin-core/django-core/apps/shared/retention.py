@@ -10,7 +10,7 @@ import datetime
 
 from django.utils import timezone
 
-# GenG §31 / HGB §257 / AO §147 — ten years from the legal exit date is
+# Commercial, tax or cooperative law — ten years from the legal exit date is
 # the statutory floor. We treat that floor as both the soonest a member
 # CAN be anonymised and the SLA: once 10 years elapse, the platform
 # erases unless an explicit retention block still applies (open

@@ -1,7 +1,7 @@
 """Tests for the ``anonymise_long_cancelled_members`` Huey periodic task.
 
-Enforces the GenG §31 / HGB §257 / AO §147 10-year clock that the
-published retention policy advertises. Without this task,
+Enforces the statutory 10-year clock that the published retention policy
+advertises. Without this task,
 
     Member.objects.filter(
         cancelled_effective_at__lt=ten_years_ago,

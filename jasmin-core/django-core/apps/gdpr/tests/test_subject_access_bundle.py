@@ -772,9 +772,8 @@ class TestMyDataBankDetails:
         from apps.payments.models import BillingProfile
 
         user = JasminUserFactory(roles=["member"])
-        member = MemberFactory(user=user, iban=self.IBAN, account_owner="Alice Liddell")
         BillingProfile.objects.create(
-            member=member,
+            member=MemberFactory(user=user),
             payment_method=PaymentMethodOptions.SEPA_DIRECT_DEBIT,
             account_holder="Alice Liddell",
             iban=self.IBAN,
@@ -790,12 +789,8 @@ class TestMyDataBankDetails:
         client.force_authenticate(user=self._member_with_bank_details())
         body = client.get("/api/gdpr/my-data/").json()
 
-        for section, holder_key in (
-            ("member", "account_owner"),
-            ("billing_profile", "account_holder"),
-        ):
-            assert body[section]["iban"] == "DE •••• 3000"
-            assert body[section][holder_key] == "A•••• L••••••"
+        assert body["billing_profile"]["iban"] == "DE •••• 3000"
+        assert body["billing_profile"]["account_holder"] == "A•••• L••••••"
 
     def test_export_returns_bank_details_in_full(self, tenant):
         from rest_framework.test import APIClient
@@ -809,10 +804,9 @@ class TestMyDataBankDetails:
 
         assert response.status_code == 200
         body = response.json()
-        assert body["member"]["iban"] == self.IBAN
-        assert body["member"]["account_owner"] == "Alice Liddell"
         assert body["billing_profile"]["iban"] == self.IBAN
         assert body["billing_profile"]["account_holder"] == "Alice Liddell"
+        assert not {"iban", "account_owner"} & set(body["member"])
 
     def test_export_requires_step_up(self, tenant):
         from rest_framework.test import APIClient
@@ -838,11 +832,17 @@ class TestMyDataBankDetails:
     def test_no_bank_details_stay_null(self, tenant):
         from rest_framework.test import APIClient
 
+        from apps.payments.constants import PaymentMethodOptions
+        from apps.payments.models import BillingProfile
+
         user = JasminUserFactory(roles=["member"])
-        MemberFactory(user=user, iban="", account_owner="")
+        BillingProfile.objects.create(
+            member=MemberFactory(user=user),
+            payment_method=PaymentMethodOptions.BANK_TRANSFER,
+        )
         client = APIClient()
         client.force_authenticate(user=user)
         body = client.get("/api/gdpr/my-data/").json()
 
-        assert body["member"]["iban"] is None
-        assert body["member"]["account_owner"] is None
+        assert body["billing_profile"]["iban"] is None
+        assert body["billing_profile"]["account_holder"] is None

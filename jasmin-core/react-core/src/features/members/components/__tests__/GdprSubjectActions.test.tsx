@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  isAdmin: true,
+  isOffice: true,
   eraseMember: vi.fn(),
   eraseReseller: vi.fn(),
   exportMember: vi.fn(),
@@ -24,7 +24,7 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("@shared/auth", () => ({
-  useRoles: () => ({ isAdmin: state.isAdmin }),
+  useRoles: () => ({ isOffice: state.isOffice }),
 }));
 
 vi.mock("@shared/utils", () => ({
@@ -84,7 +84,7 @@ async function chooseChannelAndErase(channelLabel: string) {
 }
 
 beforeEach(() => {
-  state.isAdmin = true;
+  state.isOffice = true;
   state.eraseMember.mockReset();
   state.eraseReseller.mockReset();
   state.exportMember.mockReset();
@@ -94,8 +94,8 @@ beforeEach(() => {
 });
 
 describe("GdprSubjectActions", () => {
-  it("is not offered to anyone but an admin", () => {
-    state.isAdmin = false;
+  it("is not offered to anyone below the office", () => {
+    state.isOffice = false;
 
     renderActions();
 
@@ -234,6 +234,13 @@ describe("ResellerDataProtection", () => {
       screen.queryByRole("button", { name: /gdpr.office_actions.erase/ }),
     ).not.toBeInTheDocument();
   });
+
+  it("shows nothing to anyone below the office", () => {
+    state.isOffice = false;
+    renderInDeployment({ gdpr: true });
+
+    expect(screen.queryByText("gdpr.office_actions.title")).not.toBeInTheDocument();
+  });
 });
 
 describe("MemberDataProtectionCard", () => {
@@ -254,6 +261,13 @@ describe("MemberDataProtectionCard", () => {
     renderInDeployment({ gdpr: true });
 
     expect(screen.getByText("gdpr.office_actions.title")).toBeInTheDocument();
+  });
+
+  it("shows nothing to anyone below the office", () => {
+    state.isOffice = false;
+    renderInDeployment({ gdpr: true });
+
+    expect(screen.queryByText("gdpr.office_actions.title")).not.toBeInTheDocument();
   });
 
   it("shows nothing where the deployment has no data-protection actions", () => {

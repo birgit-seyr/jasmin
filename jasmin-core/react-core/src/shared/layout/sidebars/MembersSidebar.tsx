@@ -64,7 +64,7 @@ export default function MembersSidebar({
     {
       key: "members-data-protection",
 
-      requireRole: "isAdmin",
+      requireRole: "isOffice",
       icon: <DataProtectionIcon />,
       label: (
         <Link to="/members/data-protection">{t("members.dsgvo_deletion")}</Link>

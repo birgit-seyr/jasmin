@@ -8,7 +8,7 @@
   - ``GET /api/gdpr/my-deletion-status/`` — current user's latest
     request (or null shape if they've never lodged one).
 
-The two admin endpoints are ``IsAdmin``-gated; the
+The two admin endpoints are ``IsOffice``-gated; the
 ``my-deletion-status`` is ``IsAuthenticated``.
 """
 
@@ -147,15 +147,17 @@ class TestAdminPendingDeletionsView:
         assert row["blocker_codes"] == [{"code": "open_coop_shares", "count": 2}]
         assert row["blockers"] == GDPRService.check_retention_blocks(user)
 
-    def test_forbidden_for_non_admin(self, tenant):
+    @pytest.mark.parametrize(
+        "role,status", [("office", 200), ("management", 200), ("staff", 403)]
+    )
+    def test_is_open_to_the_office_and_the_management(self, tenant, role, status):
         user = JasminUserFactory(roles=["member"])
         _land_in_pending_admin(user)
 
-        non_admin = JasminUserFactory(roles=["office"])
         client = APIClient()
-        client.force_authenticate(user=non_admin)
+        client.force_authenticate(user=JasminUserFactory(roles=[role]))
         resp = client.get(self.URL)
-        assert resp.status_code == 403
+        assert resp.status_code == status
 
 
 # ---------------------------------------------------------------------------
@@ -281,12 +283,14 @@ class TestAdminDecidedDeletionsView:
         assert resp.status_code == 400
         assert resp.json()["field"] == "limit"
 
-    def test_forbidden_for_non_admin(self, tenant):
-        non_admin = JasminUserFactory(roles=["office"])
+    @pytest.mark.parametrize(
+        "role,status", [("office", 200), ("management", 200), ("staff", 403)]
+    )
+    def test_is_open_to_the_office_and_the_management(self, tenant, role, status):
         client = APIClient()
-        client.force_authenticate(user=non_admin)
+        client.force_authenticate(user=JasminUserFactory(roles=[role]))
         resp = client.get(self.URL)
-        assert resp.status_code == 403
+        assert resp.status_code == status
 
 
 # ---------------------------------------------------------------------------

@@ -288,7 +288,7 @@ class TestSectionsThroughTheSerializer:
         bundle = GDPRService.get_subject_access_bundle(user)
         body = SubjectAccessBundleSerializer(bundle).data
 
-        assert body["format_version"] == 7
+        assert body["format_version"] == 8
         assert body["supplier_purchases"][0]["amount"] == "3.00"
         assert body["reseller_delivery_notes"][0]["order"]
         assert body["offer_sendings"][0]["delivery_week"] == 15

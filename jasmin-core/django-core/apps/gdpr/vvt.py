@@ -158,11 +158,8 @@ ACTIVITIES: list[Activity] = [
         personal_data=(
             "Name, address, email, language, requested shares and delivery "
             "station, optional message, consents with IP address and browser; "
-            "in the member record also optional company name, pickup name, "
-            "birth date, and in older records an IBAN and account holder of "
-            "the record's own, which only the data export and an operator's "
-            "report read and nothing can enter; direct debit reads only those "
-            "of the SEPA mandate"
+            "in the member record also optional company name, pickup name and "
+            "birth date"
         ),
         source=(
             "Self-submitted via the public registration wizard; the member "
@@ -174,16 +171,16 @@ ACTIVITIES: list[Activity] = [
         ),
         third_country_transfers=PROCESSOR_TRANSFERS,
         retention=(
-            "Active membership + 10 years post-cancellation (GenG §31); "
+            "Active membership + 10 years post-cancellation (statutory "
+            "retention, for example under commercial, tax or cooperative law); "
             "rejected applicants and trial members who never join: 6 months "
             "after the rejection or the end of the trial, 10 years if they were "
             "charged, paid for a cooperative share or had a regular subscription; "
             "then anonymisation"
         ),
         security_measures=(
-            "Field-level encryption for IBAN; TLS in transit; per-tenant "
-            "schema isolation; role-based access; auditlog on writes; "
-            "rate-limiting"
+            "TLS in transit; per-tenant schema isolation; role-based access; "
+            "auditlog on writes; rate-limiting"
         ),
         code_locations=[
             "apps/accounts/",
@@ -325,8 +322,8 @@ ACTIVITIES: list[Activity] = [
             "their IP addresses 90 days"
         ),
         security_measures=(
-            "Two-step deletion with admin gate; rate-limiting "
-            "(2/h SAR, 5/h request-deletion, 10/min confirm)"
+            "Two-step deletion with approval by the office, the board or an "
+            "admin; rate-limiting (2/h SAR, 5/h request-deletion, 10/min confirm)"
         ),
         code_locations=["apps/gdpr/"],
     ),
@@ -446,7 +443,8 @@ ACTIVITIES: list[Activity] = [
         security_measures=(
             "Members read the contact, the access code and the group link "
             "only of the stations of their own running subscriptions; "
-            "field-level encryption for IBAN; auditlog on writes"
+            "field-level encryption for IBAN; auditlog on writes to the host's "
+            "contact record"
         ),
         code_locations=["apps/commissioning/"],
     ),
@@ -490,6 +488,56 @@ ACTIVITIES: list[Activity] = [
         ),
         code_locations=["apps/shared/support/"],
     ),
+    Activity(
+        key="staff_plan",
+        label="Staff plan: weekly plan, absences and Saturday shifts",
+        purpose=(
+            "Planning who works on which day and in which area; recording who is absent"
+        ),
+        legal_basis=(
+            "To be confirmed by the farm as the employer, for example Art. "
+            "6(1)(b), performance of the employment contract"
+        ),
+        data_subjects="Employees of the farm, former ones included",
+        personal_data=(
+            "Name in the weekly plan, first and last name, employee number, "
+            "weekly hours as a planning guide, active or not; the days and areas "
+            "an employee is planned on; days of absence, each with a category; "
+            "where an HR system is connected, that system's id of the employee"
+        ),
+        source=(
+            "Entered by the office; optionally the farm's HR system, whose "
+            "employee names and approved absences the office fetches with a "
+            "button. The reason of an absence is not taken from the HR system; "
+            "the farm names the absence categories freely, and an absence entered "
+            "by hand can be filed under any of them. For the employees the HR "
+            "system lists, a sync removes the absences it doesn't have, also "
+            "those entered by hand, and files the others under the default "
+            "category"
+        ),
+        recipients=(
+            "Office staff, the board and admins; staff and gardener logins "
+            "(read-only); whoever the farm gives a saved image of the weekly plan "
+            "or a PDF of the Saturday shifts to"
+        ),
+        third_country_transfers=(
+            f"{PROCESSOR_TRANSFERS}. A connected HR system receives no employee data"
+        ),
+        retention=(
+            "No automatic deletion: weekly plans, absences and the employees "
+            "themselves stay. An employee with a planned day or an absence on "
+            "record can be set to inactive, but not deleted, and weekly plans of "
+            "past weeks can't be changed. The data export and the erasure of a "
+            "person leave the staff plan out"
+        ),
+        security_measures=(
+            "Per-tenant schema isolation; role-based access, changes by office, "
+            "board and admins only; the HR system is read over HTTPS only, its "
+            "access token stored encrypted. Changes to the staff plan are not "
+            "recorded in the change history"
+        ),
+        code_locations=["apps/staff/"],
+    ),
 ]
 
 
@@ -519,14 +567,17 @@ TOMS: list[dict[str, str]] = [
     {
         "label": "Access control",
         "value": (
-            "Role-based (member / office / management / admin); per-tenant schema "
-            "isolation prevents cross-tenant reads"
+            "Role-based (member / customer / staff / gardener / office / "
+            "management / admin); per-tenant schema isolation prevents "
+            "cross-tenant reads"
         ),
     },
     {
         "label": "Audit logging",
         "value": (
-            "django-auditlog on writes; throttle-scope enforcement via class attribute"
+            "django-auditlog on writes to member, reseller, billing and login "
+            "records, not on the staff plan; throttle-scope enforcement via "
+            "class attribute"
         ),
     },
     {

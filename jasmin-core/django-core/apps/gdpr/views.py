@@ -11,7 +11,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.accounts.permissions import RequiresStepUp
-from apps.authz.permissions import IsAdmin
+from apps.authz.permissions import IsAdmin, IsOffice
 from apps.shared.request_utils import auth_user, body, client_ip, request_tenant
 from core.pagination import OptionalLimitOffsetPagination
 from core.serializers import ErrorResponseSerializer
@@ -244,8 +244,8 @@ set_throttle_scope(gdpr_confirm_deletion_view, "gdpr_confirm_deletion")
 
 @extend_schema(
     tags=["gdpr"],
-    summary="Admin: approve a pending deletion request",
-    # No request body — confirmation is the admin's action; any
+    summary="Office: approve a pending deletion request",
+    # No request body — confirmation is the office's action; any
     # context they want to add goes in the existing audit log.
     request=None,
     parameters=[
@@ -270,9 +270,9 @@ set_throttle_scope(gdpr_confirm_deletion_view, "gdpr_confirm_deletion")
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdmin, RequiresStepUp])
+@permission_classes([IsOffice, RequiresStepUp])
 def gdpr_admin_approve_deletion_view(request: Request, request_id: str) -> Response:
-    """Admin grants the second gate; deletion executes immediately.
+    """The office grants the second gate; deletion executes immediately.
 
     Gated by step-up auth because GDPR anonymisation is irreversible —
     a stale session left open at a café shouldn't be able to fire it
@@ -304,7 +304,7 @@ def gdpr_admin_approve_deletion_view(request: Request, request_id: str) -> Respo
 
 @extend_schema(
     tags=["gdpr"],
-    summary="Admin: reject a pending deletion request",
+    summary="Office: reject a pending deletion request",
     request=inline_serializer(
         name="DeletionRejectBody",
         fields={"reason": drf_serializers.CharField()},
@@ -332,9 +332,9 @@ def gdpr_admin_approve_deletion_view(request: Request, request_id: str) -> Respo
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdmin])
+@permission_classes([IsOffice])
 def gdpr_admin_reject_deletion_view(request: Request, request_id: str) -> Response:
-    """Admin denies the deletion (e.g. spotted a retention obligation,
+    """The office denies the deletion (e.g. spotted a retention obligation,
     user phoned to cancel). The reason is required so the audit trail
     captures it."""
     deletion_request = _get_pending_request(request_id)
@@ -375,7 +375,7 @@ def _get_pending_request(request_id: str) -> DeletionRequest:
 
 @extend_schema(
     tags=["gdpr"],
-    summary="Admin: preview what an Art-17 deletion would anonymize for a user",
+    summary="Office: preview what an Art-17 deletion would anonymize for a user",
     parameters=[
         OpenApiParameter(
             name="user_id",
@@ -392,16 +392,15 @@ def _get_pending_request(request_id: str) -> DeletionRequest:
     },
 )
 @api_view(["GET"])
-@permission_classes([IsAdmin])
+@permission_classes([IsOffice])
 def gdpr_admin_preview_deletion_view(request: Request, user_id: str) -> Response:
     """Dry-run the deletion for ``user_id``: return the subject's persona,
     the retention obligations that would currently refuse it, and the exact
     per-model field list that WOULD be scrubbed — writing nothing.
 
-    Read-only, so ``IsAdmin`` without step-up (unlike approve, which fires the
+    Read-only, so without step-up (unlike approve, which fires the
     irreversible scrub). Lets the office answer "what happens if we delete this
-    person?" before committing. See
-    :meth:`apps.gdpr.services.GDPRService.preview_deletion`."""
+    person?" before committing."""
     from django.contrib.auth import get_user_model
 
     from core.errors import NotFoundError
@@ -413,6 +412,7 @@ def gdpr_admin_preview_deletion_view(request: Request, user_id: str) -> Response
     except user_model.DoesNotExist:
         raise NotFoundError("User not found.") from None
 
+    GDPRService.refuse_login_above(target, auth_user(request))
     preview = GDPRService.preview_deletion(target)
     logger.info(
         "gdpr.deletion_previewed actor=%s target=%s persona=%s tenant=%s ip=%s",
@@ -427,13 +427,13 @@ def gdpr_admin_preview_deletion_view(request: Request, user_id: str) -> Response
 
 @extend_schema(
     tags=["gdpr"],
-    summary="Admin: preview what approving a pending deletion request would anonymize",
+    summary="Office: preview what approving a pending deletion request would anonymize",
     parameters=[
         OpenApiParameter(
             name="request_id",
             location=OpenApiParameter.PATH,
             type=str,
-            description="Id of the deletion request waiting for admin approval.",
+            description="Id of the deletion request waiting for approval.",
         )
     ],
     responses={
@@ -446,7 +446,7 @@ def gdpr_admin_preview_deletion_view(request: Request, user_id: str) -> Response
     },
 )
 @api_view(["GET"])
-@permission_classes([IsAdmin])
+@permission_classes([IsOffice])
 def gdpr_admin_preview_pending_deletion_view(
     request: Request, request_id: str
 ) -> Response:
@@ -463,6 +463,7 @@ def gdpr_admin_preview_pending_deletion_view(
     if subject is None:
         raise NotFoundError("This deletion request has no subject left.")
 
+    GDPRService.refuse_login_above(subject.user, auth_user(request))
     preview = GDPRService.preview_subject_deletion(subject)
     logger.info(
         "gdpr.deletion_previewed actor=%s request_id=%s persona=%s tenant=%s ip=%s",
@@ -517,7 +518,7 @@ def gdpr_my_deletion_status_view(request: Request) -> Response:
 
 @extend_schema(
     tags=["gdpr"],
-    summary="List pending deletion requests awaiting admin approval",
+    summary="List pending deletion requests awaiting approval",
     responses={
         200: AdminPendingDeletionListSerializer,
         401: ErrorResponseSerializer,
@@ -525,15 +526,15 @@ def gdpr_my_deletion_status_view(request: Request) -> Response:
     },
 )
 @api_view(["GET"])
-@permission_classes([IsAdmin])
+@permission_classes([IsOffice])
 def gdpr_admin_pending_deletions_view(request: Request) -> Response:
     """List ``DeletionRequest`` rows that have passed the email gate
-    and are now waiting on an admin to approve or reject.
+    and are now waiting on the office to approve or reject.
 
     Each row carries the retention obligations that would refuse an
     Approve right now, twice: ``blockers`` as English sentences and
     ``blocker_codes`` as ``{code, count}``. Empty = ready to approve;
-    non-empty = admin must resolve them first (typically by cancelling
+    non-empty = the office must resolve them first (typically by cancelling
     CoopShares or settling open invoices). Computed per row so the inbox
     reflects the current state, not whatever was true at request time.
 
@@ -621,7 +622,7 @@ def _pending_subject_label(deletion_request: DeletionRequest) -> str:
     },
 )
 @api_view(["GET"])
-@permission_classes([IsAdmin])
+@permission_classes([IsOffice])
 def gdpr_admin_decided_deletions_view(request: Request) -> Response:
     """History of every deletion request that is no longer actionable —
     REJECTED, EXECUTED, CANCELLED, or EXPIRED. Most-recently-requested
@@ -860,9 +861,9 @@ def _erase_subject(request: Request, subject: ErasureSubject) -> Response:
     """File the subject's deletion request as the office received it, then
     approve and run it straight away.
 
-    When retention obligations block the erasure, the request stays in the
-    pending inbox and the 409 names them along with ``request_id``: the
-    office approves it there once they are closed."""
+    A refused erasure leaves the request in the pending inbox: for an admin
+    when the login is above the caller's own, or until the retention
+    obligations the 409 names, along with ``request_id``, are closed."""
     channel = body(request).get("channel")
     if not isinstance(channel, str) or channel not in {
         value for value, _label in OFFICE_DELETION_CHANNELS
@@ -912,6 +913,7 @@ def _erase_subject(request: Request, subject: ErasureSubject) -> Response:
 
 
 def _subject_access_response(request: Request, subject: ErasureSubject) -> Response:
+    GDPRService.refuse_login_above(subject.user, auth_user(request))
     bundle = GDPRService.get_subject_access_bundle_for(subject)
     logger.warning(
         "gdpr.sar_exported_by_office %s actor=%s tenant=%s ip=%s",
@@ -941,13 +943,13 @@ _SUBJECT_ACCESS_RESPONSES = {
 
 @extend_schema(
     tags=["gdpr"],
-    summary="Admin: erase a member's personal data on their request (Art. 17)",
+    summary="Office: erase a member's personal data on their request (Art. 17)",
     request=AdminFileDeletionRequestSerializer,
     parameters=[_SUBJECT_ID_PARAMETERS["member"]],
     responses=_ERASE_RESPONSES,
 )
 @api_view(["POST"])
-@permission_classes([IsAdmin, RequiresStepUp])
+@permission_classes([IsOffice, RequiresStepUp])
 def gdpr_admin_erase_member_view(request: Request, member_id: str) -> Response:
     """Erase a member who asked the office, including one without a login.
     Step-up like the inbox approve: the erasure is irreversible."""
@@ -956,13 +958,13 @@ def gdpr_admin_erase_member_view(request: Request, member_id: str) -> Response:
 
 @extend_schema(
     tags=["gdpr"],
-    summary="Admin: erase a reseller's personal data on their request (Art. 17)",
+    summary="Office: erase a reseller's personal data on their request (Art. 17)",
     request=AdminFileDeletionRequestSerializer,
     parameters=[_SUBJECT_ID_PARAMETERS["reseller"]],
     responses=_ERASE_RESPONSES,
 )
 @api_view(["POST"])
-@permission_classes([IsAdmin, RequiresStepUp])
+@permission_classes([IsOffice, RequiresStepUp])
 def gdpr_admin_erase_reseller_view(request: Request, reseller_id: str) -> Response:
     """Erase a reseller who asked the office, including one without a login."""
     return _erase_subject(request, _reseller_subject(reseller_id))
@@ -970,12 +972,12 @@ def gdpr_admin_erase_reseller_view(request: Request, reseller_id: str) -> Respon
 
 @extend_schema(
     tags=["gdpr"],
-    summary="Admin: a member's Subject Access Request bundle (Art. 15)",
+    summary="Office: a member's Subject Access Request bundle (Art. 15)",
     parameters=[_SUBJECT_ID_PARAMETERS["member"]],
     responses=_SUBJECT_ACCESS_RESPONSES,
 )
 @api_view(["GET"])
-@permission_classes([IsAdmin, RequiresStepUp])
+@permission_classes([IsOffice, RequiresStepUp])
 def gdpr_admin_member_subject_access_view(request: Request, member_id: str) -> Response:
     """Everything stored about a member, for the office to send them.
     Step-up: it is the subject's complete personal data in one response."""
@@ -984,12 +986,12 @@ def gdpr_admin_member_subject_access_view(request: Request, member_id: str) -> R
 
 @extend_schema(
     tags=["gdpr"],
-    summary="Admin: a reseller's Subject Access Request bundle (Art. 15)",
+    summary="Office: a reseller's Subject Access Request bundle (Art. 15)",
     parameters=[_SUBJECT_ID_PARAMETERS["reseller"]],
     responses=_SUBJECT_ACCESS_RESPONSES,
 )
 @api_view(["GET"])
-@permission_classes([IsAdmin, RequiresStepUp])
+@permission_classes([IsOffice, RequiresStepUp])
 def gdpr_admin_reseller_subject_access_view(
     request: Request, reseller_id: str
 ) -> Response:

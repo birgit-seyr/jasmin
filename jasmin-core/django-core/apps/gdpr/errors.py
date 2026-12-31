@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from core.errors import BadRequestError, ConflictError, NotFoundError
+from core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 
 
 class GDPRError(ConflictError):
@@ -124,6 +124,20 @@ class InvalidDeletionChannel(BadRequestError):
     code = "gdpr.invalid_channel"
 
 
+class ErasureNeedsAdmin(ForbiddenError):
+    """The person's login has the admin role, so only an admin may export their
+    data, or preview, run or reject its erasure."""
+
+    code = "gdpr.erasure_needs_admin"
+
+
+class ErasureNeedsManagement(ForbiddenError):
+    """The person's login has the management role, so only the management or an
+    admin may export their data, or preview, run or reject its erasure."""
+
+    code = "gdpr.erasure_needs_management"
+
+
 __all__ = [
     "GDPRError",
     "RetentionPeriodActive",
@@ -133,4 +147,6 @@ __all__ = [
     "MissingRejectionReason",
     "SubjectAlreadyErased",
     "InvalidDeletionChannel",
+    "ErasureNeedsAdmin",
+    "ErasureNeedsManagement",
 ]
