@@ -104,26 +104,9 @@ class MyMemberDataView(APIView):
     reverse OneToOne — the same ownership-link convention used by
     ``apps.authz.scoping.scope_by_user_attr``. There is no addressable
     PK on this endpoint, so a member cannot reach another member's
-    row regardless of role. Encrypted columns (IBAN, ``account_owner``)
-    come back as ``*_stored`` booleans, never plaintext."""
+    row regardless of role."""
 
     permission_classes = [IsMember]
-
-    def get_permissions(self):
-        """Step-up gate the SEPA fields on the self-service path too.
-
-        The office ``MemberViewSet`` already requires fresh re-authentication
-        to change ``iban`` / ``account_owner``; without the same gate here a
-        hijacked or long-lived member session could silently redirect the
-        member's own direct-debit mandate. ``requires_step_up_for_fields``
-        only fires when one of those fields is actually changing, so benign
-        self-edits (name, address, ...) PATCH through unprompted.
-        """
-        from apps.accounts.permissions import requires_step_up_for_fields
-
-        perms = super().get_permissions()
-        perms.append(requires_step_up_for_fields("iban", "account_owner")())
-        return perms
 
     def _serialize(self, member: Member) -> Response:
         return Response(MyMemberDataReadSerializer(member).data)
@@ -140,12 +123,6 @@ class MyMemberDataView(APIView):
 
     def patch(self, request: Request) -> Response:
         member = self._resolve(request)
-        # Object-level step-up check: raises StepUpRequired only when a SEPA
-        # field actually changes (the conditional permission compares the
-        # submitted value against the stored one). APIView resolves the row
-        # itself, so this must be invoked explicitly — DRF only auto-runs it
-        # via a ViewSet's get_object().
-        self.check_object_permissions(request, member)
         serializer = MyMemberDataUpdateSerializer(
             member, data=request.data, partial=True
         )
@@ -191,7 +168,7 @@ class MyCustomerDataView(APIView):
     permission_classes = [IsCustomer]
 
     def get_permissions(self):
-        """Same SEPA step-up gate as the member self-edit path.
+        """Step-up gate for the customer's bank account.
 
         The customer's bank details live on the linked ``ContactEntity``
         (``iban``); changing it must require fresh re-authentication so a
@@ -225,7 +202,9 @@ class MyCustomerDataView(APIView):
         # check run before any write, so a refused payload changes nothing.
         contact = reseller.contact
         # Object-level step-up check against the ContactEntity that owns the
-        # iban — raises StepUpRequired only when iban actually changes.
+        # iban — raises StepUpRequired only when iban actually changes. APIView
+        # resolves the row itself, so this must be invoked explicitly; DRF only
+        # auto-runs it via a ViewSet's get_object().
         self.check_object_permissions(request, contact)
         serializer = MyCustomerDataUpdateSerializer(
             contact, data=request.data, partial=True, context={"reseller": reseller}

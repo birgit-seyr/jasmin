@@ -30,11 +30,10 @@ import { getErrorMessage } from "@shared/utils/apiError";
 
 const { Title, Paragraph } = Typography;
 
-/** The form's values: the birth-date picker holds a dayjs instance. The bank
- *  fields the endpoint still accepts are not part of the form. */
+/** The form's values: the birth-date picker holds a dayjs instance. */
 type MemberDataFormValues = Omit<
   PatchedMyMemberDataUpdateRequest,
-  "birth_date" | "iban" | "account_owner"
+  "birth_date"
 > & {
   birth_date?: dayjs.Dayjs | null;
 };

@@ -35,6 +35,11 @@ by that number — so import the members first, then the rest. Rules:
 `entry_date` is likewise writable here for the manual-transfer case (migrating
 members with a historical admission date); it is otherwise server-stamped.
 
+Bank details are not imported with the members. A row with an `iban` or an
+`account_owner` is refused (`member.import.bank_details_refused`); empty columns
+of those names are fine. The bank account comes with the SEPA mandate, see
+`sepa_mandates_sample.csv` below.
+
 `cancelled_effective_at` is the **Austrittsdatum** (GenG §30) — fill it in for
 members who have ALREADY left, so the Mitgliederliste keeps them. Leave it blank
 for current members. It is import-only for the same reason as `member_number`:

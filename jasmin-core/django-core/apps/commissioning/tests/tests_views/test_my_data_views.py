@@ -4,7 +4,7 @@ Each endpoint must:
   * 401 when anonymous
   * 404 when the authenticated user has no matching profile row
   * round-trip the editable fields under PATCH
-  * never echo encrypted columns (IBAN / account_owner) as plaintext
+  * never answer a bank account in plaintext
   * silently drop any field outside the allowlist
 """
 
@@ -67,8 +67,7 @@ def _client_for(user) -> APIClient:
 
 def _step_up_client_for(user) -> APIClient:
     """Client whose token carries a fresh ``step_up_verified_at`` claim —
-    needed to change the SEPA fields (``iban`` / ``account_owner``), which
-    are step-up gated on the self-edit surface."""
+    needed to change a customer's ``iban``, which is step-up gated."""
     from apps.commissioning.tests.conftest import make_step_up_token
 
     c = APIClient()
@@ -117,11 +116,13 @@ class TestMyMemberDataGet:
         assert data["first_name"] == "Ada"
         assert data["member_number"] == member.member_number
         assert data["is_trial"] is False
-        # Encrypted columns surface only as boolean indicators.
-        assert data["iban_stored"] is True
-        assert data["account_owner_stored"] is True
-        assert "iban" not in data
-        assert "account_owner" not in data
+        # The bank account is the SEPA mandate's; the record's own stays inside.
+        assert not {
+            "iban",
+            "account_owner",
+            "iban_stored",
+            "account_owner_stored",
+        } & set(data)
         # Coop shares are projected.
         assert len(data["coop_shares"]) == 2
         amounts = sorted(
@@ -211,66 +212,27 @@ class TestMyMemberDataPatch:
         member = Member.objects.get(user=member_user)
         assert member.birth_date == datetime.date(1991, 2, 2)
 
-    def test_patches_iban_returns_stored_indicator(self, member_user, tenant):
-        MemberFactory(user=member_user, iban=None)
-        # Changing the IBAN is step-up gated — use a step-up-authenticated
-        # client so the request gets past the gate to the write.
-        client = _step_up_client_for(member_user)
-
-        resp = client.patch(
+    def test_bank_details_are_not_self_editable(self, member_user, tenant):
+        """A client that still sends them gets its other changes saved, without a
+        step-up prompt."""
+        member = MemberFactory(
+            user=member_user, iban="DE89370400440532013000", account_owner="Ada"
+        )
+        resp = _client_for(member_user).patch(
             URL_MY_MEMBER,
-            data={"iban": "DE89370400440532013000"},
+            data={
+                "iban": "DE02120300000000202051",
+                "account_owner": "Someone Else",
+                "city": "Hamburg",
+            },
             format="json",
         )
         assert resp.status_code == status.HTTP_200_OK
-        assert resp.data["iban_stored"] is True
-        # Plaintext never crosses the wire.
-        assert "iban" not in resp.data
 
-        # …but the value did persist (decryption is transparent on read).
-        member = Member.objects.get(user=member_user)
+        member.refresh_from_db()
+        assert member.city == "Hamburg"
         assert member.iban == "DE89370400440532013000"
-
-    def test_iban_change_without_step_up_is_blocked(self, member_user, tenant):
-        """A SEPA-field change on a session WITHOUT a fresh step-up claim is
-        rejected before any write — closes the hijacked-session
-        mandate-redirect vector."""
-        MemberFactory(user=member_user, iban=None)
-        resp = _client_for(member_user).patch(
-            URL_MY_MEMBER,
-            data={"iban": "DE89370400440532013000"},
-            format="json",
-        )
-        assert resp.status_code == status.HTTP_403_FORBIDDEN
-        assert resp.data["code"] == "auth.step_up_required"
-        # Nothing persisted.
-        assert Member.objects.get(user=member_user).iban in (None, "")
-
-    def test_unchanged_iban_does_not_require_step_up(self, member_user, tenant):
-        """Re-submitting the SAME stored IBAN (e.g. a form that round-trips
-        every field) must NOT demand step-up — the gate fires only on an
-        actual change."""
-        MemberFactory(user=member_user, iban="DE89370400440532013000")
-        resp = _client_for(member_user).patch(
-            URL_MY_MEMBER,
-            data={"iban": "DE89370400440532013000", "first_name": "Ada"},
-            format="json",
-        )
-        assert resp.status_code == status.HTTP_200_OK
-        assert Member.objects.get(user=member_user).first_name == "Ada"
-
-    def test_rejects_invalid_iban(self, member_user, tenant):
-        MemberFactory(user=member_user)
-        resp = _step_up_client_for(member_user).patch(
-            URL_MY_MEMBER,
-            data={"iban": "not-an-iban"},
-            format="json",
-        )
-        assert resp.status_code == status.HTTP_400_BAD_REQUEST
-        # The tenant wraps validation errors in a standard envelope:
-        # ``{"code": "validation_error", "details": {<field>: [...]},
-        # "field": <first-field>, "message": ...}``.
-        assert "iban" in resp.data["details"]
+        assert member.account_owner == "Ada"
 
     def test_silently_drops_disallowed_fields(self, member_user, tenant):
         member = MemberFactory(user=member_user, is_trial=False, member_number=4242)

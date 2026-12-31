@@ -10,7 +10,8 @@ import { useRefreshCapacity } from "./useRefreshCapacity";
 
 const QUEUED_PARAMS: CommissioningAbosListParams = { on_waiting_list: true };
 // An offer the member declined or let expire takes its draft off the list;
-// the waiting list shows the draft below the queue for the office to delete.
+// the waiting list shows the draft below the queue, for the office to delete or,
+// after an expiry, to offer again.
 const DECLINED_OR_EXPIRED_PARAMS: CommissioningAbosListParams = {
   waiting_list_offer_declined_or_expired: true,
 };
@@ -25,14 +26,18 @@ export function useWaitingListEntries() {
   const queued = useCommissioningAbosList(QUEUED_PARAMS);
   const declinedOrExpired = useCommissioningAbosList(DECLINED_OR_EXPIRED_PARAMS);
 
-  const data = useMemo(
-    () =>
-      [
-        ...(queued.data ?? []),
-        ...(declinedOrExpired.data ?? []),
-      ] as unknown as SubscriptionRecord[],
-    [queued.data, declinedOrExpired.data],
-  );
+  const data = useMemo(() => {
+    const queuedEntries = queued.data ?? [];
+    // An entry offered again changes lists, and the two refetch on their own:
+    // until both are back, it can be in each of them.
+    const queuedIds = new Set(queuedEntries.map((entry) => entry.id));
+    return [
+      ...queuedEntries,
+      ...(declinedOrExpired.data ?? []).filter(
+        (entry) => !queuedIds.has(entry.id),
+      ),
+    ] as unknown as SubscriptionRecord[];
+  }, [queued.data, declinedOrExpired.data]);
 
   const invalidateData = useCallback(() => {
     for (const params of [QUEUED_PARAMS, DECLINED_OR_EXPIRED_PARAMS]) {

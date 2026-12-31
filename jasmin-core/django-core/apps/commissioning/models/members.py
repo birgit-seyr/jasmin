@@ -11,6 +11,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 from encrypted_model_fields.fields import EncryptedCharField
 
+from apps.shared.audit_log import update_and_log
 from apps.shared.iban_validator import validate_iban
 
 from .base import JasminModel
@@ -768,6 +769,10 @@ class Subscription(
         blank=True,
         related_name="renewals",
     )
+    # When the office deleted this term's renewal draft: the nightly renewal
+    # then leaves the term alone (``decline_renewal``). A next term linked to
+    # it afterwards clears this.
+    renewal_declined_at = models.DateTimeField(null=True, blank=True)
 
     # Human-facing chain identifier. ``subscription_number`` is shared across a
     # renewal chain (assigned once on the first term, inherited by every
@@ -881,6 +886,10 @@ class Subscription(
                 self.subscription_number = predecessor["subscription_number"]
                 self.renewal_generation = predecessor["renewal_generation"] + 1
                 super().save(*args, **kwargs)
+                declined = Subscription.objects.filter(
+                    pk=self.previous_subscription_id, renewal_declined_at__isnull=False
+                )
+                update_and_log(list(declined), renewal_declined_at=None)
                 return
             # A renewal must NEVER become a chain root: falling through to the
             # fresh-Max()+1 branch would assign a DIFFERENT number at
@@ -897,8 +906,6 @@ class Subscription(
         # Otherwise take the next sequential number, serialising the ``Max()+1``
         # AND the insert under one advisory lock so two concurrent creates can't
         # claim the same number (mirrors ``Member._generate_member_number``).
-        from django.db import transaction
-
         from core.db_locks import acquire_advisory_xact_lock
 
         with transaction.atomic():

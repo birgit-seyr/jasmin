@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.utils import timezone
 
 from apps.commissioning.errors import (
     SubscriptionTermAlreadyRenewed,
@@ -32,6 +33,7 @@ from apps.commissioning.models import (
     ShareTypeVariationGrossPrice,
     Subscription,
 )
+from apps.shared.audit_log import update_and_log
 
 ops_log = logging.getLogger("tasks")
 
@@ -93,12 +95,23 @@ def term_predecessor(
     return unrenewed[0] if unrenewed else None
 
 
+def decline_renewal(draft: Subscription) -> None:
+    """Record on the term ``draft`` continues that the office deletes this
+    renewal: the renewal sweep then drafts no other one. The office can still
+    renew the term by hand (``bulk_renew``). A draft that continues no term
+    declines nothing."""
+    predecessor = draft.previous_subscription
+    if predecessor is not None:
+        update_and_log([predecessor], renewal_declined_at=timezone.now())
+
+
 def find_renewable_subscriptions(
     today: datetime.date, min_weeks_to_cancel: int
 ) -> QuerySet[Subscription]:
     """Confirmed, non-trial subscriptions whose cancellation deadline
     (``valid_until - min_weeks_to_cancel`` weeks) has passed while they are
-    still running, whose member is active, and that have not been renewed yet.
+    still running, whose member is active, that have not been renewed yet and
+    whose renewal the office hasn't declined.
     """
     deadline_cutoff = today + datetime.timedelta(weeks=min_weeks_to_cancel)
     return Subscription.objects.filter(
@@ -122,6 +135,8 @@ def find_renewable_subscriptions(
         valid_until__lte=deadline_cutoff,
         # not already renewed (reverse of ``previous_subscription``)
         renewals__isnull=True,
+        # the office deleted the renewal draft (``decline_renewal``)
+        renewal_declined_at__isnull=True,
     )
 
 
@@ -470,8 +485,9 @@ def manual_renewal_skip_reason(subscription: Subscription) -> str | None:
     cancelled, whose member is not cancelled, that has an end date (an
     open-ended term never ends, so there is nothing to renew), and that has not
     already been renewed. These are the same exclusions as the daily sweep
-    MINUS the deadline window — the office picks the rows explicitly, so it may
-    renew ahead of the deadline."""
+    MINUS the deadline window and a declined renewal — the office picks the
+    rows explicitly, so it may renew ahead of the deadline and bring back a
+    renewal it deleted."""
     if not subscription.admin_confirmed:
         return SKIP_NOT_CONFIRMED
     if subscription.is_trial:

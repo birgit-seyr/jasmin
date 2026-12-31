@@ -183,18 +183,10 @@
   flex: 1;
 }
 
-/* Hours planned against the employee's weekly hours: green when they match,
-   red when not; the numbers say the same. */
+/* Hours planned against the employee's weekly hours, without a verdict: every
+   shift counts eight hours, so most part-time hours can never match. */
 .weekly-plan-hours {
   font-weight: 600;
-}
-
-.weekly-plan-hours--met {
-  color: var(--color-on-pastel-good);
-}
-
-.weekly-plan-hours--off {
-  color: var(--color-on-pastel-bad);
 }
 
 .weekly-plan-grid-table .dnd-cell {

@@ -94,7 +94,7 @@ from ..services.onboarding_policy import (
     confirmation_datetime,
     onboarding_mode_enabled,
 )
-from ..services.renewal import term_predecessor
+from ..services.renewal import decline_renewal, term_predecessor
 from ..services.subscription_emails import cancel_and_notify
 from ..services.subscription_rejection import reject_subscription
 from ..services.waiting_list_offer_service import (
@@ -337,11 +337,12 @@ def _parse_required_effective_at(request: Request):
 
 @extend_schema_view(
     # ``get_serializer_class`` serves office/staff the full ``MemberSerializer``
-    # (model ``__all__`` + the office-only ``admin_confirmed_by_name`` /
-    # ``created_by_name`` / ``linked_user_info`` / annotated counts) and serves a
-    # member-role caller reading their OWN row the narrower
-    # ``MemberSelfReadSerializer`` (a strict SUBSET: it drops ``note`` + the admin
-    # confirm/reject audit trail and never declares the office method fields).
+    # (every model column but ``iban`` / ``account_owner`` + the office-only
+    # ``admin_confirmed_by_name`` / ``created_by_name`` / ``linked_user_info`` /
+    # annotated counts) and serves a member-role caller reading their OWN row the
+    # narrower ``MemberSelfReadSerializer`` (a strict SUBSET: it drops ``note`` +
+    # the admin confirm/reject audit trail and never declares the office method
+    # fields).
     # We document the office SUPERSET here so the generated type isn't inferred;
     # member-role responses are that shape minus the dropped office-internal keys.
     retrieve=extend_schema(responses={200: MemberSerializer}),
@@ -369,24 +370,10 @@ class MemberViewSet(
     # `?limit=200` (or similar) and get `{count, next, previous, results}`.
     pagination_class = OptionalLimitOffsetPagination
 
-    # PATCHes that touch the SEPA fields trip step-up auth. Most member
-    # edits (name, address, note) don't touch these and pass through
-    # unprompted; rewriting iban / account_owner could redirect
-    # direct-debit money, so the modal fires only for those.
-    _SEPA_SENSITIVE_FIELDS = ("iban", "account_owner")
-
-    def get_permissions(self):
-        from apps.accounts.permissions import requires_step_up_for_fields
-
-        perms = super().get_permissions()
-        if self.action in {"create", "update", "partial_update"}:
-            perms.append(requires_step_up_for_fields(*self._SEPA_SENSITIVE_FIELDS)())
-        return perms
-
     def get_serializer_class(self):
         # ``read_permission = IsOfficeOrMember`` lets a member-role caller
         # GET their OWN row (the queryset is scoped to it). The office
-        # ``MemberSerializer`` exposes ``__all__`` + office-internal fields
+        # ``MemberSerializer`` exposes nearly every column + office-internal fields
         # (free-text ``note``, the admin confirm/reject audit trail,
         # ``linked_user_info``) — ``read_only_fields`` guards writes, not
         # reads. So every caller without an office role, a member who also
@@ -1178,10 +1165,17 @@ class SubscriptionViewSet(
     )
     def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         with transaction.atomic():
-            self._lock_draft(
+            # The two rows this writes, in the pk order a member exit locks them in.
+            draft = self.get_object()
+            written = Subscription.objects.filter(
+                pk__in=[draft.pk, draft.previous_subscription_id]
+            )
+            list(written.select_for_update().order_by("pk"))
+            draft = self._lock_draft(
                 "Confirmed subscriptions cannot be deleted. Use the "
                 "`cancel` action instead."
             )
+            decline_renewal(draft)
             return super().destroy(request, *args, **kwargs)
 
     def _lock_draft(self, confirmed_message: str) -> Subscription:
@@ -1294,7 +1288,7 @@ class SubscriptionViewSet(
             "hold) for the response window and emails the member a magic link "
             "to accept/decline without logging in. Optional "
             "``price_per_delivery`` lets the office set the price at offer time "
-            "(a waiting_list entry may be a year old). Only a PENDING waiting-list "
+            "(a waiting_list entry may be a year old). Only a PENDING or EXPIRED "
             "entry can be offered; a capacity 409 means the slot filled up "
             "between the office's view and the click. Refused with 409 while "
             "the tenant's onboarding mode is on, because no member emails are "
@@ -1316,8 +1310,8 @@ class SubscriptionViewSet(
         ),
         responses={
             200: SubscriptionSerializer,
-            # Not a pending waiting-list entry, waiting list off, an invalid or
-            # below-floor price, or no price at all.
+            # No pending or expired entry, term over, station day not covering
+            # it, waiting list off, or an invalid, below-floor or missing price.
             400: ErrorResponseSerializer,
             # Capacity full, ``EmailActionBlockedInOnboardingMode``,
             # ``EmailSendingNotSetUp`` (no SMTP host of the tenant's own),

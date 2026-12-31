@@ -10,7 +10,9 @@ Flow:
    Accepting drops the subscription into the normal, not-yet-admin-confirmed abo
    flow (it leaves the waiting list); the office admin-confirms it the usual way.
 4. If the member doesn't respond in time, a sweep job expires the offer and
-   frees the slot again.
+   frees the slot again. The office can offer such an entry a spot again
+   through the same :meth:`WaitingListOfferService.offer_spot`; a declined
+   offer stays declined.
 
 **Closed entries.** An entry whose subscription is cancelled or rejected, or
 whose member has cancelled the membership or was rejected, is out of the
@@ -62,6 +64,7 @@ from ..errors import (
 from ..models import DeliveryStationDay, Subscription
 from .capacity_reservation_service import CapacityReservationService
 from .solidarity_pricing import assert_price_meets_solidarity_floor
+from .subscription_service import SubscriptionService
 from .variation_capacity_service import VariationCapacityService
 from .waiting_list_policy import assert_waiting_list_enabled, waiting_list_enabled
 
@@ -114,6 +117,27 @@ def waiting_list_entry_closed(subscription: Subscription) -> bool:
         or member.cancelled_at is not None
         or member.admin_rejected_at is not None
     )
+
+
+def _awaits_an_offer(subscription: Subscription) -> bool:
+    """Whether ``subscription`` can be offered a spot: a pending entry, or one
+    whose offer expired, while its term isn't over.
+
+    An expired offer leaves an unconfirmed draft the office may confirm anyway.
+    Offered again, that running subscription would go back on the list and drop
+    out of the billing, so a confirmed one is refused.
+    """
+    status = subscription.waiting_list_status
+    pending = (
+        subscription.on_waiting_list
+        and status == Subscription.WaitingListStatus.PENDING
+    )
+    offer_expired = (
+        status == Subscription.WaitingListStatus.EXPIRED
+        and not subscription.admin_confirmed
+    )
+    # ``is_expired`` is about the term, not the offer.
+    return (pending or offer_expired) and not subscription.is_expired
 
 
 def filter_declined_or_expired_offers(
@@ -196,21 +220,22 @@ class WaitingListOfferService:
         price_per_delivery=None,
         expiry_days: int = OFFER_EXPIRY_DAYS,
     ):
-        """Offer a freed spot to a queued member: optionally re-price it, hold
-        both capacity axes for the response window, flip the subscription to
-        ``SPOT_AVAILABLE`` (which mints the magic-link token), and email the
-        member.
+        """Offer a freed spot to a queued member, or again to one whose offer
+        expired: optionally re-price it, hold both capacity axes for the
+        response window, flip the subscription to ``SPOT_AVAILABLE`` (which
+        mints the magic-link token), and email the member.
 
         ``price_per_delivery`` lets the office set the price at offer time — a
         waiting_list entry can be a year old, so the office typically refreshes it to
         the current price before sending. When ``None`` the stored price stands.
 
-        Only a ``PENDING`` waiting-list entry can be offered. Raises
-        :class:`WaitingListOfferEntryClosed` for a closed entry (see
+        Raises :class:`WaitingListOfferEntryClosed` for a closed entry (see
         :func:`waiting_list_entry_closed`), :class:`WaitingListOfferNotAvailable`
-        for any other entry that isn't pending, and the capacity errors (409) if
-        a slot isn't actually free right now — the office's "available" view can
-        go stale between render and click.
+        for any other that can't be offered a spot (see :func:`_awaits_an_offer`),
+        :class:`SubscriptionDeliveryStationDayOutOfRange` when its station day no
+        longer covers the term, and the capacity errors (409) if a slot isn't
+        actually free right now — the office's "available" view can go stale
+        between render and click.
         """
         assert_waiting_list_enabled()
         # Read the entry under its row lock. A rejection or an exit that
@@ -223,14 +248,19 @@ class WaitingListOfferService:
                 "cancelled or rejected, or the member cancelled their membership "
                 "or was rejected."
             )
-        if (
-            not subscription.on_waiting_list
-            or subscription.waiting_list_status
-            != Subscription.WaitingListStatus.PENDING
-        ):
+        if not _awaits_an_offer(subscription):
             raise WaitingListOfferNotAvailable(
-                "This subscription is not a pending waiting-list entry."
+                "No spot can be offered to this entry: it isn't waiting for an "
+                "offer, or the subscription's term is over."
             )
+        # The confirm judges the station day in full, so an accepted spot it no
+        # longer covers would be refused there. An entry whose offer expired
+        # doesn't keep its station day from being closed.
+        SubscriptionService.assert_delivery_station_day_covers_subscription(
+            delivery_station_day=subscription.default_delivery_station_day,
+            valid_from=subscription.valid_from,
+            valid_until=subscription.valid_until,
+        )
         if not subscription.member.email:
             raise WaitingListOfferMemberHasNoEmail(
                 "The member has no email address to send the offer to."
@@ -390,12 +420,8 @@ class WaitingListOfferService:
                 subscription = (
                     Subscription.objects.select_for_update().filter(pk=pk).first()
                 )
-                if (
-                    subscription is None
-                    or subscription.waiting_list_status
-                    != Subscription.WaitingListStatus.SPOT_AVAILABLE
-                ):
-                    continue  # raced with an accept/decline
+                if subscription is None or not subscription.has_expired_notification:
+                    continue  # raced with an accept, a decline or a new offer
                 subscription.mark_as_expired()
                 CapacityReservationService.release_for_subscription(subscription)
                 count += 1

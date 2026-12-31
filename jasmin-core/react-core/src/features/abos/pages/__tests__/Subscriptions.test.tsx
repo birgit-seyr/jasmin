@@ -35,6 +35,7 @@ interface TableProps {
     form: { setFieldsValue: (values: Record<string, unknown>) => void },
   ) => TableRecord;
   customSave: (data: Record<string, unknown>) => Record<string, unknown>;
+  deleteConfirmMessage: (record: TableRecord) => string | undefined;
 }
 
 interface ColumnArgs {
@@ -461,6 +462,22 @@ describe("Subscriptions", () => {
     });
     expect(table().customSave({ is_trial: true })).toEqual({ is_trial: true });
     expect(state.notify.validationError).not.toHaveBeenCalled();
+  });
+
+  it("says what deleting a renewal means", () => {
+    renderPage();
+    const { deleteConfirmMessage } = table();
+
+    expect(
+      deleteConfirmMessage(
+        subscription({ admin_confirmed: false, previous_subscription: "s-1" }),
+      ),
+    ).toBe("abos.renewal_delete_confirm");
+    expect(
+      deleteConfirmMessage(
+        subscription({ admin_confirmed: false, previous_subscription: null }),
+      ),
+    ).toBeUndefined();
   });
 
   it("opens the cancel modal for the row", () => {

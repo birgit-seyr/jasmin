@@ -6,14 +6,20 @@ import DisabledReasonTooltip from "@shared/ui/DisabledReasonTooltip";
 interface WaitingListOfferButtonProps {
   /** Opens the review-and-send offer modal for the row. */
   onClick: () => void;
+  /** The row's last offer expired: the button says "Offer again". */
+  offerAgain?: boolean;
 }
 
 /**
- * "Notify member" on a claimable waiting-list row. Offering a spot emails the
- * member, so the button is disabled while the tenant's onboarding mode is on
- * (the server refuses ``offer_spot`` then) and a hover tooltip says why.
+ * "Notify member" on a claimable waiting-list row, "Offer again" on one whose
+ * offer expired. Offering a spot emails the member, so the button is disabled
+ * while the tenant's onboarding mode is on (the server refuses ``offer_spot``
+ * then) and a hover tooltip says why.
  */
-export function WaitingListOfferButton({ onClick }: WaitingListOfferButtonProps) {
+export function WaitingListOfferButton({
+  onClick,
+  offerAgain = false,
+}: WaitingListOfferButtonProps) {
   const { t } = useTranslation();
   const onboardingMode = useOnboardingMode();
 
@@ -29,7 +35,7 @@ export function WaitingListOfferButton({ onClick }: WaitingListOfferButtonProps)
           disabled={onboardingMode}
           aria-describedby={reasonId}
         >
-          {t("abos.notify_member")}
+          {offerAgain ? t("abos.offer_again") : t("abos.notify_member")}
         </Button>
       )}
     </DisabledReasonTooltip>

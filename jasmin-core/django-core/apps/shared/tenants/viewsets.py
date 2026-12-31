@@ -179,7 +179,7 @@ class TenantViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
 
     # The tenant's IBAN and SEPA creditor identity decide where SEPA
     # collections are paid, so changing any of them needs fresh step-up auth,
-    # like every other bank-data write (member / billing-profile IBANs, the
+    # like every other bank-data write (billing-profile and contact IBANs, the
     # billing fields of tenant settings). The HR system's token is a
     # credential, and its addresses decide where the backend sends it, so
     # storing, replacing or removing any of them needs step-up too.
@@ -299,7 +299,7 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
     serializer_class = TenantSettingsSerializer
 
     # Settings whose change is high-impact enough to demand fresh step-up auth
-    # in ``update_current_settings`` (mirrors MemberViewSet._SEPA_SENSITIVE_FIELDS).
+    # in ``update_current_settings``.
     # The billing/SEPA/tax fields drive money collection. ``onboarding_mode``
     # unlocks member-number edits and back-dated confirmations and stops member
     # emails. A stolen office session must not flip these silently.

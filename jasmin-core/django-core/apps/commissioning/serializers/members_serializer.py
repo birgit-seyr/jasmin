@@ -4,9 +4,12 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from apps.authz.permissions import IsOffice, IsStaff, has_any_role
-from apps.shared.pii_masking import MaskedIBANFieldMixin
 
-from ..errors import MemberNotFound, ShareTypeVariationNotFound
+from ..errors import (
+    MemberImportBankDetailsRefused,
+    MemberNotFound,
+    ShareTypeVariationNotFound,
+)
 from ..models import (
     CoopShare,
     CoopShareTransfer,
@@ -92,7 +95,6 @@ class MemberSerializer(
     DeletableMixin,
     UserNameFieldMixin,
     LinkedUserInfoMixin,
-    MaskedIBANFieldMixin,
     serializers.ModelSerializer,
 ):
     USER_NAME_FIELDS = ["admin_confirmed_by_name", "created_by_name"]
@@ -124,23 +126,13 @@ class MemberSerializer(
     # the per-share snapshots so the office sees the member's effective payback
     # deadline on the list / detail without joining coop shares client-side.
     payback_due_date = serializers.DateField(read_only=True, allow_null=True)
-    # The encrypted SEPA columns are accepted on WRITE (see Meta.extra_kwargs
-    # write_only) but never echoed in full — bulk office reads return only a
-    # masked representation (country code + last 4) so a list payload can't
-    # exfiltrate every member's IBAN. Full editing happens on the dedicated
-    # SEPA surface, not by reading the value back out of the grid.
-    # Getters come from ``MaskedIBANFieldMixin``; Member stores the holder
-    # name in ``account_owner`` (BillingProfile calls it ``account_holder``),
-    # hence the source override and the explicit ``method_name``.
-    MASKED_ACCOUNT_HOLDER_SOURCE = "account_owner"
-    iban_masked = serializers.SerializerMethodField()
-    account_owner_masked = serializers.SerializerMethodField(
-        method_name="get_account_holder_masked"
-    )
 
     class Meta:
         model = Member
-        fields = "__all__"
+        # A member's bank account is the one of their SEPA mandate
+        # (``payments.BillingProfile``). The record's own two columns are
+        # neither answered nor accepted here.
+        exclude = ("iban", "account_owner")
         # Fields the office must NEVER set via a direct PATCH —
         # every one of these is owned by a dedicated service / flow
         # that maintains the legal or audit-trail invariants the
@@ -200,14 +192,6 @@ class MemberSerializer(
             # ``created_by`` is stamped by ``MemberViewSet.create``.
             *AUDIT_READONLY_FIELDS,
         )
-        # The decrypted IBAN / account_owner must never ride along on a bulk
-        # read — they are accepted on write (the model's IBANValidator still
-        # runs) but only surfaced masked via ``iban_masked`` /
-        # ``account_owner_masked`` above.
-        extra_kwargs = {
-            "iban": {"write_only": True},
-            "account_owner": {"write_only": True},
-        }
 
     # Any ONE of these says who a new member row is for. The floor is "at least
     # one", not "a name": a company member legitimately carries only a
@@ -317,6 +301,12 @@ class MemberImportSerializer(MemberSerializer):
 
         from apps.commissioning.errors import MemberNumberNotAllowedForTrial
 
+        # The serializer has no such fields and would drop the cells without a
+        # word. An empty cell never reaches the payload, so a file whose bank
+        # columns are blank still imports.
+        if any(self.initial_data.get(name) for name in ("iban", "account_owner")):
+            raise MemberImportBankDetailsRefused
+
         # Trial members are not Mitglieder under GenG, so they hold no
         # Mitgliedsnummer (see ``Member._post_confirm``). Refuse the row rather
         # than persist a number that the conversion hook would then leave in
@@ -397,31 +387,20 @@ class MemberOnboardingSerializer(MemberSerializer):
         return super().validate(attrs)
 
 
-class MemberSelfReadSerializer(MaskedIBANFieldMixin, serializers.ModelSerializer):
+class MemberSelfReadSerializer(serializers.ModelSerializer):
     """Member-role read of their OWN Member row on ``MemberViewSet``
     (list/retrieve).
 
-    The office ``MemberSerializer`` serialises ``fields = "__all__"`` plus
-    admin/creator name lookups and a ``linked_user_info`` snapshot — which
-    exposes office-internal data a member must never read about themselves:
-    the free-text ``note`` and the admin confirm/reject audit trail (who
-    confirmed/rejected them, when, and why). ``read_only_fields`` only
-    controls writability, not read exposure, so the office serializer leaks
-    these on a member self-read. This serializer drops them; member
+    The office ``MemberSerializer`` serialises every column but the record's
+    own bank columns, plus admin/creator name lookups and a
+    ``linked_user_info`` snapshot — which exposes office-internal data a
+    member must never read about themselves: the free-text ``note`` and the
+    admin confirm/reject audit trail (who confirmed/rejected them, when, and
+    why). ``read_only_fields`` only controls writability, not read exposure,
+    so the office serializer leaks these on a member self-read. This
+    serializer drops them; member
     self-EDIT still goes through the dedicated ``MyMemberDataView``
     allowlist, so nothing here needs to be writable."""
-
-    # The encrypted SEPA columns (iban / account_owner) decrypt
-    # transparently on access, so a plain ModelSerializer would echo them as
-    # PLAINTEXT on self-read. Mirror MyMemberDataReadSerializer: expose only
-    # boolean "stored" indicators and exclude the plaintext (+ sepa_consent).
-    # Getters come from ``MaskedIBANFieldMixin``; Member stores the holder name
-    # in ``account_owner``, hence the source override + explicit ``method_name``.
-    MASKED_ACCOUNT_HOLDER_SOURCE = "account_owner"
-    iban_stored = serializers.SerializerMethodField()
-    account_owner_stored = serializers.SerializerMethodField(
-        method_name="get_account_holder_stored"
-    )
 
     class Meta:
         model = Member
@@ -429,7 +408,8 @@ class MemberSelfReadSerializer(MaskedIBANFieldMixin, serializers.ModelSerializer
         # office serializer adds (linked_user_info, admin_confirmed_by_name,
         # created_by_name) are simply not declared here, so they never
         # appear. Everything else is the member's own data (Art. 15). The
-        # high-sensitivity SEPA columns are excluded — see the *_stored fields.
+        # record's own bank columns stay out too: the member's bank account is
+        # the one of their SEPA mandate.
         exclude = (
             "note",
             "admin_confirmed_at",
@@ -629,6 +609,8 @@ class SubscriptionSerializer(
             "subscription_number",
             "renewal_generation",
             "previous_subscription",
+            # Stamped when the office deletes this term's renewal draft.
+            "renewal_declined_at",
             # ``created_by`` is stamped by ``SubscriptionViewSet.create``.
             *AUDIT_READONLY_FIELDS,
             # Stamped by the confirm and reject actions only: confirming also checks

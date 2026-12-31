@@ -59,7 +59,11 @@ function renderListData() {
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     ),
   });
-  return { result, rows: () => queryClient.getQueryData(LIST_KEY) };
+  return {
+    result,
+    rows: () => queryClient.getQueryData(LIST_KEY),
+    isInvalidated: () => queryClient.getQueryState(LIST_KEY)?.isInvalidated,
+  };
 }
 
 it("puts a created subscription first in the cached list", () => {
@@ -74,6 +78,25 @@ it("puts a created subscription first in the cached list", () => {
     { id: "sub-1", quantity: 1 },
   ]);
 });
+
+it.each([
+  { name: "refetches the list", previous_subscription: "sub-1", refetches: true },
+  { name: "leaves the list as it is", previous_subscription: null, refetches: false },
+])(
+  "$name after a create whose previous term is $previous_subscription",
+  ({ previous_subscription, refetches }) => {
+    const { result, isInvalidated } = renderListData();
+
+    act(() =>
+      result.current.onSaveSuccess(
+        { key: "sub-2", id: "sub-2", previous_subscription },
+        "create",
+      ),
+    );
+
+    expect(isInvalidated()).toBe(refetches);
+  },
+);
 
 it("replaces an edited subscription in the cached list", () => {
   const { result, rows } = renderListData();

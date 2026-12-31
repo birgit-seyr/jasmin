@@ -72,13 +72,7 @@ export default function WeeklyPlanPalette({
                 count={count}
                 note={
                   hours && (
-                    <span
-                      className={
-                        hours.planned === hours.target
-                          ? "weekly-plan-hours weekly-plan-hours--met"
-                          : "weekly-plan-hours weekly-plan-hours--off"
-                      }
-                    >
+                    <span className="weekly-plan-hours">
                       {t("staff.hours_of", hours)}
                     </span>
                   )

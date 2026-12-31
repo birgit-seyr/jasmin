@@ -7,7 +7,8 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 import type { CommissioningAbosListParams } from "@shared/api/generated/models";
@@ -40,15 +41,17 @@ vi.mock("@hooks/index", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@hooks/index")>()),
   useMembers: () => ({ members: [] }),
   useShareTypes: () => ({ shareTypes: [] }),
-  useAllShareTypeVariations: () => ({ shareTypeVariations: [] }),
+  useAllShareTypeVariations: () => ({ shareTypeVariations: rows.variations }),
   useDeliveryStationDays: () => ({ deliveryStationDays: [] }),
 }));
 
 const rows = vi.hoisted(() => ({
   queued: [] as Record<string, unknown>[],
   declinedOrExpired: [] as Record<string, unknown>[],
+  variations: [] as Record<string, unknown>[],
   params: [] as unknown[],
 }));
+const { offerSpot } = vi.hoisted(() => ({ offerSpot: vi.fn() }));
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   getCommissioningAbosListQueryKey: (params?: unknown) => ["abos", params],
   useCommissioningAbosList: (params: CommissioningAbosListParams) => {
@@ -59,7 +62,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     };
   },
   useCommissioningAbosOfferSpotCreate: () => ({
-    mutate: vi.fn(),
+    mutate: offerSpot,
     isPending: false,
   }),
   commissioningAbosDestroy: vi.fn(),
@@ -98,7 +101,16 @@ vi.mock("@features/abos/components/CapacityOverview", () => ({
   CapacityOverview: () => null,
 }));
 vi.mock("@features/abos/modals/OfferSpotModal", () => ({
-  OfferSpotModal: () => null,
+  OfferSpotModal: ({
+    record,
+    onConfirm,
+  }: {
+    record: { id?: string } | null;
+    onConfirm: (price: number | null) => void;
+  }) =>
+    record ? (
+      <button onClick={() => onConfirm(12)}>send offer</button>
+    ) : null,
 }));
 
 import WaitingListSubscriptions from "../WaitingListSubscriptions";
@@ -127,6 +139,30 @@ function renderPage(
     ),
   );
 }
+
+const expiredEntry = (over: Record<string, unknown> = {}) =>
+  entry({
+    id: "e",
+    member_string: "Expired",
+    on_waiting_list: false,
+    waiting_list_status: "expired",
+    waiting_list_position: 2,
+    ...over,
+  });
+
+// The page reads whether an entry's term is over.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 16, 12));
+  rows.queued = [];
+  rows.declinedOrExpired = [];
+  rows.variations = [];
+  offerSpot.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("WaitingListSubscriptions", () => {
   it("does not re-render in a loop on mount", async () => {
@@ -187,5 +223,91 @@ describe("WaitingListSubscriptions", () => {
     expect(screen.getByText("Expired").closest("tr")).toHaveTextContent(
       "abos.offer_expired",
     );
+  });
+
+  it("offers an expired entry again, a declined one not", async () => {
+    rows.declinedOrExpired = [
+      entry({
+        id: "d",
+        member_string: "Declined",
+        on_waiting_list: false,
+        waiting_list_status: "declined",
+        waiting_list_position: 1,
+      }),
+      expiredEntry(),
+    ];
+    renderPage();
+
+    const declinedRow = screen.getByText("Declined").closest("tr")!;
+    expect(
+      within(declinedRow).queryByRole("button", { name: "abos.offer_again" }),
+    ).not.toBeInTheDocument();
+
+    const expiredRow = screen.getByText("Expired").closest("tr")!;
+    expect(expiredRow).toHaveTextContent("abos.offer_expired");
+    await userEvent.click(
+      within(expiredRow).getByRole("button", { name: "abos.offer_again" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "send offer" }));
+
+    expect(offerSpot.mock.calls[0]![0]).toEqual({
+      id: "e",
+      data: { price_per_delivery: "12" },
+    });
+  });
+
+  it.each([
+    {
+      why: "its size is full",
+      over: { share_type_variation: "v1", quantity: 1 },
+      reason: "abos.availability_variation_full",
+    },
+    {
+      why: "its term is over",
+      over: { valid_from: "2025-11-17", valid_until: "2026-11-15" },
+      reason: "abos.availability_term_over",
+    },
+    {
+      why: "it was rejected",
+      over: { admin_rejected_at: "2026-11-10T10:00:00Z" },
+      reason: null,
+    },
+    {
+      why: "it was cancelled",
+      over: { cancelled_at: "2026-11-10T10:00:00Z" },
+      reason: null,
+    },
+  ])("does not offer an expired entry again when $why", ({ over, reason }) => {
+    rows.variations = [
+      {
+        value: "v1",
+        label: "M",
+        capacity: 1,
+        capacity_by_week: { "2027-1": { occupied: 1, free: 0 } },
+      },
+    ];
+    rows.declinedOrExpired = [expiredEntry(over)];
+    renderPage();
+
+    const row = screen.getByText("Expired").closest("tr")!;
+    expect(row).toHaveTextContent("abos.offer_expired");
+    if (reason) expect(row).toHaveTextContent(reason);
+    expect(
+      within(row).queryByRole("button", { name: "abos.offer_again" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says what deleting a queued renewal means", async () => {
+    rows.queued = [entry({ id: "q1", previous_subscription: "s-1" })];
+    rows.declinedOrExpired = [];
+    renderPage();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "table.delete" }),
+    );
+
+    expect(
+      await screen.findByText("abos.renewal_delete_confirm"),
+    ).toBeInTheDocument();
   });
 });

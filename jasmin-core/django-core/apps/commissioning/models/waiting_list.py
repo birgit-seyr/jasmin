@@ -83,6 +83,9 @@ class WaitingListMixin(models.Model):
             )
 
     def notify_spot_available(self, expiry_days: int = 7) -> None:
+        # An expired offer took its entry off the list; a new one puts it back,
+        # at the position it still carries.
+        self.on_waiting_list = True
         self.waiting_list_status = self.WaitingListStatus.SPOT_AVAILABLE
         self.notification_sent_at = timezone.now()
         self.notification_expires_at = timezone.now() + timedelta(days=expiry_days)

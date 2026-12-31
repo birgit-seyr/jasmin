@@ -38,7 +38,7 @@ import { useShareTypes } from "@hooks/useShareTypes";
 
 // WaitingListed drafts are excluded — they live on the WaitingListSubscriptions page
 // until the office promotes them via confirm — and so are the drafts of
-// offers declined or expired, which that page shows for deleting.
+// offers declined or expired, which that page shows below its queue.
 export const SUBSCRIPTION_LIST_PARAMS = {
   on_waiting_list: false,
   waiting_list_offer_declined_or_expired: false,
@@ -139,15 +139,16 @@ export function useSubscriptionListData() {
   const onSaveSuccess = useCallback(
     (record: TableRecord, action: "create" | "update") => {
       refreshCapacity();
+      const queryKey = getCommissioningAbosListQueryKey(SUBSCRIPTION_LIST_PARAMS);
       // A save doesn't refetch the list, but the "needs attention" count reads
       // it. A row the save put on the waiting list isn't part of it.
       if (!record.on_waiting_list) {
-        writeSavedRowIntoQuery(
-          queryClient,
-          getCommissioningAbosListQueryKey(SUBSCRIPTION_LIST_PARAMS),
-          record,
-          action,
-        );
+        writeSavedRowIntoQuery(queryClient, queryKey, record, action);
+      }
+      // Creating a member's next term clears the declined renewal on the term
+      // before it, a row the save doesn't answer with.
+      if (action === "create" && record.previous_subscription) {
+        void queryClient.invalidateQueries({ queryKey });
       }
       if (action !== "create" || record.id == null) return;
       const id = String(record.id);

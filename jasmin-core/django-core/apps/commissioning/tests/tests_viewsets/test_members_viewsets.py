@@ -35,6 +35,38 @@ class TestMemberViewSet:
         assert resp.status_code == status.HTTP_200_OK
         assert len(resp.data) >= 1
 
+    def test_no_answer_carries_the_records_own_bank_details(self, api_client, tenant):
+        member = MemberFactory(iban="DE89370400440532013000", account_owner="Ada")
+        detail_url = reverse("member-detail", kwargs={"pk": member.pk})
+        rows = api_client.get(self.URL).data
+        listed = next(row for row in rows if row["id"] == str(member.pk))
+        for row in (listed, api_client.get(detail_url).data):
+            assert not {
+                "iban",
+                "account_owner",
+                "iban_masked",
+                "account_owner_masked",
+            } & set(row)
+
+    def test_a_patch_with_bank_details_saves_only_the_rest(self, api_client, tenant):
+        """A client that still sends them gets its other changes saved, without a
+        step-up prompt."""
+        member = MemberFactory(iban="DE89370400440532013000", account_owner="Ada")
+        resp = api_client.patch(
+            reverse("member-detail", kwargs={"pk": member.pk}),
+            {
+                "iban": "DE02120300000000202051",
+                "account_owner": "Someone Else",
+                "city": "Hamburg",
+            },
+            format="json",
+        )
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        member.refresh_from_db()
+        assert member.city == "Hamburg"
+        assert member.iban == "DE89370400440532013000"
+        assert member.account_owner == "Ada"
+
     def test_payback_due_date_is_latest_across_coop_shares(self, api_client, tenant):
         """``member.payback_due_date`` (annotation) = the latest
         ``payback_due_date`` across the member's coop shares; live shares
@@ -232,7 +264,7 @@ class TestMemberViewSet:
 
     def test_office_can_set_membership_paper_received(self, api_client, tenant):
         # The office records the signed paper membership declaration via this
-        # field on the office serializer (fields="__all__"); the date round-trips.
+        # field on the office serializer; the date round-trips.
         member = MemberFactory()
         resp = api_client.patch(
             reverse("member-detail", kwargs={"pk": member.pk}),

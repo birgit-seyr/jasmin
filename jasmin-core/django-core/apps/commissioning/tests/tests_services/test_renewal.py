@@ -14,6 +14,7 @@ from decimal import Decimal
 
 import pytest
 import time_machine
+from auditlog.models import LogEntry
 from django.utils import timezone
 
 from apps.commissioning.errors import (
@@ -876,6 +877,13 @@ class TestTermPredecessor:
 
         assert self._find(term) is None
 
+    def test_a_term_whose_renewal_was_deleted_can_continue(self, term):
+        Subscription.objects.filter(pk=term.pk).update(
+            renewal_declined_at=timezone.now()
+        )
+
+        assert self._find(term) == term
+
     def test_a_term_of_another_share_type_is_none(self, term):
         other_type = ShareTypeFactory(share_option="HONEY_SHARE")
 
@@ -956,3 +964,117 @@ class TestRenewalHoldsAStationSlot:
         ]
         draft = Subscription.objects.get(previous_subscription=sub)
         assert not CapacityReservation.objects.filter(subscription=draft).exists()
+
+
+@pytest.mark.django_db
+class TestADeletedRenewalDraft:
+    """Deleting a renewal draft counts as "no renewal": the sweep leaves the
+    term alone, and only the office renews it after all."""
+
+    @pytest.fixture(autouse=True)
+    def _frozen_clock(self):
+        with time_machine.travel(datetime.datetime(2026, 11, 30, 12, 0), tick=False):
+            yield
+
+    @pytest.fixture()
+    def sub(self, tenant) -> Subscription:
+        return _renewable_sub(
+            default_delivery_station_day=DeliveryStationDayFactory(
+                capacity=1, valid_from=_VALID_FROM, valid_until=None
+            )
+        )
+
+    @pytest.fixture()
+    def draft(self, sub) -> Subscription:
+        run_renewals(_TODAY, _MIN_WEEKS)
+        return Subscription.objects.get(previous_subscription=sub)
+
+    @staticmethod
+    def _delete(api_client, draft: Subscription):
+        from django.urls import reverse
+
+        return api_client.delete(reverse("abos-detail", kwargs={"pk": draft.pk}))
+
+    def test_the_sweep_does_not_create_it_again(self, api_client, sub, draft):
+        assert CapacityReservation.objects.filter(subscription=draft).exists()
+
+        resp = self._delete(api_client, draft)
+
+        assert resp.status_code == 204, resp.data
+        assert run_renewals(_TODAY, _MIN_WEEKS) == {
+            "created": 0,
+            "failed": [],
+            "without_slot": [],
+        }
+        assert not Subscription.objects.filter(previous_subscription=sub).exists()
+        assert not CapacityReservation.objects.filter(
+            delivery_station_day=sub.default_delivery_station_day
+        ).exists()
+        sub.refresh_from_db()
+        assert sub.renewal_declined_at is not None
+
+    def test_the_office_can_renew_the_term_after_all(self, api_client, sub, draft):
+        from apps.commissioning.services.renewal import bulk_renew
+
+        self._delete(api_client, draft)
+
+        result = bulk_renew([sub.pk])
+
+        assert result["created"] == 1
+        assert result["skipped"] == []
+        new_draft = Subscription.objects.get(previous_subscription=sub)
+        assert CapacityReservation.objects.filter(subscription=new_draft).exists()
+        sub.refresh_from_db()
+        assert sub.renewal_declined_at is None
+
+    def test_deleting_it_a_second_time_counts_again(self, api_client, sub, draft):
+        from apps.commissioning.services.renewal import bulk_renew
+
+        self._delete(api_client, draft)
+        bulk_renew([sub.pk])
+
+        self._delete(api_client, Subscription.objects.get(previous_subscription=sub))
+
+        assert run_renewals(_TODAY, _MIN_WEEKS)["created"] == 0
+        sub.refresh_from_db()
+        assert sub.renewal_declined_at is not None
+
+    def test_a_confirmed_renewal_is_kept_and_declines_nothing(self, api_client, sub):
+        renewal = SubscriptionFactory(
+            member=sub.member,
+            share_type_variation=sub.share_type_variation,
+            default_delivery_station_day=sub.default_delivery_station_day,
+            previous_subscription=sub,
+            valid_from=_VALID_UNTIL + datetime.timedelta(days=1),
+            valid_until=datetime.date(2027, 12, 26),
+            admin_confirmed=True,
+        )
+
+        resp = self._delete(api_client, renewal)
+
+        assert resp.status_code == 409, resp.data
+        assert resp.data["code"] == "subscription.confirmed_immutable"
+        assert Subscription.objects.filter(pk=renewal.pk).exists()
+        sub.refresh_from_db()
+        assert sub.renewal_declined_at is None
+
+    def test_the_decision_reaches_the_audit_log(self, api_client, sub, draft):
+        self._delete(api_client, draft)
+
+        entries = LogEntry.objects.get_for_object(sub).filter(
+            action=LogEntry.Action.UPDATE
+        )
+        assert any("renewal_declined_at" in entry.changes_dict for entry in entries)
+
+    def test_renewing_after_all_reaches_the_audit_log(self, api_client, sub, draft):
+        from apps.commissioning.services.renewal import bulk_renew
+
+        self._delete(api_client, draft)
+        bulk_renew([sub.pk])
+
+        changes = [
+            entry.changes_dict["renewal_declined_at"]
+            for entry in LogEntry.objects.get_for_object(sub)
+            if "renewal_declined_at" in entry.changes_dict
+        ]
+        assert any(old != "None" and new == "None" for old, new in changes)

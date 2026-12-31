@@ -249,6 +249,11 @@ export interface EditableTableProps<T extends TableRecord = TableRecord> {
    */
   savedRowLeavesList?: ((record: T) => boolean) | null;
   /**
+   * The question asked before a row is deleted, where deleting it means more
+   * than losing the row. Undefined for a row asks the usual one.
+   */
+  deleteConfirmMessage?: (record: T) => string | undefined;
+  /**
    * A page's own phone card for a row. `onEdit` opens the row's edit dialog;
    * it is undefined where the table's permissions refuse editing the row, and
    * the card then must not offer it.

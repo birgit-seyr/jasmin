@@ -37,6 +37,15 @@ describe("offerErrorMessage", () => {
     ).toBe("abos.offer_station_full");
   });
 
+  it("says what to do when the station day no longer covers the term", () => {
+    expect(
+      offerErrorMessage(
+        refusal("subscription.delivery_station_day_out_of_range"),
+        t,
+      ),
+    ).toBe("abos.offer_station_day_ended");
+  });
+
   it("shows why a closed entry can't be offered a spot", () => {
     expect(
       offerErrorMessage(refusal("waiting_list_offer.entry_closed"), t),

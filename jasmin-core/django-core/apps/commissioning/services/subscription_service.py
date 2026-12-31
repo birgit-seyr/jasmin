@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 from isoweek import Week
 
@@ -153,7 +153,8 @@ class SubscriptionService:
     def _enqueue_on_waiting_list(subscription: Subscription) -> None:
         """Mark the draft as a PENDING waiting-list entry with the next FIFO
         position for its station-day. The position is informational — the
-        office may promote out of order.
+        office may promote out of order. An entry whose offer expired keeps its
+        position, as the office can offer it a spot again.
 
         Refuses when the tenant has the waiting list turned off — this is the
         single central choke point for both create and update flip-onto-list.
@@ -161,7 +162,11 @@ class SubscriptionService:
         assert_waiting_list_enabled()
         highest = (
             Subscription.objects.filter(
-                on_waiting_list=True,
+                Q(on_waiting_list=True)
+                | Q(
+                    waiting_list_status=Subscription.WaitingListStatus.EXPIRED,
+                    admin_confirmed=False,
+                ),
                 default_delivery_station_day_id=(
                     subscription.default_delivery_station_day_id
                 ),

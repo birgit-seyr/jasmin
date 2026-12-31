@@ -20,6 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.commissioning.errors import (
+    SubscriptionDeliveryStationDayOutOfRange,
     WaitingListOfferExpired,
     WaitingListOfferInvalid,
     WaitingListOfferMemberHasNoEmail,
@@ -34,6 +35,7 @@ from apps.commissioning.models import (
 from apps.commissioning.services.capacity_reservation_service import (
     RESERVATION_TTL_DAYS,
 )
+from apps.commissioning.services.subscription_service import SubscriptionService
 from apps.commissioning.services.variation_capacity_service import (
     VariationCapacityService,
 )
@@ -100,6 +102,24 @@ def _pending(variation, dsd, quantity=1, price_per_delivery=_STORED_PRICE):
         waiting_list_status=Subscription.WaitingListStatus.PENDING,
         **_SPAN,
     )
+
+
+def _let_expire(sub) -> Subscription:
+    """Run the open offer of ``sub`` past its window and through the sweep."""
+    Subscription.objects.filter(pk=sub.pk).update(
+        notification_sent_at=timezone.now() - datetime.timedelta(days=8),
+        notification_expires_at=timezone.now() - datetime.timedelta(days=1),
+    )
+    WaitingListOfferService.expire_stale_offers()
+    return Subscription.objects.get(pk=sub.pk)
+
+
+def _expired_offer(variation, dsd) -> Subscription:
+    """An entry at position 3 whose offer got no answer in time."""
+    sub = _pending(variation, dsd)
+    Subscription.objects.filter(pk=sub.pk).update(waiting_list_position=3)
+    WaitingListOfferService.offer_spot(sub)
+    return _let_expire(sub)
 
 
 @pytest.mark.django_db
@@ -329,6 +349,163 @@ class TestAnOfferWhoseStationDayClosed:
         assert WaitingListOfferService.expire_stale_offers() == 1
         offered.refresh_from_db()
         assert offered.waiting_list_status == Subscription.WaitingListStatus.EXPIRED
+
+
+@pytest.mark.django_db
+class TestAnExpiredOfferSentAgain:
+    """The office offers an entry a spot again after its offer expired. The
+    term began in January, so each success also covers a start that has
+    passed."""
+
+    def test_it_is_open_again_with_a_new_link(self, tenant, dsd):
+        sub = _pending(ShareTypeVariationFactory(capacity=5), dsd)
+        Subscription.objects.filter(pk=sub.pk).update(waiting_list_position=3)
+        old_token = WaitingListOfferService.offer_spot(sub).notification_token
+        expired = _let_expire(sub)
+        assert expired.waiting_list_status == Subscription.WaitingListStatus.EXPIRED
+        assert expired.on_waiting_list is False
+
+        WaitingListOfferService.offer_spot(expired, price_per_delivery="12.50")
+
+        sub.refresh_from_db()
+        assert sub.waiting_list_status == Subscription.WaitingListStatus.SPOT_AVAILABLE
+        assert sub.on_waiting_list is True
+        assert sub.waiting_list_position == 3
+        assert sub.price_per_delivery == Decimal("12.50")
+        assert sub.notification_expires_at > timezone.now()
+        new_token = sub.notification_token
+        assert new_token is not None
+        assert new_token != old_token
+
+        with pytest.raises(WaitingListOfferInvalid):
+            WaitingListOfferService.accept_offer(old_token)
+        WaitingListOfferService.accept_offer(new_token)
+        sub.refresh_from_db()
+        assert sub.waiting_list_status == Subscription.WaitingListStatus.CONFIRMED
+        assert sub.on_waiting_list is False
+
+    def test_its_position_is_not_given_to_a_later_entry(self, tenant, dsd):
+        variation = ShareTypeVariationFactory(capacity=5)
+        expired = _expired_offer(variation, dsd)
+
+        later = _pending(variation, dsd)
+        SubscriptionService._enqueue_on_waiting_list(later)
+        WaitingListOfferService.offer_spot(expired)
+
+        expired.refresh_from_db()
+        later.refresh_from_db()
+        assert (expired.waiting_list_position, later.waiting_list_position) == (3, 4)
+
+    def test_a_running_sweep_leaves_the_new_offer_open(self, tenant, dsd):
+        """While the sweep expires the first of two lapsed offers, the office
+        offers the other entry its spot again."""
+        variation = ShareTypeVariationFactory(capacity=5)
+        subs = Subscription.objects.filter(
+            pk__in=[_pending(variation, dsd).pk for _ in range(2)]
+        )
+        for sub in subs:
+            WaitingListOfferService.offer_spot(sub)
+        subs.update(
+            notification_sent_at=timezone.now() - datetime.timedelta(days=8),
+            notification_expires_at=timezone.now() - datetime.timedelta(days=1),
+        )
+
+        def offer_the_other_again(swept):
+            other = subs.exclude(pk=swept.pk).get()
+            other.mark_as_expired()
+            WaitingListOfferService.offer_spot(other)
+
+        with mock.patch(
+            "apps.commissioning.services.waiting_list_offer_service."
+            "CapacityReservationService.release_for_subscription",
+            side_effect=offer_the_other_again,
+        ):
+            assert WaitingListOfferService.expire_stale_offers() == 1
+
+        assert set(subs.values_list("waiting_list_status", flat=True)) == {
+            Subscription.WaitingListStatus.EXPIRED,
+            Subscription.WaitingListStatus.SPOT_AVAILABLE,
+        }
+
+    def test_a_declined_offer_is_not_sent_again(self, tenant, dsd):
+        sub = _pending(ShareTypeVariationFactory(capacity=5), dsd)
+        offered = WaitingListOfferService.offer_spot(sub)
+        WaitingListOfferService.decline_offer(offered.notification_token)
+
+        with pytest.raises(WaitingListOfferNotAvailable):
+            WaitingListOfferService.offer_spot(sub)
+
+        sub.refresh_from_db()
+        assert sub.waiting_list_status == Subscription.WaitingListStatus.DECLINED
+        assert sub.on_waiting_list is False
+        assert sub.notification_token is None
+
+    def test_a_subscription_confirmed_since_is_refused(self, tenant, dsd):
+        """The office confirmed the draft although its offer had expired. Back
+        on the list, the running subscription would no longer be billed."""
+        sub = _expired_offer(ShareTypeVariationFactory(capacity=5), dsd)
+        Subscription.objects.filter(pk=sub.pk).update(admin_confirmed=True)
+
+        with pytest.raises(WaitingListOfferNotAvailable):
+            WaitingListOfferService.offer_spot(sub)
+
+        sub.refresh_from_db()
+        assert sub.on_waiting_list is False
+        assert sub.admin_confirmed is True
+
+    @pytest.mark.parametrize("offer_expired", [True, False])
+    def test_a_term_that_is_over_is_refused(self, tenant, dsd, offer_expired):
+        variation = ShareTypeVariationFactory(capacity=5)
+        sub = (
+            _expired_offer(variation, dsd)
+            if offer_expired
+            else _pending(variation, dsd)
+        )
+        # The Sunday before ``_NOW``.
+        Subscription.objects.filter(pk=sub.pk).update(
+            valid_until=datetime.date(2026, 7, 19)
+        )
+
+        with pytest.raises(WaitingListOfferNotAvailable):
+            WaitingListOfferService.offer_spot(sub)
+
+        sub.refresh_from_db()
+        assert sub.notification_token is None
+
+    def test_a_station_day_closed_since_is_refused(self, tenant, dsd):
+        sub = _expired_offer(ShareTypeVariationFactory(capacity=5), dsd)
+        DeliveryStationDay.objects.filter(pk=dsd.pk).update(
+            valid_until=datetime.date(2026, 8, 30)
+        )
+
+        with pytest.raises(SubscriptionDeliveryStationDayOutOfRange):
+            WaitingListOfferService.offer_spot(Subscription.objects.get(pk=sub.pk))
+
+        sub.refresh_from_db()
+        assert sub.waiting_list_status == Subscription.WaitingListStatus.EXPIRED
+        assert sub.on_waiting_list is False
+        assert sub.notification_token is None
+
+    def test_the_office_sends_it_through_the_offer_endpoint(
+        self, api_client, email_config, tenant, dsd
+    ):
+        sub = _expired_offer(ShareTypeVariationFactory(capacity=5), dsd)
+
+        response = api_client.post(
+            reverse("abos-offer-spot", kwargs={"pk": sub.pk}), {}, format="json"
+        )
+
+        assert response.status_code == 200, response.data
+        assert response.data["waiting_list_status"] == "spot_available"
+        assert response.data["on_waiting_list"] is True
+
+        def listed_ids(**params):
+            listed = api_client.get(reverse("abos-list"), params)
+            assert listed.status_code == 200, listed.data
+            return [row["id"] for row in listed.data]
+
+        assert sub.pk in listed_ids(on_waiting_list="true")
+        assert sub.pk not in listed_ids(waiting_list_offer_declined_or_expired="true")
 
 
 @pytest.mark.django_db

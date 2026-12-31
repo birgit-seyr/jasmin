@@ -215,6 +215,38 @@ describe("useSubscriptionListColumns payment cycle", () => {
   });
 });
 
+describe("useSubscriptionListColumns cancellation deadline", () => {
+  function deadlineCell(value: string | null, record: Record<string, unknown>) {
+    const column = renderColumns().result.current.columns.find(
+      (candidate: { key?: unknown }) => candidate.key === "automatically_renewed_at",
+    );
+    const renderCell = column?.render as (
+      value: unknown,
+      record: Record<string, unknown>,
+    ) => React.ReactNode;
+    return renderCell(value, record);
+  }
+
+  it("says that a term whose renewal the office deleted isn't renewed", () => {
+    expect(
+      deadlineCell("2026-11-15", {
+        key: "1",
+        renewal_declined_at: "2026-11-30T11:00:00Z",
+      }),
+    ).toBe("abos.renewal_declined");
+  });
+
+  it("shows the deadline of any other term", () => {
+    expect(deadlineCell("2026-11-15", { key: "1", renewal_declined_at: null })).toBe(
+      "2026-11-15",
+    );
+  });
+
+  it("stays empty for a term without a deadline", () => {
+    expect(deadlineCell(null, { key: "1" })).toBe("");
+  });
+});
+
 describe("useSubscriptionListColumns member link", () => {
   function renderLinkCell(record: Record<string, unknown>) {
     const column = renderColumns().result.current.columns.find(

@@ -220,8 +220,8 @@ def _newly_uncovered_subscriptions(
             cancelled_at__isnull=True,
             admin_rejected_at__isnull=True,
         )
-        # A declined or expired offer left the list; confirming it judges its
-        # station day in full again.
+        # A declined or expired offer left the list; confirming it, or offering
+        # an expired one again, judges its station day in full.
         .exclude(
             waiting_list_status__in=[
                 Subscription.WaitingListStatus.DECLINED,

@@ -65,8 +65,7 @@ class BillingProfileSerializer(
     # full — bulk reads (and the MANAGEMENT role's all-members view) get only
     # a masked representation so a list payload can't exfiltrate every
     # member's bank details. Full editing happens on the dedicated SEPA modal.
-    # Getters come from ``MaskedIBANFieldMixin`` (sources default to
-    # ``iban`` / ``account_holder``, which match BillingProfile's columns).
+    # Getters come from ``MaskedIBANFieldMixin``.
     iban_masked = serializers.SerializerMethodField()
     account_holder_masked = serializers.SerializerMethodField()
 

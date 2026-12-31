@@ -57,20 +57,15 @@ const hoursOf = (planned: number, target: number) =>
   screen.getByText(`staff.hours_of ${JSON.stringify({ planned, target })}`);
 
 describe("WeeklyPlanPalette hours", () => {
-  it("shows the hours planned against the weekly hours, green when they match", () => {
-    renderPalette([employee("Anna", 24), employee("Ben", 20)], {
-      Anna: 3,
-      Ben: 2,
-    });
+  it("shows the hours planned against the weekly hours, the same whether they match or not", () => {
+    renderPalette(
+      [employee("Anna", 24), employee("Ben", 20), employee("Cleo", 16)],
+      { Anna: 3, Ben: 2, Cleo: 3 },
+    );
 
-    expect(hoursOf(24, 24)).toHaveClass("weekly-plan-hours--met");
-    expect(hoursOf(16, 20)).toHaveClass("weekly-plan-hours--off");
-  });
-
-  it("is red above the weekly hours as well", () => {
-    renderPalette([employee("Anna", 16)], { Anna: 3 });
-
-    expect(hoursOf(24, 16)).toHaveClass("weekly-plan-hours--off");
+    for (const hours of [hoursOf(24, 24), hoursOf(16, 20), hoursOf(24, 16)]) {
+      expect(hours.className).toBe("weekly-plan-hours");
+    }
   });
 
   it("names the hours to a screen reader too", () => {

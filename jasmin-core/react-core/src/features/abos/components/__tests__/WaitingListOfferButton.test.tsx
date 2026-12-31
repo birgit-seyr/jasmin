@@ -40,6 +40,19 @@ describe("WaitingListOfferButton", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('says "Offer again" for an expired offer', async () => {
+    const onClick = vi.fn();
+    render(<WaitingListOfferButton offerAgain onClick={onClick} />);
+
+    const button = screen.getByRole("button", { name: "abos.offer_again" });
+    expect(button).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: "abos.notify_member" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it("is disabled with the reason while onboarding mode is on", async () => {
     hookState.onboardingMode = true;
     const onClick = vi.fn();

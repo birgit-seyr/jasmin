@@ -847,8 +847,10 @@ export function useSubscriptionListColumns({
               width: "8em",
               disabled: true,
               readOnly: true,
-              render: (value: unknown) =>
-                value ? formatDate(value as string) : "",
+              render: (value: unknown, record: SubscriptionRecord) => {
+                if (record.renewal_declined_at) return t("abos.renewal_declined");
+                return value ? formatDate(value as string) : "";
+              },
             },
           ] satisfies EditableColumnConfig<SubscriptionRecord>[])
         : []),

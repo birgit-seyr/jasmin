@@ -435,6 +435,7 @@ class TestSubscriptionLocks:
                 "created_at": FORGED_TIMESTAMP,
                 "waiting_list_status": "confirmed",
                 "trial_end_reminder_sent_at": FORGED_TIMESTAMP,
+                "renewal_declined_at": FORGED_TIMESTAMP,
                 "quantity": 2,
             },
             format="json",
@@ -444,6 +445,7 @@ class TestSubscriptionLocks:
         draft.refresh_from_db()
         assert draft.quantity == 2
         assert draft.trial_end_reminder_sent_at is None
+        assert draft.renewal_declined_at is None
         assert draft.subscription_number == original_number
         assert draft.renewal_generation == 0
         assert draft.previous_subscription_id is None

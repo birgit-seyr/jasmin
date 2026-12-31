@@ -249,6 +249,15 @@ export default function Subscriptions() {
     [validateCancelledDateWithMessage, t],
   );
 
+  // Deleting a renewal also keeps the nightly renewal from creating it again.
+  const deleteConfirmMessage = useCallback(
+    (record: TableRecord) =>
+      (record as SubscriptionRecord).previous_subscription
+        ? t("abos.renewal_delete_confirm")
+        : undefined,
+    [t],
+  );
+
   const {
     isAdminConfirmationModalOpen,
     selectedSubscriptionForConfirmation,
@@ -390,6 +399,7 @@ export default function Subscriptions() {
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         savedRowLeavesList={isOnWaitingList}
+        deleteConfirmMessage={deleteConfirmMessage}
         customSave={customSave}
         customEdit={customEdit}
         permissions={permissions}

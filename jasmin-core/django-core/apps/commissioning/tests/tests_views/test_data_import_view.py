@@ -149,27 +149,24 @@ class TestMemberSampleUpload:
 _BANK_IBAN = "DE89370400440532013000"
 
 
-def _member_csv_with_bank_columns(layout: str) -> SimpleUploadedFile:
-    """One member row carrying ``iban`` + ``account_owner``, as the three-row
-    download template or as a hand-rolled header + data CSV."""
-    fields = (
-        "first_name,last_name,email,address,zip_code,city,country,iban,account_owner"
-    )
-    row = (
-        "Ada,Lovelace,ada.bank@example.org,1 Analytical Way,8000,Zurich,CH,"
-        f"{_BANK_IBAN},Ada Lovelace"
-    )
+def _reseller_csv_with_iban(layout: str) -> SimpleUploadedFile:
+    """One reseller row carrying an ``iban``, as the three-row download template
+    or as a hand-rolled header + data CSV."""
+    fields = "company_name,address,zip_code,city,is_reseller,customer_number,iban"
+    row = f"Kern Farm Shop,4 Market Lane,8010,Graz,true,4712,{_BANK_IBAN}"
     if layout == "template":
         rows = [
-            "First name,Last name,Email,Address,ZIP,City,Country,IBAN,Account owner",
+            "Company,Address,ZIP,City,Reseller,Customer number,IBAN",
             fields,
-            "text,text,email,text,text,text,text,text,text",
+            "string,string,string,string,true|false,integer,string",
             row,
         ]
     else:
         rows = [fields, row]
     return SimpleUploadedFile(
-        "members_bank.csv", ("\n".join(rows) + "\n").encode(), content_type="text/csv"
+        "resellers_bank.csv",
+        ("\n".join(rows) + "\n").encode(),
+        content_type="text/csv",
     )
 
 
@@ -183,47 +180,97 @@ class TestBankColumnsRequireStepUp:
     def test_real_import_without_step_up_is_refused(self, api_client, layout):
         resp = api_client.post(
             URL,
-            {"model_name": "member", "file": _member_csv_with_bank_columns(layout)},
+            {"model_name": "reseller", "file": _reseller_csv_with_iban(layout)},
             format="multipart",
         )
         assert resp.status_code == 403, resp.content
         assert resp.json()["code"] == "auth.step_up_required"
-        assert Member.objects.count() == 0
+        assert not Reseller.objects.filter(customer_number=4712).exists()
 
     def test_dry_run_without_step_up_is_allowed(self, api_client):
         resp = api_client.post(
             URL,
             {
-                "model_name": "member",
-                "file": _member_csv_with_bank_columns("template"),
+                "model_name": "reseller",
+                "file": _reseller_csv_with_iban("template"),
                 "dry_run": "true",
             },
             format="multipart",
         )
         assert resp.status_code == 200, resp.content
         assert resp.json()["successful"] == 1, resp.json()["errors"]
-        assert Member.objects.count() == 0
+        assert not Reseller.objects.filter(customer_number=4712).exists()
 
     def test_real_import_with_step_up_imports(self, step_up_client):
         resp = step_up_client.post(
             URL,
-            {"model_name": "member", "file": _member_csv_with_bank_columns("template")},
+            {"model_name": "reseller", "file": _reseller_csv_with_iban("template")},
             format="multipart",
         )
         assert resp.status_code == 200, resp.content
         assert resp.json()["successful"] == 1, resp.json()["errors"]
-        member = Member.objects.get(email="ada.bank@example.org")
-        assert member.iban == _BANK_IBAN
-        assert member.account_owner == "Ada Lovelace"
+        reseller = Reseller.objects.get(customer_number=4712)
+        assert reseller.contact.iban == _BANK_IBAN
 
     def test_unknown_model_is_a_400_not_a_step_up_prompt(self, api_client):
         resp = api_client.post(
             URL,
-            {"model_name": "nope", "file": _member_csv_with_bank_columns("template")},
+            {"model_name": "nope", "file": _reseller_csv_with_iban("template")},
             format="multipart",
         )
         assert resp.status_code == 400, resp.content
         assert resp.json()["code"] == "data_import.invalid"
+
+
+def _member_csv(iban: str, account_owner: str) -> SimpleUploadedFile:
+    return SimpleUploadedFile(
+        "members_bank.csv",
+        (
+            "first_name,last_name,email,iban,account_owner\n"
+            f"Ada,Lovelace,ada.bank@example.org,{iban},{account_owner}\n"
+        ).encode(),
+        content_type="text/csv",
+    )
+
+
+@pytest.mark.django_db
+class TestMemberRowsCarryNoBankDetails:
+    """The bank account comes with the SEPA mandate's own import. A member row
+    that carries one is refused with a reason instead of losing it."""
+
+    @pytest.mark.parametrize("dry_run", ["true", "false"])
+    @pytest.mark.parametrize(
+        ("iban", "account_owner"), [(_BANK_IBAN, ""), ("", "Ada Lovelace")]
+    )
+    def test_a_row_with_bank_details_is_refused(
+        self, step_up_client, dry_run, iban, account_owner
+    ):
+        resp = step_up_client.post(
+            URL,
+            {
+                "model_name": "member",
+                "file": _member_csv(iban, account_owner),
+                "dry_run": dry_run,
+            },
+            format="multipart",
+        )
+        assert resp.status_code == 200, resp.content
+        body = resp.json()
+        assert body["successful"] == 0
+        assert [error["code"] for error in body["errors"]] == [
+            "member.import.bank_details_refused"
+        ]
+        assert not Member.objects.filter(email="ada.bank@example.org").exists()
+
+    def test_empty_bank_columns_import(self, step_up_client):
+        resp = step_up_client.post(
+            URL,
+            {"model_name": "member", "file": _member_csv("", "")},
+            format="multipart",
+        )
+        assert resp.status_code == 200, resp.content
+        assert resp.json()["successful"] == 1, resp.json()["errors"]
+        assert Member.objects.filter(email="ada.bank@example.org").exists()
 
 
 def _extra_articles_csv() -> SimpleUploadedFile:
@@ -290,16 +337,16 @@ class TestFixedValues:
         resp = api_client.post(
             URL,
             {
-                "model_name": "member",
-                "file": _upload("members_sample.csv"),
-                "fixed_values": json.dumps({"account_owner": "Someone Else"}),
+                "model_name": "reseller",
+                "file": _inline_upload("resellers.csv", _RESELLER_CSV),
+                "fixed_values": json.dumps({"iban": _BANK_IBAN}),
             },
             format="multipart",
         )
 
         assert resp.status_code == 403, resp.content
         assert resp.json()["code"] == "auth.step_up_required"
-        assert Member.objects.count() == 0
+        assert not Reseller.objects.filter(customer_number=4711).exists()
 
 
 @pytest.mark.django_db

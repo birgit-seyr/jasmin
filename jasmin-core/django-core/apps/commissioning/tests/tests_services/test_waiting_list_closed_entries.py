@@ -25,6 +25,7 @@ from rest_framework import status
 
 from apps.commissioning.errors import (
     DeliveryStationOverCapacity,
+    ShareTypeVariationOverCapacity,
     SubscriptionDeliveryStationDayOutOfRange,
     WaitingListOfferEntryClosed,
     WaitingListOfferInvalid,
@@ -126,6 +127,17 @@ def _offered(variation, station_day, *, member=None) -> Subscription:
     return entry
 
 
+def _let_expire(entry: Subscription) -> None:
+    """Run the entry's open offer past its window and through the sweep."""
+    Subscription.objects.filter(pk=entry.pk).update(
+        notification_sent_at=timezone.now() - datetime.timedelta(days=8),
+        notification_expires_at=timezone.now() - datetime.timedelta(days=1),
+    )
+    WaitingListOfferService.expire_stale_offers()
+    entry.refresh_from_db()
+    assert entry.waiting_list_status == Subscription.WaitingListStatus.EXPIRED
+
+
 def _slot_is_free(variation, station_day) -> bool:
     """Whether one more subscription for the term fits the variation's cap and
     the station-day's. Probes only: neither check reserves anything."""
@@ -221,6 +233,48 @@ class TestOfferToAClosedEntry:
         entry = _offered(variation, station_day)
 
         assert entry.notification_token is not None
+        assert CapacityReservation.objects.filter(subscription=entry).exists()
+        assert not _slot_is_free(variation, station_day)
+
+    @pytest.mark.parametrize("closure", CLOSURES)
+    def test_an_expired_offer_is_not_sent_again_once_closed(
+        self, variation, station_day, closure
+    ):
+        entry = _offered(variation, station_day)
+        _let_expire(entry)
+        _close_entry(entry, closure)
+
+        with pytest.raises(WaitingListOfferEntryClosed):
+            WaitingListOfferService.offer_spot(entry)
+
+        entry.refresh_from_db()
+        assert entry.waiting_list_status == Subscription.WaitingListStatus.EXPIRED
+        assert entry.notification_token is None
+        assert not CapacityReservation.objects.filter(subscription=entry).exists()
+
+
+@pytest.mark.django_db
+class TestAnExpiredOfferNeedsRoomAgain:
+    def test_it_is_sent_again_once_the_slot_is_free(self, variation, station_day):
+        entry = _offered(variation, station_day)
+        _let_expire(entry)
+        taker = _offered(variation, station_day)
+
+        with pytest.raises(ShareTypeVariationOverCapacity):
+            WaitingListOfferService.offer_spot(entry)
+
+        entry.refresh_from_db()
+        assert entry.waiting_list_status == Subscription.WaitingListStatus.EXPIRED
+        assert entry.on_waiting_list is False
+        assert not CapacityReservation.objects.filter(subscription=entry).exists()
+
+        WaitingListOfferService.decline_offer(taker.notification_token)
+        WaitingListOfferService.offer_spot(entry)
+
+        entry.refresh_from_db()
+        assert (
+            entry.waiting_list_status == Subscription.WaitingListStatus.SPOT_AVAILABLE
+        )
         assert CapacityReservation.objects.filter(subscription=entry).exists()
         assert not _slot_is_free(variation, station_day)
 

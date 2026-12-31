@@ -277,6 +277,20 @@ class MemberAlreadyImported(ConflictError):
         )
 
 
+class MemberImportBankDetailsRefused(BadRequestError):
+    """A member CSV import row carries an IBAN or an account holder. A member's
+    bank account is the one of their SEPA mandate, which has an import of its
+    own; dropping the cells without a word would lose them."""
+
+    code = "member.import.bank_details_refused"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Bank details are not imported with the members; import the SEPA "
+            "mandates with their own import."
+        )
+
+
 class CoopSharesAlreadyImported(ConflictError):
     """A coop share CSV import row is for a member who held cooperative shares
     before the upload began. An upload can't tell whether a row of an edited,

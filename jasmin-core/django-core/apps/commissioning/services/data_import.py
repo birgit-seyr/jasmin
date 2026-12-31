@@ -116,16 +116,15 @@ _EMPTY_CELL_VALUES = {"", "none", "null", "nan"}
 _TRUTHY_BOOL_VALUES = {"true", "1", "yes", "y", "ja", "wahr"}
 _FALSY_BOOL_VALUES = {"false", "0", "no", "n", "nein", "falsch"}
 
-# Upload columns that write bank-account / SEPA-mandate data: ``Member.iban`` /
-# ``account_owner`` (``member``), the mandate fields of ``sepa_mandate``, and
-# ``ContactEntity.iban``, which the ``reseller`` / ``delivery_station`` imports
-# accept through their dynamic contact fields. Every interactive write of these
-# requires fresh step-up auth, so a real import carrying any of them requires
-# it too — ``DataImportView`` enforces that via ``bank_data_columns_in_csv``.
+# Upload columns that write bank-account / SEPA-mandate data: the mandate fields
+# of ``sepa_mandate`` and ``ContactEntity.iban``, which the ``reseller`` /
+# ``delivery_station`` imports accept through their dynamic contact fields. Every
+# interactive write of these requires fresh step-up auth, so a real import
+# carrying any of them requires it too — ``DataImportView`` enforces that via
+# ``bank_data_columns_in_csv``.
 BANK_DATA_IMPORT_COLUMNS = frozenset(
     {
         "iban",
-        "account_owner",
         "account_holder",
         "sepa_mandate_reference",
         "sepa_mandate_signed_at",

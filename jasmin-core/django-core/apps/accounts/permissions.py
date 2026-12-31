@@ -172,16 +172,14 @@ def requires_step_up_for_fields(
 
     Example::
 
-        class MemberViewSet(...):
+        class ResellerViewSet(...):
             def get_permissions(self):
                 perms = super().get_permissions()
                 if self.action in {"update", "partial_update"}:
-                    perms.append(
-                        requires_step_up_for_fields("iban", "account_owner")()
-                    )
+                    perms.append(requires_step_up_for_fields("iban")())
                 return perms
 
-    A user editing the member's name PATCHes through unprompted; the
+    A user editing the reseller's name PATCHes through unprompted; the
     same user editing the IBAN gets the step-up modal.
 
     ``secret_fields`` are write-only credentials among ``field_names``: any
@@ -230,7 +228,7 @@ def requires_step_up_for_fields(
             # Only trigger step-up when a sensitive field is actually
             # changing — i.e. the submitted value differs from the stored one.
             # This prevents the modal from firing when EditableTable sends
-            # all form fields (including unchanged iban/account_owner) in a
+            # all form fields (including an unchanged iban) in a
             # PATCH that only touched name/address.
             changing = any(
                 field in data

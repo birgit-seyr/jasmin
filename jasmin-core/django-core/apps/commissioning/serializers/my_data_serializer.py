@@ -97,22 +97,12 @@ class MySubscriptionSubscribeSerializer(serializers.Serializer):
     )
 
 
-class MyMemberDataReadSerializer(MaskedIBANFieldMixin, serializers.ModelSerializer):
+class MyMemberDataReadSerializer(serializers.ModelSerializer):
     """Outgoing shape for ``GET /commissioning/my_member_data/``.
 
-    Editable fields appear here so the form can pre-fill them.
-    Encrypted columns (IBAN, account_owner) are returned as
-    boolean "stored" indicators instead of the plaintext — mirrors
-    the GDPR SAR UX. A user who wants to change them types the new
-    value; we don't echo the old one back over the wire."""
+    Editable fields appear here so the form can pre-fill them. The member's
+    bank account is not among them: it is the one of their SEPA mandate."""
 
-    # Stored-flag getters come from ``MaskedIBANFieldMixin``; Member stores the
-    # holder name in ``account_owner``, hence the source override + method_name.
-    MASKED_ACCOUNT_HOLDER_SOURCE = "account_owner"
-    iban_stored = serializers.SerializerMethodField()
-    account_owner_stored = serializers.SerializerMethodField(
-        method_name="get_account_holder_stored"
-    )
     coop_shares = serializers.SerializerMethodField()
 
     class Meta:
@@ -128,8 +118,6 @@ class MyMemberDataReadSerializer(MaskedIBANFieldMixin, serializers.ModelSerializ
             "city",
             "country",
             "birth_date",
-            "iban_stored",
-            "account_owner_stored",
             # ---- Read-only summary ----
             "email",
             "member_number",
@@ -157,8 +145,8 @@ class MyMemberDataUpdateSerializer(serializers.ModelSerializer):
     entry_date, coop-share totals) are NOT in this list and silently
     ignored if a client tries to send them — DRF only deserialises
     what's declared. ``email`` is the address the co-op writes to, and
-    nothing here could confirm that the member owns a new one. The IBAN
-    format validator comes from the model field automatically."""
+    nothing here could confirm that the member owns a new one. Bank
+    details are not in it either: they belong to the SEPA mandate."""
 
     class Meta:
         model = Member
@@ -172,21 +160,7 @@ class MyMemberDataUpdateSerializer(serializers.ModelSerializer):
             "city",
             "country",
             "birth_date",
-            "iban",
-            "account_owner",
         ]
-        extra_kwargs = {
-            # The model accepts blanks, but for the self-edit surface we
-            # want empty strings to mean "clear the field" not "skip".
-            # DRF default behavior already maps "" → "" so this is
-            # explicit-rather-than-magic.
-            "iban": {"required": False, "allow_blank": True, "allow_null": True},
-            "account_owner": {
-                "required": False,
-                "allow_blank": True,
-                "allow_null": True,
-            },
-        }
 
     def validate(self, attrs):
         # birth_date is statutory cooperative-registry PII that becomes legally
@@ -224,8 +198,7 @@ class MyCustomerDataReadSerializer(MaskedIBANFieldMixin, serializers.ModelSerial
     read-only ``customer_number`` can come along for the ride
     without forcing the client to make a second call."""
 
-    # ``iban_stored`` getter comes from ``MaskedIBANFieldMixin`` (default
-    # ``MASKED_IBAN_SOURCE = "iban"`` matches ``ContactEntity.iban``).
+    # The getter comes from ``MaskedIBANFieldMixin``.
     iban_stored = serializers.SerializerMethodField()
     customer_number = serializers.SerializerMethodField()
     name_and_address_locked = serializers.SerializerMethodField(

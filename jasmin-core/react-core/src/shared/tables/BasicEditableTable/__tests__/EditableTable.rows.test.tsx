@@ -291,6 +291,41 @@ describe("EditableTable rows", () => {
     expect(screen.getByText("Carrots")).toBeInTheDocument();
   });
 
+  it.each([
+    ["the table", false],
+    ["the phone cards", true],
+  ])(
+    "asks the page's own question before deleting a row that has one, in %s",
+    async (_case, mobile) => {
+      viewport.mobile = mobile;
+      try {
+        render(
+          <EditableTable<Row>
+            columns={[NAME_COLUMN]}
+            initialData={ROWS}
+            permissions={PERMISSIONS}
+            apiFunctions={savingApi()}
+            deleteConfirmMessage={(record) =>
+              record.id === "1" ? "Delete the carrots?" : undefined
+            }
+          />,
+        );
+        const [deleteCarrots, deleteLeeks] = await screen.findAllByRole("button", {
+          name: "table.delete",
+        });
+
+        await userEvent.click(deleteCarrots!);
+        expect(await screen.findByText("Delete the carrots?")).toBeInTheDocument();
+        expect(screen.queryByText("table.delete_confirm")).not.toBeInTheDocument();
+
+        await userEvent.click(deleteLeeks!);
+        expect(await screen.findByText("table.delete_confirm")).toBeInTheDocument();
+      } finally {
+        viewport.mobile = false;
+      }
+    },
+  );
+
   describe("a row whose save the server refuses", () => {
     const refusingApi = () => ({
       ...savingApi(),

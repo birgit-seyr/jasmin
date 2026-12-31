@@ -14,7 +14,7 @@ True. That UI lock is a usability hint, not the security boundary —
 a tech-savvy office user could POST directly to the API. These tests
 lock the SERVER-SIDE guard so that path also fails closed.
 
-Unaffected fields (name, address, email, IBAN, …) remain editable
+Unaffected fields (name, address, email, …) remain editable
 forever — real life requires those updates and ``django-auditlog``
 already records the diffs.
 """
@@ -119,7 +119,7 @@ class TestLocksAfterAdminConfirmation:
         assert serializer.is_valid(raise_exception=False), serializer.errors
 
     def test_editable_fields_remain_editable(self, tenant):
-        """Name + address + contact + bank fields stay editable on a
+        """Name + address + contact fields stay editable on a
         confirmed member — these legitimately change in real life and
         auditlog tracks the history."""
         member = self._make_confirmed()
@@ -210,70 +210,61 @@ class TestUnconditionallyReadOnlyFields:
         assert serializer.validated_data.get("first_name") == "ChangeMe"
 
 
-@pytest.mark.django_db
-class TestMemberSelfReadOmitsPlaintextSepa:
-    """A member reading their OWN row must NOT receive plaintext IBAN /
-    account_owner / sepa_consent. The encrypted columns decrypt transparently on
-    access, so a plain ModelSerializer would echo them — only boolean ``*_stored``
-    indicators are exposed (mirrors ``MyMemberDataReadSerializer``)."""
-
-    def test_plaintext_sepa_fields_absent(self, tenant):
-        member = MemberFactory(
-            iban="AT611904300234573201",
-            account_owner="Maria Muster",
-            sepa_consent=timezone.now(),
-        )
-        data = MemberSelfReadSerializer(instance=member).data
-        assert "iban" not in data
-        assert "account_owner" not in data
-        assert "sepa_consent" not in data
-        # The boolean indicators ARE present and reflect stored state.
-        assert data["iban_stored"] is True
-        assert data["account_owner_stored"] is True
-
-    def test_stored_indicators_false_when_unset(self, tenant):
-        member = MemberFactory(iban=None, account_owner=None)
-        data = MemberSelfReadSerializer(instance=member).data
-        assert data["iban_stored"] is False
-        assert data["account_owner_stored"] is False
+_BANK_KEYS = {
+    "iban",
+    "account_owner",
+    "iban_masked",
+    "account_owner_masked",
+    "iban_stored",
+    "account_owner_stored",
+}
 
 
 @pytest.mark.django_db
-class TestOfficeMemberSerializerMasksSepa:
-    """The office full serializer accepts the decrypted SEPA columns on write
-    (the IBANValidator still runs) but only echoes a masked representation on
-    read — a bulk members list must not exfiltrate every IBAN."""
+class TestMemberRecordsBankColumnsStayInside:
+    """A member's bank account is the one of their SEPA mandate. The record's own
+    two columns are neither answered nor accepted by any member serializer."""
 
-    def test_plaintext_absent_masked_present(self, tenant):
+    @pytest.mark.parametrize(
+        "serializer_class",
+        [
+            MemberSerializer,
+            MemberOnboardingSerializer,
+            MemberImportSerializer,
+            MemberSelfReadSerializer,
+        ],
+    )
+    def test_no_bank_key_is_answered(self, tenant, serializer_class):
         member = MemberFactory(
-            iban="DE89370400440532013000",
-            account_owner="Ada Lovelace",
+            iban="DE89370400440532013000", account_owner="Ada Lovelace"
         )
-        data = MemberSerializer(instance=member).data
-        # Decrypted values never echoed…
-        assert "iban" not in data
-        assert "account_owner" not in data
-        # …only the masked companions.
-        assert data["iban_masked"] == "DE •••• 3000"
-        assert data["account_owner_masked"] == "A•• L•••••••"
+        data = serializer_class(instance=member).data
+        assert not _BANK_KEYS & set(data)
 
-    def test_masked_empty_when_unset(self, tenant):
-        member = MemberFactory(iban=None, account_owner=None)
-        data = MemberSerializer(instance=member).data
-        assert data["iban_masked"] == ""
-        assert data["account_owner_masked"] == ""
+    def test_a_member_does_not_read_their_sepa_consent_stamp(self, tenant):
+        member = MemberFactory(sepa_consent=timezone.now())
+        assert "sepa_consent" not in MemberSelfReadSerializer(instance=member).data
 
-    def test_iban_still_writable(self, tenant):
-        """write_only means hidden on read, NOT rejected on write — the office
-        SEPA edit path must still persist a new IBAN (validator runs)."""
-        member = MemberFactory(iban=None)
-        serializer = MemberSerializer(
+    @pytest.mark.parametrize(
+        "serializer_class", [MemberSerializer, MemberOnboardingSerializer]
+    )
+    def test_bank_details_are_dropped_from_a_write(self, tenant, serializer_class):
+        member = MemberFactory(iban="DE89370400440532013000", account_owner="Ada")
+        serializer = serializer_class(
             instance=member,
-            data={"iban": "DE89370400440532013000"},
+            data={
+                "iban": "DE02120300000000202051",
+                "account_owner": "Someone Else",
+                "first_name": "ChangeMe",
+            },
             partial=True,
         )
-        assert serializer.is_valid(raise_exception=False), serializer.errors
-        assert serializer.validated_data.get("iban") == "DE89370400440532013000"
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
+        member.refresh_from_db()
+        assert member.first_name == "ChangeMe"
+        assert member.iban == "DE89370400440532013000"
+        assert member.account_owner == "Ada"
 
 
 @pytest.mark.django_db

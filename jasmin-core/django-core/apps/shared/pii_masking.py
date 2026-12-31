@@ -68,23 +68,16 @@ def mask_account_holder(value: str | None) -> str:
 
 # Shared getters for a serializer's masked SEPA display fields.
 #
-# The consuming serializer keeps declaring its own output fields (the exposed
-# names differ per model — ``account_owner_masked`` on Member vs
-# ``account_holder_masked`` on BillingProfile — and the declaration site also
-# fixes each field's position in the payload); this mixin supplies only the
-# method implementations so the masking contract cannot drift between apps::
+# The consuming serializer declares its own output fields, because the
+# declaration site fixes each field's position in the payload; this mixin
+# supplies only the method implementations, so the masking contract cannot drift
+# between apps::
 #
 #     class FooSerializer(MaskedIBANFieldMixin, serializers.ModelSerializer):
-#         MASKED_ACCOUNT_HOLDER_SOURCE = "account_owner"
-#
 #         iban_masked = serializers.SerializerMethodField()
-#         account_owner_masked = serializers.SerializerMethodField(
-#             method_name="get_account_holder_masked"
-#         )
+#         account_holder_masked = serializers.SerializerMethodField()
 #
-# ``MASKED_IBAN_SOURCE`` / ``MASKED_ACCOUNT_HOLDER_SOURCE`` name the model
-# attributes holding the decrypted values. No DRF import needed here — the
-# mixin is plain methods plus class attrs, so this module stays
+# No DRF import needed here — the mixin is plain methods, so this module stays
 # framework-light.
 #
 # Deliberately NOT a docstring: drf-spectacular resolves a serializer's schema
@@ -92,22 +85,14 @@ def mask_account_holder(value: str | None) -> str:
 # docstring here would leak into the description of any consuming serializer
 # that lacks its own (e.g. BillingProfileSerializer).
 class MaskedIBANFieldMixin:
-    MASKED_IBAN_SOURCE: str = "iban"
-    MASKED_ACCOUNT_HOLDER_SOURCE: str = "account_holder"
-
     def get_iban_masked(self, obj) -> str:
-        return mask_iban(getattr(obj, self.MASKED_IBAN_SOURCE))
+        return mask_iban(obj.iban)
 
     def get_account_holder_masked(self, obj) -> str:
-        return mask_account_holder(getattr(obj, self.MASKED_ACCOUNT_HOLDER_SOURCE))
+        return mask_account_holder(obj.account_holder)
 
-    # Boolean "is a value stored" companions for the self-service / GDPR read
-    # surfaces that never echo the secret at all (not even masked) but still
-    # need to tell the form whether a value exists to type-over. Driven by the
-    # same source class attrs, so the "stored" signal can't drift from the
-    # masked one.
+    # Boolean "is a value stored" companion for the self-service surfaces that
+    # never echo the secret at all (not even masked) but still need to tell the
+    # form whether a value exists to type-over.
     def get_iban_stored(self, obj) -> bool:
-        return bool(getattr(obj, self.MASKED_IBAN_SOURCE))
-
-    def get_account_holder_stored(self, obj) -> bool:
-        return bool(getattr(obj, self.MASKED_ACCOUNT_HOLDER_SOURCE))
+        return bool(obj.iban)

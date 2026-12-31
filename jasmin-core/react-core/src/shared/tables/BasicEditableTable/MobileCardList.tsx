@@ -113,6 +113,7 @@ interface MobileCardListProps<T extends TableRecord> {
   onEdit: (record: T) => void;
   onAdd: () => void;
   onDelete: (key: Key) => void;
+  deleteConfirmMessage?: EditableTableProps<T>["deleteConfirmMessage"];
   /** Columns whose dataIndex appears here are shown in the card summary. */
   primaryFields?: string[];
   /** Override default card rendering per record. */
@@ -131,6 +132,7 @@ function MobileCardList<T extends TableRecord>({
   onEdit,
   onAdd,
   onDelete,
+  deleteConfirmMessage,
   primaryFields,
   renderMobileCard,
 }: MobileCardListProps<T>) {
@@ -307,7 +309,9 @@ function MobileCardList<T extends TableRecord>({
                   />
                   {canDeleteRecord && (
                     <Popconfirm
-                      title={t("table.delete_confirm")}
+                      title={
+                        deleteConfirmMessage?.(record) ?? t("table.delete_confirm")
+                      }
                       onConfirm={() => onDelete(record.key)}
                       okText={t("table.yes")}
                       cancelText={t("table.no")}

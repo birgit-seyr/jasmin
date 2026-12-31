@@ -146,12 +146,18 @@ export default function WaitingListSubscriptions() {
     (record: SubscriptionRecord) => {
       const from = parseDateLoose(record.valid_from, dateFormat);
       if (!from) {
-        return { variationFull: false, stationFull: false, claimable: false };
+        return {
+          termOver: false,
+          variationFull: false,
+          stationFull: false,
+          claimable: false,
+        };
       }
       const until = parseDateLoose(record.valid_until, dateFormat);
       // An entry can wait past its requested start; what counts for an offer
       // is the room from now on.
       const weekKeys = remainingTermWeekKeys(from, until);
+      const termOver = weekKeys.length === 0;
       const qty = Number(record.quantity) || 1;
       const variation = variationById.get(String(record.share_type_variation));
       const station = stationDayById.get(
@@ -174,9 +180,10 @@ export default function WaitingListSubscriptions() {
           ).isFull
         : false;
       return {
+        termOver,
         variationFull,
         stationFull,
-        claimable: !variationFull && !stationFull,
+        claimable: !termOver && !variationFull && !stationFull,
       };
     },
     [variationById, stationDayById, dateFormat],
@@ -286,7 +293,8 @@ export default function WaitingListSubscriptions() {
       },
       {
         // "Can this row be given a spot now?" + the Notify button. Once offered
-        // (SPOT_AVAILABLE) the row shows an awaiting-response tag instead.
+        // (SPOT_AVAILABLE) the row shows an awaiting-response tag instead. An
+        // expired offer keeps its tag and can be sent again while there is room.
         title: <>{t("abos.availability")}</>,
         dataIndex: "waiting_list_status",
         key: "availability",
@@ -295,7 +303,13 @@ export default function WaitingListSubscriptions() {
         align: "left",
         width: "24em",
         render: (_value: unknown, record: SubscriptionRecord) => {
-          if (offerDeclinedOrExpired(record)) {
+          // A declined offer stays declined, and the server offers nothing to an
+          // entry whose subscription or member was cancelled or rejected.
+          if (
+            record.waiting_list_status === "declined" ||
+            (record.waiting_list_status === "expired" &&
+              (record.cancelled_at || record.admin_rejected_at))
+          ) {
             return (
               <StatusTag state="cancelled">
                 {t(`abos.offer_${record.waiting_list_status}`)}
@@ -313,25 +327,36 @@ export default function WaitingListSubscriptions() {
               </StatusTag>
             );
           }
-          const { claimable, variationFull, stationFull } =
+          const offerExpired = record.waiting_list_status === "expired";
+          const { claimable, termOver, variationFull, stationFull } =
             rowAvailability(record);
           if (!claimable) {
-            const reason = variationFull
-              ? t("abos.availability_variation_full")
-              : stationFull
-                ? t("abos.availability_station_full")
-                : t("abos.availability_waiting");
+            const reason = termOver
+              ? t("abos.availability_term_over")
+              : variationFull
+                ? t("abos.availability_variation_full")
+                : stationFull
+                  ? t("abos.availability_station_full")
+                  : t("abos.availability_waiting");
             return (
-              <span className="color-text-tertiary">
-                {reason}
-              </span>
+              <Space>
+                {offerExpired && (
+                  <StatusTag state="cancelled">{t("abos.offer_expired")}</StatusTag>
+                )}
+                <span className="color-text-tertiary">{reason}</span>
+              </Space>
             );
           }
           return (
             <Space>
-              <StatusTag state="success">{t("abos.available_now")}</StatusTag>
+              {offerExpired ? (
+                <StatusTag state="cancelled">{t("abos.offer_expired")}</StatusTag>
+              ) : (
+                <StatusTag state="success">{t("abos.available_now")}</StatusTag>
+              )}
               {isOffice && allowsWaitingList && (
                 <WaitingListOfferButton
+                  offerAgain={offerExpired}
                   onClick={() => setOfferRecord(record)}
                 />
               )}
@@ -377,6 +402,15 @@ export default function WaitingListSubscriptions() {
     [],
   );
 
+  // Deleting a renewal also keeps the nightly renewal from creating it again.
+  const deleteConfirmMessage = useCallback(
+    (record: TableRecord) =>
+      (record as SubscriptionRecord).previous_subscription
+        ? t("abos.renewal_delete_confirm")
+        : undefined,
+    [t],
+  );
+
   return (
     <div>
       <PageHeader title={t("abos.waiting_list")} />
@@ -392,6 +426,7 @@ export default function WaitingListSubscriptions() {
         initialData={data}
         loading={isLoading}
         onDeleteSuccess={onDeleteSuccess}
+        deleteConfirmMessage={deleteConfirmMessage}
         permissions={permissions}
         pagination={true}
         showSearchBar={true}

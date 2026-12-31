@@ -349,8 +349,9 @@ class WaitingListDisabled(BadRequestError):
 
 
 class WaitingListOfferNotAvailable(BadRequestError):
-    """Cannot offer a freed spot for this subscription — it isn't a PENDING
-    waiting-list entry (already offered, already promoted, or never queued)."""
+    """Cannot offer a freed spot for this subscription — it is neither a PENDING
+    waiting-list entry nor an unconfirmed one whose offer EXPIRED (already
+    offered, declined, confirmed, or never queued), or its term is over."""
 
     code = "waiting_list_offer.not_available"
 

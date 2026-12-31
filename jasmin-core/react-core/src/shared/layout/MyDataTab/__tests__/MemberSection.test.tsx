@@ -88,8 +88,6 @@ const memberData = {
   country: "DE",
   birth_date: "1990-05-17",
   admin_confirmed: true,
-  iban_stored: true,
-  account_owner_stored: true,
 };
 
 function renderSection() {

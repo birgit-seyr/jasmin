@@ -239,6 +239,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
   onSaveSuccess = null,
   onDeleteSuccess = null,
   savedRowLeavesList = null,
+  deleteConfirmMessage,
   renderMobileCard,
   keyboardAddShortcut = false,
   className = "custom-jasmin-table",
@@ -685,7 +686,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
               />
               {canDeleteRecord && (
                 <Popconfirm
-                  title={t("table.delete_confirm")}
+                  title={deleteConfirmMessage?.(record) ?? t("table.delete_confirm")}
                   onConfirm={() => deleteRecord(record.key)}
                   okText={t("table.yes")}
                   cancelText={t("table.no")}
@@ -735,7 +736,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
             />
             {canDeleteRecord && (
               <Popconfirm
-                title={t("table.delete_confirm")}
+                title={deleteConfirmMessage?.(record) ?? t("table.delete_confirm")}
                 onConfirm={() => deleteRecord(record.key)}
                 okText={t("table.yes")}
                 cancelText={t("table.no")}
@@ -758,6 +759,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
       isModalMode,
       handleModalEdit,
       deleteRecord,
+      deleteConfirmMessage,
       t,
       save,
       cancel,
@@ -915,6 +917,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
             onEdit={handleModalEdit}
             onAdd={handleModalAdd}
             onDelete={deleteRecord}
+            deleteConfirmMessage={deleteConfirmMessage}
             renderMobileCard={renderMobileCard}
           />
         </>

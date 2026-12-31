@@ -339,6 +339,29 @@ class TestOnboardingCreateLinksTheTermBefore:
         assert created.subscription_number == before.subscription_number
         assert created.renewal_generation == before.renewal_generation + 1
 
+    def test_a_next_term_entered_by_hand_ends_the_declined_state(
+        self, api_client, onboarding_mode, variation, station_day
+    ):
+        member = MemberFactory()
+        before = self._term_before(
+            variation, station_day, member, valid_until=datetime.date(2026, 5, 31)
+        )
+        Subscription.objects.filter(pk=before.pk).update(
+            renewal_declined_at=timezone.now()
+        )
+
+        resp = api_client.post(
+            ABOS_URL,
+            _payload(variation, station_day, member=str(member.id)),
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        created = Subscription.objects.get(pk=resp.data["id"])
+        assert created.previous_subscription_id == before.pk
+        before.refresh_from_db()
+        assert before.renewal_declined_at is None
+
     def test_a_term_that_already_has_its_next_is_refused(
         self, api_client, onboarding_mode, variation, station_day
     ):
