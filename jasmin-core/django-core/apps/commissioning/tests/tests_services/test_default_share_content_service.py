@@ -15,6 +15,7 @@ from apps.commissioning.models import (
     MovementShareArticle,
     Share,
     ShareContent,
+    ShareType,
     TheoreticalHarvest,
 )
 from apps.commissioning.services.default_share_content_service import (
@@ -31,6 +32,7 @@ from apps.commissioning.tests.factories import (
     ShareContentFactory,
     ShareFactory,
     SharesDeliveryDayFactory,
+    ShareTypeFactory,
     ShareTypeVariationFactory,
     SubscriptionFactory,
 )
@@ -737,6 +739,226 @@ class TestUpdateDefaultShareContentCascades:
         )
         assert plan_weeks == [19, 20, 21]
         assert content_weeks == [16, 19, 20, 21]
+
+
+@pytest.mark.django_db
+class TestUpdateStartsTheWeekAfterNext:
+    """A changed plan row plans its weeks anew from the week after next on. This
+    week and the next stay as they are where the row covered them, and are
+    filled like a new row's where it didn't. The suite's clock is on the Monday
+    of week 15."""
+
+    @pytest.fixture
+    def setup(self, tenant):
+        day = SharesDeliveryDayFactory(day_number=2)
+        return {
+            "article": ShareArticleFactory(),
+            "variation": ShareTypeVariationFactory(),
+            "stations": [
+                DeliveryStationDayFactory(delivery_day=day).delivery_station
+                for _ in range(3)
+            ],
+        }
+
+    @staticmethod
+    def _payload(setup, weeks, amount, year=2026, **fields):
+        return {
+            "year": year,
+            "share_article": str(setup["article"].pk),
+            "share_option": "HARVEST_SHARE",
+            "range_1": weeks[0],
+            "range_2": weeks[1],
+            "unit": "KG",
+            "size": "M",
+            f"amount_{setup['variation'].pk}": amount,
+            **fields,
+        }
+
+    def _create(self, setup, *args, **kwargs):
+        DefaultShareContentService.create_default_share_content(
+            self._payload(setup, *args, **kwargs)
+        )
+
+    def _update(self, setup, *args, year=2026, **kwargs):
+        DefaultShareContentService.update_default_share_content(
+            year,
+            str(setup["article"].pk),
+            self._payload(setup, *args, year=year, **kwargs),
+        )
+
+    @staticmethod
+    def _contents(setup, week, station=None):
+        contents = ShareContent.objects.filter(
+            share_article=setup["article"], share__delivery_week=week
+        )
+        return contents.filter(delivery_station=station) if station else contents
+
+    def _amounts(self, setup, week):
+        """The week's amount per station, in the stations' order; ``None`` where
+        a station has no row."""
+        by_station = dict(
+            self._contents(setup, week).values_list("delivery_station_id", "amount")
+        )
+        return [by_station.get(station.pk) for station in setup["stations"]]
+
+    @pytest.mark.parametrize("day_of_change", [6, 9, 12])
+    def test_keeps_this_and_next_week_as_adjusted_by_hand(self, setup, day_of_change):
+        """On the Monday, the Thursday and the Sunday of week 15 alike."""
+        self._create(setup, (15, 18), "0.5")
+        adjusted, emptied, removed = setup["stations"]
+        for week in (15, 16):
+            self._contents(setup, week, adjusted).update(
+                amount=Decimal("0.6"), is_finalized=True
+            )
+            self._contents(setup, week, emptied).update(amount=Decimal("0"))
+            self._contents(setup, week, removed).delete()
+        kept_ids = set(
+            ShareContent.objects.filter(
+                share_article=setup["article"], share__delivery_week__in=(15, 16)
+            ).values_list("pk", flat=True)
+        )
+
+        with time_machine.travel(
+            datetime.datetime(2026, 4, day_of_change, 12, 0), tick=False
+        ):
+            self._update(setup, (15, 18), "0.55")
+
+        for week in (15, 16):
+            assert self._amounts(setup, week) == [Decimal("0.6"), Decimal("0"), None]
+            assert self._contents(setup, week, adjusted).get().is_finalized
+        assert kept_ids == set(
+            ShareContent.objects.filter(
+                share_article=setup["article"], share__delivery_week__in=(15, 16)
+            ).values_list("pk", flat=True)
+        )
+        for week in (17, 18):
+            assert self._amounts(setup, week) == [Decimal("0.55")] * 3
+        assert set(
+            DefaultShareContent.objects.filter(
+                share_article=setup["article"]
+            ).values_list("delivery_week", "amount")
+        ) == {(week, Decimal("0.55")) for week in (15, 16, 17, 18)}
+
+    def test_plans_a_later_week_anew_also_where_adjusted_by_hand(self, setup):
+        self._create(setup, (15, 18), "0.5")
+        self._contents(setup, 17, setup["stations"][0]).update(amount=Decimal("0.6"))
+
+        self._update(setup, (15, 18), "0.55")
+
+        assert self._amounts(setup, 17) == [Decimal("0.55")] * 3
+
+    def test_an_earlier_start_fills_this_and_next_week(self, setup):
+        """Like a new row, it leaves an amount already planned there."""
+        self._create(setup, (18, 19), "0.5")
+        self._create(setup, (16, 16), "0.8")
+        DefaultShareContent.objects.filter(
+            share_article=setup["article"], delivery_week=16
+        ).delete()
+        self._contents(setup, 16, setup["stations"][1]).update(amount=None)
+        self._contents(setup, 16, setup["stations"][2]).delete()
+
+        self._update(setup, (15, 19), "0.55")
+
+        assert self._amounts(setup, 16) == [
+            Decimal("0.8"),
+            Decimal("0.55"),
+            Decimal("0.55"),
+        ]
+        for week in (15, 17, 18, 19):
+            assert self._amounts(setup, week) == [Decimal("0.55")] * 3
+
+    def test_another_week_pattern_fills_only_the_weeks_it_newly_covers(self, setup):
+        self._create(setup, (15, 20), "0.5", only_odd_weeks=True)
+
+        self._update(setup, (15, 20), "0.55", only_even_weeks=True)
+
+        assert self._amounts(setup, 15) == [Decimal("0.5")] * 3
+        for week in (16, 18, 20):
+            assert self._amounts(setup, week) == [Decimal("0.55")] * 3
+        for week in (17, 19):
+            assert self._amounts(setup, week) == [None] * 3
+
+    @pytest.mark.parametrize(
+        ("weekly_planning", "day_of_change", "first_changed_week"),
+        [(True, 9, 17), (False, 9, 16), (False, 6, 15), (False, 12, 16)],
+    )
+    def test_without_weekly_planning_a_change_starts_next_week(
+        self, setup, weekly_planning, day_of_change, first_changed_week
+    ):
+        """Such an option has no page to correct a single week on. On the
+        Monday, the running week counts as well, as for a new row."""
+        setup["variation"] = ShareTypeVariationFactory(
+            share_type=ShareTypeFactory(
+                share_option="HONEY_SHARE", needs_complex_planning=weekly_planning
+            )
+        )
+        self._create(setup, (15, 18), "0.5", share_option="HONEY_SHARE")
+
+        with time_machine.travel(
+            datetime.datetime(2026, 4, day_of_change, 12, 0), tick=False
+        ):
+            DefaultShareContentService.update_default_share_content(
+                2026,
+                str(setup["article"].pk),
+                self._payload(setup, (15, 18), "0.55", share_option="HONEY_SHARE"),
+                share_option="HONEY_SHARE",
+            )
+
+        for week in (15, 16, 17, 18):
+            amount = "0.55" if week >= first_changed_week else "0.5"
+            assert self._amounts(setup, week) == [Decimal(amount)] * 3
+
+    @pytest.mark.parametrize(
+        "other_type",
+        [
+            {
+                "valid_from": datetime.date(2025, 1, 6),
+                "valid_until": datetime.date(2026, 1, 4),
+            },
+            {"valid_from": datetime.date(2026, 12, 28)},
+        ],
+        ids=["ended", "upcoming"],
+    )
+    def test_only_the_running_share_type_decides(self, setup, other_type):
+        """One with weekly planning before or after it doesn't count."""
+        until = datetime.date(2026, 12, 27)
+        running = ShareTypeFactory(
+            share_option="HONEY_SHARE", needs_complex_planning=False, valid_until=until
+        )
+        setup["variation"] = ShareTypeVariationFactory(
+            share_type=running, valid_until=until
+        )
+        ShareType.objects.create(
+            name="Honey with weekly planning",
+            share_option="HONEY_SHARE",
+            needs_complex_planning=True,
+            delivery_cycle="WEEKLY",
+            **other_type,
+        )
+        self._create(setup, (15, 18), "0.5", share_option="HONEY_SHARE")
+
+        with time_machine.travel(datetime.datetime(2026, 4, 9, 12, 0), tick=False):
+            DefaultShareContentService.update_default_share_content(
+                2026,
+                str(setup["article"].pk),
+                self._payload(setup, (15, 18), "0.55", share_option="HONEY_SHARE"),
+                share_option="HONEY_SHARE",
+            )
+
+        assert self._amounts(setup, 15) == [Decimal("0.5")] * 3
+        for week in (16, 17, 18):
+            assert self._amounts(setup, week) == [Decimal("0.55")] * 3
+
+    @time_machine.travel(datetime.datetime(2026, 12, 30, 12, 0), tick=False)
+    def test_keeps_next_week_in_the_next_year(self, setup):
+        """In week 53 of 2026, next week is week 1 of 2027."""
+        self._create(setup, (1, 3), "0.5", year=2027)
+
+        self._update(setup, (1, 3), "0.55", year=2027)
+
+        assert self._amounts(setup, 1) == [Decimal("0.5")] * 3
+        for week in (2, 3):
+            assert self._amounts(setup, week) == [Decimal("0.55")] * 3
 
 
 # ---------------------------------------------------------------------------

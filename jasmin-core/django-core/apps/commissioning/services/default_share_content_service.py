@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from decimal import Decimal
 from typing import Any
 
@@ -30,6 +30,7 @@ from ..models import (
     ShareArticle,
     ShareContent,
     SharesDeliveryDay,
+    ShareType,
     ShareTypeVariation,
 )
 from ..utils.composite_id_utils import compose_slot_id
@@ -40,9 +41,7 @@ from ..utils.dynamic_keys import (
 )
 from ..utils.lookup import get_or_404
 from .planning_slots import in_share_option, refuse_variations_outside
-from .planning_subscriber_counts import (
-    subscriber_counts_by_variation,
-)
+from .planning_subscriber_counts import subscriber_counts_by_variation
 
 # Share lookup key: (year, delivery_week, delivery_day_id, share_type_variation_id)
 _ShareKey = tuple[int, int, str, str]
@@ -80,12 +79,34 @@ class DefaultShareContentService:
         current_date: datetime.date,
     ) -> list[tuple[int, datetime.date]]:
         """Return (week_number, monday_date) pairs for weeks on or after current_date."""
-        result: list[tuple[int, datetime.date]] = []
-        for week in weeks:
-            monday = Week(year, week).monday()
-            if monday >= current_date:
-                result.append((week, monday))
-        return result
+        mondays = ((week, Week(year, week).monday()) for week in weeks)
+        return [(week, monday) for week, monday in mondays if monday >= current_date]
+
+    @staticmethod
+    def _first_replanned_week() -> Week:
+        """The first week a changed or deleted plan row still plans anew; this
+        week and the next are already being prepared."""
+        return Week.withdate(timezone.localdate()) + 2
+
+    @staticmethod
+    def _first_week_a_change_replans(share_option: str | None) -> Week:
+        """``_first_replanned_week``, but for an option without weekly planning
+        the first week a new row fills: only the row itself can correct it.
+
+        The option's running share type decides, else the next one to start, as
+        it does for whether the app shows the weekly planning page."""
+        today = timezone.localdate()
+        governing = (
+            ShareType.objects.filter(
+                Q(valid_until__isnull=True) | Q(valid_until__gte=today),
+                share_option=share_option,
+            )
+            .order_by("valid_from")
+            .first()
+        )
+        if governing is None or governing.needs_complex_planning:
+            return DefaultShareContentService._first_replanned_week()
+        return Week.withdate(today + datetime.timedelta(days=6))
 
     @staticmethod
     def _prefetch_delivery_data(
@@ -277,9 +298,8 @@ class DefaultShareContentService:
     def _build_create_objects(
         validated_data: dict[str, Any],
         amounts: dict[str, str],
-        share_article: ShareArticle,
-        share_type_variations: dict[str, ShareTypeVariation],
-        seller: Reseller | None,
+        resolved: tuple[ShareArticle, dict[str, ShareTypeVariation], Reseller | None],
+        kept_weeks: Collection[int],
     ) -> tuple[
         list[DefaultShareContent],
         list[Share],
@@ -290,8 +310,10 @@ class DefaultShareContentService:
 
         Returns ``(all_default_contents, shares_to_create, all_share_contents,
         existing_shares)`` for the persist phase. ``existing_shares`` seeds the
-        Share lookup with the prefetched + newly-built (unsaved) shares.
+        Share lookup with the prefetched + newly-built (unsaved) shares. The
+        ``kept_weeks`` get their plan rows, but no shares or contents.
         """
+        share_article, share_type_variations, seller = resolved
         year: int = validated_data["year"]
         unit: str = validated_data["unit"]
         size: str = validated_data["size"]
@@ -309,7 +331,9 @@ class DefaultShareContentService:
 
         current_date = timezone.localdate()
         future_weeks = DefaultShareContentService._get_future_weeks(
-            year, filtered_weeks, current_date
+            year,
+            [week for week in filtered_weeks if week not in kept_weeks],
+            current_date,
         )
 
         # Pre-compute a set of future week numbers for fast lookups
@@ -548,19 +572,16 @@ class DefaultShareContentService:
     def create_default_share_content(
         validated_data: dict[str, Any],
         *,
+        kept_weeks: Collection[int] = (),
         collect_movements: list[MovementShareArticle] | None = None,
         replaced_movements: list[MovementShareArticle] | None = None,
     ) -> list[DefaultShareContent]:
         """Create multiple DefaultShareContent objects from validated data, and
-        the shares' contents; ``collect_movements`` and ``replaced_movements``
-        (an update's deleted ones) go to their recompute (``recompute_shares``)."""
+        the shares' contents, but for the ``kept_weeks`` (an update's);
+        ``collect_movements`` and ``replaced_movements`` (an update's deleted
+        ones) go to their recompute (``recompute_shares``)."""
         amounts = DefaultShareContentService._validate_create_input(validated_data)
-
-        (
-            share_article,
-            share_type_variations,
-            seller,
-        ) = DefaultShareContentService._resolve_create_variations(
+        resolved = DefaultShareContentService._resolve_create_variations(
             validated_data, amounts
         )
 
@@ -570,11 +591,7 @@ class DefaultShareContentService:
             all_share_contents,
             existing_shares,
         ) = DefaultShareContentService._build_create_objects(
-            validated_data,
-            amounts,
-            share_article,
-            share_type_variations,
-            seller,
+            validated_data, amounts, resolved, kept_weeks
         )
 
         if not all_default_contents and any(
@@ -770,7 +787,11 @@ class DefaultShareContentService:
         share_option: str | None = None,
     ) -> list[DefaultShareContent]:
         """Update DefaultShareContent: deletes the slot's rows — only
-        ``share_option``'s, when given — and creates new from validated_data."""
+        ``share_option``'s, when given — and creates new from validated_data.
+
+        Contents are planned anew from ``_first_week_a_change_replans`` on. Of the
+        weeks before it, those the slot already covered stay as they are; one
+        it newly covers is filled like a new row's."""
         share_article = get_or_404(
             ShareArticle,
             share_article_id,
@@ -784,10 +805,6 @@ class DefaultShareContentService:
         week_range = range(
             int(validated_data["range_1"]), int(validated_data["range_2"]) + 1
         )
-        current_date = timezone.localdate()
-        future_weeks = [
-            week for week in week_range if Week(year, week).monday() >= current_date
-        ]
 
         refuse_variations_outside(
             share_option, extract_amounts_from_keys(validated_data, "amount_")
@@ -800,17 +817,17 @@ class DefaultShareContentService:
             variation="share_type_variation",
         )
         # A week the stored range covers and the new one leaves out loses its
-        # planning too. For that week the edit is a deletion, so it spares what
-        # the delete spares: this week and the next.
-        iso = current_date.isocalendar()
-        first_deletable_week = Week(iso[0], iso[1]) + 2
-        dropped_weeks = [
+        # planning too.
+        stored_weeks = set(stored_rows.values_list("delivery_week", flat=True))
+        first_replanned_week = DefaultShareContentService._first_week_a_change_replans(
+            share_option
+        )
+        weeks_to_clear = [
             week
-            for week in set(stored_rows.values_list("delivery_week", flat=True))
-            if week not in week_range and Week(year, week) >= first_deletable_week
+            for week in stored_weeks.union(week_range)
+            if Week(year, week) >= first_replanned_week
         ]
         stored_rows.delete()
-        weeks_to_clear = [*future_weeks, *dropped_weeks]
 
         # Capture what the ShareContent delete cascades away before it runs:
         # its movements (FK on_delete=CASCADE) and the parent Share ids. Planned
@@ -848,6 +865,7 @@ class DefaultShareContentService:
         deferred_movements: list[MovementShareArticle] = []
         result = DefaultShareContentService.create_default_share_content(
             validated_data,
+            kept_weeks=stored_weeks.difference(weeks_to_clear),
             collect_movements=deferred_movements,
             replaced_movements=affected_movements,
         )
@@ -919,13 +937,8 @@ class DefaultShareContentService:
         emptied_share_ids: set[Any] = set()
         affected_movements: list[MovementShareArticle] = []
 
-        # Roll the cutoff via ``isoweek.Week`` so "current ISO week + 2"
-        # crosses 52/53-week year boundaries correctly: near year end the
-        # pipeline weeks live in the NEXT ISO year (e.g. week 52 + 2 → weeks
-        # 1-2 of the following year), which a bare ``current_week + 2``
-        # comparison would wrongly treat as deletable.
-        iso = timezone.localdate().isocalendar()
-        cutoff = Week(iso[0], iso[1]) + 2
+        # Near year end the cutoff lies in the next ISO year.
+        cutoff = DefaultShareContentService._first_replanned_week()
         cutoff_year, cutoff_week = cutoff.year, cutoff.week
 
         if share_article is not None and year >= cutoff_year:

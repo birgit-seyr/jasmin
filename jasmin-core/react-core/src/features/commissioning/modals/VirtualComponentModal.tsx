@@ -112,7 +112,7 @@ export default function VirtualComponentModal({
   if (open && !seeded && existingComponents) {
     const selections: Record<string, number> = {};
     existingComponents.forEach((component) => {
-      selections[component.physical_variation] = component.quantity || 1;
+      selections[component.physical_variation] = component.quantity;
     });
     setSelectedVariations(selections);
     setSeeded(true);
@@ -160,7 +160,7 @@ export default function VirtualComponentModal({
       const components = Object.entries(selectedVariations).map(
         ([physical_variation, quantity]) => ({
           physical_variation,
-          quantity: quantity || 1,
+          quantity: quantity ?? 1,
         }),
       );
 

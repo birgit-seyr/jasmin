@@ -74,13 +74,13 @@ def _require_model_name(model_name: Any) -> None:
 
 
 # Models any staff role may (un)finalize through the generic bulk endpoints:
-# the records behind the staff-gated Forecast and Harvest pages, and offers
-# (published to resellers, reversible). Every other finalizable model — the
-# legally one-way orders, delivery notes and invoices with their line models,
-# and ShareContent — needs office, the same gate as the dedicated
-# BulkFinalizeDocumentsView and the share-content (un)finalize endpoints. An
-# allowlist, so a newly finalizable model starts out office-only.
-_STAFF_FINALIZABLE_MODELS = frozenset({"forecast", "harvest", "offer"})
+# the records behind the staff-gated Forecast and Harvest pages. Every other
+# finalizable model — offers, the legally one-way orders, delivery notes and
+# invoices with their line models, and ShareContent — needs office, the same
+# gate as the offers' other writes, the dedicated BulkFinalizeDocumentsView and
+# the share-content (un)finalize endpoints. An allowlist, so a newly
+# finalizable model starts out office-only.
+_STAFF_FINALIZABLE_MODELS = frozenset({"forecast", "harvest"})
 
 
 def _validate_bulk_finalize_request(request: Request) -> tuple[list[str], str]:
@@ -168,8 +168,8 @@ class BulkFinalizeView(APIViewRolePermissionsMixin, APIView):
 
         Supports:
         - Finalizable commissioning models, by model name (case-insensitive)
-        - offer, forecast and harvest need a staff role; every other model
-          (orders, delivery notes, invoices, their lines, share contents)
+        - forecast and harvest need a staff role; every other model (offers,
+          orders, delivery notes, invoices, their lines, share contents)
           needs office
 
         Returns counts of:
@@ -359,8 +359,8 @@ class BulkUnfinalizeView(APIViewRolePermissionsMixin, APIView):
 
         Supports:
         - Finalizable commissioning models, by model name (case-insensitive)
-        - offer, forecast and harvest need a staff role; every other model
-          (orders, delivery notes, invoices, their lines, share contents)
+        - forecast and harvest need a staff role; every other model (offers,
+          orders, delivery notes, invoices, their lines, share contents)
           needs office
 
         Only processes objects that are currently finalized.

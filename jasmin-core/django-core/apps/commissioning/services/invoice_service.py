@@ -399,9 +399,9 @@ class InvoiceService:
         )
         for crate_item in crate_items:
             for crate_dn_content in crate_item.crate_delivery_note_contents.all():
-                delivery_note = crate_dn_content.delivery_note
-                if delivery_note is not None and not delivery_note.is_finalized:
-                    delivery_notes[delivery_note.pk] = delivery_note
+                crate_delivery_note = crate_dn_content.delivery_note
+                if crate_delivery_note and not crate_delivery_note.is_finalized:
+                    delivery_notes[crate_delivery_note.pk] = crate_delivery_note
 
         for delivery_note in delivery_notes.values():
             DeliveryNoteService.finalize_delivery_note(

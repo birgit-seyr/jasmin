@@ -42,8 +42,8 @@ class BulkFinalizeRequestSerializer(serializers.Serializer):
         choices=FINALIZABLE_MODEL_NAMES,
         help_text=(
             "Finalizable commissioning model, by model name (case-insensitive). "
-            "offer, forecast and harvest need a staff role; every other model "
-            "needs office."
+            "forecast and harvest need a staff role; every other model needs "
+            "office."
         ),
     )
     app_label = serializers.ChoiceField(

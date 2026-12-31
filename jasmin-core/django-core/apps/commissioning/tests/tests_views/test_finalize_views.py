@@ -6,7 +6,6 @@ import datetime
 import importlib
 from datetime import date
 from decimal import Decimal
-from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -450,10 +449,11 @@ def _client_with_roles(*roles: str) -> APIClient:
 
 @pytest.mark.django_db
 class TestBulkFinalizeModelGate:
-    """Both generic endpoints are IsStaff, but only offer / forecast / harvest
-    stay open to every staff role. The one-way reseller documents, their line
-    models and ShareContent need office — the gate the dedicated
-    documents and share-content endpoints already apply. The body is validated
+    """Both generic endpoints are IsStaff, but only forecast / harvest stay
+    open to every staff role. Offers, the one-way reseller documents, their
+    line models and ShareContent need office — the gate the offers' other
+    writes and the dedicated documents and share-content endpoints already
+    apply. The body is validated
     by the declared request serializer, so a bad model / app_label / id is a
     400 instead of a 500."""
 
@@ -487,10 +487,50 @@ class TestBulkFinalizeModelGate:
         invoice.refresh_from_db()
         assert invoice.is_finalized is True
 
+    @pytest.mark.parametrize("role", ["gardener", "staff"])
+    @pytest.mark.parametrize(
+        ("url", "is_finalized"), [(URL_FINALIZE, False), (URL_UNFINALIZE, True)]
+    )
+    def test_non_office_role_cannot_publish_or_withdraw_an_offer(
+        self, tenant, role, url, is_finalized
+    ):
+        offer = OfferFactory(price_1=Decimal("2.00"), is_finalized=is_finalized)
+
+        resp = _client_with_roles(role).post(
+            url, {"model": "offer", "ids": [str(offer.id)]}, format="json"
+        )
+
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert resp.data["code"] == "forbidden"
+        offer.refresh_from_db()
+        assert offer.is_finalized is is_finalized
+
+    @pytest.mark.parametrize("role", ["office", "management", "admin"])
+    def test_office_role_can_publish_and_withdraw_an_offer(self, tenant, role):
+        """The Offers page sends the lowercase name with app_label
+        "commissioning"."""
+        offer = OfferFactory(price_1=Decimal("2.00"))
+        client = _client_with_roles(role)
+        body = {"model": "offer", "app_label": "commissioning", "ids": [str(offer.id)]}
+
+        published = client.post(URL_FINALIZE, body, format="json")
+
+        assert published.status_code == status.HTTP_200_OK
+        assert published.data["finalized_count"] == 1
+        offer.refresh_from_db()
+        assert offer.is_finalized is True
+
+        withdrawn = client.post(URL_UNFINALIZE, body, format="json")
+
+        assert withdrawn.status_code == status.HTTP_200_OK
+        offer.refresh_from_db()
+        assert offer.is_finalized is False
+
     @pytest.mark.parametrize("url", [URL_FINALIZE, URL_UNFINALIZE])
     @pytest.mark.parametrize(
         "model",
         [
+            "Offer",
             "Order",
             "DeliveryNoteReseller",
             "DeliveryNoteContent",
@@ -514,13 +554,13 @@ class TestBulkFinalizeModelGate:
     @pytest.mark.parametrize(
         ("role", "factory", "model"),
         [
-            ("staff", partial(OfferFactory, price_1=Decimal("2.00")), "offer"),
+            ("staff", ForecastFactory, "forecast"),
             ("gardener", ForecastFactory, "forecast"),
             ("gardener", HarvestFactory, "harvest"),
         ],
     )
     def test_staff_roles_can_finalize_staff_models(self, tenant, role, factory, model):
-        """The live callers: the Offers, Forecast and Harvest pages send these
+        """The live callers: the Forecast and Harvest pages send these
         lowercase names with app_label "commissioning".
 
         On Monday of week 15/2026 the factories' week 15 is the current week,

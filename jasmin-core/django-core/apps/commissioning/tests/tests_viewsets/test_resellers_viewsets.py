@@ -542,16 +542,16 @@ class TestOfferGroupViewSet:
         group.refresh_from_db()
         assert group.name == "Gastro"
 
-    def test_the_kept_column_defaults_to_active(self, tenant):
-        # The column stays for releases that still read it; an insert from
-        # this code leaves it out, so the database fills in ``true``.
-        group = OfferGroupFactory()
+    def test_the_active_flag_has_no_column(self, tenant):
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT is_active FROM commissioning_offergroup WHERE id = %s",
-                [group.pk],
+                "SELECT column_name FROM information_schema.columns"
+                " WHERE table_schema = current_schema()"
+                " AND table_name = 'commissioning_offergroup'"
             )
-            assert cursor.fetchone() == (True,)
+            columns = {name for (name,) in cursor.fetchall()}
+        assert "number" in columns
+        assert "is_active" not in columns
 
 
 # ---------------------------------------------------------------------------

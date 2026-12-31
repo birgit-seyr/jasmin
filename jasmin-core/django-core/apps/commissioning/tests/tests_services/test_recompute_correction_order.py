@@ -105,9 +105,9 @@ class TestRecomputeReDerivesCorrectionsBeforeAllocating:
         assert events.index(REDERIVE) < events.index(ALLOCATE)
 
     def test_default_share_content_update(self, tenant):
-        # Monday of week 15, so the update still replaces the harvest content
-        # there, and fills week 16, which had none.
-        with time_machine.travel(datetime(2026, 4, 6, 12, 0), tick=False):
+        # Monday of week 13, so the update still replaces the harvest content of
+        # week 15, and fills week 16, which had none.
+        with time_machine.travel(datetime(2026, 3, 23, 12, 0), tick=False):
             article, _forecast, share_content = _build_harvest_share_content()
             deleted = MovementShareArticle.objects.for_share_contents([share_content])
             assert deleted.filter(is_theoretical=True).exists()
