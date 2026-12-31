@@ -81,6 +81,10 @@ updates:
       # migration with a visual check of every page.
       - dependency-name: "antd"
         update-types: ["version-update:semver-major"]
+      # @fontsource 6 ships only .woff2 files, and the PDF fonts import the .woff
+      # ones (registerFonts.ts): moving on means checking every PDF on .woff2.
+      - dependency-name: "@fontsource/*"
+        update-types: ["version-update:semver-major"]
       # The text editor's five @tiptap packages share one version and peer on
       # each other, so a major is one upgrade that each separate PR fails.
       - dependency-name: "@tiptap/*"
