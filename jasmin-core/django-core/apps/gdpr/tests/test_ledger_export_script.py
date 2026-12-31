@@ -108,6 +108,7 @@ case "$1" in
 esac
 """
 OFFSITE_ONLY = '{"id": "offsite-0001", "schema": "t1"}'
+LATER_ENTRY = '{"id": "new-0002", "schema": "t2"}'
 
 
 @dataclass
@@ -682,16 +683,71 @@ class TestOffHostCopy:
     def test_its_own_last_copy_is_replaced_after_a_change_of_the_key(
         self, backups, ledger_section, offsite
     ):
+        run_export(backups, ledger_section, remote=self.REMOTE)
         # What this host pushed last, which the new key no longer decrypts.
-        offsite.write_text(backups.encrypted.read_text())
+        offsite.write_text(backups.pushed.read_text())
         (backups.dir / "decrypt.fails").touch()
+        backups.tenant_rows("t2", f"{NEW_ENTRY}\n{LATER_ENTRY}\n")
 
         result = run_export(backups, ledger_section, remote=self.REMOTE)
 
         assert result.returncode == 0, result.stderr
         assert "ledger failed: 0" in result.stdout
-        assert NEW_ENTRY in backups.pushed.read_text()
+        assert LATER_ENTRY in backups.pushed.read_text()
         assert backups.pushed.read_text() == backups.ledger.read_text()
+
+    def test_a_first_push_after_a_change_of_the_key_that_fails_is_retried(
+        self, backups, ledger_section, offsite
+    ):
+        run_export(backups, ledger_section, remote=self.REMOTE)
+        offsite.write_text(backups.pushed.read_text())
+        (backups.dir / "decrypt.fails").touch()
+        (backups.dir / "push.fails").touch()
+        backups.tenant_rows("t2", f"{NEW_ENTRY}\n{LATER_ENTRY}\n")
+        run_export(backups, ledger_section, remote=self.REMOTE)
+        assert LATER_ENTRY not in backups.pushed.read_text()
+        (backups.dir / "push.fails").unlink()
+
+        retried = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert "ledger failed: 0" in retried.stdout
+        assert LATER_ENTRY in backups.pushed.read_text()
+        assert backups.pushed.read_text() == backups.ledger.read_text()
+
+    def test_a_copy_fetched_by_hand_beside_a_new_ledger_is_not_replaced(
+        self, backups, ledger_section, offsite
+    ):
+        # A ledger started from the database alone, and beside it the off-host
+        # copy, which the current key doesn't open.
+        backups.encrypted.write_text(offsite.read_text())
+        (backups.dir / "decrypt.fails").touch()
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert result.returncode == 0, result.stderr
+        assert "cannot read the off-host copy" in result.stderr
+        assert "ledger failed: 1" in result.stdout
+        assert NEW_ENTRY in backups.ledger.read_text()
+        assert not backups.pushed.exists()
+
+    def test_a_ledger_started_again_does_not_replace_this_hosts_last_copy(
+        self, backups, ledger_section, offsite
+    ):
+        run_export(backups, ledger_section, remote=self.REMOTE)
+        offsite.write_text(backups.pushed.read_text())
+        (backups.dir / "decrypt.fails").touch()
+        backups.ledger.unlink()
+        # Started from the database alone, without the remote.
+        run_export(backups, ledger_section)
+        # The stubbed push writes this without a remote too.
+        backups.pushed.unlink()
+        backups.tenant_rows("t2", f"{NEW_ENTRY}\n{LATER_ENTRY}\n")
+
+        result = run_export(backups, ledger_section, remote=self.REMOTE)
+
+        assert "cannot read the off-host copy" in result.stderr
+        assert "ledger failed: 1" in result.stdout
+        assert not backups.pushed.exists()
 
     def test_a_restore_takes_in_the_off_host_entries_of_an_unchanged_ledger(
         self, backups, ledger_section, offsite

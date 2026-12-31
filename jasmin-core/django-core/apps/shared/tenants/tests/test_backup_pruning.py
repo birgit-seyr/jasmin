@@ -1,217 +1,232 @@
-"""Tests for the backup-pruning logic.
+"""The nightly backup run deletes the server's own expired backups.
 
-Two layers:
-
-  * ``TestClassifyBackupsForPruning`` — pure unit tests against
-    ``classify_backups_for_pruning``. No filesystem; we synthesise
-    ``Path`` objects with the correct filename shape and a fixed
-    ``now``. Asserts the rule:
-
-        - Daily tier (≤ 30 days old): keep every backup
-        - Weekly tier (30–365 days old): keep the LATEST backup of
-          each ISO week
-        - Older than 365 days: delete, unless it is the newest of its kind
-
-  * ``TestPruneOldBackupsTask`` — drives the actual Huey task body
-    against ``tmp_path``. Verifies the filesystem side-effect: only
-    the to-be-deleted files actually disappear; survivors stay.
+Every backup stays for 30 days, then the last of each ISO week until it is a
+year old, and the newest of each kind at any age. These tests run the section
+"Local retention" of ``backups/backup.sh`` under ``sh`` over real files, on the
+stubbed day 2026-06-03.
 """
 
 from __future__ import annotations
 
-import datetime
+import os
+import subprocess
+from dataclasses import dataclass
 from pathlib import Path
-from unittest.mock import patch
 
-from apps.shared.tenants.tasks import (
-    classify_backups_for_pruning,
-    prune_old_backups,
-)
+import pytest
+
+BACKUP_SH = Path(__file__).resolve().parents[6] / "backups" / "backup.sh"
+
+_HARNESS = """set -eu
+BACKUP_DIR="$1"
+@SECTION@
+status=0
+prune_local_backups || status=$?
+echo "prune=${status}"
+"""
+
+_DATE = """case "$*" in
+    "-u +%Y%m%d") echo 20260603 ;;
+    *) echo "Wed Jun  3 02:00:00 UTC 2026" ;;
+esac
+"""
 
 
-def _path(name: str) -> Path:
-    """Tiny helper to build a fake Path with just a name — the
-    classifier never stat()s, only reads ``.name``."""
-    return Path(name)
+def _dump(day: str, *, label: str = "", time: str = "020000") -> str:
+    return f"jasmin_{label}{day}_{time}.sql.gz.gpg"
 
 
-def _backup(ts: datetime.datetime, *, prefix: str = "jasmin") -> Path:
-    return _path(f"{prefix}_{ts:%Y%m%d_%H%M%S}.sql.gz.gpg")
+def _archive(day: str) -> str:
+    return f"jasmin_media_{day}_020000.tar.gz.gpg"
 
 
-_NOW = datetime.datetime(2026, 6, 3, 12, 0, 0)
+@dataclass
+class Backups:
+    dir: Path
+    bin: Path
 
+    def add(self, *names: str) -> None:
+        for name in names:
+            (self.dir / name).write_text("ciphertext")
 
-class TestClassifyBackupsForPruning:
-    def test_daily_tier_keeps_everything(self):
-        backups = [
-            _backup(_NOW - datetime.timedelta(days=d, hours=h))
-            for d in range(0, 30)
-            for h in (2,)  # one daily backup
+    def left(self) -> set[str]:
+        return {path.name for path in self.dir.iterdir()}
+
+    def stub(self, name: str, body: str) -> None:
+        path = self.bin / name
+        path.write_text("#!/bin/sh\n" + body)
+        path.chmod(0o755)
+
+    def prune(self) -> subprocess.CompletedProcess[str]:
+        script = BACKUP_SH.read_text()
+        section = script[
+            script.index("# ── Local retention") : script.index(
+                "# ── Off-host retention"
+            )
         ]
-        keep, delete = classify_backups_for_pruning(backups, _NOW)
-        assert set(delete) == set()
-        assert set(keep) == set(backups)
-
-    def test_weekly_tier_keeps_one_per_iso_week(self):
-        # Six daily backups spanning the SAME ISO week, all past the
-        # daily cutoff. Only the latest of the six should survive.
-        # ISO weeks are Mon–Sun, so we must anchor on a Monday and
-        # use ≤ 7 consecutive days; otherwise the span crosses into
-        # the next ISO week and the classifier (correctly) keeps two.
-        # 2026-04-06 is a Monday (ISO week 15), 58 days before _NOW.
-        anchor = datetime.datetime(2026, 4, 6, 2, 0, 0)
-        backups = [_backup(anchor + datetime.timedelta(days=i)) for i in range(6)]
-        keep, delete = classify_backups_for_pruning(backups, _NOW)
-        assert len(keep) == 1
-        assert len(delete) == 5
-        # The kept one is the newest of the group.
-        assert keep[0] == backups[-1]
-
-    def test_a_predeploy_dump_is_retained_like_a_nightly_one(self):
-        # backup.sh labels the dump deploy.sh takes (jasmin_predeploy_<ts>);
-        # past the daily tier it competes with that week's nightly dumps.
-        anchor = datetime.datetime(2026, 4, 6, 2, 0, 0)  # Monday, ISO week 15
-        nightly = _backup(anchor)
-        predeploy = _backup(
-            anchor + datetime.timedelta(hours=12), prefix="jasmin_predeploy"
+        return subprocess.run(
+            [
+                "sh",
+                "-c",
+                _HARNESS.replace("@SECTION@", section),
+                "sh",
+                str(self.dir),
+            ],
+            env={
+                **os.environ,
+                "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
+                "LC_ALL": "C",
+            },
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
-        keep, delete = classify_backups_for_pruning([nightly, predeploy], _NOW)
-        assert keep == [predeploy]
-        assert delete == [nightly]
 
-    def test_every_backup_older_than_a_year_goes(self):
-        today = _backup(_NOW - datetime.timedelta(hours=10))
-        a_year_old = _backup(_NOW - datetime.timedelta(days=365))
-        older = [
-            _backup(_NOW - datetime.timedelta(days=days))
-            for days in (366, 400, 800, 4000)
-        ]
-        keep, delete = classify_backups_for_pruning([*older, a_year_old, today], _NOW)
 
-        assert set(keep) == {today, a_year_old}
-        assert set(delete) == set(older)
+@pytest.fixture
+def backups(tmp_path: Path) -> Backups:
+    if not BACKUP_SH.is_file():
+        pytest.skip("backups/backup.sh is not in this checkout")
+    backups = Backups(dir=tmp_path / "backups", bin=tmp_path / "bin")
+    backups.dir.mkdir()
+    backups.bin.mkdir()
+    backups.stub("date", _DATE)
+    return backups
 
-    def test_the_newest_of_each_kind_stays_at_any_age(self):
+
+class TestLocalRetention:
+    def test_every_backup_of_the_last_30_days_stays(self, backups):
+        names = {
+            *(_dump(f"202605{day:02d}") for day in range(4, 32)),
+            *(_dump(f"2026060{day}") for day in range(1, 4)),
+            _dump("20260504", label="predeploy_", time="150000"),
+        }
+        backups.add(*names)
+
+        result = backups.prune()
+
+        assert "prune=0" in result.stdout, result.stderr
+        assert backups.left() == names
+
+    def test_after_30_days_the_last_backup_of_each_iso_week_stays(self, backups):
+        # Monday to Sunday of one week, and the Monday after it.
+        week = [f"202604{day:02d}" for day in range(6, 13)]
+        backups.add(*(_dump(day) for day in [*week, "20260413"]))
+
+        result = backups.prune()
+
+        assert "prune=0" in result.stdout, result.stderr
+        assert backups.left() == {_dump("20260412"), _dump("20260413")}
+
+    def test_an_iso_week_across_the_new_year_is_one_week(self, backups):
+        # 2025-12-29 is the Monday of the week that ends on 2026-01-04.
+        backups.add(_dump("20251229"), _dump("20260104"), _dump("20260105"))
+
+        backups.prune()
+
+        assert backups.left() == {_dump("20260104"), _dump("20260105")}
+
+    def test_a_predeploy_dump_competes_with_the_nightly_ones_of_its_week(self, backups):
+        nightly = _dump("20260406")
+        predeploy = _dump("20260406", label="predeploy_", time="140000")
+        backups.add(nightly, predeploy)
+
+        backups.prune()
+
+        assert backups.left() == {predeploy}
+
+    def test_a_backup_goes_once_it_is_more_than_a_year_old(self, backups):
+        a_year_old = _dump("20250603")
+        today = _dump("20260603")
+        backups.add(
+            _dump("20250602"), _dump("20240101"), _dump("20150101"), a_year_old, today
+        )
+
+        backups.prune()
+
+        assert backups.left() == {a_year_old, today}
+
+    def test_the_newest_of_each_kind_stays_at_any_age(self, backups):
         # Backups have failed for more than a year: these are the last ones.
-        newest_dump = _backup(_NOW - datetime.timedelta(days=400))
-        older_dump = _backup(_NOW - datetime.timedelta(days=401))
-        newest_archive = _path("jasmin_media_20250101_020000.tar.gz.gpg")
-        older_archive = _path("jasmin_media_20241231_020000.tar.gz.gpg")
-        keep, delete = classify_backups_for_pruning(
-            [older_dump, newest_dump, older_archive, newest_archive], _NOW
+        backups.add(
+            _dump("20250101"),
+            _dump("20250102"),
+            _archive("20241230"),
+            _archive("20241231"),
         )
 
-        assert set(keep) == {newest_dump, newest_archive}
-        assert set(delete) == {older_dump, older_archive}
+        backups.prune()
 
-    def test_unrecognised_filenames_are_never_deleted(self):
-        """If the filename doesn't match our pattern we don't know
-        when it was taken — so don't delete it. A stray README or
-        a backup script we haven't taught the pattern about must
-        survive."""
-        backups = [
-            _path("README.md"),
-            _path("some-other-tool.dump"),
-            _backup(_NOW),
-            _backup(_NOW - datetime.timedelta(days=400)),
-        ]
-        keep, delete = classify_backups_for_pruning(backups, _NOW)
-        # The two unrecognised files are in keep.
-        assert _path("README.md") in keep
-        assert _path("some-other-tool.dump") in keep
-        assert delete == [backups[-1]]
+        assert backups.left() == {_dump("20250102"), _archive("20241231")}
 
-    def test_a_file_still_being_written_neither_goes_nor_replaces_a_backup(self):
-        # backup.sh writes <name>.partial and renames it once verified.
-        anchor = datetime.datetime(2026, 4, 6, 2, 0, 0)  # Monday, ISO week 15
-        complete = _backup(anchor)
-        partials = [
-            _path(f"{_backup(anchor + datetime.timedelta(days=1)).name}.partial"),
-            _path("jasmin_media_20260408_020000.tar.gz.gpg.partial"),
-        ]
-        keep, delete = classify_backups_for_pruning([complete, *partials], _NOW)
-        assert delete == []
-        assert set(keep) == {complete, *partials}
+    def test_dumps_and_archives_are_thinned_apart(self, backups):
+        backups.add(
+            _dump("20260407"),
+            _dump("20260408"),
+            _archive("20260406"),
+            _archive("20260407"),
+        )
 
-    def test_an_already_pruned_set_loses_nothing_more(self):
-        """30 daily backups and 22 weekly ones, one per week for about
-        five months: the shape the rule itself leaves behind."""
-        backups = []
-        # 30 daily backups (last 30 days).
-        for d in range(30):
-            backups.append(_backup(_NOW - datetime.timedelta(days=d, hours=2)))
-        # 22 weekly backups (Monday of each of the last 22 weeks,
-        # offset past the daily cutoff).
-        for w in range(5, 27):
-            ts = _NOW - datetime.timedelta(weeks=w)
-            ts = ts.replace(hour=2)
-            backups.append(_backup(ts))
-        keep, delete = classify_backups_for_pruning(backups, _NOW)
-        # No two synthesised inputs collide on the same week so
-        # nothing should be pruned.
-        assert delete == []
+        backups.prune()
 
+        assert backups.left() == {_dump("20260408"), _archive("20260407")}
 
-class TestPruneOldBackupsTask:
-    """Drive the actual Huey task with the filesystem swapped to a
-    ``tmp_path``. The contract: files the classifier returns as
-    ``delete`` are removed; survivors stay."""
+    def test_nothing_else_in_the_directory_is_touched(self, backups):
+        others = {
+            "README.md",
+            "restore.sh",
+            "rclone.conf",
+            "gdpr-deletion-ledger.jsonl",
+            "gdpr-deletion-ledger.jsonl.gpg",
+            "jasmin_before_the_move.sql.gz.gpg",
+            "jasmin_20200101.sql.gz.gpg",
+            "20200101_020000.sql.gz.gpg",
+            f"{_dump('20200101')}.partial",
+        }
+        backups.add(*others, _dump("20260603"))
+        for folder in ("logs", "off-host"):
+            (backups.dir / folder).mkdir()
+            (backups.dir / folder / _dump("20200101")).write_text("ciphertext")
 
-    def _write(self, tmp_path: Path, name: str) -> Path:
-        p = tmp_path / name
-        p.write_bytes(b"fake encrypted backup")
-        return p
+        result = backups.prune()
 
-    def test_real_filesystem_prune(self, tmp_path):
-        # Anchor "now" so the relative ages of the synthesised files
-        # don't drift as the wall clock advances past test-write date.
-        fake_now = datetime.datetime(2026, 6, 3, 12, 0, 0, tzinfo=datetime.UTC)
+        assert "prune=0" in result.stdout, result.stderr
+        assert backups.left() == {*others, _dump("20260603"), "logs", "off-host"}
+        assert (backups.dir / "logs" / _dump("20200101")).exists()
+        assert (backups.dir / "off-host" / _dump("20200101")).exists()
 
-        # One file in the daily tier (today), one in the weekly tier
-        # (60 days ago), one stale duplicate of the same week to be
-        # pruned.
-        today = self._write(tmp_path, "jasmin_20260603_020000.sql.gz.gpg")
-        weekly = self._write(tmp_path, "jasmin_20260404_020000.sql.gz.gpg")
-        # Earlier day of the SAME ISO week as weekly above —
-        # 2026-04-04 is a Saturday, week 14; 2026-04-01 (Wed) is also
-        # week 14, so the older one should be deleted.
-        stale = self._write(tmp_path, "jasmin_20260401_020000.sql.gz.gpg")
+    def test_an_already_thinned_set_loses_nothing_more(self, backups):
+        backups.add(*(_dump(f"202604{day:02d}") for day in range(1, 31)))
+        backups.prune()
+        thinned = backups.left()
 
-        with (
-            patch(
-                "apps.shared.tenants.tasks._backup_dir",
-                return_value=tmp_path,
-            ),
-            patch(
-                "apps.shared.tenants.tasks.timezone.now",
-                return_value=fake_now,
-            ),
-        ):
-            result = prune_old_backups.call_local()
+        backups.prune()
 
-        assert today.exists()
-        assert weekly.exists()
-        assert not stale.exists()
-        # Result dict shape for the dev-runner formatter.
-        assert result["deleted"] == 1
-        assert result["kept"] == 2
-        assert result["unrecognised"] == 0
+        assert len(thinned) == 5
+        assert backups.left() == thinned
 
-    def test_missing_backup_dir_is_a_noop(self, tmp_path):
-        """If the Huey container is misconfigured (no volume mount),
-        the task must NOT raise — it logs and returns zeros so the
-        scheduler doesn't burn retries on a deployment problem."""
-        missing = tmp_path / "does_not_exist"
-        with patch("apps.shared.tenants.tasks._backup_dir", return_value=missing):
-            result = prune_old_backups.call_local()
+    def test_an_empty_directory_is_no_failure(self, backups):
+        result = backups.prune()
 
-        assert result == {"kept": 0, "deleted": 0, "unrecognised": 0}
+        assert "prune=0" in result.stdout, result.stderr
 
-    def test_unrecognised_files_in_dir_are_left_alone(self, tmp_path):
-        readme = self._write(tmp_path, "README.md")
-        with patch("apps.shared.tenants.tasks._backup_dir", return_value=tmp_path):
-            result = prune_old_backups.call_local()
-        assert readme.exists()
-        assert result["unrecognised"] == 1
-        assert result["deleted"] == 0
+    def test_a_listing_that_fails_deletes_nothing_and_is_reported(self, backups):
+        backups.add(_dump("20200101"), _dump("20260603"))
+        backups.stub("find", f"echo {backups.dir}/{_dump('20200101')}\nexit 1\n")
+
+        result = backups.prune()
+
+        assert "prune=1" in result.stdout
+        assert "none deleted" in result.stderr
+        assert backups.left() == {_dump("20200101"), _dump("20260603")}
+
+    def test_a_deletion_that_fails_is_reported_and_the_rest_still_go(self, backups):
+        backups.add(_dump("20200101"), _dump("20200102"), _dump("20260603"))
+        backups.stub(
+            "rm", 'case "$*" in *20200101*) exit 1 ;; esac\nexec /bin/rm "$@"\n'
+        )
+
+        result = backups.prune()
+
+        assert "prune=1" in result.stdout
+        assert backups.left() == {_dump("20200101"), _dump("20260603")}

@@ -329,14 +329,13 @@ services:
     volumes:
       - media_volume:/app/media
       - logs_volume:/app/logs
-      # Read-write so ``prune_old_backups`` (apps/shared/tenants/tasks.py)
-      # can delete backups outside the retention window. The actual
-      # pg_dump writes happen in the dedicated ``backup`` container
-      # (see backups/backup.sh) — huey only prunes, never produces
-      # backups.
-      - ./backups:/backups:rw
-    # backup.sh gives /backups this group with mode 2770; without it the
-    # non-root django user can neither list nor prune the backups. Keep the
+      # Read-only: huey checks how fresh the backups are and how full their disk
+      # is, and the erasure replay reads the ledger. The directory also holds
+      # restore.sh, which runs as root, the backup image's build files and the
+      # rclone config, so nothing huey runs may write there.
+      - ./backups:/backups:ro
+    # backup.sh gives /backups this group with mode 2750; without it the
+    # non-root django user can't read the backups. Keep the
     # default in step with the backup service's BACKUP_GID below.
     group_add:
       - "${BACKUP_GID:-61000}"
@@ -375,10 +374,9 @@ services:
   # Nightly encrypted backup: pg_dump | gzip | gpg(AES256), plus a media
   # archive and a copy of each finished day of the app's log, into the shared
   # ./backups volume on BACKUP_SCHEDULE (cron, one dump on startup, unless the
-  # database holds no tenant yet, then on schedule). This is the WRITER that
-  # the huey ``prune_old_backups`` task and ``scripts/restore_drill.sh``
-  # assume — without it there are ZERO backups behind a complete-looking
-  # façade. The off-host copy is opt-in through RCLONE_REMOTE below.
+  # database holds no tenant yet, then on schedule). It also deletes the
+  # old ones; huey's stale-backup alert and ``scripts/restore_drill.sh`` read
+  # what it writes. The off-host copy is opt-in through RCLONE_REMOTE below.
   backup:
     build:
       context: ./backups
@@ -404,8 +402,8 @@ services:
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?BACKUP_ENCRYPTION_KEY is required for backups}
       # Cron expression; defaults to 02:00 daily (matches backup.sh).
       BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}
-      # The group backup.sh gives /backups (mode 2770), which huey joins through
-      # group_add to prune the backups and check their freshness. 61000 lies in
+      # The group backup.sh gives /backups (mode 2750), which huey joins through
+      # group_add to check their freshness. 61000 lies in
       # the GID range systemd leaves unused, so no host group owns it; override
       # it only if one does on this host.
       BACKUP_GID: ${BACKUP_GID:-61000}
@@ -420,8 +418,9 @@ services:
       RCLONE_CONFIG: ${RCLONE_CONFIG:-}
       # Uptime Kuma push URL (http://uptime-kuma:3001/api/push/<token>) that
       # backup.sh calls after each nightly run: "up" once the dump is verified
-      # and the ledger export, every off-host push and the app log copy went
-      # through, "down" when one of those failed. No push when the run fails.
+      # and the ledger export, every off-host push, the app log copy and the
+      # cleanup of old backups went through, "down" when one of those failed. No
+      # push when the run fails.
       # Empty = no push.
       KUMA_PUSH_BACKUP_URL: ${KUMA_PUSH_BACKUP_URL:-}
     volumes:

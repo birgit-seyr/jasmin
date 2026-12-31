@@ -619,13 +619,27 @@ jobs:
         # created a tenant, which logs ``tenant.created``: the listing shows
         # that the app's user can write the volume and the backup container
         # reads it. The nightly run then has to turn a finished day into an
-        # encrypted copy that unpacks to the same bytes, and remove the file.
+        # encrypted copy that unpacks to the same bytes, and remove the file. It
+        # deletes an expired backup as well and keeps the fresh ones, by the
+        # image's own awk and find.
         run: |
           day="$(date -u -d '2 days ago' +%Y%m%d)"
           $COMPOSE exec -T backup sh -c 'ls -l /app/logs/app_*.log'
           $COMPOSE exec -T backend sh -c "echo 'a finished day' > /app/logs/app_${day}.log"
+          $COMPOSE exec -T backup sh -c 'echo x > /backups/jasmin_20200101_020000.sql.gz.gpg'
           $COMPOSE exec -T backup /usr/local/bin/backup.sh now
+          $COMPOSE exec -T backup sh -c '[ ! -e /backups/jasmin_20200101_020000.sql.gz.gpg ] && ls /backups/*.sql.gz.gpg'
           $COMPOSE exec -T backup sh -c "ls -l /backups/logs/app_${day}.log.gz.gpg && [ ! -e /app/logs/app_${day}.log ]"
+
+      - name: huey reads the backups and cannot write beside them
+        # The directory holds restore.sh, which runs as root, and the rclone
+        # config.
+        run: |
+          $COMPOSE exec -T huey sh -c 'ls /backups/*.sql.gz.gpg'
+          if $COMPOSE exec -T huey sh -c 'touch /backups/written-by-huey'; then
+            echo "huey can write to the backup directory."
+            exit 1
+          fi
 
       - name: The pre-deploy dump works
         # deploy.sh takes this dump before every migration and stops the deploy

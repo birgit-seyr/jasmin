@@ -14,14 +14,10 @@ BACKUP_MIN_BYTES="${BACKUP_MIN_BYTES:-1000}"
 # and scheduled backups would silently never run.
 SELF="/usr/local/bin/backup.sh"
 
-# NOTE on retention: in ${BACKUP_DIR} this container only WRITES the
-# ``*.sql.gz.gpg`` DB dumps and the ``*.tar.gz.gpg`` media archives. They are
-# pruned by the ``prune_old_backups`` Huey task in apps/shared/tenants/tasks.py
-# (every one for 30 days, then one a week until it is a year old), so that two
-# systems never fight over the same files. This script prunes what that task
-# doesn't reach: the off-host copies, deleted once a year old (the "Off-host
-# retention" section), and the app log copies in ${BACKUP_DIR}/logs (the "App
-# log copy" section).
+# Retention: the nightly run prunes everything this script writes. The dumps and
+# media archives in ${BACKUP_DIR} (the "Local retention" section), their off-host
+# copies ("Off-host retention") and the app log copies ("App log copy"). huey
+# mounts the directory read-only.
 
 DB_HOST="${POSTGRES_HOST:-postgres}"
 DB_PORT="${POSTGRES_PORT:-5432}"
@@ -65,6 +61,8 @@ OFFSITE_FAILED=0
 LEDGER_FAILED=0
 # Set when a nightly run could not copy the app's log, or push the copies.
 APP_LOG_FAILED=0
+# Set when a nightly run could not delete the expired backups on this host.
+PRUNE_FAILED=0
 
 # Optional Uptime Kuma push monitor, e.g. http://uptime-kuma:3001/api/push/<token>
 # (any query string is dropped and rebuilt). Unset -> no heartbeat.
@@ -102,12 +100,13 @@ push_offsite() {
 }
 
 # Heartbeat to the Uptime Kuma push monitor: "up" after a verified backup
-# whose ledger export, off-host pushes and app log copy all went through,
-# "down" when one of them failed. A failed run sends nothing (set -e ends a
-# nightly run first; the startup run reports only after a dump or the media
-# step, with the tenants read and every step succeeded), so the monitor alerts
-# once its interval passes. The startup run copies no app log, so its "up" says
-# nothing about one: a copy that failed reports "down" again the next night.
+# whose ledger export, off-host pushes, app log copy and cleanup all went
+# through, "down" when one of them failed. A failed run sends nothing (set -e
+# ends a nightly run first; the startup run reports only after a dump or the
+# media step, with the tenants read and every step succeeded), so the monitor
+# alerts once its interval passes. The startup run copies no app log and cleans
+# nothing up, so its "up" says nothing about either: one that failed reports
+# "down" again the next night.
 # The push itself is best-effort: a short timeout, and a failure is a warning,
 # never a failed backup.
 report_to_monitor() {
@@ -118,6 +117,8 @@ report_to_monitor() {
         query="status=down&msg=off-host%20push%20or%20cleanup%20failed"
     elif [ "$APP_LOG_FAILED" -ne 0 ]; then
         query="status=down&msg=app%20log%20copy%20failed"
+    elif [ "$PRUNE_FAILED" -ne 0 ]; then
+        query="status=down&msg=cleanup%20of%20old%20backups%20failed"
     else
         query="status=up&msg=OK"
     fi
@@ -223,6 +224,9 @@ LEDGER_LOCK="${BACKUP_DIR}/.gdpr-deletion-ledger.lock"
 # There while the newest encrypted copy has not reached the off-host remote, so
 # the next run pushes it again even when the ledger is unchanged.
 LEDGER_UNPUSHED="${LEDGER_FILE}.gpg.unpushed"
+# The encrypted copy this host pushed last, as pushed. The .gpg itself can't
+# tell: someone may have put a copy fetched from the remote in its place.
+LEDGER_PUSHED="${LEDGER_FILE}.gpg.pushed"
 
 # The tables below hold rows the app writes, in a database the app owns. Each
 # is read in a transaction that locks it first, so nothing can drop, rename or
@@ -328,9 +332,10 @@ absorb_offsite_ledger() {
     if ! decrypt_gpg "$1/offsite.gpg" > "$1/offsite"; then
         # After a change of BACKUP_ENCRYPTION_KEY the copy this host pushed
         # last no longer decrypts. It holds nothing the ledger lacks, so the
-        # next push may replace it with one under the new key. Without a ledger
-        # the .gpg beside it was fetched by hand, and only it has the entries.
-        if [ -f "$LEDGER_FILE" ] && cmp -s "$1/offsite.gpg" "${LEDGER_FILE}.gpg"; then
+        # next push may replace it with one under the new key. Any other copy
+        # may hold entries nothing else has.
+        if [ -f "$LEDGER_FILE" ] && [ -f "$LEDGER_PUSHED" ] \
+                && cmp -s "$1/offsite.gpg" "$LEDGER_PUSHED"; then
             return 0
         fi
         return 1
@@ -376,6 +381,10 @@ publish_ledger() {
     push_offsite "${LEDGER_FILE}.gpg"
     if [ "$OFFSITE_FAILED" -eq 0 ]; then
         rm -f "$LEDGER_UNPUSHED"
+        # Without a remote push_offsite succeeds too, and nothing was pushed.
+        if [ -n "$RCLONE_REMOTE" ] && ! cp "${LEDGER_FILE}.gpg" "$LEDGER_PUSHED"; then
+            echo "[$(date)] WARN: GDPR ledger: cannot write ${LEDGER_PUSHED}; after a change of BACKUP_ENCRYPTION_KEY the off-host copy then has to be moved aside by hand" >&2
+        fi
     elif ! true > "$LEDGER_UNPUSHED"; then
         echo "[$(date)] WARN: GDPR ledger: cannot write ${LEDGER_UNPUSHED}; the push is retried only once the ledger changes" >&2
     fi
@@ -405,6 +414,8 @@ write_gdpr_ledger() {
     # read, none is written: restore.sh takes a ledger that is there for the
     # whole record, and this one would hold only what the database has.
     if [ ! -f "$LEDGER_FILE" ]; then
+        # A ledger started now need not hold what this host pushed before.
+        rm -f "$LEDGER_PUSHED" || return 1
         if ! absorb_offsite_ledger "$1"; then
             echo "[$(date)] ERROR: GDPR ledger: this host has no ledger, and the off-host copy at ${RCLONE_REMOTE} can't be read (unreachable, or encrypted with another key); none is written." >&2
             echo "  Unreachable: run again once it answers. To start a ledger from this database alone" >&2
@@ -600,6 +611,70 @@ do_media_backup() {
     SIZE=$(du -h "$FINAL_PATH" | cut -f1)
     echo "[$(date)] Media backup complete + verified: ${FILENAME} (${SIZE})"
     push_offsite "$FINAL_PATH"
+}
+
+# ── Local retention ────────────────────────────────────────────
+# Reads the paths of dumps and media archives on stdin and prints those to
+# delete on the day $1 (YYYYMMDD, UTC), going by the day in their name. Every
+# one stays for 30 days, then the last of each ISO week until it is a year old.
+# Dumps and media archives count separately, and the newest of each kind stays
+# at any age: while backups fail, it is the last one left. A name without the
+# timestamp this script writes is never printed.
+expired_local_backups() {
+    awk -v today="$1" '
+        # Counts days so that int((days + 1) / 7) is the same for one ISO week.
+        function days(stamp,  y, m, d) {
+            y = substr(stamp, 1, 4) + 0
+            m = substr(stamp, 5, 2) + 0
+            d = substr(stamp, 7, 2) + 0
+            if (m < 3) { y--; m += 12 }
+            return 365 * y + int(y / 4) - int(y / 100) + int(y / 400) \
+                + int((153 * (m - 3) + 2) / 5) + d
+        }
+        BEGIN {
+            D = "[0-9]"
+            stamp_form = "._" D D D D D D D D "_" D D D D D D "$"
+        }
+        /\.(sql|tar)\.gz\.gpg$/ {
+            kind = substr($0, length($0) - 9, 3)
+            stem = substr($0, 1, length($0) - 11)
+            if (stem !~ stamp_form) next
+            stamp = substr(stem, length(stem) - 14)
+            if (stamp > newest[kind]) { newest[kind] = stamp; newest_path[kind] = $0 }
+            age = days(today) - days(stamp)
+            if (age <= 30) next
+            if (age > 365) { old[++count] = $0; old_kind[count] = kind; next }
+            week = kind int((days(stamp) + 1) / 7)
+            if (!(week in best)) { best[week] = stamp; best_path[week] = $0 }
+            else if (stamp > best[week]) {
+                print best_path[week]
+                best[week] = stamp; best_path[week] = $0
+            }
+            else print
+        }
+        END {
+            for (i = 1; i <= count; i++)
+                if (old[i] != newest_path[old_kind[i]]) print old[i]
+        }'
+}
+
+# Called with ``||``, so ``set -e`` is off in here.
+prune_local_backups() {
+    if ! prune_day=$(date -u +%Y%m%d) \
+            || ! local_backups=$(find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.gz.gpg') \
+            || ! expired=$(printf '%s\n' "$local_backups" | expired_local_backups "$prune_day"); then
+        echo "[$(date)] WARN: cannot tell which backups in ${BACKUP_DIR} have expired; none deleted" >&2
+        return 1
+    fi
+    local_prune_status=0
+    while IFS= read -r expired_path; do
+        [ -n "$expired_path" ] || continue
+        echo "[$(date)] Deleting $(basename "$expired_path"): past its retention"
+        rm -f "$expired_path" || local_prune_status=1
+    done <<EOF
+$expired
+EOF
+    return "$local_prune_status"
 }
 
 # ── Off-host retention ─────────────────────────────────────────
@@ -841,14 +916,14 @@ EOF
 }
 
 # ── Entrypoint ─────────────────────────────────────────────────
-# The directory is shared with the huey container, whose non-root user prunes
-# the old backups and checks the newest ones for the stale-backup alert. It
-# reaches them through BACKUP_GID, which docker-compose.yml adds to that user as
-# a supplementary group: 2770 gives the group the listing and the deletes (both
-# need only the directory's write and search bits), keeps the bind-mounted
-# directory's host owner in for scripts/restore_drill.sh, and closes it to
-# everyone else, so the 644 files inside are readable only by those two. The
-# setgid bit hands the group on to every file and directory created inside.
+# The huey container mounts the directory read-only: its non-root user checks
+# the newest backups for the stale-backup alert and reads the ledger. It gets in
+# through BACKUP_GID, which docker-compose.yml adds to that user as a
+# supplementary group: 2750 lets the group list the directory and change nothing
+# in it, keeps the bind-mounted directory's host owner in for
+# scripts/restore_drill.sh, and closes it to everyone else, so the 644 files
+# inside are readable only by those two. The setgid bit hands the group on to
+# every file and directory created inside.
 BACKUP_GID="${BACKUP_GID:-61000}"
 case "$BACKUP_GID" in
     '' | *[!0-9]*)
@@ -858,7 +933,7 @@ case "$BACKUP_GID" in
 esac
 mkdir -p "$BACKUP_DIR"
 chgrp "$BACKUP_GID" "$BACKUP_DIR"
-chmod 2770 "$BACKUP_DIR"
+chmod 2750 "$BACKUP_DIR"
 
 case "${1:-scheduled}" in
     now)
@@ -868,6 +943,9 @@ case "${1:-scheduled}" in
         # after the dump, which a slow remote must not hold up, and before the
         # media archive, which ends the run while the disk has no room for it.
         copy_app_log || APP_LOG_FAILED=1
+        # Before the dump: on a full disk the dump fails and ends the run, and
+        # only this frees room for the next one.
+        prune_local_backups || PRUNE_FAILED=1
         do_backup
         push_app_log || APP_LOG_FAILED=1
         do_media_backup

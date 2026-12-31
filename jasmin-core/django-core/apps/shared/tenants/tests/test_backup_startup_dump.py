@@ -35,6 +35,7 @@ RCLONE_REMOTE=""
 OFFSITE_FAILED=0
 LEDGER_FAILED=0
 APP_LOG_FAILED=0
+PRUNE_FAILED=0
 @LEDGER_SECTION@
 ran() { echo "$1" >> "${BACKUP_DIR}/ran"; }
 wait_for_db() { :; }
@@ -44,6 +45,7 @@ do_media_backup() { ran media; }
 export_gdpr_ledger() { ran ledger; }
 copy_app_log() { ran "app log"; }
 push_app_log() { ran "app log push"; }
+prune_local_backups() { ran prune; }
 report_to_monitor() { ran heartbeat; }
 @DISPATCH@"""
 
@@ -166,12 +168,15 @@ class TestStartupDump:
         assert result.returncode == 0, result.stderr
         assert "dump" in backup.ran()
 
-    def test_the_nightly_run_copies_the_app_log_before_the_dump(self, backup):
+    def test_the_nightly_run_copies_the_app_log_and_prunes_before_the_dump(
+        self, backup
+    ):
         result = backup.run("now")
 
         assert result.returncode == 0, result.stderr
         assert backup.ran() == [
             "app log",
+            "prune",
             "dump",
             "app log push",
             "media",

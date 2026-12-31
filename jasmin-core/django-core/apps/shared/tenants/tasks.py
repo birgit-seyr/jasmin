@@ -1,6 +1,6 @@
 """Huey periodic tasks for the tenants app: ``weekly_tenant_health_report``,
-``prune_old_backups``, ``alert_on_stale_backups``, ``alert_on_low_disk_space``,
-``alert_on_stale_release`` and ``prune_old_action_rate_log``.
+``alert_on_stale_backups``, ``alert_on_low_disk_space``, ``alert_on_stale_release``
+and ``prune_old_action_rate_log``.
 
 Bootstrap reminder: nothing in this file runs until a Huey worker process
 starts.
@@ -113,14 +113,14 @@ def _format_section(schema_name: str, counts: dict[str, int]) -> str:
 
 
 # ---------------------------------------------------------------
-# Backup pruning
+# Backup files
 # ---------------------------------------------------------------
 
 
 _BACKUP_FILENAME_RE = re.compile(
     # ``jasmin_20260603_020000.sql.gz.gpg`` (DB dump) and
     # ``jasmin_media_20260603_020000.tar.gz.gpg`` (media archive) per
-    # backups/backup.sh. ``kind`` keeps the two retained INDEPENDENTLY.
+    # backups/backup.sh. ``kind`` tells the two apart.
     r"^.+?_(?P<timestamp>\d{8}_\d{6})\.(?P<kind>sql|tar)\.gz\.gpg$"
 )
 
@@ -138,150 +138,19 @@ def _backup_dir() -> Path:
 def _parse_backup(name: str) -> tuple[datetime.datetime, str] | None:
     """Return ``(timestamp, kind)`` for a recognised backup filename, else None.
 
-    ``kind`` is ``"sql"`` (DB dump) or ``"tar"`` (media archive). The two are
-    retained INDEPENDENTLY so a weekly prune never drops the media
-    archive just because a DB dump for the same period sorted first.
+    ``kind`` is ``"sql"`` (DB dump) or ``"tar"`` (media archive).
     """
     match = _BACKUP_FILENAME_RE.match(name)
     if match is None:
         return None
     try:
-        # Naive, as is the ``now`` the retention compares it with.
+        # Naive, as is the ``now`` the freshness check compares it with.
         timestamp = datetime.datetime.strptime(  # noqa: DTZ007
             match.group("timestamp"), "%Y%m%d_%H%M%S"
         )
     except ValueError:
         return None
     return timestamp, match.group("kind")
-
-
-def _parse_timestamp(name: str) -> datetime.datetime | None:
-    """Return the timestamp encoded in a backup filename, or None
-    if the file doesn't match the naming convention."""
-    parsed = _parse_backup(name)
-    return parsed[0] if parsed else None
-
-
-def classify_backups_for_pruning(
-    paths: Iterable[Path], now: datetime.datetime
-) -> tuple[list[Path], list[Path]]:
-    """Classify backup files into ``(keep, delete)``.
-
-    Pure function — no filesystem mutation. Lets us drive the
-    decision logic in tests without touching real disk.
-
-    Retention rule (mirrors the published GDPR retention policy):
-
-      * Daily tier (≤ 30 days old): keep every backup
-      * Weekly tier (30–365 days old): keep the LATEST backup of
-        each ISO week
-      * Older: delete, as every backup holds the data of all tenants and of
-        the people erased since. The accounting records are kept by the live
-        database, and with it by every new backup. Only the newest backup of
-        a kind stays at any age: while backups fail, it is the last one left.
-
-    Files whose filename doesn't match the ``..._YYYYMMDD_HHMMSS.sql.gz.gpg``
-    pattern are returned in ``keep`` — we don't delete what we
-    can't identify.
-    """
-    parsed: list[tuple[Path, datetime.datetime, str]] = []
-    keep: list[Path] = []
-    for path in paths:
-        parsed_backup = _parse_backup(path.name)
-        if parsed_backup is None:
-            keep.append(path)
-            continue
-        timestamp, kind = parsed_backup
-        parsed.append((path, timestamp, kind))
-
-    daily_cutoff = now - datetime.timedelta(days=30)
-    weekly_cutoff = now - datetime.timedelta(days=365)
-
-    # Most-recent-first within each window so the "latest of group"
-    # decision is a simple "first seen wins".
-    parsed.sort(key=lambda item: item[1], reverse=True)
-
-    delete: list[Path] = []
-    # ``kind`` is part of every key so DB dumps and media archives are pruned as
-    # two independent series (one latest-per-week kept EACH).
-    seen_week: set[tuple[str, int, int]] = set()
-    newest_of_kind: dict[str, Path] = {}
-
-    for path, timestamp, kind in parsed:
-        newest_of_kind.setdefault(kind, path)
-        if timestamp >= daily_cutoff:
-            # Daily tier — keep every backup.
-            keep.append(path)
-            continue
-        if timestamp >= weekly_cutoff:
-            iso_year, iso_week, _ = timestamp.isocalendar()
-            key = (kind, iso_year, iso_week)
-            if key in seen_week:
-                delete.append(path)
-            else:
-                seen_week.add(key)
-                keep.append(path)
-            continue
-        if newest_of_kind[kind] == path:
-            keep.append(path)
-        else:
-            delete.append(path)
-
-    return keep, delete
-
-
-@db_periodic_task(crontab(hour="5", minute="0"), retries=2, retry_delay=600)
-def prune_old_backups() -> dict[str, int]:
-    """Apply the backup retention to the dumps and media archives on disk.
-
-    Runs daily at 05:00 (after the backup script's 02:00 dump and
-    after the GDPR retention sweep at 03:00 + the housekeeping at
-    02:30 — those are unrelated but tight scheduling minimises
-    overlap with the daily traffic peak).
-
-    The Huey container must have the backup volume mounted (see
-    ``docker-compose.yml`` — the volume is shared with the backup
-    container's ``./backups:/backups`` mount). Without that, the
-    task logs an INFO line and returns zeros — it's a no-op, not
-    an error.
-
-    Returns ``{"kept": N, "deleted": M, "unrecognised": K}`` for
-    the dev/QA runner.
-    """
-    backup_dir = _backup_dir()
-    if not backup_dir.exists():
-        log.info(
-            "backup.prune.no_dir dir=%s — task is a no-op; check the "
-            "huey container's volume mount.",
-            backup_dir,
-        )
-        return {"kept": 0, "deleted": 0, "unrecognised": 0}
-
-    files = [p for p in backup_dir.iterdir() if p.is_file()]
-    unrecognised = sum(1 for p in files if _parse_timestamp(p.name) is None)
-    keep, delete = classify_backups_for_pruning(
-        files, timezone.now().replace(tzinfo=None)
-    )
-
-    for path in delete:
-        try:
-            path.unlink()
-            log.info("backup.prune.deleted file=%s", path.name)
-        except Exception:
-            log.exception("backup.prune.delete_failed file=%s", path.name)
-
-    log.info(
-        "backup.prune.done kept=%s deleted=%s unrecognised=%s dir=%s",
-        len(keep),
-        len(delete),
-        unrecognised,
-        backup_dir,
-    )
-    return {
-        "kept": len(keep),
-        "deleted": len(delete),
-        "unrecognised": unrecognised,
-    }
 
 
 # ---------------------------------------------------------------
@@ -321,7 +190,7 @@ def stale_backup_kinds(
     """Return ``{kind: newest timestamp}`` for each kind that is NOT fresh.
 
     Pure function — no filesystem, no clock — so the decision logic is
-    testable in isolation, like ``classify_backups_for_pruning``.
+    testable in isolation.
 
     A ``None`` value means no artifact of that kind is present at all. That is
     louder than a stale one: a stale artifact proves backups once worked and
@@ -329,8 +198,7 @@ def stale_backup_kinds(
 
     Filenames ``_parse_backup`` doesn't recognise are skipped rather than
     counted — a stray README or a half-written upload must not pass for a
-    fresh dump. (The prune keeps such files for the same reason it can't date
-    them; neither guesses at a file it cannot identify.)
+    fresh dump.
     """
     newest: dict[str, datetime.datetime] = {}
     for path in paths:
@@ -389,7 +257,7 @@ def alert_on_stale_backups() -> dict[str, int]:
     older than ``settings.BACKUP_MAX_AGE_HOURS`` or absent entirely.
 
     Runs at 06:10: clear of the 02:00 backup (a late-starting dump has
-    finished) and of the 05:00 prune, and off the ``*/15`` sweep grid.
+    finished) and off the ``*/15`` sweep grid.
 
     Only the LOCAL backup directory is visible from here; the off-host rclone
     copy is not checked.
@@ -407,17 +275,16 @@ def alert_on_stale_backups() -> dict[str, int]:
     backup_dir = _backup_dir()
     max_age = _backup_max_age()
     # Filename timestamps come from ``date`` inside the backup container, which
-    # sets no TZ and so writes UTC; compare against a naive UTC now, exactly as
-    # the prune does. Any residual skew is hours, the threshold is a day and a
-    # half.
+    # sets no TZ and so writes UTC; compare against a naive UTC now. Any
+    # residual skew is hours, the threshold is a day and a half.
     now = timezone.now().replace(tzinfo=None)
 
     try:
         files = [p for p in backup_dir.iterdir() if p.is_file()]
     except OSError:
-        # Unlike the prune — which no-ops on a missing directory — an unreadable
-        # backup directory is alerted on: a lost volume mount would otherwise
-        # silently disable the very alert that is supposed to notice silence.
+        # An unreadable backup directory is alerted on: a lost volume mount would
+        # otherwise silently disable the very alert that is supposed to notice
+        # silence.
         log.error("backup.freshness.no_dir dir=%s", backup_dir, exc_info=True)
         sent = _mail_admins_safely(
             subject="[jasmin] backup freshness UNKNOWN — cannot read the backup directory",

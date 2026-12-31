@@ -1,12 +1,13 @@
-"""The huey container can reach the backup directory the backup container writes.
+"""The huey container can read the backup directory and never write to it.
 
 ``backups/backup.sh`` runs as root and closes ``/backups`` to everyone but its
-host owner and one group; huey runs as the non-root ``django`` user and prunes
-and checks the backups only through that group, which ``docker-compose.yml``
-adds to it. The two files have to name the same group and the directory has to
-keep the group's access, or ``prune_old_backups`` fails with a PermissionError
-and the stale-backup alert can only report the freshness as unknown — neither
-of which dev or CI would show, since neither runs the backup service.
+host owner and one group; huey runs as the non-root ``django`` user and checks
+the backups only through that group, which ``docker-compose.yml`` adds to it.
+The two files have to name the same group and the directory has to keep the
+group's read access, or the stale-backup alert can only report the freshness as
+unknown. The directory also holds files that run as root, ``restore.sh`` and the
+backup image's build files, and the rclone config, so a write from huey would
+reach further than the backups.
 """
 
 from __future__ import annotations
@@ -62,9 +63,13 @@ class TestBackupDirectoryGroup:
 
     def test_the_directory_is_shared_with_the_group_only(self, backup_script):
         assert 'chgrp "$BACKUP_GID" "$BACKUP_DIR"' in backup_script
-        assert 'chmod 2770 "$BACKUP_DIR"' in backup_script
+        assert 'chmod 2750 "$BACKUP_DIR"' in backup_script
         assert 'chmod 700 "$BACKUP_DIR"' not in backup_script
 
-    def test_huey_mounts_the_directory_writable(self, compose_services):
-        # Deleting a backup needs write access to the directory.
-        assert "./backups:/backups:rw" in compose_services["huey"]["volumes"]
+    def test_huey_mounts_the_directory_read_only(self, compose_services):
+        mounts = [
+            volume
+            for volume in compose_services["huey"]["volumes"]
+            if volume.startswith("./backups")
+        ]
+        assert mounts == ["./backups:/backups:ro"]

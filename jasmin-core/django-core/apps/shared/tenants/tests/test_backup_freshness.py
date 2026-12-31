@@ -1,6 +1,6 @@
 """Tests for the backup-freshness alert.
 
-Two layers, mirroring ``test_backup_pruning.py``:
+Two layers:
 
   * ``TestStaleBackupKinds`` — pure unit tests against ``stale_backup_kinds``.
     No filesystem and no clock: ``Path`` objects with the right filename shape

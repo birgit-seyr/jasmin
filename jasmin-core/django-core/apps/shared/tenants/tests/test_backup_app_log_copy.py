@@ -54,6 +54,7 @@ KUMA_PUSH_BACKUP_URL="http://uptime-kuma:3001/api/push/token?status=up"
 LEDGER_FAILED="$1"
 OFFSITE_FAILED="$2"
 APP_LOG_FAILED="$3"
+PRUNE_FAILED="$4"
 @HEARTBEAT@
 report_to_monitor
 """
@@ -351,12 +352,14 @@ class TestAppLogPush:
 
 
 class TestHeartbeat:
-    def _query(self, backup: Backup, ledger: int, offsite: int, app_log: int) -> str:
+    def _query(
+        self, backup: Backup, ledger: int, offsite: int, app_log: int, prune: int = 0
+    ) -> str:
         harness = _HEARTBEAT_HARNESS.replace(
             "@HEARTBEAT@", _between("report_to_monitor() {", "# ── DB backup")
         )
         result = subprocess.run(
-            ["sh", "-c", harness, "sh", str(ledger), str(offsite), str(app_log)],
+            ["sh", "-c", harness, "sh", *map(str, (ledger, offsite, app_log, prune))],
             env={**os.environ, "PATH": f"{backup.bin}{os.pathsep}{os.environ['PATH']}"},
             capture_output=True,
             text=True,
@@ -369,6 +372,11 @@ class TestHeartbeat:
     def test_a_failed_app_log_copy_reports_down(self, backup):
         assert (
             self._query(backup, 0, 0, 1) == "status=down&msg=app%20log%20copy%20failed"
+        )
+
+    def test_a_failed_cleanup_reports_down(self, backup):
+        assert self._query(backup, 0, 0, 0, prune=1) == (
+            "status=down&msg=cleanup%20of%20old%20backups%20failed"
         )
 
     def test_a_run_without_a_failure_reports_up(self, backup):
