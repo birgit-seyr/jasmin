@@ -103,9 +103,13 @@ to provide a multi-tenant member-management platform for the
 Controller's Solawi (CSA) operation. Specific functions:
 
 - Member registration, KYC, consent management
-- Cooperative-share equity tracking (GenG §30 / §31)
+- Cooperative-share equity tracking, with the member list and the share
+  history a cooperative has to keep
 - SEPA Direct Debit billing and invoice generation
 - Transactional communication (email)
+- Staff planning: weekly plan, absences and Saturday shifts of the
+  Controller's employees, optionally filled from the Controller's own HR
+  system
 - Member-rights workflows (GDPR Art. 15 / 16 / 17 / 20)
 
 The DPA runs for the duration of the underlying Service Agreement.
@@ -115,10 +119,13 @@ The DPA runs for the duration of the underlying Service Agreement.
 | Category of subject | Categories of data                                                              |
 |---------------------|---------------------------------------------------------------------------------|
 | Applicants          | Name, address, email, requested shares and delivery station, consent records    |
-| Members             | All applicant fields + birth date, IBAN, account_owner, mandate data, equity history |
+| Members             | All applicant fields + birth date, IBAN, account holder, mandate data, equity history |
 | Customers           | Name, address, contact details, order + delivery history                        |
 | Resellers           | Business name, contact, banking, order history                                  |
-| Office staff        | User account, role, access logs                                                 |
+| Suppliers           | Business name, contact, banking, organic control number and certificates, purchase history; of a seed or seedling vendor name and email |
+| Delivery-station hosts | Contact name and phone number, address of the station, access code, photo or photo link; of a host kept as a contact also email and banking |
+| Employees           | Name, employee number, weekly hours, planned days and areas, days of absence with a category the Controller names |
+| The Controller's users of the platform (office, board, admins, staff, gardeners) | User account, role, access logs                    |
 
 Full inventory: see
 [processing-activities.md](processing-activities.md).
@@ -141,9 +148,9 @@ The Processor ensures that all persons authorised to process the
 personal data have committed themselves to confidentiality or are
 under an appropriate statutory obligation of confidentiality.
 
-The Processor maintains an internal access-control matrix (role
-`office`, `management`, `admin`, `member`) and enforces it at the application
-and database level (per-tenant schema isolation; role-based DRF
+The Processor maintains an internal access-control matrix (roles
+`member`, `customer`, `staff`, `gardener`, `office`, `management`,
+`admin`) and enforces it at the application and database level (per-tenant schema isolation; role-based DRF
 permissions).
 
 ### §5 Security measures (Art. 32)
@@ -166,7 +173,8 @@ measures, including:
   identifiable by design (members must be reachable)
 - **Confidentiality:** role-based access; per-tenant schema
   isolation
-- **Integrity:** auditlog on all writes; signed JWTs
+- **Integrity:** auditlog on writes to member, reseller, billing and
+  login records, not on the staff plan; signed JWTs
 - **Availability:** AES-256 GPG-encrypted backups (daily); the
   DeletionLog is kept outside the database too and replayed on restore;
   each day's application log is copied encrypted beside the backups and
@@ -224,7 +232,12 @@ to do so:
   (`GET /api/gdpr/my-data/`) covers Art. 15 and 20
 - The self-service edit screens (`Profile › Meine Daten`) cover
   Art. 16
-- The two-step deletion flow with admin gate covers Art. 17
+- The two-step deletion flow, approved by the office, the board or an admin,
+  covers Art. 17
+
+These tools leave out the staff plan. The Controller answers a request
+about an employee's planned days, hours and absences from the staff
+pages.
 
 Where a request cannot be served by these built-in tools, the
 Processor responds to written requests from the Controller within
@@ -259,9 +272,17 @@ single one:
 - The server's log and its encrypted daily copies are deleted after
   one year at the latest.
 
-The DeletionLog audit-trail rows that **do not contain personal
-data** (admin id, timestamp, request id) are retained indefinitely
-as required for Art. 5(2) accountability.
+The proof of erasures that were carried out **contains personal data**
+and is retained indefinitely, as evidence under Art. 5(2) and to repeat
+an erasure after a backup is restored:
+
+- the DeletionLog: the erased person's email address, the internal ids of
+  their login, member and reseller records, the time, and a note of what
+  was erased. A copy kept outside the database, with an encrypted
+  off-host copy, holds the email address only as a SHA-256 hash;
+- the executed deletion request: the email address, the IP addresses of
+  the request and of its confirmation, who filed and who approved it, and
+  the dates.
 
 ### §10 Audits
 
@@ -291,3 +312,4 @@ those are provided in lieu of on-site audit.
 | Date       | Reviewer       | Notes                          |
 |------------|----------------|--------------------------------|
 | 2026-06-02 | Initial draft  | Mapped Art. 28 to repo state   |
+| 2026-12-31 | Codebase review | Personal data in the proof of erasures (§9), suppliers, station hosts and employees (§2), all roles (§4), limits of the change history (§5), staff plan outside the built-in tools (§7) |

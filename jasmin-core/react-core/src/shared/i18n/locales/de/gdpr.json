@@ -109,8 +109,8 @@
     "in_person": "Persönlich"
   },
   "blocker": {
-    "open_coop_shares_one": "{{count}} Einlage noch nicht gekündigt oder noch nicht zurückgezahlt (GenG)",
-    "open_coop_shares_other": "{{count}} Einlagen noch nicht gekündigt oder noch nicht zurückgezahlt (GenG)",
+    "open_coop_shares_one": "{{count}} Einlage läuft noch oder ist noch nicht zurückgezahlt (GenG)",
+    "open_coop_shares_other": "{{count}} Einlagen laufen noch oder sind noch nicht zurückgezahlt (GenG)",
     "open_loans_one": "{{count}} Darlehen noch nicht zurückgezahlt",
     "open_loans_other": "{{count}} Darlehen noch nicht zurückgezahlt",
     "active_subscriptions_one": "{{count}} laufendes Abo",
@@ -126,7 +126,7 @@
     "export": "Personenbezogene Daten (JSON)",
     "erase": "Personenbezogene Daten löschen",
     "erase_title": "Personenbezogene Daten löschen",
-    "erase_intro": "Löscht die personenbezogenen Daten dieser Person endgültig (Art. 17 DSGVO). Datensätze mit gesetzlicher Aufbewahrungspflicht bleiben erhalten, aber ohne Namen.",
+    "erase_intro": "Löscht die personenbezogenen Daten dieser Person endgültig (Art. 17 DSGVO). Datensätze mit gesetzlicher Aufbewahrungspflicht bleiben erhalten und können den Namen noch enthalten.",
     "channel_label": "Wie hat die Person die Löschung beantragt?",
     "channel_placeholder": "Bitte wählen",
     "erase_confirm": "Endgültig löschen",

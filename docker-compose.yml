@@ -398,7 +398,8 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
       # Required — the symmetric passphrase for the *.sql.gz.gpg dumps. Compose
       # fails fast if it is unset: an unencrypted dump is a GDPR problem and a
-      # dump you can't decrypt is worthless. Keep this key OFF this host.
+      # dump you can't decrypt is worthless. Keep a copy of this key off this
+      # host as well: once the host is lost, no backup opens without it.
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?BACKUP_ENCRYPTION_KEY is required for backups}
       # Cron expression; defaults to 02:00 daily (matches backup.sh).
       BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}

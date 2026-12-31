@@ -29,6 +29,8 @@ import type {
   LoginResponse,
   MessageResponse,
   TwoFactorCodeRequest,
+  TwoFactorEnrolConfirmRequest,
+  TwoFactorEnrolStartRequest,
   TwoFactorEnrolStartResponse,
   TwoFactorRecoveryCodesResponse,
   TwoFactorStatusResponse,
@@ -124,7 +126,7 @@ export const useAuthTwoFactorDisableCreate = <TError = ErrorResponse,
  * @summary Confirm enrolment by submitting the first TOTP code
  */
 export const authTwoFactorEnrollConfirmCreate = (
-    twoFactorCodeRequest: TwoFactorCodeRequest,
+    twoFactorEnrolConfirmRequest: TwoFactorEnrolConfirmRequest,
  signal?: AbortSignal
 ) => {
 
@@ -132,7 +134,7 @@ export const authTwoFactorEnrollConfirmCreate = (
       return axiosService<TwoFactorRecoveryCodesResponse>(
       {url: `/api/auth/two-factor/enroll-confirm/`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
-      data: twoFactorCodeRequest, signal
+      data: twoFactorEnrolConfirmRequest, signal
     },
       );
     }
@@ -170,9 +172,9 @@ const {mutation: mutationOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AuthTwoFactorEnrollConfirmCreateMutationResult = NonNullable<Awaited<ReturnType<typeof authTwoFactorEnrollConfirmCreate>>>
-    export type AuthTwoFactorEnrollConfirmCreateMutationBody = TwoFactorCodeRequest
+    export type AuthTwoFactorEnrollConfirmCreateMutationBody = TwoFactorEnrolConfirmRequest
     export type AuthTwoFactorEnrollConfirmCreateMutationError = ErrorResponse
-    export type AuthTwoFactorEnrollConfirmCreateMutationVariables = {data: TwoFactorCodeRequest}
+    export type AuthTwoFactorEnrollConfirmCreateMutationVariables = {data: TwoFactorEnrolConfirmRequest}
 
     /** @summary Confirm enrolment by submitting the first TOTP code */
 export const useAuthTwoFactorEnrollConfirmCreate = <TError = ErrorResponse,
@@ -190,13 +192,15 @@ export const useAuthTwoFactorEnrollConfirmCreate = <TError = ErrorResponse,
  * @summary Begin 2FA enrolment — returns the provisioning URI / QR data
  */
 export const authTwoFactorEnrollStartCreate = (
-
+    twoFactorEnrolStartRequest?: TwoFactorEnrolStartRequest,
  signal?: AbortSignal
 ) => {
 
 
       return axiosService<TwoFactorEnrolStartResponse>(
-      {url: `/api/auth/two-factor/enroll-start/`, method: 'POST', signal
+      {url: `/api/auth/two-factor/enroll-start/`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: twoFactorEnrolStartRequest, signal
     },
       );
     }
@@ -207,8 +211,8 @@ export const authTwoFactorEnrollStartCreate = (
 export const getAuthTwoFactorEnrollStartCreateMutationKey = () => ['authTwoFactorEnrollStartCreate'] as const;
 
 export const getAuthTwoFactorEnrollStartCreateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>, TError,void, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>, TError,AuthTwoFactorEnrollStartCreateMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>, TError,AuthTwoFactorEnrollStartCreateMutationVariables, TContext> => {
 
 const mutationKey = getAuthTwoFactorEnrollStartCreateMutationKey();
 const {mutation: mutationOptions} = options ?
@@ -220,10 +224,10 @@ const {mutation: mutationOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>, AuthTwoFactorEnrollStartCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  authTwoFactorEnrollStartCreate()
+          return  authTwoFactorEnrollStartCreate(data,)
         }
 
 
@@ -234,20 +238,20 @@ const {mutation: mutationOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AuthTwoFactorEnrollStartCreateMutationResult = NonNullable<Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>>
-
+    export type AuthTwoFactorEnrollStartCreateMutationBody = TwoFactorEnrolStartRequest | undefined
     export type AuthTwoFactorEnrollStartCreateMutationError = ErrorResponse
-
+    export type AuthTwoFactorEnrollStartCreateMutationVariables = {data?: TwoFactorEnrolStartRequest}
 
     /**
  * Called with a session, it needs a fresh step-up (403 ``auth.step_up_required`` otherwise); called with an enrolment token, it doesn't.
  * @summary Begin 2FA enrolment — returns the provisioning URI / QR data
  */
 export const useAuthTwoFactorEnrollStartCreate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>, TError,void, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>, TError,AuthTwoFactorEnrollStartCreateMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof authTwoFactorEnrollStartCreate>>,
         TError,
-        void,
+        AuthTwoFactorEnrollStartCreateMutationVariables,
         TContext
       > => {
       return useMutation(getAuthTwoFactorEnrollStartCreateMutationOptions(options), queryClient);

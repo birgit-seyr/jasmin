@@ -1,7 +1,10 @@
 # Data Protection Impact Assessment — Decision Record
 
 **Legal basis:** GDPR Art. 35
-**Status:** Assessed; DPIA **not required** for current processing
+**Status:** Assessed on 2026-06-09; DPIA **not required** for the
+processing of that day. The staff plan came later and is not assessed yet:
+whether the conclusion still holds is **to be confirmed by the
+data-protection contact** (see [the staff plan](#not-assessed-yet-the-staff-plan))
 **Last reviewed:** 2026-06-09
 
 Art. 35(1) obliges the controller to carry out a Data Protection
@@ -16,6 +19,30 @@ Jasmin platform's processing and concluded a DPIA is **not** required
 today. Per Art. 5(2) accountability, the reasoning needs to be
 written down — auditors want evidence we thought about it, not
 just the absence of a DPIA.
+
+## Not assessed yet: the staff plan
+
+A farm can also plan its own employees. The matrices below were written
+without that processing, so their answers and the score don't cover it. The
+facts, for the data-protection contact:
+
+- **Who:** the farm's employees, former ones included.
+- **What:** name, employee number, weekly hours as a planning guide, the days
+  and areas an employee is planned on, and days of absence with a category. No
+  working times are recorded. The weekly plan shows each employee's planned
+  hours, 8 for every day planned, against their weekly hours; the sum is worked
+  out for the display and not stored. The plan also marks a day an employee is
+  both planned and absent on.
+- **Reason of an absence:** the farm names the categories freely, so one can be
+  called "sick". From a connected HR system jasmin takes names and approved
+  absence dates, never the reason.
+- **Who reads it:** office, board and admins, and every staff and gardener
+  login.
+- **How long:** no automatic deletion.
+- **Rights:** the data export and the erasure leave the staff plan out.
+
+The rows that name employees or health data are marked "to be confirmed"
+below.
 
 ## How to read this document
 
@@ -60,7 +87,7 @@ PR adding such a column must reopen this assessment.
 
 | Element of the trigger | What we do                                                                                                            | Why it doesn't fire                                                                                                                                                                                 |
 |------------------------|-----------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Art. 9 categories      | We collect no race, political opinion, religious belief, union membership, genetic, biometric, health, or sex-life data. | The field-level [data-inventory.md](data-inventory.md) lists every PII column on every model. Cross-checked: zero Art. 9 columns. The "dietary preference" surfaces some Solawis ask for is intentionally NOT modelled. |
+| Art. 9 categories      | We collect no race, political opinion, religious belief, union membership, genetic, biometric, health, or sex-life data. | The field-level [data-inventory.md](data-inventory.md) lists every PII column on every model. Cross-checked: zero Art. 9 columns. The "dietary preference" surfaces some Solawis ask for is intentionally NOT modelled. **To be confirmed for the staff plan:** a farm can name an absence category "sick". |
 | Art. 10 conviction data | None collected.                                                                                                       | No `criminal_record`, `prior_conviction`, or equivalent column anywhere in the schema. Verified by `grep -rin "conviction\\|criminal_record" apps/` (no matches in production code).                  |
 | Scale                  | If we were to add such a column, each tenant's user count (low thousands) would still cross the EDPB "large-scale" threshold for sensitive data. | Moot — we collect none. The check is preemptive: even **starting** to collect Art. 9 data here would require a DPIA before the first row lands.                                                       |
 
@@ -94,15 +121,16 @@ mean a DPIA is expected.
 | 1 | Evaluation or scoring                                    | **No**       | No persisted personal-attribute scores; see Art. 35(3)(a) matrix above.                                               |
 | 2 | Automated decision-making with legal or similar effect   | **No**       | Member life-cycle is office-confirmed (`AdminConfirmableMixin`); see Art. 35(3)(a) matrix.                            |
 | 3 | Systematic monitoring                                    | **No**       | No behavioural-event stream; auth logging is bounded and security-purpose, see Art. 35(3)(c).                          |
-| 4 | Sensitive data or data of a highly personal nature       | **No**       | No Art. 9 or Art. 10 data; see Art. 35(3)(b) matrix.                                                                  |
+| 4 | Sensitive data or data of a highly personal nature       | **No**; staff plan to be confirmed | No Art. 9 or Art. 10 data; see Art. 35(3)(b) matrix. In the staff plan a farm can name an absence category "sick". |
 | 5 | Data processed on a large scale                          | **No**       | Each tenant is a small-to-medium cooperative; low thousands per tenant. EDPB "large scale" threshold is not met.       |
 | 6 | Matching or combining datasets                           | **No**       | No cross-tenant aggregation; per-tenant PostgreSQL schema isolation prevents it by construction.                       |
-| 7 | Data concerning vulnerable data subjects                 | **No**       | Members are adults (cooperative-law minimum age is 18 in DE / AT). No children, patients, employees in a power asymmetry. |
+| 7 | Data concerning vulnerable data subjects                 | **No** for members; staff plan to be confirmed | Members are adults (cooperative-law minimum age is 18 in DE / AT). No children or patients. The staff plan holds data about the farm's employees. |
 | 8 | Innovative use or applying new technological solutions   | **No**       | Standard Django REST + React + SEPA. No AI scoring, no novel biometrics, no drones, no blockchain identity, no LLM-based decisions.  |
 | 9 | When the processing in itself prevents data subjects from exercising a right or using a service / contract | **No**       | The platform does not gate access to a public service on this processing. Membership in a cooperative is voluntary; non-members are not denied anything. |
 
-**Score: 0 / 9.** EDPB threshold for "DPIA expected" (2 or more)
-is not met by a wide margin.
+**Score: 0 / 9** without the staff plan. EDPB threshold for "DPIA
+expected" (2 or more) is not met by a wide margin. The score with the staff
+plan is to be confirmed by the data-protection contact.
 
 ## Supervisory-authority blacklists — none apply
 
@@ -112,8 +140,8 @@ of processing operations requiring a DPIA (BfDI Liste, version
 
 | Blacklist entry                                                   | Jasmin status | Reason                                                                                                                                                                       |
 |-------------------------------------------------------------------|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Health / biometric / genetic data at scale                        | **N/A**      | We collect none; see Art. 35(3)(b).                                                                                                                                          |
-| Employee monitoring                                               | **N/A**      | "Office staff" users are Solawi-internal staff using a back-office UI. Auth events (axes / security.log) are bounded-retention Art. 6(1)(f) security logs, not productivity monitoring. |
+| Health / biometric / genetic data at scale                        | **N/A**; staff plan to be confirmed | We collect none; see Art. 35(3)(b), also for the absence categories of the staff plan.                                                                                                                                          |
+| Employee monitoring                                               | **N/A**; staff plan to be confirmed | "Office staff" users are Solawi-internal staff using a back-office UI. Auth events (axes / security.log) are bounded-retention Art. 6(1)(f) security logs, not productivity monitoring. The staff plan records planned days, weekly hours and absences, but no working times. |
 | Credit-scoring / financial-fraud detection                        | **N/A**      | SEPA Direct Debit is operational billing, not evaluative. No score is computed about a member's creditworthiness.                                                              |
 | Children's data at scale                                          | **N/A**      | Members are adults (GenG: minimum age 18). The platform is not marketed to or designed for children.                                                                          |
 | Innovative technology with unclear risk (AI scoring, drones, etc.) | **N/A**      | None used.                                                                                                                                                                   |
@@ -151,3 +179,4 @@ this file with the result.
 |------------|----------------|-------------------------------------------------------------------------|
 | 2026-06-03 | Initial draft  | DPIA not required (this doc)                                            |
 | 2026-06-09 | Audit-pass     | Added Art. 35(3) matrix + EDPB WP248 9-criteria checklist + blacklist table; outcome unchanged (DPIA not required). |
+| 2026-12-31 | Codebase review | Staff plan described and the rows it touches marked; no new outcome, to be confirmed by the data-protection contact. |

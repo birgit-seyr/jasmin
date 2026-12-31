@@ -107,6 +107,9 @@
     "locked_after_admin_confirmation": "Dieses Feld ist nach der Bestätigung des Mitglieds gesetzlich fixiert und kann nicht mehr geändert werden.",
     "number_not_allowed_for_trial": "Probemitglieder erhalten keine Mitgliedsnummer — bitte die Spalte für Probemitglieder leer lassen.",
     "already_cancelled": "Diese Mitgliedschaft ist bereits gekündigt.",
+    "not_cancelled": "Diese Mitgliedschaft ist nicht gekündigt.",
+    "exit_shares_paid_back": "Mindestens ein mit der Mitgliedschaft gekündigter Genossenschaftsanteil ist schon zurückgezahlt. Das Austrittsdatum lässt sich deshalb nicht mehr ändern.",
+    "exit_subscriptions_not_ended": "Ein Abo, das über das neue Austrittsdatum hinaus läuft, konnte nicht beendet werden. Das Austrittsdatum ist deshalb unverändert.",
     "confirmation_date_requires_onboarding_mode": "Ein Bestätigungsdatum kann nur gesetzt werden, solange der Onboarding-Modus aktiv ist.",
     "confirmation_date_in_future": "Das Bestätigungsdatum darf nicht in der Zukunft liegen.",
     "confirmation_date_after_exit": "Das Bestätigungsdatum darf nicht nach dem Austrittsdatum des Mitglieds liegen. Bitte ein Datum bis zum Austrittsdatum wählen.",
@@ -601,6 +604,8 @@
     "error": "DSGVO-Vorgang nicht möglich — bitte den aktuellen Status prüfen.",
     "missing_rejection_reason": "Ein Ablehnungsgrund ist erforderlich.",
     "retention_active": "Anonymisierung nicht möglich — es besteht noch eine gesetzliche Aufbewahrungsfrist.",
+    "erasure_needs_admin": "Diese Person hat ein Login mit der Rolle Admin. Nur ein Admin kann ihre Daten exportieren oder über die Löschung entscheiden; ein Löschantrag bleibt bis dahin offen.",
+    "erasure_needs_management": "Diese Person hat ein Login mit der Rolle Vorstand. Nur der Vorstand oder ein Admin kann ihre Daten exportieren oder über die Löschung entscheiden; ein Löschantrag bleibt bis dahin offen.",
     "subject_already_erased": "Die personenbezogenen Daten dieser Person sind bereits gelöscht.",
     "invalid_channel": "Bitte angeben, wie die Person die Löschung beantragt hat (E-Mail, Brief, Telefon oder persönlich)."
   },

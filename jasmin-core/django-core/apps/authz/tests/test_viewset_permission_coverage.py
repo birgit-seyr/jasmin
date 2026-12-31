@@ -112,6 +112,7 @@ _EXPECTED_VIEW_MODULES = frozenset(
         "apps.commissioning.viewsets.logs_viewsets",
         "apps.commissioning.viewsets.markets_viewsets",
         "apps.commissioning.viewsets.member_delivery_change_viewsets",
+        "apps.commissioning.viewsets.member_exit_viewsets",
         "apps.commissioning.viewsets.member_loans_viewsets",
         "apps.commissioning.viewsets.member_login_viewsets",
         "apps.commissioning.viewsets.members_viewsets",

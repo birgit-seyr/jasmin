@@ -2,7 +2,7 @@
 # Managed by scripts/mypy_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/mypy_baseline.py freeze
-# 218 finding(s).
+# 214 finding(s).
 
 apps/accounts/models.py: "_T" has no attribute "set_password"  [attr-defined]
 apps/accounts/services/auth_service.py: Argument 1 to "update_last_login" has incompatible type "None"; expected "type[JasminUser]"  [arg-type]
@@ -16,8 +16,7 @@ apps/commissioning/management/commands/seed_test_users.py: Incompatible types in
 apps/commissioning/management/commands/seed_user_status_demo.py: Argument 1 to "_create_invitation" of "Command" has incompatible type "JasminUser | None"; expected "JasminUser"  [arg-type]
 apps/commissioning/management/commands/seed_user_status_demo.py: Argument 3 to "_create_member" of "Command" has incompatible type "int | None"; expected "int"  [arg-type]
 apps/commissioning/models/delivery.py: Incompatible types in assignment (expression has type "str | None", variable has type "str")  [assignment]
-apps/commissioning/models/documentation.py: Cannot find model 'ShareArticle' referenced in field 'share_article'  [misc]
-apps/commissioning/models/documentation.py: Cannot find model 'Storage' referenced in field 'storage'  [misc]
+apps/commissioning/models/documentation.py: Incompatible types in assignment (expression has type "Storage | None", base class "DocumentationMixin" defined the type as "Storage")  [assignment]
 apps/commissioning/models/members.py: Argument "new_amount" to "assert_within_min_max" of "CoopShareService" has incompatible type "int | Decimal"; expected "Decimal | None"  [arg-type]
 apps/commissioning/models/members.py: Argument "new_amount" to "assert_within_min_max" of "CoopShareService" has incompatible type "int"; expected "Decimal | None"  [arg-type]
 apps/commissioning/models/members.py: Argument 1 to "ensure_member_role" has incompatible type "JasminUser | None"; expected "JasminUser"  [arg-type]
@@ -27,9 +26,6 @@ apps/commissioning/models/members.py: Item "None" of "JasminUser | None" has no 
 apps/commissioning/models/members.py: Unsupported operand types for > ("datetime" and "None")  [operator]
 apps/commissioning/models/resellers.py: "ResellerDocumentTotalsMixin" has no attribute "crate_items"; maybe "_total_crate_items"?  [attr-defined]
 apps/commissioning/models/resellers.py: "ResellerDocumentTotalsMixin" has no attribute "items"  [attr-defined]
-apps/commissioning/models/resellers.py: Cannot find model 'ShareArticle' referenced in field 'share_article'  [misc]
-apps/commissioning/models/resellers.py: Need type annotation for "crate_delivery_note_contents"  [var-annotated]
-apps/commissioning/models/resellers.py: Need type annotation for "delivery_note_contents"  [var-annotated]
 apps/commissioning/models/shares.py: Argument 1 to "bulk_update" of "Manager" has incompatible type "list[Share]"; expected "Iterable[Self]"  [arg-type]
 apps/commissioning/models/shares.py: Item "None" of "Subscription | None" has no attribute "share_type_variation_id"  [union-attr]
 apps/commissioning/serializers/basics_serializer.py: Unexpected keyword argument "max_length" for "DefaultShareArticleInShareBulkEntrySerializer"  [call-arg]

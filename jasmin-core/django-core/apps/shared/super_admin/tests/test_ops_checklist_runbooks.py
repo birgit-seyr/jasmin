@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import datetime
+import importlib
+
 import pytest
+from django.apps import apps as django_apps
 from django_tenants.utils import schema_context
 
 from apps.shared.super_admin.models import OpsChecklistItem
+
+review_migration = importlib.import_module(
+    "apps.shared.super_admin.migrations.0015_yearly_operator_review_item"
+)
 
 
 @pytest.mark.django_db
@@ -69,3 +77,59 @@ class TestSeededRunbooks:
                     "description", flat=True
                 )
             )
+
+
+@pytest.mark.django_db
+class TestYearlyOperatorReview:
+    TITLE = "Yearly operator review"
+
+    def _reviews(self):
+        return OpsChecklistItem.objects.filter(kind="custom", title=self.TITLE)
+
+    def test_is_first_due_a_year_after_it_was_added(self, _tenant_schema):
+        with schema_context("public"):
+            review = self._reviews().get()
+
+            assert review.is_active
+            assert review.next_due_at == review.created_at + datetime.timedelta(
+                days=365
+            )
+
+    @pytest.mark.parametrize(
+        "expected",
+        [
+            "two-factor login",
+            "phone numbers",
+            "Lost server",
+            "data-processing agreement",
+            "Bunny settings",
+        ],
+    )
+    def test_names_each_part_of_the_review(self, _tenant_schema, expected):
+        with schema_context("public"):
+            assert expected in self._reviews().get().description
+
+    def test_adding_it_again_keeps_the_one_row_as_it_is(self, _tenant_schema):
+        with schema_context("public"):
+            self._reviews().update(description="My own notes", interval_days=180)
+
+            review_migration._add_item(django_apps, None)
+
+            review = self._reviews().get()
+            assert review.description == "My own notes"
+            assert review.interval_days == 180
+
+    def test_going_back_removes_only_this_item(self, _tenant_schema):
+        with schema_context("public"):
+            other = OpsChecklistItem.objects.create(
+                kind="custom", title="Another reminder", interval_days=30
+            )
+
+            review_migration._remove_item(django_apps, None)
+
+            assert not self._reviews().exists()
+            assert OpsChecklistItem.objects.filter(pk=other.pk).exists()
+
+            review_migration._add_item(django_apps, None)
+
+            assert self._reviews().get().interval_days == 365

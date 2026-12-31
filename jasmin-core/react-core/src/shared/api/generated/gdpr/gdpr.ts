@@ -65,12 +65,12 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * Admin grants the second gate; deletion executes immediately.
+ * The office grants the second gate; deletion executes immediately.
  *
  * Gated by step-up auth because GDPR anonymisation is irreversible —
  * a stale session left open at a café shouldn't be able to fire it
  * without a fresh password re-confirmation.
- * @summary Admin: approve a pending deletion request
+ * @summary Office: approve a pending deletion request
  */
 export const gdprAdminApproveDeletionCreate = (
     requestId: string,
@@ -122,12 +122,12 @@ const {mutation: mutationOptions} = options ?
     export type GdprAdminApproveDeletionCreateMutationVariables = {requestId: string}
 
     /**
- * Admin grants the second gate; deletion executes immediately.
+ * The office grants the second gate; deletion executes immediately.
  *
  * Gated by step-up auth because GDPR anonymisation is irreversible —
  * a stale session left open at a café shouldn't be able to fire it
  * without a fresh password re-confirmation.
- * @summary Admin: approve a pending deletion request
+ * @summary Office: approve a pending deletion request
  */
 export const useGdprAdminApproveDeletionCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof gdprAdminApproveDeletionCreate>>, TError,GdprAdminApproveDeletionCreateMutationVariables, TContext>, }
@@ -294,7 +294,7 @@ export function useGdprAdminDecidedDeletionsList<TData = Awaited<ReturnType<type
 /**
  * Erase a member who asked the office, including one without a login.
  * Step-up like the inbox approve: the erasure is irreversible.
- * @summary Admin: erase a member's personal data on their request (Art. 17)
+ * @summary Office: erase a member's personal data on their request (Art. 17)
  */
 export const gdprAdminMembersEraseCreate = (
     memberId: string,
@@ -351,7 +351,7 @@ const {mutation: mutationOptions} = options ?
     /**
  * Erase a member who asked the office, including one without a login.
  * Step-up like the inbox approve: the erasure is irreversible.
- * @summary Admin: erase a member's personal data on their request (Art. 17)
+ * @summary Office: erase a member's personal data on their request (Art. 17)
  */
 export const useGdprAdminMembersEraseCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof gdprAdminMembersEraseCreate>>, TError,GdprAdminMembersEraseCreateMutationVariables, TContext>, }
@@ -366,7 +366,7 @@ export const useGdprAdminMembersEraseCreate = <TError = ErrorResponse,
     /**
  * Everything stored about a member, for the office to send them.
  * Step-up: it is the subject's complete personal data in one response.
- * @summary Admin: a member's Subject Access Request bundle (Art. 15)
+ * @summary Office: a member's Subject Access Request bundle (Art. 15)
  */
 export const gdprAdminMembersSubjectAccessRetrieve = (
     memberId: string,
@@ -416,7 +416,7 @@ export type GdprAdminMembersSubjectAccessRetrieveQueryError = ErrorResponse
 /**
  * Everything stored about a member, for the office to send them.
  * Step-up: it is the subject's complete personal data in one response.
- * @summary Admin: a member's Subject Access Request bundle (Art. 15)
+ * @summary Office: a member's Subject Access Request bundle (Art. 15)
  */
 export function useGdprAdminMembersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminMembersSubjectAccessRetrieve>>, TError = ErrorResponse>(
  memberId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminMembersSubjectAccessRetrieve>>, TError, TData>> & Pick<
@@ -431,7 +431,7 @@ export function useGdprAdminMembersSubjectAccessRetrieve<TData = Awaited<ReturnT
 /**
  * Everything stored about a member, for the office to send them.
  * Step-up: it is the subject's complete personal data in one response.
- * @summary Admin: a member's Subject Access Request bundle (Art. 15)
+ * @summary Office: a member's Subject Access Request bundle (Art. 15)
  */
 export function useGdprAdminMembersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminMembersSubjectAccessRetrieve>>, TError = ErrorResponse>(
  memberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminMembersSubjectAccessRetrieve>>, TError, TData>> & Pick<
@@ -446,7 +446,7 @@ export function useGdprAdminMembersSubjectAccessRetrieve<TData = Awaited<ReturnT
 /**
  * Everything stored about a member, for the office to send them.
  * Step-up: it is the subject's complete personal data in one response.
- * @summary Admin: a member's Subject Access Request bundle (Art. 15)
+ * @summary Office: a member's Subject Access Request bundle (Art. 15)
  */
 export function useGdprAdminMembersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminMembersSubjectAccessRetrieve>>, TError = ErrorResponse>(
  memberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminMembersSubjectAccessRetrieve>>, TError, TData>>, }
@@ -455,7 +455,7 @@ export function useGdprAdminMembersSubjectAccessRetrieve<TData = Awaited<ReturnT
 /**
  * Everything stored about a member, for the office to send them.
  * Step-up: it is the subject's complete personal data in one response.
- * @summary Admin: a member's Subject Access Request bundle (Art. 15)
+ * @summary Office: a member's Subject Access Request bundle (Art. 15)
  */
 export function useGdprAdminMembersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminMembersSubjectAccessRetrieve>>, TError = ErrorResponse>(
  memberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminMembersSubjectAccessRetrieve>>, TError, TData>>, }
@@ -476,12 +476,12 @@ export function useGdprAdminMembersSubjectAccessRetrieve<TData = Awaited<ReturnT
 
 /**
  * List ``DeletionRequest`` rows that have passed the email gate
- * and are now waiting on an admin to approve or reject.
+ * and are now waiting on the office to approve or reject.
  *
  * Each row carries the retention obligations that would refuse an
  * Approve right now, twice: ``blockers`` as English sentences and
  * ``blocker_codes`` as ``{code, count}``. Empty = ready to approve;
- * non-empty = admin must resolve them first (typically by cancelling
+ * non-empty = the office must resolve them first (typically by cancelling
  * CoopShares or settling open invoices). Computed per row so the inbox
  * reflects the current state, not whatever was true at request time.
  *
@@ -490,7 +490,7 @@ export function useGdprAdminMembersSubjectAccessRetrieve<TData = Awaited<ReturnT
  * survives the user FK being anonymised later), ``requested_at``,
  * ``email_confirmed_at``, ``current_user_email``, ``blockers``,
  * ``blocker_codes``.
- * @summary List pending deletion requests awaiting admin approval
+ * @summary List pending deletion requests awaiting approval
  */
 export const gdprAdminPendingDeletionsRetrieve = (
 
@@ -539,12 +539,12 @@ export type GdprAdminPendingDeletionsRetrieveQueryError = ErrorResponse
 
 /**
  * List ``DeletionRequest`` rows that have passed the email gate
- * and are now waiting on an admin to approve or reject.
+ * and are now waiting on the office to approve or reject.
  *
  * Each row carries the retention obligations that would refuse an
  * Approve right now, twice: ``blockers`` as English sentences and
  * ``blocker_codes`` as ``{code, count}``. Empty = ready to approve;
- * non-empty = admin must resolve them first (typically by cancelling
+ * non-empty = the office must resolve them first (typically by cancelling
  * CoopShares or settling open invoices). Computed per row so the inbox
  * reflects the current state, not whatever was true at request time.
  *
@@ -553,7 +553,7 @@ export type GdprAdminPendingDeletionsRetrieveQueryError = ErrorResponse
  * survives the user FK being anonymised later), ``requested_at``,
  * ``email_confirmed_at``, ``current_user_email``, ``blockers``,
  * ``blocker_codes``.
- * @summary List pending deletion requests awaiting admin approval
+ * @summary List pending deletion requests awaiting approval
  */
 export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError = ErrorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError, TData>> & Pick<
@@ -567,12 +567,12 @@ export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError> }
 /**
  * List ``DeletionRequest`` rows that have passed the email gate
- * and are now waiting on an admin to approve or reject.
+ * and are now waiting on the office to approve or reject.
  *
  * Each row carries the retention obligations that would refuse an
  * Approve right now, twice: ``blockers`` as English sentences and
  * ``blocker_codes`` as ``{code, count}``. Empty = ready to approve;
- * non-empty = admin must resolve them first (typically by cancelling
+ * non-empty = the office must resolve them first (typically by cancelling
  * CoopShares or settling open invoices). Computed per row so the inbox
  * reflects the current state, not whatever was true at request time.
  *
@@ -581,7 +581,7 @@ export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<
  * survives the user FK being anonymised later), ``requested_at``,
  * ``email_confirmed_at``, ``current_user_email``, ``blockers``,
  * ``blocker_codes``.
- * @summary List pending deletion requests awaiting admin approval
+ * @summary List pending deletion requests awaiting approval
  */
 export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError, TData>> & Pick<
@@ -595,12 +595,12 @@ export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError> }
 /**
  * List ``DeletionRequest`` rows that have passed the email gate
- * and are now waiting on an admin to approve or reject.
+ * and are now waiting on the office to approve or reject.
  *
  * Each row carries the retention obligations that would refuse an
  * Approve right now, twice: ``blockers`` as English sentences and
  * ``blocker_codes`` as ``{code, count}``. Empty = ready to approve;
- * non-empty = admin must resolve them first (typically by cancelling
+ * non-empty = the office must resolve them first (typically by cancelling
  * CoopShares or settling open invoices). Computed per row so the inbox
  * reflects the current state, not whatever was true at request time.
  *
@@ -609,7 +609,7 @@ export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<
  * survives the user FK being anonymised later), ``requested_at``,
  * ``email_confirmed_at``, ``current_user_email``, ``blockers``,
  * ``blocker_codes``.
- * @summary List pending deletion requests awaiting admin approval
+ * @summary List pending deletion requests awaiting approval
  */
 export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError, TData>>, }
@@ -617,12 +617,12 @@ export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError> }
 /**
  * List ``DeletionRequest`` rows that have passed the email gate
- * and are now waiting on an admin to approve or reject.
+ * and are now waiting on the office to approve or reject.
  *
  * Each row carries the retention obligations that would refuse an
  * Approve right now, twice: ``blockers`` as English sentences and
  * ``blocker_codes`` as ``{code, count}``. Empty = ready to approve;
- * non-empty = admin must resolve them first (typically by cancelling
+ * non-empty = the office must resolve them first (typically by cancelling
  * CoopShares or settling open invoices). Computed per row so the inbox
  * reflects the current state, not whatever was true at request time.
  *
@@ -631,7 +631,7 @@ export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<
  * survives the user FK being anonymised later), ``requested_at``,
  * ``email_confirmed_at``, ``current_user_email``, ``blockers``,
  * ``blocker_codes``.
- * @summary List pending deletion requests awaiting admin approval
+ * @summary List pending deletion requests awaiting approval
  */
 export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsRetrieve>>, TError, TData>>, }
@@ -655,8 +655,8 @@ export function useGdprAdminPendingDeletionsRetrieve<TData = Awaited<ReturnType<
  * :func:`gdpr_admin_preview_deletion_view`, for the request's subject — a
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
- * @summary Admin: preview what approving a pending deletion request would anonymize
- * @param requestId Id of the deletion request waiting for admin approval.
+ * @summary Office: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for approval.
  */
 export const gdprAdminPendingDeletionsPreviewRetrieve = (
     requestId: string,
@@ -708,8 +708,8 @@ export type GdprAdminPendingDeletionsPreviewRetrieveQueryError = ErrorResponse
  * :func:`gdpr_admin_preview_deletion_view`, for the request's subject — a
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
- * @summary Admin: preview what approving a pending deletion request would anonymize
- * @param requestId Id of the deletion request waiting for admin approval.
+ * @summary Office: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for approval.
  */
 export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError = ErrorResponse>(
  requestId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError, TData>> & Pick<
@@ -726,8 +726,8 @@ export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<Retu
  * :func:`gdpr_admin_preview_deletion_view`, for the request's subject — a
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
- * @summary Admin: preview what approving a pending deletion request would anonymize
- * @param requestId Id of the deletion request waiting for admin approval.
+ * @summary Office: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for approval.
  */
 export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError = ErrorResponse>(
  requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError, TData>> & Pick<
@@ -744,8 +744,8 @@ export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<Retu
  * :func:`gdpr_admin_preview_deletion_view`, for the request's subject — a
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
- * @summary Admin: preview what approving a pending deletion request would anonymize
- * @param requestId Id of the deletion request waiting for admin approval.
+ * @summary Office: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for approval.
  */
 export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError = ErrorResponse>(
  requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError, TData>>, }
@@ -756,8 +756,8 @@ export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<Retu
  * :func:`gdpr_admin_preview_deletion_view`, for the request's subject — a
  * login user, or the member or reseller the office filed it for, who may
  * have no login. Writes nothing.
- * @summary Admin: preview what approving a pending deletion request would anonymize
- * @param requestId Id of the deletion request waiting for admin approval.
+ * @summary Office: preview what approving a pending deletion request would anonymize
+ * @param requestId Id of the deletion request waiting for approval.
  */
 export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError = ErrorResponse>(
  requestId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminPendingDeletionsPreviewRetrieve>>, TError, TData>>, }
@@ -781,11 +781,10 @@ export function useGdprAdminPendingDeletionsPreviewRetrieve<TData = Awaited<Retu
  * the retention obligations that would currently refuse it, and the exact
  * per-model field list that WOULD be scrubbed — writing nothing.
  *
- * Read-only, so ``IsAdmin`` without step-up (unlike approve, which fires the
+ * Read-only, so without step-up (unlike approve, which fires the
  * irreversible scrub). Lets the office answer "what happens if we delete this
- * person?" before committing. See
- * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
- * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * person?" before committing.
+ * @summary Office: preview what an Art-17 deletion would anonymize for a user
  * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export const gdprAdminPreviewDeletionRetrieve = (
@@ -838,11 +837,10 @@ export type GdprAdminPreviewDeletionRetrieveQueryError = ErrorResponse
  * the retention obligations that would currently refuse it, and the exact
  * per-model field list that WOULD be scrubbed — writing nothing.
  *
- * Read-only, so ``IsAdmin`` without step-up (unlike approve, which fires the
+ * Read-only, so without step-up (unlike approve, which fires the
  * irreversible scrub). Lets the office answer "what happens if we delete this
- * person?" before committing. See
- * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
- * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * person?" before committing.
+ * @summary Office: preview what an Art-17 deletion would anonymize for a user
  * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError = ErrorResponse>(
@@ -860,11 +858,10 @@ export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<t
  * the retention obligations that would currently refuse it, and the exact
  * per-model field list that WOULD be scrubbed — writing nothing.
  *
- * Read-only, so ``IsAdmin`` without step-up (unlike approve, which fires the
+ * Read-only, so without step-up (unlike approve, which fires the
  * irreversible scrub). Lets the office answer "what happens if we delete this
- * person?" before committing. See
- * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
- * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * person?" before committing.
+ * @summary Office: preview what an Art-17 deletion would anonymize for a user
  * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError = ErrorResponse>(
@@ -882,11 +879,10 @@ export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<t
  * the retention obligations that would currently refuse it, and the exact
  * per-model field list that WOULD be scrubbed — writing nothing.
  *
- * Read-only, so ``IsAdmin`` without step-up (unlike approve, which fires the
+ * Read-only, so without step-up (unlike approve, which fires the
  * irreversible scrub). Lets the office answer "what happens if we delete this
- * person?" before committing. See
- * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
- * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * person?" before committing.
+ * @summary Office: preview what an Art-17 deletion would anonymize for a user
  * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError = ErrorResponse>(
@@ -898,11 +894,10 @@ export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<t
  * the retention obligations that would currently refuse it, and the exact
  * per-model field list that WOULD be scrubbed — writing nothing.
  *
- * Read-only, so ``IsAdmin`` without step-up (unlike approve, which fires the
+ * Read-only, so without step-up (unlike approve, which fires the
  * irreversible scrub). Lets the office answer "what happens if we delete this
- * person?" before committing. See
- * :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
- * @summary Admin: preview what an Art-17 deletion would anonymize for a user
+ * person?" before committing.
+ * @summary Office: preview what an Art-17 deletion would anonymize for a user
  * @param userId Tenant JasminUser id to dry-run the deletion for.
  */
 export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<typeof gdprAdminPreviewDeletionRetrieve>>, TError = ErrorResponse>(
@@ -923,10 +918,10 @@ export function useGdprAdminPreviewDeletionRetrieve<TData = Awaited<ReturnType<t
 
 
 /**
- * Admin denies the deletion (e.g. spotted a retention obligation,
+ * The office denies the deletion (e.g. spotted a retention obligation,
  * user phoned to cancel). The reason is required so the audit trail
  * captures it.
- * @summary Admin: reject a pending deletion request
+ * @summary Office: reject a pending deletion request
  */
 export const gdprAdminRejectDeletionCreate = (
     requestId: string,
@@ -981,10 +976,10 @@ const {mutation: mutationOptions} = options ?
     export type GdprAdminRejectDeletionCreateMutationVariables = {requestId: string;data: DeletionRejectBodyRequest}
 
     /**
- * Admin denies the deletion (e.g. spotted a retention obligation,
+ * The office denies the deletion (e.g. spotted a retention obligation,
  * user phoned to cancel). The reason is required so the audit trail
  * captures it.
- * @summary Admin: reject a pending deletion request
+ * @summary Office: reject a pending deletion request
  */
 export const useGdprAdminRejectDeletionCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof gdprAdminRejectDeletionCreate>>, TError,GdprAdminRejectDeletionCreateMutationVariables, TContext>, }
@@ -998,7 +993,7 @@ export const useGdprAdminRejectDeletionCreate = <TError = ErrorResponse,
     }
     /**
  * Erase a reseller who asked the office, including one without a login.
- * @summary Admin: erase a reseller's personal data on their request (Art. 17)
+ * @summary Office: erase a reseller's personal data on their request (Art. 17)
  */
 export const gdprAdminResellersEraseCreate = (
     resellerId: string,
@@ -1054,7 +1049,7 @@ const {mutation: mutationOptions} = options ?
 
     /**
  * Erase a reseller who asked the office, including one without a login.
- * @summary Admin: erase a reseller's personal data on their request (Art. 17)
+ * @summary Office: erase a reseller's personal data on their request (Art. 17)
  */
 export const useGdprAdminResellersEraseCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof gdprAdminResellersEraseCreate>>, TError,GdprAdminResellersEraseCreateMutationVariables, TContext>, }
@@ -1068,7 +1063,7 @@ export const useGdprAdminResellersEraseCreate = <TError = ErrorResponse,
     }
     /**
  * Everything stored about a reseller, for the office to send them.
- * @summary Admin: a reseller's Subject Access Request bundle (Art. 15)
+ * @summary Office: a reseller's Subject Access Request bundle (Art. 15)
  */
 export const gdprAdminResellersSubjectAccessRetrieve = (
     resellerId: string,
@@ -1117,7 +1112,7 @@ export type GdprAdminResellersSubjectAccessRetrieveQueryError = ErrorResponse
 
 /**
  * Everything stored about a reseller, for the office to send them.
- * @summary Admin: a reseller's Subject Access Request bundle (Art. 15)
+ * @summary Office: a reseller's Subject Access Request bundle (Art. 15)
  */
 export function useGdprAdminResellersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError = ErrorResponse>(
  resellerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError, TData>> & Pick<
@@ -1131,7 +1126,7 @@ export function useGdprAdminResellersSubjectAccessRetrieve<TData = Awaited<Retur
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError> }
 /**
  * Everything stored about a reseller, for the office to send them.
- * @summary Admin: a reseller's Subject Access Request bundle (Art. 15)
+ * @summary Office: a reseller's Subject Access Request bundle (Art. 15)
  */
 export function useGdprAdminResellersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError = ErrorResponse>(
  resellerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError, TData>> & Pick<
@@ -1145,7 +1140,7 @@ export function useGdprAdminResellersSubjectAccessRetrieve<TData = Awaited<Retur
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError> }
 /**
  * Everything stored about a reseller, for the office to send them.
- * @summary Admin: a reseller's Subject Access Request bundle (Art. 15)
+ * @summary Office: a reseller's Subject Access Request bundle (Art. 15)
  */
 export function useGdprAdminResellersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError = ErrorResponse>(
  resellerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError, TData>>, }
@@ -1153,7 +1148,7 @@ export function useGdprAdminResellersSubjectAccessRetrieve<TData = Awaited<Retur
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError> }
 /**
  * Everything stored about a reseller, for the office to send them.
- * @summary Admin: a reseller's Subject Access Request bundle (Art. 15)
+ * @summary Office: a reseller's Subject Access Request bundle (Art. 15)
  */
 export function useGdprAdminResellersSubjectAccessRetrieve<TData = Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError = ErrorResponse>(
  resellerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof gdprAdminResellersSubjectAccessRetrieve>>, TError, TData>>, }

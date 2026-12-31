@@ -15,11 +15,13 @@ different audit questions:
 - *"What data do you hold, and on what legal basis?"* — this file.
 - *"What processing activities do you perform?"* — the VVT: [`processing-activities.md`](./processing-activities.md).
 
-`cultivation`, `economics` and `staff` hold no member PII at the
-field level and are therefore out of scope for this register. One
-exception in `cultivation`: a seed or seedling vendor (`SeedsVendor`,
+`cultivation` and `economics` hold no member PII at the field level and
+are therefore out of scope for this register. One exception in
+`cultivation`: a seed or seedling vendor (`SeedsVendor`,
 `SeedlingsVendor`) has a `name` and an `email`, kept until the farm
-deletes the vendor; no sweep or erasure reaches them. The
+deletes the vendor; no sweep or erasure reaches them. `staff` holds the
+farm's employees and has
+[a section of its own](#staff-staff-plan-employees-absences). The
 `gdpr` app is a special case: it holds no operational member data,
 only the erasure audit trail (`DeletionLog.user_email`,
 `DeletionRequest.requested_email` / `.requested_ip` /
@@ -98,8 +100,6 @@ paid for a cooperative share or had a regular subscription (see
 | `birth_date` | Identification | Age figures of the office's dashboard, member register | Contract | Membership + 10y | Optional |
 | `address`, `zip_code`, `city`, `country` | Contact | Delivery routing, invoice address | Contract | Membership + 10y | |
 | `email`, `email_2`, `email_3` | Contact | Notifications, invoice delivery | Contract (primary); Consent (secondary) | Membership + 10y | Not unique: two members may share an inbox. Only the office edits them. The Art. 15 export and Art. 17 erasure find email-log and login records by one only while no other record holds it |
-| `iban` | Financial | The member record's own bank account. Nothing can enter it: no page, the API and the member import don't take it. The data export lists it, and an operator's report names the members it differs for. Direct debit never reads it, only the mandate's (see `payments.BillingProfile`), which is where the member and the office enter bank details | Contract | Membership + 10y | **Encrypted at rest** (Fernet via `django-encrypted-model-fields`) |
-| `account_owner` | Financial | Named bank-account holder when ≠ member, with `iban` | Contract | Membership + 10y | **Encrypted at rest** |
 | `is_active`, `is_trial`, `is_cancelled`, `is_student` | Membership | Membership status | Contract | Membership + 10y | |
 | `entry_date` | Membership | When membership started | Contract / Legal obligation | Forever | |
 | `number_of_rates` | Membership | Payment frequency preference | Contract | Membership + 10y | |
@@ -273,6 +273,43 @@ Questions a farm's staff send to the platform's operators. Lives in the
 
 ---
 
+## `staff`: staff plan, employees, absences
+
+The farm's own employees. Every staff, gardener, office, management and
+admin login reads these tables; office, management and admin change them.
+There is no automatic deletion: a row stays until the office removes it. An
+employee with a planned day or an absence on record can be set to inactive,
+but not deleted, and weekly plans of past weeks can't be changed.
+
+The Art. 15 export and the Art. 17 erasure leave these tables out: erasing an
+employee's login leaves the `Employee` row with its names, and the planned
+days and absences. The change history (`auditlog.LogEntry`) doesn't record
+changes to them. The legal basis is the farm's to confirm as the employer (see
+[`processing-activities.md`](./processing-activities.md), 3.10).
+
+| Field | Category | Purpose | Legal basis | Retention | Notes |
+|---|---|---|---|---|---|
+| `Employee.short_name_for_weekly_plan` | Identification | The name in the weekly plan and on the absence and Saturday-shift pages | Farm to confirm | No automatic deletion | Shown on the image of the weekly plan and the PDF of the Saturday shifts the farm can save |
+| `Employee.first_name`, `last_name` | Identification | Telling employees apart | Farm to confirm | Same | Filled by the HR system's sync; no page edits them |
+| `Employee.employee_number` | Identification | The farm's own number for the employee | Farm to confirm | Same | Optional; no page edits it |
+| `Employee.user` (FK) | Identification | Link to the employee's login | Farm to confirm | Same | Optional; no page edits it |
+| `Employee.hr_system_id`, `comes_from_hr_system` | Identification | Finds the employee again at the next sync | Farm to confirm | Same | Only for employees the sync added |
+| `Employee.hours_per_week` | Employment | A guide for whoever plans the week | Farm to confirm | Same | Set by hand; the sync doesn't touch it |
+| `Employee.is_active` | Employment | Whether the employee can still be planned | Farm to confirm | Same | The sync sets an employee to inactive who is gone from the HR system or locked there |
+| `WeeklyPlan`: `year`, `week`, `day`, `weekly_plan_category`, `employee` | Employment | Who works on which day and in which area, Saturday shifts included | Farm to confirm | Same | No working times are recorded |
+| `Absence`: `year`, `week`, `day`, `absence_category`, `employee` | Employment | Who is absent on which day | Farm to confirm | Same | Whole days. The category's name (`AbsenceCategory.name`) is the farm's own free text, see [special-category data](#special-category-data-art-9) |
+
+**Source.** The office enters the data. With the HR system switched on
+(`Tenant.uses_hr_system`), the office can fetch its active employees (id and
+names) and their approved absences (start and end date) with a button; nothing
+runs on a schedule, and no employee data is sent there. The sync reads no reason
+for an absence: every one goes into the default category, also a day the office
+had entered under another. It covers the ISO years from the last to the next,
+removes an absence the HR system doesn't have, also one entered by hand, and
+leaves older ones and those of employees who left as they are.
+
+---
+
 ## Per-tenant cross-cutting tables
 
 ### `auditlog.LogEntry` (django-auditlog)
@@ -285,7 +322,7 @@ registered models — the `auditlog.register(...)` calls in
 |---|---|---|---|---|---|
 | `actor_id` (FK to JasminUser) | Audit | Who made the change | Legitimate interest | Forever | Survives Member deletion via NULLing (the user's display value goes; the change record stays) |
 | `remote_addr` | Auth / security | Forensic value | Legitimate interest | Forever | `GenericIPAddressField` |
-| `changes` (JSON) | Audit | Field-level before/after | Legitimate interest | Forever | Sensitive fields are listed in `mask_fields` on the registration call (e.g. `Member.iban`, `email`, `address` — see `apps/commissioning/apps.py`). `AUDITLOG_MASK_CALLABLE` (`apps.shared.pii_masking.mask_for_audit_log`) replaces each of their values with a fixed placeholder, so neither the value nor its length is stored; only an empty value stays visible as empty. Entries written before were rewritten the same way by the `gdpr` migration `0003_mask_audit_log_values_in_full`, except that, in an update, an empty value of a field whose format isn't checked (a note, an address, a name, a phone number, a postcode) reads as the placeholder too. That migration doesn't cover the fields masked since: the notes and reasons on cooperative shares and their transfers, subscriptions, deliveries, consents and bank details, and a member's pickup name and rejection reason. Older entries keep those texts until the person is erased. Other fields keep their values. On erasure, wiped for the erased person's records, those deleted earlier (such as cancelled future deliveries) included |
+| `changes` (JSON) | Audit | Field-level before/after | Legitimate interest | Forever | Sensitive fields are listed in `mask_fields` on the registration call (e.g. `Member.email`, `address`, `birth_date` — see `apps/commissioning/apps.py`). `AUDITLOG_MASK_CALLABLE` (`apps.shared.pii_masking.mask_for_audit_log`) replaces each of their values with a fixed placeholder, so neither the value nor its length is stored; only an empty value stays visible as empty. Entries written before were rewritten the same way by the `gdpr` migration `0003_mask_audit_log_values_in_full`, except that, in an update, an empty value of a field whose format isn't checked (a note, an address, a name, a phone number, a postcode) reads as the placeholder too. That migration doesn't cover the fields masked since: the notes and reasons on cooperative shares and their transfers, subscriptions, deliveries, consents and bank details, and a member's pickup name and rejection reason. Older entries keep those texts until the person is erased. Other fields keep their values. On erasure, wiped for the erased person's records, those deleted earlier (such as cancelled future deliveries) included |
 | `object_repr` | Identity | Display value of the changed record | Legitimate interest | Forever | `str()` of the record, unmasked: a member's or contact's name, a user's username — by default their email address. On erasure, wiped for the erased person's records, those deleted earlier included |
 | `timestamp` | Audit | When | Legitimate interest | Forever | |
 
@@ -317,10 +354,13 @@ IP address.
 - Trade-union membership
 - Biometric / genetic data
 
-The office free-text fields (`Member.note`, `BillingProfile.notes`)
-are the one residual path: nothing in the schema stops an Art. 9
-detail being typed there, so the prohibition on doing so is enforced
-by policy, not by constraint.
+Two residual paths remain. In the office free-text fields (`Member.note`,
+`BillingProfile.notes`) nothing in the schema stops an Art. 9 detail being
+typed, so the prohibition on doing so is enforced by policy, not by
+constraint. And the farm names its absence categories freely: one named
+"sick" records a health detail for every employee and day it is used on,
+readable by every staff and gardener login. The HR system's sync never brings
+such a reason along.
 
 If a future feature crosses into Art. 9 territory (e.g. "allergies"
 on Member to support special baskets), a DPIA per Art. 35 is
@@ -333,7 +373,6 @@ required *before* the model migration ships.
 These columns are stored as Fernet ciphertext via
 `django-encrypted-model-fields`:
 
-- `Member.iban`, `Member.account_owner`
 - `ContactEntity.iban`
 - `BillingProfile.iban`, `.account_holder`
 - `TwoFactorDevice.key`, `RecoveryCode.code` (second sign-in factor)
@@ -346,9 +385,9 @@ Consequence the inventory has to acknowledge: encrypted columns
 
 | Right | Endpoint / mechanism |
 |---|---|
-| **Art. 15 — Access** | `GET /api/gdpr/my-data/` (`gdpr_my_data_view`, `apps/gdpr/views.py`). Member portal also exposes `MemberConsentsCard` for the consent subset. The export leaves out, on purpose: the audit log's change history; the sign-in log, of which a copy is given on request; the lines of orders, delivery notes and invoices with their notes, which the stored documents carry; and in a support ticket a colleague opened, everything but the person's own messages. |
+| **Art. 15 — Access** | `GET /api/gdpr/my-data/` (`gdpr_my_data_view`, `apps/gdpr/views.py`). Member portal also exposes `MemberConsentsCard` for the consent subset. The export leaves out, on purpose: the audit log's change history; the sign-in log, of which a copy is given on request; the lines of orders, delivery notes and invoices with their notes, which the stored documents carry; and in a support ticket a colleague opened, everything but the person's own messages. The staff plan isn't part of it either. |
 | **Art. 16 — Rectification** | Member can edit their own profile (`PATCH /api/commissioning/members/{self}/`); office staff can edit any. |
-| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, rejected applicants and trial members who never joined as `retention-policy.md` says, resellers and inactive suppliers ten years after the end of the calendar year of their last order, delivery note, invoice or purchase from them. The same sweep deletes the SEPA files and the invoice and delivery-note files ten years after the end of their calendar year, whether or not the person was erased. The office's inbox shows each request's due date, one month after the request (Art. 12(3)), and the operator is emailed daily while a request has waited three weeks or longer. |
+| **Art. 17 — Erasure** | `GDPRService` deletion logic + `DeletionLog` audit trail. Tax-law retention overrides erasure for invoice-linked PII; those records are anonymised once the statutory window lapses (`anonymise_long_cancelled_members`, `apps/gdpr/tasks.py`, daily 03:00, honours `check_retention_blocks`): ex-members ten years after their exit, rejected applicants and trial members who never joined as `retention-policy.md` says, resellers and inactive suppliers ten years after the end of the calendar year of their last order, delivery note, invoice or purchase from them. The same sweep deletes the SEPA files and the invoice and delivery-note files ten years after the end of their calendar year, whether or not the person was erased. The office's inbox shows each request's due date, one month after the request (Art. 12(3)), and the operator is emailed daily while a request has waited three weeks or longer. The staff plan is not covered: an employee's names, planned days and absences stay. |
 | **Art. 7(3) — Withdraw consent** | `POST /api/commissioning/consents/{id}/revoke/` (and `MemberConsentsCard` in the UI). |
 | **Art. 20 — Portability** | Same as Art. 15 access — `my-data/` returns the full JSON. |
 

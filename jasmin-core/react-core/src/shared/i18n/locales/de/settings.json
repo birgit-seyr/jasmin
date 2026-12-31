@@ -83,7 +83,7 @@
     "info_sentence_about_coop_shares": "Erklärung zu den Genossenschaftsanteilen",
     "info_sentence_about_coop_shares_desc": "Was sollen Interessierte über die Genossenschaftsanteile wissen, etwa wofür sie da sind und wann sie zurückgezahlt werden? Der Text steht bei der Anmeldung im Schritt Genossenschaftsanteile unter der allgemeinen Einleitung, mit seinen Zeilenumbrüchen. Bleibt er leer, steht dort nur die Einleitung.",
     "coop_payback_retention": "Behaltefrist für Anteile gekündigter Mitglieder",
-    "coop_payback_retention_desc": "Wie lange bleiben die Genossenschaftsanteile nach einem Austritt in der Genossenschaft, bevor sie zurückgezahlt werden? Beim Austritt bekommt jeder Anteil als Rückzahlungsdatum das Austrittsdatum plus diese Monate, z. B. 24 für zwei Jahre; bei 0 ist er sofort fällig. Eine spätere Änderung verschiebt die Daten schon ausgetretener Mitglieder nicht.",
+    "coop_payback_retention_desc": "Wie lange bleiben die Genossenschaftsanteile nach einem Austritt in der Genossenschaft, bevor sie zurückgezahlt werden? Beim Austritt bekommt jeder bezahlte Anteil als Rückzahlungsdatum das Austrittsdatum plus diese Monate, z. B. 24 für zwei Jahre; bei 0 ist er sofort fällig. Eine spätere Änderung verschiebt die Daten schon ausgetretener Mitglieder nicht.",
     "months_suffix": "Monate",
     "paper_signature": {
       "title": "Unterschrift auf Papier"

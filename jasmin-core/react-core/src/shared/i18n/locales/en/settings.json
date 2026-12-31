@@ -83,7 +83,7 @@
     "info_sentence_about_coop_shares": "Explanation of the cooperative shares",
     "info_sentence_about_coop_shares_desc": "What should applicants know about the cooperative shares, say what they're for and when they're paid back? The text appears in the sign-up's cooperative-shares step under the general introduction, with its line breaks kept. Left empty, only the introduction appears.",
     "coop_payback_retention": "Retention period for canceled members' cooperative shares",
-    "coop_payback_retention_desc": "How long do cooperative shares stay with the cooperative after a member leaves before they're paid back? When a member leaves, each share gets the exit date plus this many months as its payback date, e.g. 24 for two years; with 0 it's due right away. A later change doesn't move the dates of members who have already left.",
+    "coop_payback_retention_desc": "How long do cooperative shares stay with the cooperative after a member leaves before they're paid back? When a member leaves, each paid share gets the exit date plus this many months as its payback date, e.g. 24 for two years; with 0 it's due right away. A later change doesn't move the dates of members who have already left.",
     "months_suffix": "months",
     "paper_signature": {
       "title": "Paper signature"

@@ -39,10 +39,6 @@ export interface SarMember {
   email_2: string | null;
   /** @nullable */
   email_3: string | null;
-  /** @nullable */
-  account_owner: string | null;
-  /** @nullable */
-  iban: string | null;
   number_of_rates: number;
   /** @nullable */
   sepa_consent: string | null;

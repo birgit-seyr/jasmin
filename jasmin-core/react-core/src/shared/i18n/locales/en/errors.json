@@ -107,6 +107,9 @@
     "locked_after_admin_confirmation": "This field is legally fixed once the member is confirmed and can no longer be changed.",
     "number_not_allowed_for_trial": "Trial members do not get a member number — leave the column blank for trial rows.",
     "already_cancelled": "This membership is already canceled.",
+    "not_cancelled": "This membership is not canceled.",
+    "exit_shares_paid_back": "At least one cooperative share canceled with the membership is already paid back, so the exit date can no longer be changed.",
+    "exit_subscriptions_not_ended": "A subscription that runs past the new exit date could not be ended, so the exit date was not changed.",
     "confirmation_date_requires_onboarding_mode": "A confirmation date can only be set while onboarding mode is on.",
     "confirmation_date_in_future": "The confirmation date can't be in the future.",
     "confirmation_date_after_exit": "The confirmation date can't be after the member's exit date. Please pick a date up to the exit date.",
@@ -601,6 +604,8 @@
     "error": "GDPR action not possible — please check the current state.",
     "missing_rejection_reason": "A rejection reason is required.",
     "retention_active": "Anonymization not possible — a statutory retention period is still active.",
+    "erasure_needs_admin": "This person has a login with the admin role. Only an admin can export their data or decide on its deletion; a deletion request stays open until then.",
+    "erasure_needs_management": "This person has a login with the management role. Only the management or an admin can export their data or decide on its deletion; a deletion request stays open until then.",
     "subject_already_erased": "This person's personal data has already been erased.",
     "invalid_channel": "Please say how the person asked for the erasure (email, letter, phone or in person)."
   },

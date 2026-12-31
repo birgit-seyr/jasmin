@@ -75,12 +75,12 @@ implements all of them — paths refer to `apps/` packages.
 | Purpose                     | Onboarding new cooperative members; KYC; consent capture                                                                           |
 | Legal basis                 | Art. 6(1)(b) contract performance; Art. 6(1)(c) GenG §15                                                                           |
 | Categories of data subjects | Applicants, members                                                                                                                |
-| Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name, birth date, and in older records an IBAN and account holder of the record's own, which only the data export and an operator's report read and nothing can enter; direct debit reads only those of the SEPA mandate |
+| Categories of personal data | Name, address, email, language, requested shares and delivery station, optional message, consents with IP address and browser; in the member record also optional company name, pickup name and birth date |
 | Source                      | Self-submitted via the public registration wizard; the member record is completed by the office and the member                     |
 | Recipients                  | Office staff (role `office`); the board (role `management`); admin users (role `admin`)                                            |
 | Third-country transfers     | None beyond the parties of section 2: the hosting provider is a US company and the content delivery network has edge servers outside the EU, each with the safeguard named there; a visitor who loads the station map fetches its tiles from the United Kingdom. The same holds for every activity below; 3.3 and 3.4 add the mail provider |
-| Retention                   | Active membership + 10 years post-cancellation (GenG §31); rejected applicants and trial members who never join: 6 months after the rejection or the end of the trial, 10 years if they were charged, paid for a cooperative share or had a regular subscription; then anonymisation |
-| Security measures           | Field-level encryption for IBAN; TLS in transit; per-tenant schema isolation; role-based access; auditlog on writes; rate-limiting |
+| Retention                   | Active membership + 10 years post-cancellation (statutory retention, for example under commercial, tax or cooperative law); rejected applicants and trial members who never join: 6 months after the rejection or the end of the trial, 10 years if they were charged, paid for a cooperative share or had a regular subscription; then anonymisation |
+| Security measures           | TLS in transit; per-tenant schema isolation; role-based access; auditlog on writes; rate-limiting                                  |
 | Code locations              | `apps/accounts/`, `apps/commissioning/`, `apps/authz/`                                                                             |
 
 ### 3.2 SEPA Direct Debit billing
@@ -138,7 +138,7 @@ implements all of them — paths refer to `apps/` packages.
 | Source                      | User initiates via Profile › Meine Daten                                                                             |
 | Recipients                  | The requesting user; office staff approving / rejecting                                                              |
 | Retention                   | SAR exports: not retained — generated on-demand. DeletionLog rows and executed deletion requests: indefinitely (regulator-facing accountability). Rejected, cancelled and never confirmed requests, with the reason of a refused one: 3 years, their IP addresses 90 days |
-| Security measures           | Two-step deletion with admin gate; rate-limiting (2/h SAR, 5/h request-deletion, 10/min confirm)                     |
+| Security measures           | Two-step deletion with approval by the office, the board or an admin; rate-limiting (2/h SAR, 5/h request-deletion, 10/min confirm)                     |
 | Code locations              | `apps/gdpr/`                                                                                                         |
 
 ### 3.6 Reseller customers: offers, orders, delivery notes, invoices
@@ -180,7 +180,7 @@ implements all of them — paths refer to `apps/` packages.
 | Source                      | Entered by the office |
 | Recipients                  | Office staff; the board; staff and gardeners for tours and lists; members, for the stations of their own running subscriptions |
 | Retention                   | Until the office changes or empties them; no automatic deletion |
-| Security measures           | Members read the contact, the access code and the group link only of the stations of their own running subscriptions; field-level encryption for IBAN; auditlog on writes |
+| Security measures           | Members read the contact, the access code and the group link only of the stations of their own running subscriptions; field-level encryption for IBAN; auditlog on writes to the host's contact record |
 | Code locations              | `apps/commissioning/` |
 
 ### 3.9 Support requests to the platform operator
@@ -197,6 +197,21 @@ implements all of them — paths refer to `apps/` packages.
 | Security measures           | Kept outside the farm's own schema, each farm reading only its own tickets and a staff or gardener login only its own; query strings removed from the page address; erasing a login clears its name, address and technical context |
 | Code locations              | `apps/shared/support/` |
 
+### 3.10 Staff plan: weekly plan, absences and Saturday shifts
+
+| Field                       | Value |
+|-----------------------------|-------|
+| Purpose                     | Planning who works on which day and in which area; recording who is absent |
+| Legal basis                 | To be confirmed by the farm as the employer, for example Art. 6(1)(b), performance of the employment contract |
+| Categories of data subjects | Employees of the farm, former ones included |
+| Categories of personal data | Name in the weekly plan, first and last name, employee number, weekly hours as a planning guide, active or not; the days and areas an employee is planned on; days of absence, each with a category; where an HR system is connected, that system's id of the employee |
+| Source                      | Entered by the office; optionally the farm's HR system, whose employee names and approved absences the office fetches with a button. The reason of an absence is not taken from the HR system; the farm names the absence categories freely, and an absence entered by hand can be filed under any of them. For the employees the HR system lists, a sync removes the absences it doesn't have, also those entered by hand, and files the others under the default category |
+| Recipients                  | Office staff, the board and admins; staff and gardener logins (read-only); whoever the farm gives a saved image of the weekly plan or a PDF of the Saturday shifts to |
+| Third-country transfers     | As 3.1. A connected HR system receives no employee data |
+| Retention                   | No automatic deletion: weekly plans, absences and the employees themselves stay. An employee with a planned day or an absence on record can be set to inactive, but not deleted, and weekly plans of past weeks can't be changed. The data export and the erasure of a person leave the staff plan out |
+| Security measures           | Per-tenant schema isolation; role-based access, changes by office, board and admins only; the HR system is read over HTTPS only, its access token stored encrypted. Changes to the staff plan are not recorded in the change history |
+| Code locations              | `apps/staff/` |
+
 ---
 
 ## 4. Technical & Organisational Measures (Art. 32)
@@ -211,11 +226,12 @@ Concrete platform measures that satisfy Art. 32 — all already in code:
 - **At rest:** PostgreSQL with `django-encrypted-model-fields` for IBAN
   and the two-factor secrets and recovery codes, signed JWTs, hashed
   passwords (Django default + zxcvbn validator)
-- **Access control:** role-based (`member` / `office` / `management` /
-  `admin`);
+- **Access control:** role-based (`member` / `customer` / `staff` /
+  `gardener` / `office` / `management` / `admin`);
   per-tenant schema isolation prevents cross-tenant reads
-- **Audit:** `django-auditlog` on writes; throttle-scope enforcement
-  via class attribute
+- **Audit:** `django-auditlog` on writes to member, reseller, billing and
+  login records, not on the staff plan; throttle-scope enforcement via class
+  attribute
 - **Backups:** AES-256 GPG-encrypted `pg_dump` and media archive, deleted
   after 12 months, off-host copies included; the `DeletionLog` is also
   kept outside the database, with an encrypted off-host copy, and a restore
@@ -244,3 +260,5 @@ appends a row below.
 | 2026-12-29 | Codebase review | OpenStreetMap Foundation named as recipient of the station map's tile requests; the off-site backup storage also holds an encrypted copy of each day's application log, for one year |
 | 2026-12-30 | Codebase review | Email to the holder of an office, management or admin login on each sign-in added to 3.4; retention of SEPA files (3.2), deletion requests that ended without an erasure (3.5), invoice and delivery-note files (3.6), inactive suppliers (3.7) and unresolved support tickets (3.9) added; backups deleted after 12 months, off-host copies included, instead of one a month kept |
 | 2026-12-31 | Codebase review | The member record's own IBAN and account holder (3.1) can no longer be entered anywhere; the organic control body named as a recipient of supplier data (3.7); error reports and their retention added (section 2, 3.4) |
+| 2026-12-31 | Codebase review | Staff plan added as 3.10; roles completed, and the change history's gap named (section 4); retention of former members (3.1) described without paragraphs |
+| 2026-12-31 | Codebase review | The member record's own IBAN and account holder (3.1) deleted; a member's bank details are only those of the SEPA mandate (3.2). Backups taken before hold them, encrypted, for up to a year |

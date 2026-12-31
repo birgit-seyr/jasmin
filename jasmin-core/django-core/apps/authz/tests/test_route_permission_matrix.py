@@ -152,6 +152,34 @@ MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/notifications/email-templates/", "get", "office", "deny"),
     ("/api/notifications/email-templates/", "get", "management", "deny"),
     ("/api/notifications/email-templates/", "get", "admin", "ok"),
+    # ------- Erasure and data requests (Office) -------
+    # The rows with an unknown id are a 404 past the permission layer. Approving,
+    # erasing and the data export ask for a step-up token the harness has none
+    # of, so their answers don't tell the roles apart; ``apps/gdpr/tests`` has
+    # them.
+    ("/api/gdpr/admin/pending-deletions/", "get", "anon", "deny"),
+    ("/api/gdpr/admin/pending-deletions/", "get", "member", "deny"),
+    ("/api/gdpr/admin/pending-deletions/", "get", "customer", "deny"),
+    ("/api/gdpr/admin/pending-deletions/", "get", "staff", "deny"),
+    ("/api/gdpr/admin/pending-deletions/", "get", "gardener", "deny"),
+    ("/api/gdpr/admin/pending-deletions/", "get", "office", "ok"),
+    ("/api/gdpr/admin/pending-deletions/", "get", "management", "ok"),
+    ("/api/gdpr/admin/pending-deletions/", "get", "admin", "ok"),
+    ("/api/gdpr/admin/decided-deletions/", "get", "staff", "deny"),
+    ("/api/gdpr/admin/decided-deletions/", "get", "office", "ok"),
+    ("/api/gdpr/admin/decided-deletions/", "get", "management", "ok"),
+    ("/api/gdpr/admin/pending-deletions/unknown/preview/", "get", "staff", "deny"),
+    ("/api/gdpr/admin/pending-deletions/unknown/preview/", "get", "office", "4xx"),
+    ("/api/gdpr/admin/preview-deletion/unknown/", "get", "staff", "deny"),
+    ("/api/gdpr/admin/preview-deletion/unknown/", "get", "office", "4xx"),
+    ("/api/gdpr/admin/reject-deletion/unknown/", "post", "staff", "deny"),
+    ("/api/gdpr/admin/reject-deletion/unknown/", "post", "office", "4xx"),
+    # ------- Deletion log and record of processing activities (Admin) -------
+    ("/api/gdpr/deletion-log/", "get", "office", "deny"),
+    ("/api/gdpr/deletion-log/", "get", "management", "deny"),
+    ("/api/gdpr/deletion-log/", "get", "admin", "ok"),
+    ("/api/gdpr/processing-activities/", "get", "office", "deny"),
+    ("/api/gdpr/processing-activities/", "get", "management", "deny"),
     # ------- Crate contents (StaffOrCustomer read, Office write) -------
     # "4xx": the list needs query params the harness does not send.
     ("/api/commissioning/crate_contents/", "get", "customer", "4xx"),

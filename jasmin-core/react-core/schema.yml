@@ -500,18 +500,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: '``auth.two_factor.enrolment_required``: the user''s role needs
+            2FA and no device is set up. ``details.enrolment_token`` opens ``two-factor/enroll-start/``
+            and ``enroll-confirm/`` only; the user signs in again afterwards.'
         '429':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
   /api/auth/logout/:
     post:
       operationId: auth_logout_create
@@ -976,13 +978,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TwoFactorCodeRequest'
+              $ref: '#/components/schemas/TwoFactorEnrolConfirmRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TwoFactorCodeRequest'
+              $ref: '#/components/schemas/TwoFactorEnrolConfirmRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TwoFactorCodeRequest'
+              $ref: '#/components/schemas/TwoFactorEnrolConfirmRequest'
         required: true
       security:
       - tenantBoundJwtAuth: []
@@ -1020,6 +1022,17 @@ paths:
       summary: Begin 2FA enrolment — returns the provisioning URI / QR data
       tags:
       - Auth — Two-factor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TwoFactorEnrolStartRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TwoFactorEnrolStartRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TwoFactorEnrolStartRequest'
       security:
       - tenantBoundJwtAuth: []
       - {}
@@ -2083,8 +2096,8 @@ paths:
       operationId: commissioning_bulk_finalize_create
       description: "\n        Finalize multiple objects at once.\n\n        Supports:\n
         \       - Finalizable commissioning models, by model name (case-insensitive)\n
-        \       - offer, forecast and harvest need a staff role; every other model\n
-        \         (orders, delivery notes, invoices, their lines, share contents)\n
+        \       - forecast and harvest need a staff role; every other model (offers,\n
+        \         orders, delivery notes, invoices, their lines, share contents)\n
         \         needs office\n\n        Returns counts of:\n        - Successfully
         finalized objects\n        - Already finalized objects\n        - Errors encountered\n
         \       "
@@ -2513,8 +2526,8 @@ paths:
       operationId: commissioning_bulk_unfinalize_create
       description: "\n        Unfinalize multiple objects at once.\n\n        Supports:\n
         \       - Finalizable commissioning models, by model name (case-insensitive)\n
-        \       - offer, forecast and harvest need a staff role; every other model\n
-        \         (orders, delivery notes, invoices, their lines, share contents)\n
+        \       - forecast and harvest need a staff role; every other model (offers,\n
+        \         orders, delivery notes, invoices, their lines, share contents)\n
         \         needs office\n\n        Only processes objects that are currently
         finalized.\n        "
       summary: Bulk Unfinalize Objects
@@ -13188,6 +13201,80 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/AdminConfirmationRequest'
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+  /api/commissioning/members/{id}/correct_exit_date/:
+    post:
+      operationId: commissioning_members_correct_exit_date_create
+      description: Correct the exit date of a cancelled membership to ``effective_at``.
+        The coop shares cancelled with the membership take the new exit date, and
+        their payback due date moves with it; shares cancelled earlier keep theirs.
+        A move to an earlier date is REFUSED (400) while a subscription runs past
+        it. Pass ``force=true`` to end those subscriptions too, in the same transaction
+        (future deliveries dropped, charges re-planned); deliveries up to the end
+        of the current week stay, except in onboarding mode. If one can't be ended,
+        nothing changes (409). A subscription that has ended doesn't start again on
+        a later date. No email is sent.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        description: Ein eindeutiger Wert, der member identifiziert.
+        required: true
+      tags:
+      - commissioning
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                effective_at:
+                  type: string
+                  format: date
+                force:
+                  type: boolean
+                  default: false
+              required:
+              - effective_at
       security:
       - tenantBoundJwtAuth: []
       responses:
@@ -26875,12 +26962,12 @@ paths:
     post:
       operationId: gdpr_admin_approve_deletion_create
       description: |-
-        Admin grants the second gate; deletion executes immediately.
+        The office grants the second gate; deletion executes immediately.
 
         Gated by step-up auth because GDPR anonymisation is irreversible —
         a stale session left open at a café shouldn't be able to fire it
         without a fresh password re-confirmation.
-      summary: 'Admin: approve a pending deletion request'
+      summary: 'Office: approve a pending deletion request'
       parameters:
       - in: path
         name: request_id
@@ -26984,7 +27071,7 @@ paths:
       description: |-
         Erase a member who asked the office, including one without a login.
         Step-up like the inbox approve: the erasure is irreversible.
-      summary: 'Admin: erase a member''s personal data on their request (Art. 17)'
+      summary: 'Office: erase a member''s personal data on their request (Art. 17)'
       parameters:
       - in: path
         name: member_id
@@ -27050,7 +27137,7 @@ paths:
       description: |-
         Everything stored about a member, for the office to send them.
         Step-up: it is the subject's complete personal data in one response.
-      summary: 'Admin: a member''s Subject Access Request bundle (Art. 15)'
+      summary: 'Office: a member''s Subject Access Request bundle (Art. 15)'
       parameters:
       - in: path
         name: member_id
@@ -27091,12 +27178,12 @@ paths:
       operationId: gdpr_admin_pending_deletions_retrieve
       description: |-
         List ``DeletionRequest`` rows that have passed the email gate
-        and are now waiting on an admin to approve or reject.
+        and are now waiting on the office to approve or reject.
 
         Each row carries the retention obligations that would refuse an
         Approve right now, twice: ``blockers`` as English sentences and
         ``blocker_codes`` as ``{code, count}``. Empty = ready to approve;
-        non-empty = admin must resolve them first (typically by cancelling
+        non-empty = the office must resolve them first (typically by cancelling
         CoopShares or settling open invoices). Computed per row so the inbox
         reflects the current state, not whatever was true at request time.
 
@@ -27105,7 +27192,7 @@ paths:
         survives the user FK being anonymised later), ``requested_at``,
         ``email_confirmed_at``, ``current_user_email``, ``blockers``,
         ``blocker_codes``.
-      summary: List pending deletion requests awaiting admin approval
+      summary: List pending deletion requests awaiting approval
       tags:
       - gdpr
       security:
@@ -27137,13 +27224,13 @@ paths:
         :func:`gdpr_admin_preview_deletion_view`, for the request's subject — a
         login user, or the member or reseller the office filed it for, who may
         have no login. Writes nothing.
-      summary: 'Admin: preview what approving a pending deletion request would anonymize'
+      summary: 'Office: preview what approving a pending deletion request would anonymize'
       parameters:
       - in: path
         name: request_id
         schema:
           type: string
-        description: Id of the deletion request waiting for admin approval.
+        description: Id of the deletion request waiting for approval.
         required: true
       tags:
       - gdpr
@@ -27188,11 +27275,10 @@ paths:
         the retention obligations that would currently refuse it, and the exact
         per-model field list that WOULD be scrubbed — writing nothing.
 
-        Read-only, so ``IsAdmin`` without step-up (unlike approve, which fires the
+        Read-only, so without step-up (unlike approve, which fires the
         irreversible scrub). Lets the office answer "what happens if we delete this
-        person?" before committing. See
-        :meth:`apps.gdpr.services.GDPRService.preview_deletion`.
-      summary: 'Admin: preview what an Art-17 deletion would anonymize for a user'
+        person?" before committing.
+      summary: 'Office: preview what an Art-17 deletion would anonymize for a user'
       parameters:
       - in: path
         name: user_id
@@ -27233,10 +27319,10 @@ paths:
     post:
       operationId: gdpr_admin_reject_deletion_create
       description: |-
-        Admin denies the deletion (e.g. spotted a retention obligation,
+        The office denies the deletion (e.g. spotted a retention obligation,
         user phoned to cancel). The reason is required so the audit trail
         captures it.
-      summary: 'Admin: reject a pending deletion request'
+      summary: 'Office: reject a pending deletion request'
       parameters:
       - in: path
         name: request_id
@@ -27301,7 +27387,7 @@ paths:
       operationId: gdpr_admin_resellers_erase_create
       description: Erase a reseller who asked the office, including one without a
         login.
-      summary: 'Admin: erase a reseller''s personal data on their request (Art. 17)'
+      summary: 'Office: erase a reseller''s personal data on their request (Art. 17)'
       parameters:
       - in: path
         name: reseller_id
@@ -27365,7 +27451,7 @@ paths:
     get:
       operationId: gdpr_admin_resellers_subject_access_retrieve
       description: Everything stored about a reseller, for the office to send them.
-      summary: 'Admin: a reseller''s Subject Access Request bundle (Art. 15)'
+      summary: 'Office: a reseller''s Subject Access Request bundle (Art. 15)'
       parameters:
       - in: path
         name: reseller_id
@@ -32347,7 +32433,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/BulkFinalizeRequestModelEnum'
           description: |-
-            Finalizable commissioning model, by model name (case-insensitive). offer, forecast and harvest need a staff role; every other model needs office.
+            Finalizable commissioning model, by model name (case-insensitive). forecast and harvest need a staff role; every other model needs office.
 
             * `cratecontentinvoicereseller` - cratecontentinvoicereseller
             * `cratedeliverynotecontent` - cratedeliverynotecontent
@@ -47902,12 +47988,6 @@ components:
         email_3:
           type: string
           nullable: true
-        account_owner:
-          type: string
-          nullable: true
-        iban:
-          type: string
-          nullable: true
         number_of_rates:
           type: integer
         sepa_consent:
@@ -47999,7 +48079,6 @@ components:
           format: date-time
           nullable: true
       required:
-      - account_owner
       - address
       - admin_confirmed
       - admin_confirmed_at
@@ -48019,7 +48098,6 @@ components:
       - email_3
       - entry_date
       - first_name
-      - iban
       - is_active
       - is_student
       - is_trial
@@ -54778,6 +54856,29 @@ components:
           minLength: 1
       required:
       - code
+    TwoFactorEnrolConfirmRequest:
+      type: object
+      description: |-
+        ``enrolment_token`` comes from the ``details`` of a login refused with
+        ``auth.two_factor.enrolment_required``. It replaces the session, which that
+        caller doesn't have yet; a signed-in caller leaves it out.
+      properties:
+        enrolment_token:
+          type: string
+        code:
+          type: string
+          minLength: 1
+      required:
+      - code
+    TwoFactorEnrolStartRequest:
+      type: object
+      description: |-
+        ``enrolment_token`` comes from the ``details`` of a login refused with
+        ``auth.two_factor.enrolment_required``. It replaces the session, which that
+        caller doesn't have yet; a signed-in caller leaves it out.
+      properties:
+        enrolment_token:
+          type: string
     TwoFactorEnrolStartResponse:
       type: object
       properties:

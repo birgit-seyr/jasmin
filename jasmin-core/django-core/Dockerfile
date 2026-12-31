@@ -62,8 +62,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # installer script would be piped into python3 unverified. Only the poetry
 # command goes into $POETRY_HOME/bin, which is on PATH: the venv's own python
 # there would shadow the app's.
+# Its dependencies aren't pinned: three days let a hijacked release be withdrawn.
 RUN python3 -m venv "$POETRY_HOME/venv" \
-    && "$POETRY_HOME/venv/bin/pip" install --no-cache-dir "poetry==${POETRY_VERSION}" \
+    && "$POETRY_HOME/venv/bin/pip" install --no-cache-dir --uploaded-prior-to=P3D "poetry==${POETRY_VERSION}" \
     && mkdir -p "$POETRY_HOME/bin" \
     && ln -s "$POETRY_HOME/venv/bin/poetry" "$POETRY_HOME/bin/poetry"
 ENV PATH="${POETRY_HOME}/bin:${PATH}"
@@ -94,12 +95,13 @@ ENV POETRY_VERSION=2.4.1 \
     POETRY_NO_INTERACTION=1 \
     POETRY_VIRTUALENVS_IN_PROJECT=true
 
+# Only packages at least three days old, as in the builder stage.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         libpq-dev \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv "$POETRY_HOME/venv" \
-    && "$POETRY_HOME/venv/bin/pip" install --no-cache-dir "poetry==${POETRY_VERSION}" \
+    && "$POETRY_HOME/venv/bin/pip" install --no-cache-dir --uploaded-prior-to=P3D "poetry==${POETRY_VERSION}" \
     && mkdir -p "$POETRY_HOME/bin" \
     && ln -s "$POETRY_HOME/venv/bin/poetry" "$POETRY_HOME/bin/poetry"
 ENV PATH="${POETRY_HOME}/bin:/app/.venv/bin:${PATH}"

@@ -10,7 +10,7 @@ import type { BulkFinalizeRequestModelEnum } from './bulkFinalizeRequestModelEnu
 
 export interface BulkFinalizeRequest {
   /**
-     * Finalizable commissioning model, by model name (case-insensitive). offer, forecast and harvest need a staff role; every other model needs office.
+     * Finalizable commissioning model, by model name (case-insensitive). forecast and harvest need a staff role; every other model needs office.
      *
      * * `cratecontentinvoicereseller` - cratecontentinvoicereseller
      * * `cratedeliverynotecontent` - cratedeliverynotecontent

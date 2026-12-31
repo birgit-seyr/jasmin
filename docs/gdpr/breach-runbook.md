@@ -220,7 +220,7 @@ Required when the breach is **likely to result in a high risk** to
 the rights and freedoms of the affected individuals. High risk
 includes:
 
-- Financial data exposed (IBAN + account_owner is a high-risk pair)
+- Financial data exposed (IBAN + account holder is a high-risk pair)
 - Authentication credentials exposed
 - Combinations that enable identity fraud (name + birth_date +
   address + email)

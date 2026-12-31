@@ -10,6 +10,13 @@ notice is in `CHANGELOG.md`.
 
 ## Unreleased
 
+- Migration `commissioning.0067` stops if a delivery station day still has a tour
+  number below 1, which only one saved before October 2026 can have. Set such
+  days to 1 in a shell, per tenant
+  (`DeliveryStationDay.objects.filter(tour_number__lt=1).update(tour_number=1)`),
+  and migrate again. It also drops columns that packages older than v2026.12.05
+  still read: stop every process of such a package before migrating.
+
 ## v2026.12.31
 
 - Recommended: put `core.parsers.SizeLimitedJSONParser` in place of DRF's

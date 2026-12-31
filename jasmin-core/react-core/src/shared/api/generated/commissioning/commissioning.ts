@@ -111,6 +111,7 @@ import type {
   CommissioningMemberGrowthStatisticsListParams,
   CommissioningMemberLoansListParams,
   CommissioningMembersCancelCreateBody,
+  CommissioningMembersCorrectExitDateCreateBody,
   CommissioningMembersEmailsListParams,
   CommissioningMembersExportCsvRetrieveParams,
   CommissioningMembersListParams,
@@ -1601,8 +1602,8 @@ export const useCommissioningBulkDeleteDocumentsCreate = <TError = ErrorResponse
  *
  *         Supports:
  *         - Finalizable commissioning models, by model name (case-insensitive)
- *         - offer, forecast and harvest need a staff role; every other model
- *           (orders, delivery notes, invoices, their lines, share contents)
+ *         - forecast and harvest need a staff role; every other model (offers,
+ *           orders, delivery notes, invoices, their lines, share contents)
  *           needs office
  *
  *         Returns counts of:
@@ -1668,8 +1669,8 @@ const {mutation: mutationOptions} = options ?
  *
  *         Supports:
  *         - Finalizable commissioning models, by model name (case-insensitive)
- *         - offer, forecast and harvest need a staff role; every other model
- *           (orders, delivery notes, invoices, their lines, share contents)
+ *         - forecast and harvest need a staff role; every other model (offers,
+ *           orders, delivery notes, invoices, their lines, share contents)
  *           needs office
  *
  *         Returns counts of:
@@ -2134,8 +2135,8 @@ export const useCommissioningBulkSetToPaidDocumentsCreate = <TError = ErrorRespo
  *
  *         Supports:
  *         - Finalizable commissioning models, by model name (case-insensitive)
- *         - offer, forecast and harvest need a staff role; every other model
- *           (orders, delivery notes, invoices, their lines, share contents)
+ *         - forecast and harvest need a staff role; every other model (offers,
+ *           orders, delivery notes, invoices, their lines, share contents)
  *           needs office
  *
  *         Only processes objects that are currently finalized.
@@ -2198,8 +2199,8 @@ const {mutation: mutationOptions} = options ?
  *
  *         Supports:
  *         - Finalizable commissioning models, by model name (case-insensitive)
- *         - offer, forecast and harvest need a staff role; every other model
- *           (orders, delivery notes, invoices, their lines, share contents)
+ *         - forecast and harvest need a staff role; every other model (offers,
+ *           orders, delivery notes, invoices, their lines, share contents)
  *           needs office
  *
  *         Only processes objects that are currently finalized.
@@ -19243,6 +19244,75 @@ export const useCommissioningMembersConfirmCreate = <TError = ErrorResponse,
         TContext
       > => {
       return useMutation(getCommissioningMembersConfirmCreateMutationOptions(options), queryClient);
+    }
+    /**
+ * Correct the exit date of a cancelled membership to ``effective_at``. The coop shares cancelled with the membership take the new exit date, and their payback due date moves with it; shares cancelled earlier keep theirs. A move to an earlier date is REFUSED (400) while a subscription runs past it. Pass ``force=true`` to end those subscriptions too, in the same transaction (future deliveries dropped, charges re-planned); deliveries up to the end of the current week stay, except in onboarding mode. If one can't be ended, nothing changes (409). A subscription that has ended doesn't start again on a later date. No email is sent.
+ * @param id Ein eindeutiger Wert, der member identifiziert.
+ */
+export const commissioningMembersCorrectExitDateCreate = (
+    id: string,
+    commissioningMembersCorrectExitDateCreateBody?: CommissioningMembersCorrectExitDateCreateBody,
+ signal?: AbortSignal
+) => {
+
+
+      return axiosService<Member>(
+      {url: `/api/commissioning/members/${id}/correct_exit_date/`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: commissioningMembersCorrectExitDateCreateBody, signal
+    },
+      );
+    }
+
+
+
+
+export const getCommissioningMembersCorrectExitDateCreateMutationKey = () => ['commissioningMembersCorrectExitDateCreate'] as const;
+
+export const getCommissioningMembersCorrectExitDateCreateMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersCorrectExitDateCreate>>, TError,CommissioningMembersCorrectExitDateCreateMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersCorrectExitDateCreate>>, TError,CommissioningMembersCorrectExitDateCreateMutationVariables, TContext> => {
+
+const mutationKey = getCommissioningMembersCorrectExitDateCreateMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningMembersCorrectExitDateCreate>>, CommissioningMembersCorrectExitDateCreateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  commissioningMembersCorrectExitDateCreate(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommissioningMembersCorrectExitDateCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningMembersCorrectExitDateCreate>>>
+    export type CommissioningMembersCorrectExitDateCreateMutationBody = CommissioningMembersCorrectExitDateCreateBody | undefined
+    export type CommissioningMembersCorrectExitDateCreateMutationError = ErrorResponse
+    export type CommissioningMembersCorrectExitDateCreateMutationVariables = {
+/** Ein eindeutiger Wert, der member identifiziert. */
+id: string;data?: CommissioningMembersCorrectExitDateCreateBody}
+
+    /** Correct the exit date of a cancelled membership to ``effective_at``. The coop shares cancelled with the membership take the new exit date, and their payback due date moves with it; shares cancelled earlier keep theirs. A move to an earlier date is REFUSED (400) while a subscription runs past it. Pass ``force=true`` to end those subscriptions too, in the same transaction (future deliveries dropped, charges re-planned); deliveries up to the end of the current week stay, except in onboarding mode. If one can't be ended, nothing changes (409). A subscription that has ended doesn't start again on a later date. No email is sent. */
+export const useCommissioningMembersCorrectExitDateCreate = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningMembersCorrectExitDateCreate>>, TError,CommissioningMembersCorrectExitDateCreateMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commissioningMembersCorrectExitDateCreate>>,
+        TError,
+        CommissioningMembersCorrectExitDateCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommissioningMembersCorrectExitDateCreateMutationOptions(options), queryClient);
     }
     /**
  * The EmailLog rows of this member: those logged for the member or its login, and those sent to the member's or the login's address in any spelling, leaving out rows logged for another member or login. Projected to the audit-relevant columns (purpose, subject, status, sent_at, delivered_at) for the office's 'Sent emails' modal.

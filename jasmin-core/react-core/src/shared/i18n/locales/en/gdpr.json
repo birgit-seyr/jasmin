@@ -109,8 +109,8 @@
     "in_person": "In person"
   },
   "blocker": {
-    "open_coop_shares_one": "{{count}} cooperative share entry not yet canceled or paid back (GenG)",
-    "open_coop_shares_other": "{{count}} cooperative share entries not yet canceled or paid back (GenG)",
+    "open_coop_shares_one": "{{count}} cooperative share entry still held or not yet paid back (GenG)",
+    "open_coop_shares_other": "{{count}} cooperative share entries still held or not yet paid back (GenG)",
     "open_loans_one": "{{count}} loan not yet paid back",
     "open_loans_other": "{{count}} loans not yet paid back",
     "active_subscriptions_one": "{{count}} running subscription",
@@ -126,7 +126,7 @@
     "export": "Personal data (JSON)",
     "erase": "Erase personal data",
     "erase_title": "Erase personal data",
-    "erase_intro": "Erases this person's personal data for good (GDPR Art. 17). Records the law requires us to keep stay, without their name.",
+    "erase_intro": "Erases this person's personal data for good (GDPR Art. 17). Records the law requires us to keep stay and may still contain their name.",
     "channel_label": "How did they ask for the erasure?",
     "channel_placeholder": "Please choose",
     "erase_confirm": "Erase for good",

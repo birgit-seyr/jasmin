@@ -9,10 +9,37 @@ refactors, tests and tooling stay in the commit log.
 
 ### Before or after deploying
 
-- Keep working through the list of `report_member_record_bank_details`
-  (v2026.12.31). The bank details stored on member records stay for now, and the
-  command still lists them. A later release deletes them, and after that nobody
-  can look up which other account a member had entered.
+- This release deletes the IBAN and account holder stored on member records; a
+  member's bank details are only those of the SEPA mandate. Before deploying, run
+  the list one last time, as the command is gone afterwards:
+  `docker compose exec -T backend python manage.py report_member_record_bank_details`.
+  It covers the active farms; for a deactivated one add `--tenant <schema>`. If it
+  names a member, have the office settle that member's mandate first.
+
+  v2026.12.31 still accepts both fields through the API and the member import, and
+  it serves until the deploy switches over. So after the deploy, count per farm
+  what it wrote meanwhile; every line should show 0:
+
+      docker compose exec -T backend python manage.py shell -c "from django.db import connection; from apps.shared.tenants.sweep import for_each_tenant; q = 'SELECT count(*) FROM commissioning_member WHERE iban IS NOT NULL OR account_owner IS NOT NULL'; for_each_tenant(lambda t: (lambda c: (c.execute(q), print(t.schema_name, c.fetchone()[0])))(connection.cursor()), include_inactive=True)"
+
+  A member erased while v2026.12.31 ran counts too, with an empty value. If a farm
+  shows more than 0, this clears the fields on all farms and prints how many
+  records it changed:
+
+      docker compose exec -T backend python manage.py shell -c "from django.db import connection; from apps.shared.tenants.sweep import for_each_tenant; q = 'UPDATE commissioning_member SET iban = NULL, account_owner = NULL WHERE iban IS NOT NULL OR account_owner IS NOT NULL'; for_each_tenant(lambda t: (lambda c: (c.execute(q), print(t.schema_name, c.rowcount)))(connection.cursor()), include_inactive=True)"
+
+  After a rollback to v2026.12.31, run the list again before the next deploy, and
+  the count after it: the migration doesn't run a second time.
+- Migrations drop database columns and a table that no release since v2026.12.05
+  uses. A server on an older build deploys one of the releases from v2026.12.05 to
+  v2026.12.31 first; after this deploy, a rollback to a build older than
+  v2026.12.05 is no longer possible. The deploy stops at the migration trial, with
+  nothing changed, if a delivery station day still has a tour number below 1. Only
+  one saved before the check of October 2026 can. This puts such days, ended ones
+  included, on tour 1 and prints how many it changed per farm; then deploy again:
+
+      docker compose exec -T backend python manage.py shell -c "from apps.shared.tenants.sweep import for_each_tenant; from apps.commissioning.models import DeliveryStationDay as D; for_each_tenant(lambda t: print(t.schema_name, D.objects.filter(tour_number__lt=1).update(tour_number=1)), include_inactive=True)"
+
 - With `RCLONE_REMOTE` set, push the erasure ledger once after the deploy, and in
   any case before the next change of `BACKUP_ENCRYPTION_KEY`:
   `docker compose exec backup touch -c /backups/gdpr-deletion-ledger.jsonl`, then
@@ -26,6 +53,51 @@ refactors, tests and tooling stay in the commit log.
   carry email and IP addresses. If it is already set, delete the reports and
   performance samples collected so far, or let them expire (GlitchTip keeps them
   for 90 days by default).
+- Before deploying, check that "Paid on" is filled in for every cooperative share
+  that has been paid. From this release on, a share without it is not planned for
+  payback and no longer blocks the erasure of a member who has left. This lists,
+  per farm, the number of confirmed entries and those without a payment date
+  (member number, shares, exit date, payback date, repaid on):
+
+      docker compose exec -T backend python manage.py shell -c "from apps.shared.tenants.sweep import for_each_tenant; from apps.commissioning.models import CoopShare as C; for_each_tenant(lambda t: print(t.schema_name, C.objects.filter(admin_confirmed=True, amount_of_coop_shares__gt=0).count(), list(C.objects.filter(admin_confirmed=True, amount_of_coop_shares__gt=0, paid_at__isnull=True).values_list('member__member_number', 'amount_of_coop_shares', 'cancelled_effective_at', 'payback_due_date', 'paid_back_date'))), include_inactive=True)"
+- The login page can now set up two-factor sign-in, so it can be made mandatory
+  for chosen roles. Nothing changes until `TWO_FACTOR_REQUIRED_ROLES` is set in
+  `.env`; it counts for all farms of the server at once. To switch it on:
+  1. Deploy this release with the setting still empty.
+  2. Set up two-factor for your own login in the profile and keep the recovery
+     codes.
+  3. Have at least two admins per farm set it up: an admin can reset it for
+     others, but not for themselves.
+  4. Give everyone in the chosen roles a date to set it up by.
+  5. Set `TWO_FACTOR_REQUIRED_ROLES=admin,management,office` in `.env`, then run
+     `docker compose up -d backend huey` and `docker compose restart gateway`. A
+     plain `restart` of backend and huey doesn't read `.env`.
+
+  Whoever has no two-factor by then is signed out within 15 minutes and sets it
+  up at the next sign-in. To go back, empty the line and run the same two
+  commands.
+- The record of processing activities under Configuration → Data protection has a
+  new activity for the staff plan. A farm that has filed its download should
+  download it again. The legal basis of that activity is left for the farm to
+  confirm as the employer.
+- A farm that saved its own version of the email sent after an erasure keeps its
+  text, paragraph numbers included. To get the new wording, edit that text or
+  reset it to the default.
+- The backend image now installs Poetry only from packages that have been on PyPI
+  for at least three days, so a hijacked release has time to be withdrawn. This
+  needs a recent `python:3.14-slim`, whose pip knows `--uploaded-prior-to` with a
+  number of days. `deploy.sh` pulls it by itself; before you rebuild a development
+  image, run `docker pull python:3.14-slim`. With an older one the build stops
+  with an error about that option.
+
+### Signing in
+
+- Where a role requires two-factor sign-in, someone who hasn't set it up is led
+  through it on the login page after entering the password: scan the QR code or
+  copy the key, enter a first code, save the recovery codes, then sign in with the
+  password and the next code. Until now the page only showed an error. The set-up
+  has to be finished within 15 minutes; after that, or after a reload, it starts
+  over. A tab opened before the deploy shows the error until it is reloaded.
 
 ### Subscriptions
 
@@ -43,14 +115,60 @@ refactors, tests and tooling stay in the commit log.
 
 ### Members
 
+- When a member leaves, only paid cooperative shares count as "to pay back", in
+  the tiles above the members list, on the member's page and in the list of their
+  shares. If the payment date is entered after the exit, the payback date appears
+  then, counted from the exit date; if it is removed, the payback date goes too. A
+  cancelled share nobody paid for no longer blocks an erasure from the exit date
+  on.
+- The office can correct a wrong exit date: in the members list, the pencil in the
+  row of a cancelled member opens a small dialog. The cooperative shares cancelled
+  with the membership take the new date, and their payback date moves with it;
+  shares cancelled earlier keep theirs. It is refused once one of those shares is
+  paid back, for a date before a share transfer of the member, and while a
+  subscription runs past an earlier date. With "Correct anyway" ticked, such
+  subscriptions end with the week of the new exit date instead, those already
+  cancelled to a later date included. Boxes up to the end of the current week stay
+  and are charged, except in onboarding mode, and charges already issued stay as
+  they are. A subscription that has ended doesn't start again on a later date, and
+  the member gets no email.
+- The payback date on the page of a member who has left no longer counts
+  cooperative shares they gave to someone else.
+- The office and the management can now decide deletion requests, as only admins
+  could before, and export or erase a member's or reseller's personal data.
+  Approving, exporting and erasing still ask for the password. For a person whose
+  login has the admin role, only an admin can export the data or decide the
+  request, for one with the management role only the management or an admin; until
+  then a request stays in the list.
+  The office email about a waiting request names the three roles; a farm that has
+  edited that template keeps its own wording.
+- The email sent after an erasure explains in plain words why some records are
+  kept, instead of citing paragraphs that didn't fit every recipient.
 - The API ignores an IBAN or account holder sent for a member record, without an
   error, and its answers no longer carry `iban_masked`, `account_owner_masked`,
   `iban_stored` and `account_owner_stored`. Change a script that used them to the
   billing profiles. The member import refuses a row that carries either, with the
   reason; bank details come in through "Import existing SEPA mandates". Empty
   columns do no harm.
+- The `member` section of a person's data export no longer has the fields `iban`
+  and `account_owner`. The bank details of the SEPA mandate are in the section
+  `billing_profile`, as before. The export's `format_version` is now 8.
+
+### Share planning
+
+- Changing a row in the long-term planning now plans its weeks anew only from the
+  week after next on, as deleting it already did. This week and next week stay as
+  they are, amounts changed by hand included; only a week that is new to the row
+  is still filled there. To change next week, change it in the weekly share
+  planning. Share types without weekly planning, such as honey, have no such page;
+  for them a change still counts from next week on, or from the current week if
+  saved on a Monday.
 
 ### Suppliers
+
+- Only the office, management and admin roles can publish an offer or take it
+  back. Until now the server also accepted this from staff and gardener logins,
+  although no page offered it to them.
 
 - On farms with organic documentation, the office can download the organic
   suppliers as a PDF for the organic inspection: contact details, control number,
@@ -90,6 +208,10 @@ refactors, tests and tooling stay in the commit log.
   a monitor in Uptime Kuma. Performance samples are off.
 - The restore drill names the farms and tables that are in the live database but
   not in the backup. A farm created after the backup is the harmless case.
+- The super-admin operations checklist has a new yearly item, "Yearly operator
+  review": provider accounts and renewals, the emergency sheet, the checklist for
+  a lost server, the contracts with the providers and the Bunny settings. The
+  first reminder comes a year after this deploy, so go through it once now.
 
 ### Appearance
 

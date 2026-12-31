@@ -12,6 +12,8 @@ this page in the same commit.
 
 ## How a deletion request runs
 
+"Office" in the brackets below means the roles office, management and admin.
+
 1. **Self-service request.** `POST /api/gdpr/request-deletion/` creates a
    `DeletionRequest` in `pending_email` and sends a confirmation link that is
    valid for 24 hours (email `gdpr.deletion_confirm`). Retention obligations
@@ -24,23 +26,29 @@ this page in the same commit.
 3. **Requests the office files.** A person may ask by email, letter, phone or
    in person, also without a login.
    `POST /api/gdpr/admin/members/<id>/erase/` and
-   `POST /api/gdpr/admin/resellers/<id>/erase/` (admin + step-up) record who
+   `POST /api/gdpr/admin/resellers/<id>/erase/` (office + step-up) record who
    filed the request and how the person asked, skip the email step and run it
    straight away.
 4. **Approval.** Every request needs the office's approval — there is no
    per-tenant or per-role opt-out.
-   `POST /api/gdpr/admin/approve-deletion/<id>/` (admin + step-up) runs the
-   erasure; `POST /api/gdpr/admin/reject-deletion/<id>/` (admin) needs a
+   `POST /api/gdpr/admin/approve-deletion/<id>/` (office + step-up) runs the
+   erasure; `POST /api/gdpr/admin/reject-deletion/<id>/` (office) needs a
    reason. The office works the queue on the members area's data-protection
-   page (`/members/data-protection`).
+   page (`/members/data-protection`). Nobody decides about a login above their
+   own: the request of a person whose login has the admin role can be
+   previewed, approved and rejected only by an
+   admin (`gdpr.erasure_needs_admin`), one whose login has the management role
+   only by the management or an admin (`gdpr.erasure_needs_management`), both
+   HTTP 403. The request then stays in `pending_admin`.
 5. **Execution checks retention first.** While the subject has open coop
-   shares (a payback still due included), a member loan not yet paid back,
-   active subscriptions, open charges or unpaid finalized invoices (credit notes, and invoices a storno cancelled,
-   don't count), it refuses with `gdpr.retention_active` (HTTP
+   shares (a payback still due on a paid share included; a cancelled share
+   nobody paid for blocks only before the exit date), a member loan not yet paid
+   back, active subscriptions, open charges or unpaid finalized invoices (credit
+   notes, and invoices a storno cancelled, don't count), it refuses with `gdpr.retention_active` (HTTP
    409, the reasons in `details`). The request then stays in `pending_admin`
    until the office has resolved them and approves again.
 
-`GET /api/gdpr/admin/preview-deletion/<user_id>/` (admin, writes nothing)
+`GET /api/gdpr/admin/preview-deletion/<user_id>/` (office, writes nothing)
 shows what an erasure would change and what blocks it, read from the same
 sources the execution uses.
 
@@ -111,9 +119,9 @@ stay, and so does one still waiting for the office.
 
 `GET /api/gdpr/my-data/` (the person themselves) and
 `GET /api/gdpr/admin/members/<id>/subject-access/` /
-`GET /api/gdpr/admin/resellers/<id>/subject-access/` (admin + step-up) return
-`GDPRService.get_subject_access_bundle`: `format_version` 6 with 19 top-level
-keys, each present even when empty.
+`GET /api/gdpr/admin/resellers/<id>/subject-access/` (office + step-up) return
+`GDPRService.get_subject_access_bundle`; every top-level key is present even
+when empty.
 
 ## After a restore
 
