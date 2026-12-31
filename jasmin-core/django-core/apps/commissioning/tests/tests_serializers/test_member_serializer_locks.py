@@ -221,9 +221,9 @@ _BANK_KEYS = {
 
 
 @pytest.mark.django_db
-class TestMemberRecordsBankColumnsStayInside:
-    """A member's bank account is the one of their SEPA mandate. The record's own
-    two columns are neither answered nor accepted by any member serializer."""
+class TestMemberSerializersCarryNoBankDetails:
+    """A member's bank account is the one of their SEPA mandate; no member
+    serializer answers or accepts one."""
 
     @pytest.mark.parametrize(
         "serializer_class",
@@ -235,10 +235,7 @@ class TestMemberRecordsBankColumnsStayInside:
         ],
     )
     def test_no_bank_key_is_answered(self, tenant, serializer_class):
-        member = MemberFactory(
-            iban="DE89370400440532013000", account_owner="Ada Lovelace"
-        )
-        data = serializer_class(instance=member).data
+        data = serializer_class(instance=MemberFactory()).data
         assert not _BANK_KEYS & set(data)
 
     def test_a_member_does_not_read_their_sepa_consent_stamp(self, tenant):
@@ -249,7 +246,7 @@ class TestMemberRecordsBankColumnsStayInside:
         "serializer_class", [MemberSerializer, MemberOnboardingSerializer]
     )
     def test_bank_details_are_dropped_from_a_write(self, tenant, serializer_class):
-        member = MemberFactory(iban="DE89370400440532013000", account_owner="Ada")
+        member = MemberFactory()
         serializer = serializer_class(
             instance=member,
             data={
@@ -260,11 +257,10 @@ class TestMemberRecordsBankColumnsStayInside:
             partial=True,
         )
         assert serializer.is_valid(), serializer.errors
+        assert not _BANK_KEYS & set(serializer.validated_data)
         serializer.save()
         member.refresh_from_db()
         assert member.first_name == "ChangeMe"
-        assert member.iban == "DE89370400440532013000"
-        assert member.account_owner == "Ada"
 
 
 @pytest.mark.django_db

@@ -159,9 +159,14 @@ export default function CoopSharesCard({
             <>
               <span>
                 {t("members.cancelled_effective_at")}:{" "}
-                <strong>{formatDate(cancelledEffectiveAt)}</strong> <br />
-                {t("members.payback_due_date")}:{" "}
-                <strong>{formatDate(paybackDueDate)}</strong>
+                <strong>{formatDate(cancelledEffectiveAt)}</strong>
+                {paybackDueDate && (
+                  <>
+                    <br />
+                    {t("members.payback_due_date")}:{" "}
+                    <strong>{formatDate(paybackDueDate)}</strong>
+                  </>
+                )}
               </span>
             </>
           }

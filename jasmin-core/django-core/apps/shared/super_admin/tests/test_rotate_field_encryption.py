@@ -7,7 +7,7 @@ or did it just iterate past them silently?"
 
 We answer it with a **ciphertext-delta inspection** pattern:
 
-  1. Create a row with an encrypted field (e.g. ``Member.iban``).
+  1. Create a row with an encrypted field (e.g. ``ContactEntity.iban``).
   2. Capture the raw bytes from the column via a direct cursor query
      (the ``_raw()`` helper bypasses ``EncryptedCharField``'s
      ``from_db_value`` so we see the ciphertext, not the plaintext).
@@ -46,7 +46,7 @@ from django.db import connection
 from encrypted_model_fields.fields import EncryptedMixin
 
 from apps.accounts.models import RecoveryCode, TwoFactorDevice
-from apps.commissioning.models import ContactEntity, Member
+from apps.commissioning.models import ContactEntity
 from apps.commissioning.tests.factories import JasminUserFactory
 from apps.commissioning.tests.factories.basics import ContactEntityFactory
 from apps.commissioning.tests.factories.members import MemberFactory
@@ -62,7 +62,6 @@ from apps.shared.tenants.models import Tenant
 # Valid German IBAN from the SEPA spec's worked example — synthetic,
 # not a real account.
 SAMPLE_IBAN = "DE89370400440532013000"
-SAMPLE_OWNER = "Alice Schmidt"
 
 
 def _raw(table: str, column: str, pk) -> str | None:
@@ -93,16 +92,21 @@ def _run_command(**kwargs) -> str:
 
 
 @pytest.mark.django_db
-class TestReEncryptsMemberFields:
+class TestReEncryptsContactEntity:
     def test_iban_ciphertext_changes_plaintext_preserved(self, tenant):
-        member = MemberFactory(iban=SAMPLE_IBAN)
-        raw_before = _raw("commissioning_member", "iban", member.pk)
+        entity = ContactEntityFactory(
+            iban=SAMPLE_IBAN,
+            address="Main St 1",
+            zip_code="10115",
+            city="Berlin",
+        )
+        raw_before = _raw("commissioning_contactentity", "iban", entity.pk)
         assert raw_before is not None  # sanity: encrypted
 
         _run_command()
 
-        raw_after = _raw("commissioning_member", "iban", member.pk)
-        member.refresh_from_db()
+        raw_after = _raw("commissioning_contactentity", "iban", entity.pk)
+        entity.refresh_from_db()
 
         # Re-encryption: same plaintext, fresh IV → different ciphertext.
         assert raw_after != raw_before, (
@@ -111,56 +115,18 @@ class TestReEncryptsMemberFields:
             "back means the row was iterated past without saving."
         )
         # Round-trip integrity: decryption still works.
-        assert member.iban == SAMPLE_IBAN
-
-    def test_account_owner_re_encrypted_alongside_iban(self, tenant):
-        member = MemberFactory(iban=SAMPLE_IBAN, account_owner=SAMPLE_OWNER)
-        iban_before = _raw("commissioning_member", "iban", member.pk)
-        owner_before = _raw("commissioning_member", "account_owner", member.pk)
-
-        _run_command()
-
-        iban_after = _raw("commissioning_member", "iban", member.pk)
-        owner_after = _raw("commissioning_member", "account_owner", member.pk)
-        member.refresh_from_db()
-
-        # Both encrypted fields on the same model get touched in one save.
-        assert iban_after != iban_before
-        assert owner_after != owner_before
-        assert member.iban == SAMPLE_IBAN
-        assert member.account_owner == SAMPLE_OWNER
+        assert entity.iban == SAMPLE_IBAN
 
     def test_null_values_stay_null(self, tenant):
         """The command must not crash on NULL encrypted columns + must
         leave them NULL afterwards (not e.g. an empty-string ciphertext)."""
-        member = MemberFactory(iban=None, account_owner=None)
+        entity = ContactEntityFactory(iban=None)
 
         _run_command()
 
-        member.refresh_from_db()
-        assert member.iban is None
-        assert member.account_owner is None
-        assert _raw("commissioning_member", "iban", member.pk) is None
-
-
-@pytest.mark.django_db
-class TestReEncryptsContactEntity:
-    def test_contactentity_iban_re_encrypted(self, tenant):
-        entity = ContactEntityFactory(
-            iban=SAMPLE_IBAN,
-            address="Main St 1",
-            zip_code="10115",
-            city="Berlin",
-        )
-        raw_before = _raw("commissioning_contactentity", "iban", entity.pk)
-
-        _run_command()
-
-        raw_after = _raw("commissioning_contactentity", "iban", entity.pk)
         entity.refresh_from_db()
-
-        assert raw_after != raw_before
-        assert entity.iban == SAMPLE_IBAN
+        assert entity.iban is None
+        assert _raw("commissioning_contactentity", "iban", entity.pk) is None
 
 
 @pytest.mark.django_db
@@ -302,12 +268,12 @@ class TestReEncryptsBillingProfile:
 @pytest.mark.django_db
 class TestDryRun:
     def test_dry_run_does_not_change_ciphertext(self, tenant):
-        member = MemberFactory(iban=SAMPLE_IBAN)
-        raw_before = _raw("commissioning_member", "iban", member.pk)
+        entity = ContactEntityFactory(iban=SAMPLE_IBAN)
+        raw_before = _raw("commissioning_contactentity", "iban", entity.pk)
 
         output = _run_command(dry_run=True)
 
-        raw_after = _raw("commissioning_member", "iban", member.pk)
+        raw_after = _raw("commissioning_contactentity", "iban", entity.pk)
         # Same bytes → no save fired → dry-run is read-only as advertised.
         assert raw_after == raw_before
 
@@ -323,26 +289,25 @@ class TestIdempotency:
         off. This test sanity-checks that two consecutive runs don't
         corrupt anything — each run produces fresh ciphertext but the
         decrypted value stays put."""
-        member = MemberFactory(iban=SAMPLE_IBAN)
+        entity = ContactEntityFactory(iban=SAMPLE_IBAN)
 
         _run_command()
-        raw_after_first = _raw("commissioning_member", "iban", member.pk)
+        raw_after_first = _raw("commissioning_contactentity", "iban", entity.pk)
 
         _run_command()
-        raw_after_second = _raw("commissioning_member", "iban", member.pk)
-        member.refresh_from_db()
+        raw_after_second = _raw("commissioning_contactentity", "iban", entity.pk)
+        entity.refresh_from_db()
 
         # Each run rewrites with a fresh IV.
         assert raw_after_second != raw_after_first
         # Plaintext survives both rotations.
-        assert member.iban == SAMPLE_IBAN
+        assert entity.iban == SAMPLE_IBAN
 
 
 @pytest.mark.django_db
 class TestEmptyTableIsNoop:
     def test_empty_table_does_not_crash(self, tenant):
-        """No Members at all — the command must skip the model cleanly."""
-        Member.objects.all().delete()
+        """No rows at all — the command must skip the models cleanly."""
         ContactEntity.objects.all().delete()
         BillingProfile.objects.all().delete()
 

@@ -99,8 +99,6 @@ class TestMyMemberDataGet:
             zip_code="10115",
             city="Berlin",
             country="DE",
-            iban="DE89370400440532013000",
-            account_owner="Ada Lovelace",
             is_trial=False,
         )
         CoopShareFactory(
@@ -116,7 +114,7 @@ class TestMyMemberDataGet:
         assert data["first_name"] == "Ada"
         assert data["member_number"] == member.member_number
         assert data["is_trial"] is False
-        # The bank account is the SEPA mandate's; the record's own stays inside.
+        # The bank account is the SEPA mandate's, read from its own endpoint.
         assert not {
             "iban",
             "account_owner",
@@ -215,9 +213,7 @@ class TestMyMemberDataPatch:
     def test_bank_details_are_not_self_editable(self, member_user, tenant):
         """A client that still sends them gets its other changes saved, without a
         step-up prompt."""
-        member = MemberFactory(
-            user=member_user, iban="DE89370400440532013000", account_owner="Ada"
-        )
+        member = MemberFactory(user=member_user)
         resp = _client_for(member_user).patch(
             URL_MY_MEMBER,
             data={
@@ -231,8 +227,6 @@ class TestMyMemberDataPatch:
 
         member.refresh_from_db()
         assert member.city == "Hamburg"
-        assert member.iban == "DE89370400440532013000"
-        assert member.account_owner == "Ada"
 
     def test_silently_drops_disallowed_fields(self, member_user, tenant):
         member = MemberFactory(user=member_user, is_trial=False, member_number=4242)

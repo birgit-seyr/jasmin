@@ -198,22 +198,16 @@ class TestSepaMandateImport:
 
 
 @pytest.mark.django_db
-class TestSepaMandateLeavesTheMemberRecordAlone:
-    """The mandate's IBAN and holder are written to the billing profile only.
-
-    ``Member.iban`` / ``Member.account_owner`` are a separate pair that
-    collection never reads; an import neither fills nor changes them.
-    """
-
+class TestSepaMandateImportWritesTheBillingProfile:
     IBAN = "CH9300762011623852957"
 
-    def _import_one(self, step_up_client, member_number: int, iban: str | None = None):
+    def _import_one(self, step_up_client, member_number: int):
         csv = (
             "Member no.,Account holder,IBAN,Ref,Signed,Paper\n"
             "member_number,account_holder,iban,sepa_mandate_reference,"
             "sepa_mandate_signed_at,sepa_mandate_paper_received_at\n"
             "integer,text,text,text,date,date\n"
-            f"{member_number},Ada Lovelace,{iban or self.IBAN},,2024-03-04,\n"
+            f"{member_number},Ada Lovelace,{self.IBAN},,2024-03-04,\n"
         ).encode()
         return step_up_client.post(
             URL,
@@ -224,34 +218,16 @@ class TestSepaMandateLeavesTheMemberRecordAlone:
             format="multipart",
         )
 
-    def test_the_member_record_gets_no_bank_details(self, step_up_client, tenant):
+    def test_the_iban_and_the_holder_are_stored(self, step_up_client, tenant):
         member = MemberFactory(member_number=4001)
-        assert not member.iban
 
         resp = self._import_one(step_up_client, 4001)
         assert resp.status_code == 200, resp.content
         assert resp.json()["successful"] == 1, resp.json()["errors"]
 
-        member.refresh_from_db()
-        assert not member.iban
-        assert not member.account_owner
         profile = BillingProfile.objects.get(member=member)
         assert profile.iban == self.IBAN
         assert profile.account_holder == "Ada Lovelace"
-
-    def test_a_stored_member_iban_stays_as_it_is(self, step_up_client, tenant):
-        existing = "DE89370400440532013000"
-        member = MemberFactory(member_number=4002, iban=existing)
-
-        resp = self._import_one(step_up_client, 4002, iban=self.IBAN)
-        assert resp.status_code == 200, resp.content
-        assert resp.json()["successful"] == 1, resp.json()["errors"]
-
-        member.refresh_from_db()
-        assert member.iban == existing, "existing member IBAN must be preserved"
-        # The mandate still records what the CSV said — the two legitimately
-        # differ here, and the mandate is the one the bank sees.
-        assert BillingProfile.objects.get(member=member).iban == self.IBAN
 
     def test_the_imported_iban_is_encrypted_at_rest(self, step_up_client, tenant):
         from django.db import connection

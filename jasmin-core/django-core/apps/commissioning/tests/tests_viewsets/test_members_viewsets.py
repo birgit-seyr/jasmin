@@ -35,8 +35,8 @@ class TestMemberViewSet:
         assert resp.status_code == status.HTTP_200_OK
         assert len(resp.data) >= 1
 
-    def test_no_answer_carries_the_records_own_bank_details(self, api_client, tenant):
-        member = MemberFactory(iban="DE89370400440532013000", account_owner="Ada")
+    def test_no_answer_carries_bank_details(self, api_client, tenant):
+        member = MemberFactory()
         detail_url = reverse("member-detail", kwargs={"pk": member.pk})
         rows = api_client.get(self.URL).data
         listed = next(row for row in rows if row["id"] == str(member.pk))
@@ -51,7 +51,7 @@ class TestMemberViewSet:
     def test_a_patch_with_bank_details_saves_only_the_rest(self, api_client, tenant):
         """A client that still sends them gets its other changes saved, without a
         step-up prompt."""
-        member = MemberFactory(iban="DE89370400440532013000", account_owner="Ada")
+        member = MemberFactory()
         resp = api_client.patch(
             reverse("member-detail", kwargs={"pk": member.pk}),
             {
@@ -64,20 +64,58 @@ class TestMemberViewSet:
         assert resp.status_code == status.HTTP_200_OK, resp.data
         member.refresh_from_db()
         assert member.city == "Hamburg"
-        assert member.iban == "DE89370400440532013000"
-        assert member.account_owner == "Ada"
 
     def test_payback_due_date_is_latest_across_coop_shares(self, api_client, tenant):
         """``member.payback_due_date`` (annotation) = the latest
-        ``payback_due_date`` across the member's coop shares; live shares
-        (NULL payback) are ignored by ``Max``."""
+        ``payback_due_date`` across the member's paid coop shares; live shares
+        have none, unpaid ones are owed nothing."""
+        paid_at = datetime.datetime(2026, 1, 5, tzinfo=datetime.UTC)
         member = MemberFactory()
-        CoopShareFactory(member=member, payback_due_date=datetime.date(2027, 1, 1))
-        CoopShareFactory(member=member, payback_due_date=datetime.date(2027, 6, 1))
-        CoopShareFactory(member=member, payback_due_date=None)
+        for payback_due_date in (
+            datetime.date(2027, 1, 1),
+            datetime.date(2027, 6, 1),
+            None,
+        ):
+            CoopShareFactory(
+                member=member, paid_at=paid_at, payback_due_date=payback_due_date
+            )
+        CoopShareFactory(member=member, payback_due_date=datetime.date(2027, 9, 1))
         resp = api_client.get(self.URL)
         row = next(r for r in resp.data if r["id"] == str(member.id))
         assert row["payback_due_date"] == "2027-06-01"
+
+    def test_only_unpaid_coop_shares_give_no_payback_due_date(self, api_client, tenant):
+        member = MemberFactory()
+        CoopShareFactory(member=member, payback_due_date=datetime.date(2027, 6, 1))
+        resp = api_client.get(self.URL)
+        row = next(r for r in resp.data if r["id"] == str(member.id))
+        assert row["payback_due_date"] is None
+
+    @pytest.mark.parametrize(
+        ("given_away", "expected"), [(3, "2025-03-01"), (2, "2027-06-01")]
+    )
+    def test_payback_due_date_leaves_out_coop_shares_given_away(
+        self, api_client, tenant, given_away, expected
+    ):
+        """The negative row of a transfer carries the date of the exit too.
+        Shares canceled before it keep their own."""
+        paid_at = datetime.datetime(2025, 1, 5, tzinfo=datetime.UTC)
+        exit_payback = datetime.date(2027, 6, 1)
+        member = MemberFactory()
+        for amount, payback_due_date in (
+            (1, datetime.date(2025, 3, 1)),
+            (3, exit_payback),
+            (-given_away, exit_payback),
+        ):
+            CoopShareFactory(
+                member=member,
+                amount_of_coop_shares=amount,
+                paid_at=paid_at,
+                payback_due_date=payback_due_date,
+            )
+        resp = api_client.get(self.URL)
+        row = next(r for r in resp.data if r["id"] == str(member.id))
+        assert row["payback_due_date"] == expected
 
     def test_coop_shares_pending_count_leaves_out_handled_shares(
         self, api_client, tenant

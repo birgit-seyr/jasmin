@@ -23,6 +23,9 @@ from django.utils import timezone
 from rest_framework import status
 
 from apps.commissioning.models import CoopShare
+from apps.commissioning.services.member_cancellation import (
+    cancel_member_with_coop_shares,
+)
 from apps.commissioning.tests.factories import CoopShareFactory, MemberFactory
 from apps.commissioning.viewsets.coop_share_viewsets import CoopShareViewSet
 from apps.shared.tenants.models import TenantSettings
@@ -316,3 +319,46 @@ class TestDepartedMemberShares:
         assert resp.status_code == status.HTTP_200_OK, resp.data
         departed_share.refresh_from_db()
         assert departed_share.note == "Paid back in cash."
+
+    def test_the_payback_date_is_answered_only_while_the_share_is_paid(
+        self, api_client, departed_share
+    ):
+        url = _detail_url(departed_share)
+        assert api_client.get(url).data["payback_due_date"] is None
+
+        paid = api_client.patch(url, {"paid_at": "2026-02-02"}, format="json")
+        assert paid.status_code == status.HTTP_200_OK, paid.data
+        assert paid.data["payback_due_date"] == "2026-06-30"
+
+        unpaid = api_client.patch(url, {"paid_at": None}, format="json")
+        assert unpaid.status_code == status.HTTP_200_OK, unpaid.data
+        assert unpaid.data["payback_due_date"] is None
+        departed_share.refresh_from_db()
+        assert departed_share.payback_due_date == datetime.date(2026, 6, 30)
+
+    def test_a_payment_entered_after_the_exit_is_due_by_the_retention_at_the_exit(
+        self, api_client, tenant
+    ):
+        settings = TenantSettings.objects.create(
+            tenant=tenant,
+            valid_from=timezone.now() - datetime.timedelta(seconds=1),
+            retention_period_cancelled_members_coop_shares_in_months=6,
+        )
+        member = MemberFactory(
+            admin_confirmed=True, entry_date=datetime.date(2024, 1, 1)
+        )
+        share = CoopShareFactory(
+            member=member, admin_confirmed=True, amount_of_coop_shares=3
+        )
+        cancel_member_with_coop_shares(
+            member, cancelled_effective_at=datetime.date(2026, 3, 31), notify=False
+        )
+        settings.retention_period_cancelled_members_coop_shares_in_months = 24
+        settings.save()
+
+        resp = api_client.patch(
+            _detail_url(share), {"paid_at": "2026-04-06"}, format="json"
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data["payback_due_date"] == "2026-09-30"

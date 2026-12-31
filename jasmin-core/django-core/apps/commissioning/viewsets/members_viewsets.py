@@ -12,7 +12,6 @@ from django.db.models import (
     DecimalField,
     F,
     IntegerField,
-    Max,
     OuterRef,
     Prefetch,
     Q,
@@ -104,6 +103,7 @@ from ..services.waiting_list_offer_service import (
 from ..utils.query_params import validate_query_params
 from ..utils.validation_utils import parse_body_date, parse_bulk_ids
 from .base_viewsets import CanBeDeletedDestroyMixin
+from .member_exit_viewsets import MemberExitMixin, parse_required_effective_at
 from .member_login_viewsets import MemberLoginMixin
 
 logger = logging.getLogger(__name__)
@@ -242,18 +242,22 @@ def _build_member_queryset(request: Request, *, filtered: bool) -> QuerySet[Memb
         )
         .values("total")
     )
-    # Latest cooperative-equity payback date across ALL the member's coop
-    # shares. ``CoopShare.payback_due_date`` is snapshotted per share when it's
-    # cancelled (NULL on live shares, so ``Max`` ignores them) — the member's
-    # effective payback date is the latest of them. Subquery (not a direct
-    # ``Max`` annotate over the reverse relation) so it doesn't fan out / clash
-    # with the other coop-share aggregates above.
+    # Latest date on which the member is owed cooperative equity.
+    # ``CoopShare.payback_due_date`` is snapshotted per share when it's
+    # cancelled, paid or not, but only a paid share is owed back, and shares
+    # given away net out: their negative row carries the date of the rows they
+    # came from.
     payback_due_date_sq = (
-        CoopShare.objects.filter(member=OuterRef("pk"))
-        .order_by()
-        .values("member")
-        .annotate(latest=Max("payback_due_date"))
-        .values("latest")
+        CoopShare.objects.filter(
+            member=OuterRef("pk"),
+            paid_at__isnull=False,
+            payback_due_date__isnull=False,
+        )
+        .values("payback_due_date")
+        .annotate(owed=Sum("amount_of_coop_shares"))
+        .filter(owed__gt=0)
+        .order_by("-payback_due_date")
+        .values("payback_due_date")[:1]
     )
     # The member's coop shares awaiting office confirmation, the queryset form
     # of ``AdminConfirmableMixin.is_pending``; none for a rejected applicant,
@@ -323,21 +327,9 @@ def _build_member_queryset(request: Request, *, filtered: bool) -> QuerySet[Memb
     return scope_to_member(queryset, request, path="pk")
 
 
-def _parse_required_effective_at(request: Request):
-    """Parse + validate a required ``effective_at`` (YYYY-MM-DD) from the body,
-    raising the project's ``CommissioningError`` envelope on missing/bad input.
-    Shared by the office + member cancellation flows."""
-    return parse_body_date(
-        request,
-        "effective_at",
-        required_code="member.cancel.effective_at_required",
-        format_code="member.cancel.effective_at_format",
-    )
-
-
 @extend_schema_view(
     # ``get_serializer_class`` serves office/staff the full ``MemberSerializer``
-    # (every model column but ``iban`` / ``account_owner`` + the office-only
+    # (every model column + the office-only
     # ``admin_confirmed_by_name`` / ``created_by_name`` / ``linked_user_info`` /
     # annotated counts) and serves a member-role caller reading their OWN row the
     # narrower ``MemberSelfReadSerializer`` (a strict SUBSET: it drops ``note`` +
@@ -349,6 +341,7 @@ def _parse_required_effective_at(request: Request):
 )
 class MemberViewSet(
     RefetchForResponseMixin,
+    MemberExitMixin,
     MemberLoginMixin,
     PIIReadLoggingMixin,
     CanBeDeletedDestroyMixin,
@@ -373,7 +366,7 @@ class MemberViewSet(
     def get_serializer_class(self):
         # ``read_permission = IsOfficeOrMember`` lets a member-role caller
         # GET their OWN row (the queryset is scoped to it). The office
-        # ``MemberSerializer`` exposes nearly every column + office-internal fields
+        # ``MemberSerializer`` exposes every column + office-internal fields
         # (free-text ``note``, the admin confirm/reject audit trail,
         # ``linked_user_info``) — ``read_only_fields`` guards writes, not
         # reads. So every caller without an office role, a member who also
@@ -720,7 +713,7 @@ class MemberViewSet(
         if member.cancelled_at is not None:
             raise MemberAlreadyCancelled("This membership is already cancelled.")
 
-        effective = _parse_required_effective_at(request)
+        effective = parse_required_effective_at(request)
         # Default: refuse if active subscriptions remain (the service raises
         # MemberHasActiveSubscriptions → 409). ``force`` bypasses the restraint
         # and ends the subscriptions as part of the cascade.

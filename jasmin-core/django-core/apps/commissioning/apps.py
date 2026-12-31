@@ -40,19 +40,17 @@ class CommissioningConfig(AppConfig):
             Subscription,
         )
 
-        # Member: full audit, but mask IBAN and contact-detail fields so the
-        # raw values never leak into the audit log itself.
+        # Member: full audit, but mask contact-detail fields so the raw values
+        # never leak into the audit log itself.
         auditlog.register(
             Member,
             mask_fields=[
-                "iban",
                 "email",
                 "email_2",
                 "email_3",
                 "address",
                 "zip_code",
                 "city",
-                "account_owner",
                 "pickup_name",
                 "note",
                 # Free-text reasons routinely hold PII; mask them here and on
@@ -61,15 +59,15 @@ class CommissioningConfig(AppConfig):
                 "cancellation_reason",
                 "admin_rejection_reason",
                 # Statutory date-of-birth (GenG §30): PII erased on deletion,
-                # special-category-adjacent. Masked like iban/email so the raw
+                # special-category-adjacent. Masked like email so the raw
                 # DoB never lands in the forever-retained auditlog change diffs.
                 # (first_name/last_name stay unmasked as audit display values.)
                 "birth_date",
             ],
         )
         # B2B counterparties. The contact carries the PII (name is an audit
-        # display value; iban / email / phone / address are masked like
-        # Member's). Registering both gives the reseller/contact change
+        # display value; iban / email / phone / address are masked).
+        # Registering both gives the reseller/contact change
         # history a GoBD/Art.17 trail — and is what makes the
         # ``_scrub_auditlog_entries`` Reseller/ContactEntity scrub on
         # anonymization act on real rows instead of an empty set.

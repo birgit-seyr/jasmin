@@ -248,8 +248,8 @@ def calculate_member_dashboard_statistics() -> dict:
     Cooperative-share figures are SUMS of ``amount_of_coop_shares`` (the number
     of shares), not row counts, each with its value: every share counted at the
     value it was subscribed at. "Live" excludes cancelled shares and the unpaid
-    ones of a rejected applicant; the payback figure is the opposite — shares
-    owed back to exited members.
+    ones of a rejected applicant; the payback figure is the opposite — paid
+    shares owed back to exited members.
     """
     from django.db.models import DecimalField, F, Sum
     from django.utils import timezone
@@ -293,7 +293,9 @@ def calculate_member_dashboard_statistics() -> dict:
         # came from, and a member whose due rows sum to zero or below owes nothing.
         due_by_member = list(
             CoopShare.objects.filter(
-                payback_due_date__isnull=False, paid_back_date__isnull=True
+                paid_at__isnull=False,
+                payback_due_date__isnull=False,
+                paid_back_date__isnull=True,
             )
             .values("member_id")
             .annotate(shares=Sum("amount_of_coop_shares"), value=worth)

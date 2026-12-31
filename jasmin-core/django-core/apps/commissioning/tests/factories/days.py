@@ -54,13 +54,13 @@ TOUR_NUMBER_CHECK = "commissioning_deliverystationday_tour_number_at_least_one"
 
 
 def store_legacy_tour_number_zero(station_day: DeliveryStationDay) -> None:
-    """Give ``station_day`` the tour 0 a row written before the
-    ``tour_number >= 1`` check may still hold in production.
+    """Give ``station_day`` the tour 0 the ``tour_number >= 1`` check refuses,
+    for the tests of code that copes with one.
 
-    The check is ``NOT VALID``, so it refuses the write; it is dropped for the
-    write and added back the same way, inside the test's transaction. Postgres
-    refuses an ALTER TABLE while the table's deferred foreign-key checks are
-    pending, so those run first.
+    The check is dropped for the write and added back as ``NOT VALID``, which
+    skips the stored row, inside the test's transaction. Postgres refuses an
+    ALTER TABLE while the table's deferred foreign-key checks are pending, so
+    those run first.
     """
     table = DeliveryStationDay._meta.db_table
     with connection.cursor() as cursor:

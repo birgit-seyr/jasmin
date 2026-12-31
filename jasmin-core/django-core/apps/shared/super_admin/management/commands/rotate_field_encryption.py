@@ -45,8 +45,8 @@ processes a model+field at a time in chunks; each chunk is its own
 transaction so a crash mid-run leaves the DB in a consistent state
 (re-running picks up where it left off — every row is idempotent).
 
-What gets touched (9 fields, 7 models)
----------------------------------------
+What gets touched (7 fields, 6 models)
+--------------------------------------
 
 Public schema:
   * ``shared.tenants.TenantEmailConfig.smtp_password``
@@ -55,8 +55,6 @@ Public schema:
 Tenant schemas (iterated per tenant via ``schema_context``):
   * ``accounts.TwoFactorDevice.key``
   * ``accounts.RecoveryCode.code``
-  * ``commissioning.Member.account_owner``
-  * ``commissioning.Member.iban``
   * ``commissioning.ContactEntity.iban``
   * ``payments.BillingProfile.iban``
   * ``payments.BillingProfile.account_holder``
@@ -94,7 +92,6 @@ TENANT_SCHEMA_TARGETS: list[tuple[str, str, list[str]]] = [
     ("accounts", "TwoFactorDevice", ["key"]),
     ("accounts", "RecoveryCode", ["code"]),
     ("commissioning", "ContactEntity", ["iban"]),
-    ("commissioning", "Member", ["account_owner", "iban"]),
     ("payments", "BillingProfile", ["iban", "account_holder"]),
 ]
 

@@ -6,6 +6,7 @@ import {
   BankDetailsIcon,
   CancelIcon,
   CoopSharesIcon,
+  EditIcon,
   EmailIcon,
   FailedIcon,
   HistoryIcon,
@@ -74,6 +75,12 @@ const BUTTON_CONFIGS: Record<string, ButtonConfig> = {
     icon: <CancelIcon className="lib-status-icon--error" />,
     className: "small-squared-button",
     labelKey: "button_library.cancel",
+  },
+  edit: {
+    type: "text",
+    icon: <EditIcon className="lib-status-icon--future-blue" />,
+    className: "small-squared-button",
+    labelKey: "button_library.edit",
   },
   ok: {
     type: "text",

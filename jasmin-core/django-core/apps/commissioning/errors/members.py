@@ -85,6 +85,27 @@ class MemberAlreadyCancelled(ConflictError):
     code = "member.already_cancelled"
 
 
+class MemberNotCancelled(ConflictError):
+    """The exit date of a membership that isn't cancelled can't be corrected."""
+
+    code = "member.not_cancelled"
+
+
+class MemberExitSharesPaidBack(ConflictError):
+    """A coop share cancelled with the membership is already paid back, so its
+    payback due date, and the exit date it follows from, stay as they are."""
+
+    code = "member.exit_shares_paid_back"
+
+
+class MemberExitSubscriptionsNotEnded(ConflictError):
+    """A forced correction to an earlier exit date couldn't end a subscription
+    that runs past it. Nothing of the correction is saved, as the subscription
+    would go on delivering and charging after the exit."""
+
+    code = "member.exit_subscriptions_not_ended"
+
+
 class MemberExitBeforeTransfer(BadRequestError):
     """A member's exit is dated before one of their own coop share transfers,
     given or received. Their shares would stop counting at the exit while the

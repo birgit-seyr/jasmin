@@ -18,11 +18,7 @@ import { useTranslation } from "react-i18next";
 // modal transitively depends back on the barrel (via the ``hooks`` barrel).
 import { useAdminConfirmationModalMembers } from "@features/members/hooks/modals/useAdminConfirmationModalMembers";
 import { useRejectMemberModal } from "@features/members/hooks/modals/useRejectMemberModal";
-import {
-  CancelMembershipModal,
-  CoopSharesModal,
-  MemberEmailsModal,
-} from "@features/members/modals";
+import { CoopSharesModal, MemberEmailsModal } from "@features/members/modals";
 import { AdminConfirmationModalMembers } from "@features/members/modals/AdminConfirmationModalMembers";
 import ExportCsvMemberRegister from "@features/members/modals/ExportCsvMemberRegister";
 import { RejectMemberModal } from "@features/members/modals/RejectMemberModal";
@@ -62,6 +58,7 @@ import MembersImportModal from "@features/members/modals/MembersImportModal";
 import CoopShareImportModal from "@features/members/modals/CoopShareImportModal";
 import MemberAttentionChips from "@features/members/components/MemberAttentionChips";
 import MemberStatsCards from "@features/members/components/MemberStatsCards";
+import MembershipExitModals from "@features/members/components/MembershipExitModals";
 import { useMemberAttentionFilter } from "@features/members/hooks/useMemberAttentionFilter";
 import { useMemberListCache } from "@features/members/hooks/useMemberListCache";
 import {
@@ -129,7 +126,7 @@ export default function Members() {
   const [loggingRecord, setLoggingRecord] = useState<MemberRecord | null>(null);
   const [exportCsvVisible, setExportCsvVisible] = useState(false);
   const [emailsRecord, setEmailsRecord] = useState<MemberRecord | null>(null);
-  const [cancelRecord, setCancelRecord] = useState<MemberRecord | null>(null);
+  const [exitRecord, setExitRecord] = useState<MemberRecord | null>(null);
   const [sepaSetupMemberId, setSepaSetupMemberId] = useState<string | null>(
     null,
   );
@@ -603,17 +600,18 @@ export default function Members() {
         readOnly: true,
         disabled: true,
         render: (_: unknown, record: MemberRecord) => {
-          // Office-cancel a membership. Only confirmed, not-yet-cancelled
-          // members; placeholder rows excluded. Force-cancel — cascades to
-          // coop shares + ends subscriptions server-side.
-          if (isNewRow(record)) return null;
-          if (!record.admin_confirmed) return null;
-          if (record.cancelled_at) return null;
+          // Only confirmed members have a membership to end; once it is
+          // cancelled, the button corrects the exit date instead.
+          if (isNewRow(record) || !record.admin_confirmed) return null;
           return (
             <StatusButton
-              variant="cancel"
-              onClick={() => setCancelRecord(record)}
-              tooltip={t("members.cancel_membership_button_tooltip")}
+              variant={record.cancelled_at ? "edit" : "cancel"}
+              onClick={() => setExitRecord(record)}
+              tooltip={
+                record.cancelled_at
+                  ? t("members.correct_exit_date")
+                  : t("members.cancel_membership_button_tooltip")
+              }
               showTooltip
             />
           );
@@ -871,20 +869,16 @@ export default function Members() {
         memberEntryDate={coopSharesRecord?.entry_date ?? null}
       />
 
-      <CancelMembershipModal
-        open={cancelRecord !== null}
-        onClose={() => setCancelRecord(null)}
-        memberId={cancelRecord?.id ?? null}
-        memberName={
-          cancelRecord
-            ? `${cancelRecord.first_name || ""} ${cancelRecord.last_name || ""}`.trim()
-            : undefined
-        }
-        onCancelled={() => {
-          patchRowById(cancelRecord?.id, {
-            cancelled_at: new Date().toISOString(),
-          });
+      <MembershipExitModals
+        record={exitRecord}
+        onClose={() => setExitRecord(null)}
+        onCancelled={(memberId) => {
+          patchRowById(memberId, { cancelled_at: new Date().toISOString() });
           invalidateMembersList();
+        }}
+        onCorrected={(member) => {
+          patchRowById(member.id, { ...member });
+          refreshStatistics();
         }}
       />
 

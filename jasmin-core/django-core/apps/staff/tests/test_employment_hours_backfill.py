@@ -39,7 +39,12 @@ def employment(tenant):
     state = MigrationLoader(connection).project_state(
         ("staff", "0006_absencecategory_is_default_and_more")
     )
-    return state.apps.get_model("staff", "Employment")
+    model = state.apps.get_model("staff", "Employment")
+    # The schema has no such table any more; this one goes with the test's
+    # transaction.
+    with connection.schema_editor() as editor:
+        editor.create_model(model)
+    return model
 
 
 def _employed(employment, employee, valid_from: date, hours: str):

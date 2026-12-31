@@ -1,6 +1,6 @@
 """Member auditlog masking — PII must not land in change diffs.
 
-``Member`` is auditlog-registered with ``mask_fields`` so the raw IBAN,
+``Member`` is auditlog-registered with ``mask_fields`` so the raw
 email, address etc. never reach ``auditlog_logentry.changes`` (which is
 retained forever): each of their values is stored as ``AUDIT_LOG_MASK``.
 ``birth_date`` is the statutory GenG date-of-birth — PII_IMMEDIATE for erasure
@@ -41,14 +41,3 @@ class TestMemberAuditlogMasking:
 
         update = _latest_update(member)
         assert update.changes["birth_date"] == [AUDIT_LOG_MASK, AUDIT_LOG_MASK]
-
-    def test_iban_is_masked_in_full(self, tenant):
-        """Nothing of the IBAN is kept, not even the second half auditlog's own
-        default mask would."""
-        user = JasminUserFactory()
-        member = MemberFactory(user=user, iban="DE89370400440532013000")
-        member.iban = "AT611904300234573201"
-        member.save()
-
-        update = _latest_update(member)
-        assert update.changes["iban"] == [AUDIT_LOG_MASK, AUDIT_LOG_MASK]

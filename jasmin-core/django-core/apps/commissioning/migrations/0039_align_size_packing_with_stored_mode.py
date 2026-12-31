@@ -9,6 +9,10 @@ settings counted as "boxes"; a farm in "mixed" keeps its flags.
 
 Irreversible on purpose: the flags it overwrites decided nothing, so the
 reverse is a no-op.
+
+Both public tables are read by the columns needed here alone: a new farm runs
+this on its own schema when they are already fully migrated, without the
+columns later migrations drop.
 """
 
 from django.db import migrations
@@ -17,25 +21,27 @@ from django.utils import timezone
 
 
 def align_size_packing_with_stored_mode(apps, schema_editor):
-    tenant = (
+    tenant_id = (
         apps.get_model("tenants", "Tenant")
         .objects.filter(schema_name=schema_editor.connection.schema_name)
+        .values_list("pk", flat=True)
         .first()
     )
-    if tenant is None:
+    if tenant_id is None:
         return
     now = timezone.now()
-    settings = (
+    stored_mode = (
         apps.get_model("tenants", "TenantSettings")
         .objects.filter(
             Q(valid_until__gt=now) | Q(valid_until__isnull=True),
-            tenant=tenant,
+            tenant_id=tenant_id,
             valid_from__lte=now,
         )
         .order_by("-valid_from", "-created_at", "-id")
+        .values_list("packing_mode", flat=True)
         .first()
     )
-    mode = settings.packing_mode if settings is not None else "BOXES"
+    mode = stored_mode if stored_mode is not None else "BOXES"
     if mode == "MIXED":
         return
     apps.get_model("commissioning", "ShareTypeVariation").objects.update(

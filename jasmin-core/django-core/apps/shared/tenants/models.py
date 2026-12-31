@@ -482,7 +482,8 @@ class TenantSettings(JasminModel):
     # After a member is cancelled, their cooperative shares stay in the
     # Genossenschaft for this many months before they are due to be paid back
     # (the share's ``payback_due_date`` is snapshotted at cancellation =
-    # cancelled_effective_at + this). 0 = due immediately on exit.
+    # cancelled_effective_at + this, and owed only on a paid share). 0 = due
+    # immediately on exit.
     retention_period_cancelled_members_coop_shares_in_months = (
         models.PositiveIntegerField(default=0)
     )

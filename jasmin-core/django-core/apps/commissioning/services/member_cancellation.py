@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from django.db import DatabaseError, transaction
 from django.db.models import DateField, F, Max, Q, Value
@@ -41,6 +41,9 @@ from core.tenant_db import connection
 from ..errors import (
     MemberAlreadyCancelled,
     MemberExitBeforeTransfer,
+    MemberExitSharesPaidBack,
+    MemberExitSubscriptionsNotEnded,
+    MemberNotCancelled,
     MemberSubscriptionUnderNotice,
 )
 from ..models import CoopShare, CoopShareTransfer, Member
@@ -57,8 +60,8 @@ class MemberCancellation:
     subscriptions_not_ended: list[str]
 
 
-def lock_open_subscriptions(member_id: str) -> None:
-    """Lock the member's subscriptions not cancelled yet, in pk order.
+def lock_subscriptions(member_id: str) -> None:
+    """Lock the member's subscriptions in pk order, those under notice included.
 
     A member exit writes them after the member's row, while a reject locks the
     open subscriptions before the member and a subscription confirm locks its
@@ -69,7 +72,7 @@ def lock_open_subscriptions(member_id: str) -> None:
     from ..models import Subscription
 
     list(
-        Subscription.objects.filter(member_id=member_id, cancelled_at__isnull=True)
+        Subscription.objects.filter(member_id=member_id)
         .select_for_update()
         .order_by("pk")
         .values_list("pk", flat=True)
@@ -142,8 +145,8 @@ def cancel_member_with_coop_shares(
     # cancellation of the same member waits for the first and is refused. Only
     # the row: GDPR erasure has written it before it gets here, so taking the
     # transfer's advisory lock now could deadlock with a transfer waiting for it.
-    # The subscriptions come first (see ``lock_open_subscriptions``).
-    lock_open_subscriptions(member.pk)
+    # The subscriptions come first (see ``lock_subscriptions``).
+    lock_subscriptions(member.pk)
     locked = Member.objects.select_for_update().only("cancelled_at").get(pk=member.pk)
     if locked.cancelled_at is not None:
         raise MemberAlreadyCancelled("This membership is already cancelled.")
@@ -253,7 +256,9 @@ def _cascade_cancel_coop_shares(
     still-open CoopShare for the member in a single UPDATE (avoids per-share
     ``.save()`` and the Python loop). The retention window is snapshotted
     per-share so a later retention-setting change doesn't move already-
-    cancelled members' due dates."""
+    cancelled members' due dates. Unpaid shares get the date too, so that a
+    payment entered after the exit is due by the retention in force at the exit;
+    it is owed only while ``paid_at`` is set."""
     from dateutil.relativedelta import relativedelta
 
     from apps.shared.tenants.models import TenantSettings
@@ -293,6 +298,106 @@ def cancel_coop_shares_of_departed_member(member: Member) -> None:
         effective=effective,
         cancelled_by=member.cancelled_by,
     )
+
+
+@transaction.atomic
+def correct_exit_date(
+    member: Member, *, exit_date: date, force: bool = False, corrected_by=None
+) -> None:
+    """Move the exit date of a cancelled membership that was entered wrongly,
+    with the coop shares the exit cancelled.
+
+    Each of those shares keeps the retention its payback due date was computed
+    with, whatever the tenant's setting says today. Shares cancelled earlier,
+    and those a transfer settled, keep their dates. ``cancelled_at``, the day
+    the exit was recorded, stays, and no email is sent.
+
+    Refused for a member who hasn't cancelled (:class:`MemberNotCancelled`),
+    before one of the member's coop share transfers
+    (:class:`MemberExitBeforeTransfer`) and once one of the shares is paid back
+    (:class:`MemberExitSharesPaidBack`).
+
+    A subscription the exit ended doesn't start again on a later date. A move to
+    an earlier date is refused while a subscription would run past the exit
+    week, or past this week for an exit in the past, whose boxes were handed
+    out. With ``force`` it ends those subscriptions too, as a forced exit on
+    that date would (:func:`_end_subscriptions_past_exit`).
+    """
+    from dateutil.relativedelta import relativedelta
+
+    from ..utils.iso_week_utils import next_sunday
+
+    if force:
+        # Before the member's row (see ``lock_subscriptions``).
+        lock_subscriptions(member.pk)
+    member = Member.objects.select_for_update().get(pk=member.pk)
+    if member.cancelled_at is None:
+        raise MemberNotCancelled("This membership is not cancelled.")
+    previous = member.cancelled_effective_at or timezone.localdate(member.cancelled_at)
+
+    latest_transfer = latest_coop_share_transfer_date(member)
+    if latest_transfer is not None and exit_date < latest_transfer:
+        raise MemberExitBeforeTransfer(transfer_date=latest_transfer.isoformat())
+    if exit_date < previous and not force:
+        runs_at_most_to = next_sunday(max(exit_date, timezone.localdate()))
+        _assert_no_active_subscription(
+            member, today=runs_at_most_to + timedelta(days=1)
+        )
+        _assert_no_notice_runs_past(member, exit_date=runs_at_most_to)
+
+    # The exit stamps its shares with the member's own ``cancelled_at``.
+    shares = list(
+        CoopShare.objects.select_for_update().filter(
+            member=member,
+            cancelled_at=member.cancelled_at,
+            settled_by_transfer__isnull=True,
+        )
+    )
+    if any(share.paid_back_date is not None for share in shares):
+        raise MemberExitSharesPaidBack(
+            "A cooperative share of this exit is already paid back."
+        )
+
+    member.cancelled_effective_at = exit_date
+    member.save(update_fields=["cancelled_effective_at"])
+    for share in shares:
+        due = share.payback_due_date
+        if due is not None:
+            exited = share.cancelled_effective_at or previous
+            # Whole months: adding months only ever shortens the day.
+            retention_months = (due.year - exited.year) * 12 + due.month - exited.month
+            due = exit_date + relativedelta(months=retention_months)
+        update_and_log([share], cancelled_effective_at=exit_date, payback_due_date=due)
+
+    if force:
+        _end_subscriptions_past_exit(
+            member, exit_date=exit_date, cancelled_by=corrected_by
+        )
+
+
+def _end_subscriptions_past_exit(
+    member: Member, *, exit_date: date, cancelled_by
+) -> None:
+    """End the subscriptions that run past a corrected exit date, those under
+    notice included, the way a forced exit does: boxes up to the end of the
+    current week stay, except in onboarding mode, and locked charges too.
+
+    Raises :class:`MemberExitSubscriptionsNotEnded` when one can't be ended, so
+    that the caller's transaction undoes the whole correction.
+    """
+    now = timezone.now()
+    today = timezone.localdate()
+    _, not_shortened = _shorten_notices(
+        member, now=now, effective=exit_date, cancelled_by=cancelled_by, today=today
+    )
+    _, not_ended = _cancel_active_subscriptions(
+        member, now=now, effective=exit_date, cancelled_by=cancelled_by, today=today
+    )
+    if not_shortened or not_ended:
+        raise MemberExitSubscriptionsNotEnded(
+            "A subscription that runs past the new exit date could not be ended, "
+            "so the exit date was not changed."
+        )
 
 
 def _cancel_active_subscriptions(

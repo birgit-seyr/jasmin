@@ -9,10 +9,8 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
 from django.utils import timezone
-from encrypted_model_fields.fields import EncryptedCharField
 
 from apps.shared.audit_log import update_and_log
-from apps.shared.iban_validator import validate_iban
 
 from .base import JasminModel
 from .choices import InvitationStatus
@@ -98,14 +96,6 @@ class Member(
         default=0
     )  # this means rate payment / monthly
 
-    # Payment data — encrypted at rest. SEPA + bank-account info is
-    # the highest-sensitivity PII on this model; column ciphertext
-    # protects against partial DB-only breaches. Decryption is
-    # transparent on Python-side access, so callers don't change.
-    account_owner = EncryptedCharField(max_length=255, blank=True, null=True)
-    iban = EncryptedCharField(
-        max_length=34, blank=True, null=True, validators=[validate_iban]
-    )
     sepa_consent = models.DateTimeField(blank=True, null=True)
     withdrawal_consent = models.DateTimeField(blank=True, null=True)
     privacy_consent = models.DateTimeField(blank=True, null=True)
@@ -456,11 +446,11 @@ class CoopShare(JasminModel, PayableMixin, AdminConfirmableMixin, CancellableMix
         default=False
     )  # for increases of the originally mandatory amount of coop shares
     note = models.TextField(blank=True, null=True)
-    # Cooperative-equity payback after the member exits. ``payback_due_date`` is
-    # snapshotted when the member is cancelled (= cancelled_effective_at +
-    # TenantSettings.retention_period_cancelled_members_coop_shares_in_months),
-    # so it stays frozen even if the tenant later changes the retention. The
-    # office stamps ``paid_back_date`` when the share value is actually returned.
+    # Snapshotted at the exit (= cancelled_effective_at + TenantSettings.
+    # retention_period_cancelled_members_coop_shares_in_months), on unpaid shares
+    # too: a payment entered later is then due by the retention in force at the
+    # exit. It is owed only while ``paid_at`` is set. The office stamps
+    # ``paid_back_date`` when the share value is actually returned.
     payback_due_date = models.DateField(blank=True, null=True)
     paid_back_date = models.DateField(blank=True, null=True)
     # The transfer that created this row: the giving member's negative row or the

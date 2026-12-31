@@ -139,6 +139,7 @@ class TestMemberDashboardStatistics:
         today = timezone.localdate()
         due = {
             "admin_confirmed": True,
+            "paid_at": timezone.now(),
             "cancelled_at": timezone.now(),
             "cancelled_effective_at": today,
             "payback_due_date": today,
@@ -159,6 +160,30 @@ class TestMemberDashboardStatistics:
 
         stats = calculate_member_dashboard_statistics()
 
+        assert stats["payback_due_coop_shares"] == 2.0
+        assert stats["payback_due_coop_shares_value"] == Decimal("240.00")
+
+    def test_a_cancelled_share_is_owed_back_only_once_paid(self, tenant):
+        today = timezone.localdate()
+        share = CoopShareFactory(
+            member=MemberFactory(admin_confirmed=True),
+            amount_of_coop_shares=2,
+            value_one_coop_share=120,
+            admin_confirmed=True,
+            paid_at=None,
+            cancelled_at=timezone.now(),
+            cancelled_effective_at=today,
+            payback_due_date=today,
+        )
+
+        stats = calculate_member_dashboard_statistics()
+        assert stats["payback_due_coop_shares"] == 0.0
+        assert stats["payback_due_coop_shares_value"] == Decimal("0.00")
+
+        share.paid_at = timezone.now()
+        share.save()
+
+        stats = calculate_member_dashboard_statistics()
         assert stats["payback_due_coop_shares"] == 2.0
         assert stats["payback_due_coop_shares_value"] == Decimal("240.00")
 

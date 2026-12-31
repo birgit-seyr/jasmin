@@ -335,7 +335,8 @@ export default function CoopSharesModal({
       },
       {
         // Read-only — snapshotted server-side at member cancellation
-        // (= exit date + retention months). Populated only on cancelled shares.
+        // (= exit date + retention months). Only on cancelled shares that were
+        // paid.
         title: t("members.payback_due_date"),
         dataIndex: "payback_due_date",
         key: "payback_due_date",

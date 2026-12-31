@@ -103,12 +103,10 @@ class MemberSerializer(
     deletable_exclude = ("UserInvitation", "DeletionRequest")
     linked_user_info = serializers.SerializerMethodField()
     active_subscriptions_count = serializers.IntegerField(read_only=True)
-    # Sum of ``CoopShare.amount_of_coop_shares`` across this member's
-    # shares, annotated by ``_build_member_queryset``. Used by the
-    # office UI to display the share count next to the per-row
-    # coopshares button and to paint the button red when a non-trial
-    # member has zero shares (violates the GenG min-equity invariant
-    # enforced by ``CoopShareService.assert_member_total_within_bounds``).
+    # Sum of ``CoopShare.amount_of_coop_shares`` across this member's shares,
+    # annotated by ``_build_member_queryset``. The office UI shows it next to
+    # the per-row coopshares button, red when a non-trial member has none
+    # (``CoopShareService.assert_member_total_within_bounds``).
     coop_shares_total = serializers.DecimalField(
         max_digits=10, decimal_places=2, read_only=True
     )
@@ -120,19 +118,13 @@ class MemberSerializer(
     # annotated by ``_build_member_queryset``. Drives the gold pending-count
     # badge on the office Members table's coop-shares button + the detail card.
     coop_shares_pending_count = serializers.IntegerField(read_only=True)
-    # Latest cooperative-equity payback date across the member's coop shares
-    # (``Max(coopshare.payback_due_date)``), annotated in
-    # ``_build_member_queryset``. NOT a Member model column — it's derived from
-    # the per-share snapshots so the office sees the member's effective payback
-    # deadline on the list / detail without joining coop shares client-side.
+    # Latest date on which the member is owed something for paid coop shares,
+    # annotated in ``_build_member_queryset`` from the per-share snapshots.
     payback_due_date = serializers.DateField(read_only=True, allow_null=True)
 
     class Meta:
         model = Member
-        # A member's bank account is the one of their SEPA mandate
-        # (``payments.BillingProfile``). The record's own two columns are
-        # neither answered nor accepted here.
-        exclude = ("iban", "account_owner")
+        fields = "__all__"
         # Fields the office must NEVER set via a direct PATCH —
         # every one of these is owned by a dedicated service / flow
         # that maintains the legal or audit-trail invariants the
@@ -391,33 +383,28 @@ class MemberSelfReadSerializer(serializers.ModelSerializer):
     """Member-role read of their OWN Member row on ``MemberViewSet``
     (list/retrieve).
 
-    The office ``MemberSerializer`` serialises every column but the record's
-    own bank columns, plus admin/creator name lookups and a
-    ``linked_user_info`` snapshot — which exposes office-internal data a
-    member must never read about themselves: the free-text ``note`` and the
-    admin confirm/reject audit trail (who confirmed/rejected them, when, and
-    why). ``read_only_fields`` only controls writability, not read exposure,
-    so the office serializer leaks these on a member self-read. This
-    serializer drops them; member
-    self-EDIT still goes through the dedicated ``MyMemberDataView``
-    allowlist, so nothing here needs to be writable."""
+    The office ``MemberSerializer`` serialises every column, plus admin/creator
+    name lookups and a ``linked_user_info`` snapshot — which exposes
+    office-internal data a member must never read about themselves: the
+    free-text ``note`` and the admin confirm/reject audit trail (who
+    confirmed/rejected them, when, and why). ``read_only_fields`` only controls
+    writability, not read exposure, so the office serializer leaks these on a
+    member self-read. This serializer drops them; member self-EDIT still goes
+    through the dedicated ``MyMemberDataView`` allowlist, so nothing here needs
+    to be writable."""
 
     class Meta:
         model = Member
         # Drop the office-internal columns; the SerializerMethodFields the
         # office serializer adds (linked_user_info, admin_confirmed_by_name,
         # created_by_name) are simply not declared here, so they never
-        # appear. Everything else is the member's own data (Art. 15). The
-        # record's own bank columns stay out too: the member's bank account is
-        # the one of their SEPA mandate.
+        # appear. Everything else is the member's own data (Art. 15).
         exclude = (
             "note",
             "admin_confirmed_at",
             "admin_confirmed_by",
             "admin_rejected_at",
             "admin_rejection_reason",
-            "iban",
-            "account_owner",
             "sepa_consent",
         )
 
@@ -934,16 +921,15 @@ class CoopShareSerializer(
     class Meta:
         model = CoopShare
         fields = "__all__"
-        # These are owned by dedicated services (cancel_member_with_coop_shares
-        # / the admin-confirm action) and the GenG §30/§31 audit trail — a generic
-        # office PATCH must never set them (would falsify cancelled_by/audit and
-        # let admin_confirmed be forged). Mirrors MemberSerializer.read_only_fields.
+        # Owned by dedicated services (cancel_member_with_coop_shares, the
+        # admin-confirm action): a generic office PATCH would falsify the GenG
+        # §30/§31 audit trail. Mirrors MemberSerializer.read_only_fields.
         read_only_fields = (
             *CANCELLATION_READONLY_FIELDS,
             *ADMIN_CONFIRMATION_READONLY_FIELDS,
-            # Snapshotted server-side at member cancellation. ``paid_at`` and
-            # ``paid_back_date`` are intentionally NOT here — the office enters
-            # them when the share is paid and returned.
+            # Snapshotted at the exit, on unpaid shares too, but answered only
+            # once paid: nothing is owed before. ``paid_at`` / ``paid_back_date``
+            # are NOT here: the office enters them.
             "payback_due_date",
             # Written only by the transfer service.
             "transfer",
@@ -996,6 +982,12 @@ class CoopShareSerializer(
             # lock.
             CoopShareService.apply_confirmed_share_edit_lock(self.instance, attrs)
         return super().validate(attrs)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.paid_at is None:
+            data["payback_due_date"] = None
+        return data
 
 
 class AdminConfirmationRequestSerializer(serializers.Serializer):

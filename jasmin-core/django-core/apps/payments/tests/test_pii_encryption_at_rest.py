@@ -8,7 +8,7 @@ The contract this test enforces:
      ``pg_dump`` / raw SQL access yields encrypted bytes only.
   3. Same plaintext re-encrypted yields *different* ciphertext
      (Fernet uses a random IV). This matters: an attacker with raw
-     DB access must not be able to correlate members by spotting
+     DB access must not be able to correlate people by spotting
      identical ciphertext for the same shared IBAN.
   4. ``BillingProfile.sepa_mandate_reference`` is deliberately NOT
      encrypted (so its ``unique=True`` constraint still works) —
@@ -23,7 +23,7 @@ import pytest
 from django.core.exceptions import FieldError
 from django.db import connection
 
-from apps.commissioning.models import ContactEntity, Member
+from apps.commissioning.models import ContactEntity
 from apps.commissioning.tests.factories.basics import ContactEntityFactory
 from apps.commissioning.tests.factories.members import MemberFactory
 from apps.payments.constants import PaymentMethodOptions
@@ -48,49 +48,6 @@ def _raw(table: str, column: str, pk) -> str | None:
     return row[0] if row else None
 
 
-class TestMemberBankFieldsEncryption:
-    def test_iban_roundtrip_returns_plaintext(self, tenant):
-        member = MemberFactory(iban=SAMPLE_IBAN, account_owner="Alice Schmidt")
-        member.refresh_from_db()
-        assert member.iban == SAMPLE_IBAN
-        assert member.account_owner == "Alice Schmidt"
-
-    def test_iban_stored_as_ciphertext(self, tenant):
-        member = MemberFactory(iban=SAMPLE_IBAN)
-        raw_iban = _raw("commissioning_member", "iban", member.pk)
-        assert raw_iban is not None
-        assert raw_iban != SAMPLE_IBAN
-        # Defence in depth: even a substring of the plaintext must
-        # not appear in the ciphertext.
-        assert "DE89" not in raw_iban
-
-    def test_account_owner_stored_as_ciphertext(self, tenant):
-        member = MemberFactory(account_owner="Alice Schmidt")
-        raw = _raw("commissioning_member", "account_owner", member.pk)
-        assert raw is not None
-        assert raw != "Alice Schmidt"
-        assert "Schmidt" not in raw
-
-    def test_same_iban_yields_different_ciphertext(self, tenant):
-        m1 = MemberFactory(iban=SAMPLE_IBAN)
-        m2 = MemberFactory(iban=SAMPLE_IBAN)
-        c1 = _raw("commissioning_member", "iban", m1.pk)
-        c2 = _raw("commissioning_member", "iban", m2.pk)
-        assert c1 != c2, (
-            "Fernet must use a random IV per encryption — otherwise an "
-            "attacker with raw DB access can group members by IBAN."
-        )
-
-    def test_null_iban_stays_null(self, tenant):
-        """No spurious encryption of NULL values — the column must
-        still allow NULL after the alter, and reading it back yields
-        None, not an empty ciphertext."""
-        member = MemberFactory(iban=None)
-        member.refresh_from_db()
-        assert member.iban is None
-        assert _raw("commissioning_member", "iban", member.pk) is None
-
-
 class TestContactEntityIbanEncryption:
     def test_iban_roundtrip(self, tenant):
         entity = ContactEntityFactory(
@@ -106,6 +63,24 @@ class TestContactEntityIbanEncryption:
         raw = _raw("commissioning_contactentity", "iban", entity.pk)
         assert raw is not None
         assert raw != SAMPLE_IBAN
+
+    def test_same_iban_yields_different_ciphertext(self, tenant):
+        first = ContactEntityFactory(iban=SAMPLE_IBAN)
+        second = ContactEntityFactory(iban=SAMPLE_IBAN)
+        c1 = _raw("commissioning_contactentity", "iban", first.pk)
+        c2 = _raw("commissioning_contactentity", "iban", second.pk)
+        assert c1 != c2, (
+            "Fernet must use a random IV per encryption — otherwise an "
+            "attacker with raw DB access can group contacts by IBAN."
+        )
+
+    def test_null_iban_stays_null(self, tenant):
+        """NULL isn't encrypted: reading it back yields None, not an empty
+        ciphertext."""
+        entity = ContactEntityFactory(iban=None)
+        entity.refresh_from_db()
+        assert entity.iban is None
+        assert _raw("commissioning_contactentity", "iban", entity.pk) is None
 
 
 class TestBillingProfileBankFieldsEncryption:
@@ -156,12 +131,12 @@ class TestEncryptedFieldsRejectQueryByValue:
 
     def test_filter_by_encrypted_iban_is_refused(self, tenant):
         with pytest.raises(FieldError):
-            Member.objects.filter(iban=SAMPLE_IBAN).count()
+            BillingProfile.objects.filter(iban=SAMPLE_IBAN).count()
 
     def test_filter_by_encrypted_contactentity_iban_is_refused(self, tenant):
         with pytest.raises(FieldError):
             ContactEntity.objects.filter(iban=SAMPLE_IBAN).count()
 
     def test_isnull_still_works(self, tenant):
-        MemberFactory(iban=SAMPLE_IBAN)
-        assert Member.objects.filter(iban__isnull=False).exists()
+        ContactEntityFactory(iban=SAMPLE_IBAN)
+        assert ContactEntity.objects.filter(iban__isnull=False).exists()

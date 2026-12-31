@@ -40,8 +40,12 @@ const pageState = vi.hoisted(() => ({
   rows: [] as Array<Record<string, unknown>>,
   columns: [] as Array<Record<string, unknown>>,
   invitationDisabledReason: undefined as string | null | undefined,
-  // What the cancel, confirm and reject modals call once the server answered.
+  // What the cancel, correct-exit-date, confirm and reject modals call once the
+  // server answered.
   onCancelled: undefined as (() => void) | undefined,
+  onCorrected: undefined as
+    | ((member: Record<string, unknown>) => void)
+    | undefined,
   onConfirm: undefined as ((body: unknown) => Promise<void>) | undefined,
   onReject: undefined as (() => Promise<void>) | undefined,
   // What the login dialog calls to invite a row, and what the invitation
@@ -233,6 +237,22 @@ vi.mock("@features/members/modals", () => ({
   }) => {
     pageState.onCancelled = onCancelled;
     return open ? <div data-testid="cancel-membership-modal" /> : null;
+  },
+}));
+vi.mock("@features/members/modals/CorrectExitDateModal", () => ({
+  default: ({
+    open,
+    exitDate,
+    onCorrected,
+  }: {
+    open?: boolean;
+    exitDate?: string | null;
+    onCorrected?: (member: Record<string, unknown>) => void;
+  }) => {
+    pageState.onCorrected = onCorrected;
+    return open ? (
+      <div data-testid="correct-exit-date-modal" data-exit-date={exitDate} />
+    ) : null;
   },
 }));
 // The office records a member's SEPA mandate from the list.
@@ -488,6 +508,76 @@ describe("Members bank details", () => {
     const dialog = await screen.findByTestId("sepa-setup-modal");
     expect(dialog).toHaveAttribute("data-member", "m-1");
     expect(dialog).toHaveAttribute("data-office", "true");
+  });
+});
+
+describe("Members exit button", () => {
+  type Button = React.ReactElement<{ variant: string; onClick: () => void }>;
+
+  function exitButton(record: Record<string, unknown>): Button | null {
+    const cell = column("cancel").render as (
+      value: unknown,
+      record: Record<string, unknown>,
+    ) => Button | null;
+    return cell(null, record);
+  }
+
+  const active = { key: "m-1", id: "m-1", admin_confirmed: true };
+  const cancelled = {
+    ...active,
+    cancelled_at: "2026-03-31T10:00:00Z",
+    cancelled_effective_at: "2026-12-31",
+  };
+
+  it("cancels a running membership", async () => {
+    renderMembers();
+    await screen.findByTestId("editable-table");
+
+    const button = exitButton(active);
+    expect(button?.props.variant).toBe("cancel");
+    act(() => button!.props.onClick());
+
+    expect(
+      await screen.findByTestId("cancel-membership-modal"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("correct-exit-date-modal"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("corrects the exit date of a cancelled membership and updates its row", async () => {
+    const client = makeQueryClient();
+    client.setQueryDefaults(["members", "list"], { gcTime: Infinity });
+    client.setQueryData(["members", "list"], [cancelled]);
+    renderMembers(client);
+    await screen.findByTestId("editable-table");
+
+    const button = exitButton(cancelled);
+    expect(button?.props.variant).toBe("edit");
+    act(() => button!.props.onClick());
+
+    const dialog = await screen.findByTestId("correct-exit-date-modal");
+    expect(dialog).toHaveAttribute("data-exit-date", "2026-12-31");
+    expect(
+      screen.queryByTestId("cancel-membership-modal"),
+    ).not.toBeInTheDocument();
+
+    act(() =>
+      pageState.onCorrected!({
+        id: "m-1",
+        cancelled_effective_at: "2027-12-31",
+      }),
+    );
+    expect(client.getQueryData(["members", "list"])).toEqual([
+      { ...cancelled, cancelled_effective_at: "2027-12-31" },
+    ]);
+  });
+
+  it("offers neither for an applicant", async () => {
+    renderMembers();
+    await screen.findByTestId("editable-table");
+
+    expect(exitButton({ ...active, admin_confirmed: false })).toBeNull();
   });
 });
 

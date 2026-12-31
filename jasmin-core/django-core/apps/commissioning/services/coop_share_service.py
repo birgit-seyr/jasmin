@@ -63,9 +63,9 @@ class CoopShareService:
     CONFIRMED_EDITABLE_FIELDS = frozenset(
         {"note", "paid_at", "paid_back_date", "cancellation_reason"}
     )
-    # The per-share value snapshot (GenG §31). On a confirmed share a differing
-    # value is dropped and the snapshot kept, instead of refusing the save —
-    # refusing would block every note / paid-back edit on that share from a
+    # The per-share value snapshot (equity history). On a confirmed share a
+    # differing value is dropped and the snapshot kept, instead of refusing the
+    # save — refusing would block every note / paid-back edit on that share from a
     # client that sends the tenant's current value once that value changes.
     CONFIRMED_SNAPSHOT_FIELDS = frozenset({"value_one_coop_share"})
 
@@ -409,7 +409,7 @@ class CoopShareService:
         from apps.commissioning.models import CoopShare, CoopShareTransfer, Member
         from apps.commissioning.services.member_cancellation import (
             cancel_member_with_coop_shares,
-            lock_open_subscriptions,
+            lock_subscriptions,
         )
         from apps.commissioning.services.trial_conversion import (
             convert_trial_member_on_first_coop_share,
@@ -427,7 +427,7 @@ class CoopShareService:
         for member_id in sorted({str(from_member.pk), str(to_member.pk)}):
             acquire_advisory_xact_lock(f"coop_share_bounds:{member_id}")
         # Before the members, as the giver's cancellation below takes them.
-        lock_open_subscriptions(from_member.pk)
+        lock_subscriptions(from_member.pk)
         locked = {
             member.pk: member
             for member in Member.objects.select_for_update()
