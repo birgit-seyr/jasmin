@@ -19,7 +19,7 @@ import {
   PackingStationSelector,
   TourSelector,
 } from "@features/commissioning/selectors";
-import { EmptyHint, LoadFailedAlert, MobileStack, PageHeader } from "@shared/ui";
+import { EmptyHint, MobileStack, PageHeader } from "@shared/ui";
 import {
   EditableTable,
   READ_ONLY_PERMISSION,
@@ -175,7 +175,8 @@ function usePackingScope({
     selectedDeliveryStation,
     setSelectedDeliveryStation,
     partOfDayLabel,
-    isStationOfDay,
+    /** No station is asked for, or one of the day's is picked. */
+    scopeComplete: !needsStation || isStationOfDay,
   };
 }
 
@@ -259,9 +260,12 @@ export default function PackingListBoxes() {
       }),
       [selectedYear, selectedWeek],
     );
-  const { dayNumbers, shareDeliveryDayOf } = useShareDeliveryDays(
-    shareDeliveryDaysParams,
-  );
+  const {
+    dayNumbers,
+    shareDeliveryDayOf,
+    failed: deliveryDaysFailed,
+    refetch: refetchDeliveryDays,
+  } = useShareDeliveryDays(shareDeliveryDaysParams);
 
   // Opens on today's weekday when it is a delivery day.
   const [selectedDeliveryDay, setSelectedDeliveryDay] = useListedDeliveryDay(
@@ -281,7 +285,7 @@ export default function PackingListBoxes() {
     selectedDeliveryStation,
     setSelectedDeliveryStation,
     partOfDayLabel,
-    isStationOfDay,
+    scopeComplete,
   } = usePackingScope({
     year: selectedYear,
     week: selectedWeek,
@@ -303,8 +307,10 @@ export default function PackingListBoxes() {
     [partOfDayLabel, packingStationLabel].filter(Boolean).join(" · ") ||
     undefined;
 
+  // While the delivery days failed to load, the selected day is only today's
+  // weekday, which need not be one of them.
   const queryEnabled =
-    selectedDeliveryDay !== null && (!needsStation || isStationOfDay);
+    !deliveryDaysFailed && selectedDeliveryDay !== null && scopeComplete;
 
   const matrixParams =
     useMemo<CommissioningPackingListBoxesMatrixRetrieveParams>(
@@ -503,10 +509,6 @@ export default function PackingListBoxes() {
         <PackingListBoxesCountCard groups={comboColumns} columns={matrixColumns} />
       )}
 
-      {loadFailed && (
-        <LoadFailedAlert onRetry={() => void refetch()} />
-      )}
-
       {noColumns ? (
         <EmptyHint>{t("commissioning.packing_list_no_columns")}</EmptyHint>
       ) : (
@@ -516,6 +518,8 @@ export default function PackingListBoxes() {
           apiFunctions={apiFunctions}
           initialData={rows}
           loading={isFetching}
+          loadError={deliveryDaysFailed || loadFailed}
+          onRetry={() => void (deliveryDaysFailed ? refetchDeliveryDays() : refetch())}
           permissions={READ_ONLY_PERMISSION}
           summaryRows={summaryRows}
           summaryPosition="bottom"

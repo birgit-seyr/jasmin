@@ -3,7 +3,8 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCommissioningPurchaseCostByWeekList } from "@shared/api/generated/commissioning/commissioning";
 import type { PurchaseCostByWeek } from "@shared/api/generated/models";
-import { ExplainerText, PageHeader } from "@shared/ui";
+import { loadStateOf } from "@features/members/utils/loadState";
+import { ExplainerText, LoadFailedAlert, PageHeader } from "@shared/ui";
 import StatsBarChart from "@shared/ui/StatsBarChart";
 import { formatWeekKey } from "@shared/utils";
 import { useCurrency } from "@hooks/index";
@@ -25,10 +26,10 @@ export default function StatisticsPurchase() {
   const { range, setRange, params } = useStatisticsRange();
 
   // Gated on ``range`` so we never fire with empty date params.
-  const { data: rawData, isLoading } = useCommissioningPurchaseCostByWeekList(
-    params,
-    { query: { enabled: !!range } },
-  );
+  const costQuery = useCommissioningPurchaseCostByWeekList(params, {
+    query: { enabled: !!range },
+  });
+  const { data: rawData, isLoading } = costQuery;
 
   const { chartData, series, total } = useMemo(() => {
     const points = (rawData ?? []) as PurchaseCostByWeek[];
@@ -75,34 +76,40 @@ export default function StatisticsPurchase() {
           {t("commissioning.statistics_purchase_data_quality_warning")}
         </div>
 
-        <Card
-          className="dark-green-border mt-1em"
-          title={t("commissioning.statistics_purchase_chart_title")}
-        >
-          <Text type="secondary">
-            {t("commissioning.statistics_purchase_total", {
-              total: formatCurrency(total),
-            })}
-          </Text>
-          <StatsBarChart
-            data={chartData}
-            series={series}
-            height={320}
-            emptyText={t("commissioning.statistics_purchase_no_data")}
-            valueFormatter={formatCurrency}
-            // Accessible name for the chart SVG + caption/header for its
-            // visually-hidden data table (per-week figures for screen readers).
-            ariaLabel={t("commissioning.statistics_purchase_chart_title")}
-            xHeader={t("commissioning.KW")}
-            rowKey="key"
-            // Weeks with no buy-in (e.g. delivery-exception weeks): a dark-grey
-            // baseline stub bar, with their x-axis week number one step greyer.
-            // Show every week number, not just recharts' auto-thinned subset.
-            showEmptyBars
-            muteEmptyLabels
-            showAllXLabels
-          />
-        </Card>
+        {loadStateOf(costQuery) === "failed" ? (
+          <div className="mt-1em">
+            <LoadFailedAlert onRetry={() => void costQuery.refetch()} />
+          </div>
+        ) : (
+          <Card
+            className="dark-green-border mt-1em"
+            title={t("commissioning.statistics_purchase_chart_title")}
+          >
+            <Text type="secondary">
+              {t("commissioning.statistics_purchase_total", {
+                total: formatCurrency(total),
+              })}
+            </Text>
+            <StatsBarChart
+              data={chartData}
+              series={series}
+              height={320}
+              emptyText={t("commissioning.statistics_purchase_no_data")}
+              valueFormatter={formatCurrency}
+              // Accessible name for the chart SVG + caption/header for its
+              // visually-hidden data table (per-week figures for screen readers).
+              ariaLabel={t("commissioning.statistics_purchase_chart_title")}
+              xHeader={t("commissioning.KW")}
+              rowKey="key"
+              // Weeks with no buy-in (e.g. delivery-exception weeks): a dark-grey
+              // baseline stub bar, with their x-axis week number one step greyer.
+              // Show every week number, not just recharts' auto-thinned subset.
+              showEmptyBars
+              muteEmptyLabels
+              showAllXLabels
+            />
+          </Card>
+        )}
       </Spin>
 
       <ExplainerText>

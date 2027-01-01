@@ -452,7 +452,7 @@ class TestBulkSetAsExpectedNoOpPaths:
         result = DocumentationSummaryService.bulk_set_purchase_as_expected(
             {"selectedData": []}
         )
-        assert result is None
+        assert result == []
         assert not Purchase.objects.exists()
 
 
@@ -678,7 +678,18 @@ class TestBulkSetAsExpectedStock:
         harvest.refresh_from_db()
         assert harvest.amount == Decimal("12")
 
-    @pytest.mark.parametrize("stored", [None, Decimal("0"), Decimal("12")])
+    def test_a_row_documented_as_nothing_keeps_its_zero(self, tenant):
+        """A list loaded before the row was set to 0 still sends the plan."""
+        harvest = HarvestFactory(amount=Decimal("0"))
+        item = self._item(harvest.share_article, harvest.storage, Decimal("12"))
+
+        with pytest.raises(DocumentedAmountDiffers):
+            DocumentationSummaryService.bulk_set_as_expected({"selectedData": [item]})
+
+        harvest.refresh_from_db()
+        assert harvest.amount == Decimal("0")
+
+    @pytest.mark.parametrize("stored", [None, Decimal("12")])
     def test_a_row_without_another_amount_is_set(self, tenant, stored):
         harvest = HarvestFactory(amount=stored)
 

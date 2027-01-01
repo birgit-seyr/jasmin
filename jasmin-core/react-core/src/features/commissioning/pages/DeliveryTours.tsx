@@ -24,6 +24,7 @@ import {
   DraggableChip,
   DroppableCell,
   ExplainerText,
+  LoadFailedAlert,
   PageHeader,
   usePastelColorMap,
 } from "@shared/ui";
@@ -86,9 +87,12 @@ export default function DeliveryTours() {
         }
       : {};
   }, [selectedDay, planStart]);
-  const { deliveryStations, loading: stationsLoading } = useDeliveryStations(
-    deliveryStationsFilters,
-  );
+  const {
+    deliveryStations,
+    loading: stationsLoading,
+    failed: stationsFailed,
+    retry: retryStations,
+  } = useDeliveryStations(deliveryStationsFilters);
 
   // Ref to avoid putting deliveryStations in the transform/handler deps (the
   // hook returns a new array ref every render).
@@ -109,7 +113,11 @@ export default function DeliveryTours() {
 
   // Not while a save of this day runs: read before the save lands, the plan
   // would come back without it. It is read again once the save is through.
-  const { data: toursData } = useCommissioningDeliveryToursList(listParams, {
+  const {
+    data: toursData,
+    isLoadingError: toursFailed,
+    refetch: refetchTours,
+  } = useCommissioningDeliveryToursList(listParams, {
     query: {
       enabled: !!selectedDay && !isSavingDay,
     },
@@ -118,7 +126,8 @@ export default function DeliveryTours() {
   // The selected day's own tour count, out of every day the day picker
   // offers (ended ones too), and never fewer tours than the saved plan uses:
   // a stop the grid has no column for would be dropped by the next save.
-  const { toursByDay } = useShareDeliveryDays();
+  const everyDay = useShareDeliveryDays();
+  const { toursByDay } = everyDay;
   const numberOfTours = useMemo(() => {
     const plannedTours = ((toursData ?? []) as DeliveryTourResponse[]).map(
       (tour) => tour.tour_number,
@@ -184,13 +193,10 @@ export default function DeliveryTours() {
       [],
     );
 
-  const {
-    shareDeliveryDays: currentlyActiveDeliveryDays,
-    pending: currentlyActivePending,
-  } = useShareDeliveryDays(shareDeliveryDaysParams);
-
-  const { shareDeliveryDays: futureDeliveryDays, pending: futurePending } =
-    useShareDeliveryDays(futureShareDeliveryDaysParams);
+  const activeDays = useShareDeliveryDays(shareDeliveryDaysParams);
+  const { shareDeliveryDays: currentlyActiveDeliveryDays } = activeDays;
+  const futureDays = useShareDeliveryDays(futureShareDeliveryDaysParams);
+  const { shareDeliveryDays: futureDeliveryDays } = futureDays;
 
   const shareDeliveryDays = useMemo(() => {
     return [...currentlyActiveDeliveryDays, ...futureDeliveryDays];
@@ -222,12 +228,28 @@ export default function DeliveryTours() {
   }, [shareDeliveryDays]);
 
   // The opening day is the first of today's days, else of the later ones,
-  // picked once both lists are in so the order they answer in can't change it.
-  const openingDaysPending = currentlyActivePending || futurePending;
-  const openingDay = distinctShareDeliveryDays[0]?.id ?? null;
+  // picked once both lists are in so the order they answer in can't change it,
+  // and no later one while today's failed to load.
+  const openingDaysPending = activeDays.pending || futureDays.pending;
+  const openingDay = activeDays.failed
+    ? null
+    : (distinctShareDeliveryDays[0]?.id ?? null);
   if (!openingDaysPending && selectedDay === null && openingDay !== null) {
     setSelectedDay(openingDay);
   }
+
+  // Without the list of every day the grid can't know the day's tour count,
+  // without an opening day there is no plan to show, and without the day's
+  // stations or its saved tours the plan would look empty.
+  const neededLoads =
+    selectedDay === null
+      ? [everyDay, activeDays, futureDays]
+      : [
+          everyDay,
+          { failed: stationsFailed, refetch: retryStations },
+          { failed: toursFailed, refetch: refetchTours },
+        ];
+  const failedLoads = neededLoads.filter((load) => load.failed);
 
   // The day picker lists every day, ended ones too, and falls back to the
   // first of them; the page picks its own opening day instead, so only a day
@@ -353,99 +375,105 @@ export default function DeliveryTours() {
         />
         <DateRangeStatusLegend />
 
-        <div className="delivery-tours-layout">
-          {/* Available Delivery Stations */}
-          <div className="delivery-tours-palette">
-            <h3>{t("commissioning.available_delivery_stations")}</h3>
-            <div className="delivery-tours-palette-box">
-              {availableStations.length === 0 ? (
-                <p className="color-text-tertiary text-center">
-                  {stationsLoading || (selectedDay === null && openingDaysPending)
-                    ? t("common.loading")
-                    : deliveryStations.length === 0
-                      ? t("commissioning.no_stations_available")
-                      : t("commissioning.all_stations_assigned")}
-                </p>
-              ) : (
-                availableStations.map((station) => (
-                  <DraggableChip
-                    key={station.value}
-                    chip={{
-                      id: station.value,
-                      label: station.label,
-                      color: stationColorMap.get(station.value),
-                    }}
-                    canDrag={canEdit}
-                  />
-                ))
-              )}
-            </div>
-          </div>
-
-          {/* Tour Planning Table */}
-          <div className="flex-1">
-            <div className="flex-between">
-              <h3>{t("commissioning.tour_planning")}</h3>
-              <AutoSaveIndicator
-                saving={isSaving}
-                hasChanges={false}
-                failed={saveFailed}
-              />
+        {failedLoads.length > 0 ? (
+          <LoadFailedAlert
+            onRetry={() => failedLoads.forEach((load) => void load.refetch())}
+          />
+        ) : (
+          <div className="delivery-tours-layout">
+            {/* Available Delivery Stations */}
+            <div className="delivery-tours-palette">
+              <h3>{t("commissioning.available_delivery_stations")}</h3>
+              <div className="delivery-tours-palette-box">
+                {availableStations.length === 0 ? (
+                  <p className="color-text-tertiary text-center">
+                    {stationsLoading || (selectedDay === null && openingDaysPending)
+                      ? t("common.loading")
+                      : deliveryStations.length === 0
+                        ? t("commissioning.no_stations_available")
+                        : t("commissioning.all_stations_assigned")}
+                  </p>
+                ) : (
+                  availableStations.map((station) => (
+                    <DraggableChip
+                      key={station.value}
+                      chip={{
+                        id: station.value,
+                        label: station.label,
+                        color: stationColorMap.get(station.value),
+                      }}
+                      canDrag={canEdit}
+                    />
+                  ))
+                )}
+              </div>
             </div>
 
-            <table
-              className="delivery-tours-grid-table"
-              style={{ width: tableWidth }}
-            >
-              <thead>
-                <tr>
-                  <th className="delivery-tours-th-position">
-                    {t("delivery_stations.position")}
-                  </th>
-                  {Array.from({ length: numberOfTours }, (_, index) => (
-                    <th key={`tour-${index}`} className="delivery-tours-th-tour">
-                      {t("commissioning.tour_label", { number: index + 1 })}
+            {/* Tour Planning Table */}
+            <div className="flex-1">
+              <div className="flex-between">
+                <h3>{t("commissioning.tour_planning")}</h3>
+                <AutoSaveIndicator
+                  saving={isSaving}
+                  hasChanges={false}
+                  failed={saveFailed}
+                />
+              </div>
+
+              <table
+                className="delivery-tours-grid-table"
+                style={{ width: tableWidth }}
+              >
+                <thead>
+                  <tr>
+                    <th className="delivery-tours-th-position">
+                      {t("delivery_stations.position")}
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {tourPlans[0]?.map((_, positionIndex) => (
-                  <tr key={positionIndex}>
-                    <td className="delivery-tours-pos-number">
-                      {positionIndex + 1}
-                    </td>
-                    {Array.from({ length: numberOfTours }, (_, tourIndex) => {
-                      const station =
-                        tourPlans[tourIndex]?.[positionIndex] ?? null;
-                      return (
-                        <td key={`tour-${tourIndex}`} className="delivery-tours-cell">
-                          <DroppableCell
-                            pos={{ row: positionIndex, col: tourIndex }}
-                            occupant={
-                              station
-                                ? {
-                                    id: station.value,
-                                    label: station.label,
-                                    color: stationColorMap.get(station.value),
-                                  }
-                                : null
-                            }
-                            canEdit={canEdit}
-                            emptyLabel={t("commissioning.drop_station_here")}
-                            removeAriaLabelFor={(label) =>
-                              t("commissioning.remove_station", { station: label })
-                            }
-                          />
-                        </td>
-                      );
-                    })}
+                    {Array.from({ length: numberOfTours }, (_, index) => (
+                      <th key={`tour-${index}`} className="delivery-tours-th-tour">
+                        {t("commissioning.tour_label", { number: index + 1 })}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {tourPlans[0]?.map((_, positionIndex) => (
+                    <tr key={positionIndex}>
+                      <td className="delivery-tours-pos-number">
+                        {positionIndex + 1}
+                      </td>
+                      {Array.from({ length: numberOfTours }, (_, tourIndex) => {
+                        const station =
+                          tourPlans[tourIndex]?.[positionIndex] ?? null;
+                        return (
+                          <td key={`tour-${tourIndex}`} className="delivery-tours-cell">
+                            <DroppableCell
+                              pos={{ row: positionIndex, col: tourIndex }}
+                              occupant={
+                                station
+                                  ? {
+                                      id: station.value,
+                                      label: station.label,
+                                      color: stationColorMap.get(station.value),
+                                    }
+                                  : null
+                              }
+                              canEdit={canEdit}
+                              emptyLabel={t("commissioning.drop_station_here")}
+                              removeAriaLabelFor={(label) =>
+                                t("commissioning.remove_station", { station: label })
+                              }
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        )}
 
         <ExplainerText>
           {t("explainers.delivery_tours")}

@@ -6,7 +6,8 @@ Both sources follow the same algorithm:
 1. Determine the packing datetime (packing_day at 12:00, with ISO-week rollback).
 2. Query available stock per storage from each storage's latest snapshot or
    count and the movements after it, past the CurrentStockBalance projection
-   (smallest-first).
+   (smallest-first, but for a washed or cleaned line the short-term storage
+   first).
 3. Allocate the required amount across storages.
 4. Bulk-create the movements and cascade snapshots.
 """
@@ -75,6 +76,14 @@ class MovementSourceData:
             return {"share_content": self.share_content}
         return {"order_content": self.order_content}
 
+    @property
+    def washed_or_cleaned(self) -> bool:
+        """Whether the line packs goods that were washed or cleaned for it."""
+        line = (
+            self.share_content if self.share_content is not None else self.order_content
+        )
+        return bool(line.washing or line.cleaning)
+
 
 # ──────────────────────────────────────────────────────
 # Stock allocation helper
@@ -96,8 +105,10 @@ def calculate_current_stock_for_allocation(
     unit: str,
     size: str,
     stock_map: dict,
+    first_storage: Storage | None = None,
 ) -> list[dict[str, Any]]:
-    """Return available stock per storage location, sorted smallest-first.
+    """Return available stock per storage location, sorted smallest-first;
+    ``first_storage``, when given, comes before the others whatever it holds.
 
     ``stock_map`` is the day's
     ``StockService.get_current_stock_without_projection`` result. It may hold
@@ -113,7 +124,12 @@ def calculate_current_stock_for_allocation(
                     {"storage_id": storage_id, "amount": current_amount}
                 )
 
-    available_stocks.sort(key=lambda x: x["amount"])
+    available_stocks.sort(
+        key=lambda stock: (
+            first_storage is None or stock["storage_id"] != first_storage.pk,
+            stock["amount"],
+        )
+    )
     return available_stocks
 
 
@@ -150,7 +166,8 @@ def create_movements(
 
     Algorithm per source:
     1. Compute packing datetime (packing_day at 12:00 with week rollback).
-    2. Query available stock (smallest-first).
+    2. Query available stock (smallest-first, but for a washed or cleaned line
+       the short-term storage first).
     3. If no stock → single negative movement against short-term storage.
     4. If stock exists → allocate across storages until the full amount is covered.
     5. Bulk-create all movements and cascade snapshots.
@@ -162,6 +179,16 @@ def create_movements(
     creation step; see ``ShareContentService.recompute_for_shares``).
     """
     short_term_storage = Storage.short_term_harvest()
+    # Washing and cleaning move the goods from the long-term into the short-term
+    # storage, so a washed or cleaned line is packed from there first: taken from
+    # the smallest stock, it could draw on goods still unwashed. Without a
+    # long-term storage nothing is moved, and a smaller rest elsewhere goes first.
+    washed_goods_storage = (
+        short_term_storage
+        if any(src.washed_or_cleaned for src in sources)
+        and Storage.long_term_harvest() is not None
+        else None
+    )
 
     # ── Lock affected share articles to serialize concurrent allocations ──
     # ``order_by("id")`` (over sorted ids) so two concurrent recomputes acquire
@@ -223,13 +250,13 @@ def create_movements(
                 entity_filter=snapshot_entity_filter,
             )
             stock_map_by_snapshot[snapshot_key] = stock_map
-        stocks = calculate_current_stock_for_allocation(
+        stocks = stock_cache[id(src)] = calculate_current_stock_for_allocation(
             share_article=src.share_article,
             unit=src.unit,
             size=src.size,
             stock_map=stock_map,
+            first_storage=washed_goods_storage if src.washed_or_cleaned else None,
         )
-        stock_cache[id(src)] = stocks
         snapshot_key_by_src[id(src)] = snapshot_key
         for s in stocks:
             if s["storage_id"]:

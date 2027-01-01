@@ -16,6 +16,7 @@ from apps.commissioning.models import (
     CurrentStockBalance,
     MovementShareArticle,
     StockSnapshot,
+    Storage,
 )
 from apps.commissioning.services.movements import (
     MovementSourceData,
@@ -25,6 +26,7 @@ from apps.commissioning.services.movements import (
 from apps.commissioning.services.snapshot_service import SnapshotService
 from apps.commissioning.tests.factories import (
     MovementShareArticleFactory,
+    OrderContentFactory,
     ShareArticleFactory,
     ShareContentFactory,
     StorageFactory,
@@ -111,6 +113,33 @@ class TestCalculateCurrentStockForAllocation:
         stocks = calculate_current_stock_for_allocation(article, "KG", "M", stock_map)
 
         assert stocks == []
+
+    def test_the_first_storage_comes_before_the_smaller_ones(self, tenant):
+        article = ShareArticleFactory()
+        first = StorageFactory(is_short_term_harvest_storage=True)
+        small, large = StorageFactory(), StorageFactory()
+        stock_map = {
+            (str(article.pk), "KG", "M", storage_id): {
+                "current_stock_amount": None,
+                "theoretical_current_stock": amount,
+            }
+            for storage_id, amount in (
+                (str(large.pk), Decimal("70")),
+                (str(first.pk), Decimal("60")),
+                (str(small.pk), Decimal("5")),
+                # A movement may name no storage.
+                (None, Decimal("10")),
+            )
+        }
+
+        def order(**kwargs):
+            stocks = calculate_current_stock_for_allocation(
+                article, "KG", "M", stock_map, **kwargs
+            )
+            return [stock["storage_id"] for stock in stocks]
+
+        assert order(first_storage=first) == [first.pk, small.pk, None, large.pk]
+        assert order() == [small.pk, None, first.pk, large.pk]
 
 
 # ---------------------------------------------------------------------------
@@ -313,6 +342,121 @@ class TestCreateMovements:
     def test_returns_empty_for_no_sources(self, tenant):
         result = create_movements([])
         assert result == []
+
+
+@pytest.mark.django_db
+class TestWashedOrCleanedLines:
+    """Washing and cleaning put the goods into the short-term storage, so a
+    washed or cleaned line is packed from there before the unwashed stock."""
+
+    def _pack_60(self, stock, *, order_line=False, **line_fields):
+        """What a line of 60 KG packed on Tuesday takes from each storage of
+        ``stock``, whose amounts are counted on the Sunday before."""
+        article = ShareArticleFactory()
+        counts = [
+            MovementShareArticleFactory(
+                share_article=article,
+                storage=storage,
+                amount=Decimal(amount),
+                counted_amount=Decimal(amount),
+                movement_type="INVENTORY",
+                date=make_aware(datetime(2026, 4, 5, 23, 0)),
+            )
+            for storage, amount in stock
+        ]
+        SnapshotService.cascade_for_movements(counts)
+        if order_line:
+            line = {
+                "movement_type": "ORDERCONTENT",
+                "order_content": OrderContentFactory(
+                    share_article=article, **line_fields
+                ),
+            }
+        else:
+            line = {
+                "movement_type": "SHARECONTENT",
+                "share_content": ShareContentFactory(
+                    share_article=article, **line_fields
+                ),
+            }
+        movements = create_movements(
+            [
+                MovementSourceData(
+                    year=2026,
+                    delivery_week=15,
+                    delivery_day=2,
+                    packing_day=1,
+                    share_article=article,
+                    unit="KG",
+                    size="M",
+                    amount=Decimal("60"),
+                    **line,
+                )
+            ],
+            collect_movements=[],
+        )
+        return [(movement.storage_id, movement.amount) for movement in movements]
+
+    @pytest.fixture
+    def short_term(self, tenant):
+        return StorageFactory(is_short_term_harvest_storage=True)
+
+    @pytest.fixture
+    def long_term(self, tenant):
+        return StorageFactory(is_long_term_harvest_storage=True)
+
+    @pytest.mark.parametrize("processing", ["washing", "cleaning"])
+    @pytest.mark.parametrize("order_line", [False, True])
+    def test_takes_the_washed_goods_and_leaves_the_unwashed(
+        self, short_term, long_term, processing, order_line
+    ):
+        taken = self._pack_60(
+            [(short_term, "60"), (long_term, "40")],
+            order_line=order_line,
+            **{processing: True},
+        )
+
+        assert taken == [(short_term.pk, Decimal("-60"))]
+
+    def test_a_line_neither_washed_nor_cleaned_takes_the_smallest_stock_first(
+        self, short_term, long_term
+    ):
+        taken = self._pack_60([(short_term, "60"), (long_term, "40")])
+
+        assert taken == [
+            (long_term.pk, Decimal("-40")),
+            (short_term.pk, Decimal("-20")),
+        ]
+
+    def test_what_the_washed_goods_dont_cover_comes_from_the_unwashed(
+        self, short_term, long_term
+    ):
+        taken = self._pack_60([(short_term, "50"), (long_term, "50")], washing=True)
+
+        assert taken == [
+            (short_term.pk, Decimal("-50")),
+            (long_term.pk, Decimal("-10")),
+        ]
+
+    def test_without_stock_all_of_it_is_booked_from_the_short_term_storage(
+        self, short_term, long_term
+    ):
+        assert self._pack_60([], washing=True) == [(short_term.pk, Decimal("-60"))]
+
+    def test_without_a_long_term_storage_a_smaller_rest_goes_first(self, short_term):
+        """Nothing is moved by the washing there: the harvest list took the 15
+        KG in the cold room off, so they have to be packed."""
+        Storage.objects.filter(is_long_term_harvest_storage=True).update(
+            is_long_term_harvest_storage=False
+        )
+        cold_room = StorageFactory()
+
+        taken = self._pack_60([(short_term, "45"), (cold_room, "15")], washing=True)
+
+        assert taken == [
+            (cold_room.pk, Decimal("-15")),
+            (short_term.pk, Decimal("-45")),
+        ]
 
 
 # ---------------------------------------------------------------------------

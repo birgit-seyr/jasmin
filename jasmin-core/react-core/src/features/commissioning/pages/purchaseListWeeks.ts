@@ -168,3 +168,30 @@ export function purchaseAmounts(row: DocumentationSummaryRecord) {
     totalPurchaseListAmount: theoreticalPurchaseInPu + additionalPurchaseInPu,
   };
 }
+
+/** Whether a row shows a planned amount or a manual correction. */
+export const carriesPlan = (row: DocumentationSummaryRecord) =>
+  !!row.theoretical_purchase_amount ||
+  !!row.additional_theoretical_purchase_amount;
+
+/**
+ * The amount the purchase list asks for on each of one storage's rows, by row
+ * id, without next week's amounts: in full packaging units where the row has
+ * an amount per PU. 0 where the stock covers the whole plan; a row nothing is
+ * planned on has no entry.
+ */
+export function expectedPurchases(
+  rows: DocumentationSummaryRecord[],
+): Map<unknown, number> {
+  const expected = new Map<unknown, number>();
+  for (const row of mergePurchaseListRows(rows, undefined)) {
+    if (!carriesPlan(row)) continue;
+    const { amountPerPu, theoreticalPurchaseInPu, toPurchaseAmount } =
+      purchaseAmounts(row);
+    const toBuy =
+      amountPerPu > 0 ? theoreticalPurchaseInPu * amountPerPu : toPurchaseAmount;
+    const additional = parseNumber(row.additional_theoretical_purchase_amount);
+    expected.set(row.id, Math.max(withoutFloatNoise(toBuy + additional), 0));
+  }
+  return expected;
+}

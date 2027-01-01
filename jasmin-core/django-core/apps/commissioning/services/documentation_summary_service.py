@@ -635,10 +635,10 @@ class DocumentationSummaryService:
         unit_key: str,
         size_key: str,
         slot_fn: Callable[[dict[str, Any]], dict[str, Any]],
-    ) -> None:
-        """Shared core of the bulk "set as expected" actions: fill the actual
-        Harvest/Purchase row per item and (re)create its movement. A row that
-        has another amount by now, 0 aside, refuses the whole request.
+    ) -> list[Any]:
+        """Shared core of the bulk "set as expected" actions: fill and return the
+        actual Harvest/Purchase row per item and (re)create its movement. A row
+        that has another amount by now, a 0 included, refuses the whole request.
 
         The theoretical objects are deliberately NOT touched: they are
         short-term-locked (``RequiresShortTermStorageMixin``) and the office's
@@ -649,7 +649,7 @@ class DocumentationSummaryService:
         ``TheoreticalPurchase``), and on the selected row's seller.
         """
         if not items:
-            return
+            return []
 
         # Two overlapping calls take the rows in one sorted order, or they could
         # deadlock. The stock locks of all rows follow after the last row and
@@ -691,7 +691,7 @@ class DocumentationSummaryService:
                 instance, _ = rows.get_or_create(**slot, defaults={"amount": amount})
             if instance.amount != amount:
                 # A row sent twice in one request counts with its last amount.
-                if (instance.amount or 0) > 0 and instance not in instances:
+                if instance.amount is not None and instance not in instances:
                     raise DocumentedAmountDiffers(article=instance.share_article.name)
                 instance.amount = amount
                 instance.save(update_fields=["amount"])
@@ -702,6 +702,7 @@ class DocumentationSummaryService:
             # Delete-then-recreate: a row that already has its movement would
             # count twice in the stock with a second one.
             GenericDocumentationService._upsert_movement(instance)
+        return instances
 
     @staticmethod
     def bulk_set_as_expected(data: dict[str, Any]) -> None:
@@ -718,13 +719,13 @@ class DocumentationSummaryService:
         )
 
     @staticmethod
-    def bulk_set_purchase_as_expected(data: dict[str, Any]) -> None:
+    def bulk_set_purchase_as_expected(data: dict[str, Any]) -> list[Purchase]:
         """Record theoretical/expected PURCHASE as actual purchase for the
         selected items (upsert + movement), on ``PURCHASE_DAY`` (matching the
         ``TheoreticalPurchase``) and on the selected row's seller; where the
-        client sends none, on the slot's emptiest row. No-op when
-        ``selectedData`` is empty."""
-        DocumentationSummaryService._bulk_set_actual(
+        client sends none, on the slot's emptiest row. Returns the booked
+        rows, none for an empty ``selectedData``."""
+        return DocumentationSummaryService._bulk_set_actual(
             data.get("selectedData", []),
             model=Purchase,
             amount_key="theoretical_purchase_amount",

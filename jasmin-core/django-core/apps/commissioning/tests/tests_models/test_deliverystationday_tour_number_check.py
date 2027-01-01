@@ -7,9 +7,9 @@ from django.db import IntegrityError, connection, transaction
 
 from apps.commissioning.models import DeliveryStationDay
 from apps.commissioning.tests.factories import DeliveryStationDayFactory
-from apps.commissioning.tests.factories.days import TOUR_NUMBER_CHECK
 
 TABLE = DeliveryStationDay._meta.db_table
+TOUR_NUMBER_CHECK = "commissioning_deliverystationday_tour_number_at_least_one"
 
 
 @pytest.mark.django_db

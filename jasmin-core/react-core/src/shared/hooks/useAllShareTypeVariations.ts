@@ -110,6 +110,8 @@ export const useAllShareTypeVariations = (
 
   const loading = queries.some((q) => q.isPending);
   const error = queries.find((q) => q.error)?.error ?? null;
+  // A list failed to load; a failed refetch keeps the list it has.
+  const failed = queries.some((q) => q.isError && q.data === undefined);
 
   // Invalidate every per-shareType list and let TanStack re-pull them in
   // parallel. Returns a Promise so callers can ``await`` it.
@@ -130,6 +132,7 @@ export const useAllShareTypeVariations = (
     shareTypeVariations,
     loading,
     error,
+    failed,
     refetch,
   };
 };

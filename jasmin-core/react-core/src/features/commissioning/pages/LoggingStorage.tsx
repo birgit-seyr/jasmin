@@ -72,8 +72,9 @@ export default function LoggingStorage() {
     null,
   );
 
-  // Workflow State
-  const [selectedYear, setSelectedYear] = useState(() => dayjs().year());
+  // Workflow State. The theoretical amounts are listed by ISO year: on
+  // 1 January 2027, week 53 of 2026 still runs.
+  const [selectedYear, setSelectedYear] = useState(() => dayjs().isoWeekYear());
   const [selectedWorkflowShareArticle, setSelectedWorkflowShareArticle] =
     useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState("HARVEST");

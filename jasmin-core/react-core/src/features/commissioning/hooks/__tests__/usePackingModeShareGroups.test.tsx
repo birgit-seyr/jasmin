@@ -65,4 +65,31 @@ describe("usePackingModeShareGroups", () => {
     const { result } = renderHook(() => usePackingModeShareGroups("2026-10-17"));
     expect(result.current.loading).toBe(true);
   });
+
+  it.each([
+    ["share types", true, false],
+    ["sizes", false, true],
+  ])("reports failed %s and loads only those again", (_what, typesFail, sizesFail) => {
+    const refetchTypes = vi.fn();
+    const refetchSizes = vi.fn();
+    queries.shareTypes.mockReturnValue({
+      shareTypes: [],
+      loading: false,
+      failed: typesFail,
+      refetch: refetchTypes,
+    });
+    queries.variations.mockReturnValue({
+      shareTypeVariations: [],
+      loading: false,
+      failed: sizesFail,
+      refetch: refetchSizes,
+    });
+    const { result } = renderHook(() => usePackingModeShareGroups("2026-10-17"));
+    expect(result.current.failed).toBe(true);
+
+    result.current.retry();
+
+    expect(refetchTypes).toHaveBeenCalledTimes(typesFail ? 1 : 0);
+    expect(refetchSizes).toHaveBeenCalledTimes(sizesFail ? 1 : 0);
+  });
 });

@@ -33,7 +33,7 @@ export const harvest = (
   id: string,
   ofArticle: ShareArticle,
   storage: Storage,
-  fields: Partial<DocumentationSummaryRow> = {},
+  fields: Partial<HarvestRow> = {},
 ): HarvestRow => ({
   id,
   share_article: ofArticle.id ?? null,
@@ -41,6 +41,8 @@ export const harvest = (
   unit: ofArticle.default_movement_unit,
   size: "M", note: "", is_finalized: false, harvest_amount: null,
   theoretical_harvest_amount: null, additional_theoretical_harvest_amount: null,
+  // The plan is for the shares, unless a row says otherwise.
+  theoretical_harvest_amount_share_content: fields.theoretical_harvest_amount ?? null,
   theoretical_id: null, additional_id: null, theoretical_current_stock: null,
   forecast_plot_name: null, forecast_bed_number: null, forecast_note: null,
   amount_per_pu: null, harvesting_crate: null, harvesting_crate_name: null,

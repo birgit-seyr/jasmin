@@ -177,10 +177,7 @@ def update_tours(delivery_day: SharesDeliveryDay, tours: list[dict[str, Any]]) -
                 row.stop_order is None or row.tour_number == placement["tour_number"]
             ):
                 continue
-            # A row on the tour 0 written before tours started at 1 is on no
-            # tour the page shows in any week, and the table's check refuses
-            # closing it as it is, so it moves in place.
-            if row.valid_from < start and row.tour_number >= 1:
+            if row.valid_from < start:
                 successor = _hand_over(row, start, placement)
                 affected_share_ids |= repoint_succession_children(successor, start)
             else:

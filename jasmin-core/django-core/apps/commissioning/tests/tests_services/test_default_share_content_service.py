@@ -936,7 +936,7 @@ class TestUpdateStartsTheWeekAfterNext:
         with time_machine.travel(
             datetime.datetime(2026, 4, day_of_delete, 12, 0), tick=False
         ):
-            DefaultShareContentService.delete_default_share_content_bulk(
+            DefaultShareContentService.delete_default_share_content(
                 2026, setup["article"], "KG", "M", share_option="HONEY_SHARE"
             )
 
@@ -1146,11 +1146,11 @@ class TestNeededAmount:
 
 
 # ---------------------------------------------------------------------------
-# delete_default_share_content_bulk
+# delete_default_share_content
 # ---------------------------------------------------------------------------
 @pytest.mark.django_db
-class TestDeleteDefaultShareContentBulk:
-    def test_deletes_by_criteria(self, tenant):
+class TestDeleteDefaultShareContent:
+    def test_deletes_every_week_of_the_slot(self, tenant):
         article = ShareArticleFactory()
         variation = ShareTypeVariationFactory()
         DefaultShareContentFactory(
@@ -1169,12 +1169,38 @@ class TestDeleteDefaultShareContentBulk:
             delivery_week=16,
         )
 
-        count = DefaultShareContentService.delete_default_share_content_bulk(
-            year=2026, share_article=article, unit="KG", size="M"
+        count = DefaultShareContentService.delete_default_share_content(
+            2026, article, "KG", "M", share_option=None
         )
         assert count == 2
         assert not DefaultShareContent.objects.filter(year=2026).exists()
 
+    def test_leaves_the_articles_other_sizes_and_units_planned(self, tenant):
+        article = ShareArticleFactory()
+        variation = ShareTypeVariationFactory()
+        # Week 17 is among the weeks a delete clears.
+        share = ShareFactory(
+            year=2026, delivery_week=17, share_type_variation=variation
+        )
+        slots = [("KG", "M"), ("KG", "L"), ("PCS", "M")]
+        for unit, size in slots:
+            plan = {"share_article": article, "unit": unit, "size": size}
+            DefaultShareContentFactory(
+                year=2026, delivery_week=17, share_type_variation=variation, **plan
+            )
+            ShareContentFactory(share=share, **plan)
+
+        count = DefaultShareContentService.delete_default_share_content(
+            2026, article, "KG", "M", share_option=None
+        )
+
+        assert count == 1
+        for model in (DefaultShareContent, ShareContent):
+            left = model.objects.filter(share_article=article)
+            assert set(left.values_list("unit", "size")) == set(slots[1:])
+
     def test_returns_zero_for_no_match(self, tenant):
-        count = DefaultShareContentService.delete_default_share_content_bulk(year=9999)
+        count = DefaultShareContentService.delete_default_share_content(
+            9999, ShareArticleFactory(), "KG", "M", share_option=None
+        )
         assert count == 0

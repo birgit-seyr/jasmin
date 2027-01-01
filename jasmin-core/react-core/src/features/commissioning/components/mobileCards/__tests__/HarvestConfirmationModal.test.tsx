@@ -59,6 +59,7 @@ function HarvestConfirmation({ row }: { row: TableRecord }) {
       <button type="button" onClick={() => confirmation.open(row)}>
         Confirm the harvest
       </button>
+      <p>{confirmation.isConfirmed(row) ? "harvested" : "to harvest"}</p>
       <HarvestConfirmationModal
         record={confirmation.record}
         amount={confirmation.amount}
@@ -129,6 +130,26 @@ describe("confirming without an amount", () => {
     await waitFor(() =>
       expect(saveHarvest).toHaveBeenCalledWith("h-leeks", expect.objectContaining({ amount: "0.00" })),
     );
+  });
+});
+
+describe("a harvest recorded already", () => {
+  it.each([
+    [null, "to harvest"],
+    ["4.00", "harvested"],
+    ["0.00", "harvested"],
+  ])("counts an amount of %s as %s", (harvest_amount, state) => {
+    render(<HarvestConfirmation row={{ ...leeksExpecting(4), harvest_amount }} />);
+    expect(screen.getByText(state)).toBeInTheDocument();
+  });
+
+  it("starts from a recorded 0 instead of the expected amount", async () => {
+    const user = userEvent.setup();
+    render(<HarvestConfirmation row={{ ...leeksExpecting(4), harvest_amount: "0.00" }} />);
+    await user.click(screen.getByRole("button", { name: "Confirm the harvest" }));
+
+    const dialog = await screen.findByRole("dialog", { name: CONFIRM });
+    expect(within(dialog).getByRole("spinbutton", { name: CONFIRM })).toHaveValue("0,00");
   });
 });
 

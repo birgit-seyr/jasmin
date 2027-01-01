@@ -1,8 +1,11 @@
 /**
  * The farm the purchase documentation tests run against: its storages,
  * articles and sellers, and the purchases of week 41 and week 39 of 2026 as
- * the week's summary lists them.
+ * the week's summary lists them. With them, the helpers that work an AntD
+ * select or popup.
  */
+import { within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type {
   DocumentationSummaryRow,
   Reseller,
@@ -40,6 +43,28 @@ export const httpError = (status: number, data: Record<string, unknown>) =>
     isAxiosError: true,
     response: { status, data },
   });
+
+export function openPopup(selector: string): HTMLElement {
+  const popups = Array.from(document.querySelectorAll<HTMLElement>(selector));
+  const popup = popups.filter((each) => !/-hidden\b/.test(each.className)).pop();
+  if (!popup) throw new Error(`Nothing open matches ${selector}`);
+  return popup;
+}
+
+export async function choose(select: HTMLElement, option: string) {
+  await userEvent.click(select);
+  await userEvent.click(within(openPopup(".ant-select-dropdown")).getByText(option));
+}
+
+export async function optionsOf(select: HTMLElement): Promise<string[]> {
+  await userEvent.click(select);
+  const options = openPopup(".ant-select-dropdown").querySelectorAll(".ant-select-item-option-content");
+  return Array.from(options).map((option) => option.textContent ?? "");
+}
+
+/** The label a select shows for its current value. */
+export const selectedIn = (select: HTMLElement) =>
+  select.closest(".ant-select")?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 
 export const COLD_STORE: Storage = makeStorage({ id: "storage-cold", name: "Cold store", is_active: true });
 export const PACKING_SHED: Storage = makeStorage({ id: "storage-shed", name: "Packing shed", is_active: true });

@@ -371,6 +371,17 @@ class PurchaseBulkSetAsExpectedRequestSerializer(serializers.Serializer):
     )
 
 
+class PurchaseBoughtElsewhereSerializer(serializers.Serializer):
+    share_article_name = serializers.CharField()
+    seller_name = serializers.CharField(
+        allow_null=True, help_text="Null for a purchase without a supplier."
+    )
+
+
+class PurchaseBulkSetAsExpectedResponseSerializer(serializers.Serializer):
+    bought_elsewhere = PurchaseBoughtElsewhereSerializer(many=True)
+
+
 class HarvestBulkSetAsExpectedItemSerializer(IsoWeekBodyMixin):
     """Mirrors ``DocumentationSummaryService.bulk_set_as_expected`` —
     ``id`` is the share-article id of the summary row."""

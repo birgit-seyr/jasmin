@@ -14,6 +14,10 @@ export interface PackingModeShareGroups {
   /** share_options that have ≥1 BOXES (non-bulk) variation. */
   boxesShareOptions: Set<string>;
   loading: boolean;
+  /** The share types or the sizes of one failed to load, so groups may miss. */
+  failed: boolean;
+  /** Load what failed again. */
+  retry: () => void;
 }
 
 /**
@@ -35,16 +39,23 @@ export const usePackingModeShareGroups = (
   activeAtDate: string | undefined = undefined,
 ): PackingModeShareGroups => {
   const date = activeAtDate ?? toApiDate(dayjs())!;
-  const { shareTypes, loading: shareTypesLoading } = useShareTypes({
-    active_at_date: date,
-  });
+  const {
+    shareTypes,
+    loading: shareTypesLoading,
+    failed: shareTypesFailed,
+    refetch: refetchShareTypes,
+  } = useShareTypes({ active_at_date: date });
   // Cast-free bridge: assigning to an object-literal type gives the array an
   // implicit index signature, satisfying the shared hook's ShareTypeRef.
   const shareTypeRefs: { id?: string | null }[] = shareTypes;
-  const { shareTypeVariations, loading: variationsLoading } =
-    useAllShareTypeVariations(shareTypeRefs, { active_at_date: date });
+  const {
+    shareTypeVariations,
+    loading: variationsLoading,
+    failed: variationsFailed,
+    refetch: refetchVariations,
+  } = useAllShareTypeVariations(shareTypeRefs, { active_at_date: date });
 
-  return useMemo(() => {
+  const groups = useMemo(() => {
     const optionByShareType = new Map<string, string | null | undefined>();
     for (const shareType of shareTypes) {
       if (!shareType.id) continue;
@@ -76,7 +87,13 @@ export const usePackingModeShareGroups = (
       boxesShareTypeIds,
       bulkShareOptions,
       boxesShareOptions,
-      loading: shareTypesLoading || variationsLoading,
     };
-  }, [shareTypes, shareTypeVariations, shareTypesLoading, variationsLoading]);
+  }, [shareTypes, shareTypeVariations]);
+
+  return {
+    ...groups,
+    loading: shareTypesLoading || variationsLoading,
+    failed: shareTypesFailed || variationsFailed,
+    retry: () => void (shareTypesFailed ? refetchShareTypes() : refetchVariations()),
+  };
 };

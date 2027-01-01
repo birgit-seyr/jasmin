@@ -9,6 +9,7 @@ import {
 } from "@shared/api/generated/commissioning/commissioning";
 import type {
   Purchase,
+  PurchaseBoughtElsewhere,
   PurchaseBulkSetAsExpectedItemRequest,
 } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
@@ -51,7 +52,9 @@ import {
 } from "@features/commissioning/hooks";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
 import { unitAndSizeLockedOnceSaved } from "@features/commissioning/hooks/useStorageDocumentationPage";
-import { editableOnlyOnCreate } from "@shared/utils";
+import { editableOnlyOnCreate, notify } from "@shared/utils";
+import { roundHalfUp } from "@shared/utils/lineNetto";
+import { carriesPlan, expectedPurchases } from "./purchaseListWeeks";
 
 const shareArticleFilters = {
   is_active: true,
@@ -68,32 +71,18 @@ const isSameItem = (
   other.unit === row.unit &&
   other.size === row.size;
 
-const carriesPlan = (row: DocumentationSummaryRecord) =>
-  !!row.theoretical_purchase_amount ||
-  !!row.additional_theoretical_purchase_amount;
-
-/** The amount the plan expects to be bought: the planned amount plus its
- *  manual correction. */
-const expectedPurchase = (row: DocumentationSummaryRecord) =>
-  (row.theoretical_purchase_amount ?? 0) +
-  (row.additional_theoretical_purchase_amount ?? 0);
-
-/** The list shows no expected purchase while the plan expects none. */
-const expectedPurchaseOrNone = (row: TableRecord) => {
-  const amount = expectedPurchase(row as DocumentationSummaryRecord);
-  return amount > 0 ? amount : null;
-};
 const recordedPurchase = (row: TableRecord) => row.purchase_amount;
 
-/** "Set as expected" books a row's expected amount as bought: only while
- *  nothing of the item is bought in this storage yet, or it would book the
- *  plan on top. */
+/** "Set as expected" books a row's expected amount as bought: only on a row
+ *  with a plan and no entry, and while nothing of the item is bought in this
+ *  storage yet, or it would book the plan on top. */
 const canTakeOver = (
   row: DocumentationSummaryRecord | undefined,
   rows: DocumentationSummaryRecord[],
 ) =>
   !!row &&
-  expectedPurchase(row) > 0 &&
+  carriesPlan(row) &&
+  row.purchase_amount == null &&
   !rows.some(
     (other) => isSameItem(row, other) && Number(other.purchase_amount) > 0,
   );
@@ -106,6 +95,12 @@ const canDelete = (
 ) =>
   !carriesPlan(row) ||
   rows.some((other) => other.id !== row.id && isSameItem(row, other));
+
+const purchaseLabel = ({
+  share_article_name,
+  seller_name,
+}: PurchaseBoughtElsewhere) =>
+  seller_name ? `${share_article_name} (${seller_name})` : share_article_name;
 
 export default function DocumentationPurchase() {
   const { isStaff } = useRoles();
@@ -172,10 +167,15 @@ export default function DocumentationPurchase() {
   });
 
   const { pricePerUnit } = useLinePriceColumns({ priceWithUnit: true });
+  const expectedAmounts = useMemo(() => expectedPurchases(data), [data]);
+  const expectedAmount = useCallback(
+    (row: TableRecord) => expectedAmounts.get(row.id) ?? null,
+    [expectedAmounts],
+  );
   const { expectedColumn, actualColumn } = useExpectedActualColumns({
     expectedKey: "theoretical_purchase",
     expectedTitleKey: "commissioning.expected_purchase",
-    expectedAmount: expectedPurchaseOrNone,
+    expectedAmount,
     actualTitleKey: "commissioning.actual_purchase",
     actualAmount: recordedPurchase,
   });
@@ -306,15 +306,19 @@ export default function DocumentationPurchase() {
               ).flatMap((id) => {
                 // The button is enabled only for rows that can be taken over.
                 const row = data.find((item) => item.id === id);
-                if (!row?.share_article) return [];
+                const amount = row && expectedAmount(row);
+                if (!row?.share_article || amount == null) return [];
                 return [
                   {
                     id: row.share_article,
-                    // The bought amount replaces the day's whole plan, its
-                    // manual correction included: booking the plan alone
-                    // would take the correction back out of stock.
-                    theoretical_purchase_amount:
-                      expectedPurchase(row).toFixed(2),
+                    // The bought amount replaces the week's whole plan in the
+                    // stock. A 0 therefore counts as well: without it, a plan
+                    // the stock covers would stay in the stock as if it had
+                    // been bought.
+                    theoretical_purchase_amount: roundHalfUp(
+                      amount,
+                      2,
+                    ).toFixed(2),
                     theoretical_purchase_unit: row.unit,
                     theoretical_purchase_size: row.size,
                     year: selectedYear,
@@ -340,7 +344,15 @@ export default function DocumentationPurchase() {
                   ),
               )
             }
-            onSuccess={invalidateData}
+            onSuccess={(saved) => {
+              invalidateData();
+              if (!saved) return;
+              notify.warning(
+                t("commissioning.purchase_bought_elsewhere", {
+                  purchases: saved.bought_elsewhere.map(purchaseLabel).join(", "),
+                }),
+              );
+            }}
             // A refusal means the list on screen is out of date.
             onError={invalidateData}
           />

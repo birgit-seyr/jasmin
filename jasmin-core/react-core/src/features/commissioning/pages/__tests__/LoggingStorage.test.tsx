@@ -793,6 +793,15 @@ describe("LoggingStorage internal workflow", () => {
     expect(api.harvests).not.toHaveBeenCalledWith({ year: 2026 });
   });
 
+  it("opens on 1 January on the year whose week 53 still runs", async () => {
+    vi.setSystemTime(new Date(2027, 0, 1, 12, 0));
+    renderPage();
+    await harvestsShown();
+
+    expect(api.harvests).toHaveBeenCalledWith({ year: 2026 });
+    expect(api.harvests).not.toHaveBeenCalledWith({ year: 2027 });
+  });
+
   it("follows the year the user steps to", async () => {
     renderPage();
     await harvestsShown();

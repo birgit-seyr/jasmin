@@ -222,12 +222,22 @@ export default function CommissioningListPacking() {
     bulkShareOptions,
     boxesShareOptions,
     loading: shareOptionsLoading,
+    failed: shareOptionsFailed,
+    retry: retryShareOptions,
   } = usePackingModeShareGroups(activeAtDate);
 
   // The same list the day selector reads, to name the chosen day.
-  const { shareDeliveryDays } = useShareDeliveryDays({
-    active_at_date: activeAtDate,
-  });
+  const {
+    shareDeliveryDays,
+    failed: deliveryDaysFailed,
+    refetch: refetchDeliveryDays,
+  } = useShareDeliveryDays({ active_at_date: activeAtDate });
+  // Without either, nothing says which tables the list has or for which day.
+  const listUnknown = deliveryDaysFailed || shareOptionsFailed;
+  const retryList = () => {
+    if (deliveryDaysFailed) void refetchDeliveryDays();
+    if (shareOptionsFailed) retryShareOptions();
+  };
   const selectedDayNumber = useMemo<number | null>(() => {
     const day = shareDeliveryDays.find(
       (deliveryDay) => deliveryDay.id === selectedDeliveryDayId,
@@ -332,9 +342,12 @@ export default function CommissioningListPacking() {
   );
 
   // The PDF covers every share option, so it waits for all of their rows; a
-  // table whose plan failed to load reports none and says so itself.
+  // table whose plan failed to load reports none and says so itself. Without
+  // the delivery days or the share options no table shows, and the rows are
+  // still those shown before.
   const allRowsLoaded =
     !shareOptionsLoading &&
+    !listUnknown &&
     shareOptionValues.every((value) => Array.isArray(rowsByOption[value]));
 
   const generateFilename = useMemo(
@@ -383,20 +396,24 @@ export default function CommissioningListPacking() {
           />
         </div>
       )}
-      {shareOptionValues.map((value) => (
-        <ShareOptionPackingTable
-          key={value}
-          shareOption={value}
-          label={getShareOptionLabel(value, t)}
-          showHeading={shareOptionValues.length > 1}
-          columns={columns}
-          year={selectedYear}
-          week={selectedWeek}
-          currentWeek={currentWeek}
-          deliveryDayId={selectedDeliveryDayId}
-          onRowsChange={handleRowsChange}
-        />
-      ))}
+      {listUnknown ? (
+        <LoadFailedAlert onRetry={retryList} />
+      ) : (
+        shareOptionValues.map((value) => (
+          <ShareOptionPackingTable
+            key={value}
+            shareOption={value}
+            label={getShareOptionLabel(value, t)}
+            showHeading={shareOptionValues.length > 1}
+            columns={columns}
+            year={selectedYear}
+            week={selectedWeek}
+            currentWeek={currentWeek}
+            deliveryDayId={selectedDeliveryDayId}
+            onRowsChange={handleRowsChange}
+          />
+        ))
+      )}
       <ExplainerText>
         {t("explainers.commissioning_lists_packing")}
       </ExplainerText>{" "}

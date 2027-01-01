@@ -110,6 +110,24 @@ class DefaultShareContentService:
         return Week.withdate(today + datetime.timedelta(days=6))
 
     @staticmethod
+    def _delete_planned_contents(
+        share_contents: QuerySet[ShareContent],
+    ) -> tuple[set[Any], list[MovementShareArticle]]:
+        """Delete the contents; the ids of the shares they were planned in and
+        the movements that went with them, for the caller's recompute.
+
+        Both are read before the delete. The movements cascade away with the
+        contents: the SHARECONTENT ones and the theoretical_* ones, whose
+        ``share_content`` is NULL. One left out would miss the recompute, and
+        the stock would stay too high."""
+        share_ids = set(share_contents.values_list("share_id", flat=True))
+        movements = list(
+            MovementShareArticle.objects.for_share_contents(share_contents)
+        )
+        share_contents.delete()
+        return share_ids, movements
+
+    @staticmethod
     def _prefetch_delivery_data(
         future_weeks: list[tuple[int, datetime.date]],
     ) -> tuple[
@@ -831,37 +849,24 @@ class DefaultShareContentService:
         ]
         stored_rows.delete()
 
-        # Capture what the ShareContent delete cascades away before it runs:
-        # its movements (FK on_delete=CASCADE) and the parent Share ids. Planned
-        # amounts can be non-zero, so the snapshots and INVENTORY balances would
-        # stay stale without the cascade below.
         affected_movements: list[MovementShareArticle] = []
         emptied_share_ids: set[Any] = set()
         if weeks_to_clear:
-            share_contents_to_delete = in_share_option(
-                ShareContent.objects.filter(
-                    share__year=year,
-                    share__delivery_week__in=weeks_to_clear,
-                    share_article=share_article,
-                    unit=unit,
-                    size=size,
-                ),
-                share_option,
-                variation="share__share_type_variation",
-            )
-            emptied_share_ids = set(
-                share_contents_to_delete.values_list("share_id", flat=True)
-            )
-            # Both movement halves: the SHARECONTENT rows and the theoretical_*
-            # ones (share_content=NULL, cascading away with the ShareContent),
-            # else their stock contribution misses the recompute and the
-            # snapshot stays too high.
-            affected_movements = list(
-                MovementShareArticle.objects.for_share_contents(
-                    share_contents_to_delete
+            emptied_share_ids, affected_movements = (
+                DefaultShareContentService._delete_planned_contents(
+                    in_share_option(
+                        ShareContent.objects.filter(
+                            share__year=year,
+                            share__delivery_week__in=weeks_to_clear,
+                            share_article=share_article,
+                            unit=unit,
+                            size=size,
+                        ),
+                        share_option,
+                        variation="share__share_type_variation",
+                    )
                 )
             )
-            share_contents_to_delete.delete()
 
         # The create's recompute re-derives the deleted rows' corrections first.
         deferred_movements: list[MovementShareArticle] = []
@@ -888,44 +893,31 @@ class DefaultShareContentService:
 
     @staticmethod
     @transaction.atomic
-    def delete_default_share_content_bulk(
+    def delete_default_share_content(
         year: int,
-        share_article: ShareArticle | None = None,
-        unit: str | None = None,
-        size: str | None = None,
-        share_option: str | None = None,
+        share_article: ShareArticle,
+        unit: str,
+        size: str,
+        *,
+        share_option: str | None,
     ) -> int:
-        """Delete multiple DefaultShareContent objects by criteria — only
-        ``share_option``'s, when given — and cascade the deletion to the future
-        ShareContent they materialised.
+        """Delete the slot's DefaultShareContent rows — only
+        ``share_option``'s, when given — and the future ShareContent they
+        materialised; the number of DefaultShareContent rows deleted.
 
         ShareContent is removed from ``_first_week_a_change_replans`` on, where
         an update plans anew; the weeks before it are left intact, and so are
-        harvests of days before today. Mirrors ``update_default_share_content``'s
-        cascade: capture the affected Shares + MovementShareArticle rows BEFORE
-        deleting, then recompute the emptied Shares and cascade stock snapshots
-        so downstream balances stay correct.
+        harvests of days before today.
         """
-        queryset = in_share_option(
-            DefaultShareContent.objects.filter(year=year),
+        stored_rows = in_share_option(
+            DefaultShareContent.objects.filter(
+                year=year, share_article=share_article, unit=unit, size=size
+            ),
             share_option,
             variation="share_type_variation",
         )
+        count = stored_rows.count()
 
-        if share_article:
-            queryset = queryset.filter(share_article=share_article)
-        if unit:
-            queryset = queryset.filter(unit=unit)
-        if size:
-            queryset = queryset.filter(size=size)
-
-        count = queryset.count()
-
-        # Cascade to the future ShareContent these defaults materialised, scoped
-        # to the SAME article/unit/size so another article's slots are never
-        # touched. Only meaningful when an article is given (the URL always
-        # supplies one); a whole-year wipe without an article is left as a plain
-        # DefaultShareContent delete.
         emptied_share_ids: set[Any] = set()
         affected_movements: list[MovementShareArticle] = []
 
@@ -933,39 +925,27 @@ class DefaultShareContentService:
         cutoff = DefaultShareContentService._first_week_a_change_replans(share_option)
         cutoff_year, cutoff_week = cutoff.year, cutoff.week
 
-        if share_article is not None and year >= cutoff_year:
+        if year >= cutoff_year:
             share_contents_to_delete = in_share_option(
                 ShareContent.objects.filter(
-                    share__year=year, share_article=share_article
+                    share__year=year, share_article=share_article, unit=unit, size=size
                 ),
                 share_option,
                 variation="share__share_type_variation",
             )
-            if unit:
-                share_contents_to_delete = share_contents_to_delete.filter(unit=unit)
-            if size:
-                share_contents_to_delete = share_contents_to_delete.filter(size=size)
             # A year past the cutoff year is entirely ahead of the cutoff;
             # only the cutoff year itself needs the week threshold.
             if year == cutoff_year:
                 share_contents_to_delete = share_contents_to_delete.filter(
                     share__delivery_week__gte=cutoff_week
                 )
-
-            emptied_share_ids = set(
-                share_contents_to_delete.values_list("share_id", flat=True)
-            )
-            # Wide capture (both movement halves) before the delete — see the
-            # matching note in update_default_share_content; the theoretical_*
-            # halves must be re-cascaded too or the snapshot stays too high.
-            affected_movements = list(
-                MovementShareArticle.objects.for_share_contents(
+            emptied_share_ids, affected_movements = (
+                DefaultShareContentService._delete_planned_contents(
                     share_contents_to_delete
                 )
             )
-            share_contents_to_delete.delete()
 
-        queryset.delete()
+        stored_rows.delete()
 
         # ``recompute_shares`` is idempotent and a no-op for fully-emptied
         # Shares.

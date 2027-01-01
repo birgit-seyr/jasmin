@@ -23,7 +23,7 @@ interface HarvestingMobileCardProps {
    *  the rows on none. */
   showPlotHeader: boolean;
   /** True if the user has already confirmed this harvest in the current
-   *  session (or it has a saved harvest_amount > 0). */
+   *  session (or it has a saved harvest_amount, 0 included). */
   isConfirmed: boolean;
   isPast: boolean;
 }

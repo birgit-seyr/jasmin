@@ -782,10 +782,10 @@ def _left_over_on_sunday(article, storage, amount):
     )
 
 
-def _listed(model, day_number):
+def _listed(model, day_number, week=WEEK):
     """The one row of the day's list."""
     (row,) = DocumentationSummaryService.get_summary(
-        year=YEAR, delivery_week=WEEK, model=model, day_number=day_number
+        year=YEAR, delivery_week=week, model=model, day_number=day_number
     )
     return row
 
@@ -988,11 +988,10 @@ class TestTheListsLeaveAloneWhatIsStillToBePacked:
         """Washed on Tuesday for Thursday's packing, 60 KG wait in the
         short-term storage, and Wednesday's list for an order leaves them alone.
 
-        The 100 KG unwashed in the long-term storage are more than was washed:
-        the packing draws on the storage holding least first, so a smaller rest
-        would be booked out before the washed goods."""
+        The 10 KG unwashed in the long-term storage are the smaller stock, and
+        the packing takes the washed goods all the same."""
         article = ShareArticleFactory()
-        _left_over_on_sunday(article, long_term_storage, "100")
+        _left_over_on_sunday(article, long_term_storage, "10")
         _plan_two_processing_days(article, processing)
 
         row = _listed(model, WEDNESDAY)
@@ -1016,6 +1015,28 @@ class TestTheListsLeaveAloneWhatIsStillToBePacked:
         row = _listed(model, WEDNESDAY)
 
         assert row["theoretical_current_stock"] == Decimal("10")
+
+    @pytest.mark.parametrize(
+        ("processing", "model"),
+        [("washing", "washamount"), ("cleaning", "cleanamount")],
+    )
+    def test_next_weeks_washing_or_cleaning_is_asked_for_in_full(
+        self, short_term_storage, long_term_storage, processing, model
+    ):
+        """Of 100 KG unwashed 60 are washed and packed this week. The 40 left
+        are still unwashed and come off no washing list."""
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, long_term_storage, "100")
+        line = {processing: True}
+        _plan_share_line(article, "60", packed_on=THURSDAY, **line)
+        _plan_share_line(
+            article, "60", packed_on=THURSDAY, delivered=(WEEK + 1, THURSDAY), **line
+        )
+
+        row = _listed(model, TUESDAY, week=WEEK + 1)
+
+        assert row[f"theoretical_{model}_amount"] == Decimal("60")
+        assert row["theoretical_current_stock"] == Decimal("0")
 
     def test_without_a_long_term_storage_the_days_goods_are_still_to_wash(
         self, short_term_storage

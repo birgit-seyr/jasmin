@@ -241,7 +241,7 @@ async function targetTotalRow(name: string) {
   await loaded();
   await userEvent.click(button(MODE_TOTAL));
   await screen.findByRole("columnheader", { name: TARGET });
-  await waitFor(() => expect(api.subscriberCounts).toHaveBeenCalled());
+  await waitFor(() => expect(isSpinning()).toBe(false));
   await userEvent.click(button(ADD_ROW));
   await pickArticle(name);
   await typeInto(FROM, "20");
@@ -988,13 +988,13 @@ describe("PlanningShareContentLongTermBase share options", () => {
     expect(screen.queryByRole("button", { name: MODE_TOTAL })).not.toBeInTheDocument();
   });
 
-  it("opens the new-article dialog preset to a bought-in article", async () => {
+  it("opens the new-article dialog for vegetables without a preset", async () => {
     renderPlanner();
     await loaded();
 
     await userEvent.click(button(ADD_ARTICLE));
 
     expect(screen.getByRole("dialog", { name: "commissioning.add_share_article" })).toBeInTheDocument();
-    expect(articleDialog.props?.defaultValues).toEqual({ is_purchased: true });
+    expect(articleDialog.props?.defaultValues).toBeUndefined();
   });
 });

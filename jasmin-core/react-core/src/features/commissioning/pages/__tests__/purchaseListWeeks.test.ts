@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
 
 import {
+  expectedPurchases,
   isNextWeekOnlyRowKey,
   mergePurchaseListRows,
   purchaseAmounts,
@@ -293,6 +294,55 @@ describe("purchaseAmounts", () => {
       theoreticalPurchaseInPu: 3,
       additionalPurchaseInPu: 1.2,
     });
+  });
+});
+
+describe("expectedPurchases", () => {
+  it("asks for the plan less the stock, in full packaging units, plus the correction", () => {
+    const carrots = row({
+      id: "a",
+      theoretical_purchase_amount: 25,
+      additional_theoretical_purchase_amount: 5,
+      theoretical_current_stock: 4,
+    });
+    const leeks = { ...carrots, id: "b", share_article: "leek", amount_per_pu: null };
+
+    // 21 are left to buy: three PUs of 10, or 21 as they are.
+    expect([...expectedPurchases([carrots, leeks])]).toEqual([
+      ["a", 35],
+      ["b", 26],
+    ]);
+  });
+
+  it("takes the stock off a line's suppliers once", () => {
+    const line = { theoretical_current_stock: 6, amount_per_pu: null };
+    const first = row({ id: "a", theoretical_purchase_amount: 5, ...line });
+    const second = row({ id: "b", seller: "seller-2", theoretical_purchase_amount: 3, ...line });
+
+    expect([...expectedPurchases([first, second])]).toEqual([
+      ["a", 0],
+      ["b", 2],
+    ]);
+  });
+
+  it("is 0 where the stock covers the plan or a correction cancels it", () => {
+    const covered = row({ id: "a", theoretical_purchase_amount: 5, theoretical_current_stock: 20 });
+    const cancelled = row({
+      id: "b",
+      share_article: "leek",
+      theoretical_purchase_amount: 10,
+      additional_theoretical_purchase_amount: -20,
+    });
+
+    expect([...expectedPurchases([covered, cancelled])]).toEqual([
+      ["a", 0],
+      ["b", 0],
+    ]);
+  });
+
+  it("has no entry for a row nothing is planned on", () => {
+    const bought = row({ id: "a", purchase_amount: "3", theoretical_current_stock: 20 });
+    expect(expectedPurchases([bought]).size).toBe(0);
   });
 });
 

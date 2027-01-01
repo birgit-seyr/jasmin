@@ -301,11 +301,24 @@ describe("StatisticsPurchase figures", () => {
     );
     renderPage();
 
-    await waitFor(() => expect(api.purchaseCostByWeek).toHaveBeenCalled());
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
     await waitFor(() => expect(spinner()).not.toBeInTheDocument());
-    expect(await screen.findByText(NO_DATA)).toBeInTheDocument();
+    expect(screen.queryByText(NO_DATA)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^commissioning\.statistics_purchase_total/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: TITLE })).toBeVisible();
     expect(rangeInputs()[0]).toBeEnabled();
+  });
+
+  it("shows the figures once a retry works", async () => {
+    api.purchaseCostByWeek.mockRejectedValueOnce(new Error("offline"));
+    const { user } = renderPage();
+    await screen.findByText("table.load_failed_title");
+    await waitFor(() => expect(spinner()).toBeNull());
+
+    await user.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(await screen.findByRole("table", { name: CHART })).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
   });
 
   // A calendar year can begin and end in an ISO week 1 (2025 does), so the

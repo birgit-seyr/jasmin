@@ -10,7 +10,8 @@ import type {
   ShareWeightsSummary,
 } from "@shared/api/generated/models";
 import { useIsDarkTheme } from "@shared/contexts/LocaleContext";
-import { ExplainerText, PageHeader } from "@shared/ui";
+import { loadStateOf } from "@features/members/utils/loadState";
+import { ExplainerText, LoadFailedAlert, PageHeader } from "@shared/ui";
 import StatsBarChart from "@shared/ui/StatsBarChart";
 import type { StatsBarSeries } from "@shared/ui/StatsBarChart";
 import {
@@ -127,13 +128,18 @@ export default function StatisticsShareWeights() {
   const { range, setRange, params } = useStatisticsRange();
 
   // Gated on ``range`` so we never fire with empty date params.
-  const { data: rawData, isLoading } = useCommissioningShareWeightsByWeekList(
-    params,
-    { query: { enabled: !!range } },
-  );
-  const { data: summary } = useCommissioningShareWeightsSummaryList(params, {
+  const byWeekQuery = useCommissioningShareWeightsByWeekList(params, {
     query: { enabled: !!range },
   });
+  const summaryQuery = useCommissioningShareWeightsSummaryList(params, {
+    query: { enabled: !!range },
+  });
+  const { data: rawData } = byWeekQuery;
+  const { data: summary } = summaryQuery;
+  const queries = [byWeekQuery, summaryQuery];
+  const retryLoad = () => {
+    for (const query of queries) if (query.isError) void query.refetch();
+  };
 
   const { chartData, series, colorByVariation } = useMemo(() => {
     const sizes = sizeSeriesOf((rawData ?? []) as ShareWeightsByWeek[]);
@@ -213,50 +219,63 @@ export default function StatisticsShareWeights() {
     <div>
       <PageHeader title={t("commissioning.statistics_share_weights")} />
 
-      <Spin spinning={isLoading}>
+      <Spin spinning={queries.some((query) => query.isLoading)}>
         <StatisticsRangePicker
           value={range}
           onChange={setRange}
           ariaLabel={t("commissioning.statistics_share_weights_date_range")}
         />
 
-        <Card
-          className="dark-green-border mt-1em"
-          title={t("commissioning.statistics_share_weights_chart_title")}
-        >
-          <Text type="secondary">
-            {t("commissioning.statistics_share_weights_target_hint")}
-          </Text>
-          <StatsBarChart
-            data={chartData}
-            series={series}
-            height={320}
-            emptyText={t("commissioning.statistics_share_weights_no_data")}
-            // Each variation is named in the legend, even when it is the
-            // only one.
-            showLegend
-            valueFormatter={(value) => `${format(value, 3)} kg`}
-            axisFormatter={(value) => format(value, 1)}
-            // Several thin bars share a week.
-            maxBarSize={12}
-            ariaLabel={t("commissioning.statistics_share_weights_chart_title")}
-            xHeader={t("commissioning.KW")}
-            rowKey="key"
-            showAllXLabels
-          />
-        </Card>
+        {loadStateOf(...queries) === "failed" ? (
+          <div className="mt-1em">
+            <LoadFailedAlert onRetry={retryLoad} />
+          </div>
+        ) : (
+          <>
+            <Card
+              className="dark-green-border mt-1em"
+              title={t("commissioning.statistics_share_weights_chart_title")}
+            >
+              <Text type="secondary">
+                {t("commissioning.statistics_share_weights_target_hint")}
+              </Text>
+              <StatsBarChart
+                data={chartData}
+                series={series}
+                height={320}
+                emptyText={t("commissioning.statistics_share_weights_no_data")}
+                // Each variation is named in the legend, even when it is the
+                // only one.
+                showLegend
+                valueFormatter={(value) => `${format(value, 3)} kg`}
+                axisFormatter={(value) => format(value, 1)}
+                // Several thin bars share a week.
+                maxBarSize={12}
+                ariaLabel={t(
+                  "commissioning.statistics_share_weights_chart_title",
+                )}
+                xHeader={t("commissioning.KW")}
+                rowKey="key"
+                showAllXLabels
+              />
+            </Card>
 
-        {/* A range in which nothing was weighed says so in the chart alone. */}
-        {(summary ?? []).some((row) => row.weighed_boxes > 0) && (
-          <Card
-            className="dark-green-border mt-1em"
-            title={t("commissioning.statistics_share_weights_summary_title")}
-          >
-            <ShareWeightsSummaryTable
-              rows={(summary ?? []) as ShareWeightsSummary[]}
-              colorByVariation={colorByVariation}
-            />
-          </Card>
+            {/* A range in which nothing was weighed says so in the chart
+                alone. */}
+            {(summary ?? []).some((row) => row.weighed_boxes > 0) && (
+              <Card
+                className="dark-green-border mt-1em"
+                title={t(
+                  "commissioning.statistics_share_weights_summary_title",
+                )}
+              >
+                <ShareWeightsSummaryTable
+                  rows={(summary ?? []) as ShareWeightsSummary[]}
+                  colorByVariation={colorByVariation}
+                />
+              </Card>
+            )}
+          </>
         )}
       </Spin>
 

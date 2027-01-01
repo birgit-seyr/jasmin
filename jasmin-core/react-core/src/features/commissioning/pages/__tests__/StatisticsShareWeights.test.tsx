@@ -15,6 +15,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ShareWeightsByWeek, ShareWeightsSummary } from "@shared/api/generated/models";
@@ -188,6 +189,8 @@ function renderPage() {
 }
 
 const CHART = "commissioning.statistics_share_weights_chart_title";
+
+const spinner = () => document.querySelector(".ant-spin-spinning");
 
 /** The chart's screen-reader table: its column headers and its rows. */
 function chartTable(): { headers: string[]; rows: Map<string, string[]> } {
@@ -446,6 +449,41 @@ describe("StatisticsShareWeights", () => {
     await waitFor(() => expect(api.shareWeightsSummary).toHaveBeenCalled());
     await flushMicrotasks();
     expect(screen.queryByText("commissioning.statistics_share_weights_summary_title")).not.toBeInTheDocument();
+  });
+
+  it("keeps its spinner until the whole range's figures are there too", async () => {
+    let deliver: (rows: ShareWeightsSummary[]) => void = () => {};
+    api.shareWeightsSummary.mockImplementation(() => new Promise((resolve) => (deliver = resolve)));
+    renderPage();
+    await screen.findByRole("table", { name: CHART });
+
+    expect(spinner()).toBeInTheDocument();
+
+    deliver([]);
+    await waitFor(() => expect(spinner()).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ["weekly averages", api.shareWeightsByWeek, AUTUMN],
+    ["whole range's figures", api.shareWeightsSummary, []],
+  ])("says when the %s can't be loaded, and shows the page once a retry works", async (_what, request, answer) => {
+    const user = userEvent.setup();
+    request.mockRejectedValue(new Error("offline"));
+    renderPage();
+
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+    await waitFor(() => expect(spinner()).not.toBeInTheDocument());
+    expect(screen.queryByText("commissioning.statistics_share_weights_no_data")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: CHART })).not.toBeInTheDocument();
+
+    let deliver: (rows: unknown) => void = () => {};
+    request.mockImplementation(() => new Promise((resolve) => (deliver = resolve)));
+    await user.click(screen.getByRole("button", { name: "table.retry" }));
+    await waitFor(() => expect(spinner()).toBeInTheDocument());
+
+    deliver(answer);
+    expect(await screen.findByRole("table", { name: CHART })).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
   });
 
   it("settles after loading instead of re-rendering in a loop", async () => {

@@ -56,6 +56,7 @@ from ..serializers import (
     HarvestSerializer,
     PlotSerializer,
     PurchaseBulkSetAsExpectedRequestSerializer,
+    PurchaseBulkSetAsExpectedResponseSerializer,
     PurchaseSerializer,
     WasteSerializer,
 )
@@ -67,6 +68,7 @@ from ..services import (
     GenericDocumentationService,
 )
 from ..services.forecast_deletion import delete_forecast
+from ..services.purchase_plan_rows import bought_elsewhere
 from ..utils.lookup import get_or_404
 from ..utils.query_params import DOCUMENTATION_MODELS, validate_query_params
 from ..utils.read_only_week import refuse_read_only_week
@@ -720,17 +722,29 @@ class PurchaseViewSet(_MovementSourceDestroyMixin, BaseArchivableViewSet):
     @extend_schema(
         description="Set theoretical/expected purchase amounts as actual purchases.",
         request=PurchaseBulkSetAsExpectedRequestSerializer,
-        responses={204: None},
+        responses={
+            200: OpenApiResponse(
+                response=PurchaseBulkSetAsExpectedResponseSerializer,
+                description=(
+                    "Booked, although the same item was already bought elsewhere "
+                    "that week."
+                ),
+            ),
+            204: None,
+        },
     )
     @action(detail=False, methods=["post"])
     def bulk_set_as_expected(self, request: Request) -> Response:
         serializer = PurchaseBulkSetAsExpectedRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         _refuse_read_only_bulk_items(serializer.validated_data["selectedData"])
-        DocumentationSummaryService.bulk_set_purchase_as_expected(
+        booked = DocumentationSummaryService.bulk_set_purchase_as_expected(
             serializer.validated_data
         )
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        others = bought_elsewhere(booked)
+        if not others:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response({"bought_elsewhere": others})
 
     @extend_schema(
         description="Export purchase data as CSV for a date range.",

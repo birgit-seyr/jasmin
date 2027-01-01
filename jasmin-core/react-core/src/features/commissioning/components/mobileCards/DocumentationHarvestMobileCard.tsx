@@ -10,6 +10,7 @@ import {
   MobileCardTitle,
 } from "./primitives";
 import { recordText } from "./recordText";
+import { expectedHarvest } from "@features/commissioning/utils/harvestAmounts";
 import { getSizeLabelOrEmpty } from "@features/commissioning/utils/sizeLabel";
 import "./DocumentationMobileCard.css";
 
@@ -18,12 +19,15 @@ interface DocumentationHarvestMobileCardProps {
   /** Opens the row's edit dialog; absent where the row can't be edited. */
   onEdit?: (record: TableRecord) => void;
   isLongTermStorage: boolean;
+  /** Whether the harvest list rounds its amounts up to full packaging units. */
+  roundUpToFullPU: boolean;
 }
 
 export function DocumentationHarvestMobileCard({
   record,
   onEdit,
   isLongTermStorage,
+  roundUpToFullPU,
 }: DocumentationHarvestMobileCardProps) {
   const { t } = useTranslation();
   const { getVegetableSizeLabel } = useVegetableSizeOptions();
@@ -39,12 +43,11 @@ export function DocumentationHarvestMobileCard({
   const noteText = recordText(record, "note");
   const isFinalized = !!record.is_finalized;
 
-  const theoreticalAmount = !isLongTermStorage
-    ? ((record.theoretical_harvest_amount as number) || 0) +
-      ((record.additional_theoretical_harvest_amount as number) || 0)
-    : 0;
+  const expectedAmount = isLongTermStorage
+    ? null
+    : expectedHarvest(record, roundUpToFullPU);
 
-  const showActualUnit = !(!isLongTermStorage && theoreticalAmount > 0);
+  const showActualUnit = expectedAmount === null;
 
   return (
     <MobileCard onClick={onEdit && (() => onEdit(record))} finalized={isFinalized}>
@@ -60,9 +63,9 @@ export function DocumentationHarvestMobileCard({
               <div className="text-muted-xs">{t("commissioning.expected")}</div>
               <div className="flex-baseline">
                 <span className="documentation-card-amount">
-                  {theoreticalAmount > 0
-                    ? formatAmountForUnit(theoreticalAmount, unit, format)
-                    : MOBILE_CARD_PLACEHOLDER}
+                  {expectedAmount === null
+                    ? MOBILE_CARD_PLACEHOLDER
+                    : formatAmountForUnit(expectedAmount, unit, format)}
                 </span>
                 {unitLabel && <span className="text-secondary">{unitLabel}</span>}
               </div>
@@ -73,7 +76,7 @@ export function DocumentationHarvestMobileCard({
             <div className="flex-baseline">
               <span
                 className={`documentation-card-amount is-actual${
-                  actualAmount != null && Number(actualAmount) > 0 ? " has-amount" : ""
+                  actualAmount != null && actualAmount !== "" ? " has-amount" : ""
                 }`}
               >
                 {actualAmount == null || actualAmount === ""

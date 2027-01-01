@@ -119,9 +119,12 @@ export default function PackingListBulk() {
       [selectedYear, selectedWeek],
     );
   // The day selector lists only the tenant's ACTUAL delivery weekdays.
-  const { dayNumbers, shareDeliveryDayOf } = useShareDeliveryDays(
-    shareDeliveryDaysParams,
-  );
+  const {
+    dayNumbers,
+    shareDeliveryDayOf,
+    failed: deliveryDaysFailed,
+    refetch: refetchDeliveryDays,
+  } = useShareDeliveryDays(shareDeliveryDaysParams);
 
   const { getRelatedDays, isLoaded } = useCurrentDays(
     selectedWeek ?? undefined,
@@ -259,8 +262,12 @@ export default function PackingListBulk() {
     [dayParams, selectedDeliveryStation],
   );
 
+  // While the delivery days failed to load, nothing says that the selected
+  // weekday is one of them.
   const queryEnabled =
-    selectedDeliveryDay !== null && selectedDeliveryStation !== null;
+    !deliveryDaysFailed &&
+    selectedDeliveryDay !== null &&
+    selectedDeliveryStation !== null;
 
   const {
     data: rawData,
@@ -371,6 +378,10 @@ export default function PackingListBulk() {
         />
       </MobileStack>
 
+      {deliveryDaysFailed && (
+        <LoadFailedAlert onRetry={() => void refetchDeliveryDays()} />
+      )}
+
       {!isMobile && (
         <div>
           <RelatedDayInfo
@@ -450,11 +461,13 @@ export default function PackingListBulk() {
                 )}
               />
             ) : (
-              <PastWarningMessage>
-                {selectedDeliveryDay === null
-                  ? t("commissioning.please_select_delivery_day")
-                  : t("commissioning.please_select_delivery_station")}
-              </PastWarningMessage>
+              !deliveryDaysFailed && (
+                <PastWarningMessage>
+                  {selectedDeliveryDay === null
+                    ? t("commissioning.please_select_delivery_day")
+                    : t("commissioning.please_select_delivery_station")}
+                </PastWarningMessage>
+              )
             )}
           </>
         )}

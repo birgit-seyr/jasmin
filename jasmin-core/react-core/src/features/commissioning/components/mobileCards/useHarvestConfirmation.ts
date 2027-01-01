@@ -81,11 +81,10 @@ export function useHarvestConfirmation(params: {
     t,
   ]);
 
+  // A harvest recorded as 0 is an entry too.
   const isConfirmed = useCallback(
     (rec: TableRecord) =>
-      confirmedKeys.has(rec.key) ||
-      ((rec.harvest_amount as number | null | undefined) != null &&
-        (rec.harvest_amount as number) > 0),
+      confirmedKeys.has(rec.key) || rec.harvest_amount != null,
     [confirmedKeys],
   );
 

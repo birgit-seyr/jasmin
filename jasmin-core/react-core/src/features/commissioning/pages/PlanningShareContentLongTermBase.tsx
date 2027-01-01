@@ -43,6 +43,7 @@ import { YearSelector } from "@shared/selectors";
 import {
   EditableTable,
   gatedByPermission,
+  RowSaveRefused,
   wrapApiFunctions,
   isNewRow,
 } from "@shared/tables";
@@ -55,6 +56,7 @@ import {
   ExplainerText,
   PageHeader,
   PastWarningMessage,
+  ToolTipIcon,
   ViewToggle,
 } from "@shared/ui";
 import {
@@ -207,6 +209,53 @@ function weightCountsForRow(
   };
 }
 
+/** What a row's per-share amounts add up to over its delivery weeks. */
+function totalOfAmounts(
+  row: Record<string, unknown>,
+  year: number,
+  sizes: SizeWeightCount[],
+): number {
+  return weightCountsForRow(row, year, sizes).sizes.reduce((total, size) => {
+    const amount = Number(row[variationAmountKey(size.variationId)] ?? 0);
+    return Number.isFinite(amount)
+      ? total + size.subscriberCount * amount * size.weeks
+      : total;
+  }, 0);
+}
+
+/** Whether a row names a total and the weeks to split it over. A half-typed
+ *  row doesn't, so its amounts stay while the office types. */
+function hasSplitInput(row: Record<string, unknown>): boolean {
+  const firstWeek = Number(row.range_1);
+  return (
+    Number(row._target_total) > 0 &&
+    firstWeek > 0 &&
+    Number(row.range_2) >= firstWeek
+  );
+}
+
+/** Refuses a row without an amount above 0 for any size: saving it would
+ *  delete the plan stored for the article. */
+function refuseRowWithoutAmounts(row: Record<string, unknown>, message: string) {
+  const hasAmount = Object.entries(row).some(
+    ([key, value]) => key.startsWith("amount_") && Number(value) > 0,
+  );
+  if (!hasAmount) throw new RowSaveRefused(message, { _target_total: message });
+}
+
+/** Stands in for the total of a row whose target total hands out nothing. */
+function CannotSplitHint() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <span className="text-hint">
+        {t("commissioning.planning_long_term.cannot_split")}
+      </span>{" "}
+      <ToolTipIcon title={t("commissioning.planning_long_term.cannot_split_hint")} />
+    </>
+  );
+}
+
 /** One amount column per size running in the planned year, headed by the size
  *  and, when it runs only part of the year, by its weeks. An amount the
  *  article's packing step doesn't divide is marked. */
@@ -280,7 +329,8 @@ export default function PlanningShareContentLongTermBase({
   genericArticleColumn = false,
   allowTotalMode = false,
 }: PlanningShareContentLongTermBaseProps) {
-  const [selectedYear, setSelectedYear] = useState(() => dayjs().year());
+  // The plan is kept by ISO year: on 1 January 2027, week 53 of 2026 still runs.
+  const [selectedYear, setSelectedYear] = useState(() => dayjs().isoWeekYear());
   const [mode, setMode] = useState<PlanningMode>("per_share");
   // The toggle can be hidden (simple share types); force per-share then, so a
   // stale "total" can never leak the reverse columns when it's not offered.
@@ -357,6 +407,9 @@ export default function PlanningShareContentLongTermBase({
 
   const customSave = useCallback(
     (transformedData: Record<string, unknown>) => {
+      if (effectiveMode === "total") {
+        refuseRowWithoutAmounts(transformedData, t("errors.default_share_content.no_amounts"));
+      }
       // ``_target_total`` is a UI-only field driving the total-amount mode's
       // (``commissioning.planning_long_term.mode_total``) suggestion — never
       // persisted. The backend keys amounts by variation id (``amount_<id>``),
@@ -371,7 +424,7 @@ export default function PlanningShareContentLongTermBase({
         share_option: shareOption,
       };
     },
-    [selectedYear, shareOption],
+    [selectedYear, shareOption, effectiveMode, t],
   );
 
   const customEdit = useCallback((record: TableRecord, form: FormInstance) => {
@@ -404,7 +457,7 @@ export default function PlanningShareContentLongTermBase({
   // (``commissioning.planning_long_term.mode_total``) only: the per-variation
   // active-subscriber snapshot the forward ``needed_amount`` uses, fetched once
   // so the split can run entirely client-side. Skipped in the forward view.
-  const { data: subscriberCounts } =
+  const { data: subscriberCounts, isLoading: countsLoading, isLoadingError: countsFailed, refetch: refetchCounts } =
     useCommissioningDefaultShareContentsSubscriberCountsRetrieve(
       {
         year: selectedYear,
@@ -412,10 +465,21 @@ export default function PlanningShareContentLongTermBase({
       } as CommissioningDefaultShareContentsSubscriberCountsRetrieveParams,
       { query: { enabled: effectiveMode === "total" } },
     );
-  const { data: targetWeights } = useCommissioningShareTypeVariationTargetWeightsList(
-    { share_option: shareOption } as CommissioningShareTypeVariationTargetWeightsListParams,
-    { query: { enabled: effectiveMode === "total" } },
-  );
+  const { data: targetWeights, isLoading: weightsLoading, isLoadingError: weightsFailed, refetch: refetchWeights } =
+    useCommissioningShareTypeVariationTargetWeightsList(
+      { share_option: shareOption } as CommissioningShareTypeVariationTargetWeightsListParams,
+      { query: { enabled: effectiveMode === "total" } },
+    );
+  // A query switched off with the mode keeps the error of its last load.
+  const splitInputsFailed = effectiveMode === "total" && (countsFailed || weightsFailed);
+  const retryFailedLoads = () => {
+    if (isError) invalidateData();
+    if (countsFailed) void refetchCounts();
+    if (weightsFailed) void refetchWeights();
+  };
+  // Without either, as after a failed request, nothing says whether a total
+  // can be split.
+  const splitInputsLoaded = Boolean(subscriberCounts && targetWeights);
 
   // The target weights and subscriber count per size: the weight split's inputs.
   const variationWeightCounts = useMemo<SizeWeightCount[]>(
@@ -436,6 +500,7 @@ export default function PlanningShareContentLongTermBase({
   const recomputeSuggestion = useCallback(
     (form: FormInstance) => {
       const values = form.getFieldsValue(true) as Record<string, unknown>;
+      if (!splitInputsLoaded || !hasSplitInput(values)) return;
       const { weeks, sizes } = weightCountsForRow(
         values,
         selectedYear,
@@ -457,17 +522,20 @@ export default function PlanningShareContentLongTermBase({
       // total is derived live in the needed_amount column's render from these
       // (registered) fields — not stored here — so it also reflects manual
       // tweaks and survives ``Form.useWatch`` (which only sees registered
-      // fields, so an ad-hoc ``_actual_total`` would never propagate).
+      // fields, so an ad-hoc ``_actual_total`` would never propagate). A total
+      // that can't be split empties every cell, or the amounts of the split
+      // before would pass for its own.
       const patch: Record<string, unknown> = {};
-      for (const variation of variationWeightCounts) {
-        if (variation.variationId in result.amountsByVariation) {
-          patch[variationAmountKey(variation.variationId)] =
-            result.amountsByVariation[variation.variationId];
+      for (const { variationId } of variationWeightCounts) {
+        if (!result.distributable) {
+          patch[variationAmountKey(variationId)] = null;
+        } else if (variationId in result.amountsByVariation) {
+          patch[variationAmountKey(variationId)] = result.amountsByVariation[variationId];
         }
       }
       form.setFieldsValue(patch);
     },
-    [variationWeightCounts, selectedYear, shareArticles],
+    [variationWeightCounts, splitInputsLoaded, selectedYear, shareArticles],
   );
 
   const { sellers } = useSellers();
@@ -709,19 +777,10 @@ export default function PlanningShareContentLongTermBase({
             rec._target_total != null &&
             rec._target_total !== "";
           if (isEditingTotal) {
-            const { sizes } = weightCountsForRow(
-              rec,
-              selectedYear,
-              variationWeightCounts,
-            );
-            let total = 0;
-            for (const size of sizes) {
-              const amount = Number(rec[variationAmountKey(size.variationId)] ?? 0);
-              if (Number.isFinite(amount)) {
-                total += size.subscriberCount * amount * size.weeks;
-              }
+            const total = totalOfAmounts(rec, selectedYear, variationWeightCounts);
+            if (total <= 0) {
+              return splitInputsLoaded && hasSplitInput(rec) ? <CannotSplitHint /> : "";
             }
-            if (total <= 0) return "";
             return (
               <>
                 {format(total, 0)} {getUnitLabel(record.unit as string)}
@@ -766,6 +825,7 @@ export default function PlanningShareContentLongTermBase({
       effectiveMode,
       recomputeSuggestion,
       variationWeightCounts,
+      splitInputsLoaded,
       selectedYear,
     ],
   );
@@ -819,9 +879,10 @@ export default function PlanningShareContentLongTermBase({
         apiFunctions={apiFunctions}
         focusIndex="share_article_name"
         initialData={data}
-        loading={isFetching}
-        loadError={isError}
-        onRetry={invalidateData}
+        // A total typed before the split's inputs are there would stay unsplit.
+        loading={isFetching || countsLoading || weightsLoading}
+        loadError={isError || splitInputsFailed}
+        onRetry={retryFailedLoads}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         customSave={customSave}
@@ -836,7 +897,8 @@ export default function PlanningShareContentLongTermBase({
 
       <AddShareArticleEntry
         disabled={isPast}
-        defaultValues={{ is_purchased: true }}
+        // Additional shares such as bread or honey are mostly bought in.
+        defaultValues={genericArticleColumn ? { is_purchased: true } : undefined}
       />
 
       <ExplainerText>{t(explainerKey)}</ExplainerText>

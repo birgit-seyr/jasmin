@@ -141,6 +141,7 @@ import {
   RIVERSIDE, soldBy, purchaseRow, CARROTS_BOUGHT, APPLES_BOUGHT, ONIONS_EXPECTED,
   PUMPKINS_EXPECTED, BEETROOT_EMPTY, LEEKS_IN_SHED, ONIONS_FROM_RIVERSIDE, CARROTS_WEEK_39,
   ARTICLE, UNIT, SIZE, EXPECTED, ACTUAL, SELLER, ORGANIC, PRICE, NOTE, STORAGE, decimal, httpError, weekRequest,
+  choose, openPopup, optionsOf, selectedIn,
 } from "./documentationPurchase.fixtures";
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -225,28 +226,6 @@ function cellOf(row: HTMLElement, title: string): HTMLElement {
 /** A select or an input of the row being edited, by its column title. */
 const field = (title: string) => within(editingRow()).getByRole("combobox", { name: title });
 const input = (title: string) => within(editingRow()).getByLabelText(title);
-
-function openPopup(selector: string): HTMLElement {
-  const popups = Array.from(document.querySelectorAll<HTMLElement>(selector));
-  const popup = popups.filter((each) => !/-hidden\b/.test(each.className)).pop();
-  if (!popup) throw new Error(`Nothing open matches ${selector}`);
-  return popup;
-}
-
-async function choose(select: HTMLElement, option: string) {
-  await userEvent.click(select);
-  await userEvent.click(within(openPopup(".ant-select-dropdown")).getByText(option));
-}
-
-async function optionsOf(select: HTMLElement): Promise<string[]> {
-  await userEvent.click(select);
-  const options = openPopup(".ant-select-dropdown").querySelectorAll(".ant-select-item-option-content");
-  return Array.from(options).map((option) => option.textContent ?? "");
-}
-
-/** The label a select shows for its current value. */
-const selectedIn = (select: HTMLElement) =>
-  select.closest(".ant-select")?.querySelector(".ant-select-content-has-value")?.textContent ?? "";
 
 async function typeInto(title: string, text: string) {
   await userEvent.clear(input(title));
@@ -875,6 +854,24 @@ describe("DocumentationPurchase taking over expected purchases", () => {
     });
     await waitFor(() => expect(cellOf(rowOf("Onions"), ACTUAL)).toHaveTextContent(amount.replace(".", ",")));
     expect(takeOverButton()).toBeDisabled();
+    expect(screen.queryByText("commissioning.purchase_bought_elsewhere")).not.toBeInTheDocument();
+  });
+
+  it("names what was already bought elsewhere after booking the expected purchases", async () => {
+    const translate = vi.spyOn(i18nMock, "t");
+    api.setAsExpected.mockResolvedValue({
+      bought_elsewhere: [
+        { share_article_name: "Onions", seller_name: "Riverside Growers" },
+        { share_article_name: "Kale", seller_name: null },
+      ],
+    });
+    renderPage();
+    await listed();
+    await tick("Onions");
+    await userEvent.click(takeOverButton());
+    expect(await screen.findByText("commissioning.purchase_bought_elsewhere")).toBeInTheDocument();
+    const named = { purchases: "Onions (Riverside Growers), Kale" };
+    expect(translate).toHaveBeenCalledWith("commissioning.purchase_bought_elsewhere", named);
   });
 
   it.each([

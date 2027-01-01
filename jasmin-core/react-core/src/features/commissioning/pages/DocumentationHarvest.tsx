@@ -37,6 +37,7 @@ import {
   useIsMobile,
   useNoteColumn,
   useTableRowSelection,
+  useTenant,
 } from "@hooks/index";
 import {
   useAmountUnitSizeColumns,
@@ -47,24 +48,15 @@ import {
 } from "@features/commissioning/hooks";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
 import { unitAndSizeLockedOnceSaved } from "@features/commissioning/hooks/useStorageDocumentationPage";
+import { expectedHarvest } from "@features/commissioning/utils/harvestAmounts";
 import { editableOnlyOnCreate } from "@shared/utils";
+import { roundHalfUp } from "@shared/utils/lineNetto";
 
 const shareArticleFilters = {
   is_active: true,
   is_purchased: false,
 };
 
-/** The amount the plan expects to be harvested: the planned amount plus its
- *  manual correction. */
-const expectedHarvest = (row: DocumentationSummaryRecord) =>
-  (row.theoretical_harvest_amount ?? 0) +
-  (row.additional_theoretical_harvest_amount ?? 0);
-
-/** The list shows no expected harvest while the plan expects none. */
-const expectedHarvestOrNone = (row: TableRecord) => {
-  const amount = expectedHarvest(row as DocumentationSummaryRecord);
-  return amount > 0 ? amount : null;
-};
 const recordedHarvest = (row: TableRecord) => row.harvest_amount;
 
 export default function DocumentationHarvest() {
@@ -88,10 +80,22 @@ export default function DocumentationHarvest() {
     overrides: unitAndSizeLockedOnceSaved,
   });
 
+  // The harvest list rounds its amounts up to full packaging units under this
+  // setting, and the expected harvest is the amount it asks for.
+  const { getSetting } = useTenant();
+  const roundUpToFullPU = getSetting(
+    "round_up_to_full_pu_harvesting",
+    false,
+  ) as boolean;
+  const expectedAmount = useCallback(
+    (row: TableRecord) => expectedHarvest(row, roundUpToFullPU),
+    [roundUpToFullPU],
+  );
+
   const { expectedColumn, actualColumn } = useExpectedActualColumns({
     expectedKey: "theoretical_harvest",
     expectedTitleKey: "commissioning.expected_harvest",
-    expectedAmount: expectedHarvestOrNone,
+    expectedAmount,
     actualTitleKey: "commissioning.actual_harvest",
     actualAmount: recordedHarvest,
   });
@@ -280,15 +284,19 @@ export default function DocumentationHarvest() {
                   // button is enabled only for rows with an expected amount.
                   selectedData: payload.ids.flatMap((id) => {
                     const row = data.find((item) => item.id === id);
-                    if (!row?.share_article) return [];
+                    const amount = row && expectedAmount(row);
+                    if (!row?.share_article || amount == null) return [];
                     return [
                       {
                         id: row.share_article,
-                        // The harvested amount replaces the day's whole plan,
-                        // its manual correction included: booking the plan
-                        // alone would take the correction back out of stock.
-                        theoretical_harvest_amount:
-                          expectedHarvest(row).toFixed(2),
+                        // The harvested amount replaces the day's whole plan
+                        // in the stock. A 0 therefore counts as well: without
+                        // it, a plan the stock covers would stay in the stock
+                        // as if it had been harvested.
+                        theoretical_harvest_amount: roundHalfUp(
+                          amount,
+                          2,
+                        ).toFixed(2),
                         theoretical_harvest_unit: row.unit,
                         theoretical_harvest_size: row.size,
                         year: selectedYear,
@@ -309,8 +317,8 @@ export default function DocumentationHarvest() {
                   const row = data.find((item) => item.id === key);
                   return (
                     !row ||
-                    expectedHarvest(row) <= 0 ||
-                    Number(row.harvest_amount) > 0
+                    expectedAmount(row) === null ||
+                    row.harvest_amount != null
                   );
                 })
               }
@@ -357,6 +365,7 @@ export default function DocumentationHarvest() {
             record={record}
             onEdit={onEdit}
             isLongTermStorage={isLongTermStorage}
+            roundUpToFullPU={roundUpToFullPU}
           />
         )}
       />

@@ -146,8 +146,7 @@ def inherited_tour_placement(
     """The tour and stop of the row a new station-day starting on
     ``valid_from`` succeeds — the pair's row running the day before — so the
     station keeps its place on the tour. Empty when none runs then: after a
-    gap the old stop may have gone to another station. Empty too for a row
-    still on the tour 0 rows written before tours started at 1 may hold."""
+    gap the old stop may have gone to another station."""
     previous = (
         DeliveryStationDay.current.active_at_date(valid_from - timedelta(days=1))
         .filter(
@@ -156,7 +155,7 @@ def inherited_tour_placement(
         .values("tour_number", "stop_order")
         .first()
     )
-    if previous is None or previous["tour_number"] < 1:
+    if previous is None:
         return {}
     return {
         "tour_number": previous["tour_number"],

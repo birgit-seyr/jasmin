@@ -136,6 +136,21 @@ describe("isYearInPast", () => {
     expect(isYearInPast(2027)).toBe(false);
     expect(isYearInPast(null)).toBe(false);
   });
+
+  it.each([
+    // Week 53 of 2026 runs until 3 January 2027.
+    ["2027-01-01", 2025, 2026],
+    ["2027-01-03", 2025, 2026],
+    ["2027-01-04", 2026, 2027],
+    // Week 1 of 2026 begins on 29 December 2025.
+    ["2025-12-28", 2024, 2025],
+    ["2025-12-29", 2025, 2026],
+  ])("counts by ISO year on %s: %i is past, %i isn't", (today, past, running) => {
+    at(today);
+
+    expect(isYearInPast(past)).toBe(true);
+    expect(isYearInPast(running)).toBe(false);
+  });
 });
 
 describe("isoWeekRangeLabel", () => {

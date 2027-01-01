@@ -619,7 +619,7 @@ class DefaultShareContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
             error_cls=ShareArticleNotFound,
         )
 
-        deleted_count = DefaultShareContentService.delete_default_share_content_bulk(
+        deleted_count = DefaultShareContentService.delete_default_share_content(
             year, share_article, unit, size, share_option=parsed["share_option"]
         )
 

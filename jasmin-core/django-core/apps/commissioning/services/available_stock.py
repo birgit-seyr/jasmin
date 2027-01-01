@@ -27,6 +27,9 @@ the week's own planned harvest there: the planning counts both in the week.
 
 The harvest, washing and cleaning lists take off only the stock that isn't still
 to be packed for a share or order whose goods came in before the list's day.
+
+The offer proposals add Monday's stock to the week's forecast less the shares'
+need, so they read it without what the week itself has moved by then.
 """
 
 from __future__ import annotations
@@ -42,7 +45,13 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from isoweek import Week
 
-from ..models import MovementShareArticle, Share, SharesDeliveryDay
+from ..models import (
+    MovementShareArticle,
+    OrderContent,
+    Share,
+    ShareContent,
+    SharesDeliveryDay,
+)
 from ..models.choices import MovementTypeOptions
 from ..models.managers import active_on_date_q
 from ..utils.iso_week_utils import (
@@ -609,6 +618,119 @@ def without_the_goods_still_to_pack(
         if change < 0 and storage_key in free:
             free[storage_key] = _with_movement(free[storage_key], change)
     return free
+
+
+def without_the_weeks_own_goods(
+    stock_data: dict[tuple, dict], year: int, week: int
+) -> dict[tuple, dict]:
+    """``stock_data``, the stock at the close of the week's Monday, as if the
+    week's shares and orders had moved nothing by then: storage by storage
+    without the week's own harvest, with its own packing put back and its own
+    washing and cleaning undone. For whoever counts the week's forecast and its
+    need in full beside the stock.
+
+    A storage counted since is treated alike, as the count holds what the
+    harvest brought in and lacks what was packed.
+
+    A harvest on the Monday is always the week's own. On a day of the week
+    before (``compute_rolled_back_week``) an entry takes the place of all plans
+    of its day and storage, so there the week's own is what was harvested on
+    the days its harvest is planned, less the plans for other weeks.
+
+    What the office adds by hand to a harvest, washing or cleaning belongs to no
+    line: it is the week's own on a day the week's own goods are harvested,
+    washed or cleaned."""
+    week_before, monday_start = _the_week_before(year, week)
+    monday = monday_start.date()
+    share_lines = set(
+        ShareContent.objects.filter(
+            share__year=year, share__delivery_week=week
+        ).values_list("pk", flat=True)
+    )
+    order_lines = set(
+        OrderContent.objects.filter(
+            order__year=year, order__delivery_week=week
+        ).values_list("pk", flat=True)
+    )
+    own_change: defaultdict[tuple, Decimal] = defaultdict(Decimal)
+    # Per day, movement type and storage: every harvest, and the washing and
+    # cleaning of no line.
+    to_attribute: defaultdict[tuple, Decimal] = defaultdict(Decimal)
+    planned_for_others: defaultdict[tuple, Decimal] = defaultdict(Decimal)
+    # The days and movement types the week's own goods have.
+    own_days: set[tuple] = set()
+    for (
+        moment,
+        article_id,
+        unit,
+        size,
+        storage_id,
+        amount,
+        movement_type,
+        harvest_id,
+        share_line,
+        order_line,
+    ) in (
+        MovementShareArticle.objects.filter(
+            share_article_id__in={key[0] for key in stock_data},
+            movement_type__in=(
+                MovementTypeOptions.HARVEST,
+                MovementTypeOptions.WASH,
+                MovementTypeOptions.CLEAN,
+                MovementTypeOptions.SHARE,
+                MovementTypeOptions.ORDERCONTENT,
+            ),
+            date__gte=week_before,
+            date__lt=timezone.make_aware(
+                datetime.combine(monday + timedelta(days=1), time.min)
+            ),
+        )
+        .annotate(
+            share_line=_line_id("share_content_id"),
+            order_line=_line_id("order_content_id"),
+        )
+        .values_list(
+            "date",
+            "share_article_id",
+            "unit",
+            "size",
+            "storage_id",
+            "amount",
+            "movement_type",
+            "harvest_id",
+            "share_line",
+            "order_line",
+        )
+    ):
+        storage_key = _storage_key(article_id, unit, size, storage_id)
+        of_the_week = share_line in share_lines or order_line in order_lines
+        day = timezone.localtime(moment).date()
+        bucket = (day, movement_type, storage_key)
+        own_day = (day, movement_type, storage_key[:3])
+        if movement_type != MovementTypeOptions.HARVEST:
+            if of_the_week:
+                own_change[storage_key] += amount
+                own_days.add(own_day)
+            elif share_line is None and order_line is None:
+                to_attribute[bucket] += amount
+            continue
+        to_attribute[bucket] += amount
+        if of_the_week or day == monday:
+            own_days.add(own_day)
+        elif harvest_id is None and (share_line is not None or order_line is not None):
+            planned_for_others[bucket] += amount
+
+    for bucket, amount in to_attribute.items():
+        day, movement_type, storage_key = bucket
+        if (day, movement_type, storage_key[:3]) not in own_days:
+            continue
+        if movement_type == MovementTypeOptions.HARVEST:
+            amount = max(amount - planned_for_others[bucket], Decimal("0"))
+        own_change[storage_key] += amount
+    return {
+        storage_key: _with_movement(values, -own_change[storage_key])
+        for storage_key, values in stock_data.items()
+    }
 
 
 def _line_id(line_field: str) -> Coalesce:

@@ -8,20 +8,21 @@ that supplier has none, on the slot's documented purchase, the row the planner
 leaves the plan on (``_ensure_purchase_placeholder``). Every other row shows
 no plan, so the purchase list asks for each planned amount once. A plan without
 a supplier, as an order's is, shows on the slot's row without one, if any.
+
+A row booked as expected can therefore stand beside a purchase from another
+supplier; ``bought_elsewhere`` names those.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from apps.shared.money import to_decimal
 
+from ..models import Purchase, ShareArticle
 from ..models.choices import UnitOptions
-
-if TYPE_CHECKING:
-    from ..models import ShareArticle
 
 _DEFAULT_AMOUNT_PER_PU_FIELDS: dict[str, str] = {
     UnitOptions.KG: "default_kg_per_pu_purchase",
@@ -100,4 +101,44 @@ def requested_purchase_rows(
         for row in rows
         if (single_id is None or row["id"] == single_id)
         and (seller is None or row["seller"] == seller)
+    ]
+
+
+def _weekly_slot(purchase: Purchase) -> tuple[Any, ...]:
+    return (
+        purchase.year,
+        purchase.delivery_week,
+        purchase.share_article_id,
+        purchase.unit,
+        purchase.size,
+        purchase.storage_id,
+    )
+
+
+def bought_elsewhere(booked: Sequence[Purchase]) -> list[dict[str, str | None]]:
+    """The article and supplier of every documented purchase that shares its
+    weekly slot with one of ``booked``, the rows one request booked together,
+    without being one of them. A row booked as 0 bought nothing, so nothing is
+    bought twice beside it. One query."""
+    slots = {_weekly_slot(purchase) for purchase in booked if purchase.amount}
+    if not slots:
+        return []
+    others = (
+        Purchase.objects.filter(
+            year__in={purchase.year for purchase in booked},
+            delivery_week__in={purchase.delivery_week for purchase in booked},
+            share_article__in={purchase.share_article_id for purchase in booked},
+            amount__gt=0,
+        )
+        .exclude(pk__in={purchase.pk for purchase in booked})
+        .select_related("share_article", "seller__contact")
+        .order_by("share_article__name", "pk")
+    )
+    return [
+        {
+            "share_article_name": purchase.share_article.name,
+            "seller_name": purchase.seller.contact.name if purchase.seller else None,
+        }
+        for purchase in others
+        if _weekly_slot(purchase) in slots
     ]

@@ -18,6 +18,8 @@ from unittest import mock
 
 import pytest
 import time_machine
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
 
@@ -30,7 +32,10 @@ from apps.commissioning.models import (
 from apps.commissioning.services.documentation_summary_service import (
     DocumentationSummaryService,
 )
-from apps.commissioning.services.purchase_plan_rows import row_amount_per_pu
+from apps.commissioning.services.purchase_plan_rows import (
+    bought_elsewhere,
+    row_amount_per_pu,
+)
 from apps.commissioning.services.theoretical_objects import (
     TheoreticalSourceData,
     _ensure_purchase_placeholder,
@@ -442,6 +447,108 @@ class TestSetAsExpected:
         bought.refresh_from_db()
         assert bought.amount == stored
         assert _slot(article).count() == 1
+
+    @pytest.mark.usefixtures("tenant")
+    @pytest.mark.parametrize("with_supplier", [True, False])
+    def test_a_purchase_from_elsewhere_is_named_and_both_stay_booked(
+        self, api_client, article, storage, with_supplier
+    ):
+        planned = ResellerFactory()
+        other = ResellerFactory() if with_supplier else None
+        placeholder = _row(article, storage, planned, None)
+        bought = _row(article, storage, other, Decimal("5"))
+
+        resp = api_client.post(
+            BULK_URL,
+            {"selectedData": [self._item(article, storage, seller=str(planned.id))]},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data == {
+            "bought_elsewhere": [
+                {
+                    "share_article_name": article.name,
+                    "seller_name": other.contact.name if other else None,
+                }
+            ]
+        }
+        placeholder.refresh_from_db()
+        bought.refresh_from_db()
+        assert (placeholder.amount, bought.amount) == (Decimal("8"), Decimal("5"))
+
+    def test_a_row_booked_as_nothing_names_no_purchase_from_elsewhere(
+        self, api_client, tenant, article, storage
+    ):
+        """The stock covers the row's plan, so nothing is bought twice."""
+        planned = ResellerFactory()
+        placeholder = _row(article, storage, planned, None)
+        _row(article, storage, ResellerFactory(), Decimal("5"))
+        item = self._item(
+            article, storage, seller=str(planned.id), theoretical_purchase_amount="0.00"
+        )
+
+        resp = api_client.post(BULK_URL, {"selectedData": [item]}, format="json")
+
+        assert resp.status_code == status.HTTP_204_NO_CONTENT, resp.data
+        placeholder.refresh_from_db()
+        assert placeholder.amount == Decimal("0")
+
+    def test_rows_booked_together_are_not_named(
+        self, api_client, tenant, article, storage
+    ):
+        sellers = [ResellerFactory(), ResellerFactory()]
+        for seller in sellers:
+            _row(article, storage, seller, None)
+
+        resp = api_client.post(
+            BULK_URL,
+            {
+                "selectedData": [
+                    self._item(article, storage, seller=str(seller.id))
+                    for seller in sellers
+                ]
+            },
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_204_NO_CONTENT, resp.data
+        assert _slot(article).filter(amount=Decimal("8")).count() == 2
+
+    @pytest.mark.usefixtures("tenant")
+    @pytest.mark.parametrize(
+        "difference", [{"delivery_week": WEEK + 1}, {"unit": "PCS"}, {"size": "L"}]
+    )
+    def test_a_purchase_of_another_week_unit_or_size_is_not_named(
+        self, api_client, article, storage, difference
+    ):
+        planned = ResellerFactory()
+        _row(article, storage, planned, None)
+        bought = _row(article, storage, ResellerFactory(), Decimal("5"))
+        Purchase.objects.filter(pk=bought.pk).update(**difference)
+
+        resp = api_client.post(
+            BULK_URL,
+            {"selectedData": [self._item(article, storage, seller=str(planned.id))]},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_204_NO_CONTENT, resp.data
+
+    def test_naming_the_purchases_from_elsewhere_costs_one_query(self, tenant, storage):
+        booked = []
+        for _ in range(3):
+            article = ShareArticleFactory(is_purchased=True)
+            booked.append(_row(article, storage, ResellerFactory(), Decimal("8")))
+            _row(article, storage, ResellerFactory(), Decimal("5"))
+
+        with CaptureQueriesContext(connection) as queries:
+            others = bought_elsewhere(booked)
+
+        assert len(others) == 3
+        # django-tenants adds a ``SET search_path``; only the lookup counts.
+        selects = [q for q in queries if q["sql"].startswith("SELECT")]
+        assert len(selects) == 1
 
 
 def _planned(article, storage, seller, amount, note=""):

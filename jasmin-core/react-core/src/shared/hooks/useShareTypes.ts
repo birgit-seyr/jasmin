@@ -11,7 +11,7 @@ export type ShareTypeOption = Option<ShareType>;
 const SHARE_OPTION_ORDER = Object.values(ShareTypeEnum) as string[];
 
 export const useShareTypes = (params: CommissioningShareTypesListParams = {}) => {
-  const { data, isLoading, error, refetch } = useCommissioningShareTypesList(params);
+  const { data, isLoading, isError, error, refetch } = useCommissioningShareTypesList(params);
 
   const shareTypes: ShareTypeOption[] = useMemo(() => {
     const rank = (option: ShareTypeOption) => {
@@ -30,6 +30,8 @@ export const useShareTypes = (params: CommissioningShareTypesListParams = {}) =>
     shareTypesCount: shareTypes.length,
     loading: isLoading,
     error,
+    // The list failed to load; a failed refetch keeps the list it has.
+    failed: isError && data === undefined,
     refetch,
   };
 };

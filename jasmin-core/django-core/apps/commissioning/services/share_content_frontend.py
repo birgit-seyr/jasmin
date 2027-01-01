@@ -388,8 +388,7 @@ class ShareContentFrontendData(ShareContentStock):
                 share.delivery_week,
             )
         )
-        # Tour 0 is a real tour (the field allows it and the save path writes
-        # its cells); only a station with no station day that week has no tour.
+        # A station with no station day that week has no tour.
         if tour_number is not None:
             tour_key = f"{base_key}_tour_{tour_number}"
             if tour_key not in group_row["tour_variations"]:

@@ -1,6 +1,6 @@
 /**
  * The harvest documentation's phone card: the article and its size, the
- * expected harvest (theoretical plus additional) and the actual harvest, the
+ * expected harvest (the amount the harvest list asks for) and the actual harvest, the
  * note, and a tap that opens the row's edit dialog. The expected amounts are
  * numbers on the wire, the actual harvest a decimal string.
  */
@@ -37,7 +37,7 @@ const ACTUAL = "commissioning.actual";
 const KG = "commissioning.units.kg";
 
 function harvestRow(overrides: Partial<TableRecord> = {}): TableRecord {
-  return {
+  const row = {
     key: "dh-carrots",
     id: "dh-carrots",
     share_article_name: "Carrots",
@@ -49,6 +49,11 @@ function harvestRow(overrides: Partial<TableRecord> = {}): TableRecord {
     note: "Washed already",
     is_finalized: false,
     ...overrides,
+  };
+  // The whole plan is for the shares.
+  return {
+    ...row,
+    theoretical_harvest_amount_share_content: row.theoretical_harvest_amount,
   };
 }
 
@@ -62,12 +67,14 @@ beforeEach(() => {
 interface CardOptions {
   record?: TableRecord;
   isLongTermStorage?: boolean;
+  roundUpToFullPU?: boolean;
   editable?: boolean;
 }
 
 function renderCard({
   record = harvestRow(),
   isLongTermStorage = false,
+  roundUpToFullPU = false,
   editable = true,
 }: CardOptions = {}) {
   return render(
@@ -75,6 +82,7 @@ function renderCard({
       record={record}
       onEdit={editable ? onEdit : undefined}
       isLongTermStorage={isLongTermStorage}
+      roundUpToFullPU={roundUpToFullPU}
     />,
   );
 }
@@ -132,6 +140,23 @@ describe("DocumentationHarvestMobileCard contents", () => {
     ]);
   });
 
+  it.each([
+    ["less the stock", 5, false, "7,00"],
+    ["as 0 where the stock covers it", 20, false, "0,00"],
+    ["in full packaging units where the harvest list rounds up", 5, true, "8,00"],
+  ])("shows the expected harvest %s", (_case, stock, roundUpToFullPU, expected) => {
+    renderCard({
+      record: harvestRow({
+        additional_theoretical_harvest_amount: null,
+        theoretical_current_stock_share_content: stock,
+        amount_per_pu: "8.000",
+      }),
+      roundUpToFullPU,
+    });
+
+    expect(figures()[0]).toEqual([EXPECTED, expected, KG]);
+  });
+
   it("leaves the expected harvest out for a long-term storage", () => {
     renderCard({ isLongTermStorage: true });
 
@@ -147,14 +172,9 @@ describe("DocumentationHarvestMobileCard contents", () => {
     expect(actualAmount()).not.toHaveClass("has-amount");
   });
 
-  it("colours a harvested amount green and a zero harvest muted", () => {
-    const { unmount } = renderCard();
+  it.each(["14.000", "0.000"])("colours a harvest recorded as %s green", (harvested) => {
+    renderCard({ record: harvestRow({ harvest_amount: harvested }) });
     expect(actualAmount()).toHaveClass("is-actual", "has-amount");
-    unmount();
-
-    renderCard({ record: harvestRow({ harvest_amount: "0.000" }) });
-    expect(actualAmount()).toHaveClass("is-actual");
-    expect(actualAmount()).not.toHaveClass("has-amount");
   });
 
   it("shows no note line for a row without a note", () => {

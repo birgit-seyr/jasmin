@@ -110,13 +110,14 @@ export function isDayInPast(
 }
 
 /**
- * Is the selected year before the current year?
+ * Is the selected ISO year before the current one? 1 January 2027 still lies
+ * in ISO year 2026.
  */
 export function isYearInPast(
   selectedYear: number | null | undefined,
 ): boolean {
   if (!selectedYear) return false;
-  return selectedYear < dayjs().year();
+  return selectedYear < dayjs().isoWeekYear();
 }
 
 /**

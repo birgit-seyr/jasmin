@@ -4,6 +4,9 @@ The offers add the stock that an INVENTORY row on the offer week's Monday flags
 ``for_resellers``. StockService hands that stock out as floats and reads it from
 the CurrentStockBalance projection when the Monday is today, from the movement
 ledger on any other day, so the tests against the real service run on both.
+
+The offers count the week's forecast and the shares' need in full, so what the
+week itself harvested or packed by Monday evening stays out of that stock.
 """
 
 from __future__ import annotations
@@ -21,23 +24,37 @@ from apps.commissioning.models.choices import MovementTypeOptions
 from apps.commissioning.services.documentation_service import (
     GenericDocumentationService,
 )
+from apps.commissioning.services.documentation_summary_service import (
+    DocumentationSummaryService,
+)
 from apps.commissioning.services.inventory_counts import (
     get_or_create_inventory,
     inventory_datetime,
 )
 from apps.commissioning.services.offer_service import OfferService
+from apps.commissioning.services.share_content_service import ShareContentService
 from apps.commissioning.services.stock_service import StockService
 from apps.commissioning.tests.factories import (
+    AdditionalTheoreticalHarvestFactory,
+    AdditionalTheoreticalWashAmountFactory,
     ForecastFactory,
     MovementShareArticleFactory,
     OfferGroupFactory,
     ShareArticleFactory,
     ShareArticleNetPriceFactory,
+    ShareContentFactory,
+    ShareFactory,
+    SharesDeliveryDayFactory,
+    ShareTypeVariationFactory,
     StorageFactory,
+)
+from apps.commissioning.tests.tests_services.test_preparation_lists import (
+    _make_totals,
+    _patch_totals,
 )
 
 YEAR, WEEK = 2026, 15
-MONDAY, FRIDAY = 0, 4
+MONDAY, TUESDAY, FRIDAY, SATURDAY = 0, 1, 4, 5
 
 
 def _offered_article():
@@ -57,7 +74,7 @@ def _offered_article():
 
 
 def _forecast_for_resellers(article, amount):
-    ForecastFactory(
+    return ForecastFactory(
         share_article=article,
         year=YEAR,
         delivery_week=WEEK,
@@ -202,6 +219,196 @@ class TestCreateOffersAddsResellerStock:
 
         # 20 KG forecast / 5 KG per packing unit, not (20 − 10) / 5
         assert _offer_amount(article, group) == Decimal("4")
+
+
+def _plan_shares(forecast, *, harvested_on, packed_on, **line_fields):
+    """60 KG for Tuesday's shares with their plans and their packing, washed on
+    Monday where ``line_fields`` say so. Planned weeks ahead, as a harvest is
+    planned only for a day from today on. Returns the week's share totals."""
+    with time_machine.travel(datetime.datetime(2026, 3, 2, 12, 0), tick=False):
+        content = ShareContentFactory(
+            share=ShareFactory(
+                year=YEAR,
+                delivery_week=WEEK,
+                delivery_day=SharesDeliveryDayFactory(day_number=TUESDAY),
+                share_type_variation=ShareTypeVariationFactory(),
+                harvesting_day=harvested_on,
+                packing_day=packed_on,
+                washing_day=MONDAY,
+            ),
+            share_article=forecast.share_article,
+            amount=Decimal("60"),
+            unit="KG",
+            size="M",
+            forecast=forecast,
+            **line_fields,
+        )
+        totals = _make_totals([content], quantity=1)
+        with _patch_totals(totals):
+            ShareContentService().create_all_theoretical_objects([content])
+            ShareContentService().create_movements([content])
+    return totals
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("stock_read_path")
+class TestTheWeeksOwnGoodsAreNoStock:
+    """20 KG are left over from last week, the week's forecast is 100 KG and its
+    shares need 60: 60 KG or 12 packing units to offer, whatever the week has
+    harvested and packed by Monday evening."""
+
+    @pytest.fixture
+    def storage(self, tenant):
+        return StorageFactory(is_short_term_harvest_storage=True)
+
+    @pytest.fixture
+    def forecast(self, storage):
+        article = _offered_article()
+        _book_on_the_friday_before(Harvest, article, storage, Decimal("20"))
+        return _forecast_for_resellers(article, amount=100)
+
+    @pytest.mark.parametrize("counted", [True, False])
+    @pytest.mark.parametrize(
+        ("days", "in_stock"),
+        [
+            pytest.param((MONDAY, TUESDAY), 80, id="packed on Tuesday"),
+            pytest.param((MONDAY, MONDAY), 20, id="packed on Monday"),
+            pytest.param((SATURDAY, TUESDAY), 80, id="harvested on Saturday"),
+        ],
+    )
+    def test_only_what_was_left_over_is_added(
+        self, storage, forecast, days, in_stock, counted
+    ):
+        article, group = forecast.share_article, OfferGroupFactory()
+        harvested_on, packed_on = days
+        totals = _plan_shares(forecast, harvested_on=harvested_on, packed_on=packed_on)
+        if counted:
+            _count_on_monday(article, storage, Decimal(in_stock))
+        else:
+            _set_aside_uncounted_on_monday(article, storage)
+        assert _monday_stock(article, storage) == (
+            in_stock,
+            in_stock if counted else None,
+        )
+
+        with _patch_totals(totals):
+            OfferService.create_offers(YEAR, WEEK)
+
+        assert _offer_amount(article, group) == Decimal("12")
+
+    def test_an_entered_harvest_of_the_week_before_is_taken_out_as_entered(
+        self, storage, forecast
+    ):
+        article, group = forecast.share_article, OfferGroupFactory()
+        totals = _plan_shares(forecast, harvested_on=SATURDAY, packed_on=TUESDAY)
+        harvest = Harvest.objects.get(share_article=article, day_number=SATURDAY)
+        harvest.amount = Decimal("50")
+        harvest.save()
+        GenericDocumentationService._upsert_movement(harvest)
+        _count_on_monday(article, storage, Decimal("70"))
+
+        with _patch_totals(totals):
+            OfferService.create_offers(YEAR, WEEK)
+
+        assert _offer_amount(article, group) == Decimal("12")
+
+    def test_an_additional_harvest_entered_with_the_weeks_own_is_taken_out_too(
+        self, storage, forecast
+    ):
+        article, group = forecast.share_article, OfferGroupFactory()
+        totals = _plan_shares(forecast, harvested_on=SATURDAY, packed_on=TUESDAY)
+        slot = {
+            "year": YEAR,
+            "delivery_week": WEEK - 1,
+            "day_number": SATURDAY,
+            "unit": "KG",
+            "size": "M",
+        }
+        DocumentationSummaryService._sync_additional_movement(
+            AdditionalTheoreticalHarvestFactory(
+                **slot, share_article=article, amount=20, storage=storage
+            ),
+            20,
+            slot,
+            article,
+            storage,
+            "additional_theoretical_harvest",
+            MovementTypeOptions.HARVEST,
+        )
+        harvest = Harvest.objects.get(share_article=article, day_number=SATURDAY)
+        harvest.amount = Decimal("80")
+        harvest.save()
+        GenericDocumentationService._upsert_movement(harvest)
+        _count_on_monday(article, storage, Decimal("100"))
+
+        with _patch_totals(totals):
+            OfferService.create_offers(YEAR, WEEK)
+
+        assert _offer_amount(article, group) == Decimal("12")
+
+    def test_goods_washed_on_monday_are_no_stock_of_their_new_storage(
+        self, storage, forecast
+    ):
+        StorageFactory(is_long_term_harvest_storage=True)
+        article, group = forecast.share_article, OfferGroupFactory()
+        totals = _plan_shares(
+            forecast, harvested_on=SATURDAY, packed_on=TUESDAY, washing=True
+        )
+        _count_on_monday(article, storage, Decimal("80"))
+        assert _monday_stock(article, storage) == (80.0, 80.0)
+
+        with _patch_totals(totals):
+            OfferService.create_offers(YEAR, WEEK)
+
+        assert _offer_amount(article, group) == Decimal("12")
+
+    def test_washing_added_by_hand_beside_the_weeks_own_is_no_stock_either(
+        self, storage, forecast
+    ):
+        StorageFactory(is_long_term_harvest_storage=True)
+        article, group = forecast.share_article, OfferGroupFactory()
+        totals = _plan_shares(
+            forecast, harvested_on=SATURDAY, packed_on=TUESDAY, washing=True
+        )
+        slot = {
+            "year": YEAR,
+            "delivery_week": WEEK,
+            "day_number": MONDAY,
+            "unit": "KG",
+            "size": "M",
+        }
+        DocumentationSummaryService._sync_additional_movement(
+            AdditionalTheoreticalWashAmountFactory(
+                **slot, share_article=article, amount=20, storage=storage
+            ),
+            20,
+            slot,
+            article,
+            storage,
+            "additional_theoretical_wash_amount",
+            MovementTypeOptions.WASH,
+        )
+        _count_on_monday(article, storage, Decimal("100"))
+        assert _monday_stock(article, storage) == (100.0, 100.0)
+
+        with _patch_totals(totals):
+            OfferService.create_offers(YEAR, WEEK)
+
+        assert _offer_amount(article, group) == Decimal("12")
+
+    def test_stock_below_the_weeks_own_harvest_never_shrinks_the_offer(
+        self, storage, forecast
+    ):
+        """Of the 60 KG harvested and the 20 KG left over only 30 are found."""
+        article, group = forecast.share_article, OfferGroupFactory()
+        totals = _plan_shares(forecast, harvested_on=MONDAY, packed_on=TUESDAY)
+        _count_on_monday(article, storage, Decimal("30"))
+
+        with _patch_totals(totals):
+            OfferService.create_offers(YEAR, WEEK)
+
+        # (100 KG forecast − 60 KG for the shares) / 5 KG per packing unit
+        assert _offer_amount(article, group) == Decimal("8")
 
 
 def _stock_row(*, theoretical, counted=None, for_resellers=True):

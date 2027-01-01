@@ -32,7 +32,6 @@ from apps.commissioning.tests.factories import (
     ShareTypeVariationFactory,
     SubscriptionFactory,
 )
-from apps.commissioning.tests.factories.days import store_legacy_tour_number_zero
 
 THIS_MONDAY = datetime.date(2026, 11, 2)
 NEXT_MONDAY = datetime.date(2026, 11, 9)
@@ -189,18 +188,6 @@ class TestUpdateTours:
             (datetime.date(2026, 1, 5), THIS_SUNDAY, 1, 2),
             (NEXT_MONDAY, None, 1, None),
         ]
-
-    def test_a_row_still_on_tour_zero_moves_in_place(self, api_client, day):
-        station_day = DeliveryStationDayFactory(
-            delivery_day=day, tour_number=1, stop_order=1
-        )
-        store_legacy_tour_number_zero(station_day)
-        station = station_day.delivery_station
-
-        resp = _save(api_client, day, (2, [station]))
-
-        assert resp.status_code == status.HTTP_200_OK, resp.data
-        assert _placements(station, day) == [(datetime.date(2026, 1, 5), None, 2, 1)]
 
     def test_refuses_a_station_without_a_station_day(self, api_client, day):
         station = DeliveryStationFactory()
@@ -434,23 +421,6 @@ class TestStationDialogSuccessor:
 
         assert resp.status_code == status.HTTP_201_CREATED, resp.data
         assert _rows(station_day.delivery_station, day)[1].stop_order is None
-
-    def test_a_row_still_on_tour_zero_passes_no_stop_on(self, api_client, day):
-        # Ending the day before, it needs no closing, which the table's check
-        # would refuse for a row still on tour 0.
-        station_day = DeliveryStationDayFactory(
-            delivery_day=day,
-            tour_number=1,
-            stop_order=4,
-            valid_until=datetime.date(2026, 12, 27),
-        )
-        store_legacy_tour_number_zero(station_day)
-
-        resp = self._create(api_client, station_day)
-
-        assert resp.status_code == status.HTTP_201_CREATED, resp.data
-        successor = _rows(station_day.delivery_station, day)[1]
-        assert (successor.tour_number, successor.stop_order) == (1, None)
 
     def test_a_stop_in_the_request_wins(self, api_client, day):
         station_day = DeliveryStationDayFactory(
