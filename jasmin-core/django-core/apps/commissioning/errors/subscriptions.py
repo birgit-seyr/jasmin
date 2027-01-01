@@ -456,6 +456,20 @@ class SubscriptionEndBeyondTerm(BadRequestError):
         )
 
 
+class SubscriptionStationInactive(BadRequestError):
+    """A member or an applicant asks for a subscription at a station the office
+    switched off: share planning, the tours and the pickup lists leave an
+    inactive station out, so its boxes would never be packed."""
+
+    code = "subscription.station_inactive"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This delivery station takes no deliveries at the moment.",
+            field="default_delivery_station_day",
+        )
+
+
 class TooManySharesAwaitingConfirmation(BadRequestError):
     """A member's own requests would exceed the shares allowed to await the
     office's confirmation at once."""

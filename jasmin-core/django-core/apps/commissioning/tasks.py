@@ -85,6 +85,7 @@ _RENEWAL_FAIL_REASON_TEXT = {
             "Größe ab dem neuen Start eintragen und erneut verlängern."
         ),
         "dsd_coverage": "Der Abholtag reicht nicht in die neue Laufzeit.",
+        "end_before_start": "Das Enddatum liegt vor dem Beginn der neuen Laufzeit.",
         "station_full": (
             "Das Folge-Abo ist angelegt, aber am Abholort ist in der neuen "
             "Laufzeit kein Platz frei: einen anderen Abholort wählen oder Platz "
@@ -99,6 +100,7 @@ _RENEWAL_FAIL_REASON_TEXT = {
             "the new start, then renew again."
         ),
         "dsd_coverage": "The delivery station-day does not reach into the new term.",
+        "end_before_start": "The end date lies before the start of the new term.",
         "station_full": (
             "The follow-up subscription exists, but the delivery station has no "
             "free slot in the new term: choose another station or make room, or "
@@ -309,8 +311,8 @@ def run_bulk_offer_send(
     """Bulk-send weekly offers to resellers, on the Huey worker.
 
     Runs under the real tenant, whose name, language and frontend URL the
-    service reads once for all emails. The view sends them along as
-    ``email_ctx`` for a worker of the release before.
+    service reads once for all emails. Only a job queued by the release before
+    brings them along as ``email_ctx``.
     """
     from django_tenants.utils import get_tenant_model, tenant_context
 
@@ -344,8 +346,8 @@ def run_bulk_invoice_reminder_send(
     """Bulk-send invoice reminder emails grouped by reseller.
 
     Runs under the real tenant, whose name, language and bank details the
-    service reads once for all emails. The view sends them along as
-    ``email_ctx`` for a worker of the release before.
+    service reads once for all emails. Only a job queued by the release before
+    brings them along as ``email_ctx``.
     """
     from django_tenants.utils import get_tenant_model, tenant_context
 

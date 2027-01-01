@@ -2,9 +2,11 @@ import { useCurrency, useDateFormat } from "@hooks/index";
 import { useCommissioningMyMemberDataRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import type { Member } from "@shared/api/generated/models";
 import { useMemberSelfService } from "@shared/auth";
+import { LoadFailedAlert, LoadingState } from "@shared/ui";
 import { Alert, Badge, Button, Card, Typography } from "antd";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { loadStateOf } from "../utils/loadState";
 
 const { Text } = Typography;
 
@@ -33,9 +35,11 @@ export default function CoopSharesCard({
   // Member self-view: fetch the per-share data so we can split confirmed
   // (owned equity) from pending (subscribed, awaiting office confirmation).
   // Office viewers use the server-computed ``coop_shares_total`` on the member.
-  const { data: myData } = useCommissioningMyMemberDataRetrieve({
+  const myDataQuery = useCommissioningMyMemberDataRetrieve({
     query: { enabled: selfService },
   });
+  const myData = myDataQuery.data;
+  const sharesState = selfService ? loadStateOf(myDataQuery) : "loaded";
 
   const { confirmedShares, confirmedValue, pendingShares, liveShares } =
     useMemo(() => {
@@ -106,12 +110,18 @@ export default function CoopSharesCard({
         )
       }
     >
-      <div className="coop-shares-headline">
-        {t("members.coop_shares_headline", {
-          count: totalShares,
-          value: formatCurrency(totalValue),
-        })}
-      </div>
+      {sharesState === "loading" && <LoadingState />}
+      {sharesState === "failed" && (
+        <LoadFailedAlert onRetry={() => void myDataQuery.refetch()} />
+      )}
+      {sharesState === "loaded" && (
+        <div className="coop-shares-headline">
+          {t("members.coop_shares_headline", {
+            count: totalShares,
+            value: formatCurrency(totalValue),
+          })}
+        </div>
+      )}
       {entryDate && member.admin_confirmed && (
         <Text type="secondary" className="d-block">
           {t("members.entered_on", { date: formatDate(entryDate) })}

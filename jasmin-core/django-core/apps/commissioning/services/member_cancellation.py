@@ -36,6 +36,7 @@ from django.utils import timezone
 
 from apps.shared.audit_log import update_and_log
 from apps.shared.display_formats import DisplayFormats
+from core.errors import JasminError
 from core.tenant_db import connection
 
 from ..errors import (
@@ -49,6 +50,19 @@ from ..errors import (
 from ..models import CoopShare, CoopShareTransfer, Member
 
 logger = logging.getLogger(__name__)
+
+# What may fail on one subscription without undoing the member's exit: the
+# savepoint isolates the row, the office is told that it still runs, and the log
+# carries the traceback, as some of these are faults in the code.
+_SUBSCRIPTION_NOT_ENDED_ERRORS = (
+    JasminError,
+    DatabaseError,
+    ValueError,
+    TypeError,
+    AttributeError,
+    IndexError,
+    KeyError,
+)
 
 
 @dataclass(frozen=True)
@@ -253,12 +267,12 @@ def _cascade_cancel_coop_shares(
     member: Member, *, now, effective, cancelled_by
 ) -> None:
     """Stamp the exit timestamps + a frozen ``payback_due_date`` on every
-    still-open CoopShare for the member in a single UPDATE (avoids per-share
-    ``.save()`` and the Python loop). The retention window is snapshotted
-    per-share so a later retention-setting change doesn't move already-
-    cancelled members' due dates. Unpaid shares get the date too, so that a
-    payment entered after the exit is due by the retention in force at the exit;
-    it is owed only while ``paid_at`` is set."""
+    still-open CoopShare for the member in a single UPDATE, each share with its
+    entry in the change log. The retention window is snapshotted per-share so a
+    later retention-setting change doesn't move already-cancelled members' due
+    dates. Unpaid shares get the date too, so that a payment entered after the
+    exit is due by the retention in force at the exit; it is owed only while
+    ``paid_at`` is set."""
     from dateutil.relativedelta import relativedelta
 
     from apps.shared.tenants.models import TenantSettings
@@ -271,7 +285,8 @@ def _cascade_cancel_coop_shares(
     )
     payback_due = effective + relativedelta(months=retention_months)
 
-    CoopShare.objects.filter(member=member, cancelled_at__isnull=True).update(
+    update_and_log(
+        list(CoopShare.objects.filter(member=member, cancelled_at__isnull=True)),
         cancelled_at=now,
         cancelled_effective_at=effective,
         cancelled_by=cancelled_by,
@@ -415,8 +430,6 @@ def _cancel_active_subscriptions(
     Returns ``(subscriptions_ended, subscriptions_not_ended)`` — the latter
     keep a live mandate and need manual attention.
     """
-    from core.errors import JasminError
-
     from ..errors import SubscriptionCancellationError
     from ..models import Subscription
     from ..utils.iso_week_utils import next_sunday
@@ -428,14 +441,6 @@ def _cancel_active_subscriptions(
     service = SubscriptionService()
     subscriptions_ended: list[str] = []
     subscriptions_not_ended: list[str] = []
-    _NON_CANCELLATION_ERRORS = (
-        DatabaseError,
-        ValueError,
-        TypeError,
-        AttributeError,
-        IndexError,
-        KeyError,
-    )
     for subscription in Subscription.objects.filter(
         member=member,
         admin_confirmed=True,
@@ -474,11 +479,7 @@ def _cancel_active_subscriptions(
                         cancelled_by=cancelled_by,
                     )
                 subscriptions_ended.append(subscription.id)
-            except (JasminError, *_NON_CANCELLATION_ERRORS) as exc:
-                # Mirror the outer handler: a per-subscription business/validation
-                # failure (JasminError) or infra error must be recorded, not
-                # allowed to escape and roll back the whole member exit. The
-                # savepoint above isolates the failed row.
+            except _SUBSCRIPTION_NOT_ENDED_ERRORS as exc:
                 subscriptions_not_ended.append(subscription.id)
                 logger.error(
                     "member_cancel.subscription_force_end_failed "
@@ -488,11 +489,7 @@ def _cancel_active_subscriptions(
                     exc,
                     exc_info=True,
                 )
-        except (JasminError, *_NON_CANCELLATION_ERRORS) as exc:
-            # A genuine per-subscription failure must NOT abort the member
-            # exit (the savepoint isolates it) — but it must NOT be silent
-            # either. Record it so the office knows which subscriptions still
-            # hold a live mandate and need manual attention.
+        except _SUBSCRIPTION_NOT_ENDED_ERRORS as exc:
             subscriptions_not_ended.append(subscription.id)
             logger.error(
                 "member_cancel.subscription_not_ended member=%s subscription=%s error=%s",
@@ -519,8 +516,6 @@ def _shorten_notices(
     :func:`_cancel_active_subscriptions`; a failure is logged and leaves its row
     as it was.
     """
-    from core.errors import JasminError
-
     from ..models import Subscription
     from ..utils.iso_week_utils import next_sunday
     from .onboarding_policy import onboarding_mode_enabled
@@ -549,13 +544,14 @@ def _shorten_notices(
                     subscription, effective=end, now=now, cancelled_by=cancelled_by
                 )
             shortened.append(subscription.id)
-        except (JasminError, DatabaseError, ValueError, TypeError) as exc:
+        except _SUBSCRIPTION_NOT_ENDED_ERRORS as exc:
             not_shortened.append(subscription.id)
             logger.error(
                 "member_cancel.notice_not_shortened member=%s subscription=%s error=%s",
                 member.id,
                 subscription.id,
                 exc,
+                exc_info=True,
             )
     return shortened, not_shortened
 

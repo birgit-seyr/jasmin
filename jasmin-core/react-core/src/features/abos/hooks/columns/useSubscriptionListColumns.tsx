@@ -6,7 +6,6 @@
  * openers; everything else lives here.
  */
 
-import { Tag } from "antd";
 import dayjs from "dayjs";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +15,7 @@ import type {
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
 import { LinkButton, StatusButton, ToolTipIcon } from "@shared/ui";
+import ShareTypeVariationCell from "@features/abos/components/ShareTypeVariationCell";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
 import { paymentCycleLabel } from "@shared/utils/cycleLabels";
 import { parseDateLoose } from "@shared/utils/endOfTerm";
@@ -171,6 +171,7 @@ function useVariationWindowRules(
 
 export function useSubscriptionListColumns({
   subscriptions,
+  renewalOverlaps,
   members,
   paymentCycles,
   allShareTypeVariations,
@@ -187,6 +188,8 @@ export function useSubscriptionListColumns({
   onShowSepaDetails,
 }: {
   subscriptions: SubscriptionsData["data"];
+  /** From ``findRenewalOverlaps``, by the renewal draft's id. */
+  renewalOverlaps: ReadonlyMap<string, SubscriptionRecord>;
   members: SubscriptionsData["members"];
   paymentCycles: SubscriptionsData["paymentCycles"];
   allShareTypeVariations: SubscriptionsData["allShareTypeVariations"];
@@ -559,22 +562,15 @@ export function useSubscriptionListColumns({
     [members],
   );
 
-  // On-off variations bill per opted-in delivery (not every period);
-  // chip it so the office knows the subscription has per-delivery
-  // semantics. Plain string otherwise (preserves the default display).
   const renderShareTypeVariation = useCallback(
-    (value: unknown, record: SubscriptionRecord) =>
-      record.requires_optin ? (
-        <span>
-          {value as string}
-          <Tag color="cyan" variant="filled" className="ml-8">
-            {t("abos.on_off_tag")}
-          </Tag>
-        </span>
-      ) : (
-        (value as string)
-      ),
-    [t],
+    (value: unknown, record: SubscriptionRecord) => (
+      <ShareTypeVariationCell
+        name={value as string}
+        requiresOptin={Boolean(record.requires_optin)}
+        overlapping={renewalOverlaps.get(String(record.id))}
+      />
+    ),
+    [renewalOverlaps],
   );
 
   const {

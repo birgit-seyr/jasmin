@@ -20,6 +20,7 @@ import OpenMemberButton from "@features/members/components/OpenMemberButton";
 import type { TFunction } from "i18next";
 import { useTenant, useVariationLabel } from "@hooks/index";
 import type { ShareTypeVariationOption } from "@hooks/useAllShareTypeVariations";
+import { StatusTag } from "@shared/ui";
 import { widthForNames, withSizeName } from "@shared/utils/nameColumnWidth";
 import { DELIVERY_DAY_SHORT_KEYS } from "@shared/utils/weekdayNames";
 
@@ -116,20 +117,30 @@ export function useSharedSubscriptionColumns({
   // ``getDeliveryStationDaysForRow``. Instead of greying them out, keep them
   // SELECTABLE and tag them "full – waiting list" — picking one routes the save
   // to the waiting list (via the abos table's over-capacity 409 retry).
+  // One at an inactive station stays selectable as well, with that word on it.
   const fullLabel = t("abos.station_full_waiting_list");
+  const inactiveLabel = t("abos.station_inactive_tag");
   const stationOptions = useMemo(() => {
+    const markInactive = (
+      opt: SelectOption & { delivery_station_is_active?: boolean },
+    ): SelectOption =>
+      opt.delivery_station_is_active === false
+        ? { ...opt, label: `${opt.label} — ${inactiveLabel}` }
+        : opt;
     const decorate = (opts: SelectOption[]): SelectOption[] =>
-      opts.map((opt) =>
-        opt.disabled && allowsWaitingList
-          ? { ...opt, disabled: false, label: `${opt.label} — ${fullLabel}` }
-          : opt,
-      );
+      opts
+        .map(markInactive)
+        .map((opt) =>
+          opt.disabled && allowsWaitingList
+            ? { ...opt, disabled: false, label: `${opt.label} — ${fullLabel}` }
+            : opt,
+        );
     if (typeof deliveryStationDayOptions === "function") {
       const fn = deliveryStationDayOptions;
       return (record: SubscriptionRecord) => decorate(fn(record));
     }
     return decorate(deliveryStationDayOptions ?? []);
-  }, [deliveryStationDayOptions, fullLabel, allowsWaitingList]);
+  }, [deliveryStationDayOptions, fullLabel, inactiveLabel, allowsWaitingList]);
 
   const displayIdColumn = useMemo<SubscriptionColumn>(
     () => ({
@@ -270,6 +281,11 @@ export function useSharedSubscriptionColumns({
       render: (value: unknown, record: SubscriptionRecord) => (
         <>
           {stationDayLabel(value, record, t)}
+          {record.delivery_station_is_active === false && (
+            <StatusTag state="warning" className="ml-8">
+              {inactiveLabel}
+            </StatusTag>
+          )}
           <OpenDeliveryStationButton
             deliveryStationId={
               record.delivery_station_id as string | null | undefined
@@ -278,7 +294,7 @@ export function useSharedSubscriptionColumns({
         </>
       ),
     }),
-    [t, deliveryStationDayAlign, stationOptions, disabled],
+    [t, deliveryStationDayAlign, stationOptions, disabled, inactiveLabel],
   );
 
   return {

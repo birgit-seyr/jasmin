@@ -22,6 +22,7 @@ import { getErrorMessage } from "@shared/utils/apiError";
 import { getNextSunday } from "@shared/utils/nextSunday";
 import { ModalCancelSaveFooter } from "@shared/modals/shared";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
+import { subscriptionTermEnd } from "@features/abos/utils/subscriptionTerm";
 
 const { Title, Paragraph, Text } = Typography;
 
@@ -55,7 +56,7 @@ function ConfirmedRenewalChoice({
         {t("members.cancel_abo_renewal_confirmed", {
           number: renewal.renewal_display_id,
           start: formatDate(renewal.valid_from),
-          end: formatDate(renewal.valid_until),
+          end: formatDate(subscriptionTermEnd(renewal)),
         })}
       </Checkbox>
       <Text type="secondary" className="d-block text-12">

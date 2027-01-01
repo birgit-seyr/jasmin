@@ -33,7 +33,11 @@ vi.mock("react-i18next", () => ({
 // The tenant's settings, per test; a key not set falls back to its default.
 const settings = vi.hoisted(() => ({ values: {} as Record<string, unknown> }));
 
-const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const notify = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  warning: vi.fn(),
+}));
 vi.mock("@shared/utils/notify", () => ({
   default: notify,
   registerAnnouncer: () => {},
@@ -134,6 +138,7 @@ beforeEach(() => {
   saveMemberChange.mockReset();
   notify.success.mockReset();
   notify.error.mockReset();
+  notify.warning.mockReset();
 });
 
 describe("saving a delivery", () => {
@@ -167,6 +172,40 @@ describe("saving a delivery", () => {
       "members.delivery_updated_successfully",
     );
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("says from when the renewal stays at another station", async () => {
+    saveDelivery.mockResolvedValue({
+      renewal_kept_station: {
+        valid_from: "2027-01-04",
+        delivery_station_name: "Market",
+        delivery_day_number: 1,
+      },
+    });
+    const user = userEvent.setup();
+    const { onSuccess } = renderModal();
+    const modal = await dialog();
+
+    await user.click(within(modal).getByRole("button", { name: "common.save" }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(notify.warning).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^members\.renewal_keeps_station .*on 2027-01-04.*Market — /,
+      ),
+    );
+  });
+
+  it("says nothing about a renewal that moved along", async () => {
+    saveDelivery.mockResolvedValue({ renewal_kept_station: null });
+    const user = userEvent.setup();
+    const { onSuccess } = renderModal();
+    const modal = await dialog();
+
+    await user.click(within(modal).getByRole("button", { name: "common.save" }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(notify.warning).not.toHaveBeenCalled();
   });
 
   it("tells the office the server's reason when the save is refused", async () => {

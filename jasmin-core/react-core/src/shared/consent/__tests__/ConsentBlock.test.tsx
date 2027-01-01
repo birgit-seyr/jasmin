@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -73,10 +73,12 @@ function renderBlock(opts: {
   onChange?: (checked: boolean, documentId: string | undefined) => void;
 }) {
   const onChange = opts.onChange ?? vi.fn();
+  const client = makeClient();
   return {
     onChange,
+    client,
     ...render(
-      <QueryClientProvider client={makeClient()}>
+      <QueryClientProvider client={client}>
         <ConsentBlock
           kind={opts.kind ?? ConsentDocumentKind.privacy}
           locale={opts.locale ?? "de"}
@@ -223,6 +225,37 @@ describe("ConsentBlock", () => {
       await screen.findByText("consent.block.missing_document_title"),
     ).toBeInTheDocument();
     expect(requestedLocales).toEqual(["en"]);
+  });
+
+  it("keeps the document and its checkbox when a refetch fails", async () => {
+    let fails = false;
+    server.use(
+      http.get("/api/commissioning/consent_documents/current/", () =>
+        fails
+          ? HttpResponse.json(
+              { code: "server.error", message: "Boom." },
+              { status: 502 },
+            )
+          : HttpResponse.json(SAMPLE_DOC),
+      ),
+    );
+
+    const { client } = renderBlock({});
+    expect(await screen.findByText(SAMPLE_DOC.body)).toBeInTheDocument();
+
+    fails = true;
+    await act(async () => {
+      await client.refetchQueries();
+      // The query client tells its components in a timeout of its own.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(client.getQueryCache().getAll()[0]!.state.status).toBe("error");
+    expect(screen.getByText(SAMPLE_DOC.body)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeInTheDocument();
+    expect(
+      screen.queryByText("consent.block.missing_document_title"),
+    ).not.toBeInTheDocument();
   });
 
   it("requests the right (kind, locale) query params", async () => {

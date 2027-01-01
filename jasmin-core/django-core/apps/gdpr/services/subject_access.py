@@ -87,13 +87,11 @@ def _sar_contact_entity(contact: ContactEntity) -> dict:
 
 def _sar_station_name(station_day: DeliveryStationDay | None) -> str | None:
     """The name a member knows their delivery station by: its short name, or
-    its contact's name where the office gave it none."""
+    its public name where the office gave it none."""
     if station_day is None:
         return None
     station = station_day.delivery_station
-    if station.short_name:
-        return station.short_name
-    return station.contact.name if station.contact else None
+    return station.short_name or station.public_name or None
 
 
 def _sar_email_log_entry(row: EmailLog, email_keys: SubjectEmailKeys) -> dict:
@@ -535,15 +533,23 @@ class SubjectAccessMixin:
             {
                 "id": str(share.pk),
                 "amount_of_coop_shares": share.amount_of_coop_shares,
+                "value_one_coop_share": share.value_one_coop_share,
                 "is_increase": share.is_increase,
                 "note": share.note,
+                # CancellableMixin
+                "cancelled_at": share.cancelled_at,
+                "cancelled_effective_at": share.cancelled_effective_at,
                 "cancellation_reason": share.cancellation_reason,
                 # PayableMixin
                 "due_date": share.due_date,
                 "paid_at": share.paid_at,
+                # As stored: an unpaid share has one too, though nothing is owed.
+                "payback_due_date": share.payback_due_date,
+                "paid_back_date": share.paid_back_date,
                 # AdminConfirmableMixin
                 "admin_confirmed": share.admin_confirmed,
                 "admin_confirmed_at": share.admin_confirmed_at,
+                "admin_rejected_at": share.admin_rejected_at,
                 "admin_rejection_reason": share.admin_rejection_reason,
             }
             for share in rows
@@ -576,7 +582,11 @@ class SubjectAccessMixin:
             return []
         rows = (
             Subscription.objects.filter(member=member)
-            .select_related("share_type_variation")
+            .select_related(
+                "share_type_variation__share_type",
+                "payment_cycle",
+                "default_delivery_station_day__delivery_station__contact",
+            )
             .order_by("-valid_from")
         )
         return [
@@ -589,6 +599,10 @@ class SubjectAccessMixin:
                 "is_trial": sub.is_trial,
                 "quantity": sub.quantity,
                 "price_per_delivery": sub.price_per_delivery,
+                "payment_cycle": sub.payment_cycle.choice,
+                "default_delivery_station": _sar_station_name(
+                    sub.default_delivery_station_day
+                ),
                 "notice_period_duration": sub.notice_period_duration,
                 # TimeBoundMixin
                 "valid_from": sub.valid_from,

@@ -37,7 +37,6 @@ import {
   useAllShareTypeVariations,
   useCurrency,
   useDateFormat,
-  useDeliveryStationDays,
   usePaymentCycles,
   useShareTypes,
   useSubscriptionTerm,
@@ -50,16 +49,21 @@ import {
 } from "@features/abos/utils/stationCapacity";
 import { endWithinWindow, outsideWindow } from "@shared/utils/validityRange";
 import { termWeekKeys } from "@shared/utils/weekRange";
-import { useDeliveryStationPicker } from "../hooks/useDeliveryStationPicker";
+import {
+  useDeliveryStationPicker,
+  useOfferedStationDays,
+} from "../hooks/useDeliveryStationPicker";
+import InactiveStationNotice from "../components/InactiveStationNotice";
 import SepaMandateNotice from "../components/SepaMandateNotice";
 import ShareTypeVariationPickerGrid from "../components/ShareTypeVariationPickerGrid";
 import { DeliveryStationMap, StatusTag } from "@shared/ui";
 import NumberInput from "@shared/ui/NumberInput";
 import ToolTipIcon from "@shared/ui/ToolTipIcon";
-import { filterVariationsForTrial, notify, todayApiDate } from "@shared/utils";
+import { filterVariationsForTrial, notify } from "@shared/utils";
 import { getErrorCode, getErrorMessage } from "@shared/utils/apiError";
 import SepaSetupModal from "@features/members/modals/SepaSetupModal";
 import { loadStateOf } from "@features/members/utils/loadState";
+import { bucketSubscriptions } from "@features/members/utils/memberSubscriptions";
 import { usePaymentsBillingProfilesList } from "@shared/api/generated/payments-—-billing-profiles/payments-—-billing-profiles";
 
 const { Text, Paragraph } = Typography;
@@ -333,7 +337,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   }, [validFromMs, formatDateForAPI]);
 
   const { deliveryStationDays, loading: stationsLoading } =
-    useDeliveryStationDays(deliveryStationDayParams);
+    useOfferedStationDays(deliveryStationDayParams, simplified);
 
   // ── End-of-term ──────────────────────────────────────────────────
   // The picked variation's ``ShareType.delivery_cycle`` drives the
@@ -432,18 +436,11 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   // Group variations by share type for the visual picker (step 1).
   // Variation ID → total active quantity (drives the "already subscribed" badge).
   const activeQuantityByVariation = useMemo(() => {
-    const today = todayApiDate();
     const map: Record<string, number> = {};
-    for (const sub of subscriptions) {
-      if (
-        sub.admin_confirmed &&
-        sub.valid_from <= today &&
-        (!sub.valid_until || sub.valid_until >= today) &&
-        sub.share_type_variation
-      ) {
-        map[sub.share_type_variation] =
-          (map[sub.share_type_variation] ?? 0) + sub.quantity;
-      }
+    for (const sub of bucketSubscriptions(subscriptions).active) {
+      if (!sub.share_type_variation) continue;
+      map[sub.share_type_variation] =
+        (map[sub.share_type_variation] ?? 0) + sub.quantity;
     }
     return map;
   }, [subscriptions]);
@@ -502,7 +499,12 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   ) as string | undefined;
 
   // The Select's options and the map's markers, off one fullness computation.
-  const { stationOptions, stationMarkers } = useDeliveryStationPicker({
+  const {
+    stationOptions,
+    stationMarkers,
+    selectedIsFull: selectedStationIsFull,
+    selectedIsInactive: selectedStationIsInactive,
+  } = useDeliveryStationPicker({
     deliveryStationDays,
     periodWeekKeys,
     quantity,
@@ -513,15 +515,6 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
     selectedStationDay,
     form,
   });
-
-  // Whether the currently-picked station-day is full for the term — the
-  // subscription then goes to the waiting list instead of holding capacity.
-  const selectedStationIsFull = useMemo(
-    () =>
-      stationOptions.find((option) => option.value === selectedStationDay)
-        ?.isFull ?? false,
-    [stationOptions, selectedStationDay],
-  );
 
   // The OTHER capacity axis: the variation's farm-wide production cap is full
   // for the term — its busiest ("peak") ISO week has no free slot. Uses the
@@ -577,13 +570,19 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
     form.resetFields();
   }, [form]);
 
-  const handleCancel = useCallback(() => {
+  // The dialog stays mounted while closed, so every way out clears it.
+  const resetDialog = useCallback(() => {
     form.resetFields();
     setSelectedVariation(null);
     setWaitingListOffer(null);
     setSubscriptionContractAccepted(false);
+    setPickerIsTrial(forceTrial);
+  }, [form, forceTrial]);
+
+  const handleCancel = useCallback(() => {
+    resetDialog();
     onCancel();
-  }, [form, onCancel]);
+  }, [resetDialog, onCancel]);
 
   // The SERVER is authoritative on fullness: the create 409s with
   // ``delivery_station.over_capacity`` when the station-day is full for the
@@ -636,9 +635,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
           is_trial: forceTrial === true,
           accepted_subscription_contract: subscriptionContractDoc?.id,
         });
-        form.resetFields();
-        setSelectedVariation(null);
-        setSubscriptionContractAccepted(false);
+        resetDialog();
         onSuccess();
         return;
       }
@@ -702,15 +699,12 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
           };
           await commissioningAbosCreate(payload as SubscriptionCreateRequest);
         }
-        setWaitingListOffer(null);
         notify.success(
           asWaitingList
             ? t("abos.subscription_waiting_listed")
             : t("members.subscription_created"),
         );
-        form.resetFields();
-        setSelectedVariation(null);
-        setSubscriptionContractAccepted(false);
+        resetDialog();
         onSuccess();
       } catch (error) {
         const code = getErrorCode(error);
@@ -739,6 +733,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
       form,
       memberId,
       onSuccess,
+      resetDialog,
       selectedVariation,
       t,
       selfService,
@@ -1067,6 +1062,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                 }}
               />
             </Form.Item>
+            <InactiveStationNotice inactive={selectedStationIsInactive} />
 
             {isFullForTerm && !waitingListOffer && (
               <Alert

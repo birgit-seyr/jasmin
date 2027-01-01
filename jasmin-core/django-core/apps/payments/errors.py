@@ -29,6 +29,13 @@ class BillingRunInvalidCollectionDate(BadRequestError):
     code = "billing_run.invalid_collection_date"
 
 
+class BillingRunCollectionBeforePeriod(BadRequestError):
+    """The ``collection_date`` lies before ``period_start``. ``details`` carries
+    the ``earliest`` day allowed."""
+
+    code = "billing_run.collection_before_period"
+
+
 class NoEligibleCharges(BadRequestError):
     """No PLANNED charges matched the run's period / payment method."""
 
@@ -187,6 +194,7 @@ class SepaFirstUseBeforeSigned(BadRequestError):
 __all__ = [
     "BillingRunInvalidPeriod",
     "BillingRunInvalidCollectionDate",
+    "BillingRunCollectionBeforePeriod",
     "NoEligibleCharges",
     "NoValidSepaMandates",
     "BillingRunChargesBeingReplanned",

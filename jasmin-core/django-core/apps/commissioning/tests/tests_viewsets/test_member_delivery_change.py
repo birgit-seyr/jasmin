@@ -23,6 +23,7 @@ from apps.commissioning.models import (
     ShareDelivery,
     SharesDeliveryDay,
     ShareType,
+    Subscription,
 )
 from apps.commissioning.tests.factories import (
     DeliveryStationDayFactory,
@@ -346,6 +347,40 @@ class TestMemberStationChange:
         assert response.status_code == status.HTTP_200_OK, response.data
         member.deliveries[17].refresh_from_db()
         assert member.deliveries[17].delivery_station_day_id == target.pk
+
+    @pytest.mark.parametrize("confirmed", [False, True])
+    def test_the_member_reads_whether_the_next_term_moves_along(
+        self, tenant, confirmed
+    ):
+        _settings(tenant, allows_delivery_station_change=True)
+        member = _Member()
+        target = self._other_station_day(member)
+        renewal = SubscriptionFactory(
+            member=member.subscription.member,
+            share_type_variation=member.variation,
+            default_delivery_station_day=member.station_day,
+            previous_subscription=member.subscription,
+            valid_from=datetime.date(2027, 1, 4),
+            valid_until=datetime.date(2027, 4, 4),
+        )
+        Subscription.objects.filter(pk=renewal.pk).update(admin_confirmed=confirmed)
+
+        response = member.change(
+            16, {"delivery_station_day": target.pk, "apply_to_future": True}
+        )
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+        renewal.refresh_from_db()
+        if confirmed:
+            assert renewal.default_delivery_station_day_id == member.station_day.pk
+            assert response.json()["renewal_kept_station"] == {
+                "valid_from": "2027-01-04",
+                "delivery_station_name": member.station_day.delivery_station.short_name,
+                "delivery_day_number": 2,
+            }
+        else:
+            assert renewal.default_delivery_station_day_id == target.pk
+            assert response.json()["renewal_kept_station"] is None
 
     def test_a_full_station_day_is_refused(self, tenant):
         _settings(tenant, allows_delivery_station_change=True)

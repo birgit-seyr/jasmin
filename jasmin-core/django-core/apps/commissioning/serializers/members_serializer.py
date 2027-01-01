@@ -380,25 +380,18 @@ class MemberOnboardingSerializer(MemberSerializer):
 
 
 class MemberSelfReadSerializer(serializers.ModelSerializer):
-    """Member-role read of their OWN Member row on ``MemberViewSet``
-    (list/retrieve).
+    """Member-role read of their OWN Member row on ``MemberViewSet``.
 
-    The office ``MemberSerializer`` serialises every column, plus admin/creator
-    name lookups and a ``linked_user_info`` snapshot — which exposes
-    office-internal data a member must never read about themselves: the
-    free-text ``note`` and the admin confirm/reject audit trail (who
-    confirmed/rejected them, when, and why). ``read_only_fields`` only controls
-    writability, not read exposure, so the office serializer leaks these on a
-    member self-read. This serializer drops them; member self-EDIT still goes
-    through the dedicated ``MyMemberDataView`` allowlist, so nothing here needs
-    to be writable."""
+    The office ``MemberSerializer`` answers what a member must not read about
+    themselves, such as ``note`` and who confirmed or rejected them and why:
+    ``read_only_fields`` guards writes, not reads. Members edit their data
+    through ``MyMemberDataView``, so nothing here needs to be writable."""
 
     class Meta:
         model = Member
-        # Drop the office-internal columns; the SerializerMethodFields the
-        # office serializer adds (linked_user_info, admin_confirmed_by_name,
-        # created_by_name) are simply not declared here, so they never
-        # appear. Everything else is the member's own data (Art. 15).
+        # The office serializer's method fields (linked_user_info,
+        # admin_confirmed_by_name, created_by_name) are not declared here, so
+        # they never appear. The rest is the member's own data (Art. 15).
         exclude = (
             "note",
             "admin_confirmed_at",
@@ -407,6 +400,13 @@ class MemberSelfReadSerializer(serializers.ModelSerializer):
             "admin_rejection_reason",
             "sepa_consent",
         )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # The office may have written the reason; the ids name staff logins.
+        for name in ("cancellation_reason", "cancelled_by", "created_by"):
+            data[name] = None
+        return data
 
 
 class MemberCreateRequestSerializer(MemberSerializer):
@@ -508,6 +508,11 @@ class SubscriptionSerializer(
         read_only=True,
         allow_null=True,
     )
+    delivery_station_is_active = serializers.BooleanField(
+        source="default_delivery_station_day.delivery_station.is_active",
+        read_only=True,
+        allow_null=True,
+    )
     USER_NAME_FIELDS = [
         "admin_confirmed_by_name",
         "created_by_name",
@@ -560,18 +565,11 @@ class SubscriptionSerializer(
     )
 
     # Cancellation deadline = ``valid_until - min_weeks_to_cancel_before_ending``
-    # weeks. Pre-computed here so the Subscriptions.tsx ``automatically_renewed_at``
-    # column doesn't redo dayjs parse + subtract per row per render.
-    # Returns ISO ``YYYY-MM-DD`` for the frontend's ``formatDate`` to
-    # consume; ``None`` when the column should render blank (trial
-    # subscription, missing ``valid_until``, or the tenant has
-    # ``subscriptions_are_auto_renewed`` off — though in the off case the
-    # column itself is hidden, so the field is a no-op).
-    #
-    # ``min_weeks_to_cancel_before_ending`` is fetched once per response
-    # via the serializer context (see
-    # ``SubscriptionViewSet.get_serializer_context``) rather than
-    # ``TenantSettings.get_current_settings`` per row.
+    # weeks as ISO ``YYYY-MM-DD``; ``None`` for a trial, without ``valid_until``
+    # or while the tenant has ``subscriptions_are_auto_renewed`` off.
+    # ``min_weeks_to_cancel_before_ending`` is fetched once per response via
+    # the serializer context (see ``SubscriptionViewSet.get_serializer_context``)
+    # rather than ``TenantSettings.get_current_settings`` per row.
     automatically_renewed_at = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
@@ -596,7 +594,7 @@ class SubscriptionSerializer(
             "subscription_number",
             "renewal_generation",
             "previous_subscription",
-            # Stamped when the office deletes this term's renewal draft.
+            # Stamped when the office deletes or rejects this term's renewal draft.
             "renewal_declined_at",
             # ``created_by`` is stamped by ``SubscriptionViewSet.create``.
             *AUDIT_READONLY_FIELDS,

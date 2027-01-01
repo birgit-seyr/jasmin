@@ -24,6 +24,7 @@ from apps.commissioning.errors import SubscriptionStartTooSoon
 from apps.commissioning.models import Subscription
 from apps.commissioning.serializers import SubscriptionSerializer
 from apps.commissioning.tests.factories import (
+    CoopShareFactory,
     DeliveryStationDayFactory,
     JasminUserFactory,
     MemberFactory,
@@ -208,6 +209,62 @@ class TestOfficeStartFlagOn:
         assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
         assert resp.data["code"] == "subscription.start_too_soon"
         assert not Subscription.objects.filter(member__user=member_user).exists()
+
+
+@pytest.mark.django_db
+class TestOfficeAtAnInactiveStation:
+    """The office enters and confirms a subscription at an inactive station;
+    the answer says so, and the page warns."""
+
+    @pytest.fixture()
+    def inactive_station_day(self, station_day):
+        station_day.delivery_station.is_active = False
+        station_day.delivery_station.save()
+        return station_day
+
+    def test_it_is_entered_and_confirmed(
+        self, api_client, onboarding_mode_off, variation, inactive_station_day
+    ):
+        # Confirming the subscription confirms the member, who needs the minimum
+        # of cooperative shares for it.
+        member = CoopShareFactory(amount_of_coop_shares=3).member
+        created = api_client.post(
+            ABOS_URL,
+            _payload(
+                variation,
+                inactive_station_day,
+                member=str(member.pk),
+                valid_from=FUTURE_MONDAY.isoformat(),
+            ),
+            format="json",
+        )
+        assert created.status_code == status.HTTP_201_CREATED, created.data
+        assert created.data["delivery_station_is_active"] is False
+
+        confirmed = api_client.post(
+            reverse("abos-confirm", kwargs={"pk": created.data["id"]})
+        )
+        assert confirmed.status_code == status.HTTP_200_OK, confirmed.data
+        assert confirmed.data["admin_confirmed"] is True
+
+    def test_the_list_tells_an_active_station_from_an_inactive_one(
+        self, api_client, onboarding_mode_off, inactive_station_day
+    ):
+        at_inactive = SubscriptionFactory(
+            default_delivery_station_day=inactive_station_day
+        )
+        at_active = SubscriptionFactory(
+            default_delivery_station_day=DeliveryStationDayFactory(
+                delivery_day=inactive_station_day.delivery_day
+            )
+        )
+
+        response = api_client.get(ABOS_URL)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert {
+            row["id"]: row["delivery_station_is_active"] for row in response.json()
+        } == {at_inactive.pk: False, at_active.pk: True}
 
 
 @pytest.mark.django_db

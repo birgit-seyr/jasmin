@@ -16,10 +16,14 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import dayjs from "dayjs";
 
+const { translate } = vi.hoisted(() => ({
+  translate: vi.fn((key: string, fallback?: unknown) =>
+    typeof fallback === "string" ? fallback : key,
+  ),
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, fallback?: unknown) =>
-      typeof fallback === "string" ? fallback : key,
+    t: translate,
     i18n: { language: "de", changeLanguage: () => Promise.resolve() },
   }),
   Trans: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
@@ -297,6 +301,22 @@ describe("CancelSubscriptionModal", () => {
 
     expect(renewalCheckbox()).not.toBeChecked();
     expect((await submittedBody()).cancel_renewal).toBe(false);
+  });
+
+  it("names the day a renewal under notice ends, not its term's end", () => {
+    const noticeEnd = nextSunday.add(1, "year").add(8, "week");
+    renderModal({
+      renewal: {
+        ...renewal,
+        cancelled_at: today.toISOString(),
+        cancelled_effective_at: noticeEnd.format("YYYY-MM-DD"),
+      },
+    });
+
+    expect(translate).toHaveBeenCalledWith(
+      "members.cancel_abo_renewal_confirmed",
+      expect.objectContaining({ end: noticeEnd.format("DD.MM.YYYY") }),
+    );
   });
 
   it("ticks the box again when it opens for another row", () => {

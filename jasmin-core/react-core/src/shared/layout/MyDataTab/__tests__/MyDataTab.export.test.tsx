@@ -1,6 +1,7 @@
 /**
  * "Export as JSON" on the "Meine Daten" tab downloads the full bundle from
- * the step-up export endpoint, and reports a failed download.
+ * the step-up export endpoint, and reports a failed download. A save in the
+ * tab refreshes the page that stays mounted behind its dialog.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -28,42 +29,112 @@ vi.mock("@shared/api/generated/gdpr/gdpr", () => ({
   useGdprMyDeletionStatusRetrieve: () => ({ data: deletion.status }),
 }));
 vi.mock("@shared/utils", () => ({ downloadBlob, notify }));
-const roles = vi.hoisted(() => ({ hasMemberRole: false }));
+const roles = vi.hoisted(() => ({
+  hasMemberRole: false,
+  hasCustomerRole: false,
+}));
 const deletion = vi.hoisted(() => ({
   status: undefined as { state: string } | undefined,
 }));
 vi.mock("@shared/auth/useRoles", () => ({
-  useRoles: () => ({
-    hasMemberRole: roles.hasMemberRole,
-    hasCustomerRole: false,
-    isStaff: false,
-  }),
+  useRoles: () => ({ ...roles, isStaff: false }),
 }));
+const signedIn = vi.hoisted(() => ({
+  user: { id: "u-1" } as Record<string, unknown>,
+}));
+vi.mock("@shared/contexts/AuthContext", () => ({ useAuth: () => signedIn }));
 vi.mock("@hooks/index", () => ({
   useTimeFormat: () => ({ formatDateTimeWithFallback: () => "" }),
 }));
 vi.mock("../ConsentsSection", () => ({ default: () => null }));
 vi.mock("../MemberSection", () => ({
-  default: ({ onLeave }: { onLeave?: () => void }) => (
-    <button type="button" onClick={onLeave}>
-      follow-link
+  default: ({
+    onLeave,
+    onSaved,
+  }: {
+    onLeave?: () => void;
+    onSaved: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={onLeave}>
+        follow-link
+      </button>
+      <button type="button" onClick={onSaved}>
+        save
+      </button>
+    </>
+  ),
+}));
+vi.mock("../CustomerSection", () => ({
+  default: ({ onSaved }: { onSaved: () => void }) => (
+    <button type="button" onClick={onSaved}>
+      save
     </button>
   ),
 }));
 
+import {
+  getCommissioningMembersRetrieveQueryKey,
+  getCommissioningMyCustomerDataRetrieveQueryKey,
+  getCommissioningMyMemberDataRetrieveQueryKey,
+  getCommissioningResellersRetrieveQueryKey,
+} from "@shared/api/generated/commissioning/commissioning";
 import MyDataTab from "../index";
 
 function renderTab(onLeave?: () => void) {
+  const queryClient = new QueryClient();
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <MyDataTab onRequestDeletion={() => {}} onLeave={onLeave} />
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 beforeEach(() => {
   roles.hasMemberRole = false;
+  roles.hasCustomerRole = false;
+  signedIn.user = { id: "u-1" };
   deletion.status = undefined;
+});
+
+describe("MyDataTab after a save", () => {
+  /** Saves the form; the query keys that were refreshed. */
+  const refreshedBySave = async () => {
+    const queryClient = renderTab();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    await userEvent.click(screen.getByRole("button", { name: "save" }));
+    return invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+  };
+
+  it("refreshes the member's own page behind the dialog", async () => {
+    roles.hasMemberRole = true;
+    signedIn.user = { id: "u-1", member_id: "m-1" };
+
+    expect(await refreshedBySave()).toEqual([
+      getCommissioningMyMemberDataRetrieveQueryKey(),
+      getCommissioningMembersRetrieveQueryKey("m-1"),
+    ]);
+  });
+
+  it("refreshes the customer's order page behind the dialog", async () => {
+    roles.hasCustomerRole = true;
+    signedIn.user = { id: "u-1", reseller_id: "r-1" };
+
+    expect(await refreshedBySave()).toEqual([
+      getCommissioningMyCustomerDataRetrieveQueryKey(),
+      getCommissioningResellersRetrieveQueryKey("r-1"),
+    ]);
+  });
+
+  it("refreshes only the form for a login without a member page", async () => {
+    roles.hasMemberRole = true;
+    signedIn.user = { id: "u-1", member_id: null };
+
+    expect(await refreshedBySave()).toEqual([
+      getCommissioningMyMemberDataRetrieveQueryKey(),
+    ]);
+  });
 });
 
 describe("MyDataTab member section", () => {

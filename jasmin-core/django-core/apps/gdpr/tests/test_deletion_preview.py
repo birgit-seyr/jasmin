@@ -15,20 +15,57 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.commissioning.models import CoopShareTransfer
+from apps.commissioning.models import (
+    CoopShare,
+    CoopShareTransfer,
+    Member,
+    MemberLoan,
+    ShareDelivery,
+    Subscription,
+)
 from apps.commissioning.tests.factories import (
     CoopShareFactory,
     JasminUserFactory,
     MemberFactory,
     ResellerFactory,
+    ShareDeliveryFactory,
+    ShareFactory,
+    SubscriptionFactory,
 )
+from apps.gdpr.field_classes import FIELD_CLASSIFICATION
 from apps.gdpr.models import DeletionRequestState
 from apps.gdpr.services import GDPRService, Persona
+from apps.gdpr.services.subject_emails import subject_email_keys
 from apps.gdpr.services.subjects import ErasureSubject
 
 
 def _models_by_label(preview: dict) -> dict[str, dict]:
     return {m["model"]: m for m in preview["models"]}
+
+
+def _member_row(model: type, member: Member):
+    """One row of ``model`` that belongs to ``member``."""
+    if model is CoopShare:
+        return CoopShareFactory(member=member)
+    if model is MemberLoan:
+        return MemberLoan.objects.create(
+            member=member,
+            amount=100,
+            interest_rate=0,
+            start_date=datetime.date(2026, 1, 5),
+        )
+    subscription = SubscriptionFactory(member=member)
+    if model is Subscription:
+        return subscription
+    station_day = subscription.default_delivery_station_day
+    return ShareDeliveryFactory(
+        subscription=subscription,
+        share=ShareFactory(
+            delivery_day=station_day.delivery_day,
+            share_type_variation=subscription.share_type_variation,
+        ),
+        delivery_station_day=station_day,
+    )
 
 
 @pytest.mark.django_db
@@ -138,6 +175,59 @@ class TestPreviewDeletionShape:
         ]
 
         assert entry["row_count"] == 1
+
+    @pytest.mark.parametrize("text, counted", [("ill", 1), ("", 0), (None, 0)])
+    @pytest.mark.parametrize(
+        "model, field",
+        [
+            (Subscription, "cancellation_reason"),
+            (Subscription, "admin_rejection_reason"),
+            (CoopShare, "cancellation_reason"),
+            (CoopShare, "admin_rejection_reason"),
+            (CoopShare, "note"),
+            (MemberLoan, "cancelled_reason"),
+            (MemberLoan, "admin_rejection_reason"),
+            (ShareDelivery, "note"),
+        ],
+    )
+    @pytest.mark.usefixtures("tenant")
+    def test_member_preview_counts_rows_with_any_text_to_clear(
+        self, model, field, text, counted
+    ):
+        user = JasminUserFactory(roles=["member"])
+        row = _member_row(model, MemberFactory(user=user))
+        model.objects.filter(pk=row.pk).update(**{field: text})
+
+        models = _models_by_label(GDPRService.preview_deletion(user))
+
+        label = model._meta.label
+        assert (models[label]["row_count"] if label in models else 0) == counted
+
+    def test_member_preview_leaves_out_empty_transfer_notes(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        CoopShareTransfer.objects.create(
+            from_member=MemberFactory(user=user),
+            to_member=MemberFactory(),
+            amount_of_coop_shares=1,
+            transfer_date=datetime.date(2026, 3, 2),
+            note="",
+        )
+
+        models = _models_by_label(GDPRService.preview_deletion(user))
+
+        assert "commissioning.CoopShareTransfer" not in models
+
+    def test_every_classified_model_is_looked_at(self, tenant):
+        """A model whose fields the erasure clears must not be missing from the
+        preview."""
+        user = JasminUserFactory(roles=["member"])
+        MemberFactory(user=user)
+        ResellerFactory(linked_user=user)
+        subject = ErasureSubject.of_user(user)
+
+        presence = GDPRService._preview_presence(subject, subject_email_keys(subject))
+
+        assert set(presence) == set(FIELD_CLASSIFICATION)
 
     def test_customer_preview_includes_reseller_model(self, tenant):
         user = JasminUserFactory(roles=["member"])

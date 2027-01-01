@@ -20,6 +20,7 @@ interface UpdateOptions {
 const state = vi.hoisted(() => ({
   data: undefined as unknown,
   loadError: null as unknown,
+  refetch: vi.fn(),
   update: vi.fn(),
   updateError: null as unknown,
   notify: { success: vi.fn(), error: vi.fn() },
@@ -45,6 +46,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     data: state.data,
     isLoading: false,
     error: state.loadError,
+    refetch: state.refetch,
   }),
   useCommissioningMyCustomerDataPartialUpdate: (options: UpdateOptions) => ({
     mutate: (variables: unknown) => {
@@ -96,6 +98,7 @@ async function save() {
 beforeEach(() => {
   state.data = { ...customerData };
   state.loadError = null;
+  state.refetch.mockReset();
   state.update.mockReset();
   state.updateError = null;
   state.notify.success.mockReset();
@@ -224,12 +227,23 @@ describe("CustomerSection", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("says the data couldn't be loaded", () => {
+  it("says the data couldn't be loaded, and loads again on request", async () => {
     state.data = undefined;
     state.loadError = new Error("boom");
 
     renderSection();
 
     expect(screen.getByText("profile.load_error")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(state.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the form and its data when a refetch fails", () => {
+    state.loadError = new Error("boom");
+
+    renderSection();
+
+    expect(screen.getByLabelText("profile.company_name")).toHaveValue("Hofladen GmbH");
+    expect(screen.queryByText("profile.load_error")).not.toBeInTheDocument();
   });
 });

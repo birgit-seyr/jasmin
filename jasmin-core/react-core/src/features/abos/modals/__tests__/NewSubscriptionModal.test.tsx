@@ -89,25 +89,19 @@ vi.mock(
 
 const notifySuccessMock = vi.fn();
 const notifyErrorMock = vi.fn();
-vi.mock("@shared/utils", async () => {
-  const apiDate = await vi.importActual<
-    typeof import("@shared/utils/apiDate")
-  >("@shared/utils/apiDate");
-  return {
-    notify: {
-      success: (...a: unknown[]) => notifySuccessMock(...a),
-      error: (...a: unknown[]) => notifyErrorMock(...a),
-    },
-    filterVariationsForTrial: (
-      variations: { allowed_for_trial_subscription?: boolean | null }[],
-      isTrial: boolean,
-    ) =>
-      isTrial
-        ? variations.filter((v) => v.allowed_for_trial_subscription !== false)
-        : variations,
-    todayApiDate: apiDate.todayApiDate,
-  };
-});
+vi.mock("@shared/utils", () => ({
+  notify: {
+    success: (...a: unknown[]) => notifySuccessMock(...a),
+    error: (...a: unknown[]) => notifyErrorMock(...a),
+  },
+  filterVariationsForTrial: (
+    variations: { allowed_for_trial_subscription?: boolean | null }[],
+    isTrial: boolean,
+  ) =>
+    isTrial
+      ? variations.filter((v) => v.allowed_for_trial_subscription !== false)
+      : variations,
+}));
 vi.mock("@shared/utils/apiError", () => ({
   getErrorMessage: (_e: unknown, fallback: string) => fallback,
 }));
@@ -122,9 +116,11 @@ vi.mock("@hooks/configuration/useTenant", async () => {
 // ── Tenant settings toggle ─────────────────────────────────────────────────
 const getSettingMock = vi.fn();
 
-// The options the modal passes to ``useSubscriptionTerm`` on its last render.
+// The options the modal passes to ``useSubscriptionTerm`` on its last render,
+// and whether the tenant offers trial subscriptions.
 const subscriptionTerm = vi.hoisted(() => ({
   lastOptions: undefined as { allowPastStart?: boolean } | undefined,
+  allowsTrial: false,
 }));
 
 // ── Data hooks ──────────────────────────────────────────────────────────────
@@ -149,6 +145,10 @@ const VARIATION = {
 /** The variation the picker offers; a test may give its size a name. */
 let offered = VARIATION;
 
+const STATION_A = { value: "dsd-1", label: "Station A", capacity: null };
+/** The station days the API answers with; a test may add an inactive one. */
+let stationDays: Record<string, unknown>[] = [STATION_A];
+
 vi.mock("@hooks/index", () => ({
   useShareTypes: () => ({
     shareTypes: [{ id: "st-1", value: "st-1", delivery_cycle: null }],
@@ -158,9 +158,7 @@ vi.mock("@hooks/index", () => ({
     paymentCycles: [{ value: "cycle-1", label: "Monatlich" }],
   }),
   useDeliveryStationDays: () => ({
-    deliveryStationDays: [
-      { value: "dsd-1", label: "Station A", capacity: null },
-    ],
+    deliveryStationDays: stationDays,
     loading: false,
   }),
   useCurrency: () => ({
@@ -182,7 +180,7 @@ vi.mock("@hooks/index", () => ({
   useSubscriptionTerm: (options?: { allowPastStart?: boolean }) => {
     subscriptionTerm.lastOptions = options;
     return {
-      allowsTrial: false,
+      allowsTrial: subscriptionTerm.allowsTrial,
       endOfSeason: false,
       endAfterOneYear: false,
       computeValidUntil: () => null,
@@ -260,6 +258,7 @@ vi.mock("antd", async (importOriginal) => {
   return { ...actual, InputNumber: StubInputNumber, DatePicker: StubDatePicker };
 });
 
+import type { Subscription } from "@shared/api/generated/models";
 import NewSubscriptionModal from "../NewSubscriptionModal";
 
 // Both the quantity + price fields render the stubbed InputNumber, and both
@@ -333,6 +332,7 @@ function fillRequiredFields(price?: string) {
 
 beforeEach(() => {
   offered = VARIATION;
+  stationDays = [STATION_A];
   rolesMock.mockReset();
   getSettingMock.mockReset();
   consentDocuments.list = [];
@@ -341,6 +341,7 @@ beforeEach(() => {
   billing.failed = false;
   billing.refetch.mockReset().mockResolvedValue(undefined);
   subscriptionTerm.lastOptions = undefined;
+  subscriptionTerm.allowsTrial = false;
   subscribeCreateMock.mockReset().mockResolvedValue(undefined);
   abosCreateMock.mockReset().mockResolvedValue(undefined);
   notifySuccessMock.mockReset();
@@ -472,6 +473,65 @@ describe("NewSubscriptionModal — solidarity price gating", () => {
   });
 });
 
+describe("NewSubscriptionModal — inactive stations", () => {
+  const INACTIVE_LABEL = "Station B — abos.station_inactive_tag";
+
+  beforeEach(() => {
+    stationDays = [
+      { ...STATION_A, delivery_station_is_active: true },
+      {
+        value: "dsd-2",
+        label: "Station B",
+        capacity: null,
+        delivery_station_is_active: false,
+      },
+    ];
+    getSettingMock.mockImplementation((_key: string, fallback?: unknown) => fallback);
+  });
+
+  it.each([
+    ["a member", true, {}],
+    ["a visitor", false, { mode: "public", onIntent: vi.fn() }],
+  ] as const)("%s isn't offered one", async (_who, isMemberOnly, props) => {
+    rolesMock.mockReturnValue({ isMemberOnly });
+    renderModal(props);
+    selectVariation();
+
+    fireEvent.mouseDown(screen.getByText("delivery.select_station"));
+
+    expect(await screen.findByText("Station A")).toBeInTheDocument();
+    expect(screen.queryByText(/Station B/)).not.toBeInTheDocument();
+  });
+
+  it("the office can pick one and is warned about it", async () => {
+    rolesMock.mockReturnValue({ isMemberOnly: false });
+    renderModal();
+    selectVariation();
+    fillRequiredFields();
+
+    fireEvent.mouseDown(screen.getByText("delivery.select_station"));
+    fireEvent.click(await screen.findByText(INACTIVE_LABEL));
+
+    expect(await screen.findByText("abos.station_inactive_notice")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("common.save"));
+    await waitFor(() => expect(abosCreateMock).toHaveBeenCalledTimes(1));
+    expect(abosCreateMock.mock.calls[0]![0]).toMatchObject({
+      default_delivery_station_day: "dsd-2",
+    });
+  });
+
+  it("the office reads no warning at an active station", async () => {
+    rolesMock.mockReturnValue({ isMemberOnly: false });
+    renderModal();
+    selectVariation();
+
+    fireEvent.mouseDown(screen.getByText("delivery.select_station"));
+    fireEvent.click(await screen.findByText("Station A"));
+
+    expect(screen.queryByText("abos.station_inactive_notice")).not.toBeInTheDocument();
+  });
+});
+
 describe("NewSubscriptionModal — the only payment cycle", () => {
   it("is filled in again for a share picked after going back", async () => {
     rolesMock.mockReturnValue({ isMemberOnly: false });
@@ -549,6 +609,86 @@ describe("NewSubscriptionModal — size names", () => {
     expect(document.querySelector(".ant-modal-title")).toHaveTextContent(
       `Gemüse ${shown}`,
     );
+  });
+});
+
+describe("NewSubscriptionModal — sizes the member already has", () => {
+  const running = {
+    id: "sub-1",
+    share_type_variation: "stv-1",
+    quantity: 1,
+    admin_confirmed: true,
+    valid_from: "2020-01-06",
+    valid_until: "2099-12-27",
+  } as unknown as Subscription;
+
+  beforeEach(() => {
+    rolesMock.mockReturnValue({ isMemberOnly: false });
+    getSettingMock.mockImplementation((_k: string, fb?: unknown) => fb);
+  });
+
+  it("marks the size of a running subscription", () => {
+    renderModal({ subscriptions: [running] });
+
+    expect(screen.getByText("1×")).toBeInTheDocument();
+  });
+
+  it("leaves out a subscription an exit ended before its own end", () => {
+    renderModal({
+      subscriptions: [{ ...running, cancelled_effective_at: "2020-12-27" }],
+    });
+
+    expect(screen.queryByText("1×")).not.toBeInTheDocument();
+  });
+});
+
+describe("NewSubscriptionModal — trial choice", () => {
+  const kind = (name: "regular" | "trial") =>
+    screen.getByRole("radio", { name: `abos.kind_${name}` });
+
+  beforeEach(() => {
+    subscriptionTerm.allowsTrial = true;
+    rolesMock.mockReturnValue({ isMemberOnly: false });
+    getSettingMock.mockImplementation((_k: string, fb?: unknown) => fb);
+  });
+
+  // The stubbed callbacks keep the dialog open, so what it starts with the next
+  // time shows right away.
+  it("starts with a regular subscription again after cancelling", () => {
+    const { onCancel } = renderModal();
+    fireEvent.click(kind("trial"));
+    expect(kind("trial")).toBeChecked();
+    selectVariation();
+
+    fireEvent.click(screen.getByText("common.cancel"));
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(kind("regular")).toBeChecked();
+  });
+
+  it("starts with a regular subscription again after a trial was created", async () => {
+    const { onSuccess } = renderModal();
+    fireEvent.click(kind("trial"));
+    selectVariation();
+    fillRequiredFields("12");
+    fireEvent.mouseDown(screen.getByText("delivery.select_station"));
+    fireEvent.click(await screen.findByText("Station A"));
+    fireEvent.click(screen.getByText("common.save"));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(abosCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ is_trial: true }),
+    );
+    await waitFor(() => expect(kind("regular")).toBeChecked());
+  });
+
+  it("keeps the choice when going back to the sizes", () => {
+    renderModal();
+    fireEvent.click(kind("trial"));
+    selectVariation();
+    fireEvent.click(screen.getByRole("button", { name: "common.back" }));
+
+    expect(kind("trial")).toBeChecked();
   });
 });
 

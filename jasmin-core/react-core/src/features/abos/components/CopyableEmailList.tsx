@@ -2,15 +2,17 @@ import { Button, Flex, Input, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import type { SubscriptionMemberEmailsResponse } from "@shared/api/generated/models";
 import { CopyIcon } from "@shared/icons";
-import { LoadingState } from "@shared/ui";
+import { LoadFailedAlert, LoadingState } from "@shared/ui";
 import { notify } from "@shared/utils";
 import "./CopyableEmailList.css";
 
 const { Text } = Typography;
 
 interface CopyableEmailListProps {
+  /** Missing once loading is over means that it failed. */
   recipients: SubscriptionMemberEmailsResponse | undefined;
   loading: boolean;
+  onRetry: () => void;
   /** Whether a filter is selected — otherwise we prompt the office to pick one. */
   enabled: boolean;
 }
@@ -23,6 +25,7 @@ interface CopyableEmailListProps {
 export default function CopyableEmailList({
   recipients,
   loading,
+  onRetry,
   enabled,
 }: CopyableEmailListProps) {
   const { t } = useTranslation();
@@ -39,7 +42,11 @@ export default function CopyableEmailList({
     return <LoadingState />;
   }
 
-  const emails = (recipients?.members ?? []).map((m) => m.email);
+  if (!recipients) {
+    return <LoadFailedAlert onRetry={onRetry} />;
+  }
+
+  const emails = recipients.members.map((m) => m.email);
 
   if (emails.length === 0) {
     return (

@@ -10,10 +10,12 @@ import {
 } from "@shared/api/generated/commissioning/commissioning";
 import ConsentBlock, { ConsentDocumentKind } from "@shared/consent/ConsentBlock";
 import { useCurrentConsentDoc } from "@shared/consent/useCurrentConsentDoc";
+import LoadFailedAlert from "@shared/ui/LoadFailedAlert";
 import NumberInput from "@shared/ui/NumberInput";
 import { getErrorMessage } from "@shared/utils/apiError";
 import { blockNonNumericKeys } from "@shared/utils/numberFormat";
 import { useCurrency, useNumberFormat, useTenant } from "@hooks/index";
+import { loadStateOf } from "../utils/loadState";
 
 const { Text } = Typography;
 
@@ -58,10 +60,13 @@ export default function MemberCoopSharesModal({
   // the member card, so the "you currently hold X" figure is always correct
   // and consistent. Pending shares aren't owned yet, so they're not counted
   // here; the shares being subscribed now are themselves pending until the
-  // office confirms them (see the note below).
-  const { data: myData } = useCommissioningMyMemberDataRetrieve({
+  // office confirms them (see the note below). Until they are known the dialog
+  // names no total; subscribing works without them.
+  const myDataQuery = useCommissioningMyMemberDataRetrieve({
     query: { enabled: open },
   });
+  const myData = myDataQuery.data;
+  const holdingsState = loadStateOf(myDataQuery);
   // Held shares count at the value each was subscribed at; the shares being
   // subscribed now take the tenant's current value.
   const { currentTotal, currentValue } = useMemo(() => {
@@ -157,18 +162,24 @@ export default function MemberCoopSharesModal({
             title={t("members.coop_subscribe_member_cancelled")}
           />
         )}
-        <Space size="large">
-          <Statistic
-            title={t("members.shares_current_total")}
-            value={formatShares(currentTotal)}
-          />
-          {valueOne > 0 && (
+        {holdingsState === "failed" ? (
+          <LoadFailedAlert onRetry={() => void myDataQuery.refetch()} />
+        ) : (
+          <Space size="large">
             <Statistic
-              title={t("members.coop_shares_total_value")}
-              value={formatCurrency(currentValue)}
+              title={t("members.shares_current_total")}
+              value={formatShares(currentTotal)}
+              loading={holdingsState === "loading"}
             />
-          )}
-        </Space>
+            {valueOne > 0 && (
+              <Statistic
+                title={t("members.coop_shares_total_value")}
+                value={formatCurrency(currentValue)}
+                loading={holdingsState === "loading"}
+              />
+            )}
+          </Space>
+        )}
 
         <div>
           <Text>{t("members.coop_subscribe_amount_label")}</Text>
@@ -186,7 +197,7 @@ export default function MemberCoopSharesModal({
           />
         </div>
 
-        {!!amount && amount > 0 && valueOne > 0 && (
+        {holdingsState === "loaded" && !!amount && amount > 0 && valueOne > 0 && (
           <Text type="secondary">
             {t("members.coop_subscribe_new_total", {
               total: formatShares(newTotal),

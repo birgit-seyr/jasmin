@@ -299,6 +299,45 @@ class TestCoopSharesSection:
         # Service returns native Decimal; serializer formats to string.
         assert shares[0]["amount_of_coop_shares"] == Decimal("3")
 
+    def test_value_cancellation_and_payback_of_a_coop_share_are_listed(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        CoopShareFactory(
+            member=MemberFactory(user=user),
+            amount_of_coop_shares=5,
+            value_one_coop_share=100,
+            cancelled_at=datetime.datetime(2026, 3, 2, 12, 0, tzinfo=datetime.UTC),
+            cancelled_effective_at=datetime.date(2026, 3, 31),
+            payback_due_date=datetime.date(2026, 9, 30),
+            paid_back_date=datetime.date(2026, 10, 2),
+            admin_rejected_at=datetime.datetime(2026, 3, 3, 12, 0, tzinfo=datetime.UTC),
+        )
+
+        bundle = GDPRService.get_subject_access_bundle(user)
+        [row] = SubjectAccessBundleSerializer(bundle).data["coop_shares"]
+
+        assert row["value_one_coop_share"] == 100
+        assert row["cancelled_at"].startswith("2026-03-02")
+        assert row["cancelled_effective_at"] == "2026-03-31"
+        assert row["payback_due_date"] == "2026-09-30"
+        assert row["paid_back_date"] == "2026-10-02"
+        assert row["admin_rejected_at"].startswith("2026-03-03")
+
+    def test_a_running_coop_share_has_no_cancellation_or_payback(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        CoopShareFactory(member=MemberFactory(user=user))
+
+        bundle = GDPRService.get_subject_access_bundle(user)
+        [row] = SubjectAccessBundleSerializer(bundle).data["coop_shares"]
+
+        for field in (
+            "cancelled_at",
+            "cancelled_effective_at",
+            "payback_due_date",
+            "paid_back_date",
+            "admin_rejected_at",
+        ):
+            assert row[field] is None, field
+
 
 @pytest.mark.django_db
 class TestCoopShareTransfersSection:
@@ -350,6 +389,45 @@ class TestSubscriptionsSection:
         # Service returns native date; serializer formats to ISO string.
         assert subs[0]["valid_from"] == datetime.date(2026, 1, 5)
         assert "share_type_variation" in subs[0]
+
+    def test_payment_cycle_and_default_station_are_named(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        member = MemberFactory(user=user)
+        with_station = SubscriptionFactory(
+            member=member, valid_from=datetime.date(2026, 2, 2)
+        )
+        SubscriptionFactory(
+            member=member,
+            share_type_variation=with_station.share_type_variation,
+            default_delivery_station_day=None,
+        )
+
+        bundle = GDPRService.get_subject_access_bundle(user)
+        rows = SubjectAccessBundleSerializer(bundle).data["subscriptions"]
+
+        station = with_station.default_delivery_station_day.delivery_station
+        assert [
+            (row["payment_cycle"], row["default_delivery_station"]) for row in rows
+        ] == [("MONTHLY", station.short_name), ("MONTHLY", None)]
+
+    def test_more_subscriptions_take_no_more_queries(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        first = SubscriptionFactory(member=MemberFactory(user=user))
+
+        def queries() -> int:
+            with CaptureQueriesContext(connection) as captured:
+                GDPRService.get_subject_access_bundle(user)
+            return len(captured)
+
+        with_one = queries()
+        for _ in range(2):
+            SubscriptionFactory(
+                member=first.member,
+                share_type_variation=first.share_type_variation,
+                default_delivery_station_day=first.default_delivery_station_day,
+            )
+
+        assert queries() == with_one
 
     def test_cancellation_reasons_are_surfaced(self, tenant):
         # cancellation_reason is PII_IMMEDIATE (may hold health reasons /

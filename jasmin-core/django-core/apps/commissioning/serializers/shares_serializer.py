@@ -30,6 +30,7 @@ from ..utils.dynamic_keys import AMOUNT_KEY_PREFIX, DAY_VARIATION_RE
 from ..utils.iso_week_utils import share_delivery_date
 from .delivery_serializer import CapacityWeekEntrySerializer
 from .dynamic_keys import DynamicAmountKeysMixin
+from .renewal_serializer import RenewalKeptStationSerializer
 from .serializers_mixin import (
     DeletableMixin,
     NameFieldMixin,
@@ -408,10 +409,8 @@ class ShareDeliverySerializer(ReadOnlyOnUpdateMixin, serializers.ModelSerializer
         source="subscription.share_type_variation.variation_type",
         read_only=True,
     )
-    # Per-share-type joker allowances, so the delivery-edit modal can decide
-    # whether to show the joker / donation-joker checkboxes (only when the
-    # share type actually grants that kind of joker). Same share-type path as
-    # ``share_type_name`` above → covered by the existing select_related.
+    # Per-share-type joker allowances: the delivery-edit modal shows a joker's
+    # checkbox only where the share type grants that kind of joker.
     amount_of_jokers = serializers.IntegerField(
         source="share.share_type_variation.share_type.amount_of_jokers",
         read_only=True,
@@ -437,12 +436,11 @@ class ShareDeliverySerializer(ReadOnlyOnUpdateMixin, serializers.ModelSerializer
     share_content = serializers.SerializerMethodField()
 
     # Write-only control flag for PATCH: "also apply this station-day change to
-    # the subscription's future deliveries". The viewset's perform_update reads
-    # it; it is NOT a model field — declared here so the OpenAPI schema (and the
-    # generated client) carries it instead of it being an invisible raw
-    # ``request.data`` key. Popped from validated_data in create/update so the
-    # ModelSerializer never passes it to the model.
+    # the subscription's future deliveries". Not a model field: the viewset's
+    # perform_update reads it, and create/update pop it off validated_data.
     apply_to_future = serializers.BooleanField(write_only=True, required=False)
+    # Filled only in the answer to such a change (``move_default_station``).
+    renewal_kept_station = RenewalKeptStationSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = ShareDelivery
@@ -478,6 +476,7 @@ class ShareDeliverySerializer(ReadOnlyOnUpdateMixin, serializers.ModelSerializer
             "optin_locked",
             "member_change_deadline",
             "apply_to_future",
+            "renewal_kept_station",
         ]
 
     def create(self, validated_data):

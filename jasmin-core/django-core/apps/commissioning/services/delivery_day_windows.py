@@ -112,7 +112,9 @@ def refuse_delivery_outside_windows(
     monday = week_day_to_date(share.year, share.delivery_week, 0)
     if station_day is not None and not station_day.is_active_at(monday):
         raise ShareDeliveryStationDayNotRunning(
-            f"Station-day {station_day} doesn't run in the week of {monday}.",
+            # Members get this too, so it doesn't name the station, whose text
+            # can hold a private host's name.
+            f"The station day doesn't run in the week of {monday}.",
             field="delivery_station_day",
         )
     if subscription is None or not week_moved:

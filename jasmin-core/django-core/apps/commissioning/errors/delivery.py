@@ -60,9 +60,7 @@ class SharedStationIdentityLocked(ForbiddenError):
 class TourNumberBelowOne(BadRequestError):
     """A station-day's ``tour_number`` is below 1. Tours are numbered from 1;
     the tours page shows tour N in column N, so a 0 has no column and its
-    station drops out of the planning. Rows written before the rule may still
-    hold a 0, so an edit of such a row is refused too until it names a tour.
-    ``field="tour_number"``."""
+    station drops out of the planning. ``field="tour_number"``."""
 
     code = "delivery_station_day.tour_number_below_one"
 

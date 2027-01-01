@@ -17,7 +17,10 @@ interface TemplateButtonProps {
   onImported?: () => void;
 }
 
-const state = vi.hoisted(() => ({ buttonProps: null as unknown }));
+const state = vi.hoisted(() => ({
+  buttonProps: null as unknown,
+  isAdmin: true,
+}));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -27,6 +30,10 @@ vi.mock("react-i18next", () => ({
   }),
   Trans: ({ children }: { children?: ReactNode }) => <>{children}</>,
   initReactI18next: { type: "3rdParty", init: () => {} },
+}));
+
+vi.mock("@shared/auth", () => ({
+  useRoles: () => ({ isAdmin: state.isAdmin }),
 }));
 
 vi.mock("@shared/ui/DownloadCsvTemplateButton", () => ({
@@ -58,6 +65,7 @@ function renderModal(uploadAllowed: boolean) {
 
 beforeEach(() => {
   state.buttonProps = null;
+  state.isAdmin = true;
 });
 
 describe("ExistingSubscriptionImportModal", () => {
@@ -77,6 +85,19 @@ describe("ExistingSubscriptionImportModal", () => {
       screen.getByRole("link", { name: "onboarding.stage2.link" }),
     ).toHaveAttribute("href", "/members");
     expect(screen.getByText("onboarding.stage3.drafts_notice")).toBeInTheDocument();
+    expect(
+      screen.queryByText("onboarding.stage1.ask_admin"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("points an office user without admin rights to an admin instead of pages closed to them", () => {
+    state.isAdmin = false;
+    renderModal(true);
+
+    expect(screen.getByText("onboarding.stage1.ask_admin")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link").map((link) => link.getAttribute("href")),
+    ).toEqual(["/members"]);
   });
 
   it("imports subscriptions by natural keys, never by database id", () => {

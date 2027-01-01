@@ -34,6 +34,7 @@ import type {
 import { ExplainerText, ToolTipIcon, PageHeader } from "@shared/ui";
 import { useRoles } from "@shared/auth";
 import { widthForNames, withSizeName } from "@shared/utils/nameColumnWidth";
+import { writeIntoQuery } from "@shared/utils/writeIntoQuery";
 import {
   useDateFormat,
   useDeliveryStationDays,
@@ -73,7 +74,8 @@ function useDeliveryListCache(
         return;
       }
       const edited = saved as Partial<ShareDeliveryOverview>;
-      queryClient.setQueryData<ShareDeliveryOverview[]>(
+      writeIntoQuery<ShareDeliveryOverview[]>(
+        queryClient,
         getCommissioningShareDeliveryOverviewListQueryKey(listParams),
         (cached) =>
           cached?.map((row) => {

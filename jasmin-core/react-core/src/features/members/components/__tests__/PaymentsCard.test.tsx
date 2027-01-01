@@ -6,7 +6,7 @@
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dayjs from "dayjs";
@@ -68,6 +68,7 @@ vi.mock("@features/members/modals/SepaSetupModal", () => ({
     ) : null,
 }));
 
+import { FailedIcon, PendingIcon, SuccessIcon } from "@shared/icons";
 import PaymentsCard from "../PaymentsCard";
 
 function LocationProbe() {
@@ -90,6 +91,34 @@ function renderCard(props: { memberId: string }, url = "/members/members/m1") {
 
 async function openPlan() {
   await userEvent.setup().click(screen.getByText("members.payment_plan_show"));
+}
+
+/** The "next payment" tags inside the opened plan, without the headline's. */
+function nextPaymentTags() {
+  const plan = document.querySelector<HTMLElement>(".payment-plan");
+  return within(plan!).queryAllByText("members.next_payment");
+}
+
+/** A charge that was due long ago. */
+function charge(status: string) {
+  return {
+    id: "past",
+    due_date: "2000-01-01",
+    expected_amount: "30.00",
+    subscription_label: "Veggie",
+    status,
+  };
+}
+
+/** Opens the plan with its past dates; the markup of the only date's icon. */
+async function pastMark() {
+  await openPlan();
+  await userEvent.click(screen.getByRole("button", { name: /common.load_more/ }));
+  const icons = document.querySelectorAll(
+    ".payment-plan .ant-timeline-item-icon svg",
+  );
+  expect(icons).toHaveLength(1);
+  return icons[0]!.outerHTML;
 }
 
 beforeEach(() => {
@@ -410,7 +439,7 @@ describe("PaymentsCard", () => {
     expect(screen.getByTestId("search")).toBeEmptyDOMElement();
   });
 
-  it("skips a date paid ahead of time and one whose charges are all waived", () => {
+  it("skips a date paid ahead of time and one whose charges are all waived", async () => {
     chargesHook.mockReturnValue({
       data: [
         {
@@ -441,5 +470,92 @@ describe("PaymentsCard", () => {
     expect(screen.getByText("42.00 €")).toBeInTheDocument();
     expect(screen.queryByText("30.00 €")).not.toBeInTheDocument();
     expect(screen.queryByText("0.00 €")).not.toBeInTheDocument();
+
+    // The plan marks the same date as the headline above it.
+    await openPlan();
+    const [tag, ...others] = nextPaymentTags();
+    expect(others).toHaveLength(0);
+    expect(tag!.closest("li")).toHaveTextContent("01.03.2099");
+  });
+
+  it("marks the first month with something to pay, not one paid ahead of time", async () => {
+    chargesHook.mockReturnValue({
+      data: [
+        {
+          id: "early",
+          due_date: "2099-01-15",
+          period_start: "2099-01-15",
+          period_end: "2099-02-14",
+          expected_amount: "20.00",
+          subscription_label: "Veggie",
+          status: "PAID",
+        },
+        {
+          id: "due",
+          due_date: "2099-02-15",
+          period_start: "2099-02-15",
+          period_end: "2099-03-14",
+          expected_amount: "20.00",
+          subscription_label: "Veggie",
+          status: "PLANNED",
+        },
+      ],
+    });
+    renderCard({ memberId: "m1" });
+    await openPlan();
+
+    const [tag, ...others] = nextPaymentTags();
+    expect(others).toHaveLength(0);
+    expect(tag!.closest("li")).toHaveTextContent("February 2099");
+  });
+
+  it("marks no date as the next payment when nothing is left to pay", async () => {
+    chargesHook.mockReturnValue({
+      data: [
+        { ...charge("PAID"), due_date: "2099-01-01" },
+        { ...charge("WAIVED"), id: "waived", due_date: "2099-02-01" },
+      ],
+    });
+    renderCard({ memberId: "m1" });
+    await openPlan();
+
+    expect(screen.getByText("01.01.2099")).toBeInTheDocument();
+    expect(nextPaymentTags()).toHaveLength(0);
+  });
+
+  it.each([
+    ["FAILED", <FailedIcon key="failed" />],
+    ["PLANNED", <PendingIcon key="pending" />],
+    ["PARTIAL", <PendingIcon key="pending" />],
+    ["ISSUED", <SuccessIcon key="success" />],
+    ["PAID", <SuccessIcon key="success" />],
+    ["WAIVED", <SuccessIcon key="success" />],
+  ])("marks a past %s charge with the icon of its state", async (status, icon) => {
+    chargesHook.mockReturnValue({ data: [charge(status)] });
+    renderCard({ memberId: "m1" });
+
+    expect(await pastMark()).toBe(render(icon).container.innerHTML);
+  });
+
+  it("marks a past date as failed when one of its charges failed", async () => {
+    chargesHook.mockReturnValue({
+      data: [charge("PAID"), { ...charge("FAILED"), id: "failed" }],
+    });
+    renderCard({ memberId: "m1" });
+
+    expect(await pastMark()).toBe(
+      render(<FailedIcon />).container.innerHTML,
+    );
+  });
+
+  it("keeps the check mark on a past date that had nothing to collect", async () => {
+    chargesHook.mockReturnValue({
+      data: [{ ...charge("PLANNED"), expected_amount: "0.00" }],
+    });
+    renderCard({ memberId: "m1" });
+
+    expect(await pastMark()).toBe(
+      render(<SuccessIcon />).container.innerHTML,
+    );
   });
 });

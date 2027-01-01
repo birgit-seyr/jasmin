@@ -128,11 +128,22 @@ export function CreateBillingRunModal({
         >
           {/* Disable past dates: a SEPA RequestedCollectionDate can't settle
               before today, so the backend rejects it (billing_run.invalid_
-              collection_date). Keep the picker in sync with that guard. */}
+              collection_date). It rejects a date before the billing month too
+              (billing_run.collection_before_period). Keep the picker in sync
+              with both guards. */}
           <DatePicker
             className="w-full"
             format={dateFormat}
-            disabledDate={(current) => current.isBefore(dayjs().startOf("day"))}
+            disabledDate={(current) => {
+              const month = form.getFieldValue("period_month") as
+                | Dayjs
+                | null
+                | undefined;
+              return (
+                current.isBefore(dayjs().startOf("day")) ||
+                (!!month && current.isBefore(month.startOf("month")))
+              );
+            }}
           />
         </Form.Item>
       </Form>

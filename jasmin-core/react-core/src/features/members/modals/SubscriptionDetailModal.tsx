@@ -1,6 +1,7 @@
 import { Alert, Descriptions, Modal, Typography } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { subscriptionTermEnd } from "@features/abos/utils/subscriptionTerm";
 import type { Subscription } from "@shared/api/generated/models";
 import {
   useCurrency,
@@ -57,6 +58,8 @@ export default function SubscriptionDetailModal({
     return <StatusTag state="pending">{t("members.status_pending")}</StatusTag>;
   };
 
+  const termEnd = subscription && subscriptionTermEnd(subscription);
+
   return (
     <Modal
       open={!!subscription}
@@ -77,9 +80,7 @@ export default function SubscriptionDetailModal({
             </Descriptions.Item>
             <Descriptions.Item label={t("members.term")}>
               {formatDate(subscription.valid_from)}
-              {subscription.valid_until
-                ? ` – ${formatDate(subscription.valid_until)}`
-                : ""}
+              {termEnd ? ` – ${formatDate(termEnd)}` : ""}
             </Descriptions.Item>
             <Descriptions.Item label={t("members.status")}>
               {statusTag(subscription)}

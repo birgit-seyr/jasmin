@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   DatePicker,
   Descriptions,
@@ -24,7 +23,7 @@ import type {
 } from "@shared/api/generated/models";
 import { useAuth } from "@shared/contexts/AuthContext";
 import { useDateFormat } from "@hooks/index";
-import { LoadingState, StatusTag } from "@shared/ui";
+import { LoadFailedAlert, LoadingState, StatusTag } from "@shared/ui";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 
@@ -75,7 +74,7 @@ export default function MemberSection({
     useDateFormat();
   const [form] = Form.useForm();
 
-  const { data, isLoading, error } = useCommissioningMyMemberDataRetrieve();
+  const { data, isLoading, refetch } = useCommissioningMyMemberDataRetrieve();
 
   const { mutate, isPending } = useCommissioningMyMemberDataPartialUpdate({
     mutation: {
@@ -91,11 +90,12 @@ export default function MemberSection({
   });
 
   if (isLoading) return <LoadingState />;
-  if (error || !data) {
+  // A failed refetch keeps the data, and the form what was typed in it.
+  if (!data) {
     return (
-      <Alert
-        type="error"
+      <LoadFailedAlert
         title={t("profile.load_error")}
+        onRetry={() => void refetch()}
       />
     );
   }

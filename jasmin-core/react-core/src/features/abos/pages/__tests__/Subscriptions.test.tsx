@@ -41,6 +41,7 @@ interface TableProps {
 }
 
 interface ColumnArgs {
+  renewalOverlaps: ReadonlyMap<string, SubscriptionRecord>;
   onCancel: (record: SubscriptionRecord) => void;
   onShowSepaDetails: (
     status: Record<string, unknown> | undefined,
@@ -204,13 +205,15 @@ vi.mock("@features/abos/modals/CancelSubscriptionModal", () => ({
 vi.mock("@features/abos/modals/AdminConfirmationModalSubscriptions", () => ({
   AdminConfirmationModalSubscriptions: ({
     open,
+    overlapping,
     onReject,
   }: {
     open: boolean;
+    overlapping?: SubscriptionRecord;
     onReject: () => void;
   }) =>
     open ? (
-      <div data-testid="confirm-modal">
+      <div data-testid="confirm-modal" data-overlapping={overlapping?.id ?? "none"}>
         <button type="button" onClick={onReject}>
           reject instead
         </button>
@@ -526,8 +529,44 @@ describe("Subscriptions", () => {
     );
   });
 
+  it("hands over a confirmed renewal under notice to a later date", () => {
+    const term = subscription({ id: "s-7" });
+    state.rows = [
+      term,
+      subscription({
+        id: "s-8",
+        previous_subscription: "s-7",
+        cancelled_at: "2026-11-02T10:00:00Z",
+        cancelled_effective_at: "2027-06-27",
+      }),
+    ];
+    renderPage();
+
+    act(() => columnArgs().onCancel(term));
+
+    expect(screen.getByTestId("cancel-modal")).toHaveAttribute(
+      "data-renewal",
+      "s-8",
+    );
+  });
+
   it.each([
     ["cancelled", { cancelled_at: "2026-11-02T10:00:00Z" }],
+    [
+      "cancelled before its start",
+      {
+        cancelled_at: "2026-11-02T10:00:00Z",
+        cancelled_effective_at: "2027-01-03",
+      },
+    ],
+    [
+      "a draft a member's exit cancelled",
+      {
+        admin_confirmed: false,
+        cancelled_at: "2026-11-02T10:00:00Z",
+        cancelled_effective_at: "2027-06-27",
+      },
+    ],
     [
       "rejected",
       { admin_confirmed: false, admin_rejected_at: "2026-11-02T10:00:00Z" },
@@ -610,6 +649,35 @@ describe("Subscriptions", () => {
 
     expect(screen.queryByTestId("confirm-modal")).not.toBeInTheDocument();
     expect(screen.getByTestId("reject-modal")).toHaveTextContent("s-9");
+  });
+
+  it("tells the list and the confirmation of a renewal beside another subscription", () => {
+    const draft = subscription({
+      id: "draft",
+      previous_subscription: "old",
+      admin_confirmed: false,
+    });
+    const other = subscription({ id: "new" });
+    state.rows = [
+      subscription({ id: "old", valid_from: "2026-01-05", valid_until: "2027-01-03" }),
+      draft,
+      other,
+    ];
+    renderPage();
+
+    expect([...columnArgs().renewalOverlaps]).toEqual([["draft", other]]);
+
+    act(() => columnArgs().onOpenAdminConfirmation(draft));
+    expect(screen.getByTestId("confirm-modal")).toHaveAttribute(
+      "data-overlapping",
+      "new",
+    );
+
+    act(() => columnArgs().onOpenAdminConfirmation(other));
+    expect(screen.getByTestId("confirm-modal")).toHaveAttribute(
+      "data-overlapping",
+      "none",
+    );
   });
 
   it("keeps the subscriptions added on this visit on top of the status sort", () => {

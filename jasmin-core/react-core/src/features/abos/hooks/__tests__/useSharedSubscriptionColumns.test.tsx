@@ -122,6 +122,38 @@ describe("useSharedSubscriptionColumns delivery-station-day render", () => {
   });
 });
 
+describe("useSharedSubscriptionColumns inactive station", () => {
+  const TAG = "abos.station_inactive_tag";
+
+  it.each([
+    ["an inactive station", false, `delivery.mo - Station A${TAG}`],
+    ["an active station", true, "delivery.mo - Station A"],
+    ["a row without a station day", null, "delivery.mo - Station A"],
+  ])("marks %s only when it is one", (_case, active, text) => {
+    expect(
+      renderStationDayCell(
+        aboRecord({ delivery_day_number: 0, delivery_station_is_active: active }),
+      ),
+    ).toBe(text);
+  });
+
+  it("keeps an inactive station selectable, with the word on it", () => {
+    const deliveryStationDayOptions = [
+      { value: "day-1", label: "Station A", delivery_station_is_active: true },
+      { value: "day-2", label: "Station B", delivery_station_is_active: false },
+    ];
+    const { options } = renderColumns({
+      deliveryStationDayOptions,
+    }).deliveryStationDayColumn;
+
+    expect(options).toMatchObject([
+      { value: "day-1", label: "Station A" },
+      { value: "day-2", label: `Station B — ${TAG}` },
+    ]);
+    expect(options).not.toContainEqual(expect.objectContaining({ disabled: true }));
+  });
+});
+
 describe("useSharedSubscriptionColumns size column width", () => {
   const widthOf = (sources: Parameters<typeof renderColumns>[0]) =>
     renderColumns(sources).shareTypeVariationColumn.width;

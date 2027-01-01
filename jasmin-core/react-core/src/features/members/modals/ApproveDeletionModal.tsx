@@ -23,6 +23,7 @@ const MODEL_LABEL_KEYS: Record<string, string> = {
   "commissioning.CoopShare": "gdpr.preview.model.coop_share",
   "commissioning.MemberLoan": "gdpr.preview.model.member_loan",
   "commissioning.CoopShareTransfer": "gdpr.preview.model.coop_share_transfer",
+  "commissioning.ShareDelivery": "gdpr.preview.model.share_delivery",
   "payments.BillingProfile": "gdpr.preview.model.billing_profile",
   "commissioning.ConsentRecord": "gdpr.preview.model.consent_record",
   "commissioning.Reseller": "gdpr.preview.model.reseller",

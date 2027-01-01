@@ -82,14 +82,11 @@ export default function ConsentBlock({
   ].filter((line): line is string => Boolean(line && line.trim()));
 
   // One query for both lookups, so a document once found stays shown through
-  // background refetches. Only "no document in this locale" falls back, never
-  // another failure. Silent: the block renders its own error alert.
+  // background refetches, a failed one included. Only "no document in this
+  // locale" falls back, never another failure. Silent: the block renders its
+  // own error alert.
   const fallbackLocale = requestedFallback || tenant?.tenant_language;
-  const {
-    data: document,
-    isLoading,
-    error,
-  } = useQuery({
+  const { data: document, isLoading } = useQuery({
     queryKey: [
       ...getCommissioningConsentDocumentsCurrentRetrieveQueryKey({
         kind,
@@ -194,7 +191,7 @@ export default function ConsentBlock({
     );
   }
 
-  if (error || !document) {
+  if (!document) {
     return (
       <Alert
         type="error"

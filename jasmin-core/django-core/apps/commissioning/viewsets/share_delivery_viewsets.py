@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.db import models, transaction
+from django.db import transaction
 from django.db.models import (
     CharField,
     Count,
@@ -34,7 +34,7 @@ from core.pagination import OptionalLimitOffsetPagination
 from core.serializers import ErrorResponseSerializer
 
 from ..errors import CommissioningError, InvalidQueryParam, RequiredFieldMissing
-from ..models import Share, ShareDelivery
+from ..models import DeliveryStationDay, Share, ShareDelivery
 from ..schemas import catalogue_param
 from ..scoping import enforce_privileged, is_privileged, scope_to_member
 from ..serializers import (
@@ -47,6 +47,12 @@ from ..services import PackingListBoxesMatrixService, ShareDeliveryService
 from ..services.delivery_day_windows import refuse_delivery_outside_windows
 from ..services.share_delivery_service import JokerScope
 from ..services.subscription_deliveries import lock_before_delivery_change
+from ..services.subscription_station_move import (
+    lock_station_days,
+    lock_with_renewal,
+    move_default_station,
+    station_day_on,
+)
 from ..utils.iso_week_utils import week_day_to_date
 from ..utils.query_params import validate_query_params
 from ..utils.size_label import size_label_expression
@@ -574,7 +580,6 @@ class ShareDeliveryViewSet(
         return super().destroy(request, *args, **kwargs)
 
     def perform_update(self, serializer):
-        from ..models import DeliveryStationDay
         from ..services import CapacityReservationService
         from ..services.recompute import recompute_shares
 
@@ -591,10 +596,21 @@ class ShareDeliveryViewSet(
         # "false"/0/"no" are False here; reading the raw body instead would
         # propagate the station change on any non-empty string. Read before
         # ``save()``, which pops the write-only field off validated_data.
-        apply_to_future = serializer.validated_data.get("apply_to_future", False)
+        apply_to_future = (
+            serializer.validated_data.get("apply_to_future", False)
+            and instance.subscription_id is not None
+            and target_delivery_station_day is not None
+        )
+        # The new station's rows for the weekday the deliveries move TO. Each
+        # week resolves to the one in force then, without a query of its own.
+        station_days: list[DeliveryStationDay] = []
 
         with transaction.atomic():
-            lock_before_delivery_change([instance.subscription_id])
+            if apply_to_future:
+                lock_with_renewal(instance.subscription_id)
+                station_days = lock_station_days(target_delivery_station_day)
+            else:
+                lock_before_delivery_change([instance.subscription_id])
 
             # The delivery's ORIGINAL Share, captured before any re-point: the
             # apply-to-future scan finds the member's other deliveries on its
@@ -634,12 +650,7 @@ class ShareDeliveryViewSet(
             instance = serializer.save()
             affected_share_ids.add(instance.share_id)
 
-            new_delivery_station_day = instance.delivery_station_day
-            if (
-                not apply_to_future
-                or instance.subscription_id is None
-                or not new_delivery_station_day
-            ):
+            if not station_days:
                 self._notify_subscription_changed_for(instance)
                 recompute_shares(affected_share_ids)
                 return
@@ -662,31 +673,6 @@ class ShareDeliveryViewSet(
                 .select_related("share", "share__delivery_day")
             )
 
-            # Hoist the per-delivery DeliveryStationDay lookup out of the loop:
-            # every future delivery resolves within the station's rows for the
-            # weekday we're moving TO (another one for a cross-day move). Fetch
-            # them once and resolve each delivery's week in Python, as
-            # station_day_succession.repoint_succession_children does.
-            station_day_chain = list(
-                DeliveryStationDay.objects.filter(
-                    delivery_station=new_delivery_station_day.delivery_station,
-                    delivery_day__day_number=(
-                        new_delivery_station_day.delivery_day.day_number
-                    ),
-                )
-                .select_related("delivery_day")
-                .order_by("-valid_from")
-            )
-
-            def _resolve_station_day(on_date):
-                for station_day in station_day_chain:
-                    if station_day.valid_from <= on_date and (
-                        station_day.valid_until is None
-                        or station_day.valid_until >= on_date
-                    ):
-                        return station_day
-                return None
-
             for delivery in future_deliveries:
                 delivery_date = week_day_to_date(
                     delivery.share.year,
@@ -694,7 +680,9 @@ class ShareDeliveryViewSet(
                     delivery.share.delivery_day.day_number,
                 )
 
-                matching_delivery_station_day = _resolve_station_day(delivery_date)
+                matching_delivery_station_day = station_day_on(
+                    station_days, delivery_date
+                )
                 if matching_delivery_station_day:
                     if (
                         matching_delivery_station_day.id
@@ -719,33 +707,15 @@ class ShareDeliveryViewSet(
                     delivery.save(update_fields=["delivery_station_day", "share"])
                     affected_share_ids.add(delivery.share_id)
 
-            # The renewal and a week restored after a pause take the station
-            # from here. The station day that ran when the term began, if there
-            # is one, so the whole chain covers the term.
-            subscription = instance.subscription
-            _set_default_station_day(
-                subscription,
-                _resolve_station_day(subscription.valid_from)
-                or new_delivery_station_day,
+            # The answer is built from ``instance``.
+            instance.renewal_kept_station = move_default_station(
+                instance.subscription, instance.delivery_station_day, station_days
             )
 
             # Only now: a move to another weekday can take a later delivery
             # into another billing period.
             self._notify_subscription_changed_for(instance)
             recompute_shares(affected_share_ids)
-
-
-def _set_default_station_day(subscription, station_day) -> None:
-    """Save the station day a subscription delivers to by default.
-
-    Skips ``Subscription.clean``: it wants a station day that covers the whole
-    term, and a member may move to a station that opened during it. ``save()``
-    of the base model still sends the signal the audit log listens to.
-    """
-    if subscription.default_delivery_station_day_id == station_day.pk:
-        return
-    subscription.default_delivery_station_day = station_day
-    models.Model.save(subscription, update_fields=["default_delivery_station_day"])
 
 
 def _subscription_joker_counts() -> dict[str, Coalesce]:

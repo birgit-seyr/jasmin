@@ -6,6 +6,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("react-i18next", () => ({
@@ -25,13 +26,21 @@ vi.mock("@hooks/index", () => ({
 }));
 
 const consentsMock = vi.hoisted(() => ({
-  records: [] as unknown[],
+  records: [] as unknown[] | undefined,
+  error: null as Error | null,
+  refetch: vi.fn(),
   params: undefined as unknown,
 }));
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   useCommissioningConsentsList: (params: unknown) => {
     consentsMock.params = params;
-    return { data: consentsMock.records, isLoading: false, error: null };
+    return {
+      data: consentsMock.records,
+      isLoading: false,
+      error: consentsMock.error,
+      isError: consentsMock.error !== null,
+      refetch: consentsMock.refetch,
+    };
   },
   useCommissioningConsentsRevokeCreate: () => ({
     mutate: vi.fn(),
@@ -50,8 +59,12 @@ import MemberConsentsList from "../MemberConsentsList";
 const MEMBER_ID = "member-1";
 const SEPA_DOCUMENT = { kind: "sepa", title: "SEPA-Mandat", version: "v1" };
 
-function renderCard(records: unknown[]) {
+function renderCard(
+  records: unknown[] | undefined,
+  error: Error | null = null,
+) {
   consentsMock.records = records;
+  consentsMock.error = error;
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemberConsentsList memberId={MEMBER_ID} />
@@ -64,6 +77,35 @@ describe("MemberConsentsList", () => {
     renderCard([]);
 
     expect(consentsMock.params).toEqual({ member: MEMBER_ID });
+  });
+
+  it("says that loading failed, with a retry, while it has no consents", async () => {
+    renderCard(undefined, new Error("boom"));
+
+    expect(screen.getByText("consent.load_error")).toBeInTheDocument();
+    expect(screen.queryByText("consent.empty")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(consentsMock.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the consents it has when a refetch fails", () => {
+    renderCard(
+      [
+        {
+          id: "consent-active",
+          member: MEMBER_ID,
+          is_active: true,
+          consented_at: "2026-03-01T10:00:00Z",
+          revoked_at: null,
+          revoked_reason: "",
+          document: SEPA_DOCUMENT,
+        },
+      ],
+      new Error("boom"),
+    );
+
+    expect(screen.getByText("SEPA-Mandat")).toBeInTheDocument();
+    expect(screen.queryByText("consent.load_error")).not.toBeInTheDocument();
   });
 
   it("labels a superseded consent as replaced, and a withdrawal as revoked with its reason", () => {

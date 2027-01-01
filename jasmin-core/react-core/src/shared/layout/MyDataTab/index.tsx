@@ -10,14 +10,17 @@ import {
 import { downloadBlob, notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import {
+  getCommissioningMembersRetrieveQueryKey,
   getCommissioningMyCustomerDataRetrieveQueryKey,
   getCommissioningMyMemberDataRetrieveQueryKey,
+  getCommissioningResellersRetrieveQueryKey,
 } from "@shared/api/generated/commissioning/commissioning";
 import {
   gdprMyDataExportRetrieve,
   useGdprMyDeletionStatusRetrieve,
 } from "@shared/api/generated/gdpr/gdpr";
 import { useRoles } from "@shared/auth/useRoles";
+import { useAuth } from "@shared/contexts/AuthContext";
 import { useTimeFormat } from "@hooks/index";
 import ConsentsSection from "./ConsentsSection";
 import CustomerSection from "./CustomerSection";
@@ -58,6 +61,12 @@ export default function MyDataTab({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { hasMemberRole, hasCustomerRole, isStaff } = useRoles();
+  const { user } = useAuth();
+
+  // The member's or customer's own page stays mounted behind the dialog and
+  // shows the same details from its own query, so a save refreshes that too.
+  const memberId = user?.member_id;
+  const resellerId = user?.reseller_id as string | null | undefined;
 
   // ``isStaff`` users who are ALSO members still get the member form
   // (their member identity is what's editable here). Staff-only users
@@ -78,6 +87,11 @@ export default function MyDataTab({
             void queryClient.invalidateQueries({
               queryKey: getCommissioningMyMemberDataRetrieveQueryKey(),
             });
+            if (memberId) {
+              void queryClient.invalidateQueries({
+                queryKey: getCommissioningMembersRetrieveQueryKey(memberId),
+              });
+            }
           }}
         />
       ) : showCustomer ? (
@@ -86,6 +100,11 @@ export default function MyDataTab({
             void queryClient.invalidateQueries({
               queryKey: getCommissioningMyCustomerDataRetrieveQueryKey(),
             });
+            if (resellerId) {
+              void queryClient.invalidateQueries({
+                queryKey: getCommissioningResellersRetrieveQueryKey(resellerId),
+              });
+            }
           }}
         />
       ) : isStaff ? (

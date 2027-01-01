@@ -29,6 +29,7 @@ from apps.commissioning.models import (
     ConsentRecord,
     ContactEntity,
     CoopShare,
+    DeliveryStation,
     Member,
     Subscription,
 )
@@ -684,6 +685,24 @@ class TestMySubscriptionSubscribe:
         sub = Subscription.objects.get(member=member)
         assert sub.admin_confirmed is False
         assert sub.is_trial is False
+
+    def test_an_inactive_station_is_refused(self, member_user, tenant):
+        MemberFactory(user=member_user)
+        variation, payment_cycle, dsd = self._setup()
+        DeliveryStation.objects.filter(pk=dsd.delivery_station_id).update(
+            is_active=False
+        )
+
+        resp = _client_for(member_user).post(
+            URL_SUB_SUBSCRIBE,
+            self._payload(variation, payment_cycle, dsd),
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+        assert resp.data["code"] == "subscription.station_inactive"
+        assert resp.data["field"] == "default_delivery_station_day"
+        assert Subscription.objects.count() == 0
 
     # ---- Start without a lead time ----
     def _no_lead_time(self, tenant):

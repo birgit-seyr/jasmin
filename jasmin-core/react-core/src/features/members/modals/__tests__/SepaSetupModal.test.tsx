@@ -130,6 +130,8 @@ vi.mock("@shared/utils/apiError", () => ({
 import SepaSetupModal from "../SepaSetupModal";
 
 const MEMBER_ID = "member-77";
+/** 31 characters, 38 with its spaces: more than the API takes. */
+const MALTESE_IBAN_WITH_SPACES = "MT84 MALT 0110 0001 2345 MTLC AST0 01S";
 
 function renderModal() {
   const client = new QueryClient({
@@ -218,12 +220,14 @@ describe("SepaSetupModal", () => {
     expect(patchMutateMock).not.toHaveBeenCalled();
   });
 
-  it("rejects an invalid IBAN via the form rule — no API call", async () => {
+  it.each([
+    ["no IBAN at all", "nope"],
+    ["with a mistyped last digit", "DE89 3704 0044 0532 0130 01"],
+  ])("rejects an IBAN %s via the form rule — no API call", async (_what, iban) => {
     renderModal();
 
-    // Too short / wrong shape for /^[A-Z0-9 ]{15,34}$/i.
     fireEvent.change(screen.getByLabelText("IBAN"), {
-      target: { value: "nope" },
+      target: { value: iban },
     });
     fireEvent.change(screen.getByLabelText("sepa.account_holder"), {
       target: { value: "Mara Beispiel" },
@@ -231,8 +235,26 @@ describe("SepaSetupModal", () => {
     fireEvent.click(screen.getByTestId("accept-consent"));
     fireEvent.click(screen.getByTestId("primary"));
 
-    expect(await screen.findByText("sepa.iban_invalid")).toBeInTheDocument();
+    expect(
+      await screen.findByText("validation.iban_invalid"),
+    ).toBeInTheDocument();
     expect(signOwnMutateMock).not.toHaveBeenCalled();
+  });
+
+  it("takes the longest IBAN typed with spaces and sends it without them", async () => {
+    renderModal();
+
+    fillForm();
+    fireEvent.change(screen.getByLabelText("IBAN"), {
+      target: { value: MALTESE_IBAN_WITH_SPACES },
+    });
+    fireEvent.click(screen.getByTestId("accept-consent"));
+    fireEvent.click(screen.getByTestId("primary"));
+
+    await waitFor(() => expect(signOwnMutateMock).toHaveBeenCalledTimes(1));
+    expect(signOwnMutateMock).toHaveBeenCalledWith({
+      data: expect.objectContaining({ iban: "MT84MALT011000012345MTLCAST001S" }) as unknown,
+    });
   });
 
   it("requires IBAN and account holder before any API call", async () => {
@@ -299,6 +321,31 @@ describe("SepaSetupModal", () => {
     // A paper mandate is its own consent artifact — no digital ConsentRecord,
     // and the office never signs through the member's own endpoint.
     expect(signOwnMutateMock).not.toHaveBeenCalled();
+  });
+
+  it("office mode: sends an IBAN typed with spaces without them", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <SepaSetupModal open memberId={MEMBER_ID} onClose={vi.fn()} officeMode />
+      </QueryClientProvider>,
+    );
+
+    fillForm();
+    fireEvent.change(screen.getByLabelText("IBAN"), {
+      target: { value: MALTESE_IBAN_WITH_SPACES },
+    });
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "sepa.office_mandate_confirm" }),
+    );
+    fireEvent.click(screen.getByTestId("primary"));
+
+    await waitFor(() => expect(createMutateMock).toHaveBeenCalledTimes(1));
+    expect(createMutateMock).toHaveBeenCalledWith({
+      data: expect.objectContaining({ iban: "MT84MALT011000012345MTLCAST001S" }) as unknown,
+    });
   });
 
   it("office mode: refuses to submit until the attestation checkbox is ticked", async () => {

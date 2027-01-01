@@ -25,6 +25,7 @@ from apps.commissioning.models import (
     Member,
     MemberLoan,
     Reseller,
+    ShareDelivery,
     Subscription,
     UserInvitation,
 )
@@ -77,6 +78,16 @@ def _describe_replacement(field_class: FieldClass, replacement: Any) -> str:
     if replacement == "":
         return "cleared (empty)"
     return f'set to "{replacement}"'
+
+
+def _has_text_to_clear(model_label: str) -> Q:
+    """The rows with text in at least one of the model's classified fields, for
+    a model whose classified fields all hold plain text."""
+    has_text = Q()
+    for field in get_classification(model_label):
+        # NULL and "" are not greater than "".
+        has_text |= Q(**{f"{field}__gt": ""})
+    return has_text
 
 
 class PreviewMixin:
@@ -182,16 +193,18 @@ class PreviewMixin:
         scoped to this subject — mirrors which rows :meth:`anonymize_subject`
         touches.
 
-        ``row_count`` is the number of rows that would actually change; for the
-        Subscription / CoopShare / MemberLoan reasons the executor's bulk
-        ``.update`` skips null reasons, so only rows carrying a reason count, plus
-        the coop share requests that came to nothing, which are deleted. For
-        CoopShareTransfer it counts the transfers with a note plus the coop share
-        rows those transfers created with a note, the other member's rows included.
+        ``row_count`` is the number of rows that would actually change; of
+        Subscription / CoopShare / MemberLoan / ShareDelivery only rows with text in
+        one of the classified fields count, plus the coop share requests that came
+        to nothing, which are deleted. For CoopShareTransfer it counts the transfers
+        with a note plus the coop share rows those transfers created with a note,
+        the other member's rows included.
         """
 
-        def presence_and_row_count(model: type, **filters: Any) -> tuple[bool, int]:
-            row_count = model.objects.filter(**filters).count()
+        def presence_and_row_count(
+            model: type, *conditions: Q, **filters: Any
+        ) -> tuple[bool, int]:
+            row_count = model.objects.filter(*conditions, **filters).count()
             return (row_count > 0, row_count)
 
         user, member, reseller = subject.user, subject.member, subject.reseller
@@ -202,26 +215,31 @@ class PreviewMixin:
         if member is not None:
             presence["commissioning.Member"] = (True, 1)
             presence["commissioning.Subscription"] = presence_and_row_count(
-                Subscription, member=member, cancellation_reason__isnull=False
-            )
-            # Those with a reason to clear and the requests deleted altogether.
-            coop_share_rows = CoopShare.objects.filter(
-                Q(cancellation_reason__isnull=False) | unfunded_coop_shares(),
+                Subscription,
+                _has_text_to_clear("commissioning.Subscription"),
                 member=member,
-            ).count()
-            presence["commissioning.CoopShare"] = (
-                coop_share_rows > 0,
-                coop_share_rows,
+            )
+            # Those with text to clear and the requests deleted altogether.
+            presence["commissioning.CoopShare"] = presence_and_row_count(
+                CoopShare,
+                _has_text_to_clear("commissioning.CoopShare") | unfunded_coop_shares(),
+                member=member,
             )
             presence["commissioning.MemberLoan"] = presence_and_row_count(
-                MemberLoan, member=member, cancelled_reason__isnull=False
+                MemberLoan,
+                _has_text_to_clear("commissioning.MemberLoan"),
+                member=member,
+            )
+            presence["commissioning.ShareDelivery"] = presence_and_row_count(
+                ShareDelivery,
+                _has_text_to_clear("commissioning.ShareDelivery"),
+                subscription__member=member,
             )
             transfers = GDPRService._coop_share_transfers_of(member)
+            has_note = _has_text_to_clear("commissioning.CoopShareTransfer")
             transfer_notes = (
-                transfers.exclude(note__isnull=True).count()
-                + CoopShare.objects.filter(transfer__in=transfers)
-                .exclude(note__isnull=True)
-                .count()
+                transfers.filter(has_note).count()
+                + CoopShare.objects.filter(has_note, transfer__in=transfers).count()
             )
             presence["commissioning.CoopShareTransfer"] = (
                 transfer_notes > 0,

@@ -21,7 +21,7 @@ import logging
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Exists, OuterRef, Prefetch, Q, QuerySet
 from django.utils import timezone
 
 from apps.commissioning.errors import (
@@ -52,6 +52,7 @@ def term_predecessor(
 
     Linked as the new term's ``previous_subscription``, it no longer counts as
     unrenewed, so the renewal sweep doesn't draft a second next term for it.
+    A rejected renewal is no next term.
 
     Raises ``SubscriptionTermAlreadyRenewed`` when it already has its next term,
     and ``SubscriptionTermPredecessorAmbiguous`` when several qualify — a
@@ -68,7 +69,12 @@ def term_predecessor(
             admin_rejected_at__isnull=True,
             is_trial=False,
         )
-        .prefetch_related("renewals")
+        .prefetch_related(
+            Prefetch(
+                "renewals",
+                queryset=Subscription.objects.filter(admin_rejected_at__isnull=True),
+            )
+        )
         .order_by("pk")
     )
     if subscription_number is not None:
@@ -96,10 +102,10 @@ def term_predecessor(
 
 
 def decline_renewal(draft: Subscription) -> None:
-    """Record on the term ``draft`` continues that the office deletes this
-    renewal: the renewal sweep then drafts no other one. The office can still
-    renew the term by hand (``bulk_renew``). A draft that continues no term
-    declines nothing."""
+    """Record on the term ``draft`` continues that the office deletes or
+    rejects this renewal: the renewal sweep then drafts no other one. The office
+    can still renew the term by hand (``bulk_renew``). A draft that continues no
+    term declines nothing."""
     predecessor = draft.previous_subscription
     if predecessor is not None:
         update_and_log([predecessor], renewal_declined_at=timezone.now())
@@ -133,9 +139,10 @@ def find_renewable_subscriptions(
         valid_until__gte=today,
         # … but past the cancellation deadline.
         valid_until__lte=deadline_cutoff,
-        # not already renewed (reverse of ``previous_subscription``)
+        # not already renewed (reverse of ``previous_subscription``); a rejected
+        # renewal counts here, as the office decided against it
         renewals__isnull=True,
-        # the office deleted the renewal draft (``decline_renewal``)
+        # the office deleted or rejected the renewal draft (``decline_renewal``)
         renewal_declined_at__isnull=True,
     )
 
@@ -301,6 +308,13 @@ def create_renewal_draft(
             f"{new_valid_from} – {new_valid_until}.",
         )
 
+    from apps.commissioning.services.subscription_station_move import lock_with_renewal
+
+    # Read again under the lock a station move takes: one saved since the row was
+    # loaded has found no renewal to take along.
+    lock_with_renewal(subscription.pk)
+    subscription.refresh_from_db(fields=["default_delivery_station_day"])
+
     return Subscription.objects.create(
         member=subscription.member,
         share_type_variation=variation,
@@ -359,6 +373,7 @@ SKIP_ALREADY_RENEWED = "already_renewed"
 FAIL_NO_VARIATION = "no_variation"
 FAIL_NO_PRICE = "no_price"
 FAIL_DSD_COVERAGE = "dsd_coverage"
+FAIL_END_BEFORE_START = "end_before_start"
 FAIL_INVALID = "invalid"
 STATION_FULL = "station_full"
 
@@ -401,6 +416,7 @@ def _classify_renewal_failure(exc: Exception) -> str:
         RenewalPriceUnavailable,
         RenewalVariationUnavailable,
         SubscriptionDeliveryStationDayOutOfRange,
+        TimeBoundInvalidRange,
     )
 
     if isinstance(exc, RenewalVariationUnavailable):
@@ -409,6 +425,8 @@ def _classify_renewal_failure(exc: Exception) -> str:
         return FAIL_NO_PRICE
     if isinstance(exc, SubscriptionDeliveryStationDayOutOfRange):
         return FAIL_DSD_COVERAGE
+    if isinstance(exc, TimeBoundInvalidRange):
+        return FAIL_END_BEFORE_START
     return FAIL_INVALID
 
 
@@ -488,8 +506,8 @@ def manual_renewal_skip_reason(subscription: Subscription) -> str | None:
     open-ended term never ends, so there is nothing to renew), and that has not
     already been renewed. These are the same exclusions as the daily sweep
     MINUS the deadline window and a declined renewal — the office picks the
-    rows explicitly, so it may renew ahead of the deadline and bring back a
-    renewal it deleted."""
+    rows explicitly, so it may renew ahead of the deadline and after a renewal
+    it deleted or rejected."""
     if not subscription.admin_confirmed:
         return SKIP_NOT_CONFIRMED
     if subscription.is_trial:
@@ -509,7 +527,9 @@ def manual_renewal_skip_reason(subscription: Subscription) -> str | None:
     # falls back to the per-row EXISTS.
     has_renewal = getattr(subscription, "_has_renewal", None)
     if has_renewal is None:
-        has_renewal = subscription.renewals.exists()
+        has_renewal = subscription.renewals.filter(
+            admin_rejected_at__isnull=True
+        ).exists()
     if has_renewal:
         return SKIP_ALREADY_RENEWED
     return None
@@ -550,7 +570,10 @@ def bulk_renew(
         .select_related("member", "share_type_variation")
         .annotate(
             _has_renewal=Exists(
-                Subscription.objects.filter(previous_subscription=OuterRef("pk"))
+                Subscription.objects.filter(
+                    previous_subscription=OuterRef("pk"),
+                    admin_rejected_at__isnull=True,
+                )
             )
         )
     )

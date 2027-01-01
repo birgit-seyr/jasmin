@@ -90,6 +90,19 @@ class DeliveryStation(JasminModel):
             name = "Unnamed"
         return f"{name} (#{self.number or 'N/A'})"
 
+    @property
+    def public_name(self) -> str:
+        """The name visitors and members read: the company's, else the short
+        name, else the town for a station stored without either. Never the
+        host's own name, which the office alone sees."""
+        contact = self.contact
+        return (
+            (contact.company_name if contact else None)
+            or self.short_name
+            or (contact.city if contact else None)
+            or ""
+        )
+
 
 class DeliveryExceptionPeriod(JasminModel, TimeBoundMixin):
     """A "Lieferpause": a whole-week range ``[valid_from (Monday) … valid_until

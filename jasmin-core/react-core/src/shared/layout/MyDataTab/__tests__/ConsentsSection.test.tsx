@@ -5,7 +5,7 @@
  * the page's.
  */
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("react-i18next", () => ({
@@ -28,9 +28,21 @@ vi.mock("@hooks/index", () => ({
   }),
 }));
 
-const myDataMock = vi.hoisted(() => ({ consents: [] as unknown[] }));
+vi.mock("@shared/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "u-1", member_id: "m-1" } }),
+}));
+
+const myDataMock = vi.hoisted(() => ({
+  consents: [] as unknown[] | undefined,
+  isError: false,
+  refetch: vi.fn(),
+}));
 vi.mock("@shared/api/generated/gdpr/gdpr", () => ({
-  useGdprMyDataRetrieve: () => ({ data: { consents: myDataMock.consents } }),
+  useGdprMyDataRetrieve: () => ({
+    data: myDataMock.consents && { consents: myDataMock.consents },
+    isError: myDataMock.isError,
+    refetch: myDataMock.refetch,
+  }),
   getGdprMyDataRetrieveQueryKey: () => ["my-data"],
 }));
 
@@ -38,26 +50,38 @@ const currentDocumentMock = vi.hoisted(() => vi.fn());
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   useCommissioningConsentDocumentsCurrentRetrieve: (...args: unknown[]) =>
     currentDocumentMock(...args),
-  useCommissioningConsentsRevokeCreate: () => ({
-    mutate: vi.fn(),
+  // A revoke succeeds at once.
+  useCommissioningConsentsRevokeCreate: (options: {
+    mutation: { onSuccess: () => void };
+  }) => ({
+    mutate: () => options.mutation.onSuccess(),
     isPending: false,
   }),
+  getCommissioningConsentsListQueryKey: () => ["consents"],
+  getCommissioningMembersRetrieveQueryKey: (id: string) => ["member", id],
 }));
 
 import ConsentsSection from "../ConsentsSection";
 
-function renderSection(consents: unknown[], body = "Mandatstext") {
+function renderSection(
+  consents: unknown[] | undefined,
+  body = "Mandatstext",
+  isError = false,
+) {
   myDataMock.consents = consents;
+  myDataMock.isError = isError;
   currentDocumentMock.mockReset().mockReturnValue({
     data: { title: "SEPA-Lastschriftmandat", body, version: "v1" },
     isLoading: false,
     error: null,
   });
+  const queryClient = new QueryClient();
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <ConsentsSection />
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 const SUPERSEDED = {
@@ -73,6 +97,52 @@ const SUPERSEDED = {
 };
 
 describe("ConsentsSection", () => {
+  it("says there are no consents once the server answers with none", () => {
+    renderSection([]);
+
+    expect(screen.getByText("gdpr.no_consents")).toBeInTheDocument();
+  });
+
+  it("doesn't say there are no consents while they load", () => {
+    renderSection(undefined);
+
+    expect(screen.queryByText("gdpr.no_consents")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("common.loading");
+  });
+
+  it("says that loading failed, with a retry, instead of no consents", () => {
+    renderSection(undefined, undefined, true);
+
+    expect(screen.queryByText("gdpr.no_consents")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(myDataMock.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("refreshes the member's own page after a withdrawal", () => {
+    const queryClient = renderSection([
+      {
+        ...SUPERSEDED,
+        revoked_at: null,
+        revoked_reason: "",
+        can_be_revoked: true,
+      },
+    ]);
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    fireEvent.click(screen.getByRole("button", { name: /consent\.revoke/ }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "consent.revoke",
+      }),
+    );
+
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
+      ["my-data"],
+      ["consents"],
+      ["member", "m-1"],
+    ]);
+  });
+
   it("labels a superseded consent as replaced and a withdrawal as revoked", () => {
     renderSection([
       SUPERSEDED,

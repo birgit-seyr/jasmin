@@ -94,7 +94,7 @@ function pendingSubscription(overrides: Partial<SubscriptionRecord> = {}): Subsc
   } as SubscriptionRecord;
 }
 
-function renderModal(abo: SubscriptionRecord) {
+function renderModal(abo: SubscriptionRecord, overlapping?: SubscriptionRecord) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -104,6 +104,7 @@ function renderModal(abo: SubscriptionRecord) {
         open
         onClose={vi.fn()}
         subscription={abo}
+        overlapping={overlapping}
         onConfirm={vi.fn()}
       />
     </QueryClientProvider>,
@@ -142,6 +143,37 @@ describe("AdminConfirmationModalSubscriptions onboarding hint", () => {
     renderModal(pendingSubscription({ admin_rejected_at: "2026-07-01T09:00:00Z" }));
 
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+  });
+});
+
+describe("AdminConfirmationModalSubscriptions warnings", () => {
+  const INACTIVE = "abos.station_inactive_notice";
+  const OVERLAP = "abos.renewal_overlap_notice";
+  const other = pendingSubscription({ id: "abo-2", renewal_display_id: "42" });
+
+  it("warns about an inactive station and still confirms", () => {
+    renderModal(pendingSubscription({ delivery_station_is_active: false }));
+
+    expect(screen.getByText(INACTIVE)).toBeInTheDocument();
+    expect(screen.queryByText(OVERLAP)).not.toBeInTheDocument();
+    expect(screen.getByText("members.confirm_abo").closest("button")).toBeEnabled();
+  });
+
+  it("warns about the subscription a renewal would run beside", () => {
+    renderModal(pendingSubscription({ delivery_station_is_active: true }), other);
+
+    expect(screen.getByText(OVERLAP)).toBeInTheDocument();
+    expect(screen.queryByText(INACTIVE)).not.toBeInTheDocument();
+  });
+
+  it("warns about nothing once the subscription is confirmed", () => {
+    renderModal(
+      pendingSubscription({ admin_confirmed: true, delivery_station_is_active: false }),
+      other,
+    );
+
+    expect(screen.queryByText(INACTIVE)).not.toBeInTheDocument();
+    expect(screen.queryByText(OVERLAP)).not.toBeInTheDocument();
   });
 });
 

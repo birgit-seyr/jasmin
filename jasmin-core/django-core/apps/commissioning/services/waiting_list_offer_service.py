@@ -95,13 +95,9 @@ def offer_price_fits_column(amount: Decimal) -> bool:
 
 
 def offer_station_name(station_day: DeliveryStationDay | None) -> str:
-    """The pick-up station as a waiting-list offer names it: by its contact,
-    else by its short name; "" without a station-day."""
-    if station_day is None:
-        return ""
-    station = station_day.delivery_station
-    contact_name = station.contact.name if station.contact else None
-    return contact_name or station.short_name or ""
+    """The pick-up station as a waiting-list offer names it; "" without a
+    station-day."""
+    return station_day.delivery_station.public_name if station_day else ""
 
 
 def waiting_list_entry_closed(subscription: Subscription) -> bool:

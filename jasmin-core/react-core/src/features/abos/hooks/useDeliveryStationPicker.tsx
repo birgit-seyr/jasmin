@@ -11,6 +11,7 @@ import { Button, Flex } from "antd";
 import type { FormInstance } from "antd";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useDeliveryStationDays } from "@hooks/index";
 import type { DeliveryStationDayOption } from "@hooks/useDeliveryStationDays";
 import type { DeliveryStationMapMarker } from "@shared/ui";
 import { stationDayTermCapacity } from "../utils/stationCapacity";
@@ -30,6 +31,34 @@ export interface StationDayOption extends StationDayCapacity {
   value: string;
   label: string;
   disabled: boolean;
+}
+
+/** A station-day's label, marked while its station is inactive. */
+const labelWithInactive = (
+  stationDay: DeliveryStationDayOption,
+  inactiveLabel: string,
+): string =>
+  stationDay.delivery_station_is_active === false
+    ? `${stationDay.label} — ${inactiveLabel}`
+    : stationDay.label;
+
+/** The station-days the flow offers: members and visitors can't subscribe at
+ *  an inactive station, the office can. */
+export function useOfferedStationDays(
+  params: Parameters<typeof useDeliveryStationDays>[0],
+  simplified: boolean,
+) {
+  const { deliveryStationDays, loading } = useDeliveryStationDays(params);
+  const offered = useMemo(
+    () =>
+      simplified
+        ? deliveryStationDays.filter(
+            (stationDay) => stationDay.delivery_station_is_active !== false,
+          )
+        : deliveryStationDays,
+    [deliveryStationDays, simplified],
+  );
+  return { deliveryStationDays: offered, loading };
 }
 
 export interface DeliveryStationPickerParams {
@@ -56,6 +85,11 @@ export interface DeliveryStationPickerParams {
 export interface DeliveryStationPicker {
   stationOptions: StationDayOption[];
   stationMarkers: DeliveryStationMapMarker[];
+  /** Whether the picked station-day is full for the term — the subscription
+   *  then goes to the waiting list instead of holding capacity. */
+  selectedIsFull: boolean;
+  /** Whether the picked station is inactive, which only the office can pick. */
+  selectedIsInactive: boolean;
 }
 
 export function useDeliveryStationPicker({
@@ -70,6 +104,7 @@ export function useDeliveryStationPicker({
   form,
 }: DeliveryStationPickerParams): DeliveryStationPicker {
   const { t } = useTranslation();
+  const inactiveLabel = t("abos.station_inactive_tag");
 
   // Fullness from the RAW station-days — the member-filtered options below
   // drop full days, so deriving the map from those would let a hidden full day
@@ -104,7 +139,7 @@ export function useDeliveryStationPicker({
         const isFull = capacity?.isFull ?? false;
         return {
           value: stationDay.value,
-          label: stationDay.label,
+          label: labelWithInactive(stationDay, inactiveLabel),
           total: capacity?.total ?? null,
           free: capacity?.free ?? null,
           isFull,
@@ -123,6 +158,7 @@ export function useDeliveryStationPicker({
     allowsWaitingList,
     simplified,
     dayFilter,
+    inactiveLabel,
   ]);
 
   // Map markers: ONE per delivery station (a station can host several days).
@@ -177,7 +213,7 @@ export function useDeliveryStationPicker({
       };
       entry.days.push({
         value: stationDay.value,
-        label: stationDay.label,
+        label: labelWithInactive(stationDay, inactiveLabel),
         free: capacity?.free ?? null,
         total: capacity?.total ?? null,
         isFull: capacity?.isFull ?? false,
@@ -236,8 +272,18 @@ export function useDeliveryStationPicker({
     selectedStationDay,
     dayFilter,
     form,
+    inactiveLabel,
     t,
   ]);
 
-  return { stationOptions, stationMarkers };
+  const selectedIsFull = stationOptions.some(
+    (option) => option.value === selectedStationDay && option.isFull,
+  );
+  const selectedIsInactive = deliveryStationDays.some(
+    (stationDay) =>
+      stationDay.value === selectedStationDay &&
+      stationDay.delivery_station_is_active === false,
+  );
+
+  return { stationOptions, stationMarkers, selectedIsFull, selectedIsInactive };
 }

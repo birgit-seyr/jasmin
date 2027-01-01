@@ -21,13 +21,17 @@ import {
   ModalStatusBanner,
   adminConfirmationFooter,
 } from "@shared/modals/shared";
+import InactiveStationNotice from "@features/abos/components/InactiveStationNotice";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
+import { renewalOverlapText } from "@features/abos/utils/renewalOverlap";
 import { loadStateOf, type LoadState } from "@features/members/utils/loadState";
 
 interface AdminConfirmationModalSubscriptionsProps {
   open: boolean;
   onClose: () => void;
   subscription: SubscriptionRecord | null;
+  /** The subscription a renewal draft would run beside. */
+  overlapping?: SubscriptionRecord;
   onConfirm?: () => void;
   /**
    * Optional handler that closes this modal and opens the
@@ -80,9 +84,44 @@ function MandateStatus({
   return <StatusTag state="success">{t("sepa.mandate_active")}</StatusTag>;
 }
 
+/** What the office should know before it confirms; neither keeps it from it. */
+function ConfirmWarnings({
+  subscription,
+  overlapping,
+}: {
+  subscription: SubscriptionRecord;
+  overlapping: SubscriptionRecord | undefined;
+}) {
+  const { t } = useTranslation();
+  const { formatDate } = useDateFormat();
+  return (
+    <>
+      <InactiveStationNotice
+        inactive={subscription.delivery_station_is_active === false}
+      />
+      {overlapping && (
+        <Alert
+          type="warning"
+          showIcon
+          className="mb-16"
+          title={renewalOverlapText(overlapping, t, formatDate)}
+        />
+      )}
+    </>
+  );
+}
+
 export const AdminConfirmationModalSubscriptions: FC<
   AdminConfirmationModalSubscriptionsProps
-> = ({ open, onClose, subscription, onConfirm, onReject, loading = false }) => {
+> = ({
+  open,
+  onClose,
+  subscription,
+  overlapping,
+  onConfirm,
+  onReject,
+  loading = false,
+}) => {
   const { t } = useTranslation();
   const { formatDate, formatDateWithFallback } = useDateFormat();
   const variationLabel = useVariationLabel();
@@ -178,6 +217,12 @@ export const AdminConfirmationModalSubscriptions: FC<
             showIcon
             className="onboarding-subscription-confirm-hint"
             title={t("onboarding.mode.subscription_confirm_hint")}
+          />
+        )}
+        {!isTerminal && (
+          <ConfirmWarnings
+            subscription={subscription}
+            overlapping={overlapping}
           />
         )}
         <Descriptions

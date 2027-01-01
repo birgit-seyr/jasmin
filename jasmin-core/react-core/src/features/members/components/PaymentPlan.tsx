@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { ChargeSchedule } from "@shared/api/generated/models";
 import {
   DueDateIcon,
+  FailedIcon,
   PaymentBatchIcon,
   PendingIcon,
   ShowEarlierIcon,
@@ -14,7 +15,7 @@ import {
 import { useCurrency, useDateFormat, useVariationLabel } from "@hooks/index";
 import { StatusTag } from "@shared/ui";
 import type { PaymentGroup } from "../utils/paymentGroups";
-import { groupChargesByDueDate } from "../utils/paymentGroups";
+import { groupChargesByDueDate, nextPaymentGroup } from "../utils/paymentGroups";
 
 const { Text } = Typography;
 
@@ -32,7 +33,8 @@ interface Recap {
   /** windowIndex → index (within futureGroups) of its LAST group, so the
    *  subtotal renders right after that group is fully loaded. */
   lastGroupIndexByWindow: Map<number, number>;
-  /** the window of the next upcoming charge — carries the "next payment" tag. */
+  /** the window of the next date with something to pay — carries the "next
+   *  payment" tag. */
   nextBatchWindowIndex: number | undefined;
 }
 
@@ -124,8 +126,26 @@ function buildRecap(
     windowRange,
     windowTotals,
     lastGroupIndexByWindow,
-    nextBatchWindowIndex: future[0]?.windowIndex,
+    nextBatchWindowIndex: nextPaymentGroup(future)?.windowIndex,
   };
+}
+
+/**
+ * A date's dot in the timeline. A past one is done unless one of its charges
+ * failed or still has money to collect. ISSUED counts as done: an exported
+ * debit only turns PAID weeks after its collection.
+ */
+function markOf(group: PaymentGroup, isNext: boolean) {
+  if (isNext) return { color: "green", icon: <DueDateIcon /> };
+  if (!group.isPast) return { color: "blue", icon: <PendingIcon /> };
+  const statuses = group.items
+    .filter((item) => item.amount > 0)
+    .map((item) => item.status);
+  if (statuses.includes("FAILED")) return { color: "red", icon: <FailedIcon /> };
+  if (statuses.includes("PLANNED") || statuses.includes("PARTIAL")) {
+    return { color: "gray", icon: <PendingIcon /> };
+  }
+  return { color: "gray", icon: <SuccessIcon /> };
 }
 
 /**
@@ -145,13 +165,14 @@ export default function PaymentPlan({
   const [futureCount, setFutureCount] = useState(PAGE_SIZE);
   const [pastCount, setPastCount] = useState(0);
 
-  const { pastGroups, futureGroups, recap } = useMemo(() => {
+  const { pastGroups, futureGroups, nextGroup, recap } = useMemo(() => {
     const groups = groupChargesByDueDate(charges);
     const past = groups.filter((group) => group.isPast);
     const future = groups.filter((group) => !group.isPast);
     return {
       pastGroups: past,
       futureGroups: future,
+      nextGroup: nextPaymentGroup(future),
       recap: buildRecap(charges, future),
     };
   }, [charges]);
@@ -178,14 +199,7 @@ export default function PaymentPlan({
       showTotal: boolean,
     ) => ({
       key,
-      color: isNext ? "green" : group.isPast ? "gray" : "blue",
-      icon: isNext ? (
-        <DueDateIcon />
-      ) : group.isPast ? (
-        <SuccessIcon />
-      ) : (
-        <PendingIcon />
-      ),
+      ...markOf(group, isNext),
       content: (
         <div>
           <Space>
@@ -264,7 +278,7 @@ export default function PaymentPlan({
     // total move onto the batch subtotal (so the per-group total isn't a
     // redundant second line); without one it's the plain per-week timeline.
     visibleFuture.forEach((group, futureIndex) => {
-      const isNext = !recap && futureIndex === 0;
+      const isNext = !recap && group === nextGroup;
       items.push(renderGroup(group, isNext, `future-${futureIndex}`, !recap));
       if (
         recap &&
@@ -283,6 +297,7 @@ export default function PaymentPlan({
   }, [
     visiblePast,
     visibleFuture,
+    nextGroup,
     recap,
     t,
     formatCurrency,

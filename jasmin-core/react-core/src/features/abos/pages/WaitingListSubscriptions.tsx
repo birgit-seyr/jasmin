@@ -82,7 +82,7 @@ export default function WaitingListSubscriptions() {
     () => ({ ...shareTypeParams, include_future: true }),
     [shareTypeParams],
   );
-  const { shareTypes } = useShareTypes(shareParamsWithFuture);
+  const { shareTypes, ...shareTypesLoad } = useShareTypes(shareParamsWithFuture);
   // Wide fixed capacity window so both the variations and the station-days
   // carry ``capacity_by_week`` for the range-selectable capacity overview —
   // the SAME window the Subscriptions table + new-subscription modal use.
@@ -91,7 +91,7 @@ export default function WaitingListSubscriptions() {
   // only STARTS next week is still relevant to capacity planning, so include
   // current + upcoming ones — otherwise the overview is empty until every
   // station-day's valid_from has passed.
-  const { deliveryStationDays } = useDeliveryStationDays(
+  const { deliveryStationDays, ...stationDaysLoad } = useDeliveryStationDays(
     useMemo(
       () => ({
         active_at_date_or_future: toApiDate(dayjs())!,
@@ -109,8 +109,9 @@ export default function WaitingListSubscriptions() {
     () => ({ ...shareParamsWithFuture, ...capacityWindow }),
     [shareParamsWithFuture, capacityWindow],
   );
-  const { shareTypeVariations: allShareTypeVariations } =
+  const { shareTypeVariations: allShareTypeVariations, ...variationsLoad } =
     useAllShareTypeVariations(shareTypeRefs, variationParams);
+  const capacityLoads = [shareTypesLoad, variationsLoad, stationDaysLoad];
 
   const { data, isLoading, isError, invalidateData } = useWaitingListEntries();
   const { onDeleteSuccess } = useInvalidateAfterTableMutation(invalidateData);
@@ -410,6 +411,13 @@ export default function WaitingListSubscriptions() {
       <CapacityOverview
         variations={allShareTypeVariations}
         stationDays={deliveryStationDays}
+        loading={capacityLoads.some(({ loading }) => loading)}
+        loadFailed={capacityLoads.some(({ error }) => Boolean(error))}
+        onRetry={() => {
+          for (const { error, refetch } of capacityLoads) {
+            if (error) void refetch();
+          }
+        }}
       />
 
       <EditableTable

@@ -18,6 +18,7 @@ from ..errors import (
     DeliveryStationOverCapacity,
     ShareTypeVariationOverCapacity,
     SubscriptionEndBeyondTerm,
+    SubscriptionStationInactive,
     TooManySharesAwaitingConfirmation,
 )
 from ..models import (
@@ -185,6 +186,9 @@ def create_subscription_request(
     }
     serializer = SubscriptionSerializer(data=data)
     serializer.is_valid(raise_exception=True)
+    station_day = serializer.validated_data["default_delivery_station_day"]
+    if station_day is not None and not station_day.delivery_station.is_active:
+        raise SubscriptionStationInactive()
     _refuse_too_many_awaiting_confirmation(member, choice["quantity"])
     try:
         return SubscriptionService().create_bare_subscription(

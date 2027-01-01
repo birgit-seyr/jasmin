@@ -40,9 +40,23 @@ vi.mock("@shared/contexts/ModalContext", () => ({
 vi.mock("@hooks/index", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@hooks/index")>()),
   useMembers: () => ({ members: [] }),
-  useShareTypes: () => ({ shareTypes: [] }),
-  useAllShareTypeVariations: () => ({ shareTypeVariations: rows.variations }),
-  useDeliveryStationDays: () => ({ deliveryStationDays: [] }),
+  useShareTypes: () => ({ shareTypes: [], ...LOADED, refetch: refetch.shareTypes }),
+  useAllShareTypeVariations: () => ({
+    shareTypeVariations: rows.variations,
+    ...LOADED,
+    refetch: refetch.variations,
+  }),
+  useDeliveryStationDays: () => ({
+    deliveryStationDays: [],
+    loading: false,
+    error: rows.stationDaysError,
+    refetch: refetch.stationDays,
+  }),
+}));
+
+const { LOADED, refetch } = vi.hoisted(() => ({
+  LOADED: { loading: false, error: null },
+  refetch: { shareTypes: vi.fn(), variations: vi.fn(), stationDays: vi.fn() },
 }));
 
 const rows = vi.hoisted(() => ({
@@ -50,6 +64,7 @@ const rows = vi.hoisted(() => ({
   declinedOrExpired: [] as Record<string, unknown>[],
   declinedOrExpiredFailed: false,
   variations: [] as Record<string, unknown>[],
+  stationDaysError: null as Error | null,
   params: [] as unknown[],
 }));
 const { offerSpot } = vi.hoisted(() => ({ offerSpot: vi.fn() }));
@@ -102,7 +117,10 @@ vi.mock("@features/abos/hooks/columns/useSharedSubscriptionColumns", () => ({
 }));
 
 vi.mock("@features/abos/components/CapacityOverview", () => ({
-  CapacityOverview: () => null,
+  CapacityOverview: (props: { loadFailed: boolean; onRetry: () => void }) =>
+    props.loadFailed ? (
+      <button onClick={props.onRetry}>load capacities again</button>
+    ) : null,
 }));
 vi.mock("@features/abos/modals/OfferSpotModal", () => ({
   OfferSpotModal: ({
@@ -164,6 +182,8 @@ beforeEach(() => {
   rows.declinedOrExpired = [];
   rows.declinedOrExpiredFailed = false;
   rows.variations = [];
+  rows.stationDaysError = null;
+  Object.values(refetch).forEach((spy) => spy.mockClear());
   offerSpot.mockClear();
 });
 
@@ -255,6 +275,19 @@ describe("WaitingListSubscriptions", () => {
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: ["abos", { waiting_list_offer_declined_or_expired: true }],
     });
+  });
+
+  it("loads only the capacities that failed again", async () => {
+    rows.stationDaysError = new Error("offline");
+    renderPage();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "load capacities again" }),
+    );
+
+    expect(refetch.stationDays).toHaveBeenCalledTimes(1);
+    expect(refetch.shareTypes).not.toHaveBeenCalled();
+    expect(refetch.variations).not.toHaveBeenCalled();
   });
 
   it("offers an expired entry again, a declined one not", async () => {

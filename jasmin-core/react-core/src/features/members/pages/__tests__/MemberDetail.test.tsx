@@ -627,7 +627,7 @@ describe("MemberDetail (integration) requests, actions and views", () => {
       ),
       http.get("/api/commissioning/share_delivery/", () =>
         HttpResponse.json(
-          ["s1", "s2", "s3", "s4", "s5"].map((subscription) => ({
+          ["s1", "s2", "s3", "s4", "s5", "s6"].map((subscription) => ({
             id: `delivery-${subscription}`,
             subscription,
           })),
@@ -654,6 +654,14 @@ describe("MemberDetail (integration) requests, actions and views", () => {
             admin_confirmed: true,
             valid_from: past,
             valid_until: "2020-12-27",
+          },
+          // Ended early by the member's exit, which leaves valid_until alone.
+          {
+            id: "s6",
+            admin_confirmed: true,
+            valid_from: past,
+            valid_until: future,
+            cancelled_effective_at: "2020-12-27",
           },
         ]),
       ),

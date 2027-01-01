@@ -26,7 +26,6 @@ import { notify } from "@shared/utils";
 import { getErrorMessage, getErrorStatus } from "@shared/utils/apiError";
 import type { ShareDelivery } from "@shared/api/generated/models";
 import { useMemberSelfService } from "@shared/auth";
-import { todayApiDate } from "@shared/utils/apiDate";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Col, Result, Row, Typography } from "antd";
 import dayjs from "dayjs";
@@ -46,6 +45,7 @@ import MemberProfileHeader from "../components/MemberProfileHeader";
 import PaymentsCard from "../components/PaymentsCard";
 import { useMemberDeliveryChangeRules } from "../hooks/useMemberDeliveryChangeRules";
 import { loadStateOf } from "../utils/loadState";
+import { bucketSubscriptions } from "../utils/memberSubscriptions";
 
 const { Text } = Typography;
 
@@ -191,20 +191,11 @@ const MemberDetail = () => {
 
   // Confirmed subscriptions whose term hasn't ended — INCLUDING ones that
   // haven't started yet. Their FUTURE deliveries / payments / jokers must show
-  // on the member's detail, so don't gate on `valid_from <= today`.
-  // ActiveSubscriptionsCard recomputes its own "currently active" set.
-  const confirmedSubscriptions = useMemo(() => {
-    const today = todayApiDate();
-    return subscriptions.filter(
-      (sub) =>
-        sub.admin_confirmed && (!sub.valid_until || sub.valid_until >= today),
-    );
+  // on the member's detail, so the coming ones count too.
+  const confirmedSubscriptionIds = useMemo(() => {
+    const { active, coming } = bucketSubscriptions(subscriptions);
+    return new Set([...active, ...coming].map((sub) => sub.id));
   }, [subscriptions]);
-
-  const confirmedSubscriptionIds = useMemo(
-    () => new Set(confirmedSubscriptions.map((sub) => sub.id)),
-    [confirmedSubscriptions],
-  );
 
   const confirmedDeliveries = useMemo(
     () =>

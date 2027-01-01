@@ -9,7 +9,10 @@ import type {
   ShareDelivery,
   ShareDeliveryMemberChangeRequest,
 } from "@shared/api/generated/models";
+import { useDateFormat } from "@hooks/index";
 import { useModalMutation } from "@shared/modals/shared/useModalMutation";
+import { notify } from "@shared/utils";
+import { formatStationDayLabel } from "@shared/utils/stationDayLabel";
 
 type DeliveryRecord = ShareDelivery;
 
@@ -22,6 +25,7 @@ export const useMemberDeliveryEditModal = ({
   selfService = false,
 }: { selfService?: boolean } = {}) => {
   const { t } = useTranslation();
+  const { formatDate } = useDateFormat();
   const [form] = Form.useForm();
   const [isVisible, setIsVisible] = useState(false);
   const { saving: loading, run } = useModalMutation();
@@ -85,14 +89,25 @@ export const useMemberDeliveryEditModal = ({
         {
           successMessage: t("members.delivery_updated_successfully"),
           errorMessage: t("members.delivery_update_failed"),
-          onSuccess: () => {
+          onSuccess: ({ renewal_kept_station: kept }) => {
+            if (kept) {
+              notify.warning(
+                t("members.renewal_keeps_station", {
+                  date: formatDate(kept.valid_from),
+                  station: formatStationDayLabel(t, {
+                    delivery_station_short_name: kept.delivery_station_name,
+                    delivery_day_number: kept.delivery_day_number,
+                  }),
+                }),
+              );
+            }
             onSuccess?.(values);
             closeModal();
           },
         },
       );
     },
-    [form, run, deliveryId, closeModal, selfService, t]
+    [form, run, deliveryId, closeModal, selfService, formatDate, t]
   );
 
   return {

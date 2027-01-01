@@ -11,6 +11,7 @@ from django.db import models, transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 
+from apps.shared.audit_log import update_and_log
 from core.db_locks import acquire_advisory_xact_lock
 from core.tenant_db import connection
 
@@ -174,17 +175,16 @@ class CoopShareService:
         if not pending:
             return 0
 
-        # One bulk write for the whole set instead of a per-share save() (these
-        # are one member's pending shares — confirmed together at admission), plus
-        # the trial→full conversion run EXACTLY ONCE (it is member-scoped and
-        # idempotent, so per-share calls were redundant). Mirrors the fields
-        # AdminConfirmableMixin.confirm stamps; CoopShare is NOT a
-        # FinalizedProtected model, so the bulk .update() is safe (no trigger).
-        # No re-validation needed — equity was bounds-checked at member confirm.
+        # One logged bulk write for the whole set instead of a per-share save()
+        # (these are one member's pending shares — confirmed together at
+        # admission), plus the trial→full conversion run EXACTLY ONCE (it is
+        # member-scoped). Stamps the fields AdminConfirmableMixin.confirm does;
+        # CoopShare has no _post_confirm to skip and is NOT a FinalizedProtected
+        # model (no trigger). No re-validation needed — equity was bounds-checked
+        # at member confirm.
         with transaction.atomic():
-            CoopShare.objects.filter(pk__in=[share.pk for share in pending]).update(
-                # state-field-update-allowed: CoopShare has no _post_confirm, and
-                # the trial conversion below runs once for the whole set.
+            update_and_log(
+                pending,
                 admin_confirmed=True,
                 admin_confirmed_by=admin_user,
                 admin_confirmed_at=(

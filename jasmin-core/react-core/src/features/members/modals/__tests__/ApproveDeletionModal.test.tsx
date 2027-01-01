@@ -204,6 +204,7 @@ describe("ApproveDeletionModal", () => {
   });
 
   it.each([
+    ["ShareDelivery", "share_delivery"],
     ["TheoreticalPurchase", "planned_purchase"],
     ["AdditionalTheoreticalHarvest", "additional_harvest"],
     ["AdditionalTheoreticalPurchase", "additional_purchase"],
@@ -213,7 +214,7 @@ describe("ApproveDeletionModal", () => {
     ["Purchase", "purchase"],
     ["MovementShareArticle", "stock_movement"],
   ] as const)(
-    "names the %s rows whose note goes with a reseller",
+    "names the %s rows whose note goes with a member or reseller",
     (modelName, labelKey) => {
       state.preview = preview({
         models: [

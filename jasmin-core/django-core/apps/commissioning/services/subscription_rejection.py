@@ -11,6 +11,7 @@ from apps.shared.audit_log import update_and_log
 
 from ..errors import SubscriptionAlreadyConfirmed
 from ..models import Subscription
+from .renewal import decline_renewal
 from .waiting_list_offer_service import release_rejected_subscription
 
 if TYPE_CHECKING:
@@ -34,10 +35,18 @@ def reject_subscription(
     come to refuse, such as one whose station day has closed since. The audit
     log records them all the same.
 
+    A rejected renewal counts as declined, like a deleted one: the renewal sweep
+    leaves the term before it alone.
+
     No email goes out: subscriptions don't ship a
     ``subscription.application_rejected`` template yet. Add the wiring
     alongside the template if product asks.
     """
+    # The two rows this writes, in the pk order a member exit locks them in.
+    written = Subscription.objects.filter(
+        pk__in=[subscription.pk, subscription.previous_subscription_id]
+    )
+    list(written.select_for_update().order_by("pk"))
     subscription = Subscription.objects.select_for_update().get(pk=subscription.pk)
 
     # ``reject`` is for PENDING applications only. Rejecting an already
@@ -63,6 +72,7 @@ def reject_subscription(
         admin_rejection_reason=reason,
     )
     subscription.refresh_from_db()
+    decline_renewal(subscription)
 
     # Free what the rejected draft holds. The reject stamps flags but does NOT
     # delete the row, so the CASCADE that would otherwise drop the

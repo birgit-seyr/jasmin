@@ -360,6 +360,7 @@ class TestPaymentReceipts:
 
         run_receipts.assert_called_once()
         assert response.status_code == status.HTTP_200_OK, response.data
+        assert "remaining_receipt_ids" not in response.data
         invoice.refresh_from_db()
         assert invoice.has_been_paid is True
 
@@ -389,15 +390,44 @@ class TestPaymentReceipts:
         invoice.mark_as_unpaid()
 
         with patch(_SEND, return_value=True) as send:
-            assert send_payment_receipts([invoice.pk]) == 0
+            outcome = send_payment_receipts([invoice.pk])
 
         send.assert_not_called()
+        assert outcome == {
+            "total_processed": 0,
+            "successful": 0,
+            "failed": 0,
+            "results": [],
+            "errors": [],
+        }
 
     def test_a_reseller_without_an_invoice_address_gets_no_receipt(self, tenant):
         invoice, _order_ids = self._summary_invoice(tenant, invoice_email="")
         invoice.mark_as_paid()
 
         with patch(_SEND, return_value=True) as send:
-            assert send_payment_receipts([invoice.pk]) == 0
+            outcome = send_payment_receipts([invoice.pk])
 
         send.assert_not_called()
+        assert (outcome["successful"], outcome["failed"]) == (0, 1)
+        (row,) = outcome["errors"]
+        assert row["invoice_id"] == str(invoice.pk)
+        assert row["error_code"] == "no_email_address"
+
+    def test_a_receipt_that_breaks_does_not_stop_the_others(self, tenant):
+        invoices = [self._summary_invoice(tenant)[0] for _ in range(2)]
+        for invoice in invoices:
+            invoice.mark_as_paid()
+
+        with (
+            patch(
+                "apps.commissioning.services.payment_receipts.tenant_name",
+                side_effect=[ValueError("no name"), "Hof"],
+            ),
+            patch(_SEND, return_value=True) as send,
+        ):
+            outcome = send_payment_receipts([invoice.pk for invoice in invoices])
+
+        send.assert_called_once()
+        assert (outcome["successful"], outcome["failed"]) == (1, 1)
+        assert outcome["errors"][0]["error_code"] == "not_sent_check_log"

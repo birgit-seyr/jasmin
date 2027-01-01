@@ -22,3 +22,20 @@ export function endsBeforeItStarts(subscription: TermDates): boolean {
   const end = subscriptionTermEnd(subscription);
   return !!end && !!subscription.valid_from && end < subscription.valid_from;
 }
+
+/**
+ * Whether the subscription still runs or will run: uncancelled, or under notice
+ * to a later date. A member's exit cancels drafts too, and those never run.
+ */
+export function stillRuns(
+  subscription: TermDates & {
+    admin_confirmed?: boolean;
+    cancelled_at?: string | null;
+  },
+): boolean {
+  return (
+    !subscription.cancelled_at ||
+    (Boolean(subscription.admin_confirmed && subscription.cancelled_effective_at) &&
+      !endsBeforeItStarts(subscription))
+  );
+}

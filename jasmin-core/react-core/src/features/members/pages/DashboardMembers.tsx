@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCommissioningMemberGrowthStatisticsList } from "@shared/api/generated/commissioning/commissioning";
-import { ExplainerText, PageHeader } from "@shared/ui";
+import { ExplainerText, LoadFailedAlert, PageHeader } from "@shared/ui";
 import StatsAreaChart, { type StatsAreaSeries } from "@shared/ui/StatsAreaChart";
 import { buildMonthAxis } from "@shared/utils";
 import {
@@ -11,6 +11,7 @@ import {
   useDateRangePresets,
   useFiscalYearRangeState,
 } from "@hooks/index";
+import { loadStateOf } from "../utils/loadState";
 
 const { RangePicker } = DatePicker;
 
@@ -23,8 +24,10 @@ export default function DashboardMembers() {
   // ``fiscal_year_start_month`` → one year).
   const [range, setRange] = useFiscalYearRangeState();
 
-  const { data: growth, isLoading: growthLoading } =
-    useCommissioningMemberGrowthStatisticsList({ period: "month" });
+  const growthQuery = useCommissioningMemberGrowthStatisticsList({
+    period: "month",
+  });
+  const { data: growth, isLoading: growthLoading } = growthQuery;
 
   const growthSeries = useMemo(() => {
     const raw = (growth ?? [])
@@ -76,16 +79,22 @@ export default function DashboardMembers() {
           format={dateFormat}
           allowClear={false}
         />
-        <Card
-          className="dark-green-border mt-1em"
-          title={t("statistics.chart_members_over_time")}
-        >
-          <StatsAreaChart
-            data={growthSeries}
-            series={series}
-            emptyText={t("statistics.no_member_data")}
-          />
-        </Card>
+        {loadStateOf(growthQuery) === "failed" ? (
+          <div className="mt-1em">
+            <LoadFailedAlert onRetry={() => void growthQuery.refetch()} />
+          </div>
+        ) : (
+          <Card
+            className="dark-green-border mt-1em"
+            title={t("statistics.chart_members_over_time")}
+          >
+            <StatsAreaChart
+              data={growthSeries}
+              series={series}
+              emptyText={t("statistics.no_member_data")}
+            />
+          </Card>
+        )}
       </Spin>
       <ExplainerText>
         {t("explainers.dashboard_members")}

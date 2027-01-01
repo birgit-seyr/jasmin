@@ -15,6 +15,7 @@ from unittest import mock
 
 import pytest
 import time_machine
+from auditlog.models import LogEntry
 from django.utils import timezone
 
 from apps.commissioning.errors import (
@@ -23,6 +24,7 @@ from apps.commissioning.errors import (
     ConfirmationDateRequiresOnboardingMode,
 )
 from apps.commissioning.models import Member
+from apps.commissioning.services.coop_share_service import CoopShareService
 from apps.commissioning.services.data_import import (
     ImportOptions,
     import_rows_from_csv,
@@ -165,6 +167,30 @@ class TestTrialConversionNotify:
         assert member.is_trial is False
         assert member.entry_date == TODAY
         assert _sent_slugs(send_email_mock) == []
+
+
+@pytest.mark.django_db
+class TestConfirmPendingCoopShares:
+    def test_each_confirmed_share_is_in_the_change_log(self, tenant):
+        member = MemberFactory(is_trial=True, entry_date=None, member_number=None)
+        shares = [CoopShareFactory(member=member) for _ in range(2)]
+        officer = JasminUserFactory(roles=["office"])
+
+        confirmed = CoopShareService.confirm_pending_for_member(
+            member, admin_user=officer, notify=False
+        )
+
+        assert confirmed == 2
+        for share in shares:
+            share.refresh_from_db()
+            assert share.admin_confirmed is True
+            assert share.admin_confirmed_by_id == officer.pk
+            entry = LogEntry.objects.get_for_object(share).get(
+                action=LogEntry.Action.UPDATE
+            )
+            assert entry.changes_dict["admin_confirmed"] == ["False", "True"]
+        member.refresh_from_db()
+        assert member.is_trial is False
 
 
 @pytest.mark.django_db

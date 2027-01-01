@@ -440,19 +440,6 @@ class DeliveryStationDaySerializer(
     def get_tour_assignment_missing(self, obj) -> bool:
         return obj.stop_order is None
 
-    def validate(self, attrs):
-        # A row stored with tour 0 fails the table's CHECK on any UPDATE, so an
-        # edit that leaves tour_number out is refused with the coded error
-        # rather than a database error.
-        attrs = super().validate(attrs)
-        if (
-            self.instance is not None
-            and "tour_number" not in attrs
-            and self.instance.tour_number < 1
-        ):
-            raise TourNumberBelowOne()
-        return attrs
-
     def validate_special_instructions(self, value):
         # Members see this text as HTML in their station dialog.
         return sanitize_rich_text(value) if value else value
@@ -553,11 +540,17 @@ class DeliveryStationDaySerializer(
         # ``variation_*`` keys back onto the tour-overview dicts.
         ret = super().to_representation(instance)
 
+        # Without a company name the contact's name is the host's first and last
+        # name, which only staff read; no request to judge by fails closed.
+        request = self.context.get("request")
+        if request is None or not has_any_role(request, *IsStaff.required_roles):
+            ret["delivery_station_name"] = instance.delivery_station.public_name
+
         # Public registration (anonymous) reads: availability only — no exact
         # occupancy/cap, and no internal route logistics.
         mask_capacity_for_anonymous(
             ret,
-            self.context.get("request"),
+            request,
             internal_fields=(
                 "special_instructions",
                 "tour_number",

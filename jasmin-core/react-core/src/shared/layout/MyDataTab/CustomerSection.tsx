@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Descriptions,
   Divider,
@@ -21,7 +20,7 @@ import type {
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import StoredOrEditField from "./StoredOrEditField";
-import { LoadingState } from "@shared/ui";
+import { LoadFailedAlert, LoadingState } from "@shared/ui";
 
 const { Title } = Typography;
 
@@ -58,7 +57,7 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
   const [form] = Form.useForm();
   const [editingIban, setEditingIban] = useState(false);
 
-  const { data, isLoading, error } = useCommissioningMyCustomerDataRetrieve();
+  const { data, isLoading, refetch } = useCommissioningMyCustomerDataRetrieve();
 
   const { mutate, isPending } = useCommissioningMyCustomerDataPartialUpdate({
     mutation: {
@@ -75,11 +74,12 @@ export default function CustomerSection({ onSaved }: { onSaved: () => void }) {
   });
 
   if (isLoading) return <LoadingState />;
-  if (error || !data) {
+  // A failed refetch keeps the data, and the form what was typed in it.
+  if (!data) {
     return (
-      <Alert
-        type="error"
+      <LoadFailedAlert
         title={t("profile.load_error")}
+        onRetry={() => void refetch()}
       />
     );
   }

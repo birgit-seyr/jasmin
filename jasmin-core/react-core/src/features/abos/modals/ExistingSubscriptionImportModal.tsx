@@ -1,6 +1,7 @@
 import { Alert, Card, Modal, Space, Steps, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { useRoles } from "@shared/auth";
 import CsvColumnsTable from "@shared/ui/CsvColumnsTable";
 import DownloadCsvTemplateButton from "@shared/ui/DownloadCsvTemplateButton";
 
@@ -32,6 +33,7 @@ export default function ExistingSubscriptionImportModal({
   onUploadSuccess,
 }: ExistingSubscriptionImportModalProps) {
   const { t } = useTranslation();
+  const { isAdmin } = useRoles();
 
   // Columns for the subscription CSV template (drives the 3-row download, the
   // help table and the upload's ``model_name``). Natural keys — never DB ids.
@@ -136,17 +138,21 @@ export default function ExistingSubscriptionImportModal({
             content: (
               <Space orientation="vertical" size="small">
                 <Text>{t("onboarding.stage1.body")}</Text>
-                <Space size="small" wrap>
-                  <Link to="/configuration/share-type-variations">
-                    {t("configuration.share_type_variations")}
-                  </Link>
-                  <Link to="/configuration/time-management">
-                    {t("configuration.delivery_days")}
-                  </Link>
-                  <Link to="/configuration/payments">
-                    {t("configuration.payments")}
-                  </Link>
-                </Space>
+                {isAdmin ? (
+                  <Space size="small" wrap>
+                    <Link to="/configuration/share-type-variations">
+                      {t("configuration.share_type_variations")}
+                    </Link>
+                    <Link to="/configuration/time-management">
+                      {t("configuration.delivery_days")}
+                    </Link>
+                    <Link to="/configuration/payments">
+                      {t("configuration.payments")}
+                    </Link>
+                  </Space>
+                ) : (
+                  <Text type="secondary">{t("onboarding.stage1.ask_admin")}</Text>
+                )}
               </Space>
             ),
           },

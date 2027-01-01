@@ -67,6 +67,7 @@ export default function SubscriptionEmails() {
             <CopyableEmailList
               recipients={byStationDay.data}
               loading={byStationDay.isFetching}
+              onRetry={() => void byStationDay.refetch()}
               enabled={!!selectedDeliveryStationDay}
             />
           </Flex>
@@ -86,6 +87,7 @@ export default function SubscriptionEmails() {
             <CopyableEmailList
               recipients={byShareType.data}
               loading={byShareType.isFetching}
+              onRetry={() => void byShareType.refetch()}
               enabled={!!selectedShareType}
             />
           </Flex>
@@ -108,6 +110,7 @@ export default function SubscriptionEmails() {
             <CopyableEmailList
               recipients={byDateRange.data}
               loading={byDateRange.isFetching}
+              onRetry={() => void byDateRange.refetch()}
               enabled={!!range}
             />
           </Flex>

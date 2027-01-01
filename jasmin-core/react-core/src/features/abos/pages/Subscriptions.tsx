@@ -33,6 +33,8 @@ import { useAdminConfirmationModalSubscriptions } from "@features/abos/hooks/mod
 import { useRejectSubscriptionModal } from "@features/abos/hooks/modals/useRejectSubscriptionModal";
 import { useSubscriptionListApiFunctions } from "@features/abos/hooks/useSubscriptionListApiFunctions";
 import { useSubscriptionListData } from "@features/abos/hooks/useSubscriptionListData";
+import { findRenewalOverlaps } from "@features/abos/utils/renewalOverlap";
+import { stillRuns } from "@features/abos/utils/subscriptionTerm";
 import SubscriptionStatsCards from "@features/abos/components/SubscriptionStatsCards";
 import {
   useDateFormat,
@@ -60,7 +62,7 @@ const findRenewal = (
       subscription !== null &&
       row.previous_subscription === subscription.id &&
       row.member === subscription.member &&
-      !row.cancelled_at &&
+      stillRuns(row) &&
       !row.admin_rejected_at,
   ) ?? null;
 
@@ -318,8 +320,10 @@ export default function Subscriptions() {
     setLoggingModalOpen(true);
   }, []);
 
+  const renewalOverlaps = useMemo(() => findRenewalOverlaps(data), [data]);
   const { columns } = useSubscriptionListColumns({
     subscriptions: data,
+    renewalOverlaps,
     members,
     paymentCycles,
     allShareTypeVariations,
@@ -435,6 +439,9 @@ export default function Subscriptions() {
         open={isAdminConfirmationModalOpen}
         onClose={handleCloseAdminConfirmationModal}
         subscription={selectedSubscriptionForConfirmation}
+        overlapping={renewalOverlaps.get(
+          String(selectedSubscriptionForConfirmation?.id),
+        )}
         onConfirm={() => handleConfirmSubscription(invalidateData)}
         onReject={() => {
           const target = selectedSubscriptionForConfirmation;

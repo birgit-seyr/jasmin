@@ -9,17 +9,23 @@ from collections.abc import Iterable
 from typing import Any
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
+from django.utils import timezone
 
 from apps.shared.display_formats import DisplayFormats
 from apps.shared.tenant_urls import tenant_name
 
 from ..models import Subscription
-from .additional_share_policy import base_terms, coverage_end
-from .member_cancellation import lock_subscriptions
+from .additional_share_policy import (
+    base_terms,
+    coverage_end,
+    end_additional_shares_past_base,
+)
+from .member_cancellation import _force_end_subscription, lock_subscriptions
 from .member_email import schedule_member_email
 from .renewal import decline_renewal
 from .subscription_service import SubscriptionService
+from .subscription_term import effective_term_end
 
 logger = logging.getLogger(__name__)
 
@@ -77,14 +83,18 @@ def _end_renewal(
 
     An unconfirmed one is deleted as a declined renewal. A confirmed one is
     cancelled to the Sunday before it starts, so that it never runs, but only
-    with ``withdraw_confirmed``. One the office moved to another member is that
-    member's own subscription and stays."""
+    with ``withdraw_confirmed``. So is one already under notice that would still
+    run until a later date: it keeps its first reason, while the new date and
+    user replace the old ones, which the audit log keeps. One the office moved
+    to another member is that member's own subscription and stays."""
     renewal = (
         Subscription.objects.select_for_update()
         .filter(
+            # A member's exit cancels drafts too, and those never run.
+            Q(cancelled_at__isnull=True)
+            | Q(admin_confirmed=True, cancelled_effective_at__gte=F("valid_from")),
             previous_subscription_id=subscription.pk,
             member_id=subscription.member_id,
-            cancelled_at__isnull=True,
             admin_rejected_at__isnull=True,
         )
         .first()
@@ -107,7 +117,19 @@ def _end_renewal(
         return
     # A renewal whose start was moved into this term ends together with it.
     last_day = max(effective_at, renewal.valid_from - datetime.timedelta(days=1))
-    if renewal.valid_until is not None and last_day >= renewal.valid_until:
+    term_end = effective_term_end(renewal)
+    if term_end is not None and last_day >= term_end:
+        return
+    if renewal.cancelled_at is not None:
+        # ``cancel_subscription`` returns a cancelled row as it is. The renewals
+        # behind this one were settled when it was cancelled.
+        _force_end_subscription(
+            renewal,
+            effective=last_day,
+            now=timezone.now(),
+            cancelled_by=cancelled_by,
+        )
+        end_additional_shares_past_base(renewal, cancelled_by)
         return
     SubscriptionService().cancel_subscription(
         renewal, cancelled_by=cancelled_by, effective_at=last_day, reason=reason

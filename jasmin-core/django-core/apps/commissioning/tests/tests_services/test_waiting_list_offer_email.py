@@ -66,7 +66,7 @@ class TestOfferDates:
 
 @pytest.mark.django_db
 class TestOfferStationName:
-    def test_named_by_its_contact(self, tenant):
+    def test_named_by_its_company(self, tenant):
         station = DeliveryStationFactory(
             contact=ContactEntityFactory(company_name="Hofladen Müller"),
             short_name="HM",
@@ -79,6 +79,17 @@ class TestOfferStationName:
         assert _offer_payload(subscription)["delivery_station_name"] == (
             "Hofladen Müller"
         )
+
+    def test_a_host_without_a_company_stays_unnamed(self, tenant):
+        contact = ContactEntityFactory(
+            company_name="", first_name="Greta", last_name="Gastgeber"
+        )
+        subscription = _offer(DeliveryStationFactory(contact=contact, short_name="HM"))
+
+        email = _scheduled(subscription)
+
+        assert email["context"]["delivery_station_name"] == "HM"
+        assert _offer_payload(subscription)["delivery_station_name"] == "HM"
 
     def test_without_a_contact_named_by_its_short_name(self, tenant):
         subscription = _offer(DeliveryStationFactory(contact=None, short_name="HM"))

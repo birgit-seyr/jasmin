@@ -1,5 +1,5 @@
 import { Card, DatePicker, Spin, Typography } from "antd";
-import { ExplainerText, PageHeader } from "@shared/ui";
+import { ExplainerText, LoadFailedAlert, PageHeader } from "@shared/ui";
 import StatsAreaChart from "@shared/ui/StatsAreaChart";
 import { ReadOnlyReportTable } from "@shared/tables";
 import { useMemo } from "react";
@@ -20,6 +20,7 @@ import {
   paidPricesByVariation,
   type PriceRow,
 } from "@features/abos/utils/solidarityPriceRows";
+import { loadStateOf } from "@features/members/utils/loadState";
 import {
   useCurrency,
   useDateFormat,
@@ -49,13 +50,15 @@ export default function DashboardSubscriptions() {
   // ``fiscal_year_start_month`` → one year).
   const [range, setRange] = useFiscalYearRangeState();
 
-  const { data: subscriptions, isLoading } = useCommissioningAbosList({});
+  const subscriptionsQuery = useCommissioningAbosList({});
+  const { data: subscriptions } = subscriptionsQuery;
   // Fetched for stable per-variation labels + colours (order taken from the
   // catalogue, not from whichever subscriptions happen to exist). Every
   // physical size, ended ones too, so a past range draws the sizes it had.
-  const { data: variations } = useCommissioningShareTypeVariationsList({
+  const variationsQuery = useCommissioningShareTypeVariationsList({
     physical: true,
   });
+  const { data: variations } = variationsQuery;
   const { referencePricesOn } = useVariationReferencePrices();
 
   const { variationLegendById } = useSubscriptionVariationStats(
@@ -80,10 +83,14 @@ export default function DashboardSubscriptions() {
     }),
     [range, formatDateForAPI],
   );
-  const { data: incomeData } = usePaymentsChargeSchedulesIncomeByMonthList(
-    incomeParams,
-    { query: { enabled: !!range } },
-  );
+  const incomeQuery = usePaymentsChargeSchedulesIncomeByMonthList(incomeParams, {
+    query: { enabled: !!range },
+  });
+  const { data: incomeData } = incomeQuery;
+  const queries = [subscriptionsQuery, variationsQuery, incomeQuery];
+  const retryLoad = () => {
+    for (const query of queries) if (query.isError) void query.refetch();
+  };
   // Income is a single series, so it takes the money colour rather than one
   // of the per-variation palette colours.
   const income = useMemo(
@@ -167,7 +174,7 @@ export default function DashboardSubscriptions() {
     <div>
       <PageHeader title={t("statistics.abos_title")} />
 
-      <Spin spinning={isLoading}>
+      <Spin spinning={queries.some((query) => query.isLoading)}>
         <RangePicker
           value={range}
           onChange={(v) => setRange(v && v[0] && v[1] ? [v[0], v[1]] : null)}
@@ -175,54 +182,62 @@ export default function DashboardSubscriptions() {
           format={dateFormat}
           allowClear={false}
         />
-        <Card
-          className="dark-green-border mt-1em"
-          title={t("statistics.chart_active_subscriptions_by_variation")}
-        >
-          <Text type="secondary">
-            {t("statistics.chart_active_subscriptions_by_variation_hint")}
-          </Text>
-          <StatsAreaChart
-            data={chartData}
-            series={series}
-            height={320}
-            emptyText={t("statistics.no_subscription_data")}
-          />
-        </Card>
+        {loadStateOf(...queries) === "failed" ? (
+          <div className="mt-1em">
+            <LoadFailedAlert onRetry={retryLoad} />
+          </div>
+        ) : (
+          <>
+            <Card
+              className="dark-green-border mt-1em"
+              title={t("statistics.chart_active_subscriptions_by_variation")}
+            >
+              <Text type="secondary">
+                {t("statistics.chart_active_subscriptions_by_variation_hint")}
+              </Text>
+              <StatsAreaChart
+                data={chartData}
+                series={series}
+                height={320}
+                emptyText={t("statistics.no_subscription_data")}
+              />
+            </Card>
 
-        {allowsSolidarity && (
-          <Card
-            className="dark-green-border mt-1em"
-            title={t("statistics.solidarity_title")}
-          >
-            <ReadOnlyReportTable<PriceRow>
-              rowKey="id"
-              pagination={false}
-              columns={priceColumns}
-              dataSource={priceRows}
-              className="custom-jasmin-table solidarity-price-table"
-              emptyText={t("statistics.no_subscription_data")}
-            />
-          </Card>
+            {allowsSolidarity && (
+              <Card
+                className="dark-green-border mt-1em"
+                title={t("statistics.solidarity_title")}
+              >
+                <ReadOnlyReportTable<PriceRow>
+                  rowKey="id"
+                  pagination={false}
+                  columns={priceColumns}
+                  dataSource={priceRows}
+                  className="custom-jasmin-table solidarity-price-table"
+                  emptyText={t("statistics.no_subscription_data")}
+                />
+              </Card>
+            )}
+
+            <Card
+              className="dark-green-border mt-1em"
+              title={t("statistics.chart_income_by_month")}
+            >
+              <StatsAreaChart
+                data={income.data}
+                series={income.series}
+                height={320}
+                emptyText={t("statistics.no_income_data")}
+              />
+              <Typography.Paragraph
+                type="secondary"
+                className="mb-0 income-chart-hint"
+              >
+                {t("statistics.income_hint")}
+              </Typography.Paragraph>
+            </Card>
+          </>
         )}
-
-        <Card
-          className="dark-green-border mt-1em"
-          title={t("statistics.chart_income_by_month")}
-        >
-          <StatsAreaChart
-            data={income.data}
-            series={income.series}
-            height={320}
-            emptyText={t("statistics.no_income_data")}
-          />
-          <Typography.Paragraph
-            type="secondary"
-            className="mb-0 income-chart-hint"
-          >
-            {t("statistics.income_hint")}
-          </Typography.Paragraph>
-        </Card>
       </Spin>
 
       <ExplainerText>

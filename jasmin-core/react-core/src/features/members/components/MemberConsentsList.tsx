@@ -31,9 +31,9 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LoadingState } from "@shared/ui";
+import { LoadFailedAlert, LoadingState } from "@shared/ui";
 
 const { Text } = Typography;
 
@@ -57,11 +57,9 @@ const MemberConsentsList = ({ memberId }: MemberConsentsListProps) => {
   const [revokeTarget, setRevokeTarget] = useState<ConsentRecord | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
 
-  const { data, isLoading, error } = useCommissioningConsentsList({
+  const { data, isLoading, refetch } = useCommissioningConsentsList({
     member: memberId,
   });
-
-  const records = useMemo(() => data ?? [], [data]);
 
   const revokeMutation = useCommissioningConsentsRevokeCreate({
     mutation: {
@@ -101,18 +99,23 @@ const MemberConsentsList = ({ memberId }: MemberConsentsListProps) => {
     return <LoadingState />;
   }
 
-  if (error) {
-    return <Alert type="error" showIcon title={t("consent.load_error")} />;
+  if (!data) {
+    return (
+      <LoadFailedAlert
+        title={t("consent.load_error")}
+        onRetry={() => void refetch()}
+      />
+    );
   }
 
   return (
     <>
-      {records.length === 0 ? (
+      {data.length === 0 ? (
         // Just the explanatory text — no big placeholder icon.
         <Text type="secondary">{t("consent.empty")}</Text>
       ) : (
         <ul className="plain-list plain-list--divided">
-          {records.map((record) => {
+          {data.map((record) => {
             const active = record.is_active;
             const superseded = isSupersededConsent(record);
             // An inactive consent's state is in the text beside its icon.

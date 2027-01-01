@@ -28,6 +28,7 @@ from apps.commissioning.tests.factories import (
     DeliveryStationDayFactory,
     DeliveryStationFactory,
     MemberFactory,
+    SharesDeliveryDayFactory,
     SubscriptionFactory,
 )
 
@@ -253,3 +254,110 @@ class TestDeliveryStationMemberExposure:
         assert [row["id"] for row in station_days] == (
             [station_day.id] if still_collects else []
         )
+
+
+@pytest.mark.django_db
+class TestStationDayName:
+    """A station without a company name is named by its short name, as the
+    contact's first and last name are the host's. Staff read that name."""
+
+    URL = reverse("delivery_station_day-list")
+
+    @staticmethod
+    def _station_day(company_name):
+        contact = ContactEntityFactory(
+            company_name=company_name,
+            first_name="Greta",
+            last_name="Gastgeber",
+            email=HOST_EMAIL,
+        )
+        return DeliveryStationDayFactory(
+            delivery_station=DeliveryStationFactory(contact=contact, short_name="GG")
+        )
+
+    def _name_read_by(self, client, station_day) -> str:
+        response = client.get(self.URL)
+        assert response.status_code == 200
+        row = next(row for row in _rows(response) if row["id"] == station_day.id)
+        return row["delivery_station_name"]
+
+    @pytest.mark.parametrize("company_name", ["", None])
+    def test_visitors_and_members_read_the_short_name(
+        self, tenant, anon_client, member_user, company_name
+    ):
+        station_day = self._station_day(company_name)
+
+        for client in (anon_client, _client(member_user)):
+            assert self._name_read_by(client, station_day) == "GG"
+            assert "Gastgeber" not in str(client.get(self.URL).json())
+
+    def test_visitors_and_members_read_the_company(
+        self, tenant, anon_client, member_user
+    ):
+        station_day = self._station_day("Hofladen")
+
+        for client in (anon_client, _client(member_user)):
+            assert self._name_read_by(client, station_day) == "Hofladen"
+
+    def test_staff_read_the_host_s_name(self, tenant, api_client):
+        station_day = self._station_day("")
+
+        assert "Gastgeber" in self._name_read_by(api_client, station_day)
+
+
+@pytest.mark.django_db
+class TestStationDaysForVisitors:
+    """A visitor picks a station for a subscription, which can start weeks from
+    now: every day that runs now or later at an active station."""
+
+    URL = reverse("delivery_station_day-list")
+
+    @pytest.fixture()
+    def station_days(self, tenant):
+        day = SharesDeliveryDayFactory()
+
+        def station_day(station=None, **fields):
+            return DeliveryStationDayFactory(
+                delivery_day=day,
+                delivery_station=station or DeliveryStationFactory(),
+                **fields,
+            )
+
+        succeeded = DeliveryStationFactory()
+        return {
+            "open": station_day(),
+            "ends_today": station_day(valid_until=datetime.date(2026, 6, 7)),
+            "succeeded": station_day(succeeded, valid_until=datetime.date(2026, 6, 28)),
+            "successor": station_day(succeeded, valid_from=datetime.date(2026, 6, 29)),
+            "ended": station_day(valid_until=datetime.date(2026, 5, 31)),
+            "inactive": station_day(DeliveryStationFactory(is_active=False)),
+        }
+
+    def _seen(self, client, station_days, **params) -> set[str]:
+        response = client.get(self.URL, params)
+        assert response.status_code == 200
+        ids = {row["id"] for row in _rows(response)}
+        return {name for name, row in station_days.items() if row.id in ids}
+
+    def test_a_visitor_gets_the_days_running_now_or_later(
+        self, station_days, anon_client
+    ):
+        with time_machine.travel(datetime.datetime(2026, 6, 7, 12, 0), tick=False):
+            assert self._seen(anon_client, station_days) == {
+                "open",
+                "ends_today",
+                "succeeded",
+                "successor",
+            }
+
+    def test_a_visitor_gets_the_days_of_a_later_start(self, station_days, anon_client):
+        assert self._seen(anon_client, station_days, active_at_date="2026-07-06") == {
+            "open",
+            "successor",
+        }
+
+    def test_members_and_staff_get_every_day(
+        self, station_days, member_user, api_client
+    ):
+        for client in (_client(member_user), api_client):
+            assert self._seen(client, station_days) == set(station_days)

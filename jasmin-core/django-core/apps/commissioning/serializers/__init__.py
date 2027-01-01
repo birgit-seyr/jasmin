@@ -60,6 +60,7 @@ from .documentation_serializer import (
     PlotSerializer,
     PurchaseBulkSetAsExpectedItemSerializer,
     PurchaseBulkSetAsExpectedRequestSerializer,
+    PurchaseBulkSetAsExpectedResponseSerializer,
     PurchaseSerializer,
     WasteSerializer,
 )

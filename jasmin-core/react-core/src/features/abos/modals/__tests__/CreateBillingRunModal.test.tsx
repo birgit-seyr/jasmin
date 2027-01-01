@@ -210,6 +210,18 @@ describe("CreateBillingRunModal", () => {
     expect(state.disabledDate?.(dayjs("2026-04-05"))).toBe(false);
   });
 
+  it("offers no collection date before the billing month", () => {
+    renderModal(dayjs("2026-05-01"));
+
+    expect(state.disabledDate?.(dayjs("2026-04-30"))).toBe(true);
+    expect(state.disabledDate?.(dayjs("2026-05-01"))).toBe(false);
+
+    pick("period-month", "2026-04-15");
+
+    expect(state.disabledDate?.(dayjs("2026-03-31"))).toBe(true);
+    expect(state.disabledDate?.(dayjs("2026-04-01"))).toBe(false);
+  });
+
   it("shows the server's reason and stays open when the run is refused", async () => {
     state.createRun.mockRejectedValueOnce({
       isAxiosError: true,

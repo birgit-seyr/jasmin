@@ -41,6 +41,7 @@ from .constants import BillingRunStatus, ChargeStatus, PaymentMethodOptions
 from .emails import send_sepa_mandate_email
 from .errors import (
     BillingRunChargesBeingReplanned,
+    BillingRunCollectionBeforePeriod,
     BillingRunHasNoCharges,
     BillingRunInvalidCollectionDate,
     BillingRunInvalidPeriod,
@@ -850,14 +851,11 @@ class BillingRunService:
         without a word.
         Caller still has to call :meth:`export` to produce files + flip status.
         """
-        # Enforce the past-date invariant in the service itself, not just
-        # the create view — a management command / script / bulk job would
-        # otherwise mint a DRAFT that fails at the bank on export. It is
-        # checked ahead of the period order so a payload that breaks both
-        # rules answers with the collection-date code the office client
-        # branches on. The collection_date >= period_end relationship stays a
-        # soft warning: advance / prepaid collection can legitimately debit
-        # before the period ends, so it is not a hard error.
+        # The past date is refused here, not just in the create view: a script
+        # would otherwise mint a DRAFT that fails at the bank on export. It is
+        # checked first, so a payload that breaks several rules answers with the
+        # code the office client branches on. A date before period_end is only
+        # a warning: prepaid collection can debit before the period ends.
         if collection_date < timezone.localdate():
             raise BillingRunInvalidCollectionDate(
                 f"collection_date {collection_date} is in the past.",
@@ -865,6 +863,11 @@ class BillingRunService:
             )
         if period_end < period_start:
             raise BillingRunInvalidPeriod("period_end must be >= period_start")
+        if collection_date < period_start:
+            raise BillingRunCollectionBeforePeriod(
+                f"collection_date must not be before {period_start}.",
+                details={"earliest": str(period_start)},
+            )
         if collection_date < period_end:
             logger.warning(
                 "collection_date %s is before period_end %s",
@@ -914,13 +917,13 @@ class BillingRunService:
                 f"{period_start} and {period_end} (and not already in a run)."
             )
 
-        # Filter out anything where the profile isn't actually SEPA-ready.
-        if payment_method == PaymentMethodOptions.SEPA_DIRECT_DEBIT:
-            eligible_charges = [
-                charge
-                for charge in eligible_charges
-                if charge.member.billing_profile.is_sepa_ready
-            ]
+        # A SEPA run leaves out every profile that isn't actually SEPA-ready.
+        eligible_charges = [
+            charge
+            for charge in eligible_charges
+            if payment_method != PaymentMethodOptions.SEPA_DIRECT_DEBIT
+            or charge.member.billing_profile.is_sepa_ready
+        ]
         if not eligible_charges:
             raise NoValidSepaMandates("No charges with valid SEPA mandates.")
 

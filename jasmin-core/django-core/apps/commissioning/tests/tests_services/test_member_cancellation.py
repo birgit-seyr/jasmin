@@ -28,6 +28,7 @@ import datetime
 
 import pytest
 import time_machine
+from auditlog.models import LogEntry
 from django.db import DatabaseError
 from django.utils import timezone
 
@@ -119,6 +120,31 @@ class TestCancelMemberWithShares:
         # Today's open share got today's cancellation.
         assert still_open.cancelled_at is not None
         assert still_open.cancelled_at > old_cancelled_at
+
+    def test_each_share_the_exit_cancels_is_in_the_change_log(self, tenant):
+        member = MemberFactory()
+        open_shares = [CoopShareFactory(member=member) for _ in range(2)]
+        cancelled_earlier = CoopShareFactory(
+            member=member,
+            cancelled_at=timezone.make_aware(datetime.datetime(2025, 3, 3, 9, 0)),
+            cancelled_effective_at=datetime.date(2025, 3, 31),
+        )
+
+        cancel_member_with_coop_shares(
+            member, cancelled_effective_at=datetime.date(2026, 12, 31)
+        )
+
+        for share in open_shares:
+            entry = LogEntry.objects.get_for_object(share).get(
+                action=LogEntry.Action.UPDATE
+            )
+            assert entry.changes_dict["cancelled_effective_at"][1] == "2026-12-31"
+            assert {"cancelled_at", "payback_due_date"} <= entry.changes_dict.keys()
+        assert (
+            not LogEntry.objects.get_for_object(cancelled_earlier)
+            .filter(action=LogEntry.Action.UPDATE)
+            .exists()
+        )
 
     def test_explicit_effective_date_overrides_today(self, tenant):
         """End-of-year exits after a notice period need a future
@@ -280,6 +306,39 @@ class TestMemberCancellationEndsSubscriptions:
         assert result.subscriptions_not_ended == []
         # Only Wednesday 2026-04-08 lies before the exit.
         assert ShareDelivery.objects.filter(subscription=subscription).count() == 1
+
+    @time_machine.travel(datetime.date(2026, 3, 30), tick=False)  # Monday
+    def test_a_notice_that_cannot_be_shortened_does_not_undo_the_exit(self, tenant):
+        """An unexpected fault in the code too: the exit stands, the office is
+        told which subscription still runs, and the log has the traceback."""
+        from unittest.mock import patch
+
+        from apps.commissioning.services import member_cancellation as mc
+
+        member = MemberFactory()
+        subscription = self._subscription_under_notice(
+            member, notice_until=datetime.date(2026, 11, 1)
+        )
+
+        with (
+            patch.object(
+                mc, "_force_end_subscription", side_effect=AttributeError("fault")
+            ),
+            patch.object(mc.logger, "error") as log_error,
+        ):
+            result = cancel_member_with_coop_shares(
+                member,
+                cancelled_effective_at=datetime.date(2026, 4, 12),
+                cancelled_by=JasminUserFactory(),
+                force=True,
+            )
+
+        member.refresh_from_db()
+        assert member.cancelled_at is not None
+        subscription.refresh_from_db()
+        assert subscription.cancelled_effective_at == datetime.date(2026, 11, 1)
+        assert result.subscriptions_not_ended == [subscription.id]
+        assert _logged_traceback(log_error, "member_cancel.notice_not_shortened")
 
     @time_machine.travel(datetime.date(2026, 3, 30), tick=False)  # Monday
     def test_a_forced_exit_leaves_a_notice_that_ends_before_it(self, tenant):

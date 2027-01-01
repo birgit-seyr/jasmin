@@ -12,7 +12,7 @@ import {
   PhoneIcon,
   UserIcon,
 } from "@shared/icons";
-import { DeliveryStationMap, LoadingState } from "@shared/ui";
+import { DeliveryStationMap, LoadFailedAlert, LoadingState } from "@shared/ui";
 import {
   formatStationDayLabel,
   weekdayLabel,
@@ -22,6 +22,7 @@ import { Descriptions, Image, Modal, Space, Typography } from "antd";
 import { toDisplayHtml } from "@shared/richText/storedHtml";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { loadStateOf } from "../utils/loadState";
 
 const { Link } = Typography;
 
@@ -90,6 +91,17 @@ function photoLinkItem(t: TFunction, station: DeliveryStation | undefined) {
   );
 }
 
+/** Says that the station itself didn't load, over the pickup times, which come
+ *  from the station-day: the address and the contact below are then blank. */
+function StationLoadFailed({
+  query,
+}: {
+  query: { data: unknown; isError: boolean; refetch: () => Promise<unknown> };
+}) {
+  if (loadStateOf(query) !== "failed") return null;
+  return <LoadFailedAlert onRetry={() => void query.refetch()} />;
+}
+
 interface DeliveryStationMemberModalProps {
   /** The station-day to show. ``null`` closes the modal. The rich station data
    *  (picture / messenger / contact) is fetched from its ``delivery_station``. */
@@ -108,15 +120,19 @@ export default function DeliveryStationMemberModal({
 }: DeliveryStationMemberModalProps) {
   const { t } = useTranslation();
 
-  const { data: stationDay, isLoading: dayLoading } =
-    useCommissioningDeliveryStationsDaysRetrieve(stationDayId ?? "", {
-      query: { enabled: !!stationDayId },
-    });
+  const {
+    data: stationDay,
+    isError: dayFailed,
+    refetch: refetchDay,
+  } = useCommissioningDeliveryStationsDaysRetrieve(stationDayId ?? "", {
+    query: { enabled: !!stationDayId },
+  });
   const stationId = stationDay?.delivery_station ?? null;
-  const { data: station } = useCommissioningDeliveryStationsRetrieve(
+  const stationQuery = useCommissioningDeliveryStationsRetrieve(
     stationId ?? "",
     { query: { enabled: !!stationId } },
   );
+  const station = stationQuery.data;
 
   const rawLat = station?.coords_lat ?? stationDay?.coords_lat;
   const rawLon = station?.coords_lon ?? stationDay?.coords_lon;
@@ -160,10 +176,16 @@ export default function DeliveryStationMemberModal({
         </Space>
       }
     >
-      {dayLoading || !stationDay ? (
-        <LoadingState />
+      {!stationDay ? (
+        dayFailed ? (
+          <LoadFailedAlert onRetry={() => void refetchDay()} />
+        ) : (
+          <LoadingState />
+        )
       ) : (
         <Space orientation="vertical" size={12} className="w-full">
+          <StationLoadFailed query={stationQuery} />
+
           {station?.picture && (
             <Image
               src={station.picture}

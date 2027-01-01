@@ -299,22 +299,29 @@ class SarConsentRecordSerializer(serializers.Serializer):
 
 
 class SarCoopShareSerializer(serializers.Serializer):
-    """``CoopShare`` row + PayableMixin + AdminConfirmableMixin
-    fields. ``member`` FK skipped (subject)."""
+    """``CoopShare`` row + CancellableMixin + PayableMixin +
+    AdminConfirmableMixin fields. ``member`` FK skipped (subject)."""
 
     id = serializers.CharField()
     amount_of_coop_shares = serializers.DecimalField(
         max_digits=10, decimal_places=2, allow_null=True
     )
+    value_one_coop_share = serializers.IntegerField()
     is_increase = serializers.BooleanField()
     note = serializers.CharField(allow_blank=True, allow_null=True)
+    # CancellableMixin
+    cancelled_at = serializers.DateTimeField(allow_null=True)
+    cancelled_effective_at = serializers.DateField(allow_null=True)
     cancellation_reason = serializers.CharField(allow_blank=True, allow_null=True)
     # PayableMixin
     due_date = serializers.DateField(allow_null=True)
     paid_at = serializers.DateTimeField(allow_null=True)
+    payback_due_date = serializers.DateField(allow_null=True)
+    paid_back_date = serializers.DateField(allow_null=True)
     # AdminConfirmableMixin
     admin_confirmed = serializers.BooleanField()
     admin_confirmed_at = serializers.DateTimeField(allow_null=True)
+    admin_rejected_at = serializers.DateTimeField(allow_null=True)
     admin_rejection_reason = serializers.CharField(allow_blank=True, allow_null=True)
 
 
@@ -334,7 +341,8 @@ class SarSubscriptionSerializer(serializers.Serializer):
     """``Subscription`` row + TimeBoundMixin + AdminConfirmableMixin
     + CreatedMixin + CancellableMixin + WaitingListMixin.
     The share-type-variation collapses to its name (the part the
-    member would recognise from their dashboard); raw FK ids are
+    member would recognise from their dashboard), the station to its
+    name and the payment cycle to its choice; raw FK ids are
     skipped."""
 
     id = serializers.CharField()
@@ -344,6 +352,8 @@ class SarSubscriptionSerializer(serializers.Serializer):
     price_per_delivery = serializers.DecimalField(
         max_digits=8, decimal_places=2, allow_null=True
     )
+    payment_cycle = serializers.CharField()
+    default_delivery_station = serializers.CharField(allow_null=True)
     notice_period_duration = serializers.IntegerField(allow_null=True)
 
     # TimeBoundMixin

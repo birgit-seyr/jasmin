@@ -1,6 +1,7 @@
 /**
  * The member's subscription detail and past subscriptions name a size by its
- * name where it has one, and by its translated size otherwise.
+ * name where it has one, and by its translated size otherwise. The detail shows
+ * the term up to the day the subscription really ends.
  */
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -59,6 +60,25 @@ describe("SubscriptionDetailModal", () => {
     );
 
     expect(screen.getByText(shown)).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "the day an exit ended it",
+      { cancelled_effective_at: "2025-06-29" },
+      "2025-01-06 – 2025-06-29",
+    ],
+    ["its own end without an exit", {}, "2025-01-06 – 2025-12-28"],
+    ["only the start while it is open-ended", { valid_until: null }, "2025-01-06"],
+  ])("shows %s", (_what, over, term) => {
+    render(
+      <SubscriptionDetailModal
+        subscription={subscription(over as Partial<Subscription>)}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(term)).toBeInTheDocument();
   });
 });
 

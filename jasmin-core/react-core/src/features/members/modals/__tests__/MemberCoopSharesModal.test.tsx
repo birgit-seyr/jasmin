@@ -269,6 +269,41 @@ describe("MemberCoopSharesModal", () => {
     ).toBeInTheDocument();
   });
 
+  it("names no total while the holdings don't load, and still subscribes", async () => {
+    serve([], [HELD]);
+    let fails = true;
+    server.use(
+      http.get("/api/commissioning/my_member_data/", () =>
+        fails
+          ? HttpResponse.json({ code: "error", message: "Boom." }, { status: 502 })
+          : HttpResponse.json({ coop_shares: [HELD] }),
+      ),
+    );
+    const { onClose } = renderModal();
+
+    expect(
+      await screen.findByText("table.load_failed_title"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("members.shares_current_total"),
+    ).not.toBeInTheDocument();
+    await enterAmount("2");
+    expect(
+      screen.queryByText(/members\.coop_subscribe_new_total/),
+    ).not.toBeInTheDocument();
+
+    // A retry that works brings the totals.
+    fails = false;
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(
+      await screen.findByText(/members\.coop_subscribe_new_total 1\.236/),
+    ).toBeInTheDocument();
+
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    await userEvent.click(submitButton());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
   it("shows a refusal in the dialog only", async () => {
     serve([]);
     server.use(

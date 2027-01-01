@@ -4,6 +4,7 @@
  * set them. The station queries are the mocking boundary.
  */
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { weekdayLabel } from "@shared/utils/stationDayLabel";
 
@@ -21,15 +22,30 @@ const loaded = vi.hoisted(() => ({
   stationDay: {} as Record<string, unknown>,
   station: {} as Record<string, unknown>,
 }));
+// What the two queries answer beyond the loaded data, per test.
+const queries = vi.hoisted(() => ({
+  stationDay: {} as Record<string, unknown>,
+  station: {} as Record<string, unknown>,
+}));
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   useCommissioningDeliveryStationsDaysRetrieve: () => ({
     data: loaded.stationDay,
-    isLoading: false,
+    isError: false,
+    ...queries.stationDay,
   }),
-  useCommissioningDeliveryStationsRetrieve: () => ({ data: loaded.station }),
+  useCommissioningDeliveryStationsRetrieve: () => ({
+    data: loaded.station,
+    isError: false,
+    ...queries.station,
+  }),
 }));
 vi.mock("@shared/ui", async () => ({
   DeliveryStationMap: () => null,
+  LoadFailedAlert: (
+    await vi.importActual<typeof import("@shared/ui/LoadFailedAlert")>(
+      "@shared/ui/LoadFailedAlert",
+    )
+  ).default,
   LoadingState: (
     await vi.importActual<typeof import("@shared/ui/LoadingState")>(
       "@shared/ui/LoadingState",
@@ -61,6 +77,54 @@ beforeEach(() => {
     additional_pickup_days: null,
   };
   loaded.station = { id: "st1", self_service: false };
+  queries.stationDay = {};
+  queries.station = {};
+});
+
+describe("DeliveryStationMemberModal loading", () => {
+  const LOADING = "common.loading";
+  const LOAD_FAILED = "table.load_failed_title";
+
+  it("shows a spinner until the station-day is in", () => {
+    queries.stationDay = { data: undefined };
+    openModal();
+    expect(screen.getByText(LOADING)).toBeInTheDocument();
+    expect(screen.queryByText(LOAD_FAILED)).not.toBeInTheDocument();
+  });
+
+  it("says that the station-day failed to load and loads it again on request", async () => {
+    const refetch = vi.fn().mockResolvedValue({});
+    queries.stationDay = { data: undefined, isError: true, refetch };
+    openModal();
+    expect(screen.getByText(LOAD_FAILED)).toBeInTheDocument();
+    expect(screen.queryByText(LOADING)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the pickup times and says so when only the station failed to load", async () => {
+    const refetch = vi.fn().mockResolvedValue({});
+    loaded.stationDay.pickup_time_begin = "16:00:00";
+    loaded.stationDay.pickup_time_end = "18:00:00";
+    queries.station = { data: undefined, isError: true, refetch };
+    openModal();
+    expect(screen.getByText(LOAD_FAILED)).toBeInTheDocument();
+    expect(rowValue("delivery_stations.pickup_times")).toBe("16:00–18:00");
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing when only a later refresh fails", () => {
+    queries.stationDay = { isError: true };
+    queries.station = { isError: true };
+    openModal();
+    expect(screen.queryByText(LOAD_FAILED)).not.toBeInTheDocument();
+    expect(screen.getByText("delivery_stations.pickup_times")).toBeInTheDocument();
+  });
 });
 
 describe("DeliveryStationMemberModal", () => {

@@ -28,7 +28,8 @@ class BulkEmailSendResultSerializer(serializers.Serializer):
     sends another one with ``remaining_ids`` until none are left.
 
     ``results`` and ``errors`` hold the rows a background job's ``result`` has:
-    one per reseller for offers, per order for documents and reminders."""
+    one per reseller for offers, per order for documents and reminders. Payment
+    receipts have one per invoice."""
 
     total_processed = serializers.IntegerField()
     successful = serializers.IntegerField()

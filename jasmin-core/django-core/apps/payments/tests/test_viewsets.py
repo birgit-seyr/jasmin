@@ -573,6 +573,32 @@ class TestBillingRunViewSet:
         assert resp.data["code"] == "billing_run.invalid_collection_date"
         assert resp.data["details"]["collection_date"] == "2026-01-15"
 
+    @time_machine.travel("2026-03-10")
+    @pytest.mark.usefixtures("tenant", "tenant_settings", "billing_profile")
+    def test_a_collection_date_before_the_month_names_the_earliest_day(
+        self, api_client, subscription, member
+    ):
+        _make_charge(member, subscription, due=datetime.date(2026, 4, 1))
+
+        def create(collection_date):
+            return api_client.post(
+                self.URL,
+                {
+                    "period_start": "2026-04-01",
+                    "period_end": "2026-04-30",
+                    "collection_date": collection_date,
+                },
+                format="json",
+            )
+
+        refused = create("2026-03-31")
+        assert refused.status_code == status.HTTP_400_BAD_REQUEST
+        assert refused.data["code"] == "billing_run.collection_before_period"
+        assert refused.data["details"] == {"earliest": "2026-04-01"}
+
+        on_the_first_day = create("2026-04-01")
+        assert on_the_first_day.status_code == status.HTTP_201_CREATED
+
     def test_create_run_with_no_charges_returns_400(
         self, api_client, tenant, tenant_settings, billing_profile
     ):

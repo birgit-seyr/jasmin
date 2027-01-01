@@ -32,6 +32,7 @@ import { ModalCancelSaveFooter } from "@shared/modals/shared";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import { formatApiDate, todayApiDate } from "@shared/utils/apiDate";
+import { checkIban, formatIbanError } from "@shared/utils/iban";
 
 const { Paragraph, Text } = Typography;
 
@@ -357,7 +358,10 @@ export default function SepaSetupModal({
     setSubmitError(null);
     let values: FormValues;
     try {
-      values = await form.validateFields();
+      const entered = await form.validateFields();
+      // Sent without spaces, as the server stores it: with them the longest
+      // IBANs exceed the API's 34 characters. A locked IBAN field is empty.
+      values = { ...entered, iban: entered.iban?.replace(/\s/g, "") };
     } catch {
       return;
     }
@@ -485,8 +489,14 @@ export default function SepaSetupModal({
                       message: t("sepa.iban_required"),
                     },
                     {
-                      pattern: /^[A-Z0-9 ]{15,34}$/i,
-                      message: t("sepa.iban_invalid"),
+                      validator: (_rule: unknown, value?: string) => {
+                        const result = checkIban(value);
+                        return result.valid
+                          ? Promise.resolve()
+                          : Promise.reject(
+                              new Error(formatIbanError(result.reasons, t)),
+                            );
+                      },
                     },
                   ]
             }

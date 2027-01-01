@@ -16,6 +16,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.serializers import AdminUserRowSerializer
 from apps.accounts.services.user_admin_service import serialize_user_row
+from apps.commissioning.models import Member
 from apps.commissioning.tests.factories.accounts import JasminUserFactory
 from apps.commissioning.tests.factories.days import (
     DeliveryStationDayFactory,
@@ -111,6 +112,31 @@ class TestMemberDetail_MemberRoleScoping:
         # The member still sees their OWN data (Art. 15).
         assert resp.data["id"] == my_member.id
         assert resp.data["first_name"] == my_member.first_name
+
+    def test_the_cancellation_reason_and_staff_ids_read_empty(
+        self, api_client, user, member_caller_client, member_caller
+    ):
+        """The keys stay in the member's own record, without their values; the
+        office reads them."""
+        _user, my_member = member_caller
+        values = {
+            "cancellation_reason": "repeated late payment, do not take back",
+            "cancelled_by": user.pk,
+            "created_by": user.pk,
+        }
+        Member.objects.filter(pk=my_member.pk).update(
+            cancellation_reason=values["cancellation_reason"],
+            cancelled_by=user,
+            created_by=user,
+        )
+
+        detail = member_caller_client.get(f"/api/commissioning/members/{my_member.id}/")
+        listing = member_caller_client.get("/api/commissioning/members/")
+        office = api_client.get(f"/api/commissioning/members/{my_member.id}/")
+
+        for row in (detail.data, listing.data[0]):
+            assert {name: row[name] for name in values} == dict.fromkeys(values)
+        assert {name: office.data[name] for name in values} == values
 
     @pytest.mark.parametrize("crew_role", ["gardener", "staff"])
     def test_a_member_with_a_crew_role_gets_no_office_fields_either(

@@ -86,10 +86,42 @@ function stationDayCoveringTheRange(): DeliveryStationDayOption {
   } as unknown as DeliveryStationDayOption;
 }
 
+const LOADED = { loading: false, loadFailed: false, onRetry: () => {} };
+
 describe("CapacityOverview", () => {
+  it("says the range lies outside the known weeks only once the lists are in", async () => {
+    const { rerender } = render(
+      <CapacityOverview variations={[]} stationDays={[]} {...LOADED} loading />,
+    );
+    await userEvent.click(screen.getByText(/abos\.capacities_overview/));
+    expect(screen.queryByText("abos.capacity_out_of_window")).not.toBeInTheDocument();
+
+    rerender(<CapacityOverview variations={variations} stationDays={[]} {...LOADED} />);
+    expect(screen.getByText("abos.capacity_out_of_window")).toBeInTheDocument();
+  });
+
+  it("says the capacities could not be loaded and offers a retry", async () => {
+    const onRetry = vi.fn();
+    render(
+      <CapacityOverview
+        variations={[]}
+        stationDays={[]}
+        loading={false}
+        loadFailed
+        onRetry={onRetry}
+      />,
+    );
+    await userEvent.click(screen.getByText(/abos\.capacities_overview/));
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByText("abos.capacity_out_of_window")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("evaluates the variation rows once station days bring the range into the window", async () => {
     const { rerender } = render(
-      <CapacityOverview variations={variations} stationDays={[]} />,
+      <CapacityOverview variations={variations} stationDays={[]} {...LOADED} />,
     );
     await userEvent.click(screen.getByText(/abos\.capacities_overview/));
 
@@ -103,6 +135,7 @@ describe("CapacityOverview", () => {
       <CapacityOverview
         variations={variations}
         stationDays={[stationDayCoveringTheRange()]}
+        {...LOADED}
       />,
     );
 
@@ -138,6 +171,7 @@ describe("CapacityOverview", () => {
             valid_until: isoDate(dayjs().subtract(1, "month")),
           },
         ]}
+        {...LOADED}
       />,
     );
     await userEvent.click(screen.getByText(/abos\.capacities_overview/));

@@ -17,15 +17,19 @@ import {
   useGdprMyDataRetrieve,
 } from "@shared/api/generated/gdpr/gdpr";
 import {
+  getCommissioningConsentsListQueryKey,
+  getCommissioningMembersRetrieveQueryKey,
   useCommissioningConsentDocumentsCurrentRetrieve,
   useCommissioningConsentsRevokeCreate,
 } from "@shared/api/generated/commissioning/commissioning";
 import { CommissioningConsentDocumentsCurrentRetrieveKind } from "@shared/api/generated/models";
 import { isSupersededConsent } from "@shared/consent/supersededConsent";
+import { useAuth } from "@shared/contexts/AuthContext";
 import { useLocale } from "@shared/contexts/LocaleContext";
 import { toDisplayHtml } from "@shared/richText/storedHtml";
 import { useDateFormat } from "@hooks/index";
 import { CancelIcon, ViewIcon } from "@shared/icons";
+import { LoadFailedAlert, LoadingState } from "@shared/ui";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 
@@ -58,8 +62,9 @@ export default function ConsentsSection() {
   const { language } = useLocale();
   const { formatDateWithFallback } = useDateFormat();
   const queryClient = useQueryClient();
-  const { data: myData } = useGdprMyDataRetrieve();
-  const consents = myData?.consents ?? [];
+  const { user } = useAuth();
+  const { data: myData, isError, refetch } = useGdprMyDataRetrieve();
+  const consents = myData?.consents;
 
   const [viewing, setViewing] = useState<{
     kind: string;
@@ -77,6 +82,16 @@ export default function ConsentsSection() {
         void queryClient.invalidateQueries({
           queryKey: getGdprMyDataRetrieveQueryKey(),
         });
+        // The member's own page behind the dialog lists the consents too and
+        // reads some of them from the member.
+        void queryClient.invalidateQueries({
+          queryKey: getCommissioningConsentsListQueryKey(),
+        });
+        if (user?.member_id) {
+          void queryClient.invalidateQueries({
+            queryKey: getCommissioningMembersRetrieveQueryKey(user.member_id),
+          });
+        }
         setRevokeTargetId(null);
         setRevokeReason("");
       },
@@ -87,9 +102,12 @@ export default function ConsentsSection() {
   return (
     <div>
       <Title level={5}>{t("gdpr.consents")}</Title>
-      {consents.length === 0 ? (
+      {!consents && isError && <LoadFailedAlert onRetry={() => void refetch()} />}
+      {!consents && !isError && <LoadingState />}
+      {consents?.length === 0 && (
         <Paragraph type="secondary">{t("gdpr.no_consents")}</Paragraph>
-      ) : (
+      )}
+      {consents && consents.length > 0 && (
         <Descriptions column={1} bordered size="small">
           {consents.map((c, idx) => (
             <Descriptions.Item

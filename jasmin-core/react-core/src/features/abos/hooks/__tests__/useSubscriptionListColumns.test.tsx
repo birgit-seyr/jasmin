@@ -89,10 +89,17 @@ vi.mock("@hooks/columns/useTimeBoundColumns", () => ({
   }),
 }));
 vi.mock("../columns/useSharedSubscriptionColumns", () => ({
-  useSharedSubscriptionColumns: () => ({
+  useSharedSubscriptionColumns: ({
+    shareTypeVariationRender,
+  }: {
+    shareTypeVariationRender: unknown;
+  }) => ({
     displayIdColumn: { key: "display_id" },
     memberColumn: { key: "member" },
-    shareTypeVariationColumn: { key: "share_type_variation" },
+    shareTypeVariationColumn: {
+      key: "share_type_variation",
+      render: shareTypeVariationRender,
+    },
     quantityColumn: { key: "quantity" },
     deliveryStationDayColumn: { key: "delivery_station_day" },
   }),
@@ -107,7 +114,12 @@ vi.mock("@shared/ui", async () => {
   const { LinkButton } = await vi.importActual<
     typeof import("@shared/ui/ButtonLibrary")
   >("@shared/ui/ButtonLibrary");
-  return { LinkButton, StatusButton: () => null, ToolTipIcon: () => null };
+  return {
+    LinkButton,
+    StatusButton: () => null,
+    StatusTag: ({ children }: { children: React.ReactNode }) => <b>{children}</b>,
+    ToolTipIcon: ({ title }: { title: string }) => <i aria-label={title} />,
+  };
 });
 
 import { useSubscriptionListColumns } from "../columns/useSubscriptionListColumns";
@@ -118,10 +130,12 @@ function renderColumns(
     { value: "var-m", active_price_per_delivery: "20.00" },
   ],
   variationDeliveryCycleById = new Map<string, string>(),
+  renewalOverlaps = new Map<string, Record<string, unknown>>(),
 ) {
   return renderHook(() =>
     useSubscriptionListColumns({
       subscriptions: [],
+      renewalOverlaps,
       members: [],
       paymentCycles,
       allShareTypeVariations,
@@ -290,6 +304,35 @@ describe("useSubscriptionListColumns member link", () => {
     await user.click(link);
 
     expect(screen.queryByText("Member page")).not.toBeInTheDocument();
+  });
+});
+
+describe("useSubscriptionListColumns size cell", () => {
+  function sizeCell(record: Record<string, unknown>) {
+    const other = { key: "s-9", renewal_display_id: "9", valid_from: "2027-01-04" };
+    const column = renderColumns([], [], new Map(), new Map([["draft", other]]))
+      .result.current.columns.find(
+        (candidate: { key?: unknown }) => candidate.key === "share_type_variation",
+      );
+    const renderCell = column?.render as (
+      value: unknown,
+      record: Record<string, unknown>,
+    ) => React.ReactNode;
+    return render(<>{renderCell("Gemüse M", record)}</>).container;
+  }
+
+  it("marks a renewal that would run beside another subscription", () => {
+    expect(sizeCell({ key: "draft", id: "draft" })).toHaveTextContent(
+      "Gemüse Mabos.renewal_overlap_tag",
+    );
+    expect(screen.getByLabelText("abos.renewal_overlap_notice")).toBeInTheDocument();
+  });
+
+  it("shows any other row's size alone, and its on-off mark", () => {
+    expect(sizeCell({ key: "s-1", id: "s-1" }).textContent).toBe("Gemüse M");
+    expect(
+      sizeCell({ key: "s-2", id: "s-2", requires_optin: true }).textContent,
+    ).toBe("Gemüse Mabos.on_off_tag");
   });
 });
 

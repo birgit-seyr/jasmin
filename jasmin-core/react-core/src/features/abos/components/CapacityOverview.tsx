@@ -23,7 +23,7 @@ import type { DeliveryStationDayOption } from "@hooks/useDeliveryStationDays";
 import type { ShareTypeVariationOption } from "@hooks/useAllShareTypeVariations";
 import { useDateFormat, useDateRangePresets } from "@hooks/index";
 import { EditableTable, READ_ONLY_PERMISSION } from "@shared/tables";
-import { StatusTag } from "@shared/ui";
+import { LoadFailedAlert, StatusTag } from "@shared/ui";
 import type {
   EditableColumnConfig,
   TableRecord,
@@ -37,6 +37,9 @@ import { formatWeekKey, termWeekKeys } from "@shared/utils/weekRange";
 interface CapacityOverviewProps {
   variations: ShareTypeVariationOption[];
   stationDays: DeliveryStationDayOption[];
+  loading: boolean;
+  loadFailed: boolean;
+  onRetry: () => void;
 }
 
 interface CapacityRow extends TableRecord {
@@ -103,6 +106,9 @@ function buildCapacityRows(
 export function CapacityOverview({
   variations,
   stationDays,
+  loading,
+  loadFailed,
+  onRetry,
 }: CapacityOverviewProps) {
   const { t } = useTranslation();
   const { dateFormat, formatDateForAPI } = useDateFormat();
@@ -298,7 +304,9 @@ export function CapacityOverview({
                 presets={inWindowPresets}
               />
 
-              {!rangeInWindow ? (
+              {loadFailed && <LoadFailedAlert onRetry={onRetry} />}
+              {/* The window is only known once both lists are in. */}
+              {!rangeInWindow && !loading && !loadFailed ? (
                 <div className="color-text-tertiary">
                   {t("abos.capacity_out_of_window")}
                 </div>
@@ -309,6 +317,7 @@ export function CapacityOverview({
                 <EditableTable
                   columns={columns}
                   initialData={variationRows}
+                  loading={loading}
                   permissions={READ_ONLY_PERMISSION}
                   pagination={false}
                   showSearchBar={false}
@@ -320,6 +329,7 @@ export function CapacityOverview({
                 <EditableTable
                   columns={columns}
                   initialData={stationRows}
+                  loading={loading}
                   permissions={READ_ONLY_PERMISSION}
                   pagination={true}
                   showSearchBar={true}

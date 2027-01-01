@@ -652,6 +652,14 @@ class DeliveryStationDayViewSet(
         else:
             queryset = DeliveryStationDay.objects.select_related(*_select).all()
 
+        # Visitors pick a station for a subscription: one that takes deliveries,
+        # on a day that hasn't ended.
+        if not self.request.user.is_authenticated:
+            queryset = queryset.filter(
+                Q(valid_until__isnull=True) | Q(valid_until__gte=timezone.localdate()),
+                delivery_station__is_active=True,
+            )
+
         if delivery_station is not None:
             queryset = queryset.filter(delivery_station_id=delivery_station)
 

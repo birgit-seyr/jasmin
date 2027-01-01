@@ -20,6 +20,7 @@ from ..services.member_delivery_changes import (
     member_change_settings,
     refuse_member_change,
 )
+from ..services.subscription_station_move import lock_with_renewal
 
 # A member's own change to one of their deliveries — a joker, a donation joker,
 # another station day — and the deadline for it on every delivery the viewset
@@ -82,10 +83,17 @@ class MemberDeliveryChangeMixin(_MemberDeliveryChangeBase):
         )
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
+            # Before the joker count below locks the subscription on its own.
+            if serializer.validated_data.get("apply_to_future") and (
+                share_delivery.subscription_id is not None
+            ):
+                lock_with_renewal(share_delivery.subscription_id)
             refuse_member_change(
                 share_delivery, serializer.validated_data, member_change_settings()
             )
             self.perform_update(serializer)
-        return Response(
-            self.get_serializer(self.get_object()).data, status=status.HTTP_200_OK
+        changed = self.get_object()
+        changed.renewal_kept_station = getattr(
+            serializer.instance, "renewal_kept_station", None
         )
+        return Response(self.get_serializer(changed).data, status=status.HTTP_200_OK)
