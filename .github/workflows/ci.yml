@@ -92,9 +92,6 @@ jobs:
         # knip cannot see; anything else unused is deleted.
         run: npm run knip
 
-      - name: Tests
-        run: npm run test:run
-
       - name: Production build
         run: npm run build
 
@@ -103,6 +100,9 @@ jobs:
         # vendor lib pulled into the entry via a barrel re-export). Parses dist/index.html for the preloaded chunks and
         # checks gzip budgets. See scripts/check-bundle-size.mjs.
         run: npm run size
+
+      - name: Tests
+        run: npm run test:run
 
       - name: Security audit (npm, production deps only)
         # Fails on advisories of moderate severity or higher in the SHIPPED
@@ -292,15 +292,6 @@ jobs:
         # makemigrations`` locally and commit the generated migration(s).
         run: poetry run python manage.py makemigrations --check --dry-run
 
-      - name: Ghostscript and Pango for the e-invoice PDFs
-        # The Factur-X e-invoices are rendered with WeasyPrint (Pango) and
-        # normalised to PDF/A-3 through Ghostscript, as in the production image;
-        # without Ghostscript their tests skip.
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ghostscript libpango-1.0-0 libpangoft2-1.0-0
-
-      - name: Tests (pytest)
-        run: poetry run pytest --maxfail=5 -q
-
       - name: API schema is up-to-date
         # Regenerate the OpenAPI schema from the live serializer/viewset
         # code and fail if it differs from the committed ../react-core/schema.yml.
@@ -337,6 +328,15 @@ jobs:
             git fetch --no-tags --depth=1 origin "$deployable"
           fi
           ./scripts/api_breaking_changes.sh ${deployable:+"$deployable"}
+
+      - name: Ghostscript and Pango for the e-invoice PDFs
+        # The Factur-X e-invoices are rendered with WeasyPrint (Pango) and
+        # normalised to PDF/A-3 through Ghostscript, as in the production image;
+        # without Ghostscript their tests skip.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ghostscript libpango-1.0-0 libpangoft2-1.0-0
+
+      - name: Tests (pytest)
+        run: poetry run pytest --maxfail=5 -q
 
       - name: Security audit
         # Suppressed advisories — each one MUST carry its rationale HERE,

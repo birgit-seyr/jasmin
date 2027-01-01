@@ -22,6 +22,7 @@ from apps.commissioning.models import (
     DeliveryStationDay,
     Member,
     ShareArticle,
+    SharesDeliveryDay,
     ShareType,
     Subscription,
 )
@@ -72,6 +73,11 @@ def test_seeds_english_personas_without_two_factor_and_is_idempotent(debug_on):
         office = get_user_model().objects.get(email="test-office@example.com")
         TwoFactorDevice.objects.create(user=office, name="phone", confirmed=True)
         user_count = get_user_model().objects.count()
+        # A tenant seeded without the weekly planning gets it from the next run.
+        ShareType.objects.filter(name=SHARE_TYPE_NAME).update(
+            share_option=None, needs_complex_planning=False
+        )
+        SharesDeliveryDay.objects.update(default_harvesting_day=None)
 
     _seed()
 
@@ -81,7 +87,10 @@ def test_seeds_english_personas_without_two_factor_and_is_idempotent(debug_on):
     with schema_context(first.schema):
         assert get_user_model().objects.count() == user_count
         assert not TwoFactorDevice.objects.filter(user=office.pk).exists()
-        assert ShareType.objects.filter(name=SHARE_TYPE_NAME).count() == 1
+        share_type = ShareType.objects.get(name=SHARE_TYPE_NAME)
+        assert share_type.share_option == "HARVEST_SHARE"
+        assert share_type.needs_complex_planning is True
+        assert SharesDeliveryDay.objects.get().default_harvesting_day == 3
         assert DeliveryStationDay.objects.count() == 1
     current = TenantSettings.get_current_settings(
         Tenant.objects.get(schema_name=first.schema)

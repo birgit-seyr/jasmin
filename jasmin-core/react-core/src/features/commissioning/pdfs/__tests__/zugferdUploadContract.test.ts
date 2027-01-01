@@ -357,3 +357,77 @@ describe("ZUGFeRD XML against the e-invoice upload checks", () => {
     expect(uploadCheckFailures(changedXml)).toEqual([failure]);
   });
 });
+
+// Every optional element left out. The countries stay: the official schema
+// requires one in each address.
+const minimalXml = () =>
+  generateZUGFeRDXML(
+    {
+      invoice: {
+        ...invoiceInput.invoice,
+        reseller_uid: null,
+        document_hash: undefined,
+      },
+      lineItems: [
+        {
+          share_article_name: "Carrots",
+          amount: 4,
+          price_per_unit: 2,
+          unit: "BUND",
+          size: "M",
+          tax_rate: 10,
+          rabatt: 0,
+          line_netto: 8,
+        },
+      ],
+      crateItems: [],
+      taxBreakdown: [{ rate: 10, netto: 8, tax: 0.8, brutto: 8.8 }],
+      totals: { netto: 8, tax: 0.8, brutto: 8.8 },
+    },
+    { iban: "", beneficiary: tenant.name },
+    {
+      name: tenant.name,
+      address: tenant.address,
+      zip_code: tenant.zip_code,
+      city: tenant.city,
+      country: tenant.country,
+    },
+    t,
+  );
+
+// The backend's test_einvoice_schema.py checks these files against the official
+// EN 16931 schema, so they have to be what the generator writes now.
+// Refresh them: npx vitest run src/features/commissioning/pdfs/__tests__/zugferdUploadContract.test.ts -u
+describe("the committed e-invoice samples", () => {
+  it.each([
+    [
+      "invoice",
+      () =>
+        generatedXml({
+          ...invoiceInput,
+          invoice: {
+            ...invoiceInput.invoice,
+            reseller_name2: "Purchasing department",
+          },
+        }),
+    ],
+    ["credit-note", () => generatedXml(creditNoteInput)],
+    [
+      "several-delivery-days",
+      () =>
+        generatedXml({
+          ...invoiceInput,
+          invoice: {
+            ...invoiceInput.invoice,
+            first_delivery_date: "2026-05-05",
+            last_delivery_date: "2026-05-19",
+          },
+        }),
+    ],
+    ["minimal", minimalXml],
+  ])("%s.xml is what the generator writes", async (name, generate) => {
+    await expect(generate()).toMatchFileSnapshot(
+      `./eInvoiceSamples/${name}.xml`,
+    );
+  });
+});

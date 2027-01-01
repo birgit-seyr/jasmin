@@ -122,9 +122,9 @@ test-local:
 		$(PYTHON) -m pytest $(PYTEST_ARGS)
 
 # The backend tests that read react-core files — every test module naming it:
-# the role list, the error-code locales, shared constants, the tier-price cases
-# and the comment guard over src. A frontend change can fail them, so
-# check-frontend runs them too.
+# the role list, the error-code locales, shared constants, the tier-price cases,
+# the e-invoice samples and the comment guard over src. A frontend change can
+# fail them, so check-frontend runs them too.
 CROSS_STACK_TESTS = $(shell cd $(DJANGO_DIR) && grep -rl --include='test_*.py' react-core apps)
 
 .PHONY: test-cross-stack
@@ -364,11 +364,17 @@ endef
 
 # The packages every gate runs on must match the locks, or they test the old
 # versions: the containers' venv and node_modules (see dev-sync-deps), and the
-# host venv test-local runs the suite in.
+# host venv test-local runs the suite in. That venv is found by PYTHON above, the
+# one checked here by Poetry, so the two have to be the same.
 .PHONY: deps-check
 deps-check:
 	$(call poetry-in-sync,$(COMPOSE_DEV) exec -T backend,The backend container's venv,make dev-sync-deps)
 	$(call poetry-in-sync,cd $(DJANGO_DIR) &&,The host venv (test-local),cd $(DJANGO_DIR) && poetry sync)
+	@used=$$(cd $(DJANGO_DIR) && $(PYTHON) -c 'import sys; print(sys.prefix)') || exit 1; \
+	checked=$$(cd $(DJANGO_DIR) && poetry env info --path) || exit 1; \
+	[ "$$used" -ef "$$checked" ] || { \
+	  echo "✗ test-local runs in $$used, but Poetry's venv, checked above, is $$checked."; \
+	  echo "  Remove the outdated one, or pass PYTHON=$$checked/bin/python."; exit 1; }
 	$(COMPOSE_DEV) exec -T frontend node scripts/check-installed-deps.mjs
 
 .PHONY: lock-check
@@ -436,8 +442,9 @@ release:
 	./scripts/release.sh
 
 # --- Run the whole CI gate in one shot ---------------------------------------
-# Everything CI runs except the image builds and the nginx config check, in
-# roughly the order of their cost, so a cheap failure stops it early. The suite
+# Everything CI runs except the image builds, the nginx config check and the E2E
+# suite (`make e2e`), which a deploy and a release also wait for. In roughly the
+# order of their cost, so a cheap failure stops it early. The backend suite
 # runs on the host (test-local), as in CI's checkout: some tests read repo files
 # outside django-core (scripts/, backups/), which the backend container lacks.
 BACKEND_GATES = format ruff import-contracts module-length vulture mypy migrations-check schema-check api-breaking-changes audit-backend

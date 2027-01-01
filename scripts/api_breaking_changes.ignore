@@ -58,3 +58,71 @@ GET /api/gdpr/my-data/export/ removed the required property `member/iban` from t
 POST /api/commissioning/delivery_notes/ removed the request body
 PATCH /api/commissioning/delivery_notes/{id}/ removed the request body
 PUT /api/commissioning/delivery_notes/{id}/ removed the request body
+
+# An order's own last ordering day has no effect: the deadline is the order
+# day's. No page of an earlier release reads the field, and the app only saves
+# the data export as a file.
+GET /api/commissioning/order_contents/ removed the required property `items/items/last_possible_ordering_day` from the response with the `200` status
+POST /api/commissioning/order_contents/ removed the required property `last_possible_ordering_day` from the response with the `200` status
+PATCH /api/commissioning/order_contents/{id}/ removed the required property `last_possible_ordering_day` from the response with the `200` status
+PUT /api/commissioning/order_contents/{id}/ removed the required property `last_possible_ordering_day` from the response with the `200` status
+GET /api/gdpr/admin/members/{member_id}/subject-access/ removed the required property `reseller_orders/items/last_possible_ordering_day` from the response with the `200` status
+GET /api/gdpr/admin/resellers/{reseller_id}/subject-access/ removed the required property `reseller_orders/items/last_possible_ordering_day` from the response with the `200` status
+GET /api/gdpr/admin/users/{user_id}/subject-access/ removed the required property `reseller_orders/items/last_possible_ordering_day` from the response with the `200` status
+GET /api/gdpr/my-data/ removed the required property `reseller_orders/items/last_possible_ordering_day` from the response with the `200` status
+GET /api/gdpr/my-data/export/ removed the required property `reseller_orders/items/last_possible_ordering_day` from the response with the `200` status
+
+# The row of an id that names no order always carries null here; only the
+# description said otherwise. No page reads the order number of a failed row.
+POST /api/commissioning/bulk_delete_documents/ the response property `errors/items/order_number` became nullable for the status `200`
+POST /api/commissioning/bulk_delete_documents/ the response property `errors/items/order_number` became nullable for the status `207`
+POST /api/commissioning/bulk_set_to_paid_documents/ the response property `errors/items/order_number` became nullable for the status `200`
+POST /api/commissioning/bulk_set_to_paid_documents/ the response property `errors/items/order_number` became nullable for the status `207`
+
+# The email settings are always answered as one object; only the description said
+# a list. The pages of the release before unwrap both forms.
+GET /api/tenants/email_config/ the response's body `type` changed from `array<object>` to `object` for status `200`
+
+# These objects were described without their fields, which now are named. The
+# answers themselves are the same.
+POST /api/commissioning/bulk_create_documents_from_orders/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `201`
+POST /api/commissioning/bulk_create_documents_from_orders/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `207`
+POST /api/commissioning/bulk_create_summary_invoice_from_orders/ widened 'additionalProperties' of the `included_orders/items` response property from `schema` to `true` for the status `201`
+POST /api/commissioning/bulk_create_summary_invoice_from_orders/ widened 'additionalProperties' of the `included_orders/items` response property from `schema` to `true` for the status `207`
+POST /api/commissioning/bulk_finalize/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/bulk_finalize/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `207`
+POST /api/commissioning/bulk_finalize_documents/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/bulk_finalize_documents/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `207`
+POST /api/commissioning/bulk_finalize_share_content/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/bulk_finalize_share_content/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `207`
+POST /api/commissioning/bulk_unfinalize_share_content/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/bulk_unfinalize_share_content/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `207`
+GET /api/commissioning/delivery_notes/ widened 'additionalProperties' of the `items/tax_breakdown/items` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/delivery_notes/ widened 'additionalProperties' of the `tax_breakdown/items` response property from `schema` to `true` for the status `201`
+GET /api/commissioning/delivery_notes/{id}/ widened 'additionalProperties' of the `tax_breakdown/items` response property from `schema` to `true` for the status `200`
+PATCH /api/commissioning/delivery_notes/{id}/ widened 'additionalProperties' of the `tax_breakdown/items` response property from `schema` to `true` for the status `200`
+PUT /api/commissioning/delivery_notes/{id}/ widened 'additionalProperties' of the `tax_breakdown/items` response property from `schema` to `true` for the status `200`
+GET /api/commissioning/invoices/ widened 'additionalProperties' of the `items/tax_breakdown/items` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/invoices/ widened 'additionalProperties' of the `tax_breakdown/items` response property from `schema` to `true` for the status `201`
+GET /api/commissioning/invoices/{id}/ widened 'additionalProperties' of the `tax_breakdown/items` response property from `schema` to `true` for the status `200`
+PATCH /api/commissioning/invoices/{id}/ widened 'additionalProperties' of the `tax_breakdown/items` response property from `schema` to `true` for the status `200`
+PUT /api/commissioning/invoices/{id}/ widened 'additionalProperties' of the `tax_breakdown/items` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/invoices/{id}/create_storno/ widened 'additionalProperties' of the `tax_breakdown/items` response property from `schema` to `true` for the status `201`
+GET /api/commissioning/members/ widened 'additionalProperties' of the `items/linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/members/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `201`
+GET /api/commissioning/members/{id}/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+PATCH /api/commissioning/members/{id}/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+PUT /api/commissioning/members/{id}/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/members/{id}/cancel/ widened 'additionalProperties' of the `member/linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/members/{id}/confirm/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/members/{id}/correct_exit_date/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/members/{id}/link_login/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/members/{id}/mark_consent_reviewed/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/members/{id}/reject/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/members/{id}/reopen/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/members/{id}/send_invitation/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+GET /api/commissioning/resellers/ widened 'additionalProperties' of the `items/linked_user_info` response property from `schema` to `true` for the status `200`
+POST /api/commissioning/resellers/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `201`
+GET /api/commissioning/resellers/{id}/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+PATCH /api/commissioning/resellers/{id}/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`
+PUT /api/commissioning/resellers/{id}/ widened 'additionalProperties' of the `linked_user_info` response property from `schema` to `true` for the status `200`

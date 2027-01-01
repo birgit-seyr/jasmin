@@ -32,18 +32,15 @@
  *
  * What this test does NOT check
  * -----------------------------
- *   - Full XSD validation against the official CII D16B schemas. The
- *     XSD bundle is ~100 files; running it in pure JS / browser is
- *     impractical. Use Mustang CLI for that:
- *       java -jar Mustang-CLI-*.jar --action validate --source x.pdf
+ *   - The official EN 16931 schema (XSD). The backend's
+ *     ``test_einvoice_schema.py`` checks the files in ``eInvoiceSamples/``
+ *     against it, and ``zugferdUploadContract.test.ts`` holds those files to
+ *     the generator's output.
  *   - Schematron BR-* business rules (e.g. BR-CO-15: invoice total
- *     equals sum of line nets). Same tool required.
- *
- * So: this test catches structural regressions (a refactor that drops
- * BT-1, a typo in a namespace) at PR time. Real conformance is NOT
- * covered here and needs a manual Mustang CLI run (command above)
- * against a freshly generated invoice PDF — do it once a year and
- * whenever the ZUGFeRD profile or the CII field mapping changes.
+ *     equals sum of line nets). No automated test covers them; use
+ *     Mustang CLI on a freshly generated invoice PDF, once a year and
+ *     whenever the ZUGFeRD profile or the CII field mapping changes:
+ *       java -jar Mustang-CLI-*.jar --action validate --source x.pdf
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -6,7 +6,9 @@ Runs inside one tenant schema; ``seed_e2e`` calls it for the ``e2e`` tenant:
 
 Creates (or leaves as they are) one share type with one variation and a price,
 one delivery day and one delivery station that delivers on it, and lets a
-subscription start next week for a member without cooperative shares.
+subscription start next week for a member without cooperative shares. The share
+type is a harvest share planned week by week, harvested, washed, cleaned and
+packed on the delivery day itself; a tenant seeded otherwise is set to that.
 Capacities are far above what any number of runs books, because every run adds
 a subscription and none is ever removed.
 
@@ -54,6 +56,7 @@ from apps.commissioning.models import (
 from apps.commissioning.models.choices import (
     DayNumberOptions,
     PaymentCycleOptions,
+    ShareOptions,
     UnitOptions,
 )
 from apps.commissioning.services.subscription_service import SubscriptionService
@@ -99,14 +102,20 @@ class Command(BaseCommand):
         )
 
     def _share_type_variation(self) -> ShareTypeVariation:
-        share_type, _ = ShareType.objects.get_or_create(
+        weekly_harvest_share = {
+            "share_option": ShareOptions.HARVEST_SHARE,
+            "needs_complex_planning": True,
+        }
+        share_type, created = ShareType.objects.get_or_create(
             name=SHARE_TYPE_NAME,
             defaults={
                 "short_name": "E2E",
                 "valid_from": VALID_FROM,
-                "needs_complex_planning": False,
+                **weekly_harvest_share,
             },
         )
+        if not created:
+            ShareType.objects.filter(pk=share_type.pk).update(**weekly_harvest_share)
         variation, created = ShareTypeVariation.objects.get_or_create(
             share_type=share_type,
             size="M",
@@ -122,11 +131,20 @@ class Command(BaseCommand):
         return variation
 
     def _station_day(self) -> DeliveryStationDay:
-        delivery_day, _ = SharesDeliveryDay.objects.get_or_create(
-            day_number=3,
+        # Without a harvesting day no planned harvest is built.
+        day_defaults = {
+            "default_harvesting_day": DayNumberOptions.THURSDAY,
+            "default_washing_day": DayNumberOptions.THURSDAY,
+            "default_cleaning_day": DayNumberOptions.THURSDAY,
+            "default_packing_day": DayNumberOptions.THURSDAY,
+        }
+        delivery_day, created = SharesDeliveryDay.objects.get_or_create(
+            day_number=DayNumberOptions.THURSDAY,
             valid_until=None,
-            defaults={"valid_from": VALID_FROM},
+            defaults={"valid_from": VALID_FROM, **day_defaults},
         )
+        if not created:
+            SharesDeliveryDay.objects.filter(pk=delivery_day.pk).update(**day_defaults)
         station, _ = DeliveryStation.objects.get_or_create(short_name=STATION_NAME)
         station_day, _ = DeliveryStationDay.objects.get_or_create(
             delivery_station=station,

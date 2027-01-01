@@ -11,14 +11,28 @@ export function nextMonday(today: Date = new Date()): Date {
   return date;
 }
 
-/** The ISO 8601 week number of ``date``. */
-export function isoWeek(date: Date): number {
+/** The Thursday of ``date``'s ISO week, whose year is the week's year. */
+function isoThursday(date: Date): Date {
   const thursday = new Date(
     Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
   );
   thursday.setUTCDate(thursday.getUTCDate() + 3 - ((thursday.getUTCDay() + 6) % 7));
+  return thursday;
+}
+
+/** The ISO 8601 week number of ``date``. */
+export function isoWeek(date: Date): number {
+  const thursday = isoThursday(date);
   const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
   return Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+}
+
+/**
+ * The year ``date``'s ISO week belongs to, which around New Year is not always
+ * the calendar year.
+ */
+export function isoYear(date: Date): number {
+  return isoThursday(date).getUTCFullYear();
 }
 
 /** ``date`` in the tenant's date format; the E2E tenants keep the default. */

@@ -39,7 +39,8 @@ The suite never touches the `test` tenant. `seed_e2e` (dev only, refuses
 Both carry the `seed_test_users` personas (`test-admin@`, `test-office@`,
 `test-member@` … `example.com`, password `Test-Test-2026`) without two-factor
 devices. `e2e` also gets (`seed_e2e_commissioning`) the share type, delivery
-day and station the office flows book into, order-day defaults for every
+day and station the office flows book into (a harvest share planned week by
+week, harvested and packed on its delivery day), order-day defaults for every
 delivery day, the share article `E2E carrots` the reseller flow orders, and a
 confirmed weekly subscription for the member persona, so the member sees their
 member page and a payment plan (a new one starts whenever fewer than four weeks
@@ -136,7 +137,8 @@ Step-up asks for the password only (the personas have no TOTP device);
   the response (`waitForResponse`).
 - **Dates come from the real clock.** The stack can't be given a frozen clock,
   so a flow that books "next week" computes the week at run time
-  (`support/dates.ts`). Never hardcode a week or a date.
+  (`support/dates.ts`). Never hardcode a week or a date. CI runs the suite with
+  `TZ=Europe/Berlin`, the time zone of the stack and the browser.
 - **Every test creates the rows it changes**, with unique names (a run id such
   as `Run${Date.now()}`), so a failed run doesn't break the next one. Lists grow
   with every run: find a new row through the table's search.
@@ -167,6 +169,7 @@ down: no flow waits on it (the invitation mail goes out in the request).
 | `role-gating` | member, office and admin see and reach only their areas |
 | `member-subscription` | office books a member a subscription from next week; the share is counted, the charge goes into a direct-debit run and its SEPA file, the subscription is canceled |
 | `reseller-documents` | order → delivery note → invoice, finalized, cancelled; no second invoice |
+| `weekly-planning` | a new article is forecast and planned for next week; the packing list shows its amount per box, the harvest list the amount for all boxes |
 | `phone-drawer` | at 390×844 the drawer lists the field jobs only |
 | `member-self-service` | member edits their contact details, sees their payment plan, not another member's data |
 | `invitation` | office invites a member; the mailed link sets a password; the member logs in |

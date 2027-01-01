@@ -104,6 +104,10 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run the suite
+        # The time zone of the stack and the browser, so the weeks and weekdays
+        # the tests compute in Node are theirs at any hour.
+        env:
+          TZ: Europe/Berlin
         run: npx playwright test
 
       - name: Upload the report and traces

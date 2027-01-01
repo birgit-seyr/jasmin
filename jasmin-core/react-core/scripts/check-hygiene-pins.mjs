@@ -65,14 +65,21 @@ const RULES = [
   },
 ]
 
-/** Worst reported value per (rule, file), keyed by repo-relative posix path. */
-async function measure() {
+/** Worst value the given files report per (rule, file), keyed by repo-relative posix path. */
+async function measure(files) {
   const eslint = new ESLint({
     cwd,
-    overrideConfig: { files: ['src/**/*.{ts,tsx,js,jsx}'], rules: FLOOR },
+    overrideConfig: {
+      files: ['src/**/*.{ts,tsx,js,jsx}'],
+      // None of the three rules needs types, which are slow to build. The
+      // filter below keeps the rules that do need them from running.
+      languageOptions: { parserOptions: { projectService: false } },
+      rules: FLOOR,
+    },
+    ruleFilter: ({ ruleId }) => ruleId in FLOOR,
   })
   const worst = new Map(RULES.map((rule) => [rule.id, new Map()]))
-  for (const result of await eslint.lintFiles(['src'])) {
+  for (const result of await eslint.lintFiles(files)) {
     const file = path.relative(cwd, result.filePath).split(path.sep).join('/')
     for (const message of result.messages) {
       const rule = RULES.find((candidate) => candidate.id === message.ruleId)
@@ -102,8 +109,11 @@ async function globalThresholds(pinned) {
 }
 
 async function main() {
-  const measured = await measure()
   const pinnedPaths = new Set(RULES.flatMap((rule) => Object.keys(rule.pins)))
+  // lintFiles throws on a path that isn't there; those are reported below.
+  const measured = await measure(
+    [...pinnedPaths].filter((file) => existsSync(path.join(cwd, file)))
+  )
   const thresholds = await globalThresholds(pinnedPaths)
 
   const stale = []

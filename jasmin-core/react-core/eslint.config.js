@@ -309,7 +309,15 @@ export default [
         {
           patterns: [
             {
-              group: ['@features/*', '@features/**', '@app/*', '@app/**'],
+              // `@` is the src root and @routing is app/routing, so the same
+              // folders are reachable under more than one alias.
+              group: [
+                '@features/**',
+                '@/features/**',
+                '@app/**',
+                '@/app/**',
+                '@routing/**',
+              ],
               message:
                 'shared/ must not import from features/ or app/. Move the shared-but-feature-typed code into the owning feature, or lift the shared part down into shared/.',
             },
@@ -339,21 +347,19 @@ export default [
           patterns: [
             {
               group: [
-                '@features/configuration',
-                '@features/configuration/**',
-                '@features/auth',
-                '@features/auth/**',
-                '@features/platform',
-                '@features/platform/**',
-                '@features/public',
-                '@features/public/**',
-                '@features/staff',
-                '@features/staff/**',
-                '@features/economics',
-                '@features/economics/**',
-                '@features/cultivation',
-                '@features/cultivation/**',
-              ],
+                'auth',
+                'configuration',
+                'cultivation',
+                'economics',
+                'platform',
+                'public',
+                'staff',
+              ].flatMap((feature) => [
+                `@features/${feature}`,
+                `@features/${feature}/**`,
+                `@/features/${feature}`,
+                `@/features/${feature}/**`,
+              ]),
               message:
                 'The commissioning bounded context (commissioning/members/abos/customer/warehouse) must not import non-context features — it has to stay one-way extractable. Lift the shared part into shared/, or invert the dependency.',
             },
