@@ -5,6 +5,7 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
+import type { RenewalKeptStation } from './renewalKeptStation';
 import type { ShareContentNested } from './shareContentNested';
 
 export interface ShareDelivery {
@@ -43,4 +44,5 @@ export interface ShareDelivery {
   readonly optin_locked: boolean;
   /** @nullable */
   readonly member_change_deadline: string | null;
+  readonly renewal_kept_station: RenewalKeptStation | null;
 }

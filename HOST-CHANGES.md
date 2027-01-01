@@ -10,6 +10,83 @@ notice is in `CHANGELOG.md`.
 
 ## Unreleased
 
+- Migrations `commissioning.0070` and `tenants.0037` drop columns that packages
+  older than v2027.01.01 still read and write: stop every process of such a
+  package before migrating. Once they have run, such a package no longer works
+  with the database. You can update to this release from any older one.
+- Create a share type also for a product type whose delivery cycle jasmin has no
+  value for, such as freely chosen delivery weeks: send `"delivery_cycle": None`.
+  Where the sync raises an error for it, as it may today, one such product type
+  stops the sync of everything else. jasmin then estimates its amounts for every
+  week, and the real amounts replace the estimate.
+- Recommended, not urgent: send a changed delivery cycle of a product type to
+  jasmin. Until now the sync sends it only when it creates the share type, so a
+  type changed from weekly to every second week stays weekly in jasmin. jasmin
+  uses the cycle only to estimate the week after the last one you send, by
+  copying that week's amounts: with the old cycle it expects boxes in a week
+  without delivery, or none in a week with one, until your next sync sends that
+  week.
+
+  In the sync of the product types, after the missing share types are created, go
+  through the product types that already have a share type in jasmin:
+  1. Translate the cycle as for a new type: weekly to `WEEKLY`, odd weeks to
+     `ODD_WEEKS`, even weeks to `EVEN_WEEKS`, every four weeks to
+     `ALL_FOUR_WEEKS`.
+  2. If jasmin has no value for it, leave the share type as it is, and raise no
+     error.
+  3. Take the share type with the latest `valid_from` of that name, as your sync
+     does. If the value differs from its `delivery_cycle`, send
+     `{"delivery_cycle": <value>}` as a PATCH through `ShareTypeViewSet`, and
+     nothing else with it. Compare first, so that an unchanged type is not
+     written on every run.
+
+  From then on the host's cycle wins over one the office picks in jasmin.
+- Add jasmin's middleware for the change log, so that each entry names who made
+  the change: put
+  `"apps.shared.audit_log_middleware.JasminAuditlogMiddleware"` into `MIDDLEWARE`,
+  in the same block that adds jasmin's tenant middleware, anywhere after Django's
+  `AuthenticationMiddleware`. Use this one instead of the package's own
+  `auditlog.middleware.AuditlogMiddleware`, and don't add both: it looks the user
+  up when an entry is written, so it also knows someone whom Django REST
+  framework signs in later. Without the step the entries say what changed and
+  when, but not who did it. Entries written before stay without a name.
+
+  Each entry then also holds personal data: the user's email address, which stays
+  in it when the account is deleted, and the IP address of the request. Include
+  both in your own erasure and in your record of processing activities. The
+  address is read from `X-Forwarded-For`, counted from the right by
+  `TRUSTED_PROXY_COUNT`, which is 1 while the setting is missing: set it if more
+  than one proxy stands in front of the application.
+  `AUDITLOG_DISABLE_REMOTE_ADDR = True` leaves the address out.
+
+  A change made outside a request, in a worker or a management command, still has
+  no name. A sync that runs while someone opens a page is recorded under that
+  person.
+
+  jasmin also writes a change of a protected setting (billing, collection day, tax
+  rates, onboarding mode) as a warning to the logger `authz`; let that logger
+  through if yours drops warnings.
+- Recommended: allow only your own pages to embed jasmin. If your
+  `X_FRAME_OPTIONS` is `ALLOWALL`, browsers ignore the header, as that value
+  doesn't exist, and any website can show your pages in a frame and lay its own
+  buttons over them. Wrap the two views that serve jasmin, the page with the frame
+  and the one inside it, and leave the setting for the rest of your site as it
+  is:
+
+      from django.views.decorators.clickjacking import xframe_options_sameorigin
+
+      path("jasmin/home", xframe_options_sameorigin(TemplateView.as_view(template_name="jasmin-dist/dist/index.html")), name="jasmin_home"),
+
+  and the same around the `.as_view(…)` of the route `jasmin/`. Use `SAMEORIGIN`,
+  not `DENY`, which would leave the frame on your own page empty. If you embed
+  jasmin's page on another domain on purpose, leave the step out.
+
+  Afterwards open jasmin once: it must appear as before, and both addresses must
+  answer with `X-Frame-Options: SAMEORIGIN`. Without the step nothing breaks: with
+  a session cookie on `SameSite=Lax`, Django's default, a foreign website's frame
+  gets no session, so the step mainly protects against other pages on your own
+  domain.
+
 ## v2027.01.01
 
 - Migration `commissioning.0067` stops if a delivery station day still has a tour

@@ -244,6 +244,7 @@
   "additional_subscription": "Weitere Anteile bestellen",
   "admin_confirmation_error": "Freigabe fehlgeschlagen",
   "apply_station_to_future": "$t(terms.station) auch für zukünftige Lieferungen übernehmen",
+  "renewal_keeps_station": "Die Verlängerung ab {{date}} bleibt bei {{station}}. Die Änderung gilt nur für die Lieferungen davor.",
   "birth_date": "Geburts\u00addatum",
   "cancelled": "Storniert",
   "cancelled_at_label": "Storniert am",

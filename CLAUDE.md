@@ -1150,14 +1150,19 @@ Located in `jasmin-core/django-core/apps/`:
 | `shared.support` | Support tickets (tenant `tickets`, super-admin `support-tickets`) |
 
 `apps/shared/` also holds standalone always-shared utility modules (importable
-from `commissioning`): `auth_cookies.py`, `csp_report.py`, `csv_safety.py`,
-`deferred_email.py`, `html_sanitizer.py`, `iban_validator.py`,
+from `commissioning`): `audit_log.py` (a bulk update that has to appear in the
+change log goes through its `update_and_log`), `audit_log_middleware.py`,
+`auth_cookies.py`, `csp_report.py`, `csv_safety.py`, `deferred_email.py`,
+`display_formats.py` (dates, times and money in text the server writes for
+people, emails above all, go through its `DisplayFormats`),
+`host_capabilities.py`, `html_sanitizer.py`, `iban_validator.py`,
 `image_upload.py`, `invitations.py`, `iso_week_filters.py`, `languages.py`,
 `model_fields.py`, `money.py`, `numbering_hooks.py`,
-`openapi_params.py`, `outbound_hosts.py`, `packing_mode_hooks.py`,
-`pii_logging.py`, `pii_masking.py`, `query_params.py`, `request_utils.py`,
-`retention.py`, `sepa_mandate_hooks.py`, `smtp_host_validator.py`,
-`subscription_hooks.py`, `tenant_urls.py`.
+`openapi_params.py`, `ops_alerts.py`, `outbound_hosts.py`,
+`packing_mode_hooks.py`, `pii_logging.py`, `pii_masking.py`,
+`query_params.py`, `request_utils.py`, `retention.py`, `same_origin.py`,
+`sepa_mandate_hooks.py`, `smtp_host_validator.py`, `subscription_hooks.py`,
+`tenant_urls.py`.
 
 **Key Django patterns:**
 

@@ -18,7 +18,6 @@
   "save": "Mandat erteilen",
   "saved": "SEPA-Mandat gespeichert.",
   "iban_required": "IBAN ist erforderlich",
-  "iban_invalid": "Bitte gib eine gültige IBAN (15–34 Zeichen) ein.",
   "account_holder": "Kontoinhaber",
   "account_holder_required": "Bitte gib den Kontoinhaber an.",
   "must_accept_mandate": "Bitte bestätige zuerst den SEPA-Mandatstext.",

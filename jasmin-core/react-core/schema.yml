@@ -2466,6 +2466,60 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
+  /api/commissioning/bulk_send_payment_receipts_via_email/:
+    post:
+      operationId: commissioning_bulk_send_payment_receipts_via_email_create
+      description: Emails the receipts of the invoices (``ids``) that ``bulk_set_to_paid_documents``
+        returned as ``remaining_receipt_ids``, and answers with those it had no time
+        for in turn. An invoice no longer marked as paid gets no receipt and no row.
+      summary: Send the payment receipts that are left over
+      tags:
+      - commissioning
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkIdsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkIdsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkIdsRequest'
+        required: true
+      security:
+      - tenantBoundJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkEmailSendResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error response.
   /api/commissioning/bulk_set_to_paid_documents/:
     post:
       operationId: commissioning_bulk_set_to_paid_documents_create
@@ -16995,6 +17049,13 @@ paths:
       security:
       - tenantBoundJwtAuth: []
       responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseBulkSetAsExpectedResponse'
+          description: Booked, although the same item was already bought elsewhere
+            that week.
         '204':
           description: No response body
         '401':
@@ -32133,7 +32194,8 @@ components:
         sends another one with ``remaining_ids`` until none are left.
 
         ``results`` and ``errors`` hold the rows a background job's ``result`` has:
-        one per reseller for offers, per order for documents and reminders.
+        one per reseller for offers, per order for documents and reminders. Payment
+        receipts have one per invoice.
       properties:
         total_processed:
           type: integer
@@ -32502,6 +32564,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BulkOrderErrorRow'
+        remaining_receipt_ids:
+          type: array
+          items:
+            type: string
+          description: Invoices whose receipt the request had no time to send, for
+            ``bulk_send_payment_receipts_via_email``. Left out when there are none.
       required:
       - action
       - failed
@@ -32747,6 +32815,9 @@ components:
           nullable: true
         delivery_note_is_finalized:
           type: boolean
+        delivery_note_has_file:
+          type: boolean
+          description: As invoice_has_file, for the delivery note's PDF.
         delivery_note_has_been_sent_to_reseller:
           type: boolean
         delivery_note_has_been_sent_to_reseller_at:
@@ -32806,6 +32877,7 @@ components:
       - delivery_note_date
       - delivery_note_has_been_sent_to_reseller
       - delivery_note_has_been_sent_to_reseller_at
+      - delivery_note_has_file
       - delivery_note_id
       - delivery_note_is_finalized
       - delivery_note_number
@@ -46197,6 +46269,18 @@ components:
       - storage
       - unit
       - year
+    PurchaseBoughtElsewhere:
+      type: object
+      properties:
+        share_article_name:
+          type: string
+        seller_name:
+          type: string
+          nullable: true
+          description: Null for a purchase without a supplier.
+      required:
+      - seller_name
+      - share_article_name
     PurchaseBulkSetAsExpectedItemRequest:
       type: object
       properties:
@@ -46245,6 +46329,15 @@ components:
             $ref: '#/components/schemas/PurchaseBulkSetAsExpectedItemRequest'
       required:
       - selectedData
+    PurchaseBulkSetAsExpectedResponse:
+      type: object
+      properties:
+        bought_elsewhere:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseBoughtElsewhere'
+      required:
+      - bought_elsewhere
     PurchaseCostByWeek:
       type: object
       description: |-
@@ -46407,6 +46500,40 @@ components:
           type: boolean
       required:
       - verified
+    RenewalKeptStation:
+      type: object
+      description: |-
+        The renewal of a subscription that stays at its station while the
+        subscription's following deliveries move to another one.
+      properties:
+        valid_from:
+          type: string
+          format: date
+        delivery_station_name:
+          type: string
+        delivery_day_number:
+          type: integer
+      required:
+      - delivery_day_number
+      - delivery_station_name
+      - valid_from
+    RenewalKeptStationRequest:
+      type: object
+      description: |-
+        The renewal of a subscription that stays at its station while the
+        subscription's following deliveries move to another one.
+      properties:
+        valid_from:
+          type: string
+          format: date
+        delivery_station_name:
+          type: string
+        delivery_day_number:
+          type: integer
+      required:
+      - delivery_day_number
+      - delivery_station_name
+      - valid_from
     ReplaceMandateRequest:
       type: object
       description: |-
@@ -47263,8 +47390,8 @@ components:
     SarCoopShare:
       type: object
       description: |-
-        ``CoopShare`` row + PayableMixin + AdminConfirmableMixin
-        fields. ``member`` FK skipped (subject).
+        ``CoopShare`` row + CancellableMixin + PayableMixin +
+        AdminConfirmableMixin fields. ``member`` FK skipped (subject).
       properties:
         id:
           type: string
@@ -47273,10 +47400,20 @@ components:
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
           nullable: true
+        value_one_coop_share:
+          type: integer
         is_increase:
           type: boolean
         note:
           type: string
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_effective_at:
+          type: string
+          format: date
           nullable: true
         cancellation_reason:
           type: string
@@ -47289,9 +47426,21 @@ components:
           type: string
           format: date-time
           nullable: true
+        payback_due_date:
+          type: string
+          format: date
+          nullable: true
+        paid_back_date:
+          type: string
+          format: date
+          nullable: true
         admin_confirmed:
           type: boolean
         admin_confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        admin_rejected_at:
           type: string
           format: date-time
           nullable: true
@@ -47301,14 +47450,20 @@ components:
       required:
       - admin_confirmed
       - admin_confirmed_at
+      - admin_rejected_at
       - admin_rejection_reason
       - amount_of_coop_shares
       - cancellation_reason
+      - cancelled_at
+      - cancelled_effective_at
       - due_date
       - id
       - is_increase
       - note
       - paid_at
+      - paid_back_date
+      - payback_due_date
+      - value_one_coop_share
     SarCoopShareTransfer:
       type: object
       description: |-
@@ -48164,7 +48319,8 @@ components:
         ``Subscription`` row + TimeBoundMixin + AdminConfirmableMixin
         + CreatedMixin + CancellableMixin + WaitingListMixin.
         The share-type-variation collapses to its name (the part the
-        member would recognise from their dashboard); raw FK ids are
+        member would recognise from their dashboard), the station to its
+        name and the payment cycle to its choice; raw FK ids are
         skipped.
       properties:
         id:
@@ -48179,6 +48335,11 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+        payment_cycle:
+          type: string
+        default_delivery_station:
+          type: string
           nullable: true
         notice_period_duration:
           type: integer
@@ -48229,10 +48390,12 @@ components:
       - cancelled_at
       - cancelled_effective_at
       - created_at
+      - default_delivery_station
       - id
       - is_trial
       - notice_period_duration
       - on_waiting_list
+      - payment_cycle
       - price_per_delivery
       - quantity
       - share_type_variation
@@ -49792,6 +49955,11 @@ components:
           format: date
           nullable: true
           readOnly: true
+        renewal_kept_station:
+          allOf:
+          - $ref: '#/components/schemas/RenewalKeptStation'
+          readOnly: true
+          nullable: true
       required:
       - amount_of_donation_jokers
       - amount_of_jokers
@@ -49811,6 +49979,7 @@ components:
       - ordered_variation_name
       - ordered_variation_size_name
       - ordered_variation_type
+      - renewal_kept_station
       - requires_optin
       - share
       - share_content
@@ -51933,6 +52102,10 @@ components:
           type: string
           readOnly: true
           nullable: true
+        delivery_station_is_active:
+          type: boolean
+          readOnly: true
+          nullable: true
         cancellation_reason:
           type: string
           readOnly: true
@@ -52138,6 +52311,7 @@ components:
       - delivery_cycle
       - delivery_day_number
       - delivery_station_id
+      - delivery_station_is_active
       - delivery_station_name
       - display_id
       - donation_jokers_taken

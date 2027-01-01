@@ -10,7 +10,8 @@
   "intro": "A tenant's existing members and subscriptions are imported in a fixed order: reference data first, then members, then subscriptions. Subscriptions reference the earlier data by human-readable natural keys (member number, share type, size, …).",
   "stage1": {
     "title": "1. Set up reference data",
-    "body": "First create the data subscriptions reference: share types and their sizes (incl. prices), delivery stations and days, and the payment cycles."
+    "body": "First create the data subscriptions reference: share types and their sizes (incl. prices), delivery stations and days, and the payment cycles.",
+    "ask_admin": "An admin can add them under Configuration → $t(configuration.share_type_variations), $t(configuration.delivery_days) and $t(configuration.payments)."
   },
   "stage2": {
     "title": "2. Import members",

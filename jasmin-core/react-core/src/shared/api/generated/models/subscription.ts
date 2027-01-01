@@ -47,6 +47,8 @@ export interface Subscription {
   /** @nullable */
   readonly delivery_station_id: string | null;
   /** @nullable */
+  readonly delivery_station_is_active: boolean | null;
+  /** @nullable */
   readonly cancellation_reason: string | null;
   is_trial: boolean;
   /** @minimum 1 */

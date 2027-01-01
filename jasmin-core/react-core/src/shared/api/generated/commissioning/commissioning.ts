@@ -362,6 +362,7 @@ import type {
   PlotRequest,
   Purchase,
   PurchaseBulkSetAsExpectedRequest,
+  PurchaseBulkSetAsExpectedResponse,
   PurchaseCostByWeek,
   PurchaseRequest,
   Reseller,
@@ -2050,6 +2051,75 @@ export const useCommissioningBulkSendOffersViaEmailCreate = <TError = ErrorRespo
         TContext
       > => {
       return useMutation(getCommissioningBulkSendOffersViaEmailCreateMutationOptions(options), queryClient);
+    }
+    /**
+ * Emails the receipts of the invoices (``ids``) that ``bulk_set_to_paid_documents`` returned as ``remaining_receipt_ids``, and answers with those it had no time for in turn. An invoice no longer marked as paid gets no receipt and no row.
+ * @summary Send the payment receipts that are left over
+ */
+export const commissioningBulkSendPaymentReceiptsViaEmailCreate = (
+    bulkIdsRequest: BulkIdsRequest,
+ signal?: AbortSignal
+) => {
+
+
+      return axiosService<BulkEmailSendResult>(
+      {url: `/api/commissioning/bulk_send_payment_receipts_via_email/`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: bulkIdsRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getCommissioningBulkSendPaymentReceiptsViaEmailCreateMutationKey = () => ['commissioningBulkSendPaymentReceiptsViaEmailCreate'] as const;
+
+export const getCommissioningBulkSendPaymentReceiptsViaEmailCreateMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningBulkSendPaymentReceiptsViaEmailCreate>>, TError,CommissioningBulkSendPaymentReceiptsViaEmailCreateMutationVariables, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof commissioningBulkSendPaymentReceiptsViaEmailCreate>>, TError,CommissioningBulkSendPaymentReceiptsViaEmailCreateMutationVariables, TContext> => {
+
+const mutationKey = getCommissioningBulkSendPaymentReceiptsViaEmailCreateMutationKey();
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningBulkSendPaymentReceiptsViaEmailCreate>>, CommissioningBulkSendPaymentReceiptsViaEmailCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  commissioningBulkSendPaymentReceiptsViaEmailCreate(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommissioningBulkSendPaymentReceiptsViaEmailCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningBulkSendPaymentReceiptsViaEmailCreate>>>
+    export type CommissioningBulkSendPaymentReceiptsViaEmailCreateMutationBody = BulkIdsRequest
+    export type CommissioningBulkSendPaymentReceiptsViaEmailCreateMutationError = ErrorResponse
+    export type CommissioningBulkSendPaymentReceiptsViaEmailCreateMutationVariables = {data: BulkIdsRequest}
+
+    /**
+ * Emails the receipts of the invoices (``ids``) that ``bulk_set_to_paid_documents`` returned as ``remaining_receipt_ids``, and answers with those it had no time for in turn. An invoice no longer marked as paid gets no receipt and no row.
+ * @summary Send the payment receipts that are left over
+ */
+export const useCommissioningBulkSendPaymentReceiptsViaEmailCreate = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningBulkSendPaymentReceiptsViaEmailCreate>>, TError,CommissioningBulkSendPaymentReceiptsViaEmailCreateMutationVariables, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commissioningBulkSendPaymentReceiptsViaEmailCreate>>,
+        TError,
+        CommissioningBulkSendPaymentReceiptsViaEmailCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommissioningBulkSendPaymentReceiptsViaEmailCreateMutationOptions(options), queryClient);
     }
     /**
  * Mark invoices as paid or unpaid for multiple orders. Use ?undo=true to mark as unpaid.
@@ -25055,7 +25125,7 @@ export const commissioningPurchaseBulkSetAsExpectedCreate = (
 ) => {
 
 
-      return axiosService<void>(
+      return axiosService<PurchaseBulkSetAsExpectedResponse | void>(
       {url: `/api/commissioning/purchase/bulk_set_as_expected/`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: purchaseBulkSetAsExpectedRequest, signal

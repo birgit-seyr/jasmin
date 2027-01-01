@@ -10,7 +10,8 @@
  * ``Subscription`` row + TimeBoundMixin + AdminConfirmableMixin
  * + CreatedMixin + CancellableMixin + WaitingListMixin.
  * The share-type-variation collapses to its name (the part the
- * member would recognise from their dashboard); raw FK ids are
+ * member would recognise from their dashboard), the station to its
+ * name and the payment cycle to its choice; raw FK ids are
  * skipped.
  */
 export interface SarSubscription {
@@ -23,6 +24,9 @@ export interface SarSubscription {
      * @pattern ^-?\d{0,6}(?:\.\d{0,2})?$
      */
   price_per_delivery: string | null;
+  payment_cycle: string;
+  /** @nullable */
+  default_delivery_station: string | null;
   /** @nullable */
   notice_period_duration: number | null;
   valid_from: string;

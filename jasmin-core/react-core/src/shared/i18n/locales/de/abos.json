@@ -13,6 +13,8 @@
   "bulk_renew_skipped_heading": "Übersprungen (nicht verlängerbar):",
   "bulk_renew_without_slot_heading": "Verlängert, aber ohne Platz an $t(terms.the_station_dative):",
   "renewal_declined": "keine Verlängerung",
+  "renewal_overlap_tag": "doppelt?",
+  "renewal_overlap_notice": "Dieses Mitglied hat ab {{date}} bereits das Abo {{subscription}} für denselben $t(terms.share_type). Wird diese Verlängerung bestätigt, laufen beide Abos nebeneinander.",
   "renewal_delete_confirm": "Diese Verlängerung löschen? Das bisherige Abo endet dann zu seinem Enddatum und wird nicht mehr automatisch verlängert.",
   "renewal_reason": {
     "not_confirmed": "noch nicht bestätigt",
@@ -25,6 +27,7 @@
     "no_variation": "keine passende $t(terms.share_variation) deckt den neuen Zeitraum ab",
     "no_price": "kein Preis für den neuen Zeitraum hinterlegt",
     "dsd_coverage": "$t(terms.station)/Liefertag deckt den neuen Zeitraum nicht ab",
+    "end_before_start": "das gewählte Enddatum liegt vor dem neuen Beginn",
     "station_full": "$t(terms.station) ist im neuen Zeitraum voll",
     "invalid": "ungültig"
   },
@@ -138,6 +141,8 @@
   "waiting_list_reason_delivery_station_full": "$t(terms.station) voll",
   "waiting_list_reason_manual": "Manuell",
   "station_full_waiting_list": "voll – Warteliste",
+  "station_inactive_tag": "inaktiv",
+  "station_inactive_notice": "Für dieses Abo ist $t(terms.the_station) inaktiv und bekommt keine Mengen aus der Planung. Das Abo ist trotzdem möglich.",
   "sold_out": "voll",
   "waiting_list_notice": "Für diesen Zeitraum ist $t(terms.the_chosen_station) voll. Das Abo kommt auf die Warteliste. Wird ein Platz frei, bekommt das Mitglied eine E-Mail mit einem Link, um ihn innerhalb von 7 Tagen anzunehmen; danach gibt das Büro das Abo frei.",
   "waiting_list_notice_variation": "Diese $t(terms.share_variation) ist voll. Das Abo kommt auf die Warteliste. Wird ein Platz frei, bekommt das Mitglied eine E-Mail mit einem Link, um ihn innerhalb von 7 Tagen anzunehmen; danach gibt das Büro das Abo frei.",

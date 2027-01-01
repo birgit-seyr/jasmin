@@ -38,27 +38,27 @@ export const complexityPins = {
 
 // Longest function per file, blank lines and comments excluded.
 export const functionLengthPins = {
-  "src/features/abos/hooks/columns/useSubscriptionListColumns.tsx": 570,
-  "src/features/abos/modals/NewSubscriptionModal.tsx": 880,
-  "src/features/commissioning/hooks/useOrdersData.ts": 437,
-  "src/features/commissioning/modals/DeliveryStationDetailModal.tsx": 405,
-  "src/features/commissioning/modals/ShareTypeVariationModal.tsx": 426,
-  "src/features/commissioning/pages/Invoices.tsx": 543,
+  "src/features/abos/hooks/columns/useSubscriptionListColumns.tsx": 568,
+  "src/features/abos/modals/NewSubscriptionModal.tsx": 873,
+  "src/features/commissioning/hooks/useOrdersData.ts": 441,
+  "src/features/commissioning/modals/DeliveryStationDetailModal.tsx": 404,
+  "src/features/commissioning/modals/ShareTypeVariationModal.tsx": 423,
+  "src/features/commissioning/pages/Invoices.tsx": 536,
   "src/features/commissioning/pages/LoggingStorage.tsx": 425,
   "src/features/commissioning/pages/Orders.tsx": 455,
   "src/features/commissioning/pages/PlanningShareContentBase.tsx": 792,
-  "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 486,
+  "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 491,
   "src/features/commissioning/pages/PurchaseList.tsx": 456,
   "src/features/members/modals/CoopSharesModal.tsx": 420,
   "src/features/members/pages/Members.tsx": 697,
-  "src/shared/tables/BasicEditableTable/EditableTable.tsx": 703,
+  "src/shared/tables/BasicEditableTable/EditableTable.tsx": 702,
   "src/shared/tables/BasicEditableTable/useEditableTable.ts": 464,
 };
 
 // Total file length, blank lines and comments INCLUDED — a file you have to
 // scroll is a file you have to scroll.
 export const fileLengthPins = {
-  "src/features/abos/modals/NewSubscriptionModal.tsx": 1272,
+  "src/features/abos/modals/NewSubscriptionModal.tsx": 1268,
   "src/features/commissioning/pages/PlanningShareContentBase.tsx": 1167,
   "src/features/commissioning/pages/__tests__/DocumentationWaste.test.tsx": 1012,
 };

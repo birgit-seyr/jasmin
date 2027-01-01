@@ -16,4 +16,6 @@ export interface BulkSetToPaidResponse {
   failed: number;
   results: BulkSetToPaidResultRow[];
   errors?: BulkOrderErrorRow[];
+  /** Invoices whose receipt the request had no time to send, for ``bulk_send_payment_receipts_via_email``. Left out when there are none. */
+  remaining_receipt_ids?: string[];
 }

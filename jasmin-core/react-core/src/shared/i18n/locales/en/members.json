@@ -240,6 +240,7 @@
   "additional_subscription": "Additional subscription",
   "admin_confirmation_error": "Approval failed",
   "apply_station_to_future": "Apply delivery station to future deliveries as well",
+  "renewal_keeps_station": "The renewal from {{date}} stays at {{station}}. The change only applies to the deliveries before it.",
   "birth_date": "Date of birth",
   "cancelled": "Canceled",
   "cancelled_at_label": "Canceled on",

@@ -13,6 +13,8 @@
   "bulk_renew_skipped_heading": "Skipped (not renewable):",
   "bulk_renew_without_slot_heading": "Renewed, but without a place at the delivery station:",
   "renewal_declined": "no renewal",
+  "renewal_overlap_tag": "duplicate?",
+  "renewal_overlap_notice": "This member already has subscription {{subscription}} of the same share type from {{date}}. Once this renewal is confirmed, both subscriptions run side by side.",
   "renewal_delete_confirm": "Delete this renewal? The previous subscription then ends on its end date and is no longer renewed automatically.",
   "renewal_reason": {
     "not_confirmed": "not yet confirmed",
@@ -25,6 +27,7 @@
     "no_variation": "no matching size covers the new term",
     "no_price": "no price configured for the new term",
     "dsd_coverage": "delivery station/day doesn't reach the new term",
+    "end_before_start": "the chosen end date lies before the new start",
     "station_full": "delivery station is full in the new term",
     "invalid": "invalid"
   },
@@ -135,6 +138,8 @@
   "waiting_list_reason_delivery_station_full": "Station full",
   "waiting_list_reason_manual": "Manual",
   "station_full_waiting_list": "Full – waiting list",
+  "station_inactive_tag": "inactive",
+  "station_inactive_notice": "The delivery station of this subscription is inactive and gets no amounts from the planning. The subscription is possible all the same.",
   "sold_out": "Sold out",
   "waiting_list_notice": "The chosen delivery station is full for the selected period. The subscription joins the waiting list. When a place frees up, the member gets an email with a link to accept it within 7 days; the office then approves the subscription.",
   "waiting_list_notice_variation": "This size is sold out. The subscription joins the waiting list. When a place frees up, the member gets an email with a link to accept it within 7 days; the office then approves the subscription.",

@@ -33,6 +33,8 @@ export interface CombinedOrderOverview {
   /** @nullable */
   delivery_note_date: string | null;
   delivery_note_is_finalized: boolean;
+  /** As invoice_has_file, for the delivery note's PDF. */
+  delivery_note_has_file: boolean;
   delivery_note_has_been_sent_to_reseller: boolean;
   /** @nullable */
   delivery_note_has_been_sent_to_reseller_at: string | null;

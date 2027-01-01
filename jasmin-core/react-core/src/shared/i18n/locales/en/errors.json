@@ -29,6 +29,7 @@
   "subscription": {
     "contract_agreement_required": "The subscription contract hasn't been accepted — the subscription can't be created without it.",
     "start_too_soon": "The subscription can't start before {{earliest}}.",
+    "station_inactive": "This delivery station isn't taking deliveries at the moment. Please pick another one.",
     "end_beyond_term": "The subscription can't end after {{latest}}, the end of its term.",
     "too_many_awaiting_confirmation": "At most {{limit}} shares can wait for the office's confirmation at a time (already requested: {{awaiting}}). Please choose fewer or ask the office.",
     "additional_requires_base": "This is an additional share and can only be added when the member already has a base share active for the same period.",
@@ -408,7 +409,7 @@
     "member_role_needs_record": "The \"Member\" role comes with the member. Create the person on the members page.",
     "member_role_linked": "The \"Member\" role stays as long as a member belongs to this login.",
     "not_pending_invitation": "No pending invitation exists for this user.",
-    "roles_required": "Select at least one role for the new user.",
+    "roles_required": "Select at least one role.",
     "own_two_factor_reset": "Disable your own two-factor authentication in your profile."
   },
   "auth": {
@@ -535,6 +536,7 @@
     "not_draft": "This billing run has already been exported and cannot be re-exported.",
     "no_charges": "This billing run has no charges.",
     "invalid_collection_date": "The collection date must not be in the past.",
+    "collection_before_period": "The collection date must not be before the billing month. Earliest day: {{earliest}}.",
     "mixed_currency": "The due charges have different currencies. A billing run must use a single currency.",
     "charges_being_replanned": "Some charges due in this period are being regenerated right now. Try again in a moment."
   },

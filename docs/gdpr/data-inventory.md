@@ -112,6 +112,7 @@ paid for a cooperative share or had a regular subscription (see
 | `cancellation_reason` (also on `Subscription` and `CoopShare`; `MemberLoan.cancelled_reason`) | Communication | Why a membership, subscription, cooperative share or loan ended | Legitimate interest | Membership + 10y | Free text; cleared on erasure |
 | `admin_rejection_reason` (also on `Subscription`, `CoopShare` and `MemberLoan`) | Communication | Why the office declined an application | Legitimate interest | As long as the record | Free text; cleared on erasure |
 | `ShareDelivery.note` | Operational | The office's note on one of the member's deliveries | Legitimate interest | Membership + 10y | Free text; cleared on erasure |
+| `CoopShare.note` | Operational | The office's note on one of the member's cooperative shares | Legitimate interest | Membership + 10y | Free text; cleared on erasure |
 
 ### `commissioning.UserInvitation`
 
@@ -119,6 +120,16 @@ paid for a cooperative share or had a regular subscription (see
 |---|---|---|---|---|---|
 | `email` | Contact | Where the invite was sent | Contract | As long as the login it was sent for | Cleared when the login is erased, which also cancels an open invitation, so its link stops working. Kept until then: sending an invitation again and the retention of rejected applicants read the earlier ones |
 | `token` (UUID) | Auth | One-time invite secret | Contract | Same as row | Worthless once the invitation is accepted, cancelled or expired (7 days) |
+
+### `commissioning.Subscription` / `ShareDelivery` / `CoopShare`
+
+Their reasons and notes are listed under [`commissioning.Member`](#commissioningmember).
+
+| Field | Category | Purpose | Legal basis | Retention | Notes |
+|---|---|---|---|---|---|
+| `Subscription`: size (`share_type_variation`), `quantity`, `price_per_delivery`, `payment_cycle`, `valid_from`, `valid_until`, `is_trial`, `notice_period_duration`, `default_delivery_station_day`, number, and the dates of its confirmation, cancellation and waiting list | Membership / financial | What a member has subscribed to, for how long, at what price and at which station | Contract / Legal obligation | Forever, on the anonymised member | A running confirmed subscription blocks an erasure |
+| `ShareDelivery`: week and size (`share`), `delivery_station_day`, `joker_taken`, `donation_joker_taken`, `is_opted_in`, `optin_decided_at`, `optin_decided_by` | Membership | Which share goes to which station in a week, and whether the member skipped, donated or ordered it | Contract | Forever, on the anonymised member | Deliveries after the end of a cancelled subscription are deleted with the cancellation |
+| `CoopShare`: `amount_of_coop_shares`, `value_one_coop_share`, `due_date`, `paid_at`, `payback_due_date`, `paid_back_date`, and the dates of its confirmation and cancellation | Membership / financial | The cooperative shares a member holds, and what was paid in and paid back | Contract / Legal obligation | Forever, on the anonymised member | Shares still held, or paid for and not yet paid back, block an erasure. A request never confirmed and never paid that was rejected or cancelled is deleted with it |
 
 ### `commissioning.MemberLoan` / `CoopShareTransfer`
 
@@ -195,7 +206,8 @@ typed there by the office are cleared with it. An erasure doesn't reach:
 
 The host of a station can be a private person. Members see the contact, the
 access code and the group link only for the stations of their own running
-subscriptions.
+subscriptions. Where members and visitors choose a station, it is named by its
+company or its short name, never by the host's own name.
 
 | Field | Category | Purpose | Legal basis | Retention | Notes |
 |---|---|---|---|---|---|

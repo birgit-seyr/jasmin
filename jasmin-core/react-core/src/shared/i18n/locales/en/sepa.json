@@ -18,7 +18,6 @@
   "save": "Authorize mandate",
   "saved": "SEPA mandate saved.",
   "iban_required": "IBAN is required",
-  "iban_invalid": "Please enter a valid IBAN (15–34 characters).",
   "account_holder": "Account holder",
   "account_holder_required": "Please enter the account holder.",
   "must_accept_mandate": "Please accept the SEPA mandate text before continuing.",

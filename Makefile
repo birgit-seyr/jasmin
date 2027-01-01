@@ -265,13 +265,15 @@ vulture:
 	$(COMPOSE_DEV) exec backend vulture
 
 # --- Frontend (in the `frontend` container) ----------------------------------
+# The type-aware rules hold every file's types in memory, more than the 2 GB Node
+# allows itself in the container.
 .PHONY: lint
 lint:
-	$(COMPOSE_DEV) exec frontend npm run lint
+	$(COMPOSE_DEV) exec -e NODE_OPTIONS=--max-old-space-size=4096 frontend npm run lint
 
 .PHONY: lint-fix
 lint-fix:
-	$(COMPOSE_DEV) exec frontend npm run lint:fix
+	$(COMPOSE_DEV) exec -e NODE_OPTIONS=--max-old-space-size=4096 frontend npm run lint:fix
 
 # The per-file pins in eslint.hygiene-pins.js are ceilings, and `npm run lint`
 # cannot see below one: a file that improves keeps its old pin and is free to

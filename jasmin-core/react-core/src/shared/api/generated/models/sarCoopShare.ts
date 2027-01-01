@@ -7,8 +7,8 @@
  */
 
 /**
- * ``CoopShare`` row + PayableMixin + AdminConfirmableMixin
- * fields. ``member`` FK skipped (subject).
+ * ``CoopShare`` row + CancellableMixin + PayableMixin +
+ * AdminConfirmableMixin fields. ``member`` FK skipped (subject).
  */
 export interface SarCoopShare {
   id: string;
@@ -17,18 +17,29 @@ export interface SarCoopShare {
      * @pattern ^-?\d{0,8}(?:\.\d{0,2})?$
      */
   amount_of_coop_shares: string | null;
+  value_one_coop_share: number;
   is_increase: boolean;
   /** @nullable */
   note: string | null;
+  /** @nullable */
+  cancelled_at: string | null;
+  /** @nullable */
+  cancelled_effective_at: string | null;
   /** @nullable */
   cancellation_reason: string | null;
   /** @nullable */
   due_date: string | null;
   /** @nullable */
   paid_at: string | null;
+  /** @nullable */
+  payback_due_date: string | null;
+  /** @nullable */
+  paid_back_date: string | null;
   admin_confirmed: boolean;
   /** @nullable */
   admin_confirmed_at: string | null;
+  /** @nullable */
+  admin_rejected_at: string | null;
   /** @nullable */
   admin_rejection_reason: string | null;
 }

@@ -7,6 +7,204 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+### Before or after deploying
+
+- Where jasmin runs inside a host application, `HOST-CHANGES.md` lists what the
+  host has to do.
+- The migrations drop 18 database columns that no release since v2027.01.01 uses.
+  A server on an older build deploys v2027.01.01 first. After this deploy, a
+  rollback to a build older than v2027.01.01 is no longer possible, and
+  `scripts/rollback.sh` doesn't refuse it.
+- A farm's own version of an email now counts only for the language it was written
+  in. A farm that adapted only the English version so far sent it to German
+  recipients too, where no language was known for them; they now get jasmin's German
+  text. This lists each farm's language and the emails it has adapted, with their
+  language:
+
+      docker compose exec -T backend python manage.py shell -c "from apps.shared.tenants.sweep import for_each_tenant; from apps.notifications.models import EmailTemplate as T; for_each_tenant(lambda t: print(t.schema_name, t.tenant_language, list(T.objects.filter(is_customized=True).values_list('slug', 'language'))))"
+
+  Where the farm's own language is missing, tell the farm to adapt that version as
+  well.
+- Where a farm washes or cleans goods out of a long-term storage, its office counts the
+  long-term and short-term stock of these articles once after the deploy. Packing
+  planned before the deploy stays booked as it was until it is planned again.
+
+### Share planning
+
+- Washed or cleaned goods are now packed from the short-term storage first, where
+  washing and cleaning put them. Until now the packing was booked from the storage
+  with the least stock: with 100 kg unwashed, of which 60 were washed and packed,
+  40 kg were taken from the unwashed stock, so next week's washing list asked for
+  20 kg instead of 60. Only for farms with a long-term and a short-term harvest
+  storage.
+- Long-term planning with a total amount: a total that can't be split over the sizes
+  now says so and empties the amounts per share, instead of leaving those of the
+  split before. Such a row can only be saved once at least one amount per share is
+  entered.
+- A new article added from the long-term planning of vegetables or fruit no longer
+  starts with "purchased" ticked. Please check articles added there earlier: one the
+  farm grows itself may still be marked as purchased. The pages for additional shares
+  such as bread or honey keep the tick.
+- Around New Year, long-term planning and the stock log open on the year the current
+  week belongs to: on 1 January 2027 that is 2026, whose week 53 is still running.
+
+### Harvest and purchases
+
+- The harvest documentation now expects the same amount as the harvest list: the plan
+  less the free stock, plus the correction, in full packaging units if the farm rounds
+  up. "Save as expected" books that amount. Until now it booked the whole plan, so
+  goods already used from storage stayed in the stock and next week's list asked for
+  too little. Entries saved that way stay as they are; a stock count corrects the
+  balance.
+- The purchase documentation now expects the amount of the purchase list: the plan
+  less the stock, in full packaging units, plus the correction. Amounts the list adds
+  for the next week are not included.
+- Where the stock covers the whole plan, both pages expect 0. Please save this 0 too:
+  without an entry, the planned amount counts as harvested or bought. A harvest
+  recorded as 0 now shows as done on the phone.
+- "Save as expected" on the purchase documentation now tells the office when the same
+  article was already bought elsewhere that week, naming the article and the
+  supplier. Both purchases stay booked.
+
+### Orders, delivery notes and invoices
+
+- Offer proposals no longer count this week's harvest twice: Monday's stock for
+  resellers is taken without what the week itself has harvested or packed by then.
+  Please check open proposals created after this week's harvest had begun.
+- When an order's note can't be saved and the office has already opened another order
+  or left the page, the message says it was the order note and asks to enter it
+  again. A late answer no longer affects the note of the order opened meanwhile.
+- The lists of delivery notes and invoices mark a finalized delivery note whose PDF
+  was never stored with "PDF missing". A click on its download or PDF button creates
+  it.
+- When jasmin runs inside a host application and many invoices are marked as paid at
+  once, the remaining payment receipts are no longer dropped after ten seconds: the
+  page sends them one after another, shows the progress and names those of them that
+  could not be sent. Keep the page open until it is done.
+- The result of sending payment reminders names an order that was deleted in the
+  meantime as not sent. Until now it was left out: of five ticked, four were
+  reported.
+- On a phone or tablet, a customer's unsaved order amounts stay in view: the box with
+  "Discard" and "Save" is fixed to the bottom of the screen. Closing or reloading the
+  tab with unsaved amounts asks first. Logging out or opening another page of jasmin
+  still doesn't ask.
+
+### Subscriptions
+
+- Members and visitors can no longer subscribe at an inactive delivery station, and
+  the station picker leaves it out. The office can still enter and confirm such a
+  subscription, and sees a warning.
+- Visitors and members read a delivery station's company or short name, no longer the
+  first and last name of a private host. The registration offers only station days that
+  haven't ended, at active stations.
+- Moving a delivery and all following ones to another station now also moves the
+  unconfirmed renewal, if the new station runs and has room in the new term. Otherwise,
+  and for a confirmed renewal, a message says that the renewal stays at its station.
+- A renewal draft is marked "duplicate?" when the member already has another
+  subscription of the same share type from the day after the old term. The confirmation
+  says so too; both can still run side by side.
+- Rejecting a renewal now counts as "no renewal", like deleting it: the previous
+  subscription says so in the "Cancel by" column and can be renewed again with "Renew
+  selected". Until now a subscription whose renewal had been rejected could never be
+  renewed. Renewals rejected before this release can be renewed again too; their
+  "Cancel by" column doesn't say "no renewal".
+- The dialog for cancelling a subscription also names a confirmed renewal that is
+  already cancelled to a later date, and ends it in the same step if the box stays
+  ticked. Until now it went on delivering until that date without a word.
+- "Renew selected" now says when the chosen end date lies before a subscription's new
+  start, instead of only "invalid".
+- The office's dialog for a new subscription starts with a regular subscription each
+  time. Until now it opened still set to "trial" after a trial subscription had been
+  created or the dialog cancelled.
+- The dialog for importing existing subscriptions links the configuration pages only
+  for admins. Other office users read where an admin sets the data up.
+- A collection date before the billing month can no longer be picked for a collection
+  run, and a refused one names the earliest day. Until now only a general conflict was
+  shown.
+
+### Members
+
+- The payment plan on a member's page shows a clock instead of a check mark on a past
+  payment that is still planned or only partly paid, and a red mark on one that
+  failed. Its "next payment" mark is on the same date as the one above it: a date that
+  is already paid or has nothing to pay is skipped.
+- After a member has left, the details of a subscription show the day it really ended,
+  and the deliveries card no longer lists deliveries of a subscription that has ended.
+- The dialog for the SEPA mandate checks the IBAN's length and check digits at the
+  field, so a typing mistake shows before saving. A Maltese IBAN typed with spaces is
+  accepted.
+- The preview before approving a deletion also lists the reasons of declined
+  subscriptions, cooperative shares and loans, notes on cooperative shares and notes
+  on deliveries. They were always erased; only the preview left them out.
+- A member's data export also lists the value of their cooperative shares, when they
+  were cancelled and when they are or were paid back, and the payment cycle and
+  delivery station of each subscription.
+- The reason the office enters when it cancels a membership is no longer part of what
+  a member's own login can read from the member record. It stays in the data export.
+- Confirming a member's cooperative shares together with the member, and cancelling
+  them when the member leaves, is now recorded in the change log for each share.
+- An unexpected error while shortening one subscription's notice no longer undoes the
+  member's whole exit; the subscription is reported as still running instead.
+- After a failed load, a member's own shares, consents and pickup station, and the
+  email lists of the subscriptions, no longer read as "0", "none" or endless loading.
+  They say so and offer to try again.
+- A change under "My data" shows on the member's or customer's own page at once. A form
+  or consent text already open stays when a later refresh fails.
+
+### Signing in
+
+- The forms for choosing a new password ask for 12 characters, as the server does.
+  Until now they accepted 10, or 8 in the platform's dialogs, and the server then
+  refused the password.
+- The sign-up code is valid for 15 minutes from when it was sent and allows five
+  tries. Until now each wrong try started the 15 minutes again, and tries sent at the
+  same moment counted as one.
+- A password the platform operator sets for a farm's admin or user is saved without
+  spaces at its ends, as the login ignores them. Until now such a login never worked.
+  Whoever still has one sets a new password through "Forgot password".
+
+### Staff
+
+- An absence that couldn't be saved is taken back on the page. Until now its cross
+  could stay when the connection dropped.
+
+### Lists and pages
+
+- A change saved while the list is still reloading, for example just after returning
+  to the browser tab, no longer disappears until the next reload (delivery days, share
+  sizes, market prices, resellers, share deliveries, weekly share planning). The label
+  editor no longer creates a second template in that case.
+- The statistics of members, subscriptions, purchases and share weights say when they
+  can't be loaded and offer to try again, instead of looking empty.
+- So do the packing lists, the tour planning, long-term planning with a total amount (for
+  its subscriber counts and target weights), the capacity overview of the waiting list,
+  the invoice and delivery-note dialogs and several settings tables (delivery days,
+  share types and sizes, delivery pauses, users, station days, surcharges, code
+  mappings).
+- Saving the settings from a tab opened before the update no longer asks for the
+  password when no protected setting was changed.
+- If the connection fails just as jasmin opens, it tries again after 2, 5 and 15
+  seconds and when the tab is shown again. Until now the settings stayed at their
+  defaults until the page was reloaded or the browser reported a new connection, and
+  inside a host application the pages it hides were shown.
+
+### Operations
+
+- Recipients get an email in their language, or in the farm's where theirs isn't
+  known, also when the farm has adapted only the other language's version.
+- On the platform's tenant page a user's last role can no longer be removed without
+  giving another one. Such a user could sign in but open nothing. If a tenant page
+  shows "No roles" for somebody who still works there, give them their role again; the
+  login of an erased person has none on purpose. To lock somebody out, deactivate the
+  login on the farm's users page.
+- A change of a protected setting (billing, collection day, tax rates, onboarding
+  mode) is now written to the security log as a warning, as changes of the bank and
+  mail server details are. Until now it stood in the app's log only.
+- When jasmin runs inside a host application, the change log masks bank, contact and
+  address data and notes in full. Until now it kept the second half of each value.
+- `make release` pushes main and the tag together or not at all, and says how to
+  finish when the push fails.
+
 ## v2027.01.01
 
 ### Before or after deploying

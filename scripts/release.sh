@@ -80,7 +80,7 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 git fetch --quiet origin main --tags
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
-  echo "release: main and origin/main differ; pull or push first" >&2
+  echo "release: main and origin/main differ; pull or push first (a release commit together with its tag)" >&2
   exit 1
 fi
 
@@ -146,8 +146,25 @@ if [ -n "$(unreleased_of "$host_changes" | tr -d '[:space:]')" ]; then
   roll_into_release "$host_changes"
 fi
 
-git commit --quiet -m "release $tag"
-git tag -a "$tag" -m "$tag"
-git push --quiet origin main "$tag"
+if ! git commit --quiet -m "release $tag"; then
+  echo "release: the commit failed; undo the two documents and run this again:" >&2
+  echo "           git restore --staged --worktree $changelog $host_changes" >&2
+  exit 1
+fi
+if ! git tag -a "$tag" -m "$tag"; then
+  echo "release: the tag failed; undo the release commit and run this again:" >&2
+  echo "           git reset --keep HEAD~1" >&2
+  exit 1
+fi
+# Atomic: a tag published without its commit on main would be a release that
+# main doesn't contain.
+if ! git push --quiet --atomic origin main "$tag"; then
+  echo "release: the push failed; the release commit and the tag $tag are only on this machine" >&2
+  echo "release: if the connection or the login failed, this finishes the release:" >&2
+  echo "           git push --atomic origin main $tag" >&2
+  echo "release: if origin/main has moved, undo both, pull and run this again:" >&2
+  echo "           git tag -d $tag && git reset --keep HEAD~1 && git pull" >&2
+  exit 1
+fi
 
 echo "Released $tag. scripts/update.sh on the server deploys it once CI on this commit is green."

@@ -29,6 +29,7 @@
   "subscription": {
     "contract_agreement_required": "Die Zustimmung zum Abovertrag fehlt — ohne sie kann das Abo nicht angelegt werden.",
     "start_too_soon": "Das Abo kann frühestens am {{earliest}} starten.",
+    "station_inactive": "Gerade nimmt $t(terms.this_station) keine Lieferungen an. Bitte $t(terms.another_station_accusative) wählen.",
     "end_beyond_term": "Das Abo kann spätestens am {{latest}} enden, am Ende seiner Laufzeit.",
     "too_many_awaiting_confirmation": "Es können höchstens {{limit}} Anteile gleichzeitig auf die Bestätigung des Büros warten (schon angefragt: {{awaiting}}). Bitte weniger wählen oder das Büro fragen.",
     "additional_requires_base": "Dies ist ein Zusatzanteil und kann nur hinzugefügt werden, wenn das Mitglied im selben Zeitraum bereits einen Basisanteil hat.",
@@ -408,7 +409,7 @@
     "member_role_needs_record": "Die Rolle „Mitglied“ entsteht mit dem Mitglied. Bitte die Person auf der Mitgliederseite anlegen.",
     "member_role_linked": "Die Rolle „Mitglied“ bleibt, solange zu diesem Login ein Mitglied gehört.",
     "not_pending_invitation": "Für diesen User gibt es keine ausstehende Einladung.",
-    "roles_required": "Bitte mindestens eine Rolle für den neuen User auswählen.",
+    "roles_required": "Bitte mindestens eine Rolle auswählen.",
     "own_two_factor_reset": "Die eigene Zwei-Faktor-Authentifizierung wird im Profil deaktiviert."
   },
   "auth": {
@@ -535,6 +536,7 @@
     "not_draft": "Dieser Abrechnungslauf wurde bereits exportiert und kann nicht erneut exportiert werden.",
     "no_charges": "Dieser Abrechnungslauf enthält keine Abbuchungen.",
     "invalid_collection_date": "Das Abbuchungsdatum darf nicht in der Vergangenheit liegen.",
+    "collection_before_period": "Das Abbuchungsdatum darf nicht vor dem Abrechnungsmonat liegen. Frühester Tag: {{earliest}}.",
     "mixed_currency": "Die fälligen Abbuchungen haben unterschiedliche Währungen. Ein Lastschriftlauf muss eine einheitliche Währung haben.",
     "charges_being_replanned": "Einige in diesem Zeitraum fällige Abbuchungen werden gerade neu berechnet. Bitte in einem Moment erneut versuchen."
   },
