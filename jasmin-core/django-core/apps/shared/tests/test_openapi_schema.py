@@ -46,6 +46,7 @@ def test_openapi_schema_builds_without_warnings(tmp_path):
             str(PROJECT_ROOT / "manage.py"),
             "spectacular",
             "--validate",
+            "--fail-on-warn",
             "--file",
             str(out_file),
         ],

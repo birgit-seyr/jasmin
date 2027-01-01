@@ -705,7 +705,6 @@ class SubjectAccessMixin:
                 # Day-of-week numbers for the delivery / harvesting
                 # / packing / washing / cleaning workflow steps.
                 "day_number": order.day_number,
-                "last_possible_ordering_day": order.last_possible_ordering_day,
                 "harvesting_day": order.harvesting_day,
                 "packing_day": order.packing_day,
                 "washing_day": order.washing_day,

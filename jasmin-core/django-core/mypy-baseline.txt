@@ -2,7 +2,7 @@
 # Managed by scripts/mypy_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/mypy_baseline.py freeze
-# 212 finding(s).
+# 211 finding(s).
 
 apps/accounts/models.py: "_T" has no attribute "set_password"  [attr-defined]
 apps/accounts/services/auth_service.py: Argument 1 to "update_last_login" has incompatible type "None"; expected "type[JasminUser]"  [arg-type]
@@ -203,7 +203,6 @@ apps/shared/super_admin/models.py: "_T" has no attribute "set_password"  [attr-d
 apps/shared/super_admin/models.py: Incompatible return value type (got "_T", expected "SuperAdmin")  [return-value]
 apps/shared/super_admin/views/authentication.py: "SuperAdmin" has no attribute "is_super_admin"  [attr-defined]
 apps/shared/super_admin/views/authentication.py: "SuperAdmin" has no attribute "user_role"  [attr-defined]
-apps/shared/super_admin/viewsets.py: "Sequence[_SupportsHasPermission]" has no attribute "append"  [attr-defined]
 apps/shared/super_admin/viewsets.py: "Sequence[_SupportsHasPermission]" has no attribute "append"  [attr-defined]
 apps/shared/super_admin/viewsets.py: "Sequence[_SupportsHasPermission]" has no attribute "append"  [attr-defined]
 apps/shared/support/viewsets.py: Incompatible types in assignment (expression has type "None", variable has type "str")  [assignment]

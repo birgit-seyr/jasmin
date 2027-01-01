@@ -214,25 +214,28 @@ class TestMemberViewSet:
         assert row["coop_shares_value"] == "540.00"
 
     def test_filter_is_active(self, api_client, tenant):
-        MemberFactory(is_active=True)
-        MemberFactory(is_active=False)
+        active = MemberFactory(is_active=True)
+        inactive = MemberFactory(is_active=False)
         resp = api_client.get(self.URL, {"is_active": "true"})
-        for m in resp.data:
-            assert m["is_active"] is True
+        ids = {row["id"] for row in resp.data}
+        assert str(active.id) in ids
+        assert str(inactive.id) not in ids
 
     def test_filter_is_trial(self, api_client, tenant):
-        MemberFactory(is_trial=True)
-        MemberFactory(is_trial=False)
+        trial = MemberFactory(is_trial=True)
+        regular = MemberFactory(is_trial=False)
         resp = api_client.get(self.URL, {"is_trial": "true"})
-        for m in resp.data:
-            assert m["is_trial"] is True
+        ids = {row["id"] for row in resp.data}
+        assert str(trial.id) in ids
+        assert str(regular.id) not in ids
 
     def test_exclude_trial_members(self, api_client, tenant):
-        MemberFactory(is_trial=True)
-        MemberFactory(is_trial=False)
+        trial = MemberFactory(is_trial=True)
+        regular = MemberFactory(is_trial=False)
         resp = api_client.get(self.URL, {"exclude_trial_members": "true"})
-        for m in resp.data:
-            assert m["is_trial"] is False
+        ids = {row["id"] for row in resp.data}
+        assert str(regular.id) in ids
+        assert str(trial.id) not in ids
 
     def test_exclude_trial_members_false_keeps_everyone(self, api_client, tenant):
         """The flag is one-armed: an explicit false means "don't exclude", not
@@ -717,26 +720,31 @@ class TestSubscriptionViewSet:
         dsd = DeliveryStationDayFactory()
         m1 = MemberFactory()
         m2 = MemberFactory()
-        SubscriptionFactory(
+        trial = SubscriptionFactory(
             is_trial=True,
             member=m1,
             default_delivery_station_day=dsd,
         )
-        SubscriptionFactory(
+        regular = SubscriptionFactory(
             is_trial=False,
             member=m2,
             default_delivery_station_day=dsd,
         )
         resp = api_client.get(self.URL, {"is_trial": "true"})
-        for s in resp.data:
-            assert s["is_trial"] is True
+        ids = {row["id"] for row in resp.data}
+        assert str(trial.id) in ids
+        assert str(regular.id) not in ids
 
     def test_filter_by_member(self, api_client, tenant):
         sub = SubscriptionFactory()
-        member_id = sub.member.id
-        resp = api_client.get(self.URL, {"member": str(member_id)})
+        other = SubscriptionFactory(
+            default_delivery_station_day=sub.default_delivery_station_day
+        )
+        resp = api_client.get(self.URL, {"member": str(sub.member_id)})
         assert resp.status_code == status.HTTP_200_OK
-        assert len(resp.data) >= 1
+        ids = {row["id"] for row in resp.data}
+        assert str(sub.id) in ids
+        assert str(other.id) not in ids
 
     @pytest.mark.parametrize(("cycle", "expected"), [("WEEKLY", 4), ("ODD_WEEKS", 2)])
     def test_a_draft_names_the_deliveries_its_term_would_bring(
@@ -920,9 +928,12 @@ class TestCoopShareViewSet:
 
     def test_filter_by_member(self, api_client, tenant):
         cs = CoopShareFactory()
+        other = CoopShareFactory()
         resp = api_client.get(self.URL, {"member": str(cs.member.id)})
         assert resp.status_code == status.HTTP_200_OK
-        assert len(resp.data) >= 1
+        ids = {row["id"] for row in resp.data}
+        assert str(cs.id) in ids
+        assert str(other.id) not in ids
 
     def test_office_create_auto_confirms(self, api_client, tenant):
         """Office-created shares are confirmed by definition (the office is

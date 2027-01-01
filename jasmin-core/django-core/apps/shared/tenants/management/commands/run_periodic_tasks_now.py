@@ -23,6 +23,10 @@ Tasks that return ``None`` (most legacy tasks) just show the status
 + elapsed. Errors are caught per-task so one failing task doesn't
 abort the rest; the traceback is printed and execution continues.
 
+Exit code 1 when a task raised, a name is unknown, or both options are
+given. A sweep that handles a failing tenant itself (``for_each_tenant``)
+counts as ok; the operator gets its mail.
+
 Convention for new task summaries: return a flat ``dict[str, int]`` of
 the observations you'd want a dev/auditor to see at a glance — e.g.
 ``{"tenants_scanned": 1, "fresh_alerts": 0}``. Keep values primitive
@@ -37,7 +41,7 @@ from importlib import import_module
 from typing import Any
 
 from django.apps import apps
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.utils.module_loading import module_has_submodule
 from huey.api import PeriodicTask, TaskWrapper
 
@@ -112,14 +116,20 @@ class Command(BaseCommand):
         only = set(options.get("only") or [])
         skip = set(options.get("skip") or [])
         if only and skip:
-            self.stderr.write(
-                self.style.ERROR("--only and --skip are mutually exclusive")
+            raise CommandError("--only and --skip are mutually exclusive")
+
+        tasks = periodic_tasks()
+        known = {dotted_name.rsplit(".", 1)[1] for dotted_name, _ in tasks}
+        unknown = sorted((only | skip) - known)
+        if unknown:
+            raise CommandError(
+                f"Unknown periodic task(s): {', '.join(unknown)}. "
+                f"Known: {', '.join(sorted(known))}"
             )
-            return
 
         ran = 0
         failed = 0
-        for dotted_name, task in periodic_tasks():
+        for dotted_name, task in tasks:
             name = dotted_name.rsplit(".", 1)[1]
             if only and name not in only:
                 continue
@@ -153,6 +163,5 @@ class Command(BaseCommand):
         self.stdout.write("")
         summary = f"Ran {ran} task(s); {failed} failed."
         if failed:
-            self.stdout.write(self.style.ERROR(summary))
-        else:
-            self.stdout.write(self.style.SUCCESS(summary))
+            raise CommandError(summary)
+        self.stdout.write(self.style.SUCCESS(summary))

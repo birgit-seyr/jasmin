@@ -282,25 +282,32 @@ def create_user_with_invite(*, data: dict[str, Any], created_by: JasminUser) -> 
 _ADMIN_SETTABLE_STATUSES = {"active", "inactive"}
 
 
-def refuse_if_last_active_admin(*, user: JasminUser, attempted: str) -> None:
-    """Refuse an action that would leave the tenant with no administrator.
+def another_active_admin_remains(user: JasminUser) -> bool:
+    """Whether the tenant keeps an active admin besides ``user``.
 
-    Demotion and deactivation both reach zero admins, so both take this guard
-    and the SAME lock. Serialising matters: without it, a concurrent demote-A
-    and deactivate-B each read the OTHER as "another active admin" under READ
-    COMMITTED, both pass, and both commit. The xact-scoped lock makes the
-    second block until the first commits, then re-read the reduced admin set
-    and be correctly refused. There is no in-app recovery from zero admins —
-    only an out-of-band super-admin grant.
+    Every change that can take an admin away (demotion, deactivation, erasure,
+    the platform's role change) asks here, under one lock held to the end of
+    the caller's transaction. Without it, a concurrent demote-A and
+    deactivate-B each read the OTHER as "another active admin" under READ
+    COMMITTED, both pass, and both commit. Call it inside that transaction, in
+    the tenant's schema.
     """
     acquire_advisory_xact_lock("admin_role:mutation")
-    another_active_admin_exists = (
+    return (
         get_user_model()
         .objects.filter(roles__contains=[Role.ADMIN], is_active=True)
         .exclude(pk=user.pk)
         .exists()
     )
-    if not another_active_admin_exists:
+
+
+def refuse_if_last_active_admin(*, user: JasminUser, attempted: str) -> None:
+    """Refuse an action that would leave the tenant with no administrator.
+
+    There is no in-app recovery from zero admins, only an out-of-band
+    super-admin grant.
+    """
+    if not another_active_admin_remains(user):
         raise AdminUserError(
             f"Cannot {attempted} the last active admin — the tenant would be "
             "left without an administrator.",

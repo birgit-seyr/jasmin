@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import BindingDict
 
+from apps.accounts.serializers import AdminUserRowSerializer
 from apps.authz.permissions import IsStaff, has_any_role
 from core.errors import JasminError
 
@@ -365,6 +366,7 @@ class LinkedUserInfoMixin:
 
     LINKED_USER_ATTR = "user"
 
+    @extend_schema_field(AdminUserRowSerializer(allow_null=True))
     def get_linked_user_info(self, obj) -> dict | None:
         user = getattr(obj, self.LINKED_USER_ATTR, None)
         if user is None:
@@ -398,6 +400,15 @@ class LinePricingFieldsMixin:
         return fields
 
 
+class TaxBreakdownRowSerializer(serializers.Serializer):
+    """One VAT rate of a document: decimal strings."""
+
+    rate = serializers.CharField()
+    netto = serializers.CharField()
+    tax = serializers.CharField()
+    brutto = serializers.CharField()
+
+
 class TaxBreakdownFieldMixin:
     """Adds ``tax_breakdown`` to a parent document serializer (Order /
     DeliveryNote / Invoice). Decimals are converted to strings so the JSON
@@ -417,6 +428,7 @@ class TaxBreakdownFieldMixin:
         fields["tax_breakdown"] = field
         return fields
 
+    @extend_schema_field(TaxBreakdownRowSerializer(many=True))
     def get_tax_breakdown(self, obj) -> list[dict]:
         return [
             {

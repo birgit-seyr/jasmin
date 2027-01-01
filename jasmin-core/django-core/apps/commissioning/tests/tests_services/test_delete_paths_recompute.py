@@ -1,10 +1,8 @@
-"""Movement-recompute invariant: any path that cascade-removes theoretical
-HARVEST/PURCHASE/WASH/CLEAN movements must re-cascade snapshots + re-derive
-actual corrections, capturing BOTH the content movements AND the theoretical
-half — else the stock projection is left permanently stale. Locks the service
-delete (delete_share_planning), the Forecast-delete viewset, the
-wipe-and-rebuild replace_share_planning, the ShareContent DELETE
-endpoint, and the theoretical-object DELETE endpoints.
+"""Deleting, clearing or re-planning a planned share content takes its planned
+harvest or purchase and its packed amount out of the stock. What was really
+harvested or bought stays: the actual correction, netted against the plan while
+there was one, counts in full once the plan is gone, and the stored balance
+agrees with the movement ledger.
 """
 
 from __future__ import annotations
@@ -18,10 +16,17 @@ import time_machine
 from django.urls import reverse
 
 from apps.commissioning.models import (
+    CurrentStockBalance,
+    Harvest,
     MovementShareArticle,
+    Purchase,
     ShareContent,
 )
 from apps.commissioning.models.choices import MovementTypeOptions
+from apps.commissioning.services.current_balance_service import CurrentBalanceService
+from apps.commissioning.services.documentation_service import (
+    GenericDocumentationService,
+)
 from apps.commissioning.services.order_content_service import OrderContentService
 from apps.commissioning.services.planning_slots import PlanningSlot
 from apps.commissioning.services.recompute import recompute_shares
@@ -47,17 +52,11 @@ YEAR, WEEK = 2026, 15
 
 pytestmark = pytest.mark.usefixtures("clock_before_the_planned_weeks")
 
-_RECALC = (
-    "apps.commissioning.services.theoretical_objects.recalculate_actual_corrections"
-)
-_CASCADE = (
-    "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements"
-)
 
-
-def _build_harvest_share_content():
+def _build_harvest_share_content(*, purchased=False):
     """A ShareContent with a forecast + real demand → after recompute it owns a
-    theoretical HARVEST movement (is_theoretical) that cascades on delete."""
+    theoretical HARVEST movement (is_theoretical) that cascades on delete. A
+    ``purchased`` article has no forecast, and a PURCHASE movement instead."""
     storage = StorageFactory(is_short_term_harvest_storage=True)
     sdd = SharesDeliveryDayFactory(day_number=2)
     stv = ShareTypeVariationFactory()
@@ -66,14 +65,16 @@ def _build_harvest_share_content():
     )
     station = DeliveryStationFactory()
     dsd = DeliveryStationDayFactory(delivery_station=station, delivery_day=sdd)
-    article = ShareArticleFactory()
-    forecast = ForecastFactory(
-        share_article=article,
-        year=YEAR,
-        delivery_week=WEEK,
-        size="M",
-        storage=storage,
-    )
+    article = ShareArticleFactory(is_purchased=purchased)
+    forecast = None
+    if not purchased:
+        forecast = ForecastFactory(
+            share_article=article,
+            year=YEAR,
+            delivery_week=WEEK,
+            size="M",
+            storage=storage,
+        )
     sc = ShareContent.objects.create(
         share=share,
         share_article=article,
@@ -107,171 +108,124 @@ def _has_theoretical_harvest_movement():
     ).exists()
 
 
-def _captured_includes_theoretical_harvest(recalc_mock):
-    captured = list(recalc_mock.call_args[0][0])
-    return any(
-        m.movement_type == MovementTypeOptions.HARVEST and m.is_theoretical
-        for m in captured
+def _assert_stock(article, amount):
+    """The article's stored balance, and that the ledger agrees with it. Only
+    this article's drift counts: transactional tests leave rows behind."""
+    stored = CurrentStockBalance.objects.get(share_article=article)
+    assert stored.balance == Decimal(amount)
+    drift = CurrentBalanceService.get_drift()
+    assert [row for row in drift if row["entity"][0] == str(article.id)] == []
+
+
+def _document_eight(model, article):
+    """Document 8 on the placeholder the planner wrote for the 5 it planned:
+    5 planned + 3 correction - 5 packed leave 3."""
+    GenericDocumentationService.update_with_related_objects(
+        model.objects.get(share_article=article), {"amount": Decimal("8")}
+    )
+    _assert_stock(article, "3")
+
+
+def _slot(article):
+    return PlanningSlot(
+        year=YEAR,
+        delivery_week=WEEK,
+        share_article_id=str(article.id),
+        unit="KG",
+        size="M",
     )
 
 
 @pytest.mark.django_db
 class TestDeletePathsRecompute:
-    def test_delete_share_planning_recalcs_with_theoretical_movement(self, tenant):
+    def test_deleting_the_planning_leaves_the_real_harvest(self, tenant):
         article, _forecast, _sc = _build_harvest_share_content()
-        assert _has_theoretical_harvest_movement()  # precondition
+        _document_eight(Harvest, article)
 
-        with patch(_RECALC) as recalc, patch(_CASCADE) as cascade:
-            ShareContentService().delete_share_planning(
-                slot=PlanningSlot(
-                    year=YEAR,
-                    delivery_week=WEEK,
-                    share_article_id=str(article.id),
-                    unit="KG",
-                    size="M",
-                ),
-            )
+        ShareContentService().delete_share_planning(slot=_slot(article))
 
-        cascade.assert_called_once()
-        recalc.assert_called_once()
-        assert _captured_includes_theoretical_harvest(recalc), (
-            "delete_share_planning must capture the cascaded theoretical HARVEST "
-            "movement (not just the SHARECONTENT half) and re-derive corrections"
-        )
+        _assert_stock(article, "8")
 
-    def test_delete_share_planning_defers_cascade_after_theoretical(self, tenant):
-        # Lock-order guard: the theoretical_sum pass
-        # (recalculate_actual_corrections) must run BEFORE the single
-        # current_balance cascade (cascade_for_movements), and the cascade must
-        # be DEFERRED (collect_movements passed) so it runs exactly once — else
-        # delete_share_planning inverts the global theoretical_sum ->
-        # current_balance order and can AB/BA-deadlock a concurrent count/recompute.
-        from unittest.mock import Mock
-
-        article, _forecast, _sc = _build_harvest_share_content()
-        assert _has_theoretical_harvest_movement()
-
-        manager = Mock()
-        with patch(_RECALC, manager.recalc), patch(_CASCADE, manager.cascade):
-            ShareContentService().delete_share_planning(
-                slot=PlanningSlot(
-                    year=YEAR,
-                    delivery_week=WEEK,
-                    share_article_id=str(article.id),
-                    unit="KG",
-                    size="M",
-                ),
-            )
-
-        called = [c[0] for c in manager.mock_calls]
-        assert "recalc" in called and "cascade" in called
-        assert called.index("recalc") < called.index("cascade"), (
-            "theoretical_sum pass must precede the current_balance cascade"
-        )
-        # Deferred into a single current_balance pass.
-        assert manager.recalc.call_args.kwargs.get("collect_movements") is not None
-        manager.cascade.assert_called_once()
-
-    def test_forecast_delete_recalcs_with_theoretical_movement(
-        self, api_client, tenant
-    ):
+    def test_deleting_the_forecast_leaves_the_real_harvest(self, api_client, tenant):
         # On Monday of week 15 the forecast's week is the current one, which
         # the forecast endpoint does not refuse as read-only.
         with time_machine.travel(datetime.datetime(2026, 4, 6, 12, 0), tick=False):
-            _article, forecast, sc = _build_harvest_share_content()
-            assert _has_theoretical_harvest_movement()
+            article, forecast, sc = _build_harvest_share_content()
+            _document_eight(Harvest, article)
 
-            with patch(_RECALC) as recalc, patch(_CASCADE) as cascade:
-                resp = api_client.delete(reverse("forecast-detail", args=[forecast.id]))
+            resp = api_client.delete(reverse("forecast-detail", args=[forecast.id]))
 
         assert resp.status_code in (200, 204), resp.content
         assert not ShareContent.objects.filter(id=sc.id).exists()  # cascaded away
-        cascade.assert_called_once()
-        recalc.assert_called_once()
-        assert _captured_includes_theoretical_harvest(recalc)
+        _assert_stock(article, "8")
 
-    def test_replace_share_planning_nonempty_recalcs_with_theoretical_movement(
-        self, tenant
-    ):
-        # The wipe-and-rebuild (non-empty) branch of replace_share_planning
-        # must capture the theoretical half + re-derive corrections, like
-        # delete_share_planning. The rebuild also recalcs internally, so our
-        # capture-driven call is the LAST one (read via call_args).
+    def test_replanning_nets_the_real_harvest_against_the_new_plan(self, tenant):
+        """3 planned + 5 correction - 3 packed."""
         article, _forecast, sc = _build_harvest_share_content()
-        assert _has_theoretical_harvest_movement()
-        data = {
-            "year": YEAR,
-            "delivery_week": WEEK,
-            f"day_{sc.share.delivery_day_id}_variation_"
-            f"{sc.share.share_type_variation_id}": "3",
-        }
-
-        with patch(_RECALC) as recalc, patch(_CASCADE) as cascade:
-            ShareContentService().replace_share_planning(
-                slot=PlanningSlot(
-                    year=YEAR,
-                    delivery_week=WEEK,
-                    share_article_id=str(article.id),
-                    unit="KG",
-                    size="M",
-                ),
-                data=data,
-            )
-
-        cascade.assert_called()
-        recalc.assert_called()
-        assert _captured_includes_theoretical_harvest(recalc), (
-            "replace_share_planning (non-empty) must capture the cascaded "
-            "theoretical HARVEST movement and re-derive corrections"
+        _document_eight(Harvest, article)
+        cell = (
+            f"day_{sc.share.delivery_day_id}"
+            f"_variation_{sc.share.share_type_variation_id}"
         )
 
-    def test_replace_share_planning_empty_clear_recalcs_with_theoretical_movement(
-        self, tenant
-    ):
-        # Empty-clear branch: clearing every cell rebuilds/drops rows and
-        # cascades their theoretical movements; the dropped/cleared dimensions'
-        # actual corrections must still be re-derived (not just snapshots).
-        article, _forecast, _sc = _build_harvest_share_content()
-        assert _has_theoretical_harvest_movement()
-        # Empty payload (no day-variation cells) → the empty-clear branch.
-        data = {"year": YEAR, "delivery_week": WEEK}
+        ShareContentService().replace_share_planning(
+            slot=_slot(article), data={cell: "3"}
+        )
 
-        with patch(_RECALC) as recalc, patch(_CASCADE) as cascade:
-            ShareContentService().replace_share_planning(
-                slot=PlanningSlot(
-                    year=YEAR,
-                    delivery_week=WEEK,
-                    share_article_id=str(article.id),
-                    unit="KG",
-                    size="M",
-                ),
-                data=data,
-            )
+        _assert_stock(article, "5")
 
-        cascade.assert_called()
-        recalc.assert_called()
-        assert _captured_includes_theoretical_harvest(recalc)
+    def test_replanning_onto_another_day_leaves_the_real_harvest(self, tenant):
+        """The new day has no subscriber, so nothing is planned for it, and the
+        harvest stays on the day the plan left."""
+        article, _forecast, sc = _build_harvest_share_content()
+        _document_eight(Harvest, article)
+        other_day = SharesDeliveryDayFactory(day_number=4, default_harvesting_day=3)
+        DeliveryStationDayFactory(
+            delivery_station=sc.delivery_station, delivery_day=other_day
+        )
+        cell = f"day_{other_day.id}_variation_{sc.share.share_type_variation_id}"
 
-    def test_share_content_perform_destroy_recalcs_with_theoretical_movement(
-        self, tenant
-    ):
-        # ShareContentViewSet.perform_destroy must capture both halves +
-        # recalc. The endpoint's queryset is is_finalized-only, so the override is
-        # exercised directly (route wiring verified separately via reverse()).
+        ShareContentService().replace_share_planning(
+            slot=_slot(article), data={cell: "3"}
+        )
+
+        planned = ShareContent.objects.get(share_article=article)
+        assert planned.share.delivery_day_id == other_day.id
+        _assert_stock(article, "8")
+
+    def test_clearing_a_forecast_row_leaves_the_real_harvest(self, tenant):
+        article, _forecast, sc = _build_harvest_share_content()
+        _document_eight(Harvest, article)
+
+        ShareContentService().replace_share_planning(slot=_slot(article), data={})
+
+        sc.refresh_from_db()
+        assert sc.amount is None
+        _assert_stock(article, "8")
+
+    def test_clearing_a_row_without_forecast_leaves_the_real_purchase(self, tenant):
+        article, _forecast, sc = _build_harvest_share_content(purchased=True)
+        _document_eight(Purchase, article)
+
+        ShareContentService().replace_share_planning(slot=_slot(article), data={})
+
+        assert not ShareContent.objects.filter(id=sc.id).exists()
+        _assert_stock(article, "8")
+
+    def test_deleting_a_share_content_leaves_the_real_harvest(self, tenant):
+        # The endpoint serves only finalized contents, so the delete is called
+        # directly.
         from apps.commissioning.viewsets.share_planning_viewsets import (
             ShareContentViewSet,
         )
 
-        _article, _forecast, sc = _build_harvest_share_content()
-        assert _has_theoretical_harvest_movement()
+        article, _forecast, sc = _build_harvest_share_content()
+        _document_eight(Harvest, article)
 
-        with patch(_RECALC) as recalc, patch(_CASCADE) as cascade:
-            ShareContentViewSet().perform_destroy(sc)
+        ShareContentViewSet().perform_destroy(sc)
 
-        assert not ShareContent.objects.filter(id=sc.id).exists()
-        cascade.assert_called()
-        recalc.assert_called()
-        assert _captured_includes_theoretical_harvest(recalc)
+        assert not ShareContent.objects.filter(share_article=article).exists()
+        _assert_stock(article, "8")
 
 
 def _stock_lock_kinds(delete) -> list[str]:
@@ -314,6 +268,15 @@ class TestDeletePathsLockOrder:
         self._assert_in_order(
             _stock_lock_kinds(
                 lambda: OrderContentService.delete_order_content(line["id"])
+            )
+        )
+
+    def test_deleting_the_planning(self, tenant):
+        article, _forecast, _sc = _build_harvest_share_content()
+
+        self._assert_in_order(
+            _stock_lock_kinds(
+                lambda: ShareContentService().delete_share_planning(slot=_slot(article))
             )
         )
 

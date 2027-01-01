@@ -126,10 +126,6 @@ class WaitingListMixin(models.Model):
             setattr(self, field, value)
 
     @property
-    def is_awaiting_confirmation(self) -> bool:
-        return self.waiting_list_status == self.WaitingListStatus.SPOT_AVAILABLE
-
-    @property
     def has_expired_notification(self) -> bool:
         return (
             self.notification_expires_at is not None

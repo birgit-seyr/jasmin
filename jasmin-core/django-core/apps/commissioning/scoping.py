@@ -38,7 +38,6 @@ __all__ = [
     "own_reseller_id",
     "own_member_id",
     "enforce_own_reseller",
-    "enforce_own_member",
 ]
 
 
@@ -122,7 +121,7 @@ def scope_to_finalized(
 #
 # These wrap the generic `apps.authz.scoping.enforce_owner` /
 # `get_owner_id` with the user-attr names commissioning uses, so call
-# sites read as `enforce_own_member(request, member_id)` rather than
+# sites read as `enforce_own_reseller(request, reseller_id)` rather than
 # leaking the attribute string into every view.
 
 
@@ -154,8 +153,3 @@ def enforce_own_reseller(
         user_attr="linked_reseller",
         privileged_roles=privileged_roles,
     )
-
-
-def enforce_own_member(request, target_id) -> None:
-    """Reject a non-privileged caller targeting another member."""
-    enforce_owner(request, target_id, user_attr="member_profile")

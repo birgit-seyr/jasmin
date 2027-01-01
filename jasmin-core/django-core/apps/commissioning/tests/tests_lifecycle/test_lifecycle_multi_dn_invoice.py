@@ -629,6 +629,30 @@ class TestSummaryInvoiceFromMultipleDeliveryNotes:
         assert data["first_delivery_date"] is None
         assert data["last_delivery_date"] is None
 
+    def test_each_vat_rate_has_the_fields_its_type_declares(self, tenant):
+        from apps.commissioning.serializers.resellers_serializer import (
+            InvoiceResellerSerializer,
+        )
+        from apps.commissioning.serializers.serializers_mixin import (
+            TaxBreakdownRowSerializer,
+        )
+
+        _ensure_settings(connection.tenant)
+        order = _make_order_with_lines(
+            ResellerFactory(),
+            article_lines=[(Decimal("2"), Decimal("3.50"), Decimal("7"))],
+            crate_lines=[(2, Decimal("1.50"), Decimal("19"))],
+        )
+        delivery_note = DeliveryNoteService.create_from_order(order=order)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+
+        rows = InvoiceResellerSerializer(invoice).data["tax_breakdown"]
+
+        assert len(rows) == 2
+        for row in rows:
+            assert set(row) == set(TaxBreakdownRowSerializer().fields)
+            assert all(isinstance(value, str) for value in row.values())
+
     def test_crate_only_dn_is_traceable_and_not_double_billable(self, tenant):
         """A crate-only delivery note (no article lines) must be uniquely
         traceable to its invoice and billable at most once. Its article M2M is

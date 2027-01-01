@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.accounts.choices import MembershipStatus, ThemeChoices
+from apps.accounts.choices import AccountStatus, MembershipStatus, ThemeChoices
 from apps.shared.languages import LanguageChoices
 
 # Column widths the request payloads are written into: ``JasminUser.first_name``
@@ -383,7 +383,7 @@ class AdminUserRowSerializer(serializers.Serializer):
     last_name = serializers.CharField(allow_blank=True)
     roles = serializers.ListField(child=serializers.CharField())
     user_language = serializers.CharField(allow_null=True)
-    account_status = serializers.CharField()
+    account_status = serializers.ChoiceField(choices=AccountStatus.choices)
     is_active = serializers.BooleanField()
     date_joined = serializers.DateTimeField(allow_null=True)
     last_login = serializers.DateTimeField(allow_null=True)

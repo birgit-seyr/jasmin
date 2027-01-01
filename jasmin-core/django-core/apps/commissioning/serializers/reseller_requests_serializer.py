@@ -70,6 +70,23 @@ class BulkDocumentResultRowSerializer(serializers.Serializer):
     invoice_number = serializers.CharField(required=False)
 
 
+class BulkOrderErrorRowSerializer(serializers.Serializer):
+    """A per-order failure row in a bulk response.
+
+    Produced by ``format_order_error`` (and the inline error rows in the
+    set-to-paid handler, which additionally carry ``invoice_number``)."""
+
+    order_id = serializers.CharField()
+    # Null for an id that names no order.
+    order_number = serializers.CharField(allow_null=True)
+    error = serializers.CharField()
+    code = serializers.CharField(required=False)
+    details = serializers.DictField(required=False)
+    success = serializers.BooleanField()
+    # Only the set-to-paid "already paid" / "not paid, cannot undo" rows carry this.
+    invoice_number = serializers.CharField(required=False)
+
+
 class BulkOperationResponseSerializer(serializers.Serializer):
     """Shared response shape for bulk operations."""
 
@@ -78,21 +95,7 @@ class BulkOperationResponseSerializer(serializers.Serializer):
     successful = serializers.IntegerField()
     failed = serializers.IntegerField()
     results = serializers.ListField(child=BulkDocumentResultRowSerializer())
-    errors = serializers.ListField(child=serializers.DictField(), required=False)
-
-
-class BulkOrderErrorRowSerializer(serializers.Serializer):
-    """A per-order failure row in a bulk response.
-
-    Produced by ``format_order_error`` (and the inline error rows in the
-    set-to-paid handler, which additionally carry ``invoice_number``)."""
-
-    order_id = serializers.CharField()
-    order_number = serializers.CharField()
-    error = serializers.CharField()
-    success = serializers.BooleanField()
-    # Only the set-to-paid "already paid" / "not paid, cannot undo" rows carry this.
-    invoice_number = serializers.CharField(required=False)
+    errors = serializers.ListField(child=BulkOrderErrorRowSerializer(), required=False)
 
 
 class BulkDeleteResultRowSerializer(serializers.Serializer):
@@ -159,6 +162,15 @@ class BulkCopyOffersResponseSerializer(serializers.Serializer):
 # --- Summary Invoice ---
 
 
+class SummaryInvoiceOrderRowSerializer(serializers.Serializer):
+    """One order a summary invoice bills, with its delivery note."""
+
+    order_id = serializers.CharField()
+    order_number = serializers.CharField()
+    delivery_note_id = serializers.CharField()
+    delivery_note_number = serializers.CharField()
+
+
 class BulkCreateSummaryInvoiceResponseSerializer(serializers.Serializer):
     invoice_id = serializers.CharField()
     invoice_number = serializers.CharField()
@@ -166,7 +178,7 @@ class BulkCreateSummaryInvoiceResponseSerializer(serializers.Serializer):
     sum_brutto = serializers.CharField()
     total_orders_included = serializers.IntegerField()
     total_line_items = serializers.IntegerField()
-    included_orders = serializers.ListField(child=serializers.DictField())
+    included_orders = serializers.ListField(child=SummaryInvoiceOrderRowSerializer())
     success = serializers.BooleanField()
     errors = serializers.ListField(child=serializers.DictField(), required=False)
     partial_success = serializers.BooleanField(required=False)

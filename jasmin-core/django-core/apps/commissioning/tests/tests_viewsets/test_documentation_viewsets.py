@@ -6,7 +6,6 @@ import datetime
 from decimal import Decimal
 from functools import cache
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 import time_machine
@@ -16,6 +15,7 @@ from rest_framework import status
 from apps.commissioning.constants import PURCHASE_DAY
 from apps.commissioning.models import (
     AdditionalTheoreticalPurchase,
+    CurrentStockBalance,
     Forecast,
     ForecastOfferGroup,
     ForecastShareTypeVariation,
@@ -23,6 +23,10 @@ from apps.commissioning.models import (
     MovementShareArticle,
     Purchase,
     Waste,
+)
+from apps.commissioning.services.current_balance_service import CurrentBalanceService
+from apps.commissioning.services.documentation_service import (
+    GenericDocumentationService,
 )
 from apps.commissioning.tests.factories import (
     ForecastFactory,
@@ -68,11 +72,12 @@ class TestPlotViewSet:
         assert len(resp.data) >= 1
 
     def test_filter_is_active(self, api_client, tenant):
-        PlotFactory(is_active=True)
-        PlotFactory(is_active=False)
+        active = PlotFactory(is_active=True)
+        inactive = PlotFactory(is_active=False)
         resp = api_client.get(self.URL, {"is_active": "true"})
-        for p in resp.data:
-            assert p["is_active"] is True
+        ids = {row["id"] for row in resp.data}
+        assert str(active.id) in ids
+        assert str(inactive.id) not in ids
 
     def test_create_plot(self, api_client, tenant):
         resp = api_client.post(
@@ -1458,40 +1463,54 @@ class TestUpdateAdditionalTheoreticalAmount:
         assert additional == [(ENTRY_YEAR, ENTRY_WEEK, Decimal("4.00"), "edited")]
 
 
-_CASCADE = (
-    "apps.commissioning.services.snapshot_service.SnapshotService.cascade_for_movements"
-)
-
-
 @pytest.mark.django_db
-class TestMovementSourceDeleteRecascades:
-    """Deleting a Harvest/Purchase/Waste cascade-deletes its movement, so
-    perform_destroy must re-cascade stock snapshots for the affected entity (the
-    plain DRF destroy never recomputes)."""
+class TestDeletingAnEntryUpdatesTheStock:
+    """The movement of a deleted harvest, purchase or waste goes with it, and
+    the stored balance follows."""
 
     @pytest.mark.parametrize(
-        "factory,viewset_name,fk",
+        "model,url_name,stock_with_entry",
         [
-            (HarvestFactory, "HarvestViewSet", "harvest"),
-            (PurchaseFactory, "PurchaseViewSet", "purchase"),
-            (WasteFactory, "WasteViewSet", "waste"),
+            (Harvest, "harvest-detail", "30"),
+            (Purchase, "purchase-detail", "30"),
+            (Waste, "waste-detail", "10"),
         ],
     )
-    def test_delete_recascades_snapshots(self, tenant, factory, viewset_name, fk):
-        from apps.commissioning.viewsets import documentation_viewsets
-
-        instance = factory()
-        movement = MovementShareArticleFactory(
-            share_article=instance.share_article, **{fk: instance}
+    def test_the_stock_returns_to_what_it_was(
+        self, api_client, tenant, model, url_name, stock_with_entry
+    ):
+        article = ShareArticleFactory(is_purchased=model is Purchase)
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        MovementShareArticleFactory(
+            share_article=article,
+            storage=storage,
+            amount=Decimal("20"),
+            movement_type="INVENTORY",
         )
-        viewset_cls = getattr(documentation_viewsets, viewset_name)
+        entry = GenericDocumentationService.create_with_related_objects(
+            model,
+            {
+                "year": 2026,
+                "delivery_week": 15,
+                "day_number": 1,
+                "share_article": article,
+                "unit": "KG",
+                "size": "M",
+                "storage": storage,
+                "amount": Decimal("10"),
+            },
+        )
+        stock = CurrentStockBalance.objects.get(share_article=article)
+        assert stock.balance == Decimal(stock_with_entry)
 
-        with patch(_CASCADE) as cascade:
-            viewset_cls().perform_destroy(instance)
+        resp = api_client.delete(reverse(url_name, args=[entry.pk]))
 
-        cascade.assert_called_once()
-        captured = list(cascade.call_args[0][0])
-        assert any(m.id == movement.id for m in captured)
+        assert resp.status_code == status.HTTP_204_NO_CONTENT
+        stock.refresh_from_db()
+        assert stock.balance == Decimal("20")
+        # Only this article's: transactional tests leave rows behind.
+        drift = CurrentBalanceService.get_drift()
+        assert [row for row in drift if row["entity"][0] == str(article.id)] == []
 
 
 # ---------------------------------------------------------------------------

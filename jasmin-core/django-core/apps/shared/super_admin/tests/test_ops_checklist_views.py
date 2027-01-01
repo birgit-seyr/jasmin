@@ -1,4 +1,4 @@
-"""Tests for ``views/ops_checklist.py`` — super-admin ops checklist.
+"""Tests for ``ops_checklist_viewsets.py`` — super-admin ops checklist.
 
 ``OpsChecklistItem`` / ``OpsChecklistRun`` live in the **public schema**
 (``apps.shared.super_admin`` is in ``SHARED_APPS``), so the test fixture
@@ -25,7 +25,7 @@ from apps.shared.super_admin.models import (
     OpsChecklistRun,
     SuperAdmin,
 )
-from apps.shared.super_admin.viewsets import OpsChecklistViewSet
+from apps.shared.super_admin.ops_checklist_viewsets import OpsChecklistViewSet
 
 
 @pytest.fixture

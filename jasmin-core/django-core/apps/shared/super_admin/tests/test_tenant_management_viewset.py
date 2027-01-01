@@ -874,6 +874,52 @@ class TestUpdateUserRoles:
         admin.refresh_from_db()
         assert "admin" not in admin.roles
 
+    def test_a_role_change_moves_updated_at(self, factory, tenant, super_admin):
+        target = JasminUserFactory(roles=["office"])
+        before = target.updated_at
+        request = factory.patch(
+            f"/tenants/{tenant.id}/users/{target.id}/roles/",
+            {"roles": ["staff"]},
+            format="json",
+        )
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        response = _dispatch(
+            {"patch": "update_user_roles"}, request, pk=tenant.id, user_id=target.id
+        )
+
+        assert response.status_code == 200
+        target.refresh_from_db()
+        assert target.updated_at > before
+
+    @pytest.mark.parametrize("force", [False, True])
+    def test_only_a_checked_demotion_takes_the_admin_lock(
+        self, factory, tenant, super_admin, force
+    ):
+        JasminUserFactory(roles=["admin"])  # another active admin
+        admin = JasminUserFactory(roles=["admin"])
+        request = factory.patch(
+            f"/tenants/{tenant.id}/users/{admin.id}/roles/",
+            {"roles": ["office"], "force": force},
+            format="json",
+        )
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        with patch(
+            "apps.accounts.services.user_admin_service.acquire_advisory_xact_lock"
+        ) as lock:
+            response = _dispatch(
+                {"patch": "update_user_roles"}, request, pk=tenant.id, user_id=admin.id
+            )
+
+        assert response.status_code == 200
+        if force:
+            lock.assert_not_called()
+        else:
+            lock.assert_called_once_with("admin_role:mutation")
+
 
 @pytest.mark.django_db
 class TestMemberRoleFollowsTheMemberRecord:

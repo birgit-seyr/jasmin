@@ -34,8 +34,7 @@ def amount_per_pu_or_one(offer: Offer | None) -> Decimal | int:
 def order_identity_dict(order) -> dict[str, Any]:
     """Order identity + day-schedule block shared by the order-content row,
     the unused-offer placeholder, and the order-metadata serializer.
-    ``None`` → the placeholder defaults (null identity, unfinalized). Callers
-    that also expose ``last_possible_ordering_day`` add it themselves."""
+    ``None`` → the placeholder defaults (null identity, unfinalized)."""
     return {
         "order_id": order.id if order else None,
         "order_number": order.display_number if order else None,
@@ -84,7 +83,6 @@ def serialize_order_content(order_content: OrderContent) -> dict[str, Any]:
         # See serialize_unused_offer for the placeholder counterpart.
         "is_placeholder": False,
         **order_identity_dict(order_content.order),
-        "last_possible_ordering_day": order_content.order.last_possible_ordering_day,
         "offer": offer.id if offer else None,
         "offer_name": offer_name(offer),
         "offer_available_amount": offer.amount if offer else None,
@@ -137,7 +135,6 @@ def serialize_unused_offer(offer: Offer, tax_rate: Decimal | None) -> dict[str, 
         "id": offer.id,
         "is_placeholder": True,
         **order_identity_dict(None),
-        "last_possible_ordering_day": None,
         **delivery_note_identity_dict(None),
         **invoice_identity_dict(None),
         "offer": offer.id,

@@ -334,12 +334,11 @@ class OrderContentSerializer(
         queryset=Reseller.objects.all(), write_only=True
     )
     # An empty work day of a new order takes the delivery day's order default,
-    # or the service refuses it (``order.day_missing``); the deadline may stay empty.
+    # or the service refuses it (``order.day_missing``).
     harvesting_day = _order_day_field()
     packing_day = _order_day_field()
     washing_day = _order_day_field()
     cleaning_day = _order_day_field()
-    last_possible_ordering_day = _order_day_field()
     NAME_FIELDS = ["share_article_name"]
     order_id = serializers.CharField(read_only=True)
     order_number = serializers.CharField(read_only=True)
@@ -450,7 +449,6 @@ class OrderContentItemSerializer(serializers.Serializer):
     packing_day = serializers.IntegerField(allow_null=True)
     washing_day = serializers.IntegerField(allow_null=True)
     cleaning_day = serializers.IntegerField(allow_null=True)
-    last_possible_ordering_day = serializers.IntegerField(allow_null=True)
     offer = serializers.CharField(allow_null=True)
     offer_name = serializers.CharField(allow_null=True)
     offer_available_amount = serializers.DecimalField(

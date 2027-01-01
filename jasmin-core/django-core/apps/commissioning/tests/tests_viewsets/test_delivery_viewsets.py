@@ -72,10 +72,12 @@ class TestDeliveryStationViewSet:
         assert len(resp.data) >= 1
 
     def test_filter_is_active(self, api_client, tenant):
-        DeliveryStationFactory(is_active=True)
-        DeliveryStationFactory(is_active=False)
+        active = DeliveryStationFactory(is_active=True)
+        inactive = DeliveryStationFactory(is_active=False)
         resp = api_client.get(self.URL, {"is_active": "true"})
-        assert all(s["is_active"] for s in resp.data)
+        ids = {row["id"] for row in resp.data}
+        assert str(active.id) in ids
+        assert str(inactive.id) not in ids
 
     def test_short_name_takes_150_characters(self, api_client, tenant):
         created = api_client.post(self.URL, {"short_name": "A" * 150}, format="json")

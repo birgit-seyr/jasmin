@@ -145,7 +145,6 @@ class TestDropOrderDays:
             packing_day=4,
             washing_day=4,
             cleaning_day=None,
-            last_possible_ordering_day=6,
         )
 
         drop_customer_order_days(line)

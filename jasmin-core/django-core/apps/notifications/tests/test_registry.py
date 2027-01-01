@@ -89,10 +89,12 @@ def test_default_language_is_in_supported():
     assert DEFAULT_LANGUAGE in SUPPORTED_LANGUAGES
 
 
+@pytest.mark.parametrize("ext", ["html", "txt"])
 @pytest.mark.parametrize("spec", all_specs(), ids=lambda s: s.slug)
-def test_default_html_template_exists_in_default_language(spec):
-    """Every shipped slug MUST have an HTML template in DEFAULT_LANGUAGE."""
-    path = template_path(spec.default_template, DEFAULT_LANGUAGE, "html")
+def test_default_template_exists_in_default_language(spec, ext):
+    """Every shipped slug MUST have both bodies in DEFAULT_LANGUAGE: an email
+    with one of them missing isn't sent."""
+    path = template_path(spec.default_template, DEFAULT_LANGUAGE, ext)
     # ``select_template`` raises TemplateDoesNotExist on miss.
     select_template([path])
 

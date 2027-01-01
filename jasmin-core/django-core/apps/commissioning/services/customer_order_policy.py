@@ -216,9 +216,7 @@ def ordering_deadline(
     ``default_last_possible_ordering_time`` or else at the day's end; ``None``
     while the day sets no deadline. A weekday after the delivery day falls in
     the week before, as the order's work days do, so a Friday deadline for a
-    Tuesday delivery is the Friday before it. An order's own
-    ``last_possible_ordering_day`` doesn't move it, as the page doesn't read
-    it."""
+    Tuesday delivery is the Friday before it."""
     last_day = order_day.default_last_possible_ordering_day
     if last_day is None:
         return None
@@ -235,11 +233,10 @@ def drop_customer_order_days(line: dict[str, Any]) -> None:
     """Drop the order's days from a customer's new order ``line``.
 
     The order's harvesting, washing, cleaning and packing days schedule the
-    farm's work for it, and they and its ordering deadline are office staff's
-    to set. The order page sends none, so a sent one is dropped rather than
-    refused and no client's order fails over it: a new order takes the delivery
-    day's defaults, and an existing one keeps its days
-    (``order_days.apply_order_days``).
+    farm's work for it and are office staff's to set. The order page sends
+    none, so a sent one is dropped rather than refused and no client's order
+    fails over it: a new order takes the delivery day's defaults, and an
+    existing one keeps its days (``order_days.apply_order_days``).
     """
     for field in ORDER_DAY_FIELDS:
         line.pop(field, None)

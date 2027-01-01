@@ -22,7 +22,6 @@ class SeasonFactory(factory.django.DjangoModelFactory):
 
     valid_from = factory.LazyFunction(lambda: datetime.date(2026, 1, 5))  # a Monday
     valid_until = factory.LazyFunction(lambda: datetime.date(2026, 12, 27))  # a Sunday
-    weeks_without_delivery = factory.LazyFunction(list)
 
 
 class StorageFactory(factory.django.DjangoModelFactory):

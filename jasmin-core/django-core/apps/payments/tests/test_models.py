@@ -4,7 +4,6 @@ Covers:
     - BillingProfile.clean() validation for SEPA mandates
     - BillingProfile.is_sepa_ready property
     - ChargeSchedule immutability rules in `save()`
-    - ChargeSchedule.is_open property
 """
 
 from __future__ import annotations
@@ -228,21 +227,3 @@ class TestChargeScheduleImmutability:
         # only raise if the guard SELECT found the locked row), so we don't
         # re-assert the update query shape here (it also picks up auditlog's
         # own change-diff SELECT, which is noise for this lock).
-
-
-@pytest.mark.django_db
-class TestChargeScheduleIsOpen:
-    @pytest.mark.parametrize(
-        "status,expected",
-        [
-            (ChargeStatus.PLANNED, True),
-            (ChargeStatus.ISSUED, True),
-            (ChargeStatus.PARTIAL, True),
-            (ChargeStatus.PAID, False),
-            (ChargeStatus.FAILED, False),
-            (ChargeStatus.WAIVED, False),
-        ],
-    )
-    def test_is_open(self, tenant, member, subscription, status, expected):
-        c = _make_charge(member, subscription, status=status)
-        assert c.is_open is expected

@@ -20,6 +20,7 @@ from unittest.mock import Mock, patch
 import pytest
 from django.core import mail
 from django.core.mail import get_connection
+from django.template import Engine, TemplateDoesNotExist, TemplateSyntaxError
 
 from apps.notifications.models import EmailLog, EmailTemplate
 from apps.shared.tenants.email_service import EmailService
@@ -302,6 +303,63 @@ class TestEmailDispatch:
         rows = EmailLog.objects.exclude(id__in=before_ids)
         assert [row.status for row in rows] == ["failed", "failed"]
         assert all(row.error.startswith(error) for row in rows)
+
+    @pytest.mark.parametrize(
+        "get_template",
+        [
+            pytest.param({"side_effect": TemplateSyntaxError("broken")}, id="syntax"),
+            pytest.param({"side_effect": TemplateDoesNotExist("gone")}, id="missing"),
+            pytest.param(
+                {"return_value": Mock(render=Mock(side_effect=TypeError("broken")))},
+                id="render",
+            ),
+        ],
+    )
+    def test_an_email_whose_template_cannot_be_rendered_is_not_sent(
+        self, tenant, email_config, get_template
+    ):
+        mail.outbox.clear()
+        before = EmailLog.objects.count()
+
+        with patch.object(Engine, "get_template", **get_template):
+            sent = EmailService(schema_name=tenant.schema_name).send_email(
+                slug="tenants.smtp_test",
+                to_emails=["maria@example.org"],
+                context={"tenant_name": "Test Tenant"},
+                language="en",
+            )
+
+        assert sent is False
+        assert mail.outbox == []
+        assert EmailLog.objects.count() == before
+
+    def test_a_missing_german_template_falls_back_to_the_english_one(
+        self, tenant, email_config
+    ):
+        mail.outbox.clear()
+        load_template = Engine.get_template
+
+        def without_german(engine, template_name):
+            if ".de." in template_name:
+                raise TemplateDoesNotExist(template_name)
+            return load_template(engine, template_name)
+
+        with patch.object(Engine, "get_template", without_german):
+            sent = EmailService(schema_name=tenant.schema_name).send_email(
+                slug="accounts.password_reset",
+                to_emails=["maria@example.org"],
+                context={
+                    "tenant_name": "Test Tenant",
+                    "user": {"first_name": "Maria"},
+                    "reset_url": "https://app.example.org/reset/abc",
+                    "expires_minutes": "60",
+                },
+                language="de",
+            )
+
+        assert sent is True
+        assert "Hi Maria" in mail.outbox[0].body
+        assert "Hi Maria" in mail.outbox[0].alternatives[0][0]
 
     def test_no_config_returns_false(self, tenant):
         # No TenantEmailConfig at all → service should bail out, not crash.

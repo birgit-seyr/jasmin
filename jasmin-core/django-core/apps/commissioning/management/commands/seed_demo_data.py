@@ -228,11 +228,7 @@ def _create_article(
         for_markets=True,
         organic_status=ShareArticle.OrganicStatus.ORGANIC,
         default_movement_unit=article.unit,
-        default_offer_unit=article.unit,
-        default_harvesting_unit=article.unit,
-        default_packing_boxes_unit=article.unit,
         default_commissioning_unit=article.unit,
-        default_market_unit=article.unit,
         default_crate_harvest=crates[article.crate],
         default_crate_reseller=crates[article.reseller_crate or article.crate],
         # A farm with two or more stations sees both of these; one at a third
@@ -276,7 +272,6 @@ def _create_extra_articles(monday: date) -> None:
             is_extra=True,
             is_sold_to_resellers=True,
             default_movement_unit=UnitOptions.PCS,
-            default_offer_unit=UnitOptions.PCS,
         )
         ShareArticleNetPrice.objects.create(
             share_article=extra,

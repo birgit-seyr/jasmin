@@ -85,7 +85,7 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.ERROR(
                 f"\n{len(drifts)} drifted invoice(s) detected. "
-                "Investigate immediately — see security.log."
+                "Investigate immediately; the invoices are listed above."
             )
         )
         sys.exit(1)

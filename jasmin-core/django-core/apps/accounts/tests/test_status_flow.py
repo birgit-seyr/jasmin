@@ -21,6 +21,7 @@ import datetime
 from unittest.mock import patch
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
@@ -127,17 +128,26 @@ class TestJasminUserStatus:
         user.refresh_from_db()
         assert user.is_active is False
 
-    def test_set_roles_rejects_invalid(self, tenant):
-        from django.core.exceptions import ValidationError
-
+    def test_save_drops_an_unknown_role(self, tenant):
         user = JasminUserFactory()
-        with pytest.raises(ValidationError):
-            user.set_roles(["notarealrole"])
+        user.roles = ["notarealrole", Role.STAFF]
+        user.save()
+        user.refresh_from_db()
+        assert user.roles == [Role.STAFF]
 
-    def test_set_roles_dedupes_and_preserves_order(self, tenant):
+    def test_save_dedupes_roles_and_preserves_their_order(self, tenant):
         user = JasminUserFactory()
-        user.set_roles([Role.STAFF, Role.OFFICE, Role.STAFF])
+        user.roles = [Role.STAFF, Role.OFFICE, Role.STAFF]
+        user.save()
+        user.refresh_from_db()
         assert user.roles == [Role.STAFF, Role.OFFICE]
+
+    def test_clean_refuses_an_unknown_role(self, tenant):
+        user = JasminUserFactory()
+        user.roles = ["notarealrole"]
+        with pytest.raises(ValidationError) as exc:
+            user.clean()
+        assert "roles" in exc.value.message_dict
 
 
 # --------------------------------------------------------------------------- #

@@ -9,6 +9,7 @@ from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 from drf_spectacular.utils import (
+    OpenApiResponse,
     PolymorphicProxySerializer,
     extend_schema,
     extend_schema_view,
@@ -277,16 +278,10 @@ class TenantViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
 
 
 class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
-    # Tenant settings drive tax rates, year-numbering rules and other
-    # operational config — office is the role that manages them in the UI
-    # (existing tests demonstrate this expected UX). Staff at large may
-    # read so the office UI can display current settings for context.
-    # Year-numbering changes after documents exist are gated by a
-    # Python-level check inside ``update_current_settings``.
-    # Read needs IsStaff (not IsAuthenticated) because customers /
-    # resellers must not see SMTP creds or tax rates; write needs
-    # IsOffice because ``update_current_settings`` rewrites tenant-
-    # wide pricing config.
+    # Read and write are both the office tier's: the row holds tax rates,
+    # billing and numbering rules. Everyone else gets the settings their pages
+    # need with the tenant (``TenantViewSet``). Year-numbering changes after
+    # documents exist are refused inside ``update_current_settings``.
     #
     # GenericViewSet + explicit ``list``: settings versions are written
     # ONLY through ``update_current_settings`` (close current version,
@@ -653,18 +648,7 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
     @action(detail=False, methods=["get"], url_path="locked_settings")
     def locked_settings(self, request: Request) -> Response:
         """Return year-based numbering settings that cannot be changed
-        because documents already exist for the calling tenant.
-
-        Permission note: ``RolePermissionsMixin`` routes every ``@action``
-        — regardless of HTTP method — through ``write_permission``. So
-        this GET is gated by ``IsOffice``, NOT ``IsStaff`` (which only
-        covers ``list`` / ``retrieve``). That matches the intent: only
-        office configures these flags, so only office needs to know
-        which ones are locked. If a future use case needs IsStaff (or
-        broader) read access without the office gate, add this action
-        name to ``public_read_actions`` or split it onto a method-aware
-        mixin.
-        """
+        because documents already exist for the calling tenant."""
         locked: list[str] = []
         for setting_field, (model_path, _label) in YEAR_BASED_SETTING_TO_MODEL.items():
             from django.utils.module_loading import import_string
@@ -752,11 +736,8 @@ class TenantEmailConfigViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
         return config
 
     @extend_schema(
-        # Explicit single-object response: spectacular's list-action
-        # default would declare ``TenantEmailConfig[]`` while the view
-        # returns one object.
         responses={
-            200: TenantEmailConfigSerializer,
+            200: OpenApiResponse(response=TenantEmailConfigSerializer),
             401: ErrorResponseSerializer,
             403: ErrorResponseSerializer,
         },

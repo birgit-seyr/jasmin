@@ -259,11 +259,11 @@ def _build_member_queryset(request: Request, *, filtered: bool) -> QuerySet[Memb
         .order_by("-payback_due_date")
         .values("payback_due_date")[:1]
     )
-    # The member's coop shares awaiting office confirmation, the queryset form
-    # of ``AdminConfirmableMixin.is_pending``; none for a rejected applicant,
-    # whose shares can't be confirmed. Drives the gold "needs confirmation"
-    # badge on the Members table's coop-shares button + the member-detail card.
-    # Subquery so it doesn't fan out / clash with the other coop-share aggregates.
+    # The member's coop shares awaiting office confirmation; none for a rejected
+    # applicant, whose shares can't be confirmed. Drives the gold "needs
+    # confirmation" badge on the Members table's coop-shares button + the
+    # member-detail card. Subquery so it doesn't fan out / clash with the other
+    # coop-share aggregates.
     coop_shares_pending_count_sq = (
         CoopShare.objects.filter(
             member=OuterRef("pk"),

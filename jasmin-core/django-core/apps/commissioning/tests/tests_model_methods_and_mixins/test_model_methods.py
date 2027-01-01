@@ -338,30 +338,10 @@ def _make_subscription(tenant, **overrides):
 
 @pytest.mark.django_db
 class TestSubscriptionProperties:
-    @time_machine.travel("2026-06-15")
-    def test_is_current_true(self, tenant):
-        sub = _make_subscription(tenant)
-        assert sub.is_current is True
-
-    @time_machine.travel("2027-03-01")
-    def test_is_current_false_when_past(self, tenant):
-        sub = _make_subscription(tenant)
-        assert sub.is_current is False
-
-    @time_machine.travel("2025-06-01")
-    def test_is_current_false_when_future(self, tenant):
-        sub = _make_subscription(tenant)
-        assert sub.is_current is False
-
     @time_machine.travel("2027-01-01")
     def test_is_expired_true(self, tenant):
         sub = _make_subscription(tenant)
         assert sub.is_expired is True
-
-    @time_machine.travel("2026-12-20T12:00:00+00:00")
-    def test_days_until_expiry(self, tenant):
-        sub = _make_subscription(tenant)
-        assert sub.days_until_expiry == 7  # Dec 20 to Dec 27
 
 
 # ---------------------------------------------------------------------------

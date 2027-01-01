@@ -1,9 +1,5 @@
-"""Shared infrastructure for the super-admin tenant management API.
-
-The actual endpoints have moved to ``apps.shared.super_admin.viewsets``
-(see :class:`TenantManagementViewSet`). This module retains only
-:class:`SuperAdminJWTAuthentication` — the JWT auth class that resolves
-the ``user_id`` claim against the public-schema ``SuperAdmin`` model.
+""":class:`SuperAdminJWTAuthentication`, the JWT auth class that resolves the
+``user_id`` claim against the public-schema ``SuperAdmin`` model.
 """
 
 from __future__ import annotations

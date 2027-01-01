@@ -36,23 +36,27 @@ class TestDetectPersona:
     def test_member_is_member_persona(self, tenant):
         user = JasminUserFactory(roles=["member"])
         MemberFactory(user=user)
-        assert GDPRService.detect_persona(user) is Persona.MEMBER
+        subject = ErasureSubject.of_user(user)
+        assert GDPRService.detect_subject_persona(subject) is Persona.MEMBER
 
     def test_reseller_only_is_customer_persona(self, tenant):
         user = JasminUserFactory(roles=["member"])
         ResellerFactory(linked_user=user)
-        assert GDPRService.detect_persona(user) is Persona.CUSTOMER
+        subject = ErasureSubject.of_user(user)
+        assert GDPRService.detect_subject_persona(subject) is Persona.CUSTOMER
 
     def test_no_member_no_reseller_is_staff_persona(self, tenant):
         user = JasminUserFactory(roles=["office"])
-        assert GDPRService.detect_persona(user) is Persona.STAFF
+        subject = ErasureSubject.of_user(user)
+        assert GDPRService.detect_subject_persona(subject) is Persona.STAFF
 
     def test_member_who_is_also_reseller_is_member_persona(self, tenant):
         # The stricter registry obligation governs — MEMBER wins the label.
         user = JasminUserFactory(roles=["member"])
         MemberFactory(user=user)
         ResellerFactory(linked_user=user)
-        assert GDPRService.detect_persona(user) is Persona.MEMBER
+        subject = ErasureSubject.of_user(user)
+        assert GDPRService.detect_subject_persona(subject) is Persona.MEMBER
 
 
 @pytest.mark.django_db

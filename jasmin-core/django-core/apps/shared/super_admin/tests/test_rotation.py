@@ -27,12 +27,12 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 from apps.commissioning.tests.conftest import make_step_up_token
 from apps.commissioning.tests.factories import JasminUserFactory
 from apps.shared.super_admin.models import OpsChecklistItem, SuperAdmin
+from apps.shared.super_admin.ops_checklist_viewsets import OpsChecklistViewSet
 from apps.shared.super_admin.services.rotation import (
     DISPATCHABLE_KINDS,
     UnknownRotationKind,
     rotate,
 )
-from apps.shared.super_admin.viewsets import OpsChecklistViewSet
 from apps.shared.tenants.models import Tenant, TenantEmailConfig
 
 # ---------------------------------------------------------------------------

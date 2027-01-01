@@ -503,11 +503,14 @@ class TestPaymentCycleViewSet:
         assert len(resp.data) >= 1
 
     def test_filter_is_active(self, api_client, tenant):
-        PaymentCycleFactory(is_active=True)
-        PaymentCycleFactory(is_active=False)
+        active = PaymentCycleFactory()
+        # The factory hands back the seeded row of an interval as it is stored.
+        inactive = PaymentCycleFactory(choice="QUARTERLY")
+        PaymentCycle.objects.filter(pk=inactive.pk).update(is_active=False)
         resp = api_client.get(self.URL, {"is_active": "true"})
-        for pc in resp.data:
-            assert pc["is_active"] is True
+        ids = {row["id"] for row in resp.data}
+        assert str(active.id) in ids
+        assert str(inactive.id) not in ids
 
     def _patch_choice(self, api_client, cycle):
         """Change ``cycle`` to an interval no other cycle has."""

@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.files.base import ContentFile
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 
@@ -625,6 +625,9 @@ class TenantSettingsToDictSerializer(serializers.ModelSerializer):
         exclude = ["id", "tenant", "valid_from", "valid_until", "created_at"]
 
 
+# ``many=False``: the list action returns the farm's one config, but
+# drf-spectacular array-wraps list-action responses by default.
+@extend_schema_serializer(many=False)
 class TenantEmailConfigSerializer(serializers.ModelSerializer):
     """SMTP-only email config. ``smtp_password`` is write-only."""
 

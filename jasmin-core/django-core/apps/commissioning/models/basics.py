@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
-from django.contrib.postgres.fields import ArrayField, RangeBoundary, RangeOperators
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.contrib.postgres.fields import RangeBoundary, RangeOperators
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
 from encrypted_model_fields.fields import EncryptedCharField
@@ -35,14 +35,6 @@ class Season(JasminModel, TimeBoundMixin):
     # Empty group = one GLOBAL open season at a time (no grouping field):
     # creating a new season auto-closes the open predecessor.
     overlap_unique_fields = ()
-
-    weeks_without_delivery = ArrayField(
-        base_field=models.IntegerField(
-            validators=[MinValueValidator(1), MaxValueValidator(53)]
-        ),
-        default=list,
-        blank=True,
-    )
 
     class Meta:
         # The "one OPEN season globally" backstop is the ``season_one_open``
@@ -214,19 +206,7 @@ class ShareArticle(JasminModel, PricingMixin):
 
     # Units
     default_movement_unit = models.CharField(max_length=10, choices=UnitOptions.choices)
-    default_offer_unit = models.CharField(
-        max_length=10, choices=UnitOptions.choices, blank=True, null=True
-    )
-    default_harvesting_unit = models.CharField(
-        max_length=10, choices=UnitOptions.choices, blank=True, null=True
-    )
-    default_packing_boxes_unit = models.CharField(
-        max_length=10, choices=UnitOptions.choices, blank=True, null=True
-    )
     default_commissioning_unit = models.CharField(
-        max_length=10, choices=UnitOptions.choices, blank=True, null=True
-    )
-    default_market_unit = models.CharField(
         max_length=10, choices=UnitOptions.choices, blank=True, null=True
     )
 
@@ -352,15 +332,8 @@ class ShareArticle(JasminModel, PricingMixin):
         help_text="Empty: 1.",
     )
 
-    # Suppliers
+    # Supplier
     seller_1 = models.ForeignKey(
-        "Reseller",
-        on_delete=models.PROTECT,
-        blank=True,
-        null=True,
-        related_name="+",
-    )
-    seller_2 = models.ForeignKey(
         "Reseller",
         on_delete=models.PROTECT,
         blank=True,

@@ -461,17 +461,6 @@ class DeletionRequest(AdminConfirmableMixin, JasminModel):
     # ------------------------------------------------------------------ #
 
     @property
-    def is_open(self) -> bool:
-        """True while the request is still working its way toward
-        execution. Once it hits any terminal state (executed / expired
-        / cancelled / rejected) this turns False."""
-        return self.state in (
-            DeletionRequestState.PENDING_EMAIL,
-            DeletionRequestState.PENDING_ADMIN,
-            DeletionRequestState.APPROVED,
-        )
-
-    @property
     def is_token_expired(self) -> bool:
         return timezone.now() > self.token_expires_at
 

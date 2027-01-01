@@ -1159,7 +1159,6 @@ SENT_ORDER_DAYS = {
     "packing_day": 4,
     "washing_day": 4,
     "cleaning_day": 4,
-    "last_possible_ordering_day": 6,
 }
 
 
@@ -1178,15 +1177,13 @@ def planned_order(customer_caller):
         packing_day=2,
         washing_day=1,
         cleaning_day=1,
-        last_possible_ordering_day=0,
     )
 
 
 class TestCustomerOrderPageOrderDays:
     """The order's harvesting, washing, cleaning and packing days schedule the
-    farm's work for it, and the office sets them and its ordering deadline. The
-    customer page sends none; a customer's line that does is saved without
-    them."""
+    farm's work for it, and the office sets them. The customer page sends none;
+    a customer's line that does is saved without them."""
 
     def test_a_customer_line_keeps_the_days_of_an_existing_order(
         self, customer_caller_client, customer_caller, tiered_offer, planned_order
@@ -1209,7 +1206,6 @@ class TestCustomerOrderPageOrderDays:
             default_packing_day=2,
             default_washing_day=1,
             default_cleaning_day=1,
-            default_last_possible_ordering_day=0,
         )
         _u, my_reseller, _g = customer_caller
         body = _page_body(my_reseller, tiered_offer, 6, **SENT_ORDER_DAYS)
@@ -1222,7 +1218,6 @@ class TestCustomerOrderPageOrderDays:
             "packing_day": 2,
             "washing_day": 1,
             "cleaning_day": 1,
-            "last_possible_ordering_day": 0,
         }
 
     def test_the_office_sets_the_days_of_an_existing_order(

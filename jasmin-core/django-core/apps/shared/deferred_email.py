@@ -70,8 +70,8 @@ def send_email_best_effort(
     Calls ``EmailService.send_email`` and isolates the failure modes so a
     mail outage never propagates into the caller: a crashed send (one of
     ``SEND_FAILURES``) logs
-    ``"<log_error_event> <log_ref> error=<exc>"`` and returns ``False``; an
-    unsent mail (``send_email`` returned ``False``) logs
+    ``"<log_error_event> <log_ref> error=<exc>"`` with the traceback and
+    returns ``False``; an unsent mail (``send_email`` returned ``False``) logs
     ``"<log_not_sent_event> <log_ref>"`` and returns ``False``. Anything
     outside that except set is a real bug and propagates.
 
@@ -113,7 +113,7 @@ def send_email_best_effort(
             category=category,
         )
     except SEND_FAILURES as exc:
-        emit_log("%s %s error=%s", log_error_event, log_ref, exc)
+        emit_log("%s %s error=%s", log_error_event, log_ref, exc, exc_info=True)
         return False
     if not ok:
         if service.last_send_suppressed:

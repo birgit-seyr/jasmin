@@ -196,20 +196,15 @@ def _resolve_template(
     # 1 & 2: DB override (requested lang, then fallback lang).
     override = _template_override(slug, language)
 
-    # Shipped Django template for a single (language, ext); None on miss.
+    # Shipped Django template for a single (language, ext); None where it isn't
+    # shipped. Any other error stops the send (``_render_body``).
     def _render_file(lang: str, ext: str) -> str | None:
         try:
             template = Engine.get_default().get_template(template_path(stem, lang, ext))
-            # A text body keeps "&" as it is: no mail client decodes "&amp;" there.
-            return template.render(Context(context, autoescape=ext != "txt"))
-        except (
-            TemplateDoesNotExist,
-            TemplateSyntaxError,
-            ValueError,
-            TypeError,
-            OSError,
-        ):
+        except TemplateDoesNotExist:
             return None
+        # A text body keeps "&" as it is: no mail client decodes "&amp;" there.
+        return template.render(Context(context, autoescape=ext != "txt"))
 
     if override and override.body_html:
         # An explicitly requested language must win: when the only DB
@@ -246,7 +241,7 @@ def _resolve_template(
             rendered = _render_file(lang, ext)
             if rendered is not None:
                 return rendered
-        return ""
+        raise TemplateDoesNotExist(template_path(stem, DEFAULT_LANGUAGE, ext))
 
     html = _render_or_fallback("html")
     text = _render_or_fallback("txt")

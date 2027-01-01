@@ -88,11 +88,6 @@ class PreviewMixin:
     # ---------------------------------------------------------------
 
     @staticmethod
-    def detect_persona(user: JasminUser) -> Persona:
-        """Classify ``user`` as MEMBER / CUSTOMER / STAFF (see :class:`Persona`)."""
-        return GDPRService.detect_subject_persona(ErasureSubject.of_user(user))
-
-    @staticmethod
     def detect_subject_persona(subject: ErasureSubject) -> Persona:
         """Classify ``subject`` as MEMBER / CUSTOMER / STAFF (see :class:`Persona`)."""
         if subject.member is not None:

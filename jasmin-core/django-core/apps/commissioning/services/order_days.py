@@ -1,5 +1,5 @@
 """The days an order carries besides its delivery day: when its goods are
-harvested, washed, cleaned and packed, and the reseller's ordering deadline."""
+harvested, washed, cleaned and packed."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ ORDER_DAY_FIELDS = (
     "packing_day",
     "washing_day",
     "cleaning_day",
-    "last_possible_ordering_day",
 )
 
 
@@ -25,10 +24,10 @@ def apply_order_days(
     for the old ones.
 
     A new order takes the delivery day's order default for a day not sent or
-    sent empty. A work day left out may stay empty, as a customer's order does
-    (the work then falls back to the delivery day); one sent empty must be
-    filled by a default, or the order is refused. The ordering deadline may
-    stay empty either way. An existing order keeps any day sent empty.
+    sent empty. A day left out may stay empty, as a customer's order does (the
+    work then falls back to the delivery day); one sent empty must be filled by
+    a default, or the order is refused. An existing order keeps any day sent
+    empty.
     """
     if not created:
         changed = False
@@ -50,7 +49,7 @@ def apply_order_days(
             # entry in ``ORDER_DAY_FIELDS``; no safety default — a typo there
             # should crash here rather than silently fall through with ``None``.
             value = getattr(defaults, f"default_{field}")
-        if value is None and sent_empty and field != "last_possible_ordering_day":
+        if value is None and sent_empty:
             raise OrderDayMissing(field=field, day_number=day_number)
         setattr(order, field, value)
     order.save()

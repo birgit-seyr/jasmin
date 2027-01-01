@@ -390,14 +390,6 @@ class ChargeSchedule(JasminModel):
                 {"due_date": "Due date cannot be after the period end."}
             )
 
-    @property
-    def is_open(self) -> bool:
-        return self.status in {
-            ChargeStatus.PLANNED,
-            ChargeStatus.ISSUED,
-            ChargeStatus.PARTIAL,
-        }
-
 
 class BillingRun(JasminModel):
     """A batch export of ChargeSchedule rows to the bank.

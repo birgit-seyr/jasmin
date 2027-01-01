@@ -454,11 +454,11 @@ def _measure_disk_space(
     return readings, unreadable
 
 
-# One mail covers several directories, each with a mark of its own, and the task
-# reports whether it went out, so this doesn't use ``alert_operator``'s single
-# throttle key. The mark is set only once the mail went out, so a failed send is
-# tried again an hour later. A cache that can't be read or written lets the mail
-# through: a second mail costs less than a missed one.
+# Not ``alert_operator``: it waits for the transaction's commit and so needs the
+# database, and this mail has to go out while a full disk keeps Postgres down.
+# Each directory has a mark of its own, set only once the mail went out, so a
+# failed send is tried again an hour later. A cache that can't be read or
+# written lets the mail through: a second mail costs less than a missed one.
 def _disk_alert_key(reading: _DiskReading) -> str:
     return f"disk-space-alert:{reading.level}:{reading.directory}"
 

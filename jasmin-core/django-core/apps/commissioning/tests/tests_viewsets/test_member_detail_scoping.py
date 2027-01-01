@@ -14,6 +14,8 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from apps.accounts.serializers import AdminUserRowSerializer
+from apps.accounts.services.user_admin_service import serialize_user_row
 from apps.commissioning.tests.factories.accounts import JasminUserFactory
 from apps.commissioning.tests.factories.days import (
     DeliveryStationDayFactory,
@@ -141,6 +143,21 @@ class TestMemberDetail_MemberRoleScoping:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data.get("note") == "internal office note"
         assert "linked_user_info" in resp.data
+
+    def test_office_list_carries_each_members_login_row(
+        self, api_client, member_caller, other_member
+    ):
+        user, my_member = member_caller
+        user.refresh_from_db()
+        login_row = serialize_user_row(user)
+        assert set(login_row) == set(AdminUserRowSerializer().fields)
+
+        resp = api_client.get("/api/commissioning/members/")
+
+        assert resp.status_code == status.HTTP_200_OK
+        logins = {row["id"]: row["linked_user_info"] for row in resp.data}
+        assert logins[my_member.id] == login_row
+        assert logins[other_member.id] is None
 
     def test_retrieve_other_member_404(self, member_caller_client, other_member):
         # Scoped queryset hides foreign rows -> 404, never 200.

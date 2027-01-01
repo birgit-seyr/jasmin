@@ -59,18 +59,22 @@ class BulkFinalizeRequestSerializer(serializers.Serializer):
     )
 
 
+class BulkItemErrorRowSerializer(serializers.Serializer):
+    """One failed item of a bulk request: its id beside what
+    ``bulk_item_error`` says about it."""
+
+    id = serializers.CharField()
+    error = serializers.CharField()
+    code = serializers.CharField()
+    details = serializers.DictField(required=False)
+
+
 class BulkFinalizeResponseSerializer(serializers.Serializer):
     message = serializers.CharField()
     finalized_count = serializers.IntegerField()
     already_finalized_count = serializers.IntegerField()
     total_requested = serializers.IntegerField()
-    errors = serializers.ListField(
-        child=serializers.DictField(),
-        help_text=(
-            "Errors encountered during finalization: the id, the error and, for "
-            "a domain refusal, its stable code."
-        ),
-    )
+    errors = serializers.ListField(child=BulkItemErrorRowSerializer())
 
 
 class BulkUnfinalizeResponseSerializer(serializers.Serializer):
@@ -83,7 +87,7 @@ class BulkFinalizeShareContentResponseSerializer(serializers.Serializer):
     finalized_count = serializers.IntegerField()
     already_finalized_count = serializers.IntegerField()
     total_requested = serializers.IntegerField()
-    errors = serializers.ListField(child=serializers.DictField())
+    errors = serializers.ListField(child=BulkItemErrorRowSerializer())
     finalization_status = serializers.DictField(
         child=serializers.BooleanField(),
         help_text="Map of composite_id → is_finalized (True if ALL rows in group are finalized)",

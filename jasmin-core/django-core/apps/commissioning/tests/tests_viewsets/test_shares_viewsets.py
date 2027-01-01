@@ -163,10 +163,12 @@ class TestShareTypeViewSet:
         assert resp.data["has_subscriptions"] is True
 
     def test_filter_by_share_option(self, api_client, tenant):
-        ShareTypeFactory(share_option="HARVEST_SHARE")
-        ShareTypeFactory(share_option="HONEY_SHARE")
+        harvest = ShareTypeFactory(share_option="HARVEST_SHARE")
+        honey = ShareTypeFactory(share_option="HONEY_SHARE")
         resp = api_client.get(self.URL, {"share_option": "HARVEST_SHARE"})
-        assert all(d["share_option"] == "HARVEST_SHARE" for d in resp.data)
+        ids = {row["id"] for row in resp.data}
+        assert str(harvest.id) in ids
+        assert str(honey.id) not in ids
 
     def test_filter_by_share_option_accepts_any_casing(self, api_client, tenant):
         # The create/update body takes either casing for this enum, so the

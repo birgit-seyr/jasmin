@@ -418,9 +418,6 @@ class Order(
         choices=DayNumberOptions.choices, blank=True, null=True
     )
 
-    last_possible_ordering_day = models.PositiveSmallIntegerField(
-        choices=DayNumberOptions.choices, blank=True, null=True
-    )
     harvesting_day = models.PositiveSmallIntegerField(
         choices=DayNumberOptions.choices, blank=True, null=True
     )

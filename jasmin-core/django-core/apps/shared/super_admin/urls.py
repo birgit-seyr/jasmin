@@ -1,8 +1,9 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from .ops_checklist_viewsets import OpsChecklistViewSet
 from .views import auth_views
-from .viewsets import OpsChecklistViewSet, TenantManagementViewSet
+from .viewsets import TenantManagementViewSet
 
 app_name = "super_admin"
 

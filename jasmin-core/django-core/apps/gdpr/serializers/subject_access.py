@@ -434,7 +434,6 @@ class SarOrderSerializer(serializers.Serializer):
     year = serializers.IntegerField()
     delivery_week = serializers.IntegerField()
     day_number = serializers.IntegerField(allow_null=True)
-    last_possible_ordering_day = serializers.IntegerField(allow_null=True)
     harvesting_day = serializers.IntegerField(allow_null=True)
     packing_day = serializers.IntegerField(allow_null=True)
     washing_day = serializers.IntegerField(allow_null=True)

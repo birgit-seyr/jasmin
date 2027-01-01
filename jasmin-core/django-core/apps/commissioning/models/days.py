@@ -40,7 +40,6 @@ class SharesDeliveryDay(JasminModel, TimeBoundMixin):
     number_of_tours = models.IntegerField(
         default=1, blank=True, null=True
     )  # if there are more than one tour per day, we need to know
-    acronym = models.CharField(max_length=4, blank=True, null=True)
 
     class Meta:
         constraints = [
@@ -108,8 +107,6 @@ class OrdersDeliveryDay(JasminModel):
     default_get_current_stock_day = models.PositiveSmallIntegerField(
         choices=DayNumberOptions.choices, blank=True, null=True
     )  # for getting current amounts of shares / Bestand
-
-    acronym = models.CharField(max_length=4, blank=True, null=True)
 
     def __str__(self) -> str:
         return DayNumberOptions(self.day_number).label

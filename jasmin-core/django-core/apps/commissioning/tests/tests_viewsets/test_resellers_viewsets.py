@@ -57,18 +57,20 @@ class TestResellerViewSet:
         assert len(resp.data) >= 1
 
     def test_filter_is_reseller(self, api_client, tenant):
-        ResellerFactory(is_reseller=True)
-        ResellerFactory(is_reseller=False)
+        reseller = ResellerFactory(is_reseller=True)
+        other_contact = ResellerFactory(is_reseller=False)
         resp = api_client.get(self.URL, {"is_reseller": "true"})
-        for item in resp.data:
-            assert item["is_reseller"] is True
+        ids = {row["id"] for row in resp.data}
+        assert str(reseller.id) in ids
+        assert str(other_contact.id) not in ids
 
     def test_filter_is_active_reseller(self, api_client, tenant):
-        ResellerFactory(is_active_reseller=True)
-        ResellerFactory(is_active_reseller=False)
+        active = ResellerFactory(is_active_reseller=True)
+        inactive = ResellerFactory(is_active_reseller=False)
         resp = api_client.get(self.URL, {"is_active_reseller": "true"})
-        for item in resp.data:
-            assert item["is_active_reseller"] is True
+        ids = {row["id"] for row in resp.data}
+        assert str(active.id) in ids
+        assert str(inactive.id) not in ids
 
     def test_retrieve(self, api_client, tenant):
         r = ResellerFactory()
@@ -511,6 +513,7 @@ class TestOfferGroupViewSet:
         OfferGroupFactory()
         resp = api_client.get(self.URL)
         assert resp.status_code == status.HTTP_200_OK
+        assert resp.data
         assert all("is_active" not in row for row in resp.data)
 
     def test_an_active_flag_in_the_query_is_ignored(self, api_client, tenant):
@@ -610,11 +613,12 @@ class TestOfferViewSet:
         assert resp.data["field"] == "limit"
 
     def test_filter_by_year_and_week(self, api_client, tenant):
-        OfferFactory(year=2026, delivery_week=10)
-        OfferFactory(year=2026, delivery_week=20)
+        offer = OfferFactory(year=2026, delivery_week=10)
+        other_week = OfferFactory(year=2026, delivery_week=20)
         resp = api_client.get(self.URL, {"year": 2026, "delivery_week": 10})
-        for item in resp.data:
-            assert item["delivery_week"] == 10
+        ids = {row["id"] for row in resp.data}
+        assert str(offer.id) in ids
+        assert str(other_week.id) not in ids
 
 
 # ---------------------------------------------------------------------------

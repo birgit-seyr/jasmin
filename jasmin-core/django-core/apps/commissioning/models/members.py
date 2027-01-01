@@ -996,24 +996,10 @@ class Subscription(
         return f"{self.subscription_number}{suffix}"
 
     @property
-    def is_current(self) -> bool:
-        """Check if this subscription period is currently active"""
-        today = timezone.localdate()
-        if self.valid_until is None:
-            return today >= self.valid_from
-        return self.valid_from <= today <= self.valid_until
-
-    @property
     def is_expired(self) -> bool:
         if self.valid_until is None:
             return False
         return timezone.localdate() > self.valid_until
-
-    @property
-    def days_until_expiry(self) -> int | None:
-        if self.valid_until is None:
-            return None
-        return max(0, (self.valid_until - timezone.localdate()).days)
 
     @classmethod
     def active_for_member(

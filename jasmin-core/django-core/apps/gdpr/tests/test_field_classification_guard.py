@@ -227,15 +227,6 @@ IGNORE_FIELDS: dict[tuple[str, str], str] = {
             ("commissioning.DeliveryStationDay", "special_instructions"),
         )
     },
-    # SharesDeliveryDay / OrdersDeliveryDay use ``acronym`` as a
-    # short route code (e.g. "MO", "DI") in delivery planning. Not
-    # a person's name acronym.
-    ("commissioning.SharesDeliveryDay", "acronym"): (
-        "Route code abbreviation (e.g. 'MO' for Montag), not personal data."
-    ),
-    ("commissioning.OrdersDeliveryDay", "acronym"): (
-        "Route code abbreviation (e.g. 'MO' for Montag), not personal data."
-    ),
     **{
         (model_label, "note"): (
             "The office's planning note on an article. It can name the supplier, "

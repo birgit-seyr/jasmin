@@ -402,6 +402,22 @@ class TestBestEffortWrappers:
         )
         caller_logger.info.assert_not_called()
 
+    def test_a_crashed_send_logs_its_traceback(self, tenant):
+        caller_logger = mock.Mock(spec=logging.Logger)
+        callback = mock.Mock()
+
+        with mock.patch.object(
+            EmailService, "send_email", side_effect=ValueError("broken")
+        ):
+            sent = send_email_best_effort(
+                **_best_effort_kwargs(caller_logger, callback)
+            )
+
+        assert sent is False
+        callback.assert_not_called()
+        caller_logger.error.assert_called_once()
+        assert caller_logger.error.call_args.kwargs == {"exc_info": True}
+
 
 @pytest.fixture(params=["no_config", "blank_smtp_host"])
 def email_not_set_up(request, tenant):

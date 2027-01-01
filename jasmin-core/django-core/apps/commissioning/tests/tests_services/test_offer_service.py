@@ -662,7 +662,7 @@ class TestCreateOffers:
             ("60", "10", "10"),
         ],
     )
-    def test_the_default_offer_unit_adds_the_forecasts_up(
+    def test_the_default_commissioning_unit_adds_the_forecasts_up(
         self, tenant, needed_kg, stock_kg, packaging_units
     ):
         offers = self._offers_from_50_kg_and_100_pieces(
@@ -682,7 +682,7 @@ class TestCreateOffers:
             ("100", "0", {}),
         ],
     )
-    def test_without_a_default_offer_unit_each_unit_gets_an_offer(
+    def test_without_a_default_commissioning_unit_each_unit_gets_an_offer(
         self, tenant, needed_kg, stock_kg, expected
     ):
         offers = self._offers_from_50_kg_and_100_pieces(

@@ -1,4 +1,4 @@
-"""Tests for AdminConfirmableMixin — confirm, reject, properties."""
+"""Tests for AdminConfirmableMixin — confirm, reject."""
 
 from __future__ import annotations
 
@@ -59,29 +59,3 @@ class TestReject:
         member.refresh_from_db()
 
         assert member.admin_rejection_reason is None
-
-
-@pytest.mark.django_db
-class TestAdminConfirmableProperties:
-    def test_is_confirmed(self, tenant):
-        member = MemberFactory()
-        member.admin_confirmed = True
-        assert member.is_confirmed is True
-
-    def test_is_pending_when_no_rejection(self, tenant):
-        member = MemberFactory()
-        assert member.is_pending is True
-
-    def test_not_pending_when_rejected(self, tenant):
-        # ``is_pending`` is driven by the ``admin_rejected_at``
-        # TIMESTAMP, not by ``admin_rejection_reason`` — the reason
-        # is optional and shouldn't decide whether the row is still
-        # awaiting an office decision (the office can reject without
-        # typing a reason).
-        from django.utils import timezone
-
-        member = MemberFactory()
-        member.admin_rejected_at = timezone.now()
-        member.admin_rejection_reason = "Reason"
-        assert member.is_pending is False
-        assert member.is_rejected is True

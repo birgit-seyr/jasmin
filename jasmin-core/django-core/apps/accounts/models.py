@@ -23,7 +23,7 @@ from nanoid import generate
 from apps.authz.roles import VALID_ROLES, Role
 from apps.shared.languages import LanguageChoices
 
-from .choices import EditModeChoices, ThemeChoices
+from .choices import AccountStatus, EditModeChoices, ThemeChoices
 from .constants import ID_LENGTH, JASMIN_ID_ALPHABET
 
 logger = logging.getLogger(__name__)
@@ -123,28 +123,6 @@ class JasminModel(models.Model):
         return "-".join(chunks)
 
 
-# =========================================================================== #
-# Account-status state machine                                                 #
-#                                                                              #
-# - "pending_invitation": user provisioned by an invitation — the office's or  #
-#   the public registration's; password not set yet. Cannot log in until they  #
-#   accept and set a password.                                                 #
-# - "pending_approval":   cannot log in until the office confirms the linked   #
-#   Member. No flow sets it; a stored row in this status is still honoured.    #
-# - "active":             allowed to log in.                                   #
-# - "inactive":           blocked. Reachable only via admin action.            #
-#                                                                              #
-# `is_active` is DERIVED from `account_status` in `JasminUser.save()`. Never    #
-# set it by hand.                                                              #
-# =========================================================================== #
-ACCOUNT_STATUS_CHOICES = [
-    ("active", "Active"),
-    ("pending_approval", "Pending Admin Approval"),
-    ("pending_invitation", "Pending Invitation"),
-    ("inactive", "Inactive"),
-]
-
-
 class JasminUserManager(BaseUserManager):
     def create_user(self, first_name, last_name, email, password=None, **kwargs):
         if first_name is None:
@@ -193,7 +171,7 @@ class JasminUser(JasminModel, AbstractBaseUser, PermissionsMixin):
 
     account_status = models.CharField(
         max_length=20,
-        choices=ACCOUNT_STATUS_CHOICES,
+        choices=AccountStatus.choices,
         default="pending_invitation",
     )
     # NOTE: derived from `account_status` in `save()`. Do not set by hand.
@@ -287,12 +265,12 @@ class JasminUser(JasminModel, AbstractBaseUser, PermissionsMixin):
         self.is_active = self.account_status == "active"
 
         # Normalise roles on EVERY write, so the invariant holds for plain
-        # ``user.roles = [...]`` assignments rather than only the paths that
-        # remember to call ``set_roles``. Drop-and-log instead of raising: a
-        # row that already holds an illegal value has to stay saveable, or
-        # nobody — including an admin trying to fix the roles — could write to
-        # it at all. ``update_fields`` is deliberately left alone; persisting a
-        # column the caller never listed could clobber a concurrent change.
+        # ``user.roles = [...]`` assignments too. Drop-and-log instead of
+        # raising: a row that already holds an illegal value has to stay
+        # saveable, or nobody — including an admin trying to fix the roles —
+        # could write to it at all. ``update_fields`` is deliberately left
+        # alone; persisting a column the caller never listed could clobber a
+        # concurrent change.
         known_roles, unknown_roles = _clean_role_list(self.roles)
         if unknown_roles:
             logger.warning(
@@ -391,26 +369,6 @@ class JasminUser(JasminModel, AbstractBaseUser, PermissionsMixin):
         # ``_clean_role_list``.
         own = self.roles if isinstance(self.roles, (list, tuple)) else []
         return any(r in own for r in roles)
-
-    # ------------------------------------------------------------------ #
-    # Role mutators                                                       #
-    # ------------------------------------------------------------------ #
-
-    def set_roles(self, roles) -> None:
-        """Validate, de-duplicate, assign.
-
-        Raises on an unknown role, unlike ``save()`` which drops and logs: a
-        caller reaching for this method is stating the roles explicitly, so a
-        typo should be refused rather than quietly discarded.
-        """
-        known, invalid = _clean_role_list(roles)
-        if invalid:
-            raise ValidationError(
-                "Invalid role(s): %(invalid)s",
-                code="invalid_roles",
-                params={"invalid": ", ".join(invalid)},
-            )
-        self.roles = known
 
 
 _TOTP_CODE = re.compile(r"[0-9]{6}")

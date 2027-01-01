@@ -99,19 +99,6 @@ class AdminConfirmableMixin(models.Model):
         if save:
             self.save()
 
-    @property
-    def is_confirmed(self) -> bool:
-        return self.admin_confirmed
-
-    @property
-    def is_rejected(self) -> bool:
-
-        return self.admin_rejected_at is not None
-
-    @property
-    def is_pending(self) -> bool:
-        return not self.admin_confirmed and self.admin_rejected_at is None
-
 
 class TimeBoundMixin(models.Model):
     """Abstract model for objects with time-bound validity.

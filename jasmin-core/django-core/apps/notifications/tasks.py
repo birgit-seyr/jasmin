@@ -183,7 +183,7 @@ def reconcile_stale_background_jobs() -> None:
             f"{STALE_JOB_TIMEOUT} without a heartbeat — the Huey consumer "
             "likely crashed, was OOM-killed, or wedged.\n\n"
             f"Per tenant:\n{detail}\n\n"
-            "Check the huey container and logs/app.log.",
+            "Check the huey container and its log (docker compose logs huey).",
         )
 
 

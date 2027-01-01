@@ -7,8 +7,9 @@ Submodules:
                               viewsets; not a "view" despite living here, so
                               it keeps no ``_views`` suffix).
 
-The DRF ``viewsets.py`` (TenantManagementViewSet) lives at the
-super_admin top level — separate concern, separate file.
+The DRF viewsets live at the super_admin top level: ``viewsets.py``
+(TenantManagementViewSet) and ``ops_checklist_viewsets.py``
+(OpsChecklistViewSet).
 
 Public re-exports below keep ``from apps.shared.super_admin.views
 import <symbol>`` working from outside the package without callers

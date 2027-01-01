@@ -54,6 +54,10 @@ SPECTACULAR_SETTINGS = {
         # documents, ``BulkDocumentRequestSerializer.model``) stable.
         "BulkFinalizeRequestModelEnum": "apps.commissioning.serializers.finalize_serializer.FINALIZABLE_MODEL_NAMES",
         "ModelEnum": ["delivery_note", "invoice"],
+        # ``account_status`` has two sets as well: what a login's row says, and
+        # what the update request may set, which keeps ``AccountStatusEnum``.
+        "UserAccountStatusEnum": "apps.accounts.choices.AccountStatus",
+        "AccountStatusEnum": ["active", "inactive"],
     },
     # A read-only field a response always carries (``id``, ``status``, …) is
     # required in its type, so a guard on it narrows for real.

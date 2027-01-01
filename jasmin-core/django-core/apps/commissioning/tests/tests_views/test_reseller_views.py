@@ -910,6 +910,25 @@ class TestBulkCreateSummaryInvoiceFromOrdersView:
             URL_SUMMARY_INVOICE, {"ids": [str(i) for i in order_ids]}, format="json"
         )
 
+    def test_an_included_order_has_the_fields_its_type_declares(
+        self, api_client, tenant
+    ):
+        from apps.commissioning.serializers.reseller_requests_serializer import (
+            SummaryInvoiceOrderRowSerializer,
+        )
+        from apps.commissioning.tests.tests_services.test_invoice_service import (
+            _finalized_delivery_note,
+        )
+
+        delivery_note = _finalized_delivery_note(tenant)
+
+        resp = self._summarize(api_client, [delivery_note.order_id])
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        (row,) = resp.data["included_orders"]
+        assert set(row) == set(SummaryInvoiceOrderRowSerializer().fields)
+        assert row["delivery_note_id"] == str(delivery_note.id)
+
     def test_a_delivery_note_already_invoiced_is_left_out_with_its_code(
         self, api_client, tenant
     ):

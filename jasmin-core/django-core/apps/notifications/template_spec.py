@@ -103,11 +103,3 @@ class EmailTemplateSpec:
 # Display order for the admin UI. Templates are grouped and sorted by
 # this order; within a group they keep their order in ``REGISTRY``.
 CATEGORY_ORDER: tuple[str, ...] = ("members", "resellers", "users", "office")
-CATEGORY_LABELS: dict[str, str] = {
-    "members": "Mitglieder",
-    "resellers": "Wiederverkäufer",
-    "users": "Konten",
-    # The gdpr.deletion_pending_admin_office spec uses category="office";
-    # without this it sorts to the bottom with a raw, untranslated "office" label.
-    "office": "Büro",
-}
