@@ -7,6 +7,11 @@
  */
 
 /**
- * @nullable
+ * One VAT rate of a document: decimal strings.
  */
-export type MemberLinkedUserInfo = {[key: string]: unknown} | null;
+export interface TaxBreakdownRow {
+  rate: string;
+  netto: string;
+  tax: string;
+  brutto: string;
+}

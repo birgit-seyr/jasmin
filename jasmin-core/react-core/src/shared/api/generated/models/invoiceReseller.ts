@@ -8,7 +8,7 @@
 import type { CrateItemSummary } from './crateItemSummary';
 import type { DocumentTypeEnum } from './documentTypeEnum';
 import type { InvoiceResellerContent } from './invoiceResellerContent';
-import type { InvoiceResellerTaxBreakdownItem } from './invoiceResellerTaxBreakdownItem';
+import type { TaxBreakdownRow } from './taxBreakdownRow';
 
 /**
  * Adds ``created_by_name`` — a human-readable name for the document's
@@ -118,7 +118,7 @@ export interface InvoiceReseller {
      * @nullable
      */
   readonly cancelled_by_invoice: string | null;
-  readonly tax_breakdown: readonly InvoiceResellerTaxBreakdownItem[];
+  readonly tax_breakdown: readonly TaxBreakdownRow[];
   /**
      * Return a human-readable name for ``created_by``.
      * @nullable

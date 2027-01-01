@@ -6,4 +6,4 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type BulkOperationResponseErrorsItem = {[key: string]: unknown};
+export type BulkOrderErrorRowDetails = {[key: string]: unknown};

@@ -42,11 +42,7 @@ export interface PatchedShareArticleRequest {
   for_markets?: boolean;
   organic_status?: OrganicStatusEnum;
   default_movement_unit?: UnitEnum;
-  default_offer_unit?: UnitEnum | null;
-  default_harvesting_unit?: UnitEnum | null;
-  default_packing_boxes_unit?: UnitEnum | null;
   default_commissioning_unit?: UnitEnum | null;
-  default_market_unit?: UnitEnum | null;
   /**
      * @nullable
      * @pattern ^-?\d{0,2}(?:\.\d{0,3})?$
@@ -209,9 +205,4 @@ export interface PatchedShareArticleRequest {
      * @nullable
      */
   seller_1?: string | null;
-  /**
-     * @minLength 1
-     * @nullable
-     */
-  seller_2?: string | null;
 }

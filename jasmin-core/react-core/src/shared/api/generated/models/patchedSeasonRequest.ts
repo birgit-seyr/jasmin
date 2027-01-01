@@ -10,9 +10,4 @@ export interface PatchedSeasonRequest {
   valid_from?: string;
   /** @nullable */
   valid_until?: string | null;
-  /**
-     * @items.minimum 1
-     * @items.maximum 53
-     */
-  weeks_without_delivery?: number[];
 }

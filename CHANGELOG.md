@@ -102,6 +102,12 @@ refactors, tests and tooling stay in the commit log.
   number of days. `deploy.sh` pulls it by itself; before you rebuild a development
   image, run `docker pull python:3.14-slim`. With an older one the build stops
   with an error about that option.
+- Nine fields that had no effect are no longer in the API: a season's weeks without
+  delivery, an article's second supplier and its units for offers, harvest, packing
+  boxes and markets, the abbreviation of delivery and order days, and an order's own
+  last ordering day. No page showed them. Their columns stay in the database until a
+  later release, but the migration empties the second supplier, and a rollback
+  doesn't bring that back.
 
 ### Signing in
 
@@ -278,6 +284,8 @@ refactors, tests and tooling stay in the commit log.
   0.125 kg are 0.375 kg. Until now it was rounded to 0.38 kg, which could change
   the price, add a crate deposit, or refuse the last packaging unit as out of
   stock. Lines already saved keep their amount until they are saved again.
+- Creating offers now says how many were skipped because the offer was already there,
+  not enough was available, or the article has no amount per PU set.
 - The forecast shows one checkbox for a share that comes in a single size, headed
   "For shares", instead of "For all" beside that size. Until now a new row ticked
   only "For all" and left the size empty.
@@ -340,6 +348,15 @@ refactors, tests and tooling stay in the commit log.
 - In the days around New Year, the invoices page opens on the year this week's
   orders are filed under, as the orders page does. On 1 January 2027, in week 53 of
   2026, it opened on 2027 and did not show that week's invoices.
+- An invoice whose VAT amounts arrive incomplete gets no PDF, and an error says so.
+  Until now the PDF would have shown no VAT.
+
+### Articles and crates
+
+- Staff and gardener logins can still add articles for shares, other articles and
+  crates, but no longer change, deactivate or delete them; the office, management and
+  admin roles do that. Until now a packer could deactivate an article, and it
+  disappeared from the lists.
 
 ### Suppliers
 
@@ -391,6 +408,8 @@ refactors, tests and tooling stay in the commit log.
   a monitor in Uptime Kuma. Performance samples are off.
 - The restore drill names the farms and tables that are in the live database but
   not in the backup. A farm created after the backup is the harmless case.
+- `run_periodic_tasks_now` refuses a task name it doesn't know, and ends with an
+  error when a task failed. Until now it reported success in both cases.
 - The super-admin operations checklist has a new yearly item, "Yearly operator
   review": provider accounts and renewals, the emergency sheet, the checklist for
   a lost server, the contracts with the providers and the Bunny settings. The
@@ -450,6 +469,9 @@ refactors, tests and tooling stay in the commit log.
 
 ### Appearance
 
+- Green text is a little darker and the small print in a table's sum rows takes the
+  color of the sum, so both are readable on colored rows. Screen readers now name the
+  harvest list's checkbox for rounding up to full packaging units.
 - Every device now shows the app in the same font, Inter, which comes with jasmin.
   Until now the pages used the font of the device's own system.
 - The sections of the configuration menu can be opened and closed, as in the other

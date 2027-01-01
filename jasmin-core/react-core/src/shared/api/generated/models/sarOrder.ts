@@ -19,8 +19,6 @@ export interface SarOrder {
   /** @nullable */
   day_number: number | null;
   /** @nullable */
-  last_possible_ordering_day: number | null;
-  /** @nullable */
   harvesting_day: number | null;
   /** @nullable */
   packing_day: number | null;

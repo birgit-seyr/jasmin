@@ -124,11 +124,7 @@ export interface ShareArticle {
   for_markets?: boolean;
   organic_status?: OrganicStatusEnum;
   default_movement_unit: UnitEnum;
-  default_offer_unit?: UnitEnum | null;
-  default_harvesting_unit?: UnitEnum | null;
-  default_packing_boxes_unit?: UnitEnum | null;
   default_commissioning_unit?: UnitEnum | null;
-  default_market_unit?: UnitEnum | null;
   /**
      * @nullable
      * @pattern ^-?\d{0,2}(?:\.\d{0,3})?$
@@ -282,8 +278,6 @@ export interface ShareArticle {
   default_crate_reseller?: string | null;
   /** @nullable */
   seller_1?: string | null;
-  /** @nullable */
-  seller_2?: string | null;
   readonly can_be_deleted: boolean;
   readonly in_use: boolean;
   readonly harvest_share: boolean;

@@ -5,6 +5,7 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
+import type { BulkOrderErrorRowDetails } from './bulkOrderErrorRowDetails';
 
 /**
  * A per-order failure row in a bulk response.
@@ -14,8 +15,11 @@
  */
 export interface BulkOrderErrorRow {
   order_id: string;
-  order_number: string;
+  /** @nullable */
+  order_number: string | null;
   error: string;
+  code?: string;
+  details?: BulkOrderErrorRowDetails;
   success: boolean;
   invoice_number?: string;
 }

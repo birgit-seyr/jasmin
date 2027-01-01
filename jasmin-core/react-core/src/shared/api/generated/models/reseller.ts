@@ -5,7 +5,7 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
-import type { ResellerLinkedUserInfo } from './resellerLinkedUserInfo';
+import type { AdminUserRow } from './adminUserRow';
 
 /**
  * Mixin to add ``can_be_deleted`` to serializers.
@@ -30,8 +30,7 @@ export interface Reseller {
      * checkbox when the link cannot safely be undone.
      */
   readonly linked_delivery_station_can_be_deleted: boolean;
-  /** @nullable */
-  readonly linked_user_info: ResellerLinkedUserInfo;
+  readonly linked_user_info: AdminUserRow | null;
   readonly iban_masked: string;
   readonly iban_stored: boolean;
   /**

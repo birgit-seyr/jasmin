@@ -66,9 +66,4 @@ export interface SharesDeliveryDay {
      * @nullable
      */
   number_of_tours?: number | null;
-  /**
-     * @maxLength 4
-     * @nullable
-     */
-  acronym?: string | null;
 }

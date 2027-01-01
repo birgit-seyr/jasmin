@@ -68,12 +68,11 @@ Rules that keep this correct:
   `apps/commissioning/views/reseller_views.py` → the shared
   `_run_per_order_bulk(orders, handler)` helper owns the loop + the savepoint +
   the per-item except trailer. All four bulk-document views route through it,
-  so the savepoint is defined ONCE there. (Findings COR-18, COR-20.)
+  so the savepoint is defined ONCE there.
 - **Stock inventory** (bulk_finalize / set_as_expected / set_to_zero):
-  `apps/commissioning/views/stock_views.py` → savepoint inside the inner loop
-  of `_process_grouped_stock_with_theoretical` (around the `process_item`
-  call) and in the `bulk_set_to_zero_current_stock` loop body. (Finding
-  COR-19.)
+  `apps/commissioning/views/stock_bulk_views.py` → savepoint inside the inner
+  loop of `_process_grouped_stock_with_theoretical` (around the `process_item`
+  call) and in the `bulk_set_to_zero_current_stock` loop body.
 
 ## How to test it (non-vacuously)
 

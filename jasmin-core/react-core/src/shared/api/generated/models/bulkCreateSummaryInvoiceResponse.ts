@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { BulkCreateSummaryInvoiceResponseErrorsItem } from './bulkCreateSummaryInvoiceResponseErrorsItem';
-import type { BulkCreateSummaryInvoiceResponseIncludedOrdersItem } from './bulkCreateSummaryInvoiceResponseIncludedOrdersItem';
+import type { SummaryInvoiceOrderRow } from './summaryInvoiceOrderRow';
 
 export interface BulkCreateSummaryInvoiceResponse {
   invoice_id: string;
@@ -15,7 +15,7 @@ export interface BulkCreateSummaryInvoiceResponse {
   sum_brutto: string;
   total_orders_included: number;
   total_line_items: number;
-  included_orders: BulkCreateSummaryInvoiceResponseIncludedOrdersItem[];
+  included_orders: SummaryInvoiceOrderRow[];
   success: boolean;
   errors?: BulkCreateSummaryInvoiceResponseErrorsItem[];
   partial_success?: boolean;

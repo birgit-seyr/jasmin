@@ -304,13 +304,17 @@ make type-check     # TypeScript
 make lint           # ESLint
 ```
 
-`make check` runs the whole gate CI enforces on every push and pull request —
+`make check` runs what the CI workflow checks on every push and pull request —
 formatting, lint, types, dead code, shell scripts and Dockerfiles, migrations,
 the API schema and its compatibility with the last release, dependency audits
 and both test suites — except the image builds and the nginx config check. It needs the dev
 stack running, and Poetry on the host for the backend tests.
 `make check-backend` and `make check-frontend` run its two halves, for a change
 on one side only.
+
+`make check` doesn't run the end-to-end tests: those run on GitHub after every
+push to `main`, and `scripts/update.sh` deploys only a commit for which both CI
+and they passed. `make e2e` runs them locally.
 
 ### After changing the API
 

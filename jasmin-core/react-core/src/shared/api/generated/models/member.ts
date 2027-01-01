@@ -5,7 +5,7 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
-import type { MemberLinkedUserInfo } from './memberLinkedUserInfo';
+import type { AdminUserRow } from './adminUserRow';
 import type { WaitingListStatusEnum } from './waitingListStatusEnum';
 
 /**
@@ -19,8 +19,7 @@ import type { WaitingListStatusEnum } from './waitingListStatusEnum';
  */
 export interface Member {
   readonly id: string;
-  /** @nullable */
-  readonly linked_user_info: MemberLinkedUserInfo;
+  readonly linked_user_info: AdminUserRow | null;
   readonly active_subscriptions_count: number;
   /** @pattern ^-?\d{0,8}(?:\.\d{0,2})?$ */
   readonly coop_shares_total: string;

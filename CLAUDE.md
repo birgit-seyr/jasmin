@@ -768,7 +768,8 @@ cards/sections are co-located in `src/features/<app>/components/`. See
   the shared layer or another feature uses `@shared/…` / `@features/<app>/…`; a
   file importing the card beside it uses `./Card`.
 - **One-way layering (ESLint-enforced):** `src/shared/**` must NOT import
-  `@features/*` or `@app/*`. Features import `shared/` freely.
+  `@features/*`, `@app/*` or `@routing/*`, nor the same folders through `@/`.
+  Features import `shared/` freely.
   (`eslint.config.js` has the `no-restricted-imports` rule.)
 - **Commissioning isolation (one-way, mirrors the backend rule):**
   `commissioning`, `members`, `abos`, `customer`, `warehouse` form the
@@ -1402,6 +1403,8 @@ config check, in the dev containers (`make dev-up` first): deps-check, lock-chec
 secrets, lint-shell, format, ruff, import-contracts, module-length, vulture,
 mypy, migrations-check, schema-check, api-breaking-changes, client-check,
 type-check, lint, lint-pins, knip, audit, test-local, test-frontend, size.
+The E2E suite is not part of it, yet `scripts/update.sh` and `make release` need
+its run on main to be green; `make e2e` runs it locally.
 `client-check` runs orval on `schema.yml` and fails when that changes the
 generated client, which it then leaves regenerated in place.
 `api-breaking-changes` (`scripts/api_breaking_changes.sh`) runs oasdiff between
@@ -1422,9 +1425,9 @@ gitleaks over the files a commit would carry, not the gitignored ones.
 `make check-backend` and `make check-frontend` run its two halves. The
 frontend half adds `test-cross-stack`: the backend test modules that name
 `react-core` and read its files — the role list, the error-code locales, shared
-constants, the tier-price cases, and the comment guard over `src`. No frontend
-test reads a backend file; the backend reaches the frontend only through
-`schema.yml` and the generated client.
+constants, the tier-price cases, the e-invoice samples, and the comment guard
+over `src`. No frontend test reads a backend file; the backend reaches the
+frontend only through `schema.yml` and the generated client.
 
 Much of it also runs on `git commit` through pre-commit (once you have run
 `pre-commit install`): gitleaks secret scanning, `ruff --fix` and `ruff
@@ -1478,7 +1481,7 @@ npm run lint:fix                 # Auto-fix issues
   the dependency audits catch new advisories between pushes; seven jobs, one of
   them only on the weekly and manual runs
 - Frontend: the generated client matches `schema.yml`, type-check, lint,
-  `lint:pins`, knip, vitest, production build, bundle-size budget, npm audit
+  `lint:pins`, knip, production build, bundle-size budget, vitest, npm audit
   (fails closed when npm returns no audit report)
 - Backend: ruff format, ruff baseline, mypy baseline, import contracts, module
   length, vulture, the oasdiff check against the newest release's `schema.yml`,

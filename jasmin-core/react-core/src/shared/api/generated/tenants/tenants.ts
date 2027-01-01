@@ -177,7 +177,7 @@ export const tenantsEmailConfigList = (
 ) => {
 
 
-      return axiosService<TenantEmailConfig[]>(
+      return axiosService<TenantEmailConfig>(
       {url: `/api/tenants/email_config/`, method: 'GET', signal
     },
       );
@@ -570,16 +570,6 @@ export function useTenantsSettingsList<TData = Awaited<ReturnType<typeof tenants
 /**
  * Return year-based numbering settings that cannot be changed
  * because documents already exist for the calling tenant.
- *
- * Permission note: ``RolePermissionsMixin`` routes every ``@action``
- * — regardless of HTTP method — through ``write_permission``. So
- * this GET is gated by ``IsOffice``, NOT ``IsStaff`` (which only
- * covers ``list`` / ``retrieve``). That matches the intent: only
- * office configures these flags, so only office needs to know
- * which ones are locked. If a future use case needs IsStaff (or
- * broader) read access without the office gate, add this action
- * name to ``public_read_actions`` or split it onto a method-aware
- * mixin.
  */
 export const tenantsSettingsLockedSettingsRetrieve = (
 
@@ -629,16 +619,6 @@ export type TenantsSettingsLockedSettingsRetrieveQueryError = ErrorResponse
 /**
  * Return year-based numbering settings that cannot be changed
  * because documents already exist for the calling tenant.
- *
- * Permission note: ``RolePermissionsMixin`` routes every ``@action``
- * — regardless of HTTP method — through ``write_permission``. So
- * this GET is gated by ``IsOffice``, NOT ``IsStaff`` (which only
- * covers ``list`` / ``retrieve``). That matches the intent: only
- * office configures these flags, so only office needs to know
- * which ones are locked. If a future use case needs IsStaff (or
- * broader) read access without the office gate, add this action
- * name to ``public_read_actions`` or split it onto a method-aware
- * mixin.
  */
 export function useTenantsSettingsLockedSettingsRetrieve<TData = Awaited<ReturnType<typeof tenantsSettingsLockedSettingsRetrieve>>, TError = ErrorResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof tenantsSettingsLockedSettingsRetrieve>>, TError, TData>> & Pick<
@@ -653,16 +633,6 @@ export function useTenantsSettingsLockedSettingsRetrieve<TData = Awaited<ReturnT
 /**
  * Return year-based numbering settings that cannot be changed
  * because documents already exist for the calling tenant.
- *
- * Permission note: ``RolePermissionsMixin`` routes every ``@action``
- * — regardless of HTTP method — through ``write_permission``. So
- * this GET is gated by ``IsOffice``, NOT ``IsStaff`` (which only
- * covers ``list`` / ``retrieve``). That matches the intent: only
- * office configures these flags, so only office needs to know
- * which ones are locked. If a future use case needs IsStaff (or
- * broader) read access without the office gate, add this action
- * name to ``public_read_actions`` or split it onto a method-aware
- * mixin.
  */
 export function useTenantsSettingsLockedSettingsRetrieve<TData = Awaited<ReturnType<typeof tenantsSettingsLockedSettingsRetrieve>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tenantsSettingsLockedSettingsRetrieve>>, TError, TData>> & Pick<
@@ -677,16 +647,6 @@ export function useTenantsSettingsLockedSettingsRetrieve<TData = Awaited<ReturnT
 /**
  * Return year-based numbering settings that cannot be changed
  * because documents already exist for the calling tenant.
- *
- * Permission note: ``RolePermissionsMixin`` routes every ``@action``
- * — regardless of HTTP method — through ``write_permission``. So
- * this GET is gated by ``IsOffice``, NOT ``IsStaff`` (which only
- * covers ``list`` / ``retrieve``). That matches the intent: only
- * office configures these flags, so only office needs to know
- * which ones are locked. If a future use case needs IsStaff (or
- * broader) read access without the office gate, add this action
- * name to ``public_read_actions`` or split it onto a method-aware
- * mixin.
  */
 export function useTenantsSettingsLockedSettingsRetrieve<TData = Awaited<ReturnType<typeof tenantsSettingsLockedSettingsRetrieve>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tenantsSettingsLockedSettingsRetrieve>>, TError, TData>>, }
@@ -695,16 +655,6 @@ export function useTenantsSettingsLockedSettingsRetrieve<TData = Awaited<ReturnT
 /**
  * Return year-based numbering settings that cannot be changed
  * because documents already exist for the calling tenant.
- *
- * Permission note: ``RolePermissionsMixin`` routes every ``@action``
- * — regardless of HTTP method — through ``write_permission``. So
- * this GET is gated by ``IsOffice``, NOT ``IsStaff`` (which only
- * covers ``list`` / ``retrieve``). That matches the intent: only
- * office configures these flags, so only office needs to know
- * which ones are locked. If a future use case needs IsStaff (or
- * broader) read access without the office gate, add this action
- * name to ``public_read_actions`` or split it onto a method-aware
- * mixin.
  */
 export function useTenantsSettingsLockedSettingsRetrieve<TData = Awaited<ReturnType<typeof tenantsSettingsLockedSettingsRetrieve>>, TError = ErrorResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof tenantsSettingsLockedSettingsRetrieve>>, TError, TData>>, }

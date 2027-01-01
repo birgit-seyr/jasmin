@@ -30589,9 +30589,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/TenantEmailConfig'
+                $ref: '#/components/schemas/TenantEmailConfig'
           description: ''
         '401':
           content:
@@ -30778,16 +30776,6 @@ paths:
       description: |-
         Return year-based numbering settings that cannot be changed
         because documents already exist for the calling tenant.
-
-        Permission note: ``RolePermissionsMixin`` routes every ``@action``
-        — regardless of HTTP method — through ``write_permission``. So
-        this GET is gated by ``IsOffice``, NOT ``IsStaff`` (which only
-        covers ``list`` / ``retrieve``). That matches the intent: only
-        office configures these flags, so only office needs to know
-        which ones are locked. If a future use case needs IsStaff (or
-        broader) read access without the office gate, add this action
-        name to ``public_read_actions`` or split it onto a method-aware
-        mixin.
       tags:
       - tenants
       security:
@@ -31740,7 +31728,7 @@ components:
           type: string
           nullable: true
         account_status:
-          type: string
+          $ref: '#/components/schemas/UserAccountStatusEnum'
         is_active:
           type: boolean
         date_joined:
@@ -31819,7 +31807,7 @@ components:
           type: string
           nullable: true
         account_status:
-          type: string
+          $ref: '#/components/schemas/UserAccountStatusEnum'
         is_active:
           type: boolean
         date_joined:
@@ -32313,8 +32301,7 @@ components:
         included_orders:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/SummaryInvoiceOrderRow'
         success:
           type: boolean
         errors:
@@ -32570,10 +32557,7 @@ components:
         errors:
           type: array
           items:
-            type: object
-            additionalProperties: {}
-          description: 'Errors encountered during finalization: the id, the error
-            and, for a domain refusal, its stable code.'
+            $ref: '#/components/schemas/BulkItemErrorRow'
       required:
       - already_finalized_count
       - errors
@@ -32594,8 +32578,7 @@ components:
         errors:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/BulkItemErrorRow'
         finalization_status:
           type: object
           additionalProperties:
@@ -32638,6 +32621,25 @@ components:
           nullable: true
       required:
       - ids
+    BulkItemErrorRow:
+      type: object
+      description: |-
+        One failed item of a bulk request: its id beside what
+        ``bulk_item_error`` says about it.
+      properties:
+        id:
+          type: string
+        error:
+          type: string
+        code:
+          type: string
+        details:
+          type: object
+          additionalProperties: {}
+      required:
+      - code
+      - error
+      - id
     BulkOperationResponse:
       type: object
       description: Shared response shape for bulk operations.
@@ -32657,8 +32659,7 @@ components:
         errors:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/BulkOrderErrorRow'
       required:
       - failed
       - results
@@ -32676,8 +32677,14 @@ components:
           type: string
         order_number:
           type: string
+          nullable: true
         error:
           type: string
+        code:
+          type: string
+        details:
+          type: object
+          additionalProperties: {}
         success:
           type: boolean
         invoice_number:
@@ -35907,8 +35914,7 @@ components:
         tax_breakdown:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/TaxBreakdownRow'
           readOnly: true
         created_by_name:
           type: string
@@ -38772,8 +38778,7 @@ components:
         tax_breakdown:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/TaxBreakdownRow'
           readOnly: true
         created_by_name:
           type: string
@@ -39764,8 +39769,8 @@ components:
           type: string
           readOnly: true
         linked_user_info:
-          type: object
-          additionalProperties: {}
+          allOf:
+          - $ref: '#/components/schemas/AdminUserRow'
           nullable: true
           readOnly: true
         active_subscriptions_count:
@@ -40130,8 +40135,8 @@ components:
           type: string
           readOnly: true
         linked_user_info:
-          type: object
-          additionalProperties: {}
+          allOf:
+          - $ref: '#/components/schemas/AdminUserRow'
           nullable: true
           readOnly: true
         active_subscriptions_count:
@@ -41645,9 +41650,6 @@ components:
         cleaning_day:
           type: integer
           nullable: true
-        last_possible_ordering_day:
-          type: integer
-          nullable: true
         offer:
           type: string
           nullable: true
@@ -41736,7 +41738,6 @@ components:
       - harvesting_day
       - id
       - is_placeholder
-      - last_possible_ordering_day
       - note
       - offer
       - offer_available_amount
@@ -41795,9 +41796,6 @@ components:
           type: integer
           nullable: true
         cleaning_day:
-          type: integer
-          nullable: true
-        last_possible_ordering_day:
           type: integer
           nullable: true
         offer:
@@ -41921,7 +41919,6 @@ components:
       - invoice_number
       - invoice_prefix
       - is_placeholder
-      - last_possible_ordering_day
       - note
       - offer
       - offer_available_amount
@@ -42002,10 +41999,6 @@ components:
           writeOnly: true
           nullable: true
         cleaning_day:
-          type: integer
-          writeOnly: true
-          nullable: true
-        last_possible_ordering_day:
           type: integer
           writeOnly: true
           nullable: true
@@ -42213,10 +42206,6 @@ components:
           nullable: true
           minimum: 0
           maximum: 32767
-        acronym:
-          type: string
-          nullable: true
-          maxLength: 4
         can_be_deleted:
           type: boolean
           readOnly: true
@@ -42309,10 +42298,6 @@ components:
           nullable: true
           minimum: 0
           maximum: 32767
-        acronym:
-          type: string
-          nullable: true
-          maxLength: 4
       required:
       - day_number
     OrganicCertificate:
@@ -44530,10 +44515,6 @@ components:
           type: integer
           writeOnly: true
           nullable: true
-        last_possible_ordering_day:
-          type: integer
-          writeOnly: true
-          nullable: true
         is_finalized:
           type: boolean
         finalized_at:
@@ -44653,10 +44634,6 @@ components:
           nullable: true
           minimum: 0
           maximum: 32767
-        acronym:
-          type: string
-          nullable: true
-          maxLength: 4
     PatchedOrganicCertificateRequest:
       type: object
       description: |-
@@ -45007,12 +44984,6 @@ components:
           type: string
           format: date
           nullable: true
-        weeks_without_delivery:
-          type: array
-          items:
-            type: integer
-            maximum: 53
-            minimum: 1
     PatchedSeedlingsVendorRequest:
       type: object
       properties:
@@ -45198,23 +45169,7 @@ components:
           $ref: '#/components/schemas/OrganicStatusEnum'
         default_movement_unit:
           $ref: '#/components/schemas/UnitEnum'
-        default_offer_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
-        default_harvesting_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
-        default_packing_boxes_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
         default_commissioning_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
-        default_market_unit:
           allOf:
           - $ref: '#/components/schemas/UnitEnum'
           nullable: true
@@ -45368,10 +45323,6 @@ components:
           minLength: 1
           nullable: true
         seller_1:
-          type: string
-          minLength: 1
-          nullable: true
-        seller_2:
           type: string
           minLength: 1
           nullable: true
@@ -45759,10 +45710,6 @@ components:
           maximum: 2147483647
           minimum: -2147483648
           nullable: true
-        acronym:
-          type: string
-          nullable: true
-          maxLength: 4
     PatchedStorageRequest:
       type: object
       description: |-
@@ -46896,8 +46843,8 @@ components:
             checkbox when the link cannot safely be undone.
           readOnly: true
         linked_user_info:
-          type: object
-          additionalProperties: {}
+          allOf:
+          - $ref: '#/components/schemas/AdminUserRow'
           nullable: true
           readOnly: true
         iban_masked:
@@ -48325,9 +48272,6 @@ components:
         day_number:
           type: integer
           nullable: true
-        last_possible_ordering_day:
-          type: integer
-          nullable: true
         harvesting_day:
           type: integer
           nullable: true
@@ -48366,7 +48310,6 @@ components:
       - id
       - is_donation
       - is_finalized
-      - last_possible_ordering_day
       - note
       - packing_day
       - washing_day
@@ -48986,12 +48929,6 @@ components:
           type: string
           format: date
           nullable: true
-        weeks_without_delivery:
-          type: array
-          items:
-            type: integer
-            maximum: 53
-            minimum: 1
       required:
       - id
       - valid_from
@@ -49005,12 +48942,6 @@ components:
           type: string
           format: date
           nullable: true
-        weeks_without_delivery:
-          type: array
-          items:
-            type: integer
-            maximum: 53
-            minimum: 1
       required:
       - valid_from
     SeedlingsVendor:
@@ -49390,23 +49321,7 @@ components:
           $ref: '#/components/schemas/OrganicStatusEnum'
         default_movement_unit:
           $ref: '#/components/schemas/UnitEnum'
-        default_offer_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
-        default_harvesting_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
-        default_packing_boxes_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
         default_commissioning_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
-        default_market_unit:
           allOf:
           - $ref: '#/components/schemas/UnitEnum'
           nullable: true
@@ -49558,9 +49473,6 @@ components:
           type: string
           nullable: true
         seller_1:
-          type: string
-          nullable: true
-        seller_2:
           type: string
           nullable: true
         can_be_deleted:
@@ -49866,23 +49778,7 @@ components:
           $ref: '#/components/schemas/OrganicStatusEnum'
         default_movement_unit:
           $ref: '#/components/schemas/UnitEnum'
-        default_offer_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
-        default_harvesting_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
-        default_packing_boxes_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
         default_commissioning_unit:
-          allOf:
-          - $ref: '#/components/schemas/UnitEnum'
-          nullable: true
-        default_market_unit:
           allOf:
           - $ref: '#/components/schemas/UnitEnum'
           nullable: true
@@ -50036,10 +49932,6 @@ components:
           minLength: 1
           nullable: true
         seller_1:
-          type: string
-          minLength: 1
-          nullable: true
-        seller_2:
           type: string
           minLength: 1
           nullable: true
@@ -51759,10 +51651,6 @@ components:
           maximum: 2147483647
           minimum: -2147483648
           nullable: true
-        acronym:
-          type: string
-          nullable: true
-          maxLength: 4
       required:
       - can_be_deleted
       - day_number
@@ -51823,10 +51711,6 @@ components:
           maximum: 2147483647
           minimum: -2147483648
           nullable: true
-        acronym:
-          type: string
-          nullable: true
-          maxLength: 4
       required:
       - day_number
       - valid_from
@@ -53006,6 +52890,23 @@ components:
       - quantity
       - share_type_variation
       - valid_from
+    SummaryInvoiceOrderRow:
+      type: object
+      description: One order a summary invoice bills, with its delivery note.
+      properties:
+        order_id:
+          type: string
+        order_number:
+          type: string
+        delivery_note_id:
+          type: string
+        delivery_note_number:
+          type: string
+      required:
+      - delivery_note_id
+      - delivery_note_number
+      - order_id
+      - order_number
     SupportTicketCreateRequest:
       type: object
       properties:
@@ -53194,6 +53095,23 @@ components:
       - since
       - target_weight
       - weeks
+    TaxBreakdownRow:
+      type: object
+      description: 'One VAT rate of a document: decimal strings.'
+      properties:
+        rate:
+          type: string
+        netto:
+          type: string
+        tax:
+          type: string
+        brutto:
+          type: string
+      required:
+      - brutto
+      - netto
+      - rate
+      - tax
     Tenant:
       type: object
       description: |-
@@ -55142,6 +55060,18 @@ components:
       - offer_group
       - reseller
       - year
+    UserAccountStatusEnum:
+      enum:
+      - active
+      - pending_approval
+      - pending_invitation
+      - inactive
+      type: string
+      description: |-
+        * `active` - Active
+        * `pending_approval` - Pending Admin Approval
+        * `pending_invitation` - Pending Invitation
+        * `inactive` - Inactive
     UserLanguageEnum:
       enum:
       - en

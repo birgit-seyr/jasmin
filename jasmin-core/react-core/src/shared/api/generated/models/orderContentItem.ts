@@ -33,8 +33,6 @@ export interface OrderContentItem {
   /** @nullable */
   cleaning_day: number | null;
   /** @nullable */
-  last_possible_ordering_day: number | null;
-  /** @nullable */
   offer: string | null;
   /** @nullable */
   offer_name: string | null;

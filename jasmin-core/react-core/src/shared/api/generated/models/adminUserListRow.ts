@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { MembershipStatusEnum } from './membershipStatusEnum';
+import type { UserAccountStatusEnum } from './userAccountStatusEnum';
 
 /**
  * One row of the users page, with whether the user has 2FA on and, for a
@@ -20,7 +21,7 @@ export interface AdminUserListRow {
   roles: string[];
   /** @nullable */
   user_language: string | null;
-  account_status: string;
+  account_status: UserAccountStatusEnum;
   is_active: boolean;
   /** @nullable */
   date_joined: string | null;

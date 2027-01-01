@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { BulkDocumentResultRow } from './bulkDocumentResultRow';
-import type { BulkOperationResponseErrorsItem } from './bulkOperationResponseErrorsItem';
+import type { BulkOrderErrorRow } from './bulkOrderErrorRow';
 
 /**
  * Shared response shape for bulk operations.
@@ -17,5 +17,5 @@ export interface BulkOperationResponse {
   successful: number;
   failed: number;
   results: BulkDocumentResultRow[];
-  errors?: BulkOperationResponseErrorsItem[];
+  errors?: BulkOrderErrorRow[];
 }

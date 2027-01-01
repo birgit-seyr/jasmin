@@ -34,8 +34,6 @@ export interface OrderContentRequest {
   washing_day?: number | null;
   /** @nullable */
   cleaning_day?: number | null;
-  /** @nullable */
-  last_possible_ordering_day?: number | null;
   is_finalized?: boolean;
   /** @nullable */
   finalized_at?: string | null;

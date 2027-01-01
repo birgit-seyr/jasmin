@@ -5,15 +5,15 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
-import type { BulkFinalizeShareContentResponseErrorsItem } from './bulkFinalizeShareContentResponseErrorsItem';
 import type { BulkFinalizeShareContentResponseFinalizationStatus } from './bulkFinalizeShareContentResponseFinalizationStatus';
+import type { BulkItemErrorRow } from './bulkItemErrorRow';
 
 export interface BulkFinalizeShareContentResponse {
   message: string;
   finalized_count: number;
   already_finalized_count: number;
   total_requested: number;
-  errors: BulkFinalizeShareContentResponseErrorsItem[];
+  errors: BulkItemErrorRow[];
   /** Map of composite_id → is_finalized (True if ALL rows in group are finalized) */
   finalization_status: BulkFinalizeShareContentResponseFinalizationStatus;
 }

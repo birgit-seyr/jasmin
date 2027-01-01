@@ -54,9 +54,4 @@ export interface PatchedOrdersDeliveryDayRequest {
      * @maximum 32767
      */
   default_get_current_stock_day?: DayNumberEnum | null;
-  /**
-     * @maxLength 4
-     * @nullable
-     */
-  acronym?: string | null;
 }

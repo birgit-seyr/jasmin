@@ -604,7 +604,6 @@
   "ust": "VAT",
   "delivery_day_shares": "Delivery day shares: ",
   "line_netto": "Line total net",
-  "line_brutto": "Line total gross",
   "sum_netto": "Total net",
   "sum_brutto": "Total gross",
   "orders_from_offers": "From offers",
@@ -683,6 +682,8 @@
     "years_other": "years"
   },
   "offers_created": "{{created}} offers created",
+  "offers_created_some_skipped": "{{created}} offers created, {{skipped}} skipped (already there, not enough available, or no amount per PU set for the article)",
+  "offers_created_none": "No offers created: {{skipped}} skipped (already there, not enough available, or no amount per PU set for the article)",
   "confirm_offers_copy_title": "Copy the offers?",
   "confirm_finalize_offers_one": "Finalize the offer? After that only its amount can be changed.",
   "confirm_finalize_offers_other": "Finalize {{count}} offers? After that only their amounts can be changed.",
@@ -900,7 +901,6 @@
     "one_station": "One delivery station"
   },
   "no_offers_created": "No offers created — nothing to offer for this week.",
-  "no_offer_groups_found": "No offer groups found — please create at least one before creating offers.",
   "no_other_variations": "No other sizes to make this one up from",
   "no_variation_columns_title": "No share sizes configured.",
   "no_variation_columns_message": "There are no share sizes for the selected week. Please set up share types and delivery days (with delivery stations) so that this table can be displayed.",

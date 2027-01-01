@@ -34,7 +34,7 @@ You cannot run these tools, so never state what one would report or whether CI s
 **Production safety** (prod is live; CLAUDE.md "Working agreements", "Migrations")
 - A change to a wire format, response shape, persisted enum value, signed token/URL or bookmarked URL without an accept-old-and-new path → blocking.
 - Migrations are additive; a dropped/renamed column still read by code deployed alongside needs a two-step rollout; an irreversible op gets a `noop` reverse, not fake reversibility (shape: `commissioning/migrations/0011_backfill_over_default_variation_capacity.py`).
-- A change to `ALLOWED_FINALIZED_UPDATES` needs a migration rebuilding the trigger with the same `PROTECTED_TABLES[...]["allowed"]` list and a real `reverse_sql`; the six content tables copy 0024's builder (`_function_sql` / `_parent_move_block` / `_build`), not 0002's.
+- A change to `ALLOWED_FINALIZED_UPDATES` needs a migration rebuilding the trigger with the same `PROTECTED_TABLES[...]["allowed"]` list and a real `reverse_sql`; any of the ten functions copies 0061's builder (`_function_sql` / `_parent_move_block` / `_build`), not an earlier one's, so the parent-move block and the `clearable` columns stay.
 - A size pin (`eslint.hygiene-pins.js`, `module-length-baseline.txt`) raised by more than a few lines → should-fix: split the function or file instead; a raise of a few lines for a small addition, at the measured value, is fine. A hand-added finding entry (`mypy-baseline.txt`, `ruff-baseline.txt`) or a new `EXEMPTIONS` entry without an unwind plan → blocking, unless it only moves an existing entry.
 
 **Reuse** (all code; CLAUDE.md "Follow the codebase's established patterns", "Reuse the building blocks")

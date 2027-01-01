@@ -5,6 +5,7 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
+import type { UserAccountStatusEnum } from './userAccountStatusEnum';
 
 /**
  * One row in ``GET /api/auth/admin/users/`` and the response payload of
@@ -18,7 +19,7 @@ export interface AdminUserRow {
   roles: string[];
   /** @nullable */
   user_language: string | null;
-  account_status: string;
+  account_status: UserAccountStatusEnum;
   is_active: boolean;
   /** @nullable */
   date_joined: string | null;

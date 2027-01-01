@@ -616,7 +616,6 @@
   "ust": "USt.",
   "delivery_day_shares": "Liefertag Anteile: ",
   "line_netto": "Zeilensumme netto",
-  "line_brutto": "Zeilensumme brutto",
   "sum_netto": "Gesamt netto",
   "sum_brutto": "Gesamt brutto",
   "orders_from_offers": "aus Angeboten",
@@ -695,6 +694,8 @@
     "years_other": "Jahre"
   },
   "offers_created": "{{created}} Angebote erstellt",
+  "offers_created_some_skipped": "{{created}} Angebote erstellt, {{skipped}} übersprungen (schon vorhanden, zu wenig verfügbar oder keine Menge pro VPE beim Artikel hinterlegt)",
+  "offers_created_none": "Keine Angebote erstellt: {{skipped}} übersprungen (schon vorhanden, zu wenig verfügbar oder keine Menge pro VPE beim Artikel hinterlegt)",
   "confirm_offers_copy_title": "Angebote wirklich kopieren?",
   "confirm_finalize_offers_one": "Das Angebot finalisieren? Danach lässt sich nur noch die Menge ändern.",
   "confirm_finalize_offers_other": "{{count}} Angebote finalisieren? Danach lässt sich nur noch die Menge ändern.",
@@ -912,7 +913,6 @@
     "one_station": "Nur $t(terms.a_station)"
   },
   "no_offers_created": "Keine Angebote erstellt — für diese Woche gibt es nichts anzubieten.",
-  "no_offer_groups_found": "Keine Angebotsgruppen gefunden — bitte mindestens eine anlegen, bevor Angebote erstellt werden.",
   "no_other_variations": "Keine anderen $t(terms.share_sizes), aus denen sich diese zusammensetzen ließe",
   "no_variation_columns_title": "Keine $t(terms.share_sizes) konfiguriert.",
   "no_orders_title": "Keine Bestellungen vorhanden.",

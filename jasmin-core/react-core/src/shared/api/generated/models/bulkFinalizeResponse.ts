@@ -5,13 +5,12 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
-import type { BulkFinalizeResponseErrorsItem } from './bulkFinalizeResponseErrorsItem';
+import type { BulkItemErrorRow } from './bulkItemErrorRow';
 
 export interface BulkFinalizeResponse {
   message: string;
   finalized_count: number;
   already_finalized_count: number;
   total_requested: number;
-  /** Errors encountered during finalization: the id, the error and, for a domain refusal, its stable code. */
-  errors: BulkFinalizeResponseErrorsItem[];
+  errors: BulkItemErrorRow[];
 }

@@ -7,7 +7,7 @@
  */
 import type { CrateItemSummary } from './crateItemSummary';
 import type { DeliveryNoteResellerContent } from './deliveryNoteResellerContent';
-import type { DeliveryNoteResellerTaxBreakdownItem } from './deliveryNoteResellerTaxBreakdownItem';
+import type { TaxBreakdownRow } from './taxBreakdownRow';
 
 /**
  * Adds ``created_by_name`` — a human-readable name for the document's
@@ -59,7 +59,7 @@ export interface DeliveryNoteReseller {
   /** @nullable */
   readonly finalized_by: string | null;
   readonly order: string;
-  readonly tax_breakdown: readonly DeliveryNoteResellerTaxBreakdownItem[];
+  readonly tax_breakdown: readonly TaxBreakdownRow[];
   /**
      * Return a human-readable name for ``created_by``.
      * @nullable
