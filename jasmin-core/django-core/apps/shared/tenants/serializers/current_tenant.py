@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from apps.shared.host_capabilities import terms_in_effect
 
-from ..models import ShareTerm, StationTerm, Tenant
+from ..models import ShareTerm, StationTerm, Tenant, TenantSettings
 from .tenant import HostCapabilitiesMixin, current_settings_dict
 
 
@@ -201,10 +201,13 @@ class CurrentTenantSerializer(HostCapabilitiesMixin, serializers.ModelSerializer
     def _overlay(self, obj: Tenant) -> dict:
         # Resolve the TenantSettings overlay once per object (this endpoint
         # serializes a single tenant, but cache anyway to keep every
-        # overlay-backed getter off a repeat query).
+        # overlay-backed getter off a repeat query). A tenant with no settings
+        # row yet gets the model's defaults.
         cache = self.__dict__.setdefault("_overlay_cache", {})
         if obj.pk not in cache:
-            cache[obj.pk] = current_settings_dict(obj)
+            cache[obj.pk] = (
+                current_settings_dict(obj) or TenantSettings(tenant=obj).to_dict()
+            )
         return cache[obj.pk]
 
     def _file_url(self, file_field) -> str | None:
@@ -217,7 +220,7 @@ class CurrentTenantSerializer(HostCapabilitiesMixin, serializers.ModelSerializer
         return self._file_url(obj.bio_logo)
 
     def get_organic_control_number(self, obj: Tenant) -> str | None:
-        if not self._overlay(obj).get("uses_organic_documentation", True):
+        if not self._overlay(obj)["uses_organic_documentation"]:
             return None
         return obj.organic_control_number
 
@@ -229,72 +232,55 @@ class CurrentTenantSerializer(HostCapabilitiesMixin, serializers.ModelSerializer
         return settings.FRIENDLY_CAPTCHA_SITEKEY or ""
 
     def get_allows_trial_subscriptions(self, obj: Tenant) -> bool:
-        # Default True mirrors the TenantSettings field default — a tenant
-        # with no settings row yet still shows the trial card.
-        return bool(self._overlay(obj).get("allows_trial_subscriptions", True))
+        return self._overlay(obj)["allows_trial_subscriptions"]
 
     def get_allows_trial_subscriptions_for_trial_members(self, obj: Tenant) -> bool:
-        # Default True mirrors the TenantSettings field default. Combined with
-        # ``allows_trial_subscriptions`` on the client, this gates the public
-        # trial card (a trial registrant is created as a trial member).
-        return bool(
-            self._overlay(obj).get("allows_trial_subscriptions_for_trial_members", True)
-        )
+        # Combined with ``allows_trial_subscriptions`` on the client, this gates
+        # the public trial card (a trial registrant is created as a trial member).
+        return self._overlay(obj)["allows_trial_subscriptions_for_trial_members"]
 
     def get_min_number_coop_shares(self, obj: Tenant) -> int:
-        return int(self._overlay(obj).get("min_number_coop_shares", 3))
+        return self._overlay(obj)["min_number_coop_shares"]
 
     def get_max_number_coop_shares(self, obj: Tenant) -> int:
-        return int(self._overlay(obj).get("max_number_coop_shares", 100))
+        return self._overlay(obj)["max_number_coop_shares"]
 
     def get_value_one_coop_share(self, obj: Tenant) -> int:
-        return int(self._overlay(obj).get("value_one_coop_share", 100))
+        return self._overlay(obj)["value_one_coop_share"]
 
     def get_info_sentence_about_coop_shares(self, obj: Tenant) -> str:
-        return self._overlay(obj).get("info_sentence_about_coop_shares") or ""
+        return self._overlay(obj)["info_sentence_about_coop_shares"] or ""
 
     def get_requires_paper_signature_for_membership(self, obj: Tenant) -> bool:
-        return bool(
-            self._overlay(obj).get("requires_paper_signature_for_membership", False)
-        )
+        return self._overlay(obj)["requires_paper_signature_for_membership"]
 
     def get_allowed_trial_subscription_duration(self, obj: Tenant) -> int:
-        # Default mirrors the TenantSettings model field default (4 deliveries)
-        # so a tenant with no settings row still yields a trial end.
-        value = self._overlay(obj).get("allowed_trial_subscription_duration")
-        return int(value) if value is not None else 4
+        return self._overlay(obj)["allowed_trial_subscription_duration"]
 
     def get_subscriptions_end_at_end_of_season(self, obj: Tenant) -> bool:
-        return bool(self._overlay(obj).get("subscriptions_end_at_end_of_season", False))
+        return self._overlay(obj)["subscriptions_end_at_end_of_season"]
 
     def get_subscriptions_end_after_one_year(self, obj: Tenant) -> bool:
-        return bool(self._overlay(obj).get("subscriptions_end_after_one_year", True))
+        return self._overlay(obj)["subscriptions_end_after_one_year"]
 
     def get_season_start_week(self, obj: Tenant) -> int | None:
-        value = self._overlay(obj).get("season_start_week")
-        return int(value) if value is not None else None
+        return self._overlay(obj)["season_start_week"]
 
     def get_min_weeks_from_creation_to_start_delivery(self, obj: Tenant) -> int:
-        return int(
-            self._overlay(obj).get("min_weeks_from_creation_to_start_delivery", 2)
-        )
+        return self._overlay(obj)["min_weeks_from_creation_to_start_delivery"]
 
     def get_allows_solidarity_pricing(self, obj: Tenant) -> bool:
-        return bool(self._overlay(obj).get("allows_solidarity_pricing", False))
+        return self._overlay(obj)["allows_solidarity_pricing"]
 
     def get_allows_waiting_list_for_subscriptions(self, obj: Tenant) -> bool:
-        # Default True mirrors the model field default (waiting list on unless
-        # the tenant opted out).
-        return bool(
-            self._overlay(obj).get("allows_waiting_list_for_subscriptions", True)
-        )
+        return self._overlay(obj)["allows_waiting_list_for_subscriptions"]
 
     def get_allows_self_registration(self, obj: Tenant) -> bool:
-        return bool(self._overlay(obj).get("allows_self_registration", False))
+        return self._overlay(obj)["allows_self_registration"]
 
     def _terms(self, obj: Tenant) -> dict[str, str]:
         overlay = self._overlay(obj)
-        return terms_in_effect(overlay.get("station_term"), overlay.get("share_term"))
+        return terms_in_effect(overlay["station_term"], overlay["share_term"])
 
     @extend_schema_field(serializers.ChoiceField(choices=StationTerm.choices))
     def get_station_term(self, obj: Tenant) -> str:

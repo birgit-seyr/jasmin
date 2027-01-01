@@ -2,19 +2,19 @@
 
 Contract:
 
-  * Staff callers (office / staff / admin) get ``TenantSerializer`` —
-    the full payload with banking (``iban``, ``sepa_*``) and internal
-    email (``email_for_orders``). Their UI consumes those fields
-    (ConfigurationGeneral, reseller PDF generation, packing-list
-    headers).
-  * Everyone else (member / customer / gardener) gets
+  * The office tier (office / management / admin) gets
+    ``TenantSerializer`` — the full payload with banking (``iban``,
+    ``sepa_*``) and internal email (``email_for_orders``). Their UI
+    consumes those fields (ConfigurationGeneral, reseller PDF
+    generation).
+  * Everyone else (member / customer / staff / gardener) gets
     ``TenantNonStaffReadSerializer`` — branding + locale + GDPR
     impressum + public legal-notice identity + settings overlay only.
     The omitted fields (banking, ``email_for_orders``) aren't consumed
     by any of their pages, so shipping them to those roles is
-    over-exposure with no UI behind it. A gardener who also holds the
-    staff role gets the full payload.
-  * Both roles see the settings overlay (``settings`` /
+    over-exposure with no UI behind it. A caller who also holds an
+    office-tier role gets the full payload.
+  * Both payloads carry the settings overlay (``settings`` /
     ``current_settings``), the GDPR impressum fields (the public
     privacy-policy template depends on those), and the public
     legal-notice identity block — including the VAT id (``uid``,
@@ -23,7 +23,7 @@ Contract:
 
 These assertions are field-key-presence checks; the values themselves
 (empty strings on a fresh fixture tenant) are not the point. We
-deliberately verify presence on the staff path too so a future
+deliberately verify presence on the office path too so a future
 ``__all__`` removal on ``TenantSerializer`` can't silently degrade
 the office UI without tripping this test.
 """
@@ -52,6 +52,8 @@ SHARED_FIELDS = (
     "logo",
     "bio_logo",
     "is_active",
+    # The first year the week and year selectors offer, on every role's pages.
+    "created_at",
     # Locale / formatting
     "tenant_language",
     "currency",
@@ -133,7 +135,7 @@ class TestTenantSerializerRoleRouting:
                 f"Gardener-role caller received office-only field {field!r}."
             )
 
-    def test_gardener_with_staff_role_receives_office_only_fields(
+    def test_gardener_with_staff_role_does_not_receive_office_only_fields(
         self, tenant, tenant_host
     ):
         caller = JasminUserFactory(roles=["gardener", "staff"])
@@ -144,8 +146,22 @@ class TestTenantSerializerRoleRouting:
         assert response.status_code == status.HTTP_200_OK
         body = response.json()
         for field in OFFICE_ONLY_FIELDS:
+            assert field not in body, (
+                f"Gardener-and-staff caller received office-only field {field!r}."
+            )
+
+    @pytest.mark.parametrize("roles", [["staff", "office"], ["management"]])
+    def test_office_tier_receives_office_only_fields(self, tenant, tenant_host, roles):
+        caller = JasminUserFactory(roles=roles)
+        client = _as_client(caller, tenant_host)
+
+        response = client.get(_detail_url(tenant))
+
+        assert response.status_code == status.HTTP_200_OK
+        body = response.json()
+        for field in OFFICE_ONLY_FIELDS:
             assert field in body, (
-                f"Gardener-and-staff caller did NOT receive office field {field!r}."
+                f"{roles} caller did NOT receive office field {field!r}."
             )
 
     def test_office_receives_office_only_fields(self, tenant, tenant_host):
@@ -163,10 +179,9 @@ class TestTenantSerializerRoleRouting:
                 f"it. TenantViewSet.get_serializer_class regression."
             )
 
-    def test_staff_receives_office_only_fields(self, tenant, tenant_host):
-        """``staff`` is in IsStaff alongside office/admin — they generate
-        reseller PDFs that bake ``iban`` / ``sepa_*`` / ``uid`` into the
-        header, so they also need the full payload."""
+    def test_staff_does_not_receive_office_only_fields(self, tenant, tenant_host):
+        """The staff role packs and harvests; the reseller PDFs that print the
+        bank details are on office pages."""
         staff = JasminUserFactory(roles=["staff"])
         client = _as_client(staff, tenant_host)
 
@@ -175,8 +190,8 @@ class TestTenantSerializerRoleRouting:
         assert response.status_code == status.HTTP_200_OK
         body = response.json()
         for field in OFFICE_ONLY_FIELDS:
-            assert field in body, (
-                f"Staff-role caller did NOT receive office field {field!r}."
+            assert field not in body, (
+                f"Staff-role caller received office-only field {field!r}."
             )
 
     def test_admin_receives_office_only_fields(self, tenant, tenant_host):
@@ -195,7 +210,9 @@ class TestTenantSerializerRoleRouting:
                 f"Admin-role caller did NOT receive office field {field!r}."
             )
 
-    @pytest.mark.parametrize("roles", [["member"], ["gardener"], ["office"]])
+    @pytest.mark.parametrize(
+        "roles", [["member"], ["customer"], ["gardener"], ["staff"], ["office"]]
+    )
     def test_shared_fields_present_for_every_role(self, tenant, tenant_host, roles):
         """Settings overlay + branding + GDPR impressum must come back
         for staff and non-staff alike — the post-login

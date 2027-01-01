@@ -70,11 +70,6 @@ const LoginPage = () => {
   const { login, verifyTwoFactor, loading, error } = useAuth();
   const { t } = useTranslation();
 
-  // Determine if we're on super admin domain
-  const isSuperAdminDomain =
-    tenant?.schema_name === "public" ||
-    window.location.hostname === "admin.localhost";
-
   // Whether to show the trial-subscription card. A public trial registrant is
   // created as a trial member, so the card must respect BOTH trial flags — the
   // wholesale switch AND the "trials only for full members" restriction (which
@@ -171,11 +166,7 @@ const LoginPage = () => {
       </div>
       <div
         className={`auth-stack ${
-          isSuperAdminDomain
-            ? "auth-stack--single"
-            : showTrialCard
-              ? "auth-stack--triple"
-              : "auth-stack--double"
+          showTrialCard ? "auth-stack--triple" : "auth-stack--double"
         }`}
       >
         {/* Header banner: the tenant logo (or name), spanning the full
@@ -211,16 +202,10 @@ const LoginPage = () => {
           <Card className="auth-card auth-card--narrow auth-card--shadow">
             <Space orientation="vertical" size="large" className="w-full">
               <div className="text-center">
-                <Title level={2}>
-                  {isSuperAdminDomain
-                    ? t("auth.login_card.super_admin")
-                    : t("commissioning.welcome")}
-                </Title>
+                <Title level={2}>{t("commissioning.welcome")}</Title>
                 {tenant && (
                   <Text type="secondary">
-                    {isSuperAdminDomain
-                      ? t("auth.login_card.global_admin_access")
-                      : `${t("auth.login_card.sign_in_to")} ${tenant.name}`}
+                    {`${t("auth.login_card.sign_in_to")} ${tenant.name}`}
                   </Text>
                 )}
               </div>
@@ -264,11 +249,7 @@ const LoginPage = () => {
                       // — give the field an accessible name for SR users.
                       aria-label={t("auth.login_card.email")}
                       prefix={<UserIcon />}
-                      placeholder={
-                        isSuperAdminDomain
-                          ? `${t("auth.login_card.super_admin")} ${t("auth.login_card.email")}`
-                          : t("auth.login_card.email")
-                      }
+                      placeholder={t("auth.login_card.email")}
                       autoComplete="username"
                     />
                   </Form.Item>
@@ -309,9 +290,7 @@ const LoginPage = () => {
                       loading={loading}
                       block
                     >
-                      {isSuperAdminDomain
-                        ? t("auth.login_card.admin_sign_in")
-                        : t("auth.login_card.sign_in")}
+                      {t("auth.login_card.sign_in")}
                     </Button>
                   </Form.Item>
                 </Form>
@@ -377,39 +356,37 @@ const LoginPage = () => {
             </Space>
           </Card>
           {/* Registration Card */}
-          {!isSuperAdminDomain && (
-            <Card className="auth-card auth-card--narrow auth-card--shadow">
-              <Space orientation="vertical" size="large" className="w-full">
-                <div className="text-center">
-                  <Title level={2}>{t("auth.registration.card_title")}</Title>
-                  <p className="auth-card-subtitle">
-                    {t("auth.registration.card_sub_title")}
-                  </p>
-                </div>
-                <div className="auth-overview">
-                  <ul className="auth-overview-list">
-                    <li>{t("auth.registration.overview.tell_us")}</li>
-                    <li>{t("auth.registration.overview.verify_email")}</li>
-                    <li>{t("auth.registration.overview.choose_shares")}</li>
-                    <li>{t("auth.registration.overview.order_variation")}</li>
-                  </ul>
-                </div>
+          <Card className="auth-card auth-card--narrow auth-card--shadow">
+            <Space orientation="vertical" size="large" className="w-full">
+              <div className="text-center">
+                <Title level={2}>{t("auth.registration.card_title")}</Title>
+                <p className="auth-card-subtitle">
+                  {t("auth.registration.card_sub_title")}
+                </p>
+              </div>
+              <div className="auth-overview">
+                <ul className="auth-overview-list">
+                  <li>{t("auth.registration.overview.tell_us")}</li>
+                  <li>{t("auth.registration.overview.verify_email")}</li>
+                  <li>{t("auth.registration.overview.choose_shares")}</li>
+                  <li>{t("auth.registration.overview.order_variation")}</li>
+                </ul>
+              </div>
 
-                <Link to="/register">
-                  <Button
-                    type="primary"
-                    size="large"
-                    block
-                    disabled={!allowSelfRegistration}
-                  >
-                    {t("auth.registration.start")}
-                  </Button>
-                </Link>
-              </Space>
-            </Card>
-          )}
+              <Link to="/register">
+                <Button
+                  type="primary"
+                  size="large"
+                  block
+                  disabled={!allowSelfRegistration}
+                >
+                  {t("auth.registration.start")}
+                </Button>
+              </Link>
+            </Space>
+          </Card>
           {/* Trial Subscription Card */}
-          {!isSuperAdminDomain && showTrialCard && (
+          {showTrialCard && (
             <Card className="auth-card auth-card--narrow auth-card--shadow">
               <Space orientation="vertical" size="large" className="w-full">
                 <div className="text-center">
@@ -457,9 +434,7 @@ const LoginPage = () => {
         >
           {tenant && (
             <Text type="secondary" className="text-12">
-              {isSuperAdminDomain
-                ? t("auth.login_card.super_admin_portal")
-                : tenant.name}
+              {tenant.name}
             </Text>
           )}
           <div className="mt-4">

@@ -65,7 +65,7 @@ def admin_step_up_client(admin, tenant_host):
 def stored_creditor(tenant):
     """Give the shared test tenant a known creditor identity, then put the
     original values back so no other test sees these."""
-    fields = [*STORED_CREDITOR, "phone_number"]
+    fields = [*STORED_CREDITOR, "phone_number", "sepa_remittance_template"]
     original = Tenant.objects.filter(pk=tenant.pk).values(*fields).get()
     Tenant.objects.filter(pk=tenant.pk).update(**STORED_CREDITOR)
     yield
@@ -95,14 +95,24 @@ class TestTenantCreditorStepUp:
         assert resp.data["code"] == "auth.step_up_required"
         assert _stored(tenant, field) == STORED_CREDITOR[field]
 
-    def test_changing_the_iban_with_step_up_succeeds(
-        self, admin_step_up_client, tenant
+    @pytest.mark.parametrize("field", sorted(CHANGED_CREDITOR))
+    def test_each_creditor_field_is_stored_when_sent_alone_with_step_up(
+        self, admin_step_up_client, tenant, field
     ):
         resp = admin_step_up_client.patch(
-            _detail_url(tenant), {"iban": CHANGED_CREDITOR["iban"]}, format="json"
+            _detail_url(tenant), {field: CHANGED_CREDITOR[field]}, format="json"
         )
         assert resp.status_code == 200, resp.content
-        assert _stored(tenant, "iban") == CHANGED_CREDITOR["iban"]
+        assert _stored(tenant, field) == CHANGED_CREDITOR[field]
+
+    def test_the_remittance_text_is_stored_without_step_up(self, admin_client, tenant):
+        resp = admin_client.patch(
+            _detail_url(tenant),
+            {"sepa_remittance_template": "Share {month}"},
+            format="json",
+        )
+        assert resp.status_code == 200, resp.content
+        assert _stored(tenant, "sepa_remittance_template") == "Share {month}"
 
     def test_the_iban_is_stored_without_spaces_in_upper_case(
         self, admin_step_up_client, tenant

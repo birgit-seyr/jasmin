@@ -100,7 +100,7 @@ export default function ConsentDocumentModal({
         notify.success(t("consent.admin.created"));
         onClose();
       },
-      onError: (err) => notify.error(getErrorMessage(err)),
+      onError: (err) => notify.error(getErrorMessage(err, t("common.action_failed"))),
     },
   });
 

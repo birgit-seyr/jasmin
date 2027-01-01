@@ -1,7 +1,7 @@
 // One of the farm's details on a card of its own: saved on the tenant row once
 // the field is left, and only when it changed.
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -117,7 +117,9 @@ describe("TenantFieldCard", () => {
 
     await user.type(screen.getByRole("textbox", { name: UID }), "9");
     await user.tab();
-    stable.mutate.mock.calls[0]![0].mutation.onError();
+    act(() => {
+      stable.mutate.mock.calls[0]![0].mutation.onError();
+    });
 
     expect(stable.notifyError).toHaveBeenCalledWith("common.error_saving_data");
   });
@@ -128,9 +130,11 @@ describe("TenantFieldCard", () => {
 
     await user.type(screen.getByRole("textbox", { name: UID }), "9");
     await user.tab();
-    stable.mutate.mock.calls[0]![0].mutation.onError({
-      isAxiosError: true,
-      response: { data: { message: "Too long." } },
+    act(() => {
+      stable.mutate.mock.calls[0]![0].mutation.onError({
+        isAxiosError: true,
+        response: { data: { message: "Too long." } },
+      });
     });
 
     expect(stable.notifyError).toHaveBeenCalledWith("Too long.");

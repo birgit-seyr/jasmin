@@ -27,7 +27,6 @@ from apps.authz.permissions import (
     RolePermissionsMixin,
     has_any_role,
 )
-from apps.authz.roles import Role
 from apps.shared.packing_mode_hooks import check_packing_mode_switch
 from apps.shared.request_utils import auth_user, body, client_ip, request_tenant
 from core.serializers import ErrorResponseSerializer
@@ -104,8 +103,8 @@ def _writable_setting_names() -> frozenset[str]:
 
 
 # ``get_serializer_class`` branches per caller role (see its docstring) —
-# declare BOTH read shapes so the generated client carries the truth: a
-# member's payload has no iban/sepa/uid keys, only the staff payload does.
+# declare BOTH read shapes so the generated client carries the truth: only the
+# office tier's payload has the iban/sepa keys.
 def _tenant_read_response(many: bool) -> PolymorphicProxySerializer:
     return PolymorphicProxySerializer(
         component_name="TenantRead",
@@ -127,9 +126,9 @@ class TenantViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
       * ``TenantContext`` re-fetches this **after login** to enrich
         the pre-login bootstrap data (which only carries the branding
         allowlist from ``CurrentTenantSerializer``) with operational
-        fields — IBAN/BIC for invoice PDFs, contact info for PDF
-        headers, the ``settings`` / ``current_settings`` overlays
-        that ``getSetting(...)`` reads, etc.
+        fields — contact info for PDF headers, the ``settings`` /
+        ``current_settings`` overlays that ``getSetting(...)`` reads,
+        for the office tier the IBAN/BIC for invoice PDFs, etc.
       * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
         ``/api/tenants/tenants/<id>/`` to update branding / banking /
         contact fields. Both pages are gated to ``isAdmin`` on the
@@ -140,13 +139,11 @@ class TenantViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
 
       * ``read_permission = None`` → falls through to DRF's project-wide
         ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
-        authenticated tenant user (office, gardener, member, customer)
-        needs to read this because ``getSetting(...)`` from the
+        authenticated tenant user (office, staff, gardener, member,
+        customer) needs to read this because ``getSetting(...)`` from the
         TenantContext is consumed by sidebars and member/customer
-        pages alike. Tenant operational fields (IBAN on invoices,
-        email on PDF headers, ...) are already visible on the documents
-        these users receive — exposing them via API to the same
-        logged-in user is not a wider leak.
+        pages alike. ``get_serializer_class`` gives the bank details
+        only to the office tier.
       * ``write_permission = IsAdmin`` — only admins may change
         tenant config.
       * ``get_queryset`` scopes to the **current tenant only**, so
@@ -214,22 +211,22 @@ class TenantViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
     def get_serializer_class(self):
         """Pick the narrower serializer for reads outside the office tier.
 
-        Office, staff, management and admin → ``TenantSerializer`` with
-        the full operational payload (banking, SEPA, internal email, ...).
-        Their UI consumes those fields: ``ConfigurationGeneral``, the
-        reseller PDFs, the office dashboards.
+        Office, management and admin → ``TenantSerializer`` with the full
+        operational payload (banking, SEPA, internal email, ...). Their UI
+        consumes those fields: ``ConfigurationGeneral``, the reseller PDFs,
+        the office dashboards.
 
-        Everyone else (members, customers, gardeners without one of those
-        roles) → ``TenantNonStaffReadSerializer`` with branding, locale,
-        the legal notice and the settings overlay only. Their pages read
-        nothing else off the tenant, so the farm's bank details stay out
-        of their payload.
+        Everyone else (members, customers, staff and gardeners without one
+        of those roles) → ``TenantNonStaffReadSerializer`` with branding,
+        locale, the legal notice and the settings overlay only. Their pages
+        read nothing else off the tenant, so the farm's bank details stay
+        out of their payload.
 
         Write actions (PUT / PATCH) keep ``TenantSerializer`` because
         ``write_permission = IsAdmin`` already gates them.
         """
         if self.action in ("list", "retrieve") and not has_any_role(
-            self.request, Role.STAFF, Role.OFFICE, Role.MANAGEMENT, Role.ADMIN
+            self.request, *IsOffice.required_roles
         ):
             return TenantNonStaffReadSerializer
         return TenantSerializer
@@ -571,9 +568,9 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
             if key not in writable_fields:
                 ignored_keys.append(str(key))
                 continue
-            # A key being present says nothing about intent: the settings
-            # pages autosave by echoing the WHOLE fetched row back, so every
-            # setting arrives on every save. Only a value that differs from
+            # A key being present says nothing about intent: a client may
+            # echo the WHOLE fetched row back, as older bundles in open tabs
+            # do on every save. Only a value that differs from
             # the locked current version counts as a change — otherwise a
             # stored value that fails a validator would block every unrelated
             # setting the caller does change, with no UI path to repair it.

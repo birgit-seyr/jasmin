@@ -3,6 +3,7 @@ import {
   SettingsRenderer,
 } from "@features/configuration/components/SettingsRenderer";
 import TenantFieldCard from "@features/configuration/components/TenantFieldCard";
+import { useUnsavedSettings } from "@hooks/configuration/useAutoSavedSettings";
 import { useAutoSave, useCapability, useTenant } from "@hooks/index";
 import type { Tenant } from "@shared/api/generated/models";
 import { tenantsTenantsPartialUpdate } from "@shared/api/generated/tenants/tenants";
@@ -15,36 +16,16 @@ import {
 } from "@shared/ui";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
-import { checkBic, checkIban } from "@shared/utils/iban";
-import {
-  resolveMediaUrl,
-  withoutTenantFileFields,
-} from "./utils/tenantSettingsMapping";
+import { resolveMediaUrl } from "./utils/tenantSettingsMapping";
 import { Card, Col, Row, Space, Typography } from "antd";
 import type { TFunction } from "i18next";
-import {
-  Fragment,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const { Text } = Typography;
 
-/**
- * Local draft of the tenant PATCH payload. Every writable ``Tenant``
- * column is allowed (so the seed + save paths are field-name checked
- * against the generated model); the two upload fields additionally
- * hold a ``File`` while an upload is pending — the API type only knows
- * the stored URL string.
- */
-type TenantFormState = Partial<Writable<Omit<Tenant, "logo" | "bio_logo">>> & {
-  logo?: File | string | null;
-  bio_logo?: File | string | null;
-};
+/** The page's draft, its field names checked against the generated model. */
+type TenantFormState = Partial<Writable<Tenant>>;
 
 /** The twelve months, numbered from 1, as the fiscal year's start. */
 const monthOptions = (t: TFunction) => [
@@ -70,11 +51,7 @@ const addressFields = (t: TFunction): SettingsCategory["settings"] => [
   { key: "country", label: t("tenant.address.country"), type: "input", defaultValue: "" },
 ];
 
-/**
- * The draft as the stored tenant row fills it. ``is_active`` is deliberately
- * NOT seeded: it's a read-only column and must not ride along on the PATCH
- * payload.
- */
+/** The draft as the stored tenant row fills it. */
 const tenantFormState = (
   tenant: Partial<Omit<Tenant, "settings" | "current_settings">>,
 ): TenantFormState => ({
@@ -84,11 +61,6 @@ const tenantFormState = (
   city: tenant.city || "",
   country: tenant.country || "",
   fiscal_year_start_month: tenant.fiscal_year_start_month || 1,
-  iban: tenant.iban || "",
-  sepa_creditor_id: tenant.sepa_creditor_id || "",
-  sepa_creditor_name: tenant.sepa_creditor_name || "",
-  sepa_creditor_bic: tenant.sepa_creditor_bic || "",
-  sepa_remittance_template: tenant.sepa_remittance_template || "",
   phone_number: tenant.phone_number || "",
   email: tenant.email || "",
   website: tenant.website || "",
@@ -109,8 +81,8 @@ const tenantFormState = (
 
 export default function ConfigurationGeneral() {
   const [tenantData, setTenantData] = useState<TenantFormState>({});
-  const [settings, setSettings] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
+  const unsavedFields = useUnsavedSettings();
 
   const { t } = useTranslation();
   const { tenant, refreshTenant, getSetting } = useTenant();
@@ -293,62 +265,18 @@ export default function ConfigurationGeneral() {
     ? tenantFieldsConfig
     : tenantFieldsConfig.filter((c) => c.category !== "legal_notice");
 
-  // Stable refs for save handler
-  const tenantIdRef = useRef(tenant?.id);
-  const tenantDataRef = useRef(tenantData);
-  const settingsStateRef = useRef(settings);
-  useLayoutEffect(() => {
-    tenantIdRef.current = tenant?.id;
-    tenantDataRef.current = tenantData;
-    settingsStateRef.current = settings;
-  });
-
-  // Save handler — uses refs to avoid depending on tenantData/settings.
   // ``useAutoSave`` owns the ``saving`` / ``hasChanges`` flags so this
   // body only does the actual PATCH; the hook flips the flags around
-  // its own ``flush`` call.
+  // its own ``flush`` call. After a failed one the fields stay unsaved and go
+  // out with the next change.
+  const tenantId = tenant?.id;
   const handleSave = useCallback(async () => {
-    const currentTenantId = tenantIdRef.current;
-    if (!currentTenantId) return;
-
-    // Don't autosave a half-typed IBAN: the backend IBANValidator 400s on every
-    // keystroke (e.g. "DE"), spamming error toasts. The inline field validation
-    // already flags it; once it's a valid IBAN (or cleared) the next change
-    // triggers a save that succeeds.
-    const ibanValue = tenantDataRef.current.iban;
-    if (
-      typeof ibanValue === "string" &&
-      ibanValue.trim() !== "" &&
-      !checkIban(ibanValue).valid
-    ) {
-      return;
-    }
-
-    // Same guard for a half-typed creditor BIC: the pain.008 XSD pattern
-    // rejects partial input, so don't autosave (and 400) until it's a valid
-    // BIC or cleared. The inline field validation already flags it.
-    const bicValue = tenantDataRef.current.sepa_creditor_bic;
-    if (
-      typeof bicValue === "string" &&
-      bicValue.trim() !== "" &&
-      !checkBic(bicValue).valid
-    ) {
-      return;
-    }
+    const changedFields = unsavedFields.values();
+    if (!tenantId || Object.keys(changedFields).length === 0) return;
 
     try {
-      const tenantId = String(currentTenantId);
-      const currentTenantData = tenantDataRef.current;
-
-      // The upload fields never ride on this JSON PATCH: they are FileFields
-      // handled out-of-band by ``usePictureUpload`` (multipart), and a stored
-      // URL string must not be re-sent to an ImageField — DRF answers "the
-      // submitted data was not a file", so the user gets a 400 on whatever
-      // unrelated field they were actually editing. The list is shared, so a
-      // new file column can never be forgotten by only one save path.
-      const tenantFields = withoutTenantFileFields(currentTenantData);
-
-      await tenantsTenantsPartialUpdate(tenantId, tenantFields);
+      await tenantsTenantsPartialUpdate(String(tenantId), changedFields);
+      unsavedFields.dropSaved(changedFields);
 
       // Pull the freshly-saved tenant row into TenantContext so the
       // form's next read of ``tenant.<field>`` reflects what's in the
@@ -363,7 +291,7 @@ export default function ConfigurationGeneral() {
       // indicator to "saved" over a change that didn't persist.
       throw error;
     }
-  }, [refreshTenant, t]);
+  }, [tenantId, unsavedFields, refreshTenant, t]);
 
   // Single source of truth for the autosave debounce + flags. Per-field
   // ``markChanged(field.type)`` calls drive the per-change delay
@@ -385,7 +313,6 @@ export default function ConfigurationGeneral() {
     if (!tenant?.id) {
       setLoading(false);
     } else if (!hasChanges && !saving) {
-      setSettings({});
       setTenantData(tenantFormState(tenant));
       setLoading(false);
     }
@@ -395,6 +322,7 @@ export default function ConfigurationGeneral() {
   // path bridges the stringly-keyed plumbing back into the typed state.
   const handleTenantFieldChange = useCallback(
     (key: string, value: unknown, fieldType?: string) => {
+      unsavedFields.add(key, value);
       setTenantData(
         (prev) =>
           ({
@@ -404,7 +332,7 @@ export default function ConfigurationGeneral() {
       );
       markChanged(fieldType);
     },
-    [markChanged],
+    [markChanged, unsavedFields],
   );
 
   // Get values with fallback (widening read for the string-keyed

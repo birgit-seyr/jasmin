@@ -142,12 +142,11 @@ export default function ConfigurationCommissioning() {
   const packingMode = getSetting("packing_mode", "BOXES");
   const packsLoose = packingMode === "BULK" || packingMode === "MIXED";
   const packsBoxed = packingMode === "BOXES" || packingMode === "MIXED";
-  // Members see their boxes on jasmin's own member pages, which a host
-  // without jasmin's logins doesn't have, and a seller's name only on what
-  // the farm buys in.
-  const showsSellerNames =
-    useCapability("user_accounts") &&
-    getSetting("has_purchases", true) !== false;
+  // A seller's name stands only on what the farm buys in: on the station
+  // notices, and on jasmin's own member pages, which a host without jasmin's
+  // logins doesn't have.
+  const hasPurchases = getSetting("has_purchases", true) !== false;
+  const hasMemberPages = useCapability("user_accounts");
   // A farm that imports its share amounts sets no share prices, the only
   // thing the default share tax rate fills in.
   const importsShareAmounts = Boolean(
@@ -254,9 +253,24 @@ export default function ConfigurationCommissioning() {
             type: "checkbox",
             defaultValue: true,
           },
+          ...(hasPurchases
+            ? [
+                {
+                  key: "show_seller_name_on_station_notices",
+                  label: t(
+                    "settings.commissioning.show_seller_name_on_station_notices",
+                  ),
+                  description: t(
+                    "settings.commissioning.show_seller_name_on_station_notices_desc",
+                  ),
+                  type: "checkbox" as const,
+                  defaultValue: true,
+                },
+              ]
+            : []),
         ],
       },
-      ...(showsSellerNames
+      ...(hasMemberPages && hasPurchases
         ? ([
             {
               category: "member_pages",
@@ -285,7 +299,8 @@ export default function ConfigurationCommissioning() {
       t,
       packsLoose,
       packsBoxed,
-      showsSellerNames,
+      hasPurchases,
+      hasMemberPages,
       taxesArticles,
       sellsToResellers,
       importsShareAmounts,

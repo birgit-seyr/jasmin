@@ -28,6 +28,7 @@ import {
   buildResellerLineSettings,
   usePdfImageDataUrl,
 } from "@features/commissioning/pdfs/forResellers/resellerPdfContext";
+import { buildBankDetails } from "@features/commissioning/pdfs/forResellers/resellerPdfData";
 
 const { Text } = Typography;
 
@@ -74,7 +75,7 @@ export default function ResellerDocPreviewButtons({
   const { t } = useTranslation();
   const tenantT = useTenantLanguageT();
   const { tenant, getSetting, logoUrl, bioLogoUrl } = useTenant();
-  const { currencySymbol } = useCurrency();
+  const { currencyCode, currencySymbol } = useCurrency();
   const { dateFormat } = useDateFormat();
   const logoDataUrl = usePdfImageDataUrl(logoUrl);
   const bioLogoDataUrl = usePdfImageDataUrl(bioLogoUrl);
@@ -236,9 +237,11 @@ export default function ResellerDocPreviewButtons({
       <InvoicePDF
         data={data}
         t={tenantT}
+        bankDetails={buildBankDetails(tenant as Record<string, unknown>)}
         tenantSettings={tenantSettings}
         footerSettings={footerSettings}
         currencySymbol={currencySymbol}
+        currencyCode={currencyCode}
         dateFormat={dateFormat}
         previewMode
         lineSettings={buildResellerLineSettings(getSettingValue, "invoice")}
@@ -250,9 +253,11 @@ export default function ResellerDocPreviewButtons({
     sampleCrateItems,
     sampleTaxBreakdown,
     sampleTotals,
+    tenant,
     tenantSettings,
     footerSettings,
     getSettingValue,
+    currencyCode,
     currencySymbol,
     dateFormat,
     tenantT,

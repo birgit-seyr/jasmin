@@ -78,6 +78,7 @@ export function RemittanceTemplateInput({ setting, value, onChange }: Props) {
     <div>
       <Text strong>{setting.label}</Text>
       <Input
+        aria-label={setting.label}
         value={current}
         onChange={(e) => onChange(e.target.value)}
         placeholder={DEFAULT_TEMPLATE}

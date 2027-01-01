@@ -517,7 +517,7 @@ def _mail_disk_space_alert(
             "Untagged images and old build cache are safe to remove, and every "
             "deploy removes them too:\n"
             "  docker image prune -f\n"
-            "  docker builder prune -f --filter until=720h\n"
+            "  docker builder prune -f --filter until=168h\n"
             "Never 'docker image prune -a' or 'docker system prune -a': they "
             "also delete the release images scripts/rollback.sh switches back "
             "to.\n\n"

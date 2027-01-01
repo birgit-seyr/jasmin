@@ -50,9 +50,8 @@ def refuse_unusable_changes(
     """Refuse a prefix too long for yearly numbering, and the same one for
     invoices and cancellations.
 
-    Only a change is judged: the settings page sends every field back with each
-    save, and a farm that already stores such a prefix must be able to save the
-    others.
+    Only a change is judged: a client may send every field back with a save, and
+    a farm that already stores such a prefix must be able to save the others.
     """
     stored = current_settings or TenantSettings()
 

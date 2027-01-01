@@ -108,9 +108,9 @@ describe("ConfigurationDeliveryExceptions size select", () => {
     render(<ConfigurationDeliveryExceptions />);
 
     expect(sizeOptionLabels()).toEqual([
-      "Gemüse – Familienkiste",
-      "Gemüse – label.M",
-      "Brot – label.ONE_SIZE",
+      "Gemüse Familienkiste",
+      "Gemüse label.M",
+      "Brot label.ONE_SIZE",
     ]);
   });
 

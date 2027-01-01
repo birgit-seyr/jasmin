@@ -1,11 +1,12 @@
 // Configuration > App: a tenant that uploads its weekly share amounts runs no
 // subscriptions and keeps no member records, so that switch leads the page and
 // the MEMBERS / ABOS module toggles are locked with the reason beside them, and
-// shown OFF because the modules are hidden. The lock is cosmetic: the stored
-// preference stays in form state and in the save payload, so it comes back the
-// moment the flag is cleared. Every other module toggle, and the whole page for
-// a tenant without the flag, stays exactly as it was. A host that fixes the
-// modules leaves their card out and keeps the stored choice in the save.
+// shown OFF because the modules are hidden. The lock is cosmetic: no save
+// changes the stored preference, so it comes back the moment the flag is
+// cleared. Every other module toggle, and the whole page for a tenant without
+// the flag, stays exactly as it was. A host that fixes the modules leaves their
+// card out, and the stored choice alone. A save sends only what was changed on
+// the page.
 
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -89,6 +90,8 @@ vi.mock("@hooks/index", async () => {
 
 vi.mock("@shared/api/generated/tenants/tenants", () => ({
   tenantsTenantsPartialUpdate: vi.fn(),
+  // The tenant as it is stored when the page saves.
+  tenantsTenantsRetrieve: () => Promise.resolve(stable.tenantRow),
   tenantsSettingsUpdateCurrentSettingsUpdate: vi.fn(),
   // The HR-system card's own save; its tests live with the card.
   useTenantsTenantsPartialUpdate: () => ({ mutate: vi.fn(), isPending: false }),
@@ -257,18 +260,19 @@ describe("ConfigurationApp weekly-upload tenants", () => {
     stable.weeklyUpload = true;
     render(<ConfigurationApp />);
 
-    // The unchecked boxes above must be cosmetic: saving from this page — which
-    // is what any unrelated edit does, since the PATCH carries the whole form
-    // state — has to send the tenant's stored ``true``. A ``false`` here would
-    // be permanent: the backend replaces the navigation blob wholesale, so the
+    // The unchecked boxes above must be cosmetic: switching another module has
+    // to send the tenant's stored ``true`` for them. A ``false`` here would be
+    // permanent: the backend replaces the navigation blob wholesale, so the
     // modules would stay hidden even after the flag is cleared.
+    fireEvent.click(moduleToggle(STAFF));
     await act(async () => {
       await stable.save?.();
     });
 
-    expect(savedNavigation()).toMatchObject({
+    expect(savedNavigation()).toEqual({
       show_members: true,
       show_abos: true,
+      show_staff: false,
     });
   });
 
@@ -286,7 +290,7 @@ describe("ConfigurationApp weekly-upload tenants", () => {
     expect(moduleToggle(COMMISSIONING)).toBeEnabled();
   });
 
-  it("saves the stored operating mode back, not the one the host fixes", async () => {
+  it("leaves the stored operating mode out of a save where the host fixes it", async () => {
     // The merged settings report the mode in effect (on, fixed by the host);
     // the row underneath still stores off, and a save must leave it so.
     stable.weeklyUpload = true;
@@ -295,12 +299,13 @@ describe("ConfigurationApp weekly-upload tenants", () => {
     stable.tenantRow.current_settings = { uploads_weekly_share_amount: false };
     render(<ConfigurationApp />);
 
+    fireEvent.click(moduleToggle("settings.commissioning.has_markets"));
     await act(async () => {
       await stable.save?.();
     });
 
     expect(tenantsSettingsUpdateCurrentSettingsUpdate).toHaveBeenCalledWith({
-      settings: { uploads_weekly_share_amount: false },
+      settings: { has_markets: true },
     });
   });
 });
@@ -343,14 +348,9 @@ describe("ConfigurationApp sales channels", () => {
     });
 
     expect(tenantsSettingsUpdateCurrentSettingsUpdate).toHaveBeenCalledWith({
-      settings: expect.objectContaining({
-        sells_to_resellers: false,
-        has_markets: false,
-      }),
+      settings: { sells_to_resellers: false },
     });
-    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
-    expect(tenantBody).not.toHaveProperty("sells_to_resellers");
-    expect(tenantBody).not.toHaveProperty("has_markets");
+    expect(tenantsTenantsPartialUpdate).not.toHaveBeenCalled();
   });
 
   it("shows the model's defaults to a tenant without stored settings and saves only the channel changed", async () => {
@@ -385,8 +385,7 @@ describe("ConfigurationApp sales channels", () => {
     expect(tenantsSettingsUpdateCurrentSettingsUpdate).toHaveBeenCalledWith({
       settings: { has_purchases: false },
     });
-    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
-    expect(tenantBody).not.toHaveProperty("has_purchases");
+    expect(tenantsTenantsPartialUpdate).not.toHaveBeenCalled();
   });
 });
 
@@ -479,8 +478,7 @@ describe("ConfigurationApp organic documentation", () => {
     expect(tenantsSettingsUpdateCurrentSettingsUpdate).toHaveBeenCalledWith({
       settings: { uses_organic_documentation: false },
     });
-    const tenantBody = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
-    expect(tenantBody).not.toHaveProperty("uses_organic_documentation");
+    expect(tenantsTenantsPartialUpdate).not.toHaveBeenCalled();
   });
 });
 
@@ -503,14 +501,18 @@ describe("ConfigurationApp modules fixed by the host", () => {
     expect(screen.queryByRole("checkbox", { name: COMMISSIONING })).not.toBeInTheDocument();
   });
 
-  it("saves the stored module choice back untouched", async () => {
+  it("leaves the stored module choice out of a save", async () => {
     render(<ConfigurationApp />);
 
+    fireEvent.change(screen.getByLabelText("tenant.files.app_short_name"), {
+      target: { value: "Hof" },
+    });
     await act(async () => {
       await stable.save?.();
     });
 
-    expect(savedNavigation()).toEqual({ show_staff: true, show_economics: true });
+    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
+    expect(body).toEqual({ app_short_name: "Hof" });
   });
 });
 
@@ -581,20 +583,15 @@ describe("ConfigurationApp HR-system card", () => {
     stable.tenantRow.has_hr_system_api_token = true;
     render(<ConfigurationApp />);
 
+    fireEvent.change(screen.getByLabelText("tenant.files.app_short_name"), {
+      target: { value: "Hof" },
+    });
     await act(async () => {
       await stable.save?.();
     });
 
     const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
-    for (const field of [
-      "uses_hr_system",
-      "hr_system_employees_url",
-      "hr_system_absences_url",
-      "has_hr_system_api_token",
-      "hr_system_api_token",
-    ]) {
-      expect(body).not.toHaveProperty(field);
-    }
+    expect(body).toEqual({ app_short_name: "Hof" });
   });
 });
 
@@ -785,8 +782,107 @@ describe("ConfigurationApp terms card", () => {
     });
 
     expect(tenantsSettingsUpdateCurrentSettingsUpdate).toHaveBeenCalledWith({
-      settings: expect.objectContaining({ station_term: "depot" }),
+      settings: { station_term: "depot" },
     });
+  });
+});
+
+describe("ConfigurationApp saves only what was changed on the page", () => {
+  const MARKETS = "settings.commissioning.has_markets";
+  const PURCHASES = "settings.commissioning.has_purchases";
+
+  const changeShortName = (value: string) =>
+    fireEvent.change(screen.getByLabelText("tenant.files.app_short_name"), {
+      target: { value },
+    });
+  const save = () =>
+    act(async () => {
+      await stable.save?.();
+    });
+
+  beforeEach(() => {
+    stable.weeklyUpload = undefined;
+    stable.save = null;
+    stable.capabilities = {};
+    stable.modulesInEffect = {};
+    stable.tenantRow.app_short_name = "Farm";
+    stable.tenantRow.currency = "CHF";
+    stable.tenantRow.navigation = { show_members: true, show_economics: true };
+    stable.tenantRow.current_settings = {
+      sells_to_resellers: true,
+      has_markets: false,
+      has_purchases: true,
+    };
+    vi.mocked(tenantsSettingsUpdateCurrentSettingsUpdate).mockClear();
+    vi.mocked(tenantsTenantsPartialUpdate).mockClear();
+  });
+
+  afterEach(() => {
+    delete stable.tenantRow.currency;
+    delete stable.tenantRow.current_settings;
+  });
+
+  it("leaves out the settings it loaded but nobody touched", async () => {
+    render(<ConfigurationApp />);
+
+    changeShortName("Hof");
+    fireEvent.click(moduleToggle(MARKETS));
+    await save();
+
+    expect(tenantsTenantsPartialUpdate).toHaveBeenCalledWith("tenant-1", {
+      app_short_name: "Hof",
+    });
+    expect(tenantsSettingsUpdateCurrentSettingsUpdate).toHaveBeenCalledWith({
+      settings: { has_markets: true },
+    });
+  });
+
+  it("keeps a module a colleague switched off since the page was opened", async () => {
+    render(<ConfigurationApp />);
+    stable.tenantRow.navigation = { show_members: true, show_economics: false };
+
+    fireEvent.click(moduleToggle(STAFF));
+    await save();
+
+    expect(savedNavigation()).toEqual({
+      show_members: true,
+      show_economics: false,
+      show_staff: false,
+    });
+  });
+
+  it("sends a saved setting once", async () => {
+    render(<ConfigurationApp />);
+
+    fireEvent.click(moduleToggle(MARKETS));
+    await save();
+    changeShortName("Hof");
+    await save();
+
+    expect(tenantsSettingsUpdateCurrentSettingsUpdate).toHaveBeenCalledTimes(1);
+    expect(tenantsTenantsPartialUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends what a failed save carried with the next change, without the part that was saved", async () => {
+    vi.mocked(tenantsSettingsUpdateCurrentSettingsUpdate).mockRejectedValueOnce(
+      new Error("refused"),
+    );
+    render(<ConfigurationApp />);
+
+    changeShortName("Hof");
+    fireEvent.click(moduleToggle(MARKETS));
+    await act(async () => {
+      await expect(stable.save?.()).rejects.toThrow("refused");
+    });
+    fireEvent.click(moduleToggle(PURCHASES));
+    await save();
+
+    expect(
+      tenantsSettingsUpdateCurrentSettingsUpdate,
+    ).toHaveBeenLastCalledWith({
+      settings: { has_markets: true, has_purchases: false },
+    });
+    expect(tenantsTenantsPartialUpdate).toHaveBeenCalledTimes(1);
   });
 });
 

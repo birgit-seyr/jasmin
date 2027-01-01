@@ -5,8 +5,8 @@
  * keystroke. ``markChanged`` can set ``hasChanges``/``delay`` to values they
  * already hold, so React skips the re-render and the arming effect's deps
  * don't change; the ``changeTick`` counter is what resets the timer. A
- * premature save means mid-typing validation errors (each save PATCHes the
- * whole settings object). These tests pin it.
+ * premature save means mid-typing validation errors, as it sends the
+ * half-typed value. These tests pin it.
  */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

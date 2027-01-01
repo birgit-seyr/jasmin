@@ -6,7 +6,7 @@
 
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 // Every mocked hook returns a STABLE reference. The page re-seeds its form
 // state from a ``useEffect`` keyed on the tenant object, so a fresh object
@@ -104,17 +104,54 @@ describe("ConfigurationGeneral tenant language", () => {
     ).toBeInTheDocument();
   });
 
-  it("sends no language with its save, so a stale copy can't undo one changed on the app settings", async () => {
-    vi.mocked(tenantsTenantsPartialUpdate).mockClear();
-    render(<ConfigurationGeneral />);
+});
 
-    await act(async () => {
+describe("ConfigurationGeneral save", () => {
+  const save = () =>
+    act(async () => {
       await stable.saving.save?.();
     });
+  const rename = (from: string, to: string) =>
+    fireEvent.change(screen.getByDisplayValue(from), { target: { value: to } });
 
-    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
-    expect(body).toMatchObject({ name: "Test Farm" });
-    expect(body).not.toHaveProperty("tenant_language");
+  beforeEach(() => {
+    vi.mocked(tenantsTenantsPartialUpdate).mockReset();
+  });
+
+  it("sends only the changed field, so the page's older copy of the others can't undo a colleague's change", async () => {
+    render(<ConfigurationGeneral />);
+
+    rename("Test Farm", "New Farm");
+    await save();
+
+    expect(tenantsTenantsPartialUpdate).toHaveBeenCalledExactlyOnceWith(
+      "tenant-1",
+      { name: "New Farm" },
+    );
+  });
+
+  it("sends nothing while nothing is changed", async () => {
+    render(<ConfigurationGeneral />);
+
+    await save();
+
+    expect(tenantsTenantsPartialUpdate).not.toHaveBeenCalled();
+  });
+
+  it("sends a field again after its save failed, and only then", async () => {
+    vi.mocked(tenantsTenantsPartialUpdate).mockRejectedValueOnce(new Error("offline"));
+    render(<ConfigurationGeneral />);
+
+    rename("Test Farm", "New Farm");
+    await act(async () => {
+      await expect(stable.saving.save?.()).rejects.toThrow("offline");
+    });
+    await save();
+    await save();
+
+    expect(
+      vi.mocked(tenantsTenantsPartialUpdate).mock.calls.map(([, body]) => body),
+    ).toEqual([{ name: "New Farm" }, { name: "New Farm" }]);
   });
 });
 
@@ -123,8 +160,7 @@ describe("ConfigurationGeneral organic documentation, VAT ID and order email", (
     for (const key of Object.keys(stable.settings)) delete stable.settings[key];
   });
 
-  it("leaves them to the app settings and the documents, and sends none of them with its save", async () => {
-    vi.mocked(tenantsTenantsPartialUpdate).mockClear();
+  it("leaves them to the app settings and the documents", () => {
     render(<ConfigurationGeneral />);
 
     expect(screen.queryByText("tenant.organic.title")).not.toBeInTheDocument();
@@ -134,13 +170,6 @@ describe("ConfigurationGeneral organic documentation, VAT ID and order email", (
     expect(screen.queryByText("tenant.organization.uid")).not.toBeInTheDocument();
     expect(screen.queryByText("tenant.email_for_orders")).not.toBeInTheDocument();
     expect(screen.getByText("tenant.files.current_logo")).toBeInTheDocument();
-    await act(async () => {
-      await stable.saving.save?.();
-    });
-    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
-    expect(body).not.toHaveProperty("organic_control_number");
-    expect(body).not.toHaveProperty("uid");
-    expect(body).not.toHaveProperty("email_for_orders");
   });
 
   it("offers the VAT ID where the farm sells to no reseller, as there are no reseller documents then", () => {
@@ -274,17 +303,11 @@ describe("ConfigurationGeneral inside a host application", () => {
     expect(screen.getByText("tenant.basic_info.name")).toBeInTheDocument();
   });
 
-  it("leaves the app icon and short name to the app settings", async () => {
-    vi.mocked(tenantsTenantsPartialUpdate).mockClear();
+  it("leaves the app icon to the app settings", () => {
     render(<ConfigurationGeneral />);
 
     expect(
       screen.queryByText("tenant.files.current_app_icon"),
     ).not.toBeInTheDocument();
-    await act(async () => {
-      await stable.saving.save?.();
-    });
-    const body = vi.mocked(tenantsTenantsPartialUpdate).mock.calls[0]![1];
-    expect(body).not.toHaveProperty("app_short_name");
   });
 });

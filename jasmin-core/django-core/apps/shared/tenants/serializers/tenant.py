@@ -162,21 +162,21 @@ class _TenantSettingsOverlayMixin:
 class TenantSerializer(
     HostCapabilitiesMixin, _TenantSettingsOverlayMixin, serializers.ModelSerializer
 ):
-    """Full tenant payload — staff-only on read, admin-only on write.
+    """Full tenant payload — office tier only on read, admin-only on write.
 
     Read by:
-      * Office / staff UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
-        reseller PDF generation, packing-list PDF headers) — these
-        pages need ``iban`` / ``sepa_*`` / ``uid`` /
-        ``organic_control_number`` / ``email_for_orders`` to render.
+      * Office UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
+        reseller PDF generation) — these pages need ``iban`` /
+        ``sepa_*`` / ``uid`` / ``organic_control_number`` /
+        ``email_for_orders`` to render.
       * Admin UI when PATCHing the same fields.
 
-    NOT read by member / customer pages. ``TenantViewSet.get_serializer_class``
-    routes non-staff callers to ``TenantNonStaffReadSerializer`` so those
-    fields aren't shipped to roles whose UI doesn't consume them — even
-    though the JWT is still tenant-scoped (no cross-tenant leak), the
-    operational-internal fields shouldn't ride along on every
-    ``useTenant()`` fetch a member or customer makes.
+    NOT read by staff / gardener / member / customer pages.
+    ``TenantViewSet.get_serializer_class`` routes callers outside the office
+    tier to ``TenantNonStaffReadSerializer`` so those fields aren't shipped
+    to roles whose UI doesn't consume them — even though the JWT is still
+    tenant-scoped (no cross-tenant leak), the operational-internal fields
+    shouldn't ride along on every ``useTenant()`` fetch they make.
 
     The ``settings`` / ``current_settings`` overlays live here, not on
     ``CurrentTenantSerializer``, so anonymous callers don't receive tenant
@@ -490,12 +490,13 @@ class TenantNonStaffReadSerializer(
     HostCapabilitiesMixin, _TenantSettingsOverlayMixin, serializers.ModelSerializer
 ):
     """Narrowed tenant payload for reads outside the office tier (member,
-    customer, gardener).
+    customer, staff, gardener).
 
     Carries everything those UIs actually consume:
 
       * Identity + branding: ``id``, ``schema_name``, ``name``,
-        ``description``, ``logo``, ``bio_logo``, ``is_active``
+        ``description``, ``logo``, ``bio_logo``, ``is_active``,
+        ``created_at``
       * Locale / formatting: ``tenant_language``, ``currency``,
         ``timezone``, ``date_format``, ``time_format``, ``csv_format``,
         ``number_locale``
@@ -513,18 +514,18 @@ class TenantNonStaffReadSerializer(
         ``auditing_association``, ``professional_association``,
         ``legal_notice_extra_html``
       * Settings overlay: ``settings`` / ``current_settings`` (so
-        ``useTenant().getSetting(...)`` works the same as for staff)
+        ``useTenant().getSetting(...)`` works the same as for the office)
 
-    Deliberately omitted (office/admin-only; no member, customer or
+    Deliberately omitted (office/admin-only; no member, customer, staff or
     gardener page reads them off the tenant), among them:
 
       * Banking: ``iban``, ``sepa_creditor_id``, ``sepa_creditor_name``,
         ``sepa_creditor_bic``
       * Operational-internal: ``email_for_orders``,
         ``fiscal_year_start_month``, the HR system addresses,
-        ``created_at``, ``updated_at``
+        ``updated_at``
 
-    If a future member/customer/gardener feature needs one of those, surface it
+    If a future feature outside the office tier needs one of those, surface it
     via a dedicated endpoint (e.g. an explicit "SEPA mandate context"
     response) rather than widening this serializer.
     """
@@ -549,6 +550,8 @@ class TenantNonStaffReadSerializer(
             "bio_logo",
             "app_icon_version",
             "is_active",
+            # The first year the week and year selectors offer
+            "created_at",
             # Locale / formatting
             "tenant_language",
             "currency",

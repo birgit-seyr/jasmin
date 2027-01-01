@@ -89,7 +89,7 @@ export default function ConfigurationDeliveryExceptions() {
     () =>
       shareTypeVariations.map((variation) => ({
         value: String(variation.value),
-        label: `${variation.share_type_name ?? ""} – ${getShareTypeVariationSizeLabel(variation.size, variation.size_name)}`,
+        label: `${variation.share_type_name ?? ""} ${getShareTypeVariationSizeLabel(variation.size, variation.size_name)}`,
       })),
     [shareTypeVariations, getShareTypeVariationSizeLabel],
   );

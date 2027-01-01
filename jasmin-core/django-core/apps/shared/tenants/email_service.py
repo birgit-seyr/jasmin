@@ -64,13 +64,11 @@ def _build_message_id(from_email: str) -> str:
 def capture_tenant_email_context() -> dict:
     """Snapshot the current (real) tenant's email-relevant attributes.
 
-    Call this in a request / synchronous context where ``connection.tenant``
-    is a real :class:`Tenant`. The returned dict is JSON-safe and meant to be
-    threaded through Huey ``task_kwargs`` to a worker, where
-    ``connection.tenant`` is a ``FakeTenant`` exposing only ``schema_name`` /
-    ``tenant_type`` — so ``name`` / ``tenant_language`` / ``domains`` are NOT
-    recoverable on the worker. Bulk-send tasks therefore capture this at
-    enqueue time and pass it through instead of reading ``connection.tenant``.
+    Call this where ``connection.tenant`` is a real :class:`Tenant`: in a
+    request, or in a task inside ``tenant_context``. The language and the bank
+    details are read from it directly and would come out empty under
+    ``schema_context``, whose ``FakeTenant`` holds only the schema name. One
+    capture serves a whole bulk send, however many emails it has.
 
     Keys: ``tenant_name``, ``tenant_language`` (2-char, may be ``""``),
     ``bank_details`` (``"IBAN / BIC"``), ``frontend_base_url``.
@@ -479,12 +477,11 @@ class EmailService:
         language = normalize_language(language)
         language_explicit = language is not None
         if language is None:
-            from core.tenant_db import connection
+            from apps.shared.tenant_urls import current_tenant
 
-            # Under ``schema_context`` (Huey tasks, management commands) the
-            # tenant is a FakeTenant without ``tenant_language``, which falls
-            # through to DEFAULT_LANGUAGE.
-            tenant = connection.tenant
+            # None on a schema without a tenant, which falls through to
+            # DEFAULT_LANGUAGE.
+            tenant = current_tenant()
             language = normalize_language(getattr(tenant, "tenant_language", None))
         if language is None:
             language = DEFAULT_LANGUAGE

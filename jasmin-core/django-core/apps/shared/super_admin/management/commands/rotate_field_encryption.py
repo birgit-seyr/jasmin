@@ -73,7 +73,7 @@ from __future__ import annotations
 
 import logging
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django_tenants.utils import schema_context
 
@@ -128,6 +128,12 @@ class Command(BaseCommand):
         dry_run = options["dry_run"]
         only_schema = options["schema"]
 
+        tenants_qs = Tenant.objects.exclude(schema_name="public")
+        if only_schema:
+            tenants_qs = tenants_qs.filter(schema_name=only_schema)
+            if not tenants_qs.exists():
+                raise CommandError(f"No tenant with schema '{only_schema}'.")
+
         total_rows = 0
         total_models = 0
 
@@ -145,10 +151,6 @@ class Command(BaseCommand):
                 total_models += 1
 
         # Tenant-schema models — iterate every tenant.
-        tenants_qs = Tenant.objects.exclude(schema_name="public")
-        if only_schema:
-            tenants_qs = tenants_qs.filter(schema_name=only_schema)
-
         for tenant in tenants_qs.iterator():
             with schema_context(tenant.schema_name):
                 for app_label, model_name, field_names in TENANT_SCHEMA_TARGETS:

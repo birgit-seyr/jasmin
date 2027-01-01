@@ -13,13 +13,16 @@ import { useTranslation } from "react-i18next";
 import {
   tenantsSettingsUpdateCurrentSettingsUpdate,
   tenantsTenantsPartialUpdate,
+  tenantsTenantsRetrieve,
 } from "@shared/api/generated/tenants/tenants";
+import type { Tenant } from "@shared/api/generated/models";
 import {
   AutoSaveIndicator,
   LoadingState,
   PageHeader,
   usePictureUpload,
 } from "@shared/ui";
+import { useUnsavedSettings } from "@hooks/configuration/useAutoSavedSettings";
 import { useAutoSave, useCapability, useTenant } from "@hooks/index";
 import { SUPPORTED_LANGUAGES } from "@shared/i18n/languages";
 import { SHARE_TERMS, STATION_TERMS } from "@shared/i18n/terms";
@@ -35,7 +38,6 @@ import {
 import {
   resolveMediaUrl,
   splitSettingsForSave,
-  tenantToSaveablePayload,
   TENANT_SETTINGS_OVERLAY_KEYS,
   tenantToUISettings,
 } from "./utils/tenantSettingsMapping";
@@ -120,9 +122,8 @@ const tenantFormSettings = (tenant: Record<string, unknown>) => {
   const currentSettings = tenantToUISettings(tenant);
 
   // Fill the TenantSettings fields from the stored row (current_settings), because
-  // that row is what this form saves. The merged `settings` show the mode in effect,
-  // which a host such as Tapir can force on; saving that back would store a choice
-  // nobody made.
+  // that row is what this form edits. The merged `settings` show the mode in effect,
+  // which a host such as Tapir can force on.
   const tenantSettingsOverlay =
     (tenant.current_settings as Record<string, unknown> | undefined) || {};
   for (const overlayKey of TENANT_SETTINGS_OVERLAY_KEYS) {
@@ -130,18 +131,45 @@ const tenantFormSettings = (tenant: Record<string, unknown>) => {
       currentSettings[overlayKey] = tenantSettingsOverlay[overlayKey];
     }
   }
-  // A word the farm hasn't picked stays out of the form, so no save stores
-  // the host's; its select shows that one as the default.
+  // A word the farm hasn't picked stays out of the form, so its select shows
+  // the host's as the default.
   for (const termKey of ["station_term", "share_term"]) {
     if (currentSettings[termKey] == null) delete currentSettings[termKey];
   }
   return currentSettings;
 };
 
+/** The PATCH body of changed Tenant fields. The API replaces ``navigation``
+ *  as a whole, so a changed module goes out with the other ones as they are
+ *  stored now, not as this page loaded them. */
+const tenantPatchBody = async (
+  tenantId: string,
+  changedFields: Record<string, unknown>,
+) => {
+  const body: Record<string, unknown> = {};
+  const changedModules: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(changedFields)) {
+    const [section, module] = key.split(".");
+    if (section === "navigation" && module !== undefined) {
+      changedModules[module] = value;
+    } else {
+      body[key] = value;
+    }
+  }
+  if (Object.keys(changedModules).length > 0) {
+    const { navigation } = (await tenantsTenantsRetrieve(tenantId)) as Tenant;
+    body.navigation = {
+      ...(navigation as Record<string, unknown> | undefined),
+      ...changedModules,
+    };
+  }
+  return body;
+};
+
 export default function ConfigurationApp() {
-  const [tenantData, setTenantData] = useState<Record<string, unknown>>({});
   const [settings, setSettings] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
+  const unsavedSettings = useUnsavedSettings();
 
   const { t } = useTranslation();
   const { tenant, getSetting, refreshTenant } = useTenant();
@@ -404,42 +432,32 @@ export default function ConfigurationApp() {
     ],
   );
 
-  // Stable refs for save handler
+  // Stable ref for save handler
   const tenantIdRef = useRef(tenant?.id);
-  const tenantDataRef = useRef(tenantData);
-  const settingsStateRef = useRef(settings);
   useLayoutEffect(() => {
     tenantIdRef.current = tenant?.id;
-    tenantDataRef.current = tenantData;
-    settingsStateRef.current = settings;
   });
 
-  // Save handler — uses refs to avoid depending on tenantData/settings.
-  // ``useAutoSave`` owns the ``saving`` / ``hasChanges`` flags around
-  // its own ``flush`` call; this body only does the actual PATCH(es).
+  // Save handler. ``useAutoSave`` owns the ``saving`` / ``hasChanges`` flags
+  // around its own ``flush`` call; this body only does the actual PATCH(es).
+  // What a failed one carried stays unsaved and goes out with the next change.
   const handleSave = useCallback(async () => {
     const currentTenantId = tenantIdRef.current;
     if (!currentTenantId) return;
 
     try {
       const tenantId = String(currentTenantId);
-      const currentTenantData = tenantDataRef.current;
-      const currentSettings = settingsStateRef.current;
-      const { tenantFields: mappedTenantFields, settingsOverlay } =
-        splitSettingsForSave(currentSettings);
+      const { tenantFields, settingsOverlay } = splitSettingsForSave(
+        unsavedSettings.values(),
+      );
 
-      // No file fields to strip here: ``currentTenantData`` already came
-      // through ``tenantToSaveablePayload``, which drops every entry in
-      // ``TENANT_FILE_FIELDS`` (a stored URL string must never be re-sent to an
-      // ImageField — DRF answers "the submitted data was not a file" and the
-      // user sees a 400 on whatever unrelated field they were editing).
-      // Picture uploads use the multipart ``usePictureUpload`` hook instead.
-      const dataToSend = { ...currentTenantData };
-
-      await tenantsTenantsPartialUpdate(tenantId, {
-        ...dataToSend,
-        ...mappedTenantFields,
-      });
+      if (Object.keys(tenantFields).length > 0) {
+        await tenantsTenantsPartialUpdate(
+          tenantId,
+          await tenantPatchBody(tenantId, tenantFields),
+        );
+        unsavedSettings.dropSaved(tenantFields);
+      }
 
       // ``TenantSettings`` overlay (versioned, not on the Tenant row) needs
       // its own endpoint. Skip the call when nothing in the overlay changed.
@@ -447,6 +465,7 @@ export default function ConfigurationApp() {
         await tenantsSettingsUpdateCurrentSettingsUpdate({
           settings: settingsOverlay,
         });
+        unsavedSettings.dropSaved(settingsOverlay);
       }
 
       // Pull the freshly-saved tenant row + settings overlay into
@@ -461,7 +480,7 @@ export default function ConfigurationApp() {
       // indicator to "saved" over a change that didn't persist.
       throw error;
     }
-  }, [refreshTenant, t]);
+  }, [refreshTenant, t, unsavedSettings]);
 
   // Single source of truth for the autosave debounce + flags. Per-field
   // ``markChanged(field.type)`` drives the per-change delay policy
@@ -485,19 +504,14 @@ export default function ConfigurationApp() {
     if (!tenant?.id) {
       setLoading(false);
     } else if (!hasChanges && !saving) {
-      const tenantRow = tenant as Record<string, unknown>;
-      setSettings(tenantFormSettings(tenantRow));
-      // Dynamic: every saveable column on the Tenant payload flows through.
-      // Add a new column to ``apps/shared/tenants/models.Tenant`` → it appears
-      // here without an edit. The denylist of non-saveable keys (id, domains,
-      // logo URL, etc.) lives in ``tenantSettingsMapping``.
-      setTenantData(tenantToSaveablePayload(tenantRow));
+      setSettings(tenantFormSettings(tenant as Record<string, unknown>));
       setLoading(false);
     }
   }
 
   const handleSettingChange = useCallback(
     (key: string, value: unknown, fieldType?: string) => {
+      unsavedSettings.add(key, value);
       setSettings((prev) => {
         const newSettings = { ...prev };
         const [section, field, ...deeper] = key.split(".");
@@ -505,15 +519,18 @@ export default function ConfigurationApp() {
         if (field === undefined) {
           newSettings[key] = value;
         } else if (section !== undefined && deeper.length === 0) {
-          if (!newSettings[section]) newSettings[section] = {};
-          (newSettings[section] as Record<string, unknown>)[field] = value;
+          // A copy: the section itself belongs to the tenant in TenantContext.
+          newSettings[section] = {
+            ...(newSettings[section] as Record<string, unknown> | undefined),
+            [field]: value,
+          };
         }
 
         return newSettings;
       });
       markChanged(fieldType);
     },
-    [markChanged],
+    [markChanged, unsavedSettings],
   );
 
   // Settings keys are dotted paths (at most one level of nesting, mirroring

@@ -107,7 +107,6 @@ interface AuthContextValue {
   /** Merge partial fields into the cached user metadata (e.g. after a
    *  profile edit). Persists to localStorage. */
   updateUser: (partial: Partial<AuthUser>) => void;
-  isSuperAdminDomain: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -463,7 +462,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       setSession,
       updateUser,
-      isSuperAdminDomain: isSuperAdminHost(window.location.hostname),
     }),
     [
       user,

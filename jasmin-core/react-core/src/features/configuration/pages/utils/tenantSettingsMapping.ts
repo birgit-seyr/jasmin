@@ -38,18 +38,6 @@ export function resolveMediaUrl(
     : `${import.meta.env.VITE_API_URL || ""}${value}`;
 }
 
-/** Copy of ``tenant`` safe to send as a JSON PATCH body. */
-export function withoutTenantFileFields<T extends Record<string, unknown>>(
-  tenant: T,
-): Omit<T, (typeof TENANT_FILE_FIELDS)[number]> {
-  const payload: Record<string, unknown> = { ...tenant };
-  for (const field of TENANT_FILE_FIELDS) {
-    delete payload[field];
-  }
-  // Every key ``Omit`` drops was deleted just above.
-  return payload as Omit<T, (typeof TENANT_FILE_FIELDS)[number]>;
-}
-
 // Tenant response fields that are NOT user-editable settings — never copy
 // them into the form state. Anything else (booleans, scalars, simple lists)
 // flows through automatically.
@@ -63,8 +51,7 @@ const TENANT_FIELDS_TO_IGNORE = new Set<string>([
   ...TENANT_FILE_FIELDS,
   // Read-only stamp derived from the icon + updated_at; not a setting.
   "app_icon_version",
-  // The HR-system card saves these itself, one field at a time; echoed in
-  // this form's PATCH, an older copy would undo the card's edit.
+  // The HR-system card loads and saves these itself, one field at a time.
   "uses_hr_system",
   "hr_system_employees_url",
   "hr_system_absences_url",
@@ -130,25 +117,6 @@ function uiSettingsToTenantPayload(
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(ui)) {
     if (TENANT_FIELDS_TO_IGNORE.has(key)) continue;
-    out[key] = value;
-  }
-  return out;
-}
-
-/**
- * Build the initial form state for the ConfigurationApp's "Tenant" PATCH
- * body — every Tenant column that's user-editable, copied from the loaded
- * tenant payload. Auto-includes any new column by virtue of pass-through;
- * the only manual maintenance is :const:`TENANT_FIELDS_TO_IGNORE` above.
- */
-export function tenantToSaveablePayload(
-  tenant: Record<string, unknown> | null | undefined,
-): Record<string, unknown> {
-  if (!tenant) return {};
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(tenant)) {
-    if (TENANT_FIELDS_TO_IGNORE.has(key)) continue;
-    if (value === undefined) continue;
     out[key] = value;
   }
   return out;

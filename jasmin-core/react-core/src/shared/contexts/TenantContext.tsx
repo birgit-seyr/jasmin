@@ -162,10 +162,6 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
       return "test"; // Maps to test_tenant schema
     }
 
-    if (hostname === "admin.localhost") {
-      return "public"; // Maps to public schema for super admin
-    }
-
     // For other subdomains, use the subdomain as tenant slug
     return subdomain;
   }, []);

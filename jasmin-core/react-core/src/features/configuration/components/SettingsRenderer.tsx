@@ -155,6 +155,7 @@ export const SettingsRenderer = {
               {setting.required && <span className="text-error"> *</span>}
             </Text>
             <Input
+              aria-label={setting.label}
               value={value as string}
               onChange={(e) => onChange(e.target.value)}
               placeholder={setting.defaultValue?.toString()}
@@ -189,6 +190,7 @@ export const SettingsRenderer = {
           <div>
             <Text strong>{setting.label}</Text>
             <TextArea
+              aria-label={setting.label}
               value={value as string}
               onChange={(e) => onChange(e.target.value)}
               placeholder={setting.defaultValue?.toString()}

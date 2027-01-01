@@ -75,7 +75,7 @@
 
 /* ------------------------------------------------------------------
  * Login page: a vertical stack of
- *   header banner  →  row of (1 or 3) cards  →  footer banner
+ *   header banner  →  row of (2 or 3) cards  →  footer banner
  * The banners span the full width of the card row so the logo and
  * the footer links line up across all three cards.
  * ------------------------------------------------------------------ */
@@ -95,11 +95,6 @@
 /* 2 narrow cards (400px) + 1 large gap (24px) = 824px — trials disabled. */
 .auth-stack--double {
   max-width: 824px;
-}
-
-/* Super-admin domain shows a single login card. */
-.auth-stack--single {
-  max-width: 400px;
 }
 
 /* Header/footer banners and the card row all fill the stack width. */

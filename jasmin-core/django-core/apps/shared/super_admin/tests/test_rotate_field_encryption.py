@@ -42,6 +42,7 @@ from io import StringIO
 import pytest
 from django.apps import apps
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connection
 from encrypted_model_fields.fields import EncryptedMixin
 
@@ -141,6 +142,17 @@ class TestReEncryptsTenantToken:
         raw_after = _raw("public.tenants_tenant", "hr_system_api_token", tenant.pk)
         assert raw_after != raw_before
         assert Tenant.objects.get(pk=tenant.pk).hr_system_api_token == "hr-secret"
+
+    def test_an_unknown_schema_is_refused_before_anything_is_re_encrypted(self, tenant):
+        tenant.hr_system_api_token = "hr-secret"
+        tenant.save()
+        raw_before = _raw("public.tenants_tenant", "hr_system_api_token", tenant.pk)
+
+        with pytest.raises(CommandError, match="no_such_farm"):
+            call_command("rotate_field_encryption", schema="no_such_farm")
+
+        raw_after = _raw("public.tenants_tenant", "hr_system_api_token", tenant.pk)
+        assert raw_after == raw_before
 
 
 @pytest.mark.django_db

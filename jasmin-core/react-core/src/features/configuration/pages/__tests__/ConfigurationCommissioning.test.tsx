@@ -80,6 +80,7 @@ const keysOf = (name: string) =>
     ?.settings.map((setting) => setting.key);
 
 const SELLER_NAME = "show_seller_name_of_share_article_in_share_for_member_on_page";
+const NOTICE_SELLER_NAME = "show_seller_name_on_station_notices";
 const BULK_PERCENTAGE = "percentage_added_to_bulk_packing_list";
 const PACKING_STATIONS = "number_packing_stations";
 const STATION_PERCENTAGES = "settings.commissioning.station_bulk_percentages.button";
@@ -112,6 +113,22 @@ describe("ConfigurationCommissioning cards", () => {
       "distribute_forecast_by_weight",
       "show_summary_in_harvest_share_planning_on_top",
     ]);
+    expect(keysOf("lists")).toEqual(["show_size_column", NOTICE_SELLER_NAME]);
+  });
+});
+
+describe("ConfigurationCommissioning station notices", () => {
+  it("offers the seller's name on the notices where a host handles the logins too", () => {
+    capabilities.user_accounts = false;
+    render(<ConfigurationCommissioning />);
+
+    expect(keysOf("lists")).toEqual(["show_size_column", NOTICE_SELLER_NAME]);
+  });
+
+  it("leaves it out on a farm that buys nothing in", () => {
+    farm.hasPurchases = false;
+    render(<ConfigurationCommissioning />);
+
     expect(keysOf("lists")).toEqual(["show_size_column"]);
   });
 });

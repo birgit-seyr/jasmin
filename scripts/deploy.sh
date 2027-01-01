@@ -18,7 +18,7 @@
 #   5. moves the tag the services run to the release, brings up the core
 #      stack and Uptime Kuma, and GlitchTip once its database exists
 #   6. waits for the backend to report healthy (a first deploy migrates here)
-#   7. prunes untagged images and build cache unused for 30 days; the release
+#   7. prunes untagged images and build cache unused for 7 days; the release
 #      tags keep the images scripts/rollback.sh switches back to
 #   8. smoke-tests readiness over HTTPS: https://<domain>/health/ready/ answers
 #      200 only while the backend reaches the database and Redis takes writes
@@ -306,7 +306,7 @@ compose_release() { IMAGE_TAG="$RELEASE" docker compose "$@"; }
 # already on the host and say so.
 if ! compose_release build --pull; then
     log "WARN: build with --pull failed — retrying with the base images already on this host"
-    compose_release build || die "the build failed (above) — nothing deployed. If the package upgrade is what fails (a mirror is down), reuse the packages of the last deploy: SYSTEM_PACKAGES_DATE=<its day, YYYY-MM-DD> ./scripts/deploy.sh. That works only while the base images and the backend's Python packages (poetry.lock) are the same as then; otherwise wait for the mirror"
+    compose_release build || die "the build failed (above) — nothing deployed. If the package upgrade is what fails (a mirror is down), reuse the packages of the last deploy: SYSTEM_PACKAGES_DATE=<its day, YYYY-MM-DD> ./scripts/deploy.sh. That works only while the base images and the backend's Python packages (poetry.lock) are the same as then and its build cache is still there (step 7 removes it after 7 unused days); otherwise wait for the mirror"
 fi
 # The images that come from a registry as published (the others are built
 # above). GlitchTip's is pinned to a patch release, so its own `up` fetches it
@@ -474,13 +474,13 @@ fi
 # and every build adds to the build cache; nothing else removes either from the
 # disk Postgres, Redis and the backups share. Pruned here, once the containers
 # run the new images and no longer hold the old ones: untagged images, and build
-# cache unused for 30 days. `image prune -a` or `system prune -a` would also
+# cache unused for 7 days. `image prune -a` or `system prune -a` would also
 # delete the release-tagged images scripts/rollback.sh switches back to. A
 # failed prune never fails the deploy.
-log "pruning untagged images and build cache unused for 30 days"
+log "pruning untagged images and build cache unused for 7 days"
 docker image prune -f \
     || log "WARN: docker image prune failed — untagged images stay on disk (docker system df)"
-docker builder prune -f --filter until=720h \
+docker builder prune -f --filter until=168h \
     || log "WARN: docker builder prune failed — old build cache stays on disk (docker system df)"
 
 # ── 8. readiness smoke test ──────────────────────────────────────────────────

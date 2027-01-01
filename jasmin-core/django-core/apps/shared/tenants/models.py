@@ -510,9 +510,9 @@ class TenantSettings(JasminModel):
     # variation modal when this is False, and the
     # ``ShareTypeVariationViewSet`` refuses to persist
     # ``requires_optin=True`` when it's off. Existing on-off
-    # variations stay configured on the model but behave as plain
-    # variations (no per-delivery toggle, no opt-in card on
-    # MemberDetail).
+    # variations stay on-off: members lose the per-delivery toggle
+    # and the opt-in card on MemberDetail, while deliveries nobody
+    # confirmed still are neither packed nor billed.
     allows_share_type_variation_optin = models.BooleanField(default=False)
 
     # Trial subscriptions — gates short-term, non-committal subscription
@@ -583,8 +583,13 @@ class TenantSettings(JasminModel):
         max_length=20, choices=ShareTerm.choices, blank=True, null=True
     )
 
+    # Whether members read who supplied a bought-in article: on their own pages,
+    # and on the notices printed for the stations.
     show_seller_name_of_share_article_in_share_for_member_on_page = models.BooleanField(
         default=True
+    )
+    show_seller_name_on_station_notices = models.BooleanField(
+        default=True, db_default=True
     )
     round_up_to_full_pu_harvesting = models.BooleanField(default=False)
     # Whether each station's pickup list is printed with a delivery note in
