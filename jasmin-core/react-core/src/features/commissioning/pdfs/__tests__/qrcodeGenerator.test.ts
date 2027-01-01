@@ -17,7 +17,12 @@ const bank = {
   bic: "BYLADEM1001",
   beneficiary: "Green Farm",
 };
-const invoice = { prefix: "RE", invoice_number: 7, total_brutto: 11.9 };
+const invoice = {
+  prefix: "RE",
+  invoice_number: 7,
+  total_brutto: 11.9,
+  currency: "EUR",
+};
 
 beforeEach(() => {
   toDataURL.mockReset().mockResolvedValue("data:image/png;base64,qr");
@@ -65,6 +70,8 @@ describe("generatePaymentQRCode", () => {
     ["a zero total", bank, { ...invoice, total_brutto: 0 }],
     ["a negative total", bank, { ...invoice, total_brutto: -5 }],
     ["a total that isn't a number", bank, { ...invoice, total_brutto: NaN }],
+    ["an amount in CHF", bank, { ...invoice, currency: "CHF" }],
+    ["an amount in USD", bank, { ...invoice, currency: "USD" }],
   ])("builds no code with %s", async (_case, bankDetails, invoiceData) => {
     await expect(
       generatePaymentQRCode(invoiceData, bankDetails, t),

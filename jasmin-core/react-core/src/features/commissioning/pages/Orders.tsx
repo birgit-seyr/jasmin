@@ -24,11 +24,8 @@ import {
   ToolTipIcon,
   PageHeader,
 } from "@shared/ui";
-import { useTenant } from "@hooks/index";
+import { useTenant, useWashingCleaningVisibility } from "@hooks/index";
 import { useOrderColumns } from "@features/commissioning/hooks";
-// Imported directly from the source module (not the ``hooks`` barrel) to
-// avoid a Rollup chunk cycle: the barrel re-exports ``useOrdersData`` while
-// ``useOrdersData`` transitively depends back on the barrel.
 import {
   useOrdersData,
   type OrderDays,
@@ -39,7 +36,10 @@ import {
   useOrderDayConfigs,
   useOrderDaysTooltip,
 } from "@features/commissioning/hooks/useOrderDayConfigs";
-import { missingOrderDays } from "@features/commissioning/utils/orderDays";
+import {
+  missingOrderDays,
+  orderDaysPayload,
+} from "@features/commissioning/utils/orderDays";
 import { OrderInfoPanel } from "@features/commissioning/components/OrderInfoPanel";
 import "./Orders.css";
 
@@ -77,6 +77,7 @@ export default function Orders() {
     orderState,
     orderDays,
     setOrderDays,
+    fixedDaysOrderId,
     oddDefaults,
     orderNote,
     setOrderNote,
@@ -94,7 +95,6 @@ export default function Orders() {
     loading,
     loadFailed,
     cratesLoading,
-    summaryColumns,
     summaryDataOffers,
     summaryDataArticles,
     summaryDataCrates,
@@ -165,14 +165,19 @@ export default function Orders() {
   // each, so the crate table holds no crate-type uniqueness; only a new line
   // must take a crate type the order doesn't list yet. ``listParams`` is the
   // selected slot (year, delivery week, day, reseller), which names the order.
+  // A new line may begin the order, which then takes the days shown.
+  const shownWorkDays = useWashingCleaningVisibility();
   const customSaveCrates = useCallback(
     (transformedData: Record<string, unknown>, record: TableRecord) => {
       if (!transformedData.crate_type) return null;
       const message = t("validation.unique.crate_type");
       refuseRepeatedCrateType(dataCrates, transformedData, record, message);
-      return { ...transformedData, ...listParams };
+      const line = { ...transformedData, ...listParams };
+      return isNewRow(record)
+        ? { ...line, ...orderDaysPayload(orderDays, shownWorkDays) }
+        : line;
     },
-    [listParams, dataCrates, t],
+    [listParams, dataCrates, orderDays, shownWorkDays, t],
   );
 
   const customEdit = useCallback(
@@ -234,10 +239,11 @@ export default function Orders() {
   // note / invoice number. Keying off the DN number let deleting a not-yet-
   // finalized delivery note re-enable cells whose saves then fail server-side,
   // and also (mis)treated a directly-finalized order with no DN as editable.
-  // Any save of a new order starts it, which needs every one of its days.
+  // Any save of a new order starts it, which needs every one of its days, and
+  // the first goods line of an order begun with crates fixes them.
   const orderDaysMissing =
     selectedReseller != null &&
-    missingOrderDays(dayConfigs, orderDays, orderState.orderId).length > 0;
+    missingOrderDays(dayConfigs, orderDays, fixedDaysOrderId).length > 0;
   const canModify =
     isOffice && !orderState.isOrderFinalized && !orderDaysMissing;
   const canModifyPermissions = useMemo(
@@ -299,7 +305,7 @@ export default function Orders() {
                 permissions={canModifyOnlyEditPermissions}
                 summaryRows={[
                   {
-                    columns: summaryColumns,
+                    columns: ["line_netto"],
                     label: t("commissioning.sum"),
                     data: summaryDataOffers,
                     suffix: "",
@@ -344,7 +350,7 @@ export default function Orders() {
               permissions={canModifyPermissions}
               summaryRows={[
                 {
-                  columns: summaryColumns,
+                  columns: ["line_netto"],
                   label: t("commissioning.sum"),
                   data: summaryDataArticles,
                   suffix: "",
@@ -384,7 +390,7 @@ export default function Orders() {
               permissions={canModifyPermissions}
               summaryRows={[
                 {
-                  columns: summaryColumns,
+                  columns: ["amount", "line_netto"],
                   label: t("commissioning.sum"),
                   data: summaryDataCrates,
                   suffix: "",
@@ -431,7 +437,6 @@ export default function Orders() {
       customSaveCrates,
       customEdit,
       customDeleteCrates,
-      summaryColumns,
       summaryDataOffers,
       summaryDataArticles,
       summaryDataCrates,
@@ -477,7 +482,7 @@ export default function Orders() {
           days={dayConfigs}
           orderDays={orderDays}
           oddDefaults={oddDefaults}
-          orderId={orderState.orderId}
+          orderId={fixedDaysOrderId}
           onDayChange={handleDayChange}
           loading={loading}
           tooltip={orderDaysTooltip}

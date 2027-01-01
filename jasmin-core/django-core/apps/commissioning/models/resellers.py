@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from decimal import Decimal
+from functools import partial
 
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
@@ -15,6 +16,7 @@ from ..errors import CommissioningError, DocumentDateRequired, FinalizedError
 from .base import JasminModel
 from .choices import DayNumberOptions, DocumentType
 from .fields import delivery_week_field, size_vegetable_field, unit_field
+from .invoice_line_links import delete_invoice_line
 from .managers import FinalizedProtectedQuerySet
 from .mixin import (
     CreatedMixin,
@@ -755,11 +757,10 @@ class CrateContentInvoiceReseller(
     note = models.CharField(max_length=500, blank=True, null=True)
     # Provenance link to the source crate delivery-note lines, mirroring
     # InvoiceResellerContent.delivery_note_contents for article lines. Without
-    # it a crate-only delivery note (no article lines, so an empty article M2M)
-    # is invisible to every "which invoice belongs to this DN / is it already
-    # invoiced" guard — making it double-billable and unreachable by the
-    # finalize/delete/set-paid/reminder paths. Set once at invoice creation
-    # (before finalization), never mutated after.
+    # it a crate-only delivery note is invisible to every "which invoice holds
+    # this DN" guard — making it double-billable and unreachable by the
+    # finalize/delete/set-paid/reminder paths. Set at invoice creation; a line
+    # deleted from a draft passes its notes on to the lines that stay.
     crate_delivery_note_contents = models.ManyToManyField(
         "CrateDeliveryNoteContent",
         blank=True,
@@ -772,13 +773,9 @@ class CrateContentInvoiceReseller(
         return f"{self.crate_type} x{self.amount} (Invoice {self.invoice_id})"
 
     def delete(self, *args, **kwargs):
-        """Auto-delete parent invoice when **both** items and crate-items gone."""
-        invoice = self.invoice
-        result = super().delete(*args, **kwargs)
-
-        delete_parent_if_childless(invoice, ["items", "crate_items"])
-
-        return result
+        """Pass the delivery notes on; an invoice left without lines goes too."""
+        delete = partial(super().delete, *args, **kwargs)
+        return delete_invoice_line(self, self.crate_delivery_note_contents, delete)
 
 
 class DeliveryNoteContent(
@@ -841,13 +838,9 @@ class InvoiceResellerContent(
         return f"{self.share_article} x{self.amount} (Invoice {self.invoice_id})"
 
     def delete(self, *args, **kwargs):
-        """Auto-delete parent invoice when **both** items and crate-items gone."""
-        invoice = self.invoice
-        result = super().delete(*args, **kwargs)
-
-        delete_parent_if_childless(invoice, ["items", "crate_items"])
-
-        return result
+        """Pass the delivery notes on; an invoice left without lines goes too."""
+        delete = partial(super().delete, *args, **kwargs)
+        return delete_invoice_line(self, self.delivery_note_contents, delete)
 
 
 class DeliveryNoteReseller(

@@ -46,7 +46,6 @@ import {
 import {
   useCurrency,
   useDateFormat,
-  useInvalidateAfterTableMutation,
   useTableRowSelection,
   useTenant,
 } from "@hooks/index";
@@ -73,7 +72,6 @@ interface GroupData {
   name: string;
   items: InvoiceOverviewRow[];
   totalAmount: number;
-  canInvoice: boolean;
 }
 
 /**
@@ -181,8 +179,6 @@ export default function Invoices() {
   const invalidateData = useCallback(() => {
     void refreshRows();
   }, [refreshRows]);
-  const { onSaveSuccess, onDeleteSuccess } =
-    useInvalidateAfterTableMutation(invalidateData);
 
   const {
     createInvoices,
@@ -260,60 +256,33 @@ export default function Invoices() {
   }, [selectedFinalizedInvoiceIds, t, tenantT, selectedYear]);
 
   const groupedData = useMemo<Record<string, GroupData>>(() => {
-    if (groupingMode === GROUPING_MODES.NONE) {
-      return {
-        ungrouped: {
-          key: "ungrouped",
-          name: "",
-          items: data,
-          totalAmount: 0,
-          canInvoice: true,
-        },
-      };
-    }
+    if (groupingMode === GROUPING_MODES.NONE) return {};
 
     const groups: Record<string, GroupData> = {};
 
     filteredData.forEach((item) => {
       if (!item.delivery_note_date) return;
 
-      let groupKey: string;
-      let groupName: string;
-
-      switch (groupingMode) {
-        case GROUPING_MODES.WEEK: {
-          const weekDate = dayjs(item.delivery_note_date);
-          groupKey = `${weekDate.isoWeekYear()}-W${String(weekDate.isoWeek()).padStart(2, "0")}`;
-          groupName = `${t("commissioning.week")} ${weekDate.isoWeek()}, ${weekDate.isoWeekYear()}`;
-          break;
-        }
-        case GROUPING_MODES.MONTH: {
-          const monthDate = dayjs(item.delivery_note_date);
-          groupKey = `${monthDate.year()}-${String(monthDate.month() + 1).padStart(2, "0")}`;
-          groupName = monthDate.format(monthFormat);
-          break;
-        }
-        default:
-          groupKey = "default";
-          groupName = t("commissioning.all_items");
-      }
+      const date = dayjs(item.delivery_note_date);
+      const byWeek = groupingMode === GROUPING_MODES.WEEK;
+      const groupKey = byWeek
+        ? `${date.isoWeekYear()}-W${String(date.isoWeek()).padStart(2, "0")}`
+        : `${date.year()}-${String(date.month() + 1).padStart(2, "0")}`;
+      const groupName = byWeek
+        ? `${t("commissioning.week")} ${date.isoWeek()}, ${date.isoWeekYear()}`
+        : date.format(monthFormat);
 
       const group = (groups[groupKey] ??= {
         key: groupKey,
         name: groupName,
         items: [],
         totalAmount: 0,
-        canInvoice: true,
       });
 
       group.items.push(item);
       // A summary invoice's full amount stands at each of its deliveries;
       // the sum counts each delivery's own share of it.
       group.totalAmount += parseFloat(item.delivery_sum_netto || "0");
-
-      if (item.has_invoice) {
-        group.canInvoice = false;
-      }
     });
 
     const sortedGroups: Record<string, GroupData> = {};
@@ -325,7 +294,7 @@ export default function Invoices() {
       });
 
     return sortedGroups;
-  }, [filteredData, groupingMode, t, data, monthFormat]);
+  }, [filteredData, groupingMode, t, monthFormat]);
 
   const handleOpenModal = useCallback((record: CombinedOrderOverview) => {
     setSelectedInvoiceId(record.invoice_id);
@@ -583,8 +552,6 @@ export default function Invoices() {
   const renderTableView = () =>
     renderInvoiceTable(filteredData, {
       key: `${selectedYear}-${selectedReseller}`,
-      onSaveSuccess,
-      onDeleteSuccess,
     });
 
   return (

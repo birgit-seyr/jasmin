@@ -28,6 +28,7 @@ from .crate_summary import (
     summarize_crate_items,
     summarize_crate_line,
 )
+from .order_days import ORDER_DAY_FIELDS, apply_order_days
 
 
 def _offer_bound_amount(line: list[CrateOrderContent]) -> int:
@@ -320,12 +321,20 @@ class CrateOrderContentService:
         note: str | None = None,
         **kwargs,
     ) -> dict[str, Any]:
-        """Create a new crate order content record, finding or creating the Order."""
+        """Create a new crate order content record, finding or creating the Order.
+
+        Order days sent along (``ORDER_DAY_FIELDS``) go onto an order the
+        crates begin. An existing order keeps its own, as goods may be planned
+        on them and crates plan none anew.
+        """
         if not crates_should_be_on_documents():
             raise CratesDisabledOnDocuments(
                 "Crates are disabled on documents for this tenant."
             )
-        order, _created = Order.objects.get_or_create(
+        sent_days = {
+            field: kwargs.pop(field) for field in ORDER_DAY_FIELDS if field in kwargs
+        }
+        order, created = Order.objects.get_or_create(
             reseller_id=reseller,
             year=year,
             delivery_week=delivery_week,
@@ -334,6 +343,8 @@ class CrateOrderContentService:
         )
         # Lock the order row to serialize concurrent crate additions
         order = Order.objects.select_for_update().get(pk=order.pk)
+        if created:
+            apply_order_days(order, created=True, day_number=day_number, sent=sent_days)
 
         pricing_date = week_day_to_date(year, delivery_week, day_number)
         crate = get_or_404(Crate, crate_type_id, "Crate", error_cls=CrateNotFound)

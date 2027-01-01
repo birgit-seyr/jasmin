@@ -48,7 +48,10 @@ vi.mock("@hooks/index", () => ({
         ? ordersState.cratesOnDocuments
         : fallback,
   }),
-  useWashingCleaningVisibility: () => ({ showsWashing: true, showsCleaning: true }),
+  useWashingCleaningVisibility: () => ({
+    showsWashing: ordersState.showsWashing,
+    showsCleaning: true,
+  }),
 }));
 
 // ── Orchestration hooks (mocked wholesale) ──────────────────────────────────
@@ -61,6 +64,9 @@ vi.mock("@hooks/index", () => ({
 // The tab on screen, the order's crate lines and what is being read, per test.
 const ordersState = vi.hoisted(() => ({
   cratesOnDocuments: true,
+  showsWashing: true,
+  orderId: null as string | null,
+  fixedDaysOrderId: null as string | null,
   filteredDataOffers: [] as Record<string, unknown>[],
   activeTab: "offers",
   dataCrates: [] as Record<string, unknown>[],
@@ -108,7 +114,7 @@ vi.mock("@features/commissioning/hooks/useOrdersData", () => ({
 
     // Order state
     orderState: {
-      orderId: null,
+      orderId: ordersState.orderId,
       orderNumber: null,
       usedOrderNumberPrefix: null,
       isOrderFinalized: false,
@@ -124,6 +130,7 @@ vi.mock("@features/commissioning/hooks/useOrdersData", () => ({
     },
     orderDays: ordersState.orderDays,
     setOrderDays: vi.fn(),
+    fixedDaysOrderId: ordersState.fixedDaysOrderId,
     oddDefaults: {
       default_harvesting_day: null,
       default_packing_day: null,
@@ -148,7 +155,6 @@ vi.mock("@features/commissioning/hooks/useOrdersData", () => ({
     handleCreateInvoiceSuccess: vi.fn(),
 
     // Summary
-    summaryColumns: [],
     summaryDataOffers: {},
     summaryDataArticles: {},
     summaryDataCrates: {},
@@ -210,7 +216,9 @@ vi.mock("@features/commissioning/components/OrderInfoPanel", () => ({
 }));
 
 vi.mock("@features/commissioning/selectors/OrderDaySelectors", () => ({
-  OrderDaySelectors: () => <div data-testid="order-day-selectors" />,
+  OrderDaySelectors: ({ orderId }: { orderId: string | null }) => (
+    <div data-testid="order-day-selectors">{orderId ?? "open"}</div>
+  ),
 }));
 
 // ── Import under test (AFTER the mocks) ──────────────────────────────────────
@@ -243,6 +251,9 @@ function crateTable(): EditableTableProps {
 
 beforeEach(() => {
   ordersState.cratesOnDocuments = true;
+  ordersState.showsWashing = true;
+  ordersState.orderId = null;
+  ordersState.fixedDaysOrderId = null;
   ordersState.filteredDataOffers = [];
   ordersState.activeTab = "offers";
   ordersState.dataCrates = [];
@@ -318,6 +329,59 @@ describe("Orders crate lines", () => {
     });
   });
 
+  it("sends the order's days with a new crate line, which may begin the order, and not with an edited one", async () => {
+    ordersState.activeTab = "crates";
+    ordersState.dataCrates = [SMALL_CRATES_AT_125];
+    ordersState.orderDays = {
+      harvesting_day: 1,
+      packing_day: 3,
+      washing_day: 2,
+      cleaning_day: 0,
+    };
+    renderOrders();
+    await screen.findByText("commissioning.orders");
+    const { customSave } = crateTable();
+
+    expect(customSave!({ crate_type: "ct-euro", amount: 3 }, { key: -1 })).toEqual({
+      crate_type: "ct-euro",
+      amount: 3,
+      year: 2026,
+      delivery_week: 24,
+      day_number: 0,
+      reseller: null,
+      harvesting_day: 1,
+      packing_day: 3,
+      washing_day: 2,
+      cleaning_day: 0,
+    });
+    expect(
+      customSave!(
+        { crate_type: "ct-small", amount: 5 },
+        { ...SMALL_CRATES_AT_125, key: "ct-small_row-1" },
+      ),
+    ).not.toHaveProperty("harvesting_day");
+  });
+
+  it("leaves a hidden washing day undefined on a new crate line", async () => {
+    ordersState.activeTab = "crates";
+    ordersState.showsWashing = false;
+    ordersState.orderDays = {
+      harvesting_day: 1,
+      packing_day: 3,
+      washing_day: null,
+      cleaning_day: 0,
+    };
+    renderOrders();
+    await screen.findByText("commissioning.orders");
+
+    const line = crateTable().customSave!(
+      { crate_type: "ct-euro", amount: 3 },
+      { key: -1 },
+    );
+    expect(line).toMatchObject({ harvesting_day: 1, packing_day: 3, cleaning_day: 0 });
+    expect(line!.washing_day).toBeUndefined();
+  });
+
   it("reads the order again after a crate line is deleted, as the order goes with its last line", async () => {
     ordersState.activeTab = "crates";
     ordersState.dataCrates = [SMALL_CRATES_AT_125];
@@ -340,6 +404,31 @@ describe("Orders crate lines", () => {
     renderOrders();
     await screen.findByText("commissioning.orders");
     expect(crateTable().loading).toBe(true);
+  });
+});
+
+describe("Orders sum row", () => {
+  const summedColumns = (table: unknown) =>
+    (table as EditableTableProps).summaryRows?.map((row) => row.columns);
+
+  it.each(["offers", "articles"])(
+    "sums only the net amounts on the %s tab, whose lines mix units",
+    async (tab) => {
+      ordersState.filteredDataOffers = [{ id: "offer-1", key: "offer-1" }];
+      ordersState.activeTab = tab;
+      renderOrders();
+      await screen.findByText("commissioning.orders");
+
+      expect(summedColumns(tables.orderLines)).toEqual([["line_netto"]]);
+    },
+  );
+
+  it("sums the crates and their net amounts on the crates tab", async () => {
+    ordersState.activeTab = "crates";
+    renderOrders();
+    await screen.findByText("commissioning.orders");
+
+    expect(summedColumns(crateTable())).toEqual([["amount", "line_netto"]]);
   });
 });
 
@@ -442,6 +531,33 @@ describe("Orders without the days a new order needs", () => {
     renderOrders();
     await screen.findByText("commissioning.orders");
 
+    expect(tables.orderLines).toMatchObject({
+      permissions: { canModify: true },
+    });
+  });
+
+  it("keeps the day selectors open and asks for a missing day on an order without goods", async () => {
+    ordersState.activeTab = "articles";
+    ordersState.selectedReseller = "reseller-1";
+    ordersState.orderId = "order-1";
+    renderOrders();
+    await screen.findByText("commissioning.orders");
+
+    expect(screen.getByTestId("order-day-selectors")).toHaveTextContent("open");
+    expect(tables.orderLines).toMatchObject({
+      permissions: { canModify: false },
+    });
+  });
+
+  it("locks the day selectors of an order whose days are fixed and lets its empty days be", async () => {
+    ordersState.activeTab = "articles";
+    ordersState.selectedReseller = "reseller-1";
+    ordersState.orderId = "order-1";
+    ordersState.fixedDaysOrderId = "order-1";
+    renderOrders();
+    await screen.findByText("commissioning.orders");
+
+    expect(screen.getByTestId("order-day-selectors")).toHaveTextContent("order-1");
     expect(tables.orderLines).toMatchObject({
       permissions: { canModify: true },
     });

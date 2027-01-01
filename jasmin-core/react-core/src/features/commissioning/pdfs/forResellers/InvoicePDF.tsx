@@ -180,6 +180,11 @@ interface InvoicePDFProps {
    */
   currencySymbol?: string;
   /**
+   * ISO code of the same currency. The preview shows its ``QR`` placeholder
+   * only for ``"EUR"``, as the payment QR code carries euros only.
+   */
+  currencyCode?: string;
+  /**
    * Display date format threaded from the caller's ``useDateFormat()``;
    * defaults to ``DD.MM.YYYY``.
    */
@@ -220,6 +225,76 @@ function DeliveryTime({
   );
 }
 
+/** Where to pay the invoice, beside its payment QR code. An invoice in another
+ * currency than the euro has no code, yet still says where to pay. */
+function PaymentInformation({
+  invoice,
+  iban,
+  payableAmount,
+  amountText,
+  qrCodeDataUrl,
+  qrPlaceholder,
+  t,
+}: {
+  invoice: InvoiceData;
+  iban?: string;
+  payableAmount: number;
+  amountText: string;
+  qrCodeDataUrl?: string | null;
+  qrPlaceholder: boolean;
+  t: TFunction;
+}) {
+  const payable = Boolean(iban?.trim()) && payableAmount >= 0.01;
+  const placeholder = qrPlaceholder && !qrCodeDataUrl;
+  if (!qrCodeDataUrl && !placeholder && !payable) return null;
+  return (
+    <View style={styles.taxColumn}>
+      <View style={styles.qrCodeContainer}>
+        {qrCodeDataUrl && (
+          <Image
+            src={qrCodeDataUrl}
+            style={styles.qrCodeImage}
+            cache={false}
+          />
+        )}
+        {placeholder && (
+          <View
+            style={[
+              styles.qrCodeImage,
+              {
+                borderWidth: 1,
+                borderColor: "#999",
+                borderStyle: "dashed",
+                alignItems: "center",
+                justifyContent: "center",
+              },
+            ]}
+          >
+            <Text style={[styles.text_muted, { fontSize: 8 }]}>QR</Text>
+          </View>
+        )}
+        <View style={styles.qrCodeText}>
+          <Text style={{ fontWeight: "bold", marginBottom: 2 }}>
+            {t("commissioning.payment_information")}
+          </Text>
+          {(qrCodeDataUrl || placeholder) && (
+            <Text>{t("commissioning.scan_qr_payment")}</Text>
+          )}
+          {payable && (
+            <>
+              <Text>IBAN: {iban}</Text>
+              <Text>{amountText}</Text>
+              <Text>
+                {invoice.prefix}-{invoice.invoice_number}
+              </Text>
+            </>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export default function InvoicePDF({
   data,
   t,
@@ -229,6 +304,7 @@ export default function InvoicePDF({
   lineSettings,
   tenantSettings,
   currencySymbol = "€",
+  currencyCode = "EUR",
   dateFormat = "DD.MM.YYYY",
   paymentTerms,
   previewMode = false,
@@ -490,55 +566,18 @@ export default function InvoicePDF({
         {/* QR Code (left) + Greeting/Payment terms (right) — 50/50 */}
         {!creditNote && (
           <View style={styles.bottomSection} wrap={false}>
-            {qrCodeDataUrl && bankDetails ? (
-              <View style={styles.taxColumn}>
-                <View style={styles.qrCodeContainer}>
-                  <Image
-                    src={qrCodeDataUrl}
-                    style={styles.qrCodeImage}
-                    cache={false}
-                  />
-                  <View style={styles.qrCodeText}>
-                    <Text style={{ fontWeight: "bold", marginBottom: 2 }}>
-                      {t("commissioning.payment_information")}
-                    </Text>
-                    <Text>{t("commissioning.scan_qr_payment")}</Text>
-                    <Text>IBAN: {bankDetails.iban || "N/A"}</Text>
-                    <Text>
-                      {formatCurrency(formatNumber(totals.brutto, 2, locale), currencySymbol)}
-                    </Text>
-                    <Text>
-                      {invoice.prefix}-{invoice.invoice_number}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            ) : previewMode ? (
-              <View style={styles.taxColumn}>
-                <View style={styles.qrCodeContainer}>
-                  <View
-                    style={[
-                      styles.qrCodeImage,
-                      {
-                        borderWidth: 1,
-                        borderColor: "#999",
-                        borderStyle: "dashed",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.text_muted, { fontSize: 8 }]}>QR</Text>
-                  </View>
-                  <View style={styles.qrCodeText}>
-                    <Text style={{ fontWeight: "bold", marginBottom: 2 }}>
-                      {t("commissioning.payment_information")}
-                    </Text>
-                    <Text>{t("commissioning.scan_qr_payment")}</Text>
-                  </View>
-                </View>
-              </View>
-            ) : null}
+            <PaymentInformation
+              invoice={invoice}
+              iban={bankDetails?.iban}
+              payableAmount={totals.brutto}
+              amountText={formatCurrency(
+                formatNumber(totals.brutto, 2, locale),
+                currencySymbol,
+              )}
+              qrCodeDataUrl={qrCodeDataUrl}
+              qrPlaceholder={previewMode && currencyCode === "EUR"}
+              t={t}
+            />
 
             <View style={styles.qrColumn}>
               <View style={styles.greetingSection}>

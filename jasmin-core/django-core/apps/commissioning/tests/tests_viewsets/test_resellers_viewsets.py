@@ -1253,6 +1253,61 @@ class TestCrateOrderContentViewSetCreateValidation:
         assert Order.objects.filter(reseller=reseller, year=2026).count() == 1
         assert CrateOrderContent.objects.filter(crate_type=crate).count() == 1
 
+    def test_the_order_it_begins_stores_the_days_sent(self, api_client, tenant):
+        reseller = ResellerFactory()
+        days = {
+            "harvesting_day": 0,
+            "packing_day": 2,
+            "washing_day": 1,
+            "cleaning_day": 6,
+        }
+
+        resp = api_client.post(
+            self.URL, self._payload(reseller, CrateFactory(), **days), format="json"
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert Order.objects.values(*days).get(reseller=reseller) == days
+
+    def test_a_body_without_days_begins_an_order_without_them(self, api_client, tenant):
+        """No default fills them, and none was sent empty."""
+        reseller = ResellerFactory()
+
+        resp = api_client.post(
+            self.URL, self._payload(reseller, CrateFactory()), format="json"
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.data
+        assert Order.objects.get(reseller=reseller).harvesting_day is None
+
+    def test_a_day_sent_empty_without_a_default_names_it(self, api_client, tenant):
+        reseller = ResellerFactory()
+
+        resp = api_client.post(
+            self.URL,
+            self._payload(reseller, CrateFactory(), harvesting_day=None),
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+        assert resp.data["code"] == "order.day_missing"
+        assert not Order.objects.filter(reseller=reseller).exists()
+
+    @pytest.mark.parametrize(
+        "field", ["harvesting_day", "packing_day", "washing_day", "cleaning_day"]
+    )
+    def test_a_day_beyond_sunday_returns_400(self, api_client, tenant, field):
+        reseller = ResellerFactory()
+
+        resp = api_client.post(
+            self.URL,
+            self._payload(reseller, CrateFactory(), **{field: 7}),
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+        assert not Order.objects.filter(reseller=reseller).exists()
+
     def test_partial_update_non_numeric_year_returns_400(self, api_client, tenant):
         reseller = ResellerFactory()
         crate = CrateFactory()

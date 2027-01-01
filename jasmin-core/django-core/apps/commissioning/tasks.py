@@ -308,23 +308,29 @@ def run_bulk_offer_send(
 ) -> None:
     """Bulk-send weekly offers to resellers, on the Huey worker.
 
-    ``email_ctx`` carries the tenant name / language / frontend URL captured
-    at enqueue time (the worker's FakeTenant can't supply them).
+    Runs under the real tenant, whose name, language and frontend URL the
+    service reads once for all emails. The view sends them along as
+    ``email_ctx`` for a worker of the release before.
     """
+    from django_tenants.utils import get_tenant_model, tenant_context
+
     from apps.commissioning.models import OfferGroup
     from apps.commissioning.services.offer_service import OfferService
     from apps.notifications.jobs import run_job
 
     with run_job(schema_name, job_id) as job:
-        offer_group = OfferGroup.objects.get(pk=offer_group_id)
-        job.result = OfferService.bulk_send_offers_via_email(
-            reseller_ids=reseller_ids,
-            year=year,
-            delivery_week=delivery_week,
-            offer_group=offer_group,
-            email_ctx=email_ctx,
-            progress_cb=job.progress,
-        )
+        tenant = get_tenant_model().objects.get(schema_name=schema_name)
+        with tenant_context(tenant):
+            offer_group = OfferGroup.objects.get(pk=offer_group_id)
+            job.result = OfferService.bulk_send_offers_via_email(
+                reseller_ids=reseller_ids,
+                year=year,
+                delivery_week=delivery_week,
+                offer_group=offer_group,
+                # Used when it comes: a request read it off this same tenant.
+                email_ctx=email_ctx,
+                progress_cb=job.progress,
+            )
 
 
 @db_task(retries=0)
@@ -337,20 +343,26 @@ def run_bulk_invoice_reminder_send(
 ) -> None:
     """Bulk-send invoice reminder emails grouped by reseller.
 
-    ``email_ctx`` carries the tenant name / language / bank details captured
-    at enqueue time (the worker's FakeTenant can't supply them).
+    Runs under the real tenant, whose name, language and bank details the
+    service reads once for all emails. The view sends them along as
+    ``email_ctx`` for a worker of the release before.
     """
+    from django_tenants.utils import get_tenant_model, tenant_context
+
     from apps.commissioning.services.invoice_reminder import (
         bulk_send_invoice_reminders,
     )
     from apps.notifications.jobs import run_job
 
     with run_job(schema_name, job_id) as job:
-        job.result = bulk_send_invoice_reminders(
-            order_ids=order_ids,
-            email_ctx=email_ctx,
-            progress_cb=job.progress,
-        )
+        tenant = get_tenant_model().objects.get(schema_name=schema_name)
+        with tenant_context(tenant):
+            job.result = bulk_send_invoice_reminders(
+                order_ids=order_ids,
+                # Used when it comes: a request read it off this same tenant.
+                email_ctx=email_ctx,
+                progress_cb=job.progress,
+            )
 
 
 @db_task(retries=0)

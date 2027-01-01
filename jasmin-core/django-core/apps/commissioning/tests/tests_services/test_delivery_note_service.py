@@ -184,9 +184,8 @@ class TestFinalizeDeliveryNote:
         dn = DeliveryNoteResellerFactory()
         DeliveryNoteContentFactory(delivery_note=dn)
 
-        result = DeliveryNoteService.finalize_delivery_note(dn, user=user)
+        DeliveryNoteService.finalize_delivery_note(dn, user=user)
 
-        assert result is True
         dn.refresh_from_db()
         assert dn.is_finalized is True
 

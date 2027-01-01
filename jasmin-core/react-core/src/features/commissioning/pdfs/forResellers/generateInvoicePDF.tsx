@@ -44,8 +44,9 @@ export async function generateAndUploadInvoicePDF(
       bioLogoUrl,
       docType: "invoice",
     });
-  // ISO currency code for the embedded ZUGFeRD XML (the printed symbol
-  // comes from ``currencySymbol`` above). Defaults to ``"EUR"``.
+  // ISO currency code for the embedded ZUGFeRD XML and the payment QR code
+  // (the printed symbol comes from ``currencySymbol`` above). Defaults to
+  // ``"EUR"``.
   const currencyCode = (getSetting("currency") as string) || "EUR";
   const dateFormat = (getSetting("date_format") as string) || "DD.MM.YYYY";
 
@@ -57,6 +58,7 @@ export async function generateAndUploadInvoicePDF(
       prefix: invoicePdfData.invoice.prefix,
       invoice_number: invoicePdfData.invoice.invoice_number,
       total_brutto: invoicePdfData.totals.brutto,
+      currency: currencyCode,
     },
     bankDetails,
     t,
@@ -80,6 +82,7 @@ export async function generateAndUploadInvoicePDF(
       lineSettings={lineSettings}
       tenantSettings={tenantSettings}
       currencySymbol={currencySymbol}
+      currencyCode={currencyCode}
       dateFormat={dateFormat}
       paymentTerms={paymentTerms}
     />

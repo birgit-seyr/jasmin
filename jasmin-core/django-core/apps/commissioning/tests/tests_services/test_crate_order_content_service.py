@@ -15,16 +15,19 @@ from apps.commissioning.errors import (
     CrateLineOfferBoundFields,
     CratesDisabledOnDocuments,
     FinalizedError,
+    OrderDayMissing,
 )
 from apps.commissioning.models import CrateOrderContent, Order
 from apps.commissioning.services.crate_order_content_service import (
     CrateOrderContentService,
 )
+from apps.commissioning.services.order_days import ORDER_DAY_FIELDS
 from apps.commissioning.tests.factories import (
     CrateFactory,
     CrateNetPriceFactory,
     OrderContentFactory,
     OrderFactory,
+    OrdersDeliveryDayFactory,
     ResellerFactory,
 )
 from apps.shared.tenants.models import TenantSettings
@@ -315,6 +318,105 @@ class TestCreateCrateOrderContent:
         assert Decimal(result["price_per_unit"]) == Decimal("0")
         assert Decimal(result["line_netto"]) == Decimal("0")
         assert CrateOrderContent.objects.get().price_per_unit == Decimal("0")
+
+
+def _order_days(reseller):
+    return Order.objects.values(*ORDER_DAY_FIELDS).get(reseller=reseller)
+
+
+@pytest.mark.django_db
+class TestOrderDaysOfAnOrderBegunWithCrates:
+    def _create(self, reseller, **days):
+        return CrateOrderContentService.create_crate_order_content(
+            crate_type_id=CrateFactory().pk,
+            amount=Decimal("3"),
+            year=2026,
+            delivery_week=16,
+            day_number=4,
+            reseller=reseller.pk,
+            **days,
+        )
+
+    def test_the_order_stores_the_days_sent(self, tenant):
+        OrdersDeliveryDayFactory(day_number=4)
+        reseller = ResellerFactory()
+        days = {
+            "harvesting_day": 2,
+            "packing_day": 4,
+            "washing_day": 3,
+            "cleaning_day": 0,
+        }
+
+        self._create(reseller, **days)
+
+        assert _order_days(reseller) == days
+
+    def test_days_left_out_take_the_delivery_days_defaults(self, tenant):
+        OrdersDeliveryDayFactory(
+            day_number=4,
+            default_harvesting_day=1,
+            default_packing_day=3,
+            default_washing_day=2,
+            default_cleaning_day=None,
+        )
+        reseller = ResellerFactory()
+
+        self._create(reseller)
+
+        assert _order_days(reseller) == {
+            "harvesting_day": 1,
+            "packing_day": 3,
+            "washing_day": 2,
+            "cleaning_day": None,
+        }
+
+    def test_days_left_out_without_defaults_stay_empty(self, tenant):
+        reseller = ResellerFactory()
+
+        self._create(reseller)
+
+        assert set(_order_days(reseller).values()) == {None}
+
+    def test_a_day_sent_empty_without_a_default_is_refused(self, tenant):
+        OrdersDeliveryDayFactory(day_number=4, default_washing_day=None)
+        reseller = ResellerFactory()
+
+        with pytest.raises(OrderDayMissing) as refusal:
+            self._create(
+                reseller,
+                harvesting_day=1,
+                packing_day=3,
+                washing_day=None,
+                cleaning_day=2,
+            )
+
+        assert refusal.value.code == "order.day_missing"
+        assert refusal.value.details == {"context": "washing_day", "day_number": 4}
+        assert not Order.objects.filter(reseller=reseller).exists()
+
+    def test_a_crate_on_an_existing_order_changes_no_day(self, tenant):
+        """A day sent along could move goods already planned, and defaults
+        could fill a day those goods don't know."""
+        OrdersDeliveryDayFactory(day_number=4)
+        order = OrderFactory(
+            delivery_week=16, day_number=4, harvesting_day=1, packing_day=3
+        )
+        OrderContentFactory(order=order)
+
+        self._create(
+            order.reseller,
+            harvesting_day=2,
+            packing_day=4,
+            washing_day=3,
+            cleaning_day=0,
+        )
+
+        assert _order_days(order.reseller) == {
+            "harvesting_day": 1,
+            "packing_day": 3,
+            "washing_day": None,
+            "cleaning_day": None,
+        }
 
 
 # ---------------------------------------------------------------------------

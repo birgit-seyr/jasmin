@@ -281,11 +281,9 @@ def bulk_send_invoice_reminders(
             logger.exception("invoice_reminder.order_failed order=%s", order.pk)
             errors.append(order_send_failure(order, SendFailure.not_sent()))
 
-    # Tenant name / language / bank details — passed from the enqueueing
-    # view (real Tenant); fall back to the live tenant for synchronous
-    # callers. The worker's FakeTenant can't supply these.
+    # One capture for the whole send; a caller that sends in chunks hands in
+    # its own.
     ctx = email_ctx or capture_tenant_email_context()
-    # On the worker this is a lookup by schema, so it runs once per batch.
     formats = DisplayFormats.current()
 
     total_buckets = len(by_reseller)

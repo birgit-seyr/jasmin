@@ -24,6 +24,7 @@ from core.tenant_db import connection
 from ..constants import get_offer_price_tiers
 from ..models import Offer, Reseller
 from ..models.choices import VegetableSizeOptions
+from ..utils.sort_order import create_share_article_sorter
 from .documentation_export_service import DocumentationExportService
 from .send_failures import SendFailure
 
@@ -123,9 +124,11 @@ def _price_fields() -> list[tuple[str, int | float]]:
 
 
 def _listed_offers(reseller: Reseller, offers: Iterable[Offer]) -> list[Offer]:
-    """The offers the reseller may see, by article name: finalized, as a draft
-    stays the office's, not made for another reseller, and with a price."""
+    """The offers the reseller may see, by article name, unit and size:
+    finalized, as a draft stays the office's, not made for another reseller,
+    and with a price."""
     fields = [field for field, _tier in _price_fields()]
+    article_order = create_share_article_sorter()
     return sorted(
         (
             offer
@@ -134,7 +137,13 @@ def _listed_offers(reseller: Reseller, offers: Iterable[Offer]) -> list[Offer]:
             and offer.reseller_id in (None, reseller.id)
             and any(getattr(offer, field) for field in fields)
         ),
-        key=lambda offer: offer.share_article.name.casefold(),
+        key=lambda offer: article_order(
+            {
+                "share_article_name": offer.share_article.name,
+                "unit": offer.unit,
+                "size": offer.size,
+            }
+        ),
     )
 
 

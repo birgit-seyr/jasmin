@@ -65,12 +65,6 @@ export async function hooksStubs() {
     }),
     useNumberFormat: () => ({ format: (n: number, d: number) => n.toFixed(d) }),
     useTableRowSelection,
-    // No-op stub: the page uses the helper to gate list-query
-    // invalidation, but in tests we don't care about cache refresh.
-    useInvalidateAfterTableMutation: () => ({
-      onSaveSuccess: () => {},
-      onDeleteSuccess: () => {},
-    }),
   };
 }
 

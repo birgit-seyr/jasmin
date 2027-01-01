@@ -4,17 +4,39 @@ import axiosService from "@shared/services/api";
 import { buildResellerPdfContext } from "./resellerPdfContext";
 import { buildDeliveryNotePdfData } from "./resellerPdfData";
 
+/** The PDFs being made right now, by delivery note id. */
+const runningByDeliveryNoteId = new Map<string, Promise<void>>();
+
 /**
  * Standalone function to generate delivery note PDF and upload to the
- * backend. Called after finalization succeeds.
+ * backend. Called after finalization succeeds, and by the download button of
+ * a delivery note whose PDF is missing.
+ *
+ * A second call for a delivery note whose PDF is still being made waits for
+ * that one: an upload replaces the stored file, so two at once would overwrite
+ * each other's.
  *
  * Lazy-loading note: ``@react-pdf/renderer`` and the
  * ``DeliveryNotePDF`` document component are dynamic-imported inside
- * the function body. The exported file therefore does NOT carry
+ * ``makeAndUpload``. The exported file therefore does NOT carry
  * @react-pdf at parse time — consumers that only import this helper
  * keep the ~450 kB gzip PDF chunk out of their eager bundle.
  */
-export async function generateAndUploadDeliveryNotePDF(
+export function generateAndUploadDeliveryNotePDF(
+  ...args: Parameters<typeof makeAndUpload>
+): Promise<void> {
+  const [deliveryNoteId] = args;
+  const running = runningByDeliveryNoteId.get(deliveryNoteId);
+  if (running) return running;
+  // Removed after a failure too, so that a later call tries again.
+  const started = makeAndUpload(...args).finally(() =>
+    runningByDeliveryNoteId.delete(deliveryNoteId),
+  );
+  runningByDeliveryNoteId.set(deliveryNoteId, started);
+  return started;
+}
+
+async function makeAndUpload(
   deliveryNoteId: string,
   tenant: Record<string, unknown> | null,
   getSetting: (key: string) => unknown,

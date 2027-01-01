@@ -18,7 +18,6 @@ interface OfferPDFGeneratorProps {
   offerGroupId: string;
   buttonText?: string;
   buttonSize?: "small" | "medium" | "large";
-  viewMode?: boolean;
   resellerInfo?: ResellerInfo | null;
   resellers?: ResellerInfo[];
   pricesPerPU?: boolean;

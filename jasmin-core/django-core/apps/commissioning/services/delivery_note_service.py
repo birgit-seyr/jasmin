@@ -7,6 +7,7 @@ from django.core.files import File
 from django.db import models, transaction
 
 from apps.shared.display_formats import DisplayFormats
+from apps.shared.tenant_urls import tenant_name
 from apps.shared.tenants.models import RateLimitedAction
 from apps.shared.tenants.rate_limits import enforce_action_quota
 from core.db_locks import acquire_advisory_xact_lock
@@ -153,7 +154,7 @@ class DeliveryNoteService:
     @transaction.atomic
     def finalize_delivery_note(
         delivery_note: DeliveryNoteReseller, user=None, *, skip_quota: bool = False
-    ) -> bool:
+    ) -> None:
         """
         Finalize a delivery note and cascade to items, crate items, and the order.
 
@@ -185,9 +186,7 @@ class DeliveryNoteService:
         delivery_note.assign_final_number()
         delivery_note.save(update_fields=["number", "prefix"])
 
-        success = delivery_note.finalize(user=user)
-        if not success:
-            return False
+        delivery_note.finalize(user=user)
 
         finalize_children(delivery_note.items, delivery_note.crate_items, user=user)
 
@@ -195,8 +194,6 @@ class DeliveryNoteService:
             from .order_service import OrderService
 
             OrderService.finalize_order(delivery_note.order, user=user)
-
-        return True
 
     @staticmethod
     @transaction.atomic
@@ -235,13 +232,8 @@ class DeliveryNoteService:
     def _build_delivery_note_email_context(delivery_note: DeliveryNoteReseller) -> dict:
         """Render the ``{{ var }}`` context for the
         ``commissioning.delivery_note`` template."""
-        from core.tenant_db import connection
-
         # ``name`` is None for a contact with no company, first or last name.
         reseller_name = delivery_note.order.reseller.contact.name or ""
-
-        # A FakeTenant under ``schema_context`` has no ``name``.
-        tenant_name = getattr(connection.tenant, "name", "")
 
         delivery_note_number = delivery_note.full_number
 
@@ -250,7 +242,7 @@ class DeliveryNoteService:
         order_number = delivery_note.order.full_number
 
         return {
-            "tenant_name": tenant_name,
+            "tenant_name": tenant_name(),
             "reseller": {"name": reseller_name},
             "delivery_note": {
                 "number": delivery_note_number,
@@ -268,10 +260,9 @@ class DeliveryNoteService:
         ``has_been_sent_to_reseller`` @property reads True from it)
         on success.
 
-        Idempotency is the caller's responsibility — this helper will
-        happily re-send if invoked again. The viewset action checks
-        the flag at the boundary; calling this directly from a
-        management command would resend.
+        Each call sends again, whatever the flag says: the office's
+        single send may repeat a mail. Only the bulk send skips the
+        delivery notes already sent.
 
         Best-effort: returns ``False`` on any failure (no reseller
         email configured, no PDF on disk, SMTP error, template

@@ -11,7 +11,6 @@ import {
   useNoteColumn,
   useNumberFormat,
   useWashingCleaningVisibility,
-  type WashingCleaningVisibility,
 } from "@hooks/index";
 import type {
   CommissioningCrateContentsListParams,
@@ -29,8 +28,9 @@ import {
 } from "@shared/utils";
 import { parseDecimalInput } from "@shared/utils/numberFormat";
 import { pickTierPrice } from "@shared/utils/tierPrice";
+import { orderDaysPayload } from "../../utils/orderDays";
 import type { CrateOption } from "../useCrates";
-import type { CrateOrderContentRow, OrderDays } from "../useOrdersData";
+import type { CrateOrderContentRow } from "../useOrdersData";
 import { useAmountUnitSizeColumns } from "./useAmountUnitSizeColumns";
 import { useLinePriceColumns } from "./useLinePriceColumns";
 import { useVarietyColumn } from "./useVarietyColumn";
@@ -88,22 +88,6 @@ interface UseOrderColumnsParams {
   /** The Orders page scope (``useOrdersData``'s ``listParams``). */
   params: CommissioningCrateContentsListParams;
   dataCrates: readonly CrateOrderContentRow[];
-}
-
-/** The order's work days for a save. A hidden one is ``undefined``, which
- * overrides the empty day an offer row carries and which the JSON body leaves
- * out: a new order then takes its default, or stays without one, where
- * sending it empty would be refused. */
-function orderDaysPayload(
-  orderDays: OrderDays,
-  { showsWashing, showsCleaning }: WashingCleaningVisibility,
-): Record<string, number | null | undefined> {
-  return {
-    harvesting_day: orderDays.harvesting_day,
-    packing_day: orderDays.packing_day,
-    washing_day: showsWashing ? orderDays.washing_day : undefined,
-    cleaning_day: showsCleaning ? orderDays.cleaning_day : undefined,
-  };
 }
 
 export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {

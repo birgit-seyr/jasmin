@@ -118,7 +118,7 @@ describe("useDeliveryNoteDocuments finalizing", () => {
 });
 
 describe("useDeliveryNoteDocuments PDFs", () => {
-  it("stores the PDFs of the delivery notes that finalized, then reads them and the rows again", async () => {
+  it("reads the rows again, stores the PDFs of the delivery notes that finalized, then reads both again", async () => {
     const { result, invalidateQueries, invalidateData } = renderDocuments();
 
     await act(async () => {
@@ -142,10 +142,13 @@ describe("useDeliveryNoteDocuments PDFs", () => {
       queryKey: ["/api/commissioning/delivery_notes/dn-1/"],
     });
     expect(invalidateQueries).toHaveBeenCalledTimes(1);
-    expect(invalidateData).toHaveBeenCalledTimes(1);
-    expect(
-      vi.mocked(generateAndUploadDeliveryNotePDF).mock.invocationCallOrder[0],
-    ).toBeLessThan(invalidateData.mock.invocationCallOrder[0]!);
+    // The rows show as finalized while the PDFs are still being made.
+    expect(invalidateData).toHaveBeenCalledTimes(2);
+    const [beforePdfs, afterPdfs] = invalidateData.mock.invocationCallOrder;
+    const [pdfMade] = vi.mocked(generateAndUploadDeliveryNotePDF).mock
+      .invocationCallOrder;
+    expect(beforePdfs).toBeLessThan(pdfMade!);
+    expect(afterPdfs).toBeGreaterThan(pdfMade!);
     expect(notifyMock.warning).not.toHaveBeenCalled();
   });
 
@@ -172,6 +175,6 @@ describe("useDeliveryNoteDocuments PDFs", () => {
     expect(notifyMock.warning).toHaveBeenCalledWith(
       "commissioning.pdf_generation_failed",
     );
-    expect(invalidateData).toHaveBeenCalledTimes(1);
+    expect(invalidateData).toHaveBeenCalledTimes(2);
   });
 });

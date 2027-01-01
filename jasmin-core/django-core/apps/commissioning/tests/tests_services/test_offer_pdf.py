@@ -16,18 +16,27 @@ from django.utils import timezone
 from apps.commissioning.models import OfferPdf, OfferSending
 from apps.commissioning.services import OfferService
 from apps.commissioning.services.scheduled_upkeep import prune_offer_pdfs
+from apps.commissioning.tasks import run_bulk_offer_send
 from apps.commissioning.tests.factories import (
     OfferFactory,
     OfferGroupFactory,
     OfferPdfFactory,
     ResellerFactory,
 )
+from apps.notifications.models import BackgroundJob
 from apps.shared.tenants.models import Tenant
 
 pytestmark = pytest.mark.django_db
 
 URL_UPLOAD = reverse("upload_offer_pdf")
 URL_STATUS = reverse("offer_sending_status")
+
+EMAIL_CTX = {
+    "tenant_name": "Hof",
+    "tenant_language": "en",
+    "bank_details": "",
+    "frontend_base_url": "https://test.example.org",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -147,12 +156,7 @@ class TestSend:
                 year=2026,
                 delivery_week=15,
                 offer_group=offer_group,
-                email_ctx={
-                    "tenant_name": "Hof",
-                    "tenant_language": "en",
-                    "bank_details": "",
-                    "frontend_base_url": "https://test.example.org",
-                },
+                email_ctx=EMAIL_CTX,
             )
         return result, send_email
 
@@ -254,6 +258,48 @@ class TestSend:
 
         assert result["failed"] == 1
         send_email.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("queued_kwargs", "expected"),
+        [
+            ({}, ("Hof Sonne", "de", "KW 15/2026")),
+            ({"email_ctx": EMAIL_CTX}, ("Hof", "en", "Week 15, 2026")),
+        ],
+        ids=["queued without a context", "queued with its context"],
+    )
+    def test_the_job_writes_in_the_farms_name_and_language(
+        self, tenant, offer_group, reseller, queued_kwargs, expected
+    ):
+        farm_name, language, period = expected
+        Tenant.objects.filter(pk=tenant.pk).update(
+            name="Hof Sonne", tenant_language="de"
+        )
+        self._offer(offer_group)
+        OfferPdfFactory(offer_group=offer_group, reseller=reseller)
+        job = BackgroundJob.objects.create(kind="offer.bulk_send")
+
+        with mock.patch(
+            "apps.shared.tenants.email_service.EmailService.send_email",
+            autospec=True,
+            return_value=True,
+        ) as send_email:
+            run_bulk_offer_send.call_local(
+                schema_name=tenant.schema_name,
+                job_id=str(job.id),
+                reseller_ids=[reseller.id],
+                year=2026,
+                delivery_week=15,
+                offer_group_id=offer_group.id,
+                **queued_kwargs,
+            )
+
+        job.refresh_from_db()
+        assert (job.status, job.error) == (BackgroundJob.STATUS_DONE, "")
+        assert job.result["successful"] == 1
+        kwargs = send_email.call_args.kwargs
+        assert kwargs["language"] == language
+        assert kwargs["context"]["tenant_name"] == farm_name
+        assert kwargs["context"]["offer"]["period"] == period
 
 
 class TestSendingStatus:

@@ -133,22 +133,15 @@ export default function DeliveryNoteModal({
     },
   });
 
-  // Invalidate the delivery-note retrieve query after every save AND
-  // delete. Mirrors InvoiceModal — the local-state-only pattern of
-  // ``useInvalidateAfterTableMutation`` lets stale rows linger when
-  // the user deletes everything and re-adds a line (the new row
-  // disappears) and occasionally keeps a just-deleted row visible.
-  // Round-tripping through the cache is the reliable fix.
   const invalidateDeliveryNote = useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: getCommissioningDeliveryNotesRetrieveQueryKey(deliveryNoteId!),
     });
   }, [queryClient, deliveryNoteId]);
 
-  // The line items' table: CREATE invalidates so the delivery-note's
-  // tax-breakdown summary gets re-derived; UPDATE skips invalidation so
-  // an edited row stays where the office put it. DELETE always
-  // invalidates so the row vanishes and totals refresh.
+  // The line items' table, as in InvoiceModal: a create and a delete read the
+  // delivery note again, so the table holds the server's lines. An update
+  // doesn't, so an edited row stays where it is.
   const handleSaveSuccess = useCallback(
     (_record: TableRecord, action: "create" | "update") => {
       if (action === "create") {

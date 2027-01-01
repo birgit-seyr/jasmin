@@ -57,6 +57,7 @@ interface InvoiceQRData {
   prefix?: string;
   invoice_number?: string | number;
   total_brutto: number;
+  currency: string;
 }
 
 /**
@@ -64,7 +65,8 @@ interface InvoiceQRData {
  *
  * Resolves to ``null`` when the tenant's IBAN or name is missing or the amount
  * isn't payable (the EPC format requires at least 0.01): a banking app refuses
- * such a code, so the invoice goes without one.
+ * such a code, so the invoice goes without one. The format carries euros only,
+ * so an invoice in another currency gets no code.
  */
 export async function generatePaymentQRCode(
   invoiceData: InvoiceQRData,
@@ -73,6 +75,7 @@ export async function generatePaymentQRCode(
 ): Promise<string | null> {
   const amount = invoiceData.total_brutto;
   if (
+    invoiceData.currency !== "EUR" ||
     !bankDetails.iban.trim() ||
     !bankDetails.beneficiary.trim() ||
     !Number.isFinite(amount) ||

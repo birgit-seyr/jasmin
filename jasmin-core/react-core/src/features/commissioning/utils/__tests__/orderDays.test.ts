@@ -1,6 +1,10 @@
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
-import { missingOrderDays, orderDayConfigs } from "../orderDays";
+import {
+  missingOrderDays,
+  orderDayConfigs,
+  orderDaysPayload,
+} from "../orderDays";
 
 const t = ((key: string) => key) as unknown as TFunction;
 const days = orderDayConfigs(t, { showsWashing: true, showsCleaning: true });
@@ -30,6 +34,34 @@ describe("missingOrderDays", () => {
     expect(
       missingOrderDays(days, { ...ALL_DAYS, harvesting_day: null }, "order-1"),
     ).toEqual([]);
+  });
+});
+
+describe("orderDaysPayload", () => {
+  it("sends every day the page shows, an empty one as null", () => {
+    expect(
+      orderDaysPayload(
+        { ...ALL_DAYS, cleaning_day: null },
+        { showsWashing: true, showsCleaning: true },
+      ),
+    ).toStrictEqual({ ...ALL_DAYS, cleaning_day: null });
+  });
+
+  it("leaves a hidden day out of the body, whatever it holds", () => {
+    const payload = orderDaysPayload(ALL_DAYS, {
+      showsWashing: false,
+      showsCleaning: false,
+    });
+    expect(payload).toStrictEqual({
+      harvesting_day: 1,
+      packing_day: 3,
+      washing_day: undefined,
+      cleaning_day: undefined,
+    });
+    expect(JSON.parse(JSON.stringify(payload))).toStrictEqual({
+      harvesting_day: 1,
+      packing_day: 3,
+    });
   });
 });
 

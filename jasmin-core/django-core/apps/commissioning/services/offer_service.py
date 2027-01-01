@@ -770,9 +770,8 @@ class OfferService:
         )
 
         email_service = EmailService()
-        # Tenant name / language / frontend URL — passed from the enqueueing
-        # view (real Tenant); fall back to the live tenant for synchronous
-        # callers. The worker's FakeTenant can't supply these.
+        # One capture for the whole send; a caller that sends in chunks hands
+        # in its own.
         ctx = email_ctx or capture_tenant_email_context()
 
         # Distinct requested ids — the progress denominator. The UI sends a

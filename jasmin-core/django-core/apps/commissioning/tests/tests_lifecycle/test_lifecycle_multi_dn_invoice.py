@@ -27,13 +27,17 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from urllib.parse import urlencode
 
 import pytest
 from django.db import connection
+from django.urls import reverse
 from django.utils import timezone
+from rest_framework import status
 
 from apps.commissioning.models import (
     CrateContentInvoiceReseller,
+    CrateDeliveryNoteContent,
     CrateOrderContent,
     DeliveryNoteReseller,
     InvoiceReseller,
@@ -1018,3 +1022,295 @@ class TestAmountPerPuChainConsistency:
         assert _round_money(order.sum_netto) == expected_netto
         assert _round_money(dn.sum_netto) == expected_netto
         assert _round_money(invoice.sum_netto) == expected_netto
+
+
+# ---------------------------------------------------------------------------
+# Replacing the lines of a draft
+# ---------------------------------------------------------------------------
+def _delivery_note(reseller, *, week=15, articles=0, crates=0) -> DeliveryNoteReseller:
+    delivery_note = DeliveryNoteService.create_from_order(
+        order=_make_order_with_lines(
+            reseller,
+            week=week,
+            article_lines=[(Decimal("2"), Decimal("3.00"), Decimal("7"))] * articles,
+            crate_lines=[(2, Decimal("1.50"), Decimal("19"))] * crates,
+        )
+    )
+    DeliveryNoteService.finalize_delivery_note(delivery_note)
+    delivery_note.refresh_from_db()
+    return delivery_note
+
+
+def _add_article_line(api_client, invoice) -> InvoiceResellerContent:
+    article = ShareArticleFactory()
+    response = api_client.post(
+        reverse("invoice_contents-list"),
+        {
+            "invoice": invoice.pk,
+            "share_article": article.pk,
+            "amount": "2.000",
+            "unit": "KG",
+            "size": "M",
+            "price_per_unit": "3.00",
+            "tax_rate": "7.00",
+        },
+        format="json",
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    return invoice.items.get(share_article=article)
+
+
+def _delete_article_line(api_client, line) -> None:
+    response = api_client.delete(reverse("invoice_contents-detail", args=[line.pk]))
+    assert response.status_code == status.HTTP_204_NO_CONTENT, response.data
+
+
+def _add_crate_line(api_client, invoice) -> CrateContentInvoiceReseller:
+    crate = CrateFactory()
+    response = api_client.post(
+        reverse("crate_invoice_content-list"),
+        {
+            "invoice_id": invoice.pk,
+            "crate_type": crate.pk,
+            "amount": 2,
+            "price_per_unit": "1.50",
+            "tax_rate": "19.00",
+        },
+        format="json",
+    )
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    return invoice.crate_items.get(crate_type=crate)
+
+
+def _crate_line_url(line) -> str:
+    return reverse(
+        "crate_invoice_content-detail", args=[f"{line.crate_type_id}_{line.pk}"]
+    )
+
+
+def _delete_crate_line(api_client, line) -> None:
+    query = urlencode({"invoice_id": line.invoice_id, "crate_type": line.crate_type_id})
+    response = api_client.delete(f"{_crate_line_url(line)}?{query}")
+    assert response.status_code == status.HTTP_204_NO_CONTENT, response.data
+
+
+def _zero_crate_line(api_client, line) -> None:
+    response = api_client.patch(
+        _crate_line_url(line),
+        {"invoice_id": line.invoice_id, "crate_type": line.crate_type_id, "amount": 0},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_200_OK, response.data
+
+
+def _assert_held(delivery_note, invoice) -> None:
+    """``invoice`` holds the delivery note, and neither way of billing takes it."""
+    assert InvoiceService.get_invoice_for_delivery_note(delivery_note) == invoice
+    with pytest.raises(JasminError) as single:
+        InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+    assert single.value.code == "invoice.already_exists"
+    with pytest.raises(JasminError) as summary:
+        InvoiceService.create_summary_invoice_from_delivery_notes([delivery_note])
+    assert summary.value.code == "invoice.already_exists"
+
+
+@pytest.mark.django_db
+class TestReplacingALineOfADraft:
+    """The office corrects an article or a crate type by deleting the line and
+    adding the right one. The draft keeps holding its delivery notes."""
+
+    def test_a_replaced_article_keeps_the_delivery_note(self, api_client, tenant):
+        _ensure_settings(connection.tenant)
+        delivery_note = _delivery_note(ResellerFactory(), articles=1)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+        wrong = invoice.items.get()
+
+        _add_article_line(api_client, invoice)
+        _delete_article_line(api_client, wrong)
+
+        _assert_held(delivery_note, invoice)
+        overview = api_client.get(reverse("orders_overview"), {"year": 2026}).data
+        (row,) = [
+            row for row in overview if row["delivery_note_id"] == delivery_note.pk
+        ]
+        assert row["invoice_id"] == invoice.pk
+
+    def test_a_summary_draft_keeps_a_note_whose_lines_are_gone(
+        self, api_client, tenant
+    ):
+        """The lines that stay keep their amounts, prices and VAT rates."""
+        from apps.commissioning.serializers.resellers_serializer import (
+            InvoiceResellerSerializer,
+        )
+
+        _ensure_settings(connection.tenant)
+        reseller = ResellerFactory()
+        first = _delivery_note(reseller, week=15, articles=1)
+        second = _delivery_note(reseller, week=16, articles=1)
+        invoice = InvoiceService.create_summary_invoice_from_delivery_notes(
+            [first, second]
+        )
+        line_values = ("amount", "price_per_unit", "rabatt", "tax_rate")
+        line_of_second = invoice.items.filter(
+            delivery_note_contents__delivery_note=second
+        )
+        before = line_of_second.values(*line_values).get()
+
+        _delete_article_line(
+            api_client,
+            invoice.items.get(delivery_note_contents__delivery_note=first),
+        )
+
+        _assert_held(first, invoice)
+        _assert_held(second, invoice)
+        assert invoice.items.values(*line_values).get() == before
+        data = InvoiceResellerSerializer(
+            InvoiceReseller.objects.get(pk=invoice.pk)
+        ).data
+        assert set(data["corresponding_delivery_notes"].split(", ")) == {
+            first.full_number,
+            second.full_number,
+        }
+
+    def test_the_delivery_note_moves_on_with_every_replacement(
+        self, api_client, tenant
+    ):
+        _ensure_settings(connection.tenant)
+        delivery_note = _delivery_note(ResellerFactory(), articles=1)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+        line = invoice.items.get()
+
+        for _ in range(2):
+            replacement = _add_article_line(api_client, invoice)
+            _delete_article_line(api_client, line)
+            line = replacement
+
+        _assert_held(delivery_note, invoice)
+
+    @pytest.mark.parametrize("remove", [_delete_crate_line, _zero_crate_line])
+    def test_a_replaced_crate_type_keeps_a_crate_only_note(
+        self, remove, api_client, tenant
+    ):
+        _ensure_settings(connection.tenant)
+        delivery_note = _delivery_note(ResellerFactory(), crates=1)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+        wrong = invoice.crate_items.get()
+
+        _add_crate_line(api_client, invoice)
+        remove(api_client, wrong)
+
+        assert not invoice.crate_items.filter(pk=wrong.pk).exists()
+        _assert_held(delivery_note, invoice)
+
+    def test_article_and_crate_replaced_deleting_first_keep_the_delivery_note(
+        self, api_client, tenant
+    ):
+        """While no article line is left the crate line holds the note, and the
+        new article line takes it over when the crate line goes."""
+        _ensure_settings(connection.tenant)
+        delivery_note = _delivery_note(ResellerFactory(), articles=1, crates=1)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+
+        _delete_article_line(api_client, invoice.items.get())
+        _add_article_line(api_client, invoice)
+        _delete_crate_line(api_client, invoice.crate_items.get())
+        _assert_held(delivery_note, invoice)
+
+        _add_crate_line(api_client, invoice)
+        _delete_article_line(api_client, invoice.items.get())
+        _assert_held(delivery_note, invoice)
+
+    @pytest.mark.parametrize("kind", ["articles", "crates"])
+    def test_a_line_only_the_other_kind_would_follow_stays(
+        self, kind, api_client, tenant
+    ):
+        """A crate line can't hold a note of articles, nor an article line one
+        of crates, so the line goes only once the right one is there."""
+        _ensure_settings(connection.tenant)
+        delivery_note = _delivery_note(ResellerFactory(), **{kind: 1})
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+        if kind == "articles":
+            lines, line = invoice.items, invoice.items.get()
+            add_right, add_other = _add_article_line, _add_crate_line
+            delete, url = (
+                _delete_article_line,
+                reverse("invoice_contents-detail", args=[line.pk]),
+            )
+        else:
+            lines, line = invoice.crate_items, invoice.crate_items.get()
+            add_right, add_other = _add_crate_line, _add_article_line
+            query = {"invoice_id": invoice.pk, "crate_type": line.crate_type_id}
+            delete, url = (
+                _delete_crate_line,
+                f"{_crate_line_url(line)}?{urlencode(query)}",
+            )
+        add_other(api_client, invoice)
+
+        refused = api_client.delete(url)
+
+        assert refused.status_code == status.HTTP_409_CONFLICT, refused.data
+        assert refused.data["code"] == "invoice.line_holds_delivery_note"
+        assert lines.filter(pk=line.pk).exists()
+        _assert_held(delivery_note, invoice)
+
+        add_right(api_client, invoice)
+        delete(api_client, line)
+        _assert_held(delivery_note, invoice)
+
+    def test_the_last_line_takes_the_draft_with_it_and_frees_the_note(
+        self, api_client, tenant
+    ):
+        _ensure_settings(connection.tenant)
+        delivery_note = _delivery_note(ResellerFactory(), articles=1)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+
+        _delete_article_line(api_client, invoice.items.get())
+
+        assert not InvoiceReseller.objects.filter(pk=invoice.pk).exists()
+        again = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+        assert InvoiceService.get_invoice_for_delivery_note(delivery_note) == again
+
+    def test_a_line_without_a_delivery_note_passes_nothing_on(self, api_client, tenant):
+        """A line the office added has no links; a crate line of a delivery note
+        can be without its note."""
+        _ensure_settings(connection.tenant)
+        delivery_note = _delivery_note(ResellerFactory(), articles=1)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+        line = invoice.items.get()
+        links = set(line.delivery_note_contents.all())
+        manual = _add_article_line(api_client, invoice)
+        crate_line = _add_crate_line(api_client, invoice)
+        crate_line.crate_delivery_note_contents.add(
+            CrateDeliveryNoteContent.objects.create(
+                crate_type=crate_line.crate_type, amount=1, tax_rate=Decimal("19")
+            )
+        )
+
+        _delete_article_line(api_client, manual)
+        _delete_crate_line(api_client, crate_line)
+
+        assert set(line.delivery_note_contents.all()) == links
+        _assert_held(delivery_note, invoice)
+
+    def test_a_finalized_invoice_keeps_its_lines_and_their_links(self, tenant):
+        _ensure_settings(connection.tenant)
+        delivery_note = _delivery_note(ResellerFactory(), articles=2, crates=2)
+        invoice = InvoiceService.create_from_delivery_note(delivery_note=delivery_note)
+        InvoiceService.finalize_invoice(invoice)
+
+        def links() -> tuple[set, set]:
+            return (
+                set(invoice.items.values_list("pk", "delivery_note_contents")),
+                set(
+                    invoice.crate_items.values_list(
+                        "pk", "crate_delivery_note_contents"
+                    )
+                ),
+            )
+
+        before = links()
+        for line in (*invoice.items.all(), *invoice.crate_items.all()):
+            with pytest.raises(JasminError, match="finalized"):
+                line.delete()
+
+        assert links() == before

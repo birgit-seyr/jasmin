@@ -3,9 +3,10 @@
  * offer).
  *
  * The invoice/DN ``pdfData`` object, the ``bankDetails`` block, the totals,
- * and the per-invoice payment-terms cascade are shared here by both the React
- * generator (``*PDFGenerator.tsx``) and the imperative upload helper
- * (``generate*PDF.tsx``) so the wire shape lives in exactly one place.
+ * the per-invoice payment-terms cascade and the address block of an offer are
+ * shared here by the upload helpers (``generate*PDF.tsx``) and the offer's
+ * generator (``OfferPDFGenerator.tsx``, whose page maps its resellers) so the
+ * wire shape lives in exactly one place.
  *
  * ``buildInvoicePdfData`` takes the backend's authoritative ``tax_breakdown`` +
  * ``sum_netto`` / ``sum_brutto`` (quantized ROUND_HALF_UP per VAT rate — see

@@ -429,6 +429,30 @@ class TestOfferEmail:
             ("Angebot-KW15-2026.pdf", b"%PDF-1.4 offer", "application/pdf")
         ]
 
+    def test_it_lists_the_goods_by_name_and_size(
+        self, mail_server, offer_group, customer, outbox
+    ):
+        _offer(offer_group, "Zwiebeln")
+        _offer(offer_group, "Äpfel")
+        article = ShareArticleFactory(name="Salat")
+        for size in ("L", "S"):
+            OfferFactory(
+                offer_group=offer_group,
+                share_article=article,
+                size=size,
+                price_1=Decimal("2.50"),
+                is_finalized=True,
+            )
+
+        self._send(offer_group, customer)
+
+        body = outbox[0].body
+        places = [
+            body.index(f"- {article}")
+            for article in ("Äpfel", "Salat, klein", "Salat, groß", "Zwiebeln")
+        ]
+        assert places == sorted(places)
+
     def test_it_gives_prices_per_packing_unit_where_the_tenant_does(
         self, mail_server, tenant, offer_group, customer, outbox
     ):

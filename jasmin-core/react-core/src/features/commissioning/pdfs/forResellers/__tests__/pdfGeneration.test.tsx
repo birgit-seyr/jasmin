@@ -517,6 +517,76 @@ describe("PDF generation – write sample files to disk", () => {
       expect(collectText(tree)).not.toMatch(/Lieferdatum|Lieferzeitraum/);
     });
 
+    describe("InvoicePDF payment information", () => {
+      const HEADING = "commissioning.payment_information";
+      const SCAN_LINE = "commissioning.scan_qr_payment";
+      const TRANSFER = "IBAN: DE89 123411,90 €RE-2026-001";
+      const code = "data:image/png;base64,qr";
+      const bank = { iban: "DE89 1234", bic: "BIC", beneficiary: "T" };
+
+      const invoiceText = (
+        props: Partial<React.ComponentProps<typeof InvoicePDF>>,
+        documentType = "invoice",
+      ) => {
+        const data = buildInvoiceData(1);
+        data.invoice.document_type = documentType;
+        data.totals = { netto: 10, tax: 1.9, brutto: 11.9 };
+        return collectText(
+          <InvoicePDF data={data} t={t} tenantSettings={tenantSettings} {...props} />,
+        );
+      };
+
+      it("prints the scan line and the transfer beside a code", () => {
+        expect(invoiceText({ qrCodeDataUrl: code, bankDetails: bank })).toContain(
+          `${HEADING}${SCAN_LINE}${TRANSFER}`,
+        );
+      });
+
+      it("prints the transfer without the scan line when there is no code", () => {
+        const txt = invoiceText({ qrCodeDataUrl: null, bankDetails: bank });
+
+        expect(txt).toContain(`${HEADING}${TRANSFER}`);
+        expect(txt).not.toContain(SCAN_LINE);
+      });
+
+      it.each([
+        ["an invoice without an IBAN", { ...bank, iban: "" }, "invoice"],
+        ["a cancellation", bank, "storno"],
+      ])("prints nothing on %s", (_document, bankDetails, documentType) => {
+        const txt = invoiceText({ qrCodeDataUrl: null, bankDetails }, documentType);
+
+        expect(txt).not.toContain(HEADING);
+        expect(txt).not.toContain(SCAN_LINE);
+        expect(txt).not.toContain("IBAN");
+      });
+
+      it("shows a placeholder in the preview of a euro farm without an IBAN", () => {
+        const txt = invoiceText({ currencyCode: "EUR", previewMode: true });
+
+        expect(txt).toContain(`QR${HEADING}${SCAN_LINE}`);
+        expect(txt).not.toContain("IBAN");
+      });
+
+      it("shows only the transfer in the preview of a CHF farm", () => {
+        const txt = invoiceText({
+          bankDetails: bank,
+          currencyCode: "CHF",
+          currencySymbol: "CHF",
+          previewMode: true,
+        });
+
+        expect(txt).toContain(`${HEADING}IBAN: DE89 123411,90 CHFRE-2026-001`);
+        expect(txt).not.toContain("QR");
+        expect(txt).not.toContain(SCAN_LINE);
+      });
+
+      it("shows nothing in the preview of a CHF farm without an IBAN", () => {
+        expect(invoiceText({ currencyCode: "CHF", previewMode: true })).not.toContain(
+          HEADING,
+        );
+      });
+    });
+
     it("DeliveryNotePDF threads the passed currencySymbol into price cells", () => {
       const data = buildDeliveryNoteData(5);
       const tree = (

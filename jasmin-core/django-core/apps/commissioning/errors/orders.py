@@ -266,6 +266,15 @@ class InvoicePriceMissing(BadRequestError):
         )
 
 
+class InvoiceLineHoldsDeliveryNote(ConflictError):
+    """A draft invoice's line can't go while it alone links the invoice to a
+    delivery note and the lines that stay can't take the link: article lines
+    link to article lines, crate lines to crate lines. Unlinked, the delivery
+    note would count as not invoiced and could be billed a second time."""
+
+    code = "invoice.line_holds_delivery_note"
+
+
 class DeliveryNoteNotFound(NotFoundError):
     code = "delivery_note.not_found"
 
@@ -414,13 +423,3 @@ class DocumentDateRequired(BadRequestError):
     """
 
     code = "document.date_required"
-
-
-class DeliveryNoteFinalizeFailed(ConflictError):
-    """A delivery note could not be finalized as a prerequisite step (e.g.
-    before creating its invoice). ``Conflict`` (409): the request is
-    well-formed but the document's state blocked the transition. In the bulk
-    per-order flow this is caught per order and recorded, not aborting the
-    batch."""
-
-    code = "delivery_note.finalize_failed"

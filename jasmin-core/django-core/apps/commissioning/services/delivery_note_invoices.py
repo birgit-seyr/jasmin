@@ -7,6 +7,11 @@ lines: ``InvoiceResellerContent.delivery_note_contents`` for article lines,
 and a cancelled invoice keeps its own, so a cancelled invoice still holds its
 notes: billing refuses a note any invoice holds, cancelled or not.
 
+A line deleted from a draft passes its notes on to the lines that stay
+(``models/invoice_line_links.py``), so a line can link delivery-note lines of
+other articles: the links tell which notes an invoice holds, not where a line
+comes from.
+
 Billing allows one invoice per note, yet older data can link a note to several.
 The current one is then the newest that isn't cancelled, else the newest
 overall — newest by document date, then creation time, then id, so the pick

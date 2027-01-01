@@ -392,7 +392,7 @@ class CrateContentInvoiceResellerSerializer(
         model = CrateContentInvoiceReseller
         fields = "__all__"
         # ``crate_delivery_note_contents`` is the provenance link the invoice
-        # service sets once when it builds the invoice from its delivery notes.
+        # service sets and a deleted line passes on, never a client.
         read_only_fields = (
             *CRATE_DOCUMENT_LINE_READONLY_FIELDS,
             "crate_delivery_note_contents",

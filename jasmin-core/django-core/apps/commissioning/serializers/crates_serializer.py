@@ -27,6 +27,9 @@ class CrateOrderContentCreateRequestSerializer(IsoWeekBodyMixin):
     HTTP 500. Coercing here turns malformed input into a clean 400. Int
     bounds mirror the query-param catalogue (year / delivery_week /
     day_number).
+
+    The harvesting, packing, washing and cleaning days count only when the
+    crate begins the order.
     """
 
     crate_type = serializers.CharField()
@@ -43,6 +46,18 @@ class CrateOrderContentCreateRequestSerializer(IsoWeekBodyMixin):
     )
     note = serializers.CharField(
         required=False, allow_null=True, allow_blank=True, max_length=500
+    )
+    harvesting_day = serializers.IntegerField(
+        min_value=0, max_value=6, required=False, allow_null=True
+    )
+    packing_day = serializers.IntegerField(
+        min_value=0, max_value=6, required=False, allow_null=True
+    )
+    washing_day = serializers.IntegerField(
+        min_value=0, max_value=6, required=False, allow_null=True
+    )
+    cleaning_day = serializers.IntegerField(
+        min_value=0, max_value=6, required=False, allow_null=True
     )
 
 

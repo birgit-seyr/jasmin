@@ -120,7 +120,6 @@ export default function Offers() {
   const {
     shareArticleFilters,
     shareArticles,
-    refetchShareArticles,
     offerGroupsCount,
     currentOfferGroup,
     otherOfferGroups,
@@ -396,10 +395,7 @@ export default function Offers() {
         {...sendDrawer}
         title={t("commissioning.send_offers")}
       />
-      <AddShareArticleEntry
-        disabled={isPast}
-        onSuccess={() => refetchShareArticles()}
-      />
+      <AddShareArticleEntry disabled={isPast} />
 
       <div className="flex-col gap-8 mt-16 mb-16">
         <Flex align="center" gap="8px" component="label">

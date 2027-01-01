@@ -295,7 +295,7 @@ class InvoiceService:
     @transaction.atomic
     def finalize_invoice(
         invoice: InvoiceReseller, user=None, *, skip_quota: bool = False
-    ) -> bool:
+    ) -> None:
         """
         Finalize an invoice (locks it from further changes).
         Cascades finalization to items, crate items, delivery notes, and orders.
@@ -362,9 +362,7 @@ class InvoiceService:
 
         # Use the mixin's finalize() — it handles the two-step save
         # needed to bypass FinalizedProtectedMixin
-        success = invoice.finalize(user=user)
-        if not success:
-            return False
+        invoice.finalize(user=user)
 
         finalize_children(invoice.items, invoice.crate_items, user=user)
 
@@ -419,8 +417,6 @@ class InvoiceService:
                 pk__in=manual_line_order_ids, is_finalized=False
             ):
                 OrderService.finalize_order(order, user=user)
-
-        return True
 
     @staticmethod
     @transaction.atomic

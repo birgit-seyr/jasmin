@@ -25,7 +25,6 @@ from core.serializers import ErrorResponseSerializer
 
 from ..errors import (
     CommissioningError,
-    DeliveryNoteFinalizeFailed,
     DeliveryNoteNotFound,
     InvoiceAlreadyPaid,
     InvoiceCancelledNotPayable,
@@ -163,12 +162,12 @@ def _finalize_for_summary(
     summary invoice instead of aborting it."""
     try:
         with transaction.atomic():
-            finalized = DeliveryNoteService.finalize_delivery_note(
+            DeliveryNoteService.finalize_delivery_note(
                 delivery_note=delivery_note, user=user, skip_quota=True
             )
     except (ValidationError, JasminError) as exc:
         return bulk_item_error(str(delivery_note.id), exc)
-    return None if finalized else {"error": "Failed to finalize delivery note"}
+    return None
 
 
 def _run_per_order_bulk(
@@ -390,13 +389,9 @@ class BulkCreateDocumentsFromOrdersView(APIViewRolePermissionsMixin, APIView):
 
         # Finalize delivery note if needed (quota reserved for the batch in post()).
         if not delivery_note.is_finalized:
-            finalize_success = DeliveryNoteService.finalize_delivery_note(
+            DeliveryNoteService.finalize_delivery_note(
                 delivery_note=delivery_note, user=user, skip_quota=True
             )
-            if not finalize_success:
-                raise DeliveryNoteFinalizeFailed(
-                    "Failed to finalize delivery note before creating invoice"
-                )
 
         # Create invoice
         invoice = InvoiceService.create_from_delivery_note(
@@ -452,15 +447,10 @@ class BulkFinalizeDocumentsView(APIViewRolePermissionsMixin, APIView):
                     errors.append(error)
                     return
 
-                success = DeliveryNoteService.finalize_delivery_note(
+                DeliveryNoteService.finalize_delivery_note(
                     delivery_note=delivery_note, user=request.user, skip_quota=True
                 )
-                if success:
-                    results.append(_delivery_note_result(order, delivery_note))
-                else:
-                    errors.append(
-                        format_order_error(order, "Failed to finalize delivery note")
-                    )
+                results.append(_delivery_note_result(order, delivery_note))
 
             elif model == "invoice":
                 delivery_note, error = get_delivery_note_or_error(order)
@@ -472,16 +462,10 @@ class BulkFinalizeDocumentsView(APIViewRolePermissionsMixin, APIView):
                 if not invoice:
                     raise InvoiceNotFound("No invoice found for this delivery note")
 
-                if (
-                    invoice.pk not in finalized_invoices
-                    and not InvoiceService.finalize_invoice(
+                if invoice.pk not in finalized_invoices:
+                    InvoiceService.finalize_invoice(
                         invoice=invoice, user=request.user, skip_quota=True
                     )
-                ):
-                    errors.append(
-                        format_order_error(order, "Failed to finalize invoice")
-                    )
-                    return
                 # The finalized instance carries the final number; the other
                 # orders' own instances still hold the draft's.
                 invoice = finalized_invoices.setdefault(invoice.pk, invoice)

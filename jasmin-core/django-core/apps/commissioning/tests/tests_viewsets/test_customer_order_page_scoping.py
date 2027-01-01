@@ -1220,6 +1220,35 @@ class TestCustomerOrderPageOrderDays:
             "cleaning_day": 1,
         }
 
+    def test_a_customers_first_goods_on_an_order_begun_with_crates_take_the_defaults(
+        self, customer_caller_client, customer_caller, tiered_offer
+    ):
+        default_days = {
+            "harvesting_day": 1,
+            "packing_day": 2,
+            "washing_day": 1,
+            "cleaning_day": 1,
+        }
+        OrdersDeliveryDay.objects.filter(day_number=2).update(
+            **{f"default_{field}": day for field, day in default_days.items()}
+        )
+        _u, my_reseller, _g = customer_caller
+        order = OrderFactory(reseller=my_reseller)
+        CrateOrderContent.objects.create(
+            order=order,
+            crate_type=CrateFactory(),
+            amount=3,
+            price_per_unit=Decimal("2.50"),
+            tax_rate=Decimal("19.00"),
+        )
+        body = _page_body(my_reseller, tiered_offer, 6, **SENT_ORDER_DAYS)
+
+        resp = customer_caller_client.post(ORDER_CONTENTS_URL, body, format="json")
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert _line_of(tiered_offer).order_id == order.id
+        assert _order_days(order) == default_days
+
     def test_the_office_sets_the_days_of_an_existing_order(
         self, api_client, customer_caller, tiered_offer, planned_order
     ):

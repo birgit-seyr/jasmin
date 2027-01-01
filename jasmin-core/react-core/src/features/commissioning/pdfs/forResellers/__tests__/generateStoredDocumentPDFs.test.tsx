@@ -7,8 +7,9 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { loadTenantLanguageT, upload, rendered } = vi.hoisted(() => ({
+const { loadTenantLanguageT, generatePaymentQRCode, upload, rendered } = vi.hoisted(() => ({
   loadTenantLanguageT: vi.fn(),
+  generatePaymentQRCode: vi.fn(),
   upload: vi.fn(),
   rendered: [] as Record<string, unknown>[],
 }));
@@ -35,7 +36,7 @@ vi.mock("@react-pdf/renderer", async (importOriginal) => ({
 vi.mock("../InvoicePDF", () => ({ default: () => null }));
 vi.mock("../DeliveryNotePDF", () => ({ default: () => null }));
 vi.mock("../resellerPdfContext", () => ({ buildResellerPdfContext: async () => ({}) }));
-vi.mock("../../qrcodeGenerator", () => ({ generatePaymentQRCode: async () => null }));
+vi.mock("../../qrcodeGenerator", () => ({ generatePaymentQRCode }));
 vi.mock("../../zugferd", () => ({ generateZUGFeRDXML: () => "<xml/>" }));
 vi.mock("../resellerPdfData", () => ({
   buildBankDetails: () => ({}),
@@ -64,6 +65,7 @@ const uploadedFileName = (field: string) =>
 beforeEach(() => {
   rendered.length = 0;
   upload.mockReset().mockResolvedValue(undefined);
+  generatePaymentQRCode.mockReset().mockResolvedValue(null);
   loadTenantLanguageT.mockReset().mockResolvedValue((key: string) => `farm:${key}`);
 });
 
@@ -78,6 +80,18 @@ describe("stored reseller documents", () => {
     expect(uploadedFileName("xml_file")).toBe("farm:commissioning.invoice-RE-12.xml");
   });
 
+  it.each([
+    ["the farm's currency", "CHF", "CHF"],
+    ["the euro when the farm has set none", undefined, "EUR"],
+  ])("makes an invoice and its payment QR code in %s", async (_case, setting, currency) => {
+    const getSetting = (key: string) => (key === "currency" ? setting : undefined);
+
+    await generateAndUploadInvoicePDF("inv-12", FARM, getSetting, null);
+
+    expect(generatePaymentQRCode.mock.calls[0]![0]).toMatchObject({ currency });
+    expect(rendered[0]!.currencyCode).toBe(currency);
+  });
+
   it("writes a delivery note in the farm's language", async () => {
     await storeDeliveryNote();
 
@@ -85,6 +99,27 @@ describe("stored reseller documents", () => {
     const t = rendered[0]!.t as (key: string) => string;
     expect(t("commissioning.amount")).toBe("farm:commissioning.amount");
     expect(uploadedFileName("file")).toBe("farm:commissioning.delivery_note-LS-31.pdf");
+  });
+
+  it("makes one PDF of a delivery note for two calls at once", async () => {
+    await Promise.all([storeDeliveryNote(), storeDeliveryNote()]);
+
+    expect(rendered).toHaveLength(1);
+    expect(upload).toHaveBeenCalledTimes(1);
+
+    // The next call reads the delivery note again instead of the finished run.
+    await storeDeliveryNote();
+    expect(upload).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries a delivery note's PDF again after it failed for every waiting call", async () => {
+    upload.mockRejectedValueOnce(new Error("connection lost"));
+
+    const calls = await Promise.allSettled([storeDeliveryNote(), storeDeliveryNote()]);
+    expect(calls.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+
+    await expect(storeDeliveryNote()).resolves.toBeUndefined();
+    expect(upload).toHaveBeenCalledTimes(2);
   });
 
   it.each([

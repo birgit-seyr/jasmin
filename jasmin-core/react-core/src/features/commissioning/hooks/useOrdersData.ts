@@ -39,11 +39,6 @@ import {
   totalsFromBreakdown,
 } from "@features/commissioning/pdfs/forResellers/pdfBase";
 import { computeLineNetto, type LineNettoInput } from "@shared/utils/lineNetto";
-// Direct module path (not the ``components/tables`` barrel): the barrel
-// pulls in ``EditableTable``, which imports the ``hooks`` barrel — and that
-// barrel re-exports this very module, forming a Rollup chunk cycle.
-// ``wrapApiFunctions`` itself has only type-only deps, so the direct import
-// is also strictly lighter.
 import { wrapApiFunctions } from "@shared/tables/BasicEditableTable/wrapApiFunctions";
 import type {
   ApiFunctions,
@@ -131,10 +126,26 @@ const NO_ORDER_STATE: OrderState = {
   hasFinalizedInvoice: false,
 };
 
+const NO_ORDER_DAYS: OrderDays = {
+  harvesting_day: null,
+  packing_day: null,
+  washing_day: null,
+  cleaning_day: null,
+};
+
 // The page shows one order and no overview rows, so finalizing a summary
 // invoice here stores the PDF of the delivery note its answer names, not of
 // the invoice's other delivery notes.
 const NO_OVERVIEW_ROWS: CombinedOrderOverview[] = [];
+
+/**
+ * Whether an order's days are fixed: its goods are planned on them, or it is
+ * finalized. Without goods, as on an order begun with crates, they are open
+ * until its first goods line, which sends them along.
+ */
+function hasFixedDays(rows: OrderContentRow[], isOrderFinalized: boolean) {
+  return isOrderFinalized || rows.some((row) => !row.is_placeholder);
+}
 
 /**
  * The editable draft a fetched order list seeds. A selection without loaded
@@ -151,6 +162,12 @@ function draftFromOrderData(rawOrderData: OrderContentListResponse | undefined) 
     default_washing_day: defaults?.default_washing_day ?? null,
     default_cleaning_day: defaults?.default_cleaning_day ?? null,
   };
+  const defaultDays: OrderDays = {
+    harvesting_day: oddDefaults.default_harvesting_day,
+    packing_day: oddDefaults.default_packing_day,
+    washing_day: oddDefaults.default_washing_day,
+    cleaning_day: oddDefaults.default_cleaning_day,
+  };
   // Seed from the top-level ``order`` block (present for crates-only orders
   // too), NOT ``items[0]`` — see ``hasOrder`` in ``useOrdersData``.
   const order = rawOrderData?.order;
@@ -160,14 +177,14 @@ function draftFromOrderData(rawOrderData: OrderContentListResponse | undefined) 
       oddDefaults,
       orderState: NO_ORDER_STATE,
       orderNote: "",
-      orderDays: {
-        harvesting_day: oddDefaults.default_harvesting_day,
-        packing_day: oddDefaults.default_packing_day,
-        washing_day: oddDefaults.default_washing_day,
-        cleaning_day: oddDefaults.default_cleaning_day,
-      },
+      orderDays: defaultDays,
     };
   }
+  // A day an open order lacks shows its default, which the first goods line
+  // stores; a fixed one shows empty, as it is stored.
+  const fallbackDays = hasFixedDays(data, order.order_is_finalized)
+    ? NO_ORDER_DAYS
+    : defaultDays;
   return {
     data,
     oddDefaults,
@@ -188,10 +205,10 @@ function draftFromOrderData(rawOrderData: OrderContentListResponse | undefined) 
     },
     orderNote: order.order_note,
     orderDays: {
-      harvesting_day: order.harvesting_day,
-      packing_day: order.packing_day,
-      washing_day: order.washing_day,
-      cleaning_day: order.cleaning_day,
+      harvesting_day: order.harvesting_day ?? fallbackDays.harvesting_day,
+      packing_day: order.packing_day ?? fallbackDays.packing_day,
+      washing_day: order.washing_day ?? fallbackDays.washing_day,
+      cleaning_day: order.cleaning_day ?? fallbackDays.cleaning_day,
     },
   };
 }
@@ -229,12 +246,7 @@ export function useOrdersData() {
 
   const [orderState, setOrderState] = useState<OrderState>(NO_ORDER_STATE);
 
-  const [orderDays, setOrderDays] = useState<OrderDays>({
-    harvesting_day: null,
-    packing_day: null,
-    washing_day: null,
-    cleaning_day: null,
-  });
+  const [orderDays, setOrderDays] = useState<OrderDays>(NO_ORDER_DAYS);
 
   const [oddDefaults, setOddDefaults] = useState<OddDefaults>({
     default_harvesting_day: null,
@@ -672,14 +684,13 @@ export function useOrdersData() {
 
   // --- Summary ---
 
-  const summaryColumns = useMemo(() => ["amount", "line_netto"], []);
-
   // Generic so it accepts both OrderContentRow[] (offer + article tables)
   // and CrateOrderContentRow[] (crates table) without forcing the caller
   // to widen to ``Record<string, unknown>[]``. The body only reads
-  // ``amount`` / ``line_netto`` which both row types expose.
+  // ``amount`` / ``line_netto`` which both row types expose. The page shows
+  // the amount for crates only: order lines mix kg, pieces and bunches.
   const calculateSummaryData = useCallback(
-    <T,>(summaryData: T[], isCrates = false) => {
+    <T,>(summaryData: T[]) => {
       let totalAmount = 0;
       let totalLineNetto = 0;
       summaryData.forEach((row) => {
@@ -688,16 +699,16 @@ export function useOrdersData() {
         if (item.line_netto) totalLineNetto += parseFloat(String(item.line_netto)) || 0;
       });
       return {
-        amount: isCrates ? `${format(totalAmount, 0)}` : `${format(totalAmount, 1)} ${t("commissioning.pu")}`,
+        amount: format(totalAmount, 0),
         line_netto: formatCurrency(totalLineNetto),
       };
     },
-    [t, format, formatCurrency],
+    [format, formatCurrency],
   );
 
-  const summaryDataOffers = useMemo(() => calculateSummaryData(filteredDataOffers, false), [filteredDataOffers, calculateSummaryData]);
-  const summaryDataArticles = useMemo(() => calculateSummaryData(filteredDataArticles, true), [filteredDataArticles, calculateSummaryData]);
-  const summaryDataCrates = useMemo(() => calculateSummaryData(dataCrates, true), [dataCrates, calculateSummaryData]);
+  const summaryDataOffers = useMemo(() => calculateSummaryData(filteredDataOffers), [filteredDataOffers, calculateSummaryData]);
+  const summaryDataArticles = useMemo(() => calculateSummaryData(filteredDataArticles), [filteredDataArticles, calculateSummaryData]);
+  const summaryDataCrates = useMemo(() => calculateSummaryData(dataCrates), [dataCrates, calculateSummaryData]);
 
   // A save (CREATE or UPDATE) reads the crate list again: saving an order line
   // deletes and re-creates its deposit crates, and a saved crate line can merge
@@ -805,6 +816,10 @@ export function useOrdersData() {
     // Order state
     orderState,
     orderDays, setOrderDays,
+    // The order on screen once its days are fixed, null while they are open.
+    fixedDaysOrderId: hasFixedDays(data, orderState.isOrderFinalized)
+      ? orderState.orderId
+      : null,
     oddDefaults,
     orderNote, setOrderNote,
     totalSum,
@@ -824,7 +839,6 @@ export function useOrdersData() {
     handleCreateInvoiceSuccess,
 
     // Summary
-    summaryColumns,
     summaryDataOffers,
     summaryDataArticles,
     summaryDataCrates,

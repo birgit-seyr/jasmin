@@ -552,7 +552,6 @@ def _save_imported_member(
             existing_user,
             admin_user=importing_user,
             notify_user=False,
-            request=None,
             confirm_active_user=confirm_active_users,
         )
     return member

@@ -33,6 +33,12 @@ vi.mock("@hooks/index", () => ({
   useDateFormat: () => formatting.date,
 }));
 
+vi.mock("@features/commissioning/pdfs/forResellers/DeliveryNotePDFButtons", () => ({
+  default: ({ deliveryNoteId, ariaLabel }: { deliveryNoteId: string; ariaLabel?: string }) => (
+    <button type="button" aria-label={ariaLabel} data-delivery-note-id={deliveryNoteId} />
+  ),
+}));
+
 vi.mock("@features/commissioning/pdfs/forResellers/InvoicePDFButton", () => ({
   default: ({ invoiceId, ariaLabel }: { invoiceId: string; ariaLabel?: string }) => (
     <button type="button" aria-label={ariaLabel} data-invoice-id={invoiceId} />
@@ -114,7 +120,10 @@ describe("useResellerDocumentColumns", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
     render(<>{withDownload.current.deliveryNoteNumber.render?.(undefined, record, 0) as ReactNode}</>);
-    expect(screen.getByRole("button", { name: "commissioning.download_delivery_note_n" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "commissioning.download_delivery_note_n" })).toHaveAttribute(
+      "data-delivery-note-id",
+      "dn-1",
+    );
   });
 
   it("puts a finalized invoice's download beside its number only where the page asks for it", () => {

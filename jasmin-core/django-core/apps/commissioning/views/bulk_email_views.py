@@ -112,15 +112,14 @@ class BulkSendInvoiceRemindersViaEmailView(APIViewRolePermissionsMixin, APIView)
         if has_email_records():
             from apps.commissioning.tasks import run_bulk_invoice_reminder_send
 
-            # Capture tenant name / language / bank details HERE, where
-            # connection.tenant is the real Tenant — the Huey worker runs under
-            # a FakeTenant that exposes only schema_name.
             return _enqueue(
                 request,
                 kind=kind,
                 task=run_bulk_invoice_reminder_send,
                 task_kwargs={
                     "order_ids": [str(order_id) for order_id in order_ids],
+                    # For a worker of the release before, which finds no farm
+                    # name and bank details of its own.
                     "email_ctx": capture_tenant_email_context(),
                 },
             )
@@ -237,9 +236,6 @@ class BulkSendOffersViaEmailView(APIViewRolePermissionsMixin, APIView):
         if has_email_records():
             from apps.commissioning.tasks import run_bulk_offer_send
 
-            # Capture tenant name / language / frontend URL HERE, where
-            # connection.tenant is the real Tenant — the Huey worker runs under
-            # a FakeTenant that exposes only schema_name.
             return _enqueue(
                 request,
                 kind=kind,
@@ -249,6 +245,7 @@ class BulkSendOffersViaEmailView(APIViewRolePermissionsMixin, APIView):
                     "year": data["year"],
                     "delivery_week": data["delivery_week"],
                     "offer_group_id": str(offer_group.id),
+                    # As for the reminders above.
                     "email_ctx": capture_tenant_email_context(),
                 },
             )

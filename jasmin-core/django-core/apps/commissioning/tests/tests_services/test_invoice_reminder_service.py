@@ -28,12 +28,15 @@ from apps.commissioning.models import InvoiceReseller
 from apps.commissioning.services.invoice_reminder import (
     bulk_send_invoice_reminders,
 )
+from apps.commissioning.tasks import run_bulk_invoice_reminder_send
 from apps.commissioning.tests.factories import (
     DeliveryNoteResellerFactory,
     InvoiceResellerFactory,
     OrderFactory,
     ResellerFactory,
 )
+from apps.notifications.models import BackgroundJob
+from apps.shared.tenants.models import Tenant
 
 CTX = {
     "tenant_name": "Test Coop",
@@ -139,9 +142,8 @@ class TestBulkSendInvoiceReminders:
         assert kwargs["to_emails"] == ["reseller@example.org"]
         assert kwargs["related_object_type"] == "reseller"
         # The captured tenant context is threaded into the render context +
-        # language (the worker's FakeTenant can't supply these), and the
-        # template gets dicts in the exact shape it references — NOT raw
-        # model instances.
+        # language, and the template gets dicts in the exact shape it
+        # references — NOT raw model instances.
         assert kwargs["language"] == "de"
         ctx = kwargs["context"]
         assert ctx["tenant_name"] == "Test Coop"
@@ -634,3 +636,53 @@ class TestBulkSendInvoiceReminders:
         record = _records(caplog, "invoice_reminder.order_failed")[0]
         assert record.exc_info is not None
         assert str(order.id) in record.getMessage()
+
+    @pytest.mark.parametrize(
+        ("queued_kwargs", "farm_name", "bank_details"),
+        [
+            ({}, "Hof Sonne", "DE89370400440532013000 / COBADEFFXXX"),
+            ({"email_ctx": CTX}, "Test Coop", "DE12 / GENODEF1XXX"),
+        ],
+        ids=["queued without a context", "queued with its context"],
+    )
+    def test_the_job_names_the_farm_and_its_bank_details(
+        self, tenant, queued_kwargs, farm_name, bank_details
+    ):
+        Tenant.objects.filter(pk=tenant.pk).update(
+            name="Hof Sonne",
+            tenant_language="de",
+            iban="DE89370400440532013000",
+            sepa_creditor_bic="COBADEFFXXX",
+        )
+        reseller = ResellerFactory(invoice_email="reseller@example.org")
+        order = OrderFactory(reseller=reseller)
+        DeliveryNoteResellerFactory(order=order)
+        invoice = _sent_invoice(reseller)
+        job = BackgroundJob.objects.create(kind="invoice_reminder.bulk_send")
+
+        with (
+            mock.patch(
+                "apps.commissioning.services.invoice_service."
+                "InvoiceService.get_invoices_for_delivery_notes",
+                side_effect=lambda dn_ids: {dn_id: invoice for dn_id in dn_ids},
+            ),
+            mock.patch(
+                "apps.shared.tenants.email_service.EmailService.send_email",
+                autospec=True,
+                return_value=True,
+            ) as send_email,
+        ):
+            run_bulk_invoice_reminder_send.call_local(
+                schema_name=tenant.schema_name,
+                job_id=str(job.id),
+                order_ids=[str(order.id)],
+                **queued_kwargs,
+            )
+
+        job.refresh_from_db()
+        assert (job.status, job.error) == (BackgroundJob.STATUS_DONE, "")
+        assert job.result["successful"] == 1
+        kwargs = send_email.call_args.kwargs
+        assert kwargs["language"] == "de"
+        assert kwargs["context"]["tenant_name"] == farm_name
+        assert kwargs["context"]["tenant"]["bank_details"] == bank_details

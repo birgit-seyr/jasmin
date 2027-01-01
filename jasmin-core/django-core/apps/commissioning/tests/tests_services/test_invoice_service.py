@@ -161,9 +161,8 @@ class TestFinalizeInvoice:
         dn = _finalized_delivery_note(tenant)
         invoice = InvoiceService.create_from_delivery_note(dn)
 
-        result = InvoiceService.finalize_invoice(invoice, user=user)
+        InvoiceService.finalize_invoice(invoice, user=user)
 
-        assert result is True
         invoice.refresh_from_db()
         assert invoice.is_finalized is True
 
@@ -255,7 +254,10 @@ class TestFinalizeAnInvoiceWithoutAPrice:
 
         # The one finalization the week allows is still free.
         stored.items.update(price_per_unit=Decimal("2.50"))
-        assert InvoiceService.finalize_invoice(stored) is True
+        InvoiceService.finalize_invoice(stored)
+
+        stored.refresh_from_db()
+        assert stored.is_finalized is True
 
     def test_names_the_article_of_an_offer(self, tenant):
         invoice = InvoiceResellerFactory()
@@ -288,7 +290,10 @@ class TestFinalizeAnInvoiceWithoutAPrice:
     def test_a_price_of_zero_is_allowed(self, tenant):
         invoice = self._draft(tenant, price=Decimal("0.00"))
 
-        assert InvoiceService.finalize_invoice(invoice) is True
+        InvoiceService.finalize_invoice(invoice)
+
+        invoice.refresh_from_db()
+        assert invoice.is_finalized is True
 
     def test_a_crate_line_needs_no_price(self, tenant):
         invoice = InvoiceResellerFactory()
@@ -300,7 +305,10 @@ class TestFinalizeAnInvoiceWithoutAPrice:
         )
         invoice.crate_items.update(price_per_unit=None)
 
-        assert InvoiceService.finalize_invoice(invoice) is True
+        InvoiceService.finalize_invoice(invoice)
+
+        invoice.refresh_from_db()
+        assert invoice.is_finalized is True
 
     def test_an_issued_invoice_without_a_price_can_be_cancelled(self, tenant):
         """The storno mirrors its lines, the one without a price included."""

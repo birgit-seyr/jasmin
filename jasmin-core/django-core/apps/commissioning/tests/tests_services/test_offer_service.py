@@ -1052,8 +1052,8 @@ class TestBulkSendOffersViaEmailContext:
     """The offer template references ``tenant_name``, ``reseller.name``,
     ``offer.period`` and ``offer_url``. Lock the context the service hands to
     ``send_email`` so it stops shipping a bare Reseller instance and a dead
-    ``offer_url`` — and so the captured tenant context (the worker FakeTenant
-    can't supply it) is threaded through. The order cutoff is per delivery
+    ``offer_url`` — and so the captured tenant context a caller hands in is
+    threaded through. The order cutoff is per delivery
     day and enforced on the order sheet, so the email carries no single
     deadline."""
 

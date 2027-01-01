@@ -26,13 +26,26 @@ def apply_order_days(
     A new order takes the delivery day's order default for a day not sent or
     sent empty. A day left out may stay empty, as a customer's order does (the
     work then falls back to the delivery day); one sent empty must be filled by
-    a default, or the order is refused. An existing order keeps any day sent
-    empty.
+    a default, or the order is refused.
+
+    An existing order keeps any day sent empty or left out. While it holds no
+    goods yet, as one begun with crates, a day it lacks takes the default: no
+    work is planned on its days before the first line, for which this runs. An
+    order with goods keeps its empty days, as its work is planned on the
+    delivery day.
     """
     if not created:
+        lacks_a_day = any(getattr(order, field) is None for field in ORDER_DAY_FIELDS)
+        defaults = (
+            OrdersDeliveryDay.objects.filter(day_number=day_number).first()
+            if lacks_a_day and not order.ordercontent_set.exists()
+            else None
+        )
         changed = False
         for field in ORDER_DAY_FIELDS:
             value = sent.pop(field, None)
+            if value is None and defaults and getattr(order, field) is None:
+                value = getattr(defaults, f"default_{field}")
             if value is not None and getattr(order, field) != value:
                 setattr(order, field, value)
                 changed = True

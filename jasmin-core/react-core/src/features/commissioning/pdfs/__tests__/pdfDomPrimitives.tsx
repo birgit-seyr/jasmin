@@ -85,9 +85,6 @@ export function pdfDomPrimitives() {
       <svg data-pdf="svg">{children}</svg>
     ),
     Path: ({ d }: PrimitiveProps) => <path data-pdf="path" d={d} />,
-    PDFViewer: ({ children }: PrimitiveProps) => (
-      <div data-pdf="viewer">{children}</div>
-    ),
   };
 }
 

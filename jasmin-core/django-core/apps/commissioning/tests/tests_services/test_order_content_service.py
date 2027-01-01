@@ -18,19 +18,23 @@ from apps.commissioning.models import (
     CrateContentInvoiceReseller,
     CrateDeliveryNoteContent,
     CrateOrderContent,
+    MovementShareArticle,
     Offer,
     Order,
     OrderContent,
+    TheoreticalHarvest,
 )
 from apps.commissioning.services.crate_order_content_service import (
     CrateOrderContentService,
 )
 from apps.commissioning.services.order_content_rows import serialize_order_content
 from apps.commissioning.services.order_content_service import OrderContentService
+from apps.commissioning.services.order_days import ORDER_DAY_FIELDS
 from apps.commissioning.tests.factories import (
     CrateFactory,
     CrateNetPriceFactory,
     DeliveryNoteResellerFactory,
+    ForecastFactory,
     InvoiceResellerFactory,
     OfferFactory,
     OrderContentFactory,
@@ -38,6 +42,7 @@ from apps.commissioning.tests.factories import (
     OrdersDeliveryDayFactory,
     ResellerFactory,
     ShareArticleFactory,
+    StorageFactory,
 )
 from apps.shared.tenants.models import TenantSettings
 from core.errors import JasminError
@@ -439,6 +444,133 @@ class TestCreateOrderWithContentAndCrates:
 
         order.refresh_from_db()
         assert order.harvesting_day == 1
+
+
+@pytest.mark.django_db
+class TestDaysOfAnOrderBegunWithCrates:
+    """The orders are delivered on Friday of week 16, the week after the
+    clock's, and their goods are harvested, washed, cleaned and packed on days
+    of their own before it. The work is planned for real."""
+
+    NO_DAYS = dict.fromkeys(ORDER_DAY_FIELDS)
+    DEFAULT_DAYS = {
+        "harvesting_day": 0,
+        "packing_day": 3,
+        "washing_day": 1,
+        "cleaning_day": 2,
+    }
+
+    @pytest.fixture()
+    def storage(self, tenant):
+        return StorageFactory(is_short_term_harvest_storage=True)
+
+    @pytest.fixture()
+    def default_days(self, tenant):
+        return OrdersDeliveryDayFactory(
+            day_number=4,
+            **{f"default_{field}": day for field, day in self.DEFAULT_DAYS.items()},
+        )
+
+    @staticmethod
+    def _order_with_crates(**days):
+        order = OrderFactory(year=2026, delivery_week=16, day_number=4, **days)
+        CrateOrderContent.objects.create(
+            order=order,
+            crate_type=CrateFactory(),
+            amount=3,
+            price_per_unit=Decimal("2.50"),
+            tax_rate=Decimal("19.00"),
+        )
+        return order
+
+    @staticmethod
+    def _add_goods(order, article=None, **days):
+        result = OrderContentService.create_order_with_content_and_crates(
+            reseller=order.reseller,
+            year=2026,
+            delivery_week=16,
+            day_number=4,
+            offer=OfferFactory(
+                delivery_week=16, share_article=article or ShareArticleFactory()
+            ),
+            amount=Decimal("10"),
+            **days,
+        )
+        return OrderContent.objects.get(pk=result["id"])
+
+    @staticmethod
+    def _days(order):
+        return Order.objects.values(*ORDER_DAY_FIELDS).get(pk=order.pk)
+
+    def test_the_first_goods_are_planned_on_the_default_days(
+        self, storage, default_days
+    ):
+        order = self._order_with_crates()
+        article = ShareArticleFactory()
+        ForecastFactory(share_article=article, delivery_week=16, storage=storage)
+
+        line = self._add_goods(order, article, **self.NO_DAYS)
+
+        assert line.order_id == order.pk
+        assert self._days(order) == self.DEFAULT_DAYS
+        harvest = TheoreticalHarvest.objects.get(order_content=line)
+        assert (harvest.delivery_week, harvest.day_number) == (16, 0)
+        movement = MovementShareArticle.objects.get(order_content=line)
+        # Thursday of week 16.
+        assert timezone.localdate(movement.date) == datetime.date(2026, 4, 16)
+
+    def test_days_sent_with_the_first_goods_win_over_the_defaults(
+        self, storage, default_days
+    ):
+        order = self._order_with_crates()
+        sent = {
+            "harvesting_day": 1,
+            "packing_day": 4,
+            "washing_day": 2,
+            "cleaning_day": 3,
+        }
+
+        self._add_goods(order, **sent)
+
+        assert self._days(order) == sent
+
+    def test_days_without_a_default_stay_empty(self, storage):
+        order = self._order_with_crates()
+
+        self._add_goods(order, **self.NO_DAYS)
+
+        assert self._days(order) == self.NO_DAYS
+
+    def test_the_days_the_order_has_stay(self, storage, default_days):
+        order = self._order_with_crates(harvesting_day=2, packing_day=4)
+
+        self._add_goods(order, **self.NO_DAYS)
+
+        assert self._days(order) == {
+            **self.DEFAULT_DAYS,
+            "harvesting_day": 2,
+            "packing_day": 4,
+        }
+
+    def test_an_order_with_goods_keeps_its_empty_days(self, storage, default_days):
+        """Its goods are planned on the delivery day already."""
+        order = self._order_with_crates()
+        OrderContentFactory(order=order)
+
+        self._add_goods(order, **self.NO_DAYS)
+
+        assert self._days(order) == self.NO_DAYS
+
+    def test_goods_entered_again_after_the_last_was_deleted_take_the_defaults(
+        self, storage, default_days
+    ):
+        order = self._order_with_crates()
+        only_line = OrderContentFactory(order=order)
+        OrderContentService.delete_order_content(only_line.pk)
+
+        self._add_goods(order, **self.NO_DAYS)
+
+        assert self._days(order) == self.DEFAULT_DAYS
 
 
 # ---------------------------------------------------------------------------

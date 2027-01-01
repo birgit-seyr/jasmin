@@ -45,6 +45,8 @@ export function useDeliveryNoteDocuments(invalidateData: () => void) {
       const deliveryNoteIds = results.flatMap((r) =>
         r.success ? [r.delivery_note_id] : [],
       );
+      // The rows show the new state while the PDFs are still being made.
+      invalidateData();
       await uploadPdfsWarningOnFailure(
         deliveryNoteIds.map(
           (id) => () =>

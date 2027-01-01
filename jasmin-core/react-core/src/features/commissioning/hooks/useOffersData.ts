@@ -56,8 +56,7 @@ export function useOffersData({
     [mondayOfSelectedWeek],
   );
 
-  const { shareArticles, refetch: refetchShareArticles } =
-    useShareArticles(shareArticleFilters);
+  const { shareArticles } = useShareArticles(shareArticleFilters);
 
   const { offerGroupsCount, offerGroups } = useOfferGroups();
 
@@ -170,7 +169,6 @@ export function useOffersData({
   return {
     shareArticleFilters,
     shareArticles,
-    refetchShareArticles,
     offerGroupsCount,
     currentOfferGroup,
     otherOfferGroups,

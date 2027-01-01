@@ -548,6 +548,113 @@ describe("useOrdersData offer and article tables", () => {
   });
 });
 
+describe("useOrdersData sum rows", () => {
+  it("adds up the crates and the net amounts of the crate lines", async () => {
+    serverCrateLines = [
+      { ...CARROT_DEPOSIT, line_netto: "7.50" },
+      { ...SMALL_DISCOUNTED, line_netto: "1.80" },
+      { ...SMALL_FULL_PRICE, line_netto: "4.50" },
+    ];
+    const { result } = await renderLoadedOrder();
+
+    expect(result.current.summaryDataCrates).toEqual({
+      amount: "10",
+      line_netto: "13,80 €",
+    });
+  });
+
+  it("counts no crates on an order without crate lines", async () => {
+    serverCrateLines = [];
+    const { result } = renderOrders();
+    act(() => result.current.setSelectedReseller("reseller-1"));
+    await waitFor(() => expect(api.crateContents).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.cratesLoading).toBe(false));
+
+    expect(result.current.summaryDataCrates).toMatchObject({ amount: "0" });
+  });
+
+  it("adds up the net amounts of article lines in different units", async () => {
+    const article = { ...CARROTS, offer: null, offer_name: null };
+    api.orderContents.mockImplementation(async () => ({
+      items: [
+        { ...article, id: "oc-2", amount: "2.500", price_per_unit: "4.00" },
+        { ...article, id: "oc-3", amount: "10.000", unit: "PCS", price_per_unit: "1.20" },
+      ],
+      order: ORDER,
+      orders_delivery_day_defaults: NO_DAY_DEFAULTS,
+    }));
+    const { result } = await renderLoadedOrder();
+
+    expect(result.current.summaryDataArticles).toMatchObject({ line_netto: "22,00 €" });
+  });
+});
+
+describe("useOrdersData order days", () => {
+  const DAY_DEFAULTS = {
+    ...NO_DAY_DEFAULTS,
+    default_harvesting_day: 0,
+    default_packing_day: 2,
+    default_washing_day: 1,
+    default_cleaning_day: 1,
+  };
+  const DEFAULT_DAYS = {
+    harvesting_day: 0,
+    packing_day: 2,
+    washing_day: 1,
+    cleaning_day: 1,
+  };
+  const NO_DAYS = {
+    harvesting_day: null,
+    packing_day: null,
+    washing_day: null,
+    cleaning_day: null,
+  };
+
+  async function renderOrder(
+    items: Record<string, unknown>[],
+    order: Partial<Record<keyof typeof ORDER, unknown>> = {},
+  ) {
+    api.orderContents.mockImplementation(async () => ({
+      items,
+      order: { ...ORDER, ...order },
+      orders_delivery_day_defaults: DAY_DEFAULTS,
+    }));
+    const { result } = await renderLoadedOrder();
+    return result;
+  }
+
+  it("shows the defaults for the days an order without goods lacks, and leaves them open", async () => {
+    const result = await renderOrder([CARROTS_OFFER], { packing_day: 3 });
+
+    expect(result.current.orderState.orderId).toBe("order-1");
+    expect(result.current.orderDays).toEqual({ ...DEFAULT_DAYS, packing_day: 3 });
+    expect(result.current.fixedDaysOrderId).toBeNull();
+  });
+
+  it("shows the stored empty days of an order with goods, which are fixed", async () => {
+    const result = await renderOrder([CARROTS]);
+
+    expect(result.current.orderDays).toEqual(NO_DAYS);
+    expect(result.current.fixedDaysOrderId).toBe("order-1");
+  });
+
+  it("shows no day a finalized order without goods doesn't store", async () => {
+    const result = await renderOrder([], { order_is_finalized: true });
+
+    expect(result.current.orderDays).toEqual(NO_DAYS);
+    expect(result.current.fixedDaysOrderId).toBe("order-1");
+  });
+
+  it("fixes the days with the first goods line", async () => {
+    const result = await renderOrder([]);
+    expect(result.current.fixedDaysOrderId).toBeNull();
+
+    act(() => result.current.handleDataChange.offers([CARROTS]));
+
+    expect(result.current.fixedDaysOrderId).toBe("order-1");
+  });
+});
+
 describe("useOrdersData failed load", () => {
   const failure = { isAxiosError: true, response: { status: 500, data: {} } };
 
