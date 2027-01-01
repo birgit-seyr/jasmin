@@ -7257,17 +7257,6 @@ paths:
       operationId: commissioning_delivery_notes_create
       tags:
       - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DeliveryNoteResellerRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/DeliveryNoteResellerRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/DeliveryNoteResellerRequest'
       security:
       - tenantBoundJwtAuth: []
       responses:
@@ -7278,12 +7267,6 @@ paths:
                 $ref: '#/components/schemas/DeliveryNoteReseller'
           description: ''
         '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
           content:
             application/json:
               schema:
@@ -7339,17 +7322,6 @@ paths:
         required: true
       tags:
       - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DeliveryNoteResellerRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/DeliveryNoteResellerRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/DeliveryNoteResellerRequest'
       security:
       - tenantBoundJwtAuth: []
       responses:
@@ -7360,12 +7332,6 @@ paths:
                 $ref: '#/components/schemas/DeliveryNoteReseller'
           description: ''
         '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
           content:
             application/json:
               schema:
@@ -7394,17 +7360,6 @@ paths:
         required: true
       tags:
       - commissioning
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedDeliveryNoteResellerRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedDeliveryNoteResellerRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedDeliveryNoteResellerRequest'
       security:
       - tenantBoundJwtAuth: []
       responses:
@@ -7415,12 +7370,6 @@ paths:
                 $ref: '#/components/schemas/DeliveryNoteReseller'
           description: ''
         '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '400':
           content:
             application/json:
               schema:
@@ -27809,6 +27758,8 @@ paths:
         Creates a pending ``DeletionRequest`` and emails the user a 24h
         confirmation link. NEVER anonymizes immediately — that only
         happens after the user clicks the link and the office approves.
+        A request the user has already confirmed stays as it is, and no
+        email is sent.
       summary: Request deletion of personal data (Art. 17) — step 1 (email confirm)
       tags:
       - gdpr
@@ -35941,6 +35892,7 @@ components:
           nullable: true
         is_cancelled:
           type: boolean
+          readOnly: true
         created_by:
           type: string
           readOnly: true
@@ -35976,6 +35928,7 @@ components:
       - finalized_by
       - has_been_sent_to_reseller_at
       - id
+      - is_cancelled
       - is_finalized
       - line_items
       - number
@@ -36231,16 +36184,6 @@ components:
       - delivery_note
       - tax_rate
       - unit
-    DeliveryNoteResellerRequest:
-      type: object
-      description: |-
-        Adds ``created_by_name`` — a human-readable name for the document's
-        ``created_by`` user — to a parent document serializer (Invoice /
-        DeliveryNote). Injected via ``get_fields()`` for the same metaclass reason
-        as ``LinePricingFieldsMixin``.
-      properties:
-        is_cancelled:
-          type: boolean
     DeliveryNoteUploadPdfResponse:
       type: object
       properties:
@@ -38703,7 +38646,17 @@ components:
         corresponding_delivery_notes:
           type: string
           nullable: true
-          description: Get list of delivery notes referenced by invoice contents
+          description: The numbers of the invoice's delivery notes, comma-separated.
+          readOnly: true
+        first_delivery_date:
+          type: string
+          format: date
+          nullable: true
+          readOnly: true
+        last_delivery_date:
+          type: string
+          format: date
+          nullable: true
           readOnly: true
         cancels_invoice_number:
           type: string
@@ -38845,12 +38798,14 @@ components:
       - file
       - finalized_at
       - finalized_by
+      - first_delivery_date
       - has_been_sent_to_accounting_at
       - has_been_sent_to_reseller_at
       - id
       - invoice_date
       - invoice_number
       - is_finalized
+      - last_delivery_date
       - line_items
       - number
       - prefix
@@ -42484,6 +42439,35 @@ components:
         * `organic` - Bio
         * `in_conversion` - Umstellung
         * `conventional` - Konventionell
+    PackingBackup:
+      type: object
+      description: |-
+        The article planned to replace a matrix row's own should it run out.
+
+        ``amounts`` holds its amount under the row's column keys; a column without
+        a backup is absent.
+      properties:
+        share_article_id:
+          type: string
+        share_article_name:
+          type: string
+        unit:
+          type: string
+        size:
+          type: string
+        amounts:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+            nullable: true
+          description: null where the delivery stations get different amounts.
+      required:
+      - amounts
+      - share_article_id
+      - share_article_name
+      - size
+      - unit
     PackingBoxesMatrix:
       type: object
       description: 'Full packing boxes matrix payload: combination columns + article
@@ -42599,12 +42583,40 @@ components:
           type: string
         note:
           type: string
+        backups:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackingBackup'
       required:
+      - backups
       - id
       - note
       - share_article_id
       - share_article_name
       - size
+      - unit
+    PackingBulkBackup:
+      type: object
+      description: |-
+        The article planned to replace a loose row's own should it run out, at
+        the station's total with the row's buffer.
+      properties:
+        share_article_id:
+          type: string
+        share_article_name:
+          type: string
+        unit:
+          type: string
+        size:
+          type: string
+        total_amount:
+          type: number
+          format: double
+      required:
+      - share_article_id
+      - share_article_name
+      - size
+      - total_amount
       - unit
     PackingListBulkRow:
       type: object
@@ -42628,7 +42640,12 @@ components:
           format: double
         note:
           type: string
+        backups:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackingBulkBackup'
       required:
+      - backups
       - delivery_station
       - delivery_station_name
       - id
@@ -43408,16 +43425,6 @@ components:
         delivery_note:
           type: string
           minLength: 1
-    PatchedDeliveryNoteResellerRequest:
-      type: object
-      description: |-
-        Adds ``created_by_name`` — a human-readable name for the document's
-        ``created_by`` user — to a parent document serializer (Invoice /
-        DeliveryNote). Injected via ``get_fields()`` for the same metaclass reason
-        as ``LinePricingFieldsMixin``.
-      properties:
-        is_cancelled:
-          type: boolean
     PatchedDeliveryStationDayRequest:
       type: object
       description: |-
@@ -46798,9 +46805,6 @@ components:
           type: string
           format: email
           minLength: 1
-        first_name:
-          type: string
-          maxLength: 255
         frc_captcha_solution:
           type: string
           writeOnly: true
@@ -51948,6 +51952,30 @@ components:
             $ref: '#/components/schemas/StationContentsShare'
       required:
       - shares
+    StationContentsBackup:
+      type: object
+      description: |-
+        The article that replaces a share's planned one should it run out, at
+        the amount one share gets of it then.
+      properties:
+        share_article_name:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,3})?$
+        unit:
+          type: string
+        size:
+          type: string
+        organic_status:
+          $ref: '#/components/schemas/OrganicStatusEnum'
+      required:
+      - amount
+      - organic_status
+      - share_article_name
+      - size
+      - unit
     StationContentsItem:
       type: object
       description: One article of a share, at the amount one share holds.
@@ -51974,8 +52002,13 @@ components:
             one.
         organic_status:
           $ref: '#/components/schemas/OrganicStatusEnum'
+        backup:
+          allOf:
+          - $ref: '#/components/schemas/StationContentsBackup'
+          nullable: true
       required:
       - amount
+      - backup
       - id
       - note
       - organic_status

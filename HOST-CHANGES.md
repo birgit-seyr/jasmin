@@ -16,6 +16,10 @@ notice is in `CHANGELOG.md`.
   (`DeliveryStationDay.objects.filter(tour_number__lt=1).update(tour_number=1)`),
   and migrate again. It also drops columns that packages older than v2026.12.05
   still read: stop every process of such a package before migrating.
+- `SharesDeliveryDayViewSet` refuses another `day_number` for a delivery day in use
+  with a 409, `shares_delivery_day.weekday_locked`. To move deliveries to another
+  weekday, end the day and create a new one. Sending the stored number again stays
+  allowed.
 - Schedule four upkeep jobs in the host's own scheduler. jasmin runs them in its
   background worker, which a host doesn't start, so there nothing runs them yet.
   Each is a function without arguments that goes through every tenant itself:

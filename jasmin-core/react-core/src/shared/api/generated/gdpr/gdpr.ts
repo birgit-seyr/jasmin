@@ -2052,6 +2052,8 @@ export function useGdprProcessingActivitiesRetrieve<TData = Awaited<ReturnType<t
  * Creates a pending ``DeletionRequest`` and emails the user a 24h
  * confirmation link. NEVER anonymizes immediately — that only
  * happens after the user clicks the link and the office approves.
+ * A request the user has already confirmed stays as it is, and no
+ * email is sent.
  * @summary Request deletion of personal data (Art. 17) — step 1 (email confirm)
  */
 export const gdprRequestDeletionCreate = (
@@ -2109,6 +2111,8 @@ const {mutation: mutationOptions} = options ?
  * Creates a pending ``DeletionRequest`` and emails the user a 24h
  * confirmation link. NEVER anonymizes immediately — that only
  * happens after the user clicks the link and the office approves.
+ * A request the user has already confirmed stays as it is, and no
+ * email is sent.
  * @summary Request deletion of personal data (Art. 17) — step 1 (email confirm)
  */
 export const useGdprRequestDeletionCreate = <TError = ErrorResponse,

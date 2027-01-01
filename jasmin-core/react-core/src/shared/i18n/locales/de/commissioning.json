@@ -199,7 +199,7 @@
     "use": "Verwendung",
     "weights": "Gewicht und Stückzahl"
   },
-  "backup_modal_info": "Die Zahlen hier sind in der Packliste zu sehen, werden aber nicht in die Ernteliste/Waschliste etc. verarbeitet.\nDas muss händisch gemacht werden, da nicht klar ist, wieviel % auf das Backup fallen.",
+  "backup_modal_info": "Die Zahlen hier sind in der Packliste und auf dem Aushang zu sehen, werden aber nicht in die Ernteliste/Waschliste etc. verarbeitet.\nDas muss händisch gemacht werden, da nicht klar ist, wieviel % auf das Backup fallen.",
   "csv_export_average_weight": "Durchschnittsgewichte (CSV)",
   "export_harvest_csv": "Aufzeichnung Ernte (CSV)",
   "csv_export_purchase": "Aufzeichnung Zukauf (CSV)",
@@ -330,6 +330,7 @@
     "article_count": "{{count}} Sorten",
     "article_count_one": "{{count}} Sorte",
     "article_count_other": "{{count}} Sorten",
+    "backup": "Ersatz",
     "missing": "Etwas fehlt oder ist aus?",
     "contact": "Gib uns kurz Bescheid:",
     "file_name": "Aushang"
@@ -394,8 +395,6 @@
   "seller_for_purchase": "für Zukauf: Lieferant",
   "for_veg_shares": "für Gemüse-Anteile",
   "for_fruit_shares": "für Obst-Anteile",
-  "for_all_veg_shares": "für alle Gemüse-Anteile",
-  "for_all_fruit_shares": "für alle Obstanteile",
   "for_all": "für alle",
   "copy_selected_to_next_week": "in nächste Woche kopieren",
   "in_storage": "in {{storage_name}}",
@@ -433,6 +432,7 @@
   "predetermined_value": "vorgegebener Wert",
   "include_next_week": "darauffolgende Woche miteinbeziehen",
   "backup": "Backup",
+  "backup_amount_varies": "variiert",
   "backup_button": {
     "present": "Backup bearbeiten – Backup-Daten vorhanden",
     "absent": "Backup bearbeiten – keine Backup-Daten"
@@ -500,6 +500,8 @@
   "view_details_invoice": "Details",
   "view_details_delivery_note": "Details",
   "corresponding_delivery_notes": "Zugehörige Lieferscheine: ",
+  "delivery_date_invoice_pdf": "Lieferdatum: ",
+  "delivery_period_invoice_pdf": "Lieferzeitraum: ",
   "corresponding_order": "Zugehörige Bestellung: ",
   "invoice_number": "Rechnungs-Nr.",
   "sent_to_resellers_at": "An Kunde gesendet am: ",

@@ -188,7 +188,7 @@
     "use": "Use",
     "weights": "Weight and count"
   },
-  "backup_modal_info": "The numbers here are shown on the packing list, but are not processed into the harvest list/washing list etc.\nThat must be done manually, since it is unclear what % falls on the backup.",
+  "backup_modal_info": "The numbers here are shown on the packing list and on the share content notice, but are not processed into the harvest list/washing list etc.\nThat must be done manually, since it is unclear what % falls on the backup.",
   "csv_export_average_weight": "Average weights (CSV)",
   "export_harvest_csv": "Harvest record (CSV)",
   "csv_export_purchase": "Purchase record (CSV)",
@@ -320,6 +320,7 @@
     "article_count": "{{count}} items",
     "article_count_one": "{{count}} item",
     "article_count_other": "{{count}} items",
+    "backup": "Replacement",
     "missing": "Something missing or run out?",
     "contact": "Let us know:",
     "file_name": "Notice"
@@ -384,8 +385,6 @@
   "seller_for_purchase": "For purchase: supplier",
   "for_veg_shares": "For vegetable shares",
   "for_fruit_shares": "For fruit shares",
-  "for_all_veg_shares": "For all vegetable shares",
-  "for_all_fruit_shares": "For all fruit shares",
   "for_all": "For all",
   "copy_selected_to_next_week": "Copy to next week",
   "in_storage": "In {{storage_name}}",
@@ -422,6 +421,7 @@
   "predetermined_value": "Predetermined value",
   "include_next_week": "Include following week",
   "backup": "Backup",
+  "backup_amount_varies": "varies",
   "backup_button": {
     "present": "Edit backup – backup data present",
     "absent": "Edit backup – no backup data"
@@ -488,6 +488,8 @@
   "view_details_invoice": "Details",
   "view_details_delivery_note": "Details",
   "corresponding_delivery_notes": "Corresponding delivery notes: ",
+  "delivery_date_invoice_pdf": "Delivery date: ",
+  "delivery_period_invoice_pdf": "Delivery period: ",
   "corresponding_order": "Corresponding order: ",
   "invoice_number": "Invoice no.",
   "sent_to_resellers_at": "Sent to reseller on: ",

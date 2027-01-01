@@ -77,7 +77,8 @@
     }
   },
   "payment_cycle": {
-    "unknown": "There is no payment cycle \"{{payment_cycle}}\"."
+    "unknown": "There is no payment cycle \"{{payment_cycle}}\".",
+    "choice_locked": "The interval can't change anymore because subscriptions are billed by it. Add a new payment cycle instead."
   },
   "member": {
     "already_confirmed": "This member is already confirmed.",
@@ -231,6 +232,8 @@
     "invalid_payload": "The submitted settings have an invalid format.",
     "year_numbering_locked": "This year-based numbering setting can no longer be changed because documents of this type already exist.",
     "empty_numbering_prefix": "The number prefix must not be empty — document numbers need a prefix. Please enter a value.",
+    "numbering_prefix_too_long": "The prefix \"{{prefix}}\" is too long: when numbering starts anew each year, the year is added to it. It can have at most {{max_length}} characters.",
+    "numbering_prefixes_equal": "Invoices and cancellations need different prefixes, or two documents get the same number.",
     "invalid_value": "Invalid value for this setting. Please stay within the allowed range (e.g. day of month 1-28, calendar week 1-53)."
   },
   "share_content": {
@@ -304,6 +307,8 @@
     "already_finalized": "This invoice is already finalized and can no longer be changed.",
     "dn_not_finalized": "The delivery note is not finalized yet.",
     "empty": "Cannot finalize an invoice with no items.",
+    "price_missing": "The invoice can't be finalized because an article has no price. Enter the price on the draft invoice; 0 is allowed.",
+    "price_missing_named": "The invoice can't be finalized because a price is missing: {{articles}}. Enter the price on the draft invoice; 0 is allowed.",
     "mixed_resellers": "All delivery notes must belong to the same reseller.",
     "no_delivery_notes": "No delivery notes were provided.",
     "not_cancellable": "This invoice cannot be canceled."
@@ -371,7 +376,7 @@
   },
   "offer": {
     "amount_changed": "The available amount of this offer has changed in the meantime — please reload the page and enter the amount again.",
-    "amount_per_pu_ordered": "This offer has already been ordered from, so its amount per PU can't change any more.",
+    "amount_per_pu_ordered": "This offer has already been ordered from, so its amount per PU can't change anymore.",
     "already_ordered": "This offer has already been ordered from, so it can't be deleted.",
     "already_sent": "This offer has already been sent to resellers by email, so it can't be deleted.",
     "price_missing": "An offer without a price can't be finalized. Please enter a price first; with several price tiers, at least in the first one."
@@ -476,7 +481,8 @@
     "start_move_strands_children": "This delivery day can't start on that date: existing station-days or shares fall before it and would no longer be covered. Pick an earlier start date, or move them first.",
     "succession_coverage_gap": "Couldn't complete the delivery-day succession: a station has no station-day covering the affected week on the new day. Set up that station-day first, then retry.",
     "in_use": "This delivery day cannot be deleted because shares already reference it. Once used, it can no longer be removed.",
-    "referenced": "This delivery day can't be deleted because subscriptions collect on its pickup days or it is used elsewhere."
+    "referenced": "This delivery day can't be deleted because subscriptions collect on its pickup days or it is used elsewhere.",
+    "weekday_locked": "The weekday of this delivery day can't change anymore because the day is in use. Add a new delivery day instead."
   },
   "delivery_station_day": {
     "shortening_strands_children": "This station-day can't end on that date: later deliveries, capacity reservations, imported amounts or subscription terms (waiting-list ones included) would outlive it and be stranded. Create a successor station-day (which migrates them), or pick a later end date.",

@@ -113,6 +113,11 @@ refactors, tests and tooling stay in the commit log.
   over. A tab opened before the deploy shows the error until it is reloaded.
 - The page of an invitation link calls the link invalid only when it is. After a
   dropped connection, or during an update, it offers to try again.
+- The email with the sign-up code greets without a name. Until now anyone could
+  have the farm send a text of their own, a link for example, to a stranger's
+  address by typing it as the first name. A farm that has its own version of this
+  email should take `{{ first_name }}` out of it: it stays empty now, and the next
+  save of the template asks for it.
 
 ### Subscriptions
 
@@ -127,6 +132,17 @@ refactors, tests and tooling stay in the commit log.
   room, the list says what is full. A declined offer can't be sent again.
 - A spot from the waiting list is no longer offered for a subscription whose term
   is over, or whose station no longer delivers on that day for the whole term.
+- Moving a delivery and all following ones to a station with another weekday now
+  plans the charges after every delivery has moved. Until now a box that changed
+  the billing period with the move could be charged twice or not at all.
+- "Regenerate planned charges" no longer overwrites a cancellation, joker or other
+  change saved while it runs: it plans one subscription at a time, from what is
+  saved at that moment. If it stops with an error, the subscriptions before it are
+  already planned anew, and it can be started again.
+- On farms with a single active payment cycle, a new subscription can be saved after
+  going back to the choice of shares, and when a second one is added without
+  reloading the page. The public registration had the same fault.
+- The deliveries page can go back from one member to all of them.
 
 ### Members
 
@@ -174,6 +190,10 @@ refactors, tests and tooling stay in the commit log.
   Both ask for the password, and the farm's last active admin can't be erased. The
   person's name, planned days and absences in the weekly staff plan are in neither
   the export nor the erasure.
+- Asking for the deletion of one's data a second time no longer withdraws a
+  request that already waits for the office; the button is off until the office
+  has decided. A request the office files in its place keeps the date of the first
+  one, from which the month for the answer counts.
 - An invitation link that is still open when a person's data is erased no longer
   works. Until now it could activate the erased login again.
 - A member whose app is set to another language than the cooperative share contract
@@ -196,13 +216,49 @@ refactors, tests and tooling stay in the commit log.
   is still filled there. To change next week, change it in the weekly share
   planning. Share types without weekly planning, such as honey, have no such page;
   for them a change still counts from next week on, or from the current week if
-  saved on a Monday.
+  saved on a Monday, and so does deleting a row. Until now a deletion left next
+  week planned.
+- A finalized row in the weekly share planning stays finalized when its amounts are
+  corrected, a size or station added to it included. Members keep seeing the
+  article, with the corrected amount, and the packing lists keep the percentages
+  from when it was finalized. Until now every correction opened the row again. A
+  row that was only partly finalized, or was emptied and planned anew, is still
+  open afterwards.
+- The weekly share planning can only be edited once the page knows how finely the
+  week is planned, and offers to try again if that fails. Until now a save in such a
+  moment could replace amounts planned per station, tour or day by one amount.
+- A delivery station that is switched on again gets the contents planned while it was
+  off, from the current week on, and its shares count in the harvest, washing and
+  packing lists and in stock straight away. A week it still holds a part of the plan
+  for gets the rest, an article left out there on purpose included, so check its weeks
+  afterwards; a week with amounts of its own stays as it is. For a station switched on
+  before this release, switch it off and on once.
+- If the sizes a composed share size is packed from can't be loaded, the dialog says
+  so and offers to try again. Until now saving at that moment deleted the
+  composition.
+- Picking an article in the dialog for the backup fills in its usual unit, which can
+  be changed. Amounts there can have three decimals.
+
+### Packing lists and station notices
+
+- The packing lists for boxes and for loose shares name the planned backup article
+  under the article it replaces, with its own amount, unit and size: on screen, on
+  the phone and in the PDF. Where stations plan different amounts, the list says
+  "varies". A share size without a backup amount shows none.
+- The station notice names the planned backup as well, in a smaller line under its
+  article, with the organic mark where the farm uses it. Members read this notice,
+  so a backup planned with an amount is now visible to them.
+- Amounts per share show a third decimal where there is one: 0.015 kg of herbs used
+  to print as 0.02 kg, so the last boxes could go short.
 
 ### Delivery tours
 
 - Planning the tours no longer loses a move when stations are placed in quick
   succession, or when the office switches the delivery day while a save is still
   running.
+- A station picked up by click or keyboard on one delivery day and put down on
+  another no longer moves a different station there, and no longer leads to an empty
+  plan being saved for the next day opened.
 
 ### Orders
 
@@ -216,6 +272,74 @@ refactors, tests and tooling stay in the commit log.
   off, is refused when a delivery note or invoice is made from it. Until now it got
   an empty delivery note, which closed the order for good. Empty orders left from
   before stay in the list; adding a line and deleting it again removes one.
+- An order that can no longer be changed shows a customer the exact amount, 1.5
+  packaging units for example. Until now it was rounded while the price was not.
+- An offer ordered by the office keeps its exact amount: 3 packaging units of
+  0.125 kg are 0.375 kg. Until now it was rounded to 0.38 kg, which could change
+  the price, add a crate deposit, or refuse the last packaging unit as out of
+  stock. Lines already saved keep their amount until they are saved again.
+- The forecast shows one checkbox for a share that comes in a single size, headed
+  "For shares", instead of "For all" beside that size. Until now a new row ticked
+  only "For all" and left the size empty.
+- Saving only a note on a forecast no longer fills in planning amounts again that the
+  office had emptied.
+- A forecast entered after an order now plans that order's harvest, washing and
+  cleaning as well, and deleting the forecast takes them back. Until now the order
+  had to be saved again.
+- Changing the harvest, packing, washing or cleaning day of an order while adding a
+  line now moves the planned amounts of its other lines too.
+- On a new line of an order, delivery note or invoice, the price follows the article
+  and the unit. Until now picking another article or unit kept the price of the one
+  before until the amount was typed again.
+
+### Delivery notes
+
+- An article added to a delivery note gets its price for the order's date, and the
+  delivery note's dialog shows the price of each line. Until now such a line had no
+  price and was billed at 0.
+- Two lines of the same article, size and unit at different prices can be edited on
+  a delivery note or a draft invoice; only a new line that repeats a listed one is
+  refused.
+- The delivery note PDF shows a line's discount, in a column that is there only when
+  a line has one. Delivery notes already stored stay as they are.
+
+### Invoices
+
+- A new invoice names the delivery date, or for deliveries on several days the
+  period from the first to the last, in the PDF and in the e-invoice. Until now the
+  PDF named none, and the e-invoice gave the invoice date. Invoices already
+  finalized stay as they are.
+- The payment QR code on new invoices follows the format banking apps expect.
+  Until now a line was missing, so an app could not read it. Scan the code of the
+  first invoice after the deploy with a banking app. Invoices sent before keep
+  their code; the bank details printed beside it are right.
+- The e-invoice no longer states Austria for a customer whose country is missing:
+  it takes the farm's country. The reseller list has a column for a customer's
+  country. A farm that has no country under Configuration → General should enter
+  it before its next invoice, as the e-invoice now leaves it out instead of
+  naming Austria, and a strict validator refuses it then.
+- A payment reminder lists an invoice over several deliveries once, not once for
+  each of its orders.
+- An invoice with an article line that has no price can no longer be finalized; the
+  message names the article. Enter the price, or 0, on the draft invoice first.
+  Drafts made before this release are refused too.
+- The email for a cancellation now says that it is one: it names the cancellation,
+  the canceled invoice and the amount, and that no payment is due. Until now it used
+  the invoice's text with the bank details. It has a template of its own; a farm that
+  has edited the invoice email can adapt that one separately.
+- The second line of a customer's invoice address (c/o, department) is printed on
+  new invoices and included in the e-invoice.
+- A credit line with a negative price no longer makes the e-invoice invalid: it
+  states the price as positive and the amount as negative, with the same total.
+- Sending or downloading several invoices at once takes an invoice over several
+  orders once, not once for each ticked order.
+- Invoices and cancellations need different number prefixes, and with yearly
+  numbering a prefix may have at most five characters. The settings now say so when
+  one is changed; until now a prefix that was too long failed later, when the
+  document was made. Prefixes already stored can stay.
+- In the days around New Year, the invoices page opens on the year this week's
+  orders are filed under, as the orders page does. On 1 January 2027, in week 53 of
+  2026, it opened on 2027 and did not show that week's invoices.
 
 ### Suppliers
 
@@ -237,6 +361,12 @@ refactors, tests and tooling stay in the commit log.
   marked in red. Goods in conversion are included and labeled.
 - The help texts of the harvest and purchase documentation now say that saving as
   expected books the expected amount including the manual correction, as it does.
+- The purchase list fills in "Amount per PU" for planned purchases from the article's
+  own purchase setting, so the order amount shows without typing it each week. An
+  amount the office typed on a row stays. For an article without that setting, the PDF
+  prints the amount to order in kilograms, pieces or bunches instead of a dash.
+- The purchase list shows a manual correction below zero. Until now its cell stayed
+  empty although the total was lower.
 
 ### Operations
 
@@ -310,6 +440,13 @@ refactors, tests and tooling stay in the commit log.
   GlitchTip) has fixable HIGH or CRITICAL vulnerabilities, or when the scan failed.
   Only a changed result adds a comment, and a run that finds nothing closes the
   issue. The CI workflow can also be started by hand.
+- A deploy no longer stops at a hidden question when Bunny has changed its server
+  addresses since the last one.
+- In tables, Cmd+A, Cmd+C, Cmd+V, Cmd+X and Cmd+Z work in number fields on a Mac,
+  and an amount pasted with a thousands separator, "1.234,56", is accepted. An empty
+  required field says so in the app's language.
+- The server refuses two changes the pages never offered: another weekday for a
+  delivery day in use, and another rhythm for a payment cycle in use.
 
 ### Appearance
 
@@ -317,6 +454,11 @@ refactors, tests and tooling stay in the commit log.
   Until now the pages used the font of the device's own system.
 - The sections of the configuration menu can be opened and closed, as in the other
   menus. The current page's section opens by itself.
+
+### Prices
+
+- The crate price export for a date now holds the price each crate has on that date.
+  Until now it listed every price a crate ever had.
 
 ### Staff
 

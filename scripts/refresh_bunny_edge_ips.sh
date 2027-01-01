@@ -83,9 +83,11 @@ fi
 
 # Written beside the target and moved over it, so the gateway never reads a
 # half-written file. The name doesn't match the gateway's *.conf include.
+# -f: the gateway's own refresh writes the target as root, and without it mv
+# asks before replacing a file this user can't write.
 mkdir -p "$TARGET_DIR"
 printf '%s\n' "$NEW_CONTENT" > "${TARGET_DIR}/.edges.conf.new"
-mv "${TARGET_DIR}/.edges.conf.new" "$TARGET"
+mv -f "${TARGET_DIR}/.edges.conf.new" "$TARGET"
 echo "✅ wrote ${TARGET}: ${N4} IPv4 + ${N6} IPv6 edges"
 
 if [ "$RELOAD" -eq 1 ] && command -v docker >/dev/null 2>&1 \

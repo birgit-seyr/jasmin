@@ -20,7 +20,7 @@ can run:
 
   * ``rotate_email_creds``: per-tenant, real Django side effects.
     Clears every ``TenantEmailConfig.smtp_password`` and flips
-    ``is_verified=False`` — forces the tenant office to re-enter
+    ``is_verified=False`` — forces a tenant admin to re-enter
     fresh credentials before the next outbound email.
 
 ``rotate_field_encryption`` has its own dedicated management command
@@ -84,7 +84,7 @@ class RotationResult:
     ``instructions`` is the runbook the operator follows AFTER reading
     the generated secret. For rotations that have side-effects of
     their own (``rotate_email_creds``), the instructions describe
-    what just happened + what the tenant office now needs to do.
+    what just happened + what the tenant admin now needs to do.
 
     ``items_affected`` is the count of rows the service modified.
     Always 0 for the secret-generator rotations (Django doesn't own
@@ -204,7 +204,7 @@ def _rotate_email_creds(*, dry_run: bool) -> RotationResult:
     This is the one rotation where Django CAN act unilaterally: the
     credential lives in our DB (``TenantEmailConfig.smtp_password``,
     an ``EncryptedCharField``). Clearing it + flipping ``is_verified``
-    forces the tenant office to re-enter the value before the next
+    forces a tenant admin to re-enter the value before the next
     outbound email leaves the platform.
 
     Deliberately heavy-handed: this rotation is supposed to be rare
@@ -217,7 +217,7 @@ def _rotate_email_creds(*, dry_run: bool) -> RotationResult:
     # any other value, so every non-NULL row counts, a cleared one included.
     # A cleared config has no login to send with (``EmailService`` never
     # hands a tenant the platform's) and is unverified, so no mail goes out
-    # until the office enters a new password.
+    # until an admin enters a new password.
     configs = TenantEmailConfig.objects.filter(smtp_password__isnull=False)
     affected = list(configs.values_list("tenant_id", flat=True))
     count = len(affected)

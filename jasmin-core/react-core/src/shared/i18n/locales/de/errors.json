@@ -77,7 +77,8 @@
     }
   },
   "payment_cycle": {
-    "unknown": "Den Zahlungsrhythmus „{{payment_cycle}}“ gibt es nicht."
+    "unknown": "Den Zahlungsrhythmus „{{payment_cycle}}“ gibt es nicht.",
+    "choice_locked": "Der Rhythmus lässt sich nicht mehr ändern, weil Abos danach abgerechnet werden. Stattdessen einen neuen Zahlungsrhythmus anlegen."
   },
   "member": {
     "already_confirmed": "Dieses Mitglied ist bereits bestätigt.",
@@ -231,6 +232,8 @@
     "invalid_payload": "Die übermittelten Einstellungen haben ein ungültiges Format.",
     "year_numbering_locked": "Diese Einstellung zur Jahresnummerierung kann nicht mehr geändert werden, weil bereits Dokumente dieses Typs existieren.",
     "empty_numbering_prefix": "Das Nummernpräfix darf nicht leer sein — Dokumentnummern brauchen ein Präfix. Bitte einen Wert eintragen.",
+    "numbering_prefix_too_long": "Das Präfix „{{prefix}}“ ist zu lang: Beginnt die Nummerierung jedes Jahr neu, kommt das Jahr dazu. Deshalb sind höchstens {{max_length}} Zeichen möglich.",
+    "numbering_prefixes_equal": "Rechnungen und Stornos brauchen verschiedene Präfixe, sonst bekommen zwei Dokumente dieselbe Nummer.",
     "invalid_value": "Ungültiger Wert für diese Einstellung. Bitte den erlaubten Wertebereich beachten (z. B. Tag des Monats 1–28, Kalenderwoche 1–53)."
   },
   "share_content": {
@@ -304,6 +307,8 @@
     "already_finalized": "Diese Rechnung ist bereits finalisiert und kann nicht mehr geändert werden.",
     "dn_not_finalized": "Der Lieferschein ist noch nicht finalisiert.",
     "empty": "Die Rechnung kann nicht finalisiert werden, da sie keine Positionen enthält.",
+    "price_missing": "Die Rechnung kann nicht finalisiert werden, da ein Artikel keinen Preis hat. Bitte den Preis im Rechnungsentwurf eintragen; 0 ist erlaubt.",
+    "price_missing_named": "Die Rechnung kann nicht finalisiert werden, da ein Preis fehlt: {{articles}}. Bitte den Preis im Rechnungsentwurf eintragen; 0 ist erlaubt.",
     "mixed_resellers": "Alle Lieferscheine müssen zum selben Wiederverkäufer gehören.",
     "no_delivery_notes": "Es wurden keine Lieferscheine angegeben.",
     "not_cancellable": "Diese Rechnung kann nicht storniert werden."
@@ -476,7 +481,8 @@
     "start_move_strands_children": "Der Beginn dieses Liefertags kann nicht auf dieses Datum verschoben werden: Bestehende Abholtage der $t(terms.stations) oder Anteile liegen davor und wären dann nicht mehr abgedeckt. Wähle ein früheres Startdatum oder verschiebe diese Objekte zuerst.",
     "succession_coverage_gap": "Die Liefertagnachfolge konnte nicht abgeschlossen werden: Für $t(terms.a_station_accusative) fehlt am neuen Tag ein Abholtag, der die betroffene Woche abdeckt. Richte diesen Abholtag zuerst ein und versuche es erneut.",
     "in_use": "Dieser Liefertag kann nicht gelöscht werden, weil er bereits von Anteilen verwendet wird. Einmal verwendet, kann er nicht mehr entfernt werden.",
-    "referenced": "Dieser Liefertag kann nicht gelöscht werden, weil Abos an seinen Abholtagen abholen oder er anderweitig verwendet wird."
+    "referenced": "Dieser Liefertag kann nicht gelöscht werden, weil Abos an seinen Abholtagen abholen oder er anderweitig verwendet wird.",
+    "weekday_locked": "Der Wochentag dieses Liefertags lässt sich nicht mehr ändern, weil er schon verwendet wird. Stattdessen einen neuen Liefertag anlegen."
   },
   "delivery_station_day": {
     "shortening_strands_children": "Dieser Abholtag kann nicht zu diesem Datum beendet werden: Spätere Lieferungen, Kapazitätsreservierungen, importierte Mengen oder Abolaufzeiten (auch von der Warteliste) würden danach noch bestehen und verwaisen. Lege stattdessen einen nachfolgenden Abholtag an (der sie überträgt) oder wähle ein späteres Enddatum.",

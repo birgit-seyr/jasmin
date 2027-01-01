@@ -1,4 +1,5 @@
 import type { ChangeEvent } from "react";
+import { normalizeNumberInputText } from "@shared/utils/numberFormat";
 import type { InputType } from "./types";
 
 export interface DecimalSeparators {
@@ -35,10 +36,11 @@ export function getEditableFormItemProps(
   const decimalChar = separators.decimalChar;
   const needsLocaleTranslation = isDecimalLikeInput && decimalChar !== ".";
 
-  // Always normalise "," → "." at the form boundary for decimal inputs,
+  // Always normalise to "." at the form boundary for decimal inputs,
   // regardless of locale. The FormInput keydown handler accepts both
   // separators, so a user on an en-US tenant who types "6,5" out of habit
-  // would otherwise send "6,5" to the API and trigger a 400.
+  // would otherwise send "6,5" to the API and trigger a 400. Grouping goes
+  // too: a number pasted from a spreadsheet brings it along.
   const getValueFromEvent = isDecimalLikeInput
     ? (e: ChangeEvent<HTMLInputElement> | unknown) => {
         const raw =
@@ -46,7 +48,7 @@ export function getEditableFormItemProps(
             ? (e as ChangeEvent<HTMLInputElement>).target.value
             : (e as string);
         if (typeof raw !== "string") return raw;
-        return raw.replaceAll(",", ".");
+        return normalizeNumberInputText(raw, decimalChar);
       }
     : undefined;
 

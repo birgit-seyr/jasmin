@@ -8,6 +8,7 @@
     "address": "Adresse",
     "zip_code": "PLZ",
     "city": "Stadt", 
+    "country": "Land",
     "list_sellers":"Liste Lieferanten Zukauf",
     "organic_control_number": "Biokontroll­nummer",
     "organic_certificates": "Biozertifikate",

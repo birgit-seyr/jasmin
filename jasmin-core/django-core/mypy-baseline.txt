@@ -2,7 +2,7 @@
 # Managed by scripts/mypy_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/mypy_baseline.py freeze
-# 214 finding(s).
+# 212 finding(s).
 
 apps/accounts/models.py: "_T" has no attribute "set_password"  [attr-defined]
 apps/accounts/services/auth_service.py: Argument 1 to "update_last_login" has incompatible type "None"; expected "type[JasminUser]"  [arg-type]
@@ -120,7 +120,6 @@ apps/commissioning/services/subscription_service.py: Item "None" of "DeliverySta
 apps/commissioning/services/subscription_service.py: Item "None" of "DeliveryStationDay | None" has no attribute "delivery_station"  [union-attr]
 apps/commissioning/services/theoretical_objects.py: "type" has no attribute "objects"  [attr-defined]
 apps/commissioning/services/theoretical_objects.py: "type" has no attribute "objects"  [attr-defined]
-apps/commissioning/services/theoretical_objects.py: Argument 1 to "add" of "set" has incompatible type "str | None"; expected "str"  [arg-type]
 apps/commissioning/services/theoretical_objects.py: Set comprehension has incompatible type Set[str | None]; expected Set[str]  [misc]
 apps/commissioning/services/variation_capacity_service.py: Need type annotation for "paused_weeks"  [var-annotated]
 apps/commissioning/utils/composite_id_utils.py: "type[Model]" has no attribute "objects"  [attr-defined]
@@ -194,7 +193,6 @@ apps/notifications/viewsets.py: Item "None" of "EmailTemplate | None" has no att
 apps/notifications/viewsets.py: Item "None" of "EmailTemplate | None" has no attribute "body_text"  [union-attr]
 apps/notifications/viewsets.py: Item "None" of "EmailTemplate | None" has no attribute "subject"  [union-attr]
 apps/payments/serializers.py: Argument "choices" to "ChoiceField" has incompatible type "Sequence[tuple[Any, Any]] | Sequence[tuple[str, Iterable[tuple[Any, Any]]]] | None"; expected "Sequence[Any]"  [arg-type]
-apps/payments/services.py: Argument 1 to "setdefault" of "MutableMapping" has incompatible type "str | None"; expected "str"  [arg-type]
 apps/shared/audit_log_middleware.py: 'Settings' object has no attribute 'AUDITLOG_DISABLE_REMOTE_ADDR'  [misc]
 apps/shared/auth_cookies.py: "object" has no attribute "total_seconds"  [attr-defined]
 apps/shared/auth_cookies.py: Argument "samesite" to "set_cookie" of "HttpResponseBase" has incompatible type "str"; expected "Literal['Lax', 'Strict', 'None', False] | None"  [arg-type]

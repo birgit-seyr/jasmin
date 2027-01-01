@@ -207,7 +207,7 @@ const EditableModal = <T extends TableRecord = TableRecord>({
   const getFormRules = (column: EditableColumnConfig<T>) => {
     const rules = [...(column.rules || [])];
     if (column.required) {
-      rules.push({ required: true, message: "Required!" });
+      rules.push({ required: true, message: t("common.required") });
     }
     return rules;
   };

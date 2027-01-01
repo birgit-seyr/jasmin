@@ -53,7 +53,7 @@ export interface DeliveryNoteReseller {
   readonly file: string | null;
   /** @nullable */
   readonly has_been_sent_to_reseller_at: string | null;
-  is_cancelled?: boolean;
+  readonly is_cancelled: boolean;
   /** @nullable */
   readonly created_by: string | null;
   /** @nullable */

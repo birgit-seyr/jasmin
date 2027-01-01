@@ -89,7 +89,7 @@
   "still_free": "What can still be allocated: this week's stock plus the forecast not yet harvested, minus what is planned here and minus the week's other demand – reseller orders and the other share types packed in or for the week. Red: more planned than there is. When the forecast is marked \"Sufficient\", this shows \"Sufficient\" too.",
   "comes_from_long_term_storage": "Comes from the long-term storage, so it is not on the harvest or purchase list. What is washed or cleaned always comes from there.",
   "default_commissioning_unit": "Offer proposals from the harvest forecast are made in this unit, converted with kg/pc, pcs/kg, kg/bunch and pcs/bunch. Empty: the forecast's unit.",
-  "delivery_note_creation": "Creates the delivery note as a draft and finalizes the order for good: it gets its final number and can't be changed any more, even if the delivery note is deleted. Different amounts are then corrected in the delivery note under \"Details\".",
+  "delivery_note_creation": "Creates the delivery note as a draft and finalizes the order for good: it gets its final number and can't be changed anymore, even if the delivery note is deleted. Different amounts are then corrected in the delivery note under \"Details\".",
   "explainer_csv_upload": "Creates a new record for every row without errors; existing records aren't changed. Rows with errors are listed with the reason, and the others are already saved — after fixing, upload only the failed rows again, or records are duplicated. \"Validate (dry run)\" shows the errors first without saving.",
   "explainer_csv_validate": "Dry run: validates every row (incl. references like member number/size) without saving anything.",
   "harvesting_crate_forecast": "Forecast of crates to be harvested",

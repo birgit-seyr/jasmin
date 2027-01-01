@@ -5,6 +5,7 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
+import type { PackingBulkBackup } from './packingBulkBackup';
 
 export interface PackingListBulkRow {
   id: string;
@@ -16,4 +17,5 @@ export interface PackingListBulkRow {
   size: string;
   total_amount: number;
   note: string;
+  backups: PackingBulkBackup[];
 }

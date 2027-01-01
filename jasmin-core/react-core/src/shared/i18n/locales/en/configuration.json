@@ -32,7 +32,7 @@
   "delivery_day": "Delivery day",
   "in_use": "In use",
   "payment_cycles": "Payment cycles",
-  "payment_cycles_description": "Which payment cycles may members pick for a new subscription? Unticked ones aren't offered any more; subscriptions that already have one keep it.",
+  "payment_cycles_description": "Which payment cycles may members pick for a new subscription? Unticked ones aren't offered anymore; subscriptions that already have one keep it.",
   "payment_cycle_weekly": "Weekly",
   "payment_cycle_biweekly": "Biweekly",
   "payment_cycle_monthly": "Monthly",

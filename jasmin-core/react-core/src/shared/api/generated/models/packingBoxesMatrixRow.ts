@@ -5,6 +5,7 @@
  * CSA Management Platform API
  * OpenAPI spec version: 1.0.0
  */
+import type { PackingBackup } from './packingBackup';
 
 /**
  * Stable fields of a packing boxes matrix row — one per
@@ -19,4 +20,5 @@ export interface PackingBoxesMatrixRow {
   unit: string;
   size: string;
   note: string;
+  backups: PackingBackup[];
 }

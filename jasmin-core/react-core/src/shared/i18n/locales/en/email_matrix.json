@@ -26,6 +26,7 @@
         "coop_shares_repaid": "Cooperative shares repaid",
         "offer": "Offer",
         "invoice": "Invoice",
+        "invoice_cancellation": "Cancellation invoice",
         "delivery_note": "Delivery note",
         "invoice_reminder": "Invoice reminder",
         "invoice_paid": "Payment received",

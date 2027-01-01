@@ -11,6 +11,7 @@ interface BulkItemFailure {
   id?: string | number;
   error?: string;
   code?: string;
+  details?: Record<string, unknown>;
 }
 
 /**
@@ -29,8 +30,8 @@ const partialFailures = (data: unknown): BulkItemFailure[] => {
 
 /** A skipped item's reason: its error code's translation when there is one,
  * else the server's own (English) text. */
-const failureReason = ({ code, error }: BulkItemFailure): string =>
-  (code && messageForErrorCode(code)) || error || "";
+const failureReason = ({ code, error, details }: BulkItemFailure): string =>
+  (code && messageForErrorCode(code, details)) || error || "";
 
 /** The body a bulk endpoint receives: the selected ids next to the caller's
  * own fields (e.g. ``{ model: "invoice" }``). Model ids are strings, so the

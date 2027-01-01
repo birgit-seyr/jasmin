@@ -1624,7 +1624,7 @@ their schemas themselves. In production, run them in the backend container
 | `prune_orphan_support_tickets` | prod | Deletes the support tickets of tenants that no longer exist. Huey runs it nightly at 04:45; run it by hand right after a tenant teardown. |
 | `replay_gdpr_deletions` | prod, after a restore | Re-applies the GDPR erasures a backup restore undid, from the deletion ledger kept outside the database (`--ledger`, `--dry-run`). Run it after the restore: backend and huey refuse to start on the restored database until a real run (no `--dry-run`) has finished; the module docstring has the command line. |
 | `rotate_django_secret`, `rotate_db_password` | prod | Generate a new secret and print the steps to apply it; they change nothing themselves. |
-| `rotate_email_creds` | prod | Clears every tenant's stored SMTP password, so each office has to re-enter it before mail goes out again. Preview with `--dry-run`. |
+| `rotate_email_creds` | prod | Clears every tenant's stored SMTP password, so an admin of each farm has to re-enter it before mail goes out again. Preview with `--dry-run`. |
 | `rotate_bunny_token` | prod | Prints the rotation steps for the Bunny account's API key and for the origin secret (`BUNNY_ORIGIN_SECRET`); both are changed by hand. |
 | `rotate_field_encryption` | prod | Re-encrypts every encrypted field with the first key in `FIELD_ENCRYPTION_KEY` — step 3 of the key rotation its docstring describes. `--dry-run`, `--schema`. |
 | `run_periodic_tasks_now` | dev, QA | Runs every Huey periodic task once, in-process (`--only`, `--skip`). Nothing stops it in production, where it does at once what the schedule would. |

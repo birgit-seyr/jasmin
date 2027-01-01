@@ -18,7 +18,8 @@ this page in the same commit.
    `DeletionRequest` in `pending_email` and sends a confirmation link that is
    valid for 24 hours (email `gdpr.deletion_confirm`). Retention obligations
    are not checked here: the right to erasure stands, only its execution waits
-   (Art. 17(3)). A new request cancels the person's earlier open one.
+   (Art. 17(3)). A new request cancels the person's earlier one while that is
+   still unconfirmed. One that already waits for the office stays, with its date.
 2. **Confirmation.** `POST /api/gdpr/confirm-deletion/<token>/` needs no login
    — the token is the proof. It moves the request to `pending_admin` and emails
    the tenant office (`gdpr.deletion_pending_admin_office`, without personal
@@ -28,7 +29,9 @@ this page in the same commit.
    `POST /api/gdpr/admin/members/<id>/erase/` and
    `POST /api/gdpr/admin/resellers/<id>/erase/` (office + step-up) record who
    filed the request and how the person asked, skip the email step and run it
-   straight away. For a login that belongs to no member or reseller (a former
+   straight away. If the person's own request already waits for the office, the
+   filed one replaces it and keeps its date, from which the answer is due. For a
+   login that belongs to no member or reseller (a former
    employee's, or an invitation nobody accepted),
    `POST /api/gdpr/admin/users/<id>/erase/` does the same; only an admin can
    call it (admin + step-up), as only admins manage logins. Nothing erases such

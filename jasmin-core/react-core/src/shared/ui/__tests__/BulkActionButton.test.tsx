@@ -136,6 +136,21 @@ describe("BulkActionButton", () => {
     );
   });
 
+  it("names what the error's details name", async () => {
+    await clickWithSkips([
+      {
+        id: "a",
+        error: "The invoice has no price for: Honey.",
+        code: "invoice.price_missing",
+        details: { context: "named", articles: "Honey" },
+      },
+    ]);
+
+    expect(notify.warning.mock.calls[0]![0]).toContain(
+      i18n.t("errors.invoice.price_missing_named", { articles: "Honey" }),
+    );
+  });
+
   it("keeps the server's reason when the code has no translation", async () => {
     await clickWithSkips([
       { id: "a", error: "Something odd happened", code: "no_such.code" },

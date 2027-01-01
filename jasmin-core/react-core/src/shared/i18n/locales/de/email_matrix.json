@@ -26,6 +26,7 @@
         "coop_shares_repaid": "Geschäftsanteile ausgezahlt",
         "offer": "Angebot",
         "invoice": "Rechnung",
+        "invoice_cancellation": "Stornorechnung",
         "delivery_note": "Lieferschein",
         "invoice_reminder": "Zahlungserinnerung",
         "invoice_paid": "Zahlung erhalten",

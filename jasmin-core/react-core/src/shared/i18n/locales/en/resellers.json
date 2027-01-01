@@ -8,6 +8,7 @@
   "address": "Address",
   "zip_code": "ZIP code",
   "city": "City",
+  "country": "Country",
   "list_sellers": "List suppliers",
   "organic_control_number": "Organic control number",
   "organic_certificates": "Organic certificates",

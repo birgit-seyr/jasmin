@@ -51,10 +51,14 @@ export interface InvoiceReseller {
   /** @nullable */
   readonly invoice_date: string | null;
   /**
-     * Get list of delivery notes referenced by invoice contents
+     * The numbers of the invoice's delivery notes, comma-separated.
      * @nullable
      */
   readonly corresponding_delivery_notes: string | null;
+  /** @nullable */
+  readonly first_delivery_date: string | null;
+  /** @nullable */
+  readonly last_delivery_date: string | null;
   /**
      * Get formatted number of the cancelled invoice (e.g. RE-1).
      * @nullable

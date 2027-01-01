@@ -14,8 +14,10 @@ import type { InputProps, SelectProps } from "antd";
 import dayjs from "dayjs";
 import { toApiDate } from "@shared/utils/apiDate";
 import { useDateFormat, useTimeFormat } from "@hooks/index";
+import { useNumberFormat } from "@hooks/useNumberFormat";
 import { toValidDayjs } from "@shared/utils/dayjsParse";
 import { nodeText } from "@shared/utils/nodeText";
+import { normalizeNumberInputText } from "@shared/utils/numberFormat";
 import { withClearOption } from "./selectOptions";
 import type { FormInputProps, SelectOption } from "./types";
 
@@ -60,6 +62,18 @@ function useFormInputRef(ref: Ref<FormInputRef> | undefined) {
     [ref],
   );
 }
+
+const EDITING_KEYS = new Set([
+  "Backspace", "Delete", "Tab", "Escape", "Enter",
+  "Home", "End", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
+]);
+const SHORTCUT_KEYS = new Set(["a", "c", "v", "x", "z"]);
+
+/** A key a number input never filters: moving, deleting, and the clipboard,
+ * select-all and undo shortcuts with Ctrl or, on a Mac, Cmd. */
+const isEditingKey = (e: KeyboardEvent) =>
+  EDITING_KEYS.has(e.key) ||
+  ((e.ctrlKey || e.metaKey) && SHORTCUT_KEYS.has(e.key));
 
 const optionLabelIncludes = (input: string, option?: SelectOption) =>
   nodeText(option?.label).toLowerCase().includes(input.toLowerCase());
@@ -127,6 +141,7 @@ export default function FormInput({
   // ``format`` / ``placeholder`` don't blank out during the window before the
   // tenant settings have loaded.
   const { dateFormat } = useDateFormat();
+  const { decimalChar } = useNumberFormat().separators;
 
   // Find the actual <input> from a synthetic event. Ant Design's Input
   // sometimes wraps in <span class="ant-input-affix-wrapper">, so
@@ -192,7 +207,11 @@ export default function FormInput({
   };
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const inputValue = e.target.value;
+    // The same text the form stores (``getEditableFormItemProps``), so a pasted
+    // "1.234,56" reaches the handler as a number too.
+    const inputValue = inputType.includes("decimal")
+      ? normalizeNumberInputText(e.target.value, decimalChar)
+      : e.target.value;
 
     if (onChange) {
       onChange(e);
@@ -258,20 +277,7 @@ export default function FormInput({
       key +
       currentValue.substring(selEnd);
 
-    const controlKeys = [
-      "Backspace", "Delete", "Tab", "Escape", "Enter",
-      "Home", "End", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
-    ];
-
-    if (
-      controlKeys.includes(key) ||
-      (e.ctrlKey && key === "a") ||
-      (e.ctrlKey && key === "c") ||
-      (e.ctrlKey && key === "v") ||
-      (e.ctrlKey && key === "x")
-    ) {
-      return;
-    }
+    if (isEditingKey(e)) return;
 
     // ``-`` is allowed at position 0 (and only when not already
      // present) for any type that isn't explicitly "positive". That
@@ -481,20 +487,7 @@ export default function FormInput({
               key +
               currentValue.substring(selEnd);
 
-            const controlKeys = [
-              "Backspace", "Delete", "Tab", "Escape", "Enter",
-              "Home", "End", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
-            ];
-
-            if (
-              controlKeys.includes(key) ||
-              (e.ctrlKey && key === "a") ||
-              (e.ctrlKey && key === "c") ||
-              (e.ctrlKey && key === "v") ||
-              (e.ctrlKey && key === "x")
-            ) {
-              return;
-            }
+            if (isEditingKey(e)) return;
 
             if (!/[0-9]/.test(key)) {
               e.preventDefault();

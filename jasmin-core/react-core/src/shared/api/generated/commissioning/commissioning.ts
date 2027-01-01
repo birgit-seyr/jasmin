@@ -210,7 +210,6 @@ import type {
   DeliveryNoteReseller,
   DeliveryNoteResellerContent,
   DeliveryNoteResellerContentRequest,
-  DeliveryNoteResellerRequest,
   DeliveryNoteUploadPdfResponse,
   DeliveryStation,
   DeliveryStationDay,
@@ -317,7 +316,6 @@ import type {
   PatchedDefaultShareContentRequest,
   PatchedDeliveryExceptionPeriodRequest,
   PatchedDeliveryNoteResellerContentRequest,
-  PatchedDeliveryNoteResellerRequest,
   PatchedDeliveryStationDayRequest,
   PatchedDeliveryStationRequest,
   PatchedExternalCodeMappingRequest,
@@ -9669,15 +9667,13 @@ export function useCommissioningDeliveryNotesList<TData = Awaited<ReturnType<typ
 
 
 export const commissioningDeliveryNotesCreate = (
-    deliveryNoteResellerRequest?: DeliveryNoteResellerRequest,
+
  signal?: AbortSignal
 ) => {
 
 
       return axiosService<DeliveryNoteReseller>(
-      {url: `/api/commissioning/delivery_notes/`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: deliveryNoteResellerRequest, signal
+      {url: `/api/commissioning/delivery_notes/`, method: 'POST', signal
     },
       );
     }
@@ -9688,8 +9684,8 @@ export const commissioningDeliveryNotesCreate = (
 export const getCommissioningDeliveryNotesCreateMutationKey = () => ['commissioningDeliveryNotesCreate'] as const;
 
 export const getCommissioningDeliveryNotesCreateMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>, TError,CommissioningDeliveryNotesCreateMutationVariables, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>, TError,CommissioningDeliveryNotesCreateMutationVariables, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>, TError,void, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>, TError,void, TContext> => {
 
 const mutationKey = getCommissioningDeliveryNotesCreateMutationKey();
 const {mutation: mutationOptions} = options ?
@@ -9701,10 +9697,10 @@ const {mutation: mutationOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>, CommissioningDeliveryNotesCreateMutationVariables> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>, void> = () => {
 
-          return  commissioningDeliveryNotesCreate(data,)
+
+          return  commissioningDeliveryNotesCreate()
         }
 
 
@@ -9715,16 +9711,16 @@ const {mutation: mutationOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CommissioningDeliveryNotesCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>>
-    export type CommissioningDeliveryNotesCreateMutationBody = DeliveryNoteResellerRequest | undefined
+
     export type CommissioningDeliveryNotesCreateMutationError = ErrorResponse
-    export type CommissioningDeliveryNotesCreateMutationVariables = {data?: DeliveryNoteResellerRequest}
+
 
     export const useCommissioningDeliveryNotesCreate = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>, TError,CommissioningDeliveryNotesCreateMutationVariables, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>, TError,void, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof commissioningDeliveryNotesCreate>>,
         TError,
-        CommissioningDeliveryNotesCreateMutationVariables,
+        void,
         TContext
       > => {
       return useMutation(getCommissioningDeliveryNotesCreateMutationOptions(options), queryClient);
@@ -9827,15 +9823,12 @@ export function useCommissioningDeliveryNotesRetrieve<TData = Awaited<ReturnType
  */
 export const commissioningDeliveryNotesUpdate = (
     id: string,
-    deliveryNoteResellerRequest?: DeliveryNoteResellerRequest,
  signal?: AbortSignal
 ) => {
 
 
       return axiosService<DeliveryNoteReseller>(
-      {url: `/api/commissioning/delivery_notes/${id}/`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: deliveryNoteResellerRequest, signal
+      {url: `/api/commissioning/delivery_notes/${id}/`, method: 'PUT', signal
     },
       );
     }
@@ -9860,9 +9853,9 @@ const {mutation: mutationOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningDeliveryNotesUpdate>>, CommissioningDeliveryNotesUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
+          const {id} = props ?? {};
 
-          return  commissioningDeliveryNotesUpdate(id,data,)
+          return  commissioningDeliveryNotesUpdate(id,)
         }
 
 
@@ -9873,11 +9866,11 @@ const {mutation: mutationOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CommissioningDeliveryNotesUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNotesUpdate>>>
-    export type CommissioningDeliveryNotesUpdateMutationBody = DeliveryNoteResellerRequest | undefined
+
     export type CommissioningDeliveryNotesUpdateMutationError = ErrorResponse
     export type CommissioningDeliveryNotesUpdateMutationVariables = {
 /** Ein eindeutiger Wert, der delivery note reseller identifiziert. */
-id: string;data?: DeliveryNoteResellerRequest}
+id: string}
 
     export const useCommissioningDeliveryNotesUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesUpdate>>, TError,CommissioningDeliveryNotesUpdateMutationVariables, TContext>, }
@@ -9894,15 +9887,12 @@ id: string;data?: DeliveryNoteResellerRequest}
  */
 export const commissioningDeliveryNotesPartialUpdate = (
     id: string,
-    patchedDeliveryNoteResellerRequest?: PatchedDeliveryNoteResellerRequest,
  signal?: AbortSignal
 ) => {
 
 
       return axiosService<DeliveryNoteReseller>(
-      {url: `/api/commissioning/delivery_notes/${id}/`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: patchedDeliveryNoteResellerRequest, signal
+      {url: `/api/commissioning/delivery_notes/${id}/`, method: 'PATCH', signal
     },
       );
     }
@@ -9927,9 +9917,9 @@ const {mutation: mutationOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof commissioningDeliveryNotesPartialUpdate>>, CommissioningDeliveryNotesPartialUpdateMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
+          const {id} = props ?? {};
 
-          return  commissioningDeliveryNotesPartialUpdate(id,data,)
+          return  commissioningDeliveryNotesPartialUpdate(id,)
         }
 
 
@@ -9940,11 +9930,11 @@ const {mutation: mutationOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CommissioningDeliveryNotesPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commissioningDeliveryNotesPartialUpdate>>>
-    export type CommissioningDeliveryNotesPartialUpdateMutationBody = PatchedDeliveryNoteResellerRequest | undefined
+
     export type CommissioningDeliveryNotesPartialUpdateMutationError = ErrorResponse
     export type CommissioningDeliveryNotesPartialUpdateMutationVariables = {
 /** Ein eindeutiger Wert, der delivery note reseller identifiziert. */
-id: string;data?: PatchedDeliveryNoteResellerRequest}
+id: string}
 
     export const useCommissioningDeliveryNotesPartialUpdate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningDeliveryNotesPartialUpdate>>, TError,CommissioningDeliveryNotesPartialUpdateMutationVariables, TContext>, }

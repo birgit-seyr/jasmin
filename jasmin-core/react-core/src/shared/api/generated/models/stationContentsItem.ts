@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { OrganicStatusEnum } from './organicStatusEnum';
+import type { StationContentsBackup } from './stationContentsBackup';
 
 /**
  * One article of a share, at the amount one share holds.
@@ -22,4 +23,5 @@ export interface StationContentsItem {
   /** The name the article's seller shows members; blank without one. */
   seller_name_for_member_pages: string;
   organic_status: OrganicStatusEnum;
+  backup: StationContentsBackup | null;
 }

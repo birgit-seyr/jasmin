@@ -51,3 +51,10 @@ GET /api/gdpr/my-data/ removed the required property `member/account_owner` from
 GET /api/gdpr/my-data/ removed the required property `member/iban` from the response with the `200` status
 GET /api/gdpr/my-data/export/ removed the required property `member/account_owner` from the response with the `200` status
 GET /api/gdpr/my-data/export/ removed the required property `member/iban` from the response with the `200` status
+
+# A delivery note has no field left to write: `is_cancelled`, which nothing reads,
+# is read-only. No page of any release sends these requests, and a body sent
+# anyway is ignored.
+POST /api/commissioning/delivery_notes/ removed the request body
+PATCH /api/commissioning/delivery_notes/{id}/ removed the request body
+PUT /api/commissioning/delivery_notes/{id}/ removed the request body

@@ -186,16 +186,17 @@ with mock.patch.object(smtplib, "SMTP") as smtp_server:
         for slug in (
             "commissioning.offer",
             "commissioning.invoice",
+            "commissioning.invoice_cancellation",
             "commissioning.delivery_note",
             "commissioning.invoice_reminder",
         )
         for language in ("de", "en")
     ]
 
-assert sent == [True] * 8, sent
+assert sent == [True] * 10, sent
 assert smtp_server.call_args.args[:2] == ("smtp.example.org", 587)
 assert smtp_server.return_value.login.call_args.args == ("farm", "secret")
-assert smtp_server.return_value.sendmail.call_count == 8
+assert smtp_server.return_value.sendmail.call_count == 10
 
 # The app's specs and renderer load without it; its models and what enqueues
 # background jobs don't.

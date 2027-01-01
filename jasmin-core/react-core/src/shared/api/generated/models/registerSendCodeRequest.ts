@@ -13,7 +13,5 @@
 export interface RegisterSendCodeRequest {
   /** @minLength 1 */
   email: string;
-  /** @maxLength 255 */
-  first_name?: string;
   frc_captcha_solution?: string;
 }
