@@ -2,17 +2,13 @@ import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Button, Popconfirm } from "antd";
 import type { ButtonProps } from "antd";
+import type { BulkItemErrorRow } from "@shared/api/generated/models";
 import i18n from "@shared/i18n";
 import { notify } from '@shared/utils';
 import { getErrorMessage, messageForErrorCode } from '@shared/utils/apiError';
 import "./BulkActionButton.css";
 
-interface BulkItemFailure {
-  id?: string | number;
-  error?: string;
-  code?: string;
-  details?: Record<string, unknown>;
-}
+type BulkItemFailure = Partial<BulkItemErrorRow>;
 
 /**
  * Per-item failures a bulk endpoint reports next to what it did write.

@@ -42,14 +42,7 @@ import { notify } from "@shared/utils";
 
 const { Text } = Typography;
 
-type UserRow = Omit<AdminUserListRow, "account_status"> &
-  TableRecord & {
-    account_status:
-      | "active"
-      | "pending_approval"
-      | "pending_invitation"
-      | "inactive";
-  };
+type UserRow = AdminUserListRow & TableRecord;
 
 const STAFF_ROLES: Role[] = [
   ROLES.ADMIN,

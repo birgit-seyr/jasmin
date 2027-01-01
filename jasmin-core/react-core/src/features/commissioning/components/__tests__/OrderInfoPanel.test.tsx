@@ -108,7 +108,7 @@ const success = (model: string, row: Partial<BulkDocumentResultRow>): BulkOperat
 
 const partial = (model: string, error: string): BulkOperationResponse => ({
   model, total_processed: 1, successful: 0, failed: 1, results: [],
-  errors: [{ id: "order-77", error }],
+  errors: [{ order_id: "order-77", order_number: "B-77", error, success: false }],
 });
 
 /** A rejected request as axios hands it over, carrying the server's body. */

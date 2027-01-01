@@ -146,7 +146,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   // settings overlay) so solidarity pricing shows there too.
   const allowsSolidarity = Boolean(
     getSetting("allows_solidarity_pricing") ??
-    (tenant as Record<string, unknown> | null)?.allows_solidarity_pricing ??
+    tenant?.allows_solidarity_pricing ??
     false,
   );
 

@@ -1,27 +1,13 @@
 import { useCallback, useState } from 'react';
+import type {
+  AdminUserRow,
+  UserAccountStatusEnum,
+} from '@shared/api/generated/models';
 import type { TableRecord } from '@shared/tables/BasicEditableTable/types';
 
-export type AccountStatus =
-  | 'active'
-  | 'pending_approval'
-  | 'pending_invitation'
-  | 'inactive';
+export type AccountStatus = UserAccountStatusEnum;
 
-export interface LinkedUserInfo {
-  id?: string;
-  email?: string;
-  first_name?: string;
-  last_name?: string;
-  account_status?: AccountStatus;
-  is_active?: boolean;
-  last_login?: string | null;
-  date_joined?: string | null;
-  activated_at?: string | null;
-  inactivated_at?: string | null;
-  invitation_expires_at?: string | null;
-  is_invitation_expired?: boolean;
-  roles?: string[];
-}
+export type LinkedUserInfo = Partial<AdminUserRow>;
 
 interface UserRecord extends TableRecord {
   // Snapshot of the linked JasminUser, served by the backend

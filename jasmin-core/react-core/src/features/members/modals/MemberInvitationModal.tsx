@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { LinkedUserInfo } from "@hooks/modals/useUserInfoModal";
 import { commissioningMembersSendInvitationCreate } from "@shared/api/generated/commissioning/commissioning";
 import { ROLES } from "@shared/auth/roles";
 import { InviteUserModal } from "@shared/modals";
@@ -68,8 +67,7 @@ export default function MemberInvitationModal({
       const sent = await commissioningMembersSendInvitationCreate(
         String(member?.id ?? "0"),
       );
-      const login = sent.linked_user_info as LinkedUserInfo | null;
-      return { email: login?.email };
+      return { email: sent.linked_user_info?.email };
     } catch (error) {
       if (member && canLinkLoginInstead(member, error)) {
         setLinkOfferedFor(String(member.id));

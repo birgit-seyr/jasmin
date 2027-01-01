@@ -185,16 +185,28 @@ describe("buildInvoicePdfData", () => {
     expect(data.taxBreakdown).toEqual([]);
     expect(data.totals).toEqual({ netto: 0, tax: 0, brutto: 0 });
   });
+
+  it.each([
+    ["missing", undefined],
+    ["a text", [{ rate: "7.00", netto: "ten", tax: "0.71", brutto: "10.81" }]],
+    ["an empty value", [{ rate: "7.00", netto: "10.10", tax: "", brutto: "10.81" }]],
+  ])("refuses an invoice whose VAT rows are %s", (_case, rows) => {
+    // Cast: the type rules out the payload without the rows.
+    const invoice = {
+      ...makeInvoiceReseller(),
+      tax_breakdown: rows,
+    } as InvoiceReseller;
+    expect(() => buildInvoicePdfData(invoice, bank)).toThrow();
+  });
 });
 
 describe("buildDeliveryNotePdfData", () => {
-  it("maps the delivery note without a VAT ID and with its hash", () => {
+  it("maps the delivery note without a VAT ID", () => {
     const note = makeDeliveryNoteReseller({
       prefix: "LS",
       number: 9,
       date: "2026-10-05",
       reseller_name: "Corner Shop",
-      is_finalized: true,
     });
     const data = buildDeliveryNotePdfData(note);
     expect(data.deliveryNote).toMatchObject({
@@ -203,8 +215,6 @@ describe("buildDeliveryNotePdfData", () => {
       delivery_note_date: "2026-10-05",
       reseller_name: "Corner Shop",
       reseller_uid: undefined,
-      is_finalized: true,
-      document_hash: "",
     });
   });
 });

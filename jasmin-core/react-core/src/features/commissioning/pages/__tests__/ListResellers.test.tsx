@@ -14,7 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { OfferGroup, Reseller } from "@shared/api/generated/models";
+import type { AdminUserRow, OfferGroup, Reseller } from "@shared/api/generated/models";
 import { TenantContext } from "@shared/contexts/TenantContext";
 import i18n from "@shared/i18n";
 import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
@@ -227,14 +227,12 @@ import {
 let serverResellers: Reseller[] = [];
 let serverOfferGroups: OfferGroup[] = [];
 
-const loginOf = (row: Reseller) => row.linked_user_info as (Row & { id?: string }) | null;
-
 /** Changes a login on the server and answers with it, as the admin-user
  *  endpoints do. */
-function changeLogin(userId: string, changes: Row): Row {
-  const owner = serverResellers.find((row) => loginOf(row)?.id === userId);
-  if (!owner) throw new Error(`No login ${userId}`);
-  const updated = { ...loginOf(owner), ...changes };
+function changeLogin(userId: string, changes: Partial<AdminUserRow>): AdminUserRow {
+  const owner = serverResellers.find((row) => row.linked_user_info?.id === userId);
+  if (!owner?.linked_user_info) throw new Error(`No login ${userId}`);
+  const updated = { ...owner.linked_user_info, ...changes };
   serverResellers = serverResellers.map((row) =>
     row === owner ? { ...row, linked_user_info: updated } : row,
   );
@@ -276,7 +274,7 @@ beforeEach(() => {
   api.destroyReseller.mockReset().mockImplementation(async (id: string) => {
     serverResellers = serverResellers.filter((row) => row.id !== id);
   });
-  api.updateLogin.mockReset().mockImplementation(async (userId: string, body: Row) =>
+  api.updateLogin.mockReset().mockImplementation(async (userId: string, body: Partial<AdminUserRow>) =>
     changeLogin(userId, { ...body, is_active: body.account_status === "active" }),
   );
   api.resendInvitation.mockReset().mockImplementation(async (userId: string) =>
@@ -865,8 +863,9 @@ describe("ListResellers row actions", () => {
   );
 
   it("resends an expired invitation and hands on the renewed one", async () => {
-    const invitation = { account_status: "pending_invitation", is_invitation_expired: true };
-    const expired = login({ id: "user-clara", ...invitation });
+    const expired = login({
+      id: "user-clara", account_status: "pending_invitation", is_invitation_expired: true,
+    });
     serverResellers = [HOFLADEN, { ...CAFE, linked_user_info: expired }];
     const { user } = await renderLoaded();
     expect(statusButton("Café Zentral")).toHaveAccessibleName("button_library.user_pending_invitation_expired");

@@ -533,7 +533,10 @@ describe("creating invoices", () => {
 
   it("stores the PDFs of the delivery notes a summary invoice finalizes", async () => {
     bulkCreateSummaryMock.mockResolvedValue({
-      included_orders: [{ delivery_note_id: "dn-77" }, { delivery_note_id: "dn-78" }],
+      included_orders: [
+        { order_id: "ord-9", order_number: "B-9", delivery_note_id: "dn-77", delivery_note_number: "LS-77" },
+        { order_id: "ord-10", order_number: "B-10", delivery_note_id: "dn-78", delivery_note_number: "LS-78" },
+      ],
     });
     renderPage();
 

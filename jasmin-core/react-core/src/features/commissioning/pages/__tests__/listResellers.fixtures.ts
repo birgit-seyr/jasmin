@@ -5,21 +5,18 @@
 import type { AdminUserRow, OfferGroup, Reseller } from "@shared/api/generated/models";
 import { makeOfferGroup, makeReseller } from "@/test/modelFixtures";
 
-type Row = Record<string, unknown>;
-
 export const STANDARD: OfferGroup = makeOfferGroup({ id: "og-standard", number: 1, name: "Standard", is_default: true });
 export const WHOLESALE: OfferGroup = makeOfferGroup({ id: "og-wholesale", number: 2, name: "Wholesale" });
 
 /** A reseller's login, as the backend nests it into the reseller row. */
-export function login(overrides: Partial<AdminUserRow> & { id: string }): Row {
-  const row: AdminUserRow = {
+export function login(overrides: Partial<AdminUserRow> & { id: string }): AdminUserRow {
+  return {
     email: "", first_name: "", last_name: "", roles: ["customer"], user_language: "de",
     account_status: "active", is_active: true, date_joined: "2026-01-12T09:00:00Z",
     last_login: null, activated_at: null, inactivated_at: null, invitation_expires_at: null,
     is_invitation_expired: false, reseller_id: null,
     ...overrides,
   };
-  return { ...row };
 }
 
 export function reseller(overrides: Partial<Reseller> & { id: string }): Reseller {

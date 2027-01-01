@@ -187,7 +187,7 @@ function SummaryRowLabel({ row }: { row: SummaryRow }) {
         </>
       )}
       {row.subLabel && (
-        <div className="text-2xs color-text-tertiary font-normal">
+        <div className="text-2xs font-normal">
           {row.subLabel}
         </div>
       )}
@@ -526,7 +526,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
                             displayValue
                           )}
                           {subDisplayValue && (
-                            <div className="text-2xs color-text-tertiary font-normal">
+                            <div className="text-2xs font-normal">
                               {subDisplayValue}
                             </div>
                           )}

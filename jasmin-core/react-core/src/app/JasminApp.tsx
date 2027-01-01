@@ -7,7 +7,6 @@ import { ROLES } from "@shared/auth/roles";
 import { Navigate, Route, Routes, useMatch } from "react-router";
 import DynamicSidebar from "@shared/layout/DynamicSidebar";
 import Footer from "@shared/layout/Footer";
-import MainContent from "@shared/layout/MainContent";
 import SkipToMainLink from "@shared/layout/SkipToMainLink";
 import TopNavigation from "@shared/layout/TopNavigation";
 import UserMenu from "@shared/layout/UserMenu";
@@ -27,6 +26,7 @@ import DeletionConfirmPage from "@features/public/pages/DeletionConfirmPage";
 import PrivacyPolicyPage from "@features/public/pages/PrivacyPolicyPage";
 import PublicLegalNoticePage from "@features/public/pages/PublicLegalNoticePage";
 import WaitingListOfferPage from "@features/public/pages/WaitingListOfferPage";
+import MainContent from "./MainContent";
 import { setToastTheme } from "./toastTheme";
 
 const MemberDetail = lazy(() => import("@features/members/pages/MemberDetail"));

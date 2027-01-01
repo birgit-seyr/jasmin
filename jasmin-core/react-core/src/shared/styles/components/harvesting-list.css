@@ -13,13 +13,6 @@
   margin-bottom: 8px;
 }
 
-.harvesting-list-controls__round-up {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
 /* The "share content" / "order content" titles under each column group. */
 .harvesting-list-content-title {
   font-size: 0.7em;

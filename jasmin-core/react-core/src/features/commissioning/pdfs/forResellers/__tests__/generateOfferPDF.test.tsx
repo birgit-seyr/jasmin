@@ -16,6 +16,10 @@ const { api, documents, loadTenantLanguageT } = vi.hoisted(() => ({
 
 vi.mock("@hooks/configuration/useTenantLanguageT", () => ({ loadTenantLanguageT }));
 
+vi.mock("@shared/i18n", () => ({
+  default: { t: (key: string) => key, language: "de", on: () => {} },
+}));
+
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   commissioningOffersList: (...args: unknown[]) => api.offersList(...args),
   commissioningUploadOfferPdfCreate: (...args: unknown[]) => api.upload(...args),

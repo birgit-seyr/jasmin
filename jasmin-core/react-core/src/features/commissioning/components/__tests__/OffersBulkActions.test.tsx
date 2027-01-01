@@ -221,7 +221,13 @@ describe("OffersBulkActions finalizing", () => {
     api.finalize.mockResolvedValue(
       finalized({
         finalized_count: 1,
-        errors: [{ id: "offer-lemons", error: "Offer has no price" }],
+        errors: [
+          {
+            id: "offer-lemons",
+            error: "Offer has no price",
+            code: "validation_error",
+          },
+        ],
       }),
     );
     const { user } = renderActions();

@@ -34,15 +34,13 @@ export default function HarvestingListControls({
     if (!canChangeRoundUp) return null;
     return (
       <div className="harvesting-list-controls--mobile">
-        <label className="harvesting-list-controls__round-up">
-          <Checkbox
-            checked={roundUpToFullPU}
-            onChange={(e) => onRoundUpChange(e.target.checked)}
-          />
-          <span className="text-sm">
-            {t("commissioning.round_up_to_full_vpe")}
-          </span>
-        </label>
+        <Checkbox
+          className="text-sm"
+          checked={roundUpToFullPU}
+          onChange={(e) => onRoundUpChange(e.target.checked)}
+        >
+          {t("commissioning.round_up_to_full_vpe")}
+        </Checkbox>
       </div>
     );
   }
@@ -66,13 +64,12 @@ export default function HarvestingListControls({
         ]}
       />
       {canChangeRoundUp && (
-        <label className="harvesting-list-controls__round-up">
-          <Checkbox
-            checked={roundUpToFullPU}
-            onChange={(e) => onRoundUpChange(e.target.checked)}
-          />
-          <span>{t("commissioning.round_up_to_full_vpe")}</span>
-        </label>
+        <Checkbox
+          checked={roundUpToFullPU}
+          onChange={(e) => onRoundUpChange(e.target.checked)}
+        >
+          {t("commissioning.round_up_to_full_vpe")}
+        </Checkbox>
       )}
     </div>
   );

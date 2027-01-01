@@ -20,6 +20,7 @@ import type {
   InvoiceReseller,
   OfferSendingStatus,
 } from "@shared/api/generated/models";
+import i18n from "@shared/i18n";
 import type { DeliveryNotePDFData } from "./DeliveryNotePDF";
 import type { InvoicePDFData } from "./InvoicePDF";
 import type { PaymentTerms } from "./paymentTerms";
@@ -114,7 +115,11 @@ export function buildInvoicePdfData(
   const lineItems: LineItemBase[] = [...(invoiceData.line_items ?? [])];
   const crateItems: LineItemBase[] = [...(invoiceData.crate_items ?? [])];
 
-  const taxBreakdown = taxBreakdownFromBackend(invoiceData.tax_breakdown) ?? [];
+  // An invoice without its VAT rows must not be stored or sent.
+  const taxBreakdown = taxBreakdownFromBackend(invoiceData.tax_breakdown);
+  if (!taxBreakdown) {
+    throw new Error(i18n.t("common.error_loading_data"));
+  }
   const netto =
     invoiceData.sum_netto != null
       ? Number(invoiceData.sum_netto)
@@ -180,10 +185,6 @@ export function buildDeliveryNotePdfData(
       reseller_city: deliveryNoteData.reseller_city,
       reseller_country: deliveryNoteData.reseller_country,
       reseller_uid: undefined,
-      is_finalized: deliveryNoteData.is_finalized,
-      finalized_at: deliveryNoteData.finalized_at,
-      document_hash:
-        (deliveryNoteData as { document_hash?: string | null }).document_hash ?? "",
     },
     lineItems: [...(deliveryNoteData.line_items ?? [])],
     crateItems: [...(deliveryNoteData.crate_items ?? [])],

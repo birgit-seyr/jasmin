@@ -80,14 +80,6 @@ const totalAmountText = (
     ? ""
     : formatAmountForUnit(Number(amount), unit as string | null, format);
 
-// Bulk endpoint accepts ``delivery_station`` and ``is_packed_bulk`` (only the
-// sizes packed loose); ``share_type`` is optional — omitting it sums every
-// share_type.
-type BulkParams = CommissioningPackingListBulkListParams & {
-  delivery_station?: string;
-  is_packed_bulk?: boolean;
-};
-
 /**
  * Per-delivery-station bulk packing list. Answers "how much of each article
  * does this station need on this delivery day" — a warehouse total that sums
@@ -253,20 +245,21 @@ export default function PackingListBulk() {
 
   // ----- Data ------------------------------------------------------------
   // Without a station the endpoint answers every station's rows at once,
-  // grouped by station name — the day's lists, one PDF page each.
-  const dayParams: BulkParams = useMemo(
-    () =>
-      ({
-        year: selectedYear,
-        delivery_week: selectedWeek ?? undefined,
-        day_number: selectedDeliveryDay ?? undefined,
-        is_past: isPast,
-        // Only the sizes packed loose, a past week's as they were.
-        is_packed_bulk: true,
-      }) as BulkParams,
+  // grouped by station name — the day's lists, one PDF page each. Without a
+  // ``share_type`` it sums every share type.
+  const dayParams = useMemo<CommissioningPackingListBulkListParams>(
+    () => ({
+      year: selectedYear,
+      delivery_week: selectedWeek,
+      // The queries are enabled only once a day is picked.
+      day_number: selectedDeliveryDay!,
+      is_past: isPast,
+      // Only the sizes packed loose, a past week's as they were.
+      is_packed_bulk: true,
+    }),
     [selectedYear, selectedWeek, selectedDeliveryDay, isPast],
   );
-  const listParams: BulkParams = useMemo(
+  const listParams = useMemo<CommissioningPackingListBulkListParams>(
     () => ({
       ...dayParams,
       delivery_station: selectedDeliveryStation ?? undefined,
@@ -281,13 +274,12 @@ export default function PackingListBulk() {
     data: rawData,
     isFetching,
     isError,
-  } = useCommissioningPackingListBulkList(
-    listParams as unknown as CommissioningPackingListBulkListParams,
-    { query: { enabled: queryEnabled } },
-  );
+  } = useCommissioningPackingListBulkList(listParams, {
+    query: { enabled: queryEnabled },
+  });
 
   const data = useMemo(
-    () => (rawData as unknown as (PackingListBulkRow & TableRecord)[]) ?? [],
+    () => (rawData ?? []) as (PackingListBulkRow & TableRecord)[],
     [rawData],
   );
 
@@ -323,10 +315,9 @@ export default function PackingListBulk() {
     data: dayRows,
     isError: dayError,
     refetch: refetchDay,
-  } = useCommissioningPackingListBulkList(
-    dayParams as unknown as CommissioningPackingListBulkListParams,
-    { query: { enabled: queryEnabled && !isMobile } },
-  );
+  } = useCommissioningPackingListBulkList(dayParams, {
+    query: { enabled: queryEnabled && !isMobile },
+  });
   // A station without loose amounts has no rows, so no page.
   const dayPages = useMemo<PackingListBulkPage[] | null>(() => {
     const pagesByStation = new Map<string, PackingListBulkPage>();
@@ -359,9 +350,7 @@ export default function PackingListBulk() {
 
   const invalidateData = useCallback(() => {
     void queryClient.invalidateQueries({
-      queryKey: getCommissioningPackingListBulkListQueryKey(
-        listParams as unknown as CommissioningPackingListBulkListParams,
-      ),
+      queryKey: getCommissioningPackingListBulkListQueryKey(listParams),
     });
   }, [queryClient, listParams]);
   const { onSaveSuccess, onDeleteSuccess } =

@@ -64,7 +64,7 @@ vi.mock("@features/customer/pages/CustomerOrderPage", () => ({
 }));
 vi.mock("@shared/layout/UserMenu", () => ({ default: () => null }));
 // The office layout's shell.
-vi.mock("@shared/layout/MainContent", () => ({
+vi.mock("../MainContent", () => ({
   default: () => <p>office pages</p>,
 }));
 vi.mock("@shared/layout/TopNavigation", () => ({ default: () => null }));

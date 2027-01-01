@@ -186,7 +186,6 @@ export default function ResellerDocPreviewButtons({
         delivery_note_number: 42,
         delivery_note_date: todayApiDate(),
         ...sampleReseller,
-        is_finalized: false,
       },
       lineItems: sampleLineItems,
       crateItems: sampleCrateItems,

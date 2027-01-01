@@ -389,7 +389,9 @@ describe("Offers mount", () => {
 
 describe("Offers creation", () => {
   it("creates the offers of the week for every offer group and refreshes the list", async () => {
-    api.createOffers.mockResolvedValue({ success: true, created_count: 12 });
+    api.createOffers.mockResolvedValue({
+      success: true, message: "", created_count: 12, skipped_count: 0,
+    });
     const { invalidateSpy } = renderPage();
     await pickOfferGroup();
 
@@ -409,22 +411,36 @@ describe("Offers creation", () => {
   });
 
   it.each([
-    ["No offer groups found", "commissioning.no_offer_groups_found"],
-    ["No offers created", "commissioning.no_offers_created"],
-    ["Nothing to copy from last week", "Nothing to copy from last week"],
-    [undefined, "commissioning.no_offers_created"],
-  ])(
-    "explains an empty result (%s) as %s",
-    async (message, expected) => {
-      api.createOffers.mockResolvedValue({ success: false, message });
-      renderPage();
+    { created: 0, skipped: 0, kind: "info", text: "commissioning.no_offers_created" },
+    { created: 0, skipped: 3, kind: "warning", text: 'commissioning.offers_created_none {"skipped":3}' },
+    {
+      created: 2, skipped: 3, kind: "success",
+      text: 'commissioning.offers_created_some_skipped {"created":2,"skipped":3}',
+    },
+    { created: 2, skipped: 0, kind: "success", text: 'commissioning.offers_created {"created":2}' },
+  ] as const)(
+    "reports $created created and $skipped skipped offers, and reloads the list only for new ones",
+    async ({ created, skipped, kind, text }) => {
+      api.createOffers.mockResolvedValue({
+        success: created > 0 || skipped > 0,
+        message: "",
+        created_count: created,
+        skipped_count: skipped,
+      });
+      const { invalidateSpy } = renderPage();
+      await pickOfferGroup();
 
       await userEvent.click(
         screen.getByRole("button", { name: /commissioning\.create_offer/ }),
       );
 
-      await waitFor(() => expect(notifyMock.info).toHaveBeenCalledWith(expected));
-      expect(notifyMock.success).not.toHaveBeenCalled();
+      await waitFor(() => expect(notifyMock[kind]).toHaveBeenCalledWith(text));
+      const shown = Object.values(notifyMock).flatMap((fn) => fn.mock.calls);
+      expect(shown).toHaveLength(1);
+      const reloads = invalidateSpy.mock.calls.filter(
+        ([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(offersKey()),
+      );
+      expect(reloads).toHaveLength(created > 0 ? 1 : 0);
     },
   );
 

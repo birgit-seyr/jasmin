@@ -17,7 +17,6 @@ import {
   PDFEntryLines,
   PDFFooter,
   PDFGreetingLines,
-  PDFHashBar,
   PDFLogo,
   PDFOrganicFooter,
   PDFResellerInfo,
@@ -60,9 +59,6 @@ interface DeliveryNoteData {
   reseller_city?: string | null;
   reseller_country?: string | null;
   reseller_uid?: string | null;
-  is_finalized?: boolean;
-  finalized_at?: string | null;
-  document_hash?: string;
 }
 
 interface LineSettings {
@@ -250,15 +246,6 @@ export default function DeliveryNotePDF({
               lineSettings.greeting_line_2_delivery_note_reseller,
               lineSettings.greeting_line_3_delivery_note_reseller,
             ]}
-          />
-        )}
-
-        {deliveryNote.is_finalized && (
-          <PDFHashBar
-            documentHash={deliveryNote.document_hash}
-            finalizedAt={deliveryNote.finalized_at}
-            dateFormat={dateFormat}
-            t={t}
           />
         )}
 

@@ -187,7 +187,9 @@ describe("useShareContentGranularity", () => {
       error: null,
       refetch: vi.fn(),
     });
-    const params = { year: 2026, delivery_week: 42, share_type: "st-1", day_number: 1 };
+    const params = {
+      year: 2026, delivery_week: 42, share_option: "HARVEST_SHARE" as const, day_number: 1,
+    };
     const { result } = renderHook(() => useShareContentGranularity(params));
     expect(client.granularityRetrieve).toHaveBeenCalledWith(params, { query: { enabled: true } });
     expect(result.current.daysOk).toBe(true);

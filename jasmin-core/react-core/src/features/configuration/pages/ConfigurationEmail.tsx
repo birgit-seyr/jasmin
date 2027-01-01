@@ -126,15 +126,7 @@ export default function ConfigurationEmail() {
     data: configData,
     isError,
     refetch,
-  } = useTenantsEmailConfigList({
-    query: {
-      select: (data) => {
-        // Backend returns a single object, orval types it as array
-        const raw = data as unknown;
-        return (Array.isArray(raw) ? raw[0] : raw) as TenantEmailConfig;
-      },
-    },
-  });
+  } = useTenantsEmailConfigList();
 
   // Save mutation via generated hook. No success toast — the
   // AutoSaveIndicator carries the "saving/saved" feedback (a toast on every

@@ -264,34 +264,26 @@ export default function Offers() {
     // payload, so we neither require a selection nor send one. The group
     // selector below only scopes the table/PDF/send view, not creation.
     try {
-      const response = await commissioningCreateOffersCreate({
-        year: selectedYear,
-        delivery_week: selectedWeek,
-      } as never);
+      const { created_count: created, skipped_count: skipped } =
+        await commissioningCreateOffersCreate({
+          year: selectedYear,
+          delivery_week: selectedWeek,
+        });
 
-      const responseData = response as unknown as Record<string, unknown>;
-      if (responseData.success) {
+      if (created > 0) {
         notify.success(
-          t("commissioning.offers_created", {
-            created: responseData.created_count,
-          }),
+          skipped > 0
+            ? t("commissioning.offers_created_some_skipped", {
+                created,
+                skipped,
+              })
+            : t("commissioning.offers_created", { created }),
         );
         invalidateData();
+      } else if (skipped > 0) {
+        notify.warning(t("commissioning.offers_created_none", { skipped }));
       } else {
-        // Map the backend's English sentinel strings to translated
-        // keys so the office sees a localized notification. Unknown
-        // messages still flow through verbatim (covers ad-hoc
-        // error strings the service may add later without a frontend
-        // refresh). See ``OfferService.create_offers`` and
-        // ``reseller_views.create_offers``.
-        const rawMessage = responseData.message as string | undefined;
-        const localized =
-          rawMessage === "No offer groups found"
-            ? t("commissioning.no_offer_groups_found")
-            : rawMessage === "No offers created"
-              ? t("commissioning.no_offers_created")
-              : rawMessage || t("commissioning.no_offers_created");
-        notify.info(localized);
+        notify.info(t("commissioning.no_offers_created"));
       }
     } catch (error) {
       notify.error(

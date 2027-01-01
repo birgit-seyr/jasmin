@@ -652,10 +652,7 @@ export default function Members() {
   // UserInfoModal callbacks hand back (which is the same row, structurally).
   const setUserActive = useCallback(
     async (
-      record: {
-        id?: string | number;
-        linked_user_info?: { id?: string } | null;
-      },
+      record: Pick<TableRecord, "id"> & Pick<MemberRecord, "linked_user_info">,
       next: "active" | "inactive",
     ) => {
       const info = record.linked_user_info;

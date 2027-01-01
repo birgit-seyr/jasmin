@@ -89,20 +89,14 @@ const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
 
   const weekdayChoices = useMemo(() => getWeekdayChoices(t), [t]);
 
-  // The Orval-generated `CommissioningDeliveryStationsDaysListParams` marks
-  // `year`, `delivery_week`, `delivery_day` as required, but the backend
-  // actually accepts just `delivery_station` for this list view. Until the
-  // backend schema is corrected, we keep the cast. The runtime payload is
-  // exactly { delivery_station } — TS just can't see that.
   // The floor window (current ISO week forward) makes the serializer populate
   // ``capacity_by_week``, which feeds the peak-occupancy column + the
   // client-side capacity floor below.
-  const listParams = useMemo(
-    () =>
-      ({
-        delivery_station: deliveryStation?.id ?? "",
-        ...capacityFloorParams(),
-      }) as unknown as CommissioningDeliveryStationsDaysListParams,
+  const listParams = useMemo<CommissioningDeliveryStationsDaysListParams>(
+    () => ({
+      delivery_station: deliveryStation?.id ?? "",
+      ...capacityFloorParams(),
+    }),
     [deliveryStation?.id],
   );
 

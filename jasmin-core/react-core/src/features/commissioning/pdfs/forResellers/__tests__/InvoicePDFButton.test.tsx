@@ -187,13 +187,14 @@ describe("InvoicePDFButton", () => {
 
   it("reports a PDF that couldn't be made and downloads nothing", async () => {
     retrieve.mockResolvedValue(withoutFile);
-    generate.mockRejectedValue(new Error("render failed"));
+    generate.mockRejectedValue(new Error("Please reload the page."));
     renderButton();
 
     await click();
     await agree();
 
     await waitFor(() => expect(notify.error).toHaveBeenCalledTimes(1));
+    expect(notify.error).toHaveBeenCalledWith("Please reload the page.");
     expect(download).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 // No `@react-pdf` import here: the invoices and orders pages load this module
 // with the page, the renderer only once a PDF is made. The documents' styles
 // are in pdfStyles.ts.
+import type { TaxBreakdownRow } from "@shared/api/generated/models";
 import { formatNumber } from "@shared/utils/numberFormat";
 import { organicControlNumberOf } from "@shared/utils/organicControlNumber";
 import { decimalsForUnit } from "@shared/utils/amountFormat";
@@ -205,25 +206,24 @@ export function totalsFromBreakdown(breakdown: TaxBreakdownItem[]): Totals {
  * STRINGS, see TaxBreakdownFieldMixin in serializers_mixin.py) into numeric
  * ``TaxBreakdownItem``s for rendering. Prefer this over re-deriving on the
  * client: the backend values are the persisted, legally-binding figures.
- * Returns ``null`` when the payload is missing/empty/malformed so callers can
- * fall back to ``computeTaxBreakdown``.
+ * Returns ``null`` when the rows are missing or hold something that isn't a
+ * number; a document without lines has an empty list.
  */
 export function taxBreakdownFromBackend(
-  raw: unknown,
+  rows: readonly TaxBreakdownRow[] | undefined,
 ): TaxBreakdownItem[] | null {
-  if (!Array.isArray(raw) || raw.length === 0) return null;
-  const parsed: TaxBreakdownItem[] = [];
-  for (const group of raw) {
-    if (!group || typeof group !== "object") return null;
-    const row = group as Record<string, unknown>;
-    const rate = Number(row.rate);
-    const netto = Number(row.netto);
-    const tax = Number(row.tax);
-    const brutto = Number(row.brutto);
-    if (![rate, netto, tax, brutto].every(Number.isFinite)) return null;
-    parsed.push({ rate, netto, tax, brutto });
-  }
-  return parsed;
+  if (!rows) return null;
+  // ``Number("")`` is 0, which would pass an empty value off as an amount.
+  const toNumber = (value: string) => (value ? Number(value) : NaN);
+  const parsed = rows.map((row) => ({
+    rate: toNumber(row.rate),
+    netto: toNumber(row.netto),
+    tax: toNumber(row.tax),
+    brutto: toNumber(row.brutto),
+  }));
+  return parsed.every((row) => Object.values(row).every(Number.isFinite))
+    ? parsed
+    : null;
 }
 
 

@@ -1,4 +1,3 @@
-import type { TenantEmailConfig } from "@shared/api/generated/models";
 import { useTenantsEmailConfigList } from "@shared/api/generated/tenants/tenants";
 
 /**
@@ -8,15 +7,7 @@ import { useTenantsEmailConfigList } from "@shared/api/generated/tenants/tenants
  * say why. ``undefined`` until the email settings have loaded.
  */
 export function useTenantSmtpConfigured(): boolean | undefined {
-  const { data: emailConfig, isSuccess } = useTenantsEmailConfigList({
-    query: {
-      select: (data) => {
-        // The endpoint returns a single object; orval types it as an array.
-        const raw = data as unknown;
-        return (Array.isArray(raw) ? raw[0] : raw) as TenantEmailConfig | undefined;
-      },
-    },
-  });
+  const { data: emailConfig, isSuccess } = useTenantsEmailConfigList();
   if (!isSuccess) return undefined;
-  return Boolean(emailConfig?.smtp_host?.trim());
+  return Boolean(emailConfig.smtp_host?.trim());
 }

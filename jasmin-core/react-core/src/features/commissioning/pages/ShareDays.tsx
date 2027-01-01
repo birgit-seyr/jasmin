@@ -13,7 +13,7 @@ import {
 } from "@shared/api/generated/commissioning/commissioning";
 import type {
   CommissioningSharesGetDaysListParams,
-  Share,
+  ShareBulkDayUpdateRequest,
 } from "@shared/api/generated/models";
 import { useRoles } from "@shared/auth";
 import { WeekSelector } from "@shared/selectors";
@@ -44,6 +44,10 @@ function weekdayCell(
     weekdayChoices.find((choice) => choice.value === value)?.label ?? value;
   return changed ? <span className="changed-day">{label}</span> : label;
 }
+
+/** A select's weekday; its blank option ("") and a missing day are null. */
+const weekdayOrNull = (value: unknown): number | null =>
+  typeof value === "number" ? value : null;
 
 export default function ShareDays() {
   const {
@@ -108,48 +112,35 @@ export default function ShareDays() {
       const deliveryDay = parseInt(String(key)) - 1;
 
       // A cleared day goes out as null: a moved delivery day then returns to
-      // its own day, a work day to the delivery day's usual one. The selects'
-      // blank option has the value "".
-      const dataToSend = Object.keys(formData).reduce<
-        Record<string, unknown>
-      >((acc, fieldKey) => {
-        if (formData[fieldKey] === "" || formData[fieldKey] === undefined) {
-          acc[fieldKey] = null;
-        } else {
-          acc[fieldKey] = formData[fieldKey];
-        }
-        return acc;
-      }, {});
+      // its own day, a work day to the delivery day's usual one.
+      const body: ShareBulkDayUpdateRequest = {
+        changed_day_number: weekdayOrNull(formData.changed_day_number),
+        harvesting_day: weekdayOrNull(formData.harvesting_day),
+        packing_day: weekdayOrNull(formData.packing_day),
+        washing_day: weekdayOrNull(formData.washing_day),
+        cleaning_day: weekdayOrNull(formData.cleaning_day),
+        get_current_stock_day: weekdayOrNull(formData.get_current_stock_day),
+      };
 
-      const response = await commissioningSharesBulkUpdateUpdate(
+      const savedDays = await commissioningSharesBulkUpdateUpdate(
         {
           year: selectedYear,
           delivery_week: selectedWeek,
           day_number: deliveryDay,
         },
-        dataToSend as unknown as Share,
+        body,
       );
-
-      // The response should be an array from get_days
-      // Find the specific day that was updated
-      const responseData = response as unknown as
-        | Record<string, unknown>[]
-        | Record<string, unknown>;
-      const updatedDayData = Array.isArray(responseData)
-        ? responseData.find((day) => day.delivery_day === deliveryDay)
-        : responseData;
+      const savedDay = savedDays.find(
+        (day) => day.delivery_day === deliveryDay,
+      );
 
       // The table reports a thrown save as failed, so the row keeps the
       // office's values instead of turning blank.
-      if (!updatedDayData) {
+      if (!savedDay) {
         throw new Error("The saved day is missing from the response");
       }
 
-      // Make sure it has the correct structure with id field
-      return {
-        ...updatedDayData,
-        id: updatedDayData.id || (updatedDayData.delivery_day as number) + 1,
-      } as TableRecord;
+      return { ...savedDay, key: savedDay.id };
     },
     [selectedYear, selectedWeek],
   );

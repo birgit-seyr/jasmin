@@ -149,7 +149,7 @@ export function useInvoiceDocuments(
   const handleSummaryInvoiceCreated = useCallback(
     ({ included_orders }: BulkCreateSummaryInvoiceResponse) =>
       storePdfs(
-        included_orders.map((order) => String(order.delivery_note_id)),
+        included_orders.map((order) => order.delivery_note_id),
         [],
       ),
     [storePdfs],

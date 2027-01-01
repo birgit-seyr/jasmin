@@ -40,7 +40,7 @@
   /* The single money series of a statistics chart (purchase spending). */
   --color-chart-money: #3f8600;
   /* A harvest share planning row scaffolded from a forecast or backed by stock. */
-  --color-planning-row-highlight: #008000;
+  --color-planning-row-highlight: #007a00;
 
   /* Surface & text colors for components */
   --color-bg-base: #ffffff;
@@ -75,9 +75,10 @@
   --color-success-bg: #f6ffed;
   /* Success border + readable success text, paired with --color-success-bg for
      confirmed/finalized surfaces (finalized-notice, success explainer) and
-     the success tag. The text clears 4.5:1 on the success background. */
+     the success tag. The text clears 4.5:1 on the success background and on
+     the row under the pointer in a table. */
   --color-success-border: #b7eb8f;
-  --color-success-text: #2d850b;
+  --color-success-text: #27790a;
   /* The same set for something that failed or is still open. */
   --color-error-bg: #fff1f0;
   --color-error-border: #ffccc7;
