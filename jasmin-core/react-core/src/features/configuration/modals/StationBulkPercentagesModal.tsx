@@ -48,7 +48,10 @@ export default function StationBulkPercentagesModal({
   const { isOffice } = useRoles();
   const queryClient = useQueryClient();
 
-  const { deliveryStations, loading } = useDeliveryStations({}, { enabled: open });
+  const { deliveryStations, loading, failed, retry } = useDeliveryStations(
+    {},
+    { enabled: open },
+  );
   const stations = deliveryStations as StationRecord[];
 
   const permissions = useMemo(
@@ -120,6 +123,8 @@ export default function StationBulkPercentagesModal({
         apiFunctions={apiFunctions}
         initialData={stations}
         loading={loading}
+        loadError={failed}
+        onRetry={retry}
         permissions={permissions}
         customSave={onlyTheSurcharge}
         onSaveSuccess={reloadStations}

@@ -375,7 +375,7 @@ function UserTable({
             <RoleChipSelector selectedRoles={editedRoles} onToggle={toggleRole} />
             <button
               onClick={() => saveRoles(user.id)}
-              disabled={savingRoles}
+              disabled={savingRoles || editedRoles.length === 0}
               className="sa-icon-btn sa-icon-btn--save"
               aria-label="Save roles"
             >

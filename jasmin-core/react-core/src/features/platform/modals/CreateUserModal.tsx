@@ -5,6 +5,7 @@ import { Flex } from "antd";
 import axiosService from "@shared/services/api";
 import { SUPER_ADMIN_ENDPOINTS } from "@features/platform/services/superAdmin";
 import { getErrorMessage } from "@shared/utils/apiError";
+import { PASSWORD_MIN_LENGTH } from "@shared/utils/passwordPolicy";
 import RoleChipSelector from "@features/platform/components/RoleChipSelector";
 import { NEW_USER_ROLES } from "@features/platform/userManagement";
 
@@ -124,7 +125,7 @@ export default function CreateUserModal({
                 setFormData({ ...formData, password: e.target.value })
               }
               required
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               className="sa-form-input"
             />
           </div>

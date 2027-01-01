@@ -30,6 +30,8 @@ import datetime
 from unittest.mock import patch
 
 import pytest
+import time_machine
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -304,6 +306,11 @@ class TestRegisterEndpoint:
         assert "coop_shares_count" in resp.data["details"]
 
 
+def _other_code(code: str) -> str:
+    """A six-digit code that is not ``code``."""
+    return f"{(int(code) + 1) % 1_000_000:06d}"
+
+
 class TestRegistrationEmailVerification:
     """The pre-account email-ownership code flow: send_code / verify_code, and
     the register step's requirement that the email was verified first."""
@@ -343,14 +350,83 @@ class TestRegistrationEmailVerification:
     def test_verify_code_rejects_a_wrong_code(self, tenant):
         from apps.accounts.services import email_verification_service
 
-        email_verification_service.generate_and_store_code("wrong@example.com")
+        code = email_verification_service.generate_and_store_code("wrong@example.com")
         resp = APIClient().post(
             "/api/auth/register/verify_code/",
-            data={"email": "wrong@example.com", "code": "000000"},
+            data={"email": "wrong@example.com", "code": _other_code(code)},
             format="json",
         )
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert resp.data["code"] == "registration.invalid_code"
+
+    @pytest.mark.parametrize("wrong_guesses, accepted", [(4, True), (5, False)])
+    def test_a_code_takes_five_guesses(self, tenant, wrong_guesses, accepted):
+        from apps.accounts.services.email_verification_service import (
+            generate_and_store_code,
+            is_email_verified,
+            verify_code,
+        )
+
+        email = "guess@example.com"
+        code = generate_and_store_code(email)
+        for _ in range(wrong_guesses):
+            assert verify_code(email, _other_code(code)) is False
+
+        assert verify_code(email, code) is accepted
+        assert is_email_verified(email) is accepted
+
+    def test_guesses_sent_together_count_one_by_one(self, tenant):
+        """Each of them reads the code as it was before any was counted."""
+        from apps.accounts.services import email_verification_service as service
+
+        email = "together@example.com"
+        code = service.generate_and_store_code(email)
+        as_sent = cache.get(service._code_key(email))
+        for _ in range(5):
+            service.verify_code(email, _other_code(code))
+            cache.set(service._code_key(email), as_sent, 15 * 60)
+
+        assert service.verify_code(email, code) is False
+
+    def test_a_wrong_guess_does_not_prolong_the_code(self, tenant):
+        from apps.accounts.services.email_verification_service import (
+            generate_and_store_code,
+            verify_code,
+        )
+
+        email = "late@example.com"
+        sent = datetime.datetime(2026, 6, 22, 12, 0)
+        with time_machine.travel(sent, tick=False) as traveller:
+            code = generate_and_store_code(email)
+            traveller.shift(datetime.timedelta(minutes=10))
+            assert verify_code(email, _other_code(code)) is False
+            traveller.shift(datetime.timedelta(minutes=6))
+            assert verify_code(email, code) is False
+
+    def test_a_new_code_starts_a_new_count(self, tenant):
+        from apps.accounts.services.email_verification_service import (
+            generate_and_store_code,
+            verify_code,
+        )
+
+        email = "again@example.com"
+        first = generate_and_store_code(email)
+        for _ in range(5):
+            verify_code(email, _other_code(first))
+        second = generate_and_store_code(email)
+        for _ in range(4):
+            verify_code(email, _other_code(second))
+
+        assert verify_code(email, second) is True
+
+    def test_a_code_stored_without_a_counter_still_verifies(self, tenant):
+        """An entry the release before this one wrote carries its own count."""
+        from apps.accounts.services import email_verification_service as service
+
+        email = "older@example.com"
+        cache.set(service._code_key(email), {"code": "123456", "attempts": 2}, 15 * 60)
+
+        assert service.verify_code(email, "123456") is True
 
     def test_correct_code_verifies_and_unblocks_register(self, tenant):
         from apps.accounts.services import email_verification_service

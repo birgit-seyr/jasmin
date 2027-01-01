@@ -270,6 +270,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("ShareTypeVariationModal failed load", () => {
+  it("says the sizes could not be loaded and loads them again", async () => {
+    api.list.mockRejectedValueOnce(new Error("offline"));
+    renderModal();
+
+    await screen.findByText("table.load_failed_title");
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await loaded();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+});
+
 // ── Standalone ──────────────────────────────────────────────────────────────
 
 describe("ShareTypeVariationModal size names where jasmin offers the share types", () => {

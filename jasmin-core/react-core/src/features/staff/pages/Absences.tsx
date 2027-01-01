@@ -1,7 +1,7 @@
 import { useMutationState, useQueryClient } from "@tanstack/react-query";
 import { Checkbox, Tag } from "antd";
 import type { TableColumnsType } from "antd";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -85,6 +85,12 @@ export default function Absences() {
     [queryClient],
   );
 
+  // Each row's days as they were before its unsaved cross, for a refused save
+  // to put back: the reload after it may fail as well.
+  const daysBeforeCrossRef = useRef(
+    new Map<string, AbsenceWeekEmployee["days"]>(),
+  );
+
   const { mutate: saveDays, isError: saveFailed } = useStaffAbsencesWeekCreate({
     mutation: {
       meta: { silent: true },
@@ -99,6 +105,8 @@ export default function Absences() {
       },
       onError: (error, { data }) => {
         notify.error(getErrorMessage(error, t("staff.save_failed")));
+        const days = daysBeforeCrossRef.current.get(data.employee_id);
+        if (days) showEmployee(data, { days });
         void queryClient.invalidateQueries({
           queryKey: getStaffAbsencesWeekRetrieveQueryKey({
             year: data.year,
@@ -130,6 +138,7 @@ export default function Absences() {
           [String(day)]: absent ? (defaultCategoryId ?? null) : null,
         },
       };
+      daysBeforeCrossRef.current.set(employee.id, employee.days);
       showEmployee(request, { days: request.days });
       saveDays({ data: request });
     },

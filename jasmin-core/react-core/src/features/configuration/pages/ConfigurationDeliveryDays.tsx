@@ -56,6 +56,7 @@ import {
   getDateRangeStatus,
   isFieldDisabled,
 } from "@shared/utils";
+import { writeSavedRowIntoQuery } from "@shared/utils/writeIntoQuery";
 import {
   missingWorkDays,
   shownWorkDayFields,
@@ -218,8 +219,11 @@ export default function ConfigurationDeliveryDays() {
   const activeStatusColumn = useActiveStatusColumn({
     defaultSortOrder: "descend",
   });
-  const { data: rawShareData, isLoading: sharesLoading } =
-    useCommissioningSharesDeliveryDaysList();
+  const {
+    data: rawShareData,
+    isLoading: sharesLoading,
+    isError: sharesFailed,
+  } = useCommissioningSharesDeliveryDaysList();
   // Directional cast at the orval boundary: rows gain the table-only
   // ``key`` field.
   const data = useMemo(
@@ -274,10 +278,13 @@ export default function ConfigurationDeliveryDays() {
     validFromEarlierMove,
   });
 
-  const { data: rawOrderData, isLoading: ordersLoading } =
-    useCommissioningOrdersDeliveryDaysList({
-      query: { enabled: sellsToResellers },
-    });
+  const {
+    data: rawOrderData,
+    isLoading: ordersLoading,
+    isError: ordersFailed,
+  } = useCommissioningOrdersDeliveryDaysList({
+    query: { enabled: sellsToResellers },
+  });
   const dataOrders = useMemo(
     () => (rawOrderData ?? []) as OrdersDeliveryDayRecord[],
     [rawOrderData],
@@ -341,10 +348,11 @@ export default function ConfigurationDeliveryDays() {
         invalidateShares();
         return;
       }
-      const saved = record as unknown as SharesDeliveryDay;
-      queryClient.setQueryData<SharesDeliveryDay[]>(
+      writeSavedRowIntoQuery(
+        queryClient,
         getCommissioningSharesDeliveryDaysListQueryKey(),
-        (rows) => rows?.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)),
+        record,
+        action,
       );
     },
     [queryClient, invalidateShares],
@@ -534,6 +542,8 @@ export default function ConfigurationDeliveryDays() {
         focusIndex="day_number"
         initialData={shownDays}
         loading={sharesLoading}
+        loadError={sharesFailed}
+        onRetry={invalidateShares}
         onSaveSuccess={onSharesSaveSuccess}
         onDeleteSuccess={onSharesDeleteSuccess}
         customEdit={startWithOneTour}
@@ -554,6 +564,8 @@ export default function ConfigurationDeliveryDays() {
             focusIndex="day_number"
             initialData={dataOrders}
             loading={ordersLoading}
+            loadError={ordersFailed}
+            onRetry={invalidateOrders}
             uniqueCheck={["day_number"]}
             uniqueCheckMessage={t(
               "validation.unique.time_management_order_days",

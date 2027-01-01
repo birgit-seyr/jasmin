@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { authPasswordResetConfirmCreate } from "@shared/api/generated/auth/auth";
 import { PasswordIcon } from "@shared/icons";
 import { getErrorMessage } from "@shared/utils/apiError";
+import { PASSWORD_MIN_LENGTH } from "@shared/utils/passwordPolicy";
 import FriendlyCaptcha, {
   type FriendlyCaptchaHandle,
 } from "@shared/auth/FriendlyCaptcha";
@@ -129,8 +130,10 @@ export default function ResetPasswordPage() {
                     message: t("auth.reset_password.password_required"),
                   },
                   {
-                    min: 10,
-                    message: t("auth.reset_password.password_min"),
+                    min: PASSWORD_MIN_LENGTH,
+                    message: t("auth.reset_password.password_min", {
+                      min: PASSWORD_MIN_LENGTH,
+                    }),
                   },
                 ]}
               >
@@ -143,7 +146,9 @@ export default function ResetPasswordPage() {
 
               <PasswordStrengthMeter
                 password={password}
-                hint={t("auth.reset_password.password_hint")}
+                hint={t("auth.reset_password.password_hint", {
+                  min: PASSWORD_MIN_LENGTH,
+                })}
               />
 
               <Form.Item

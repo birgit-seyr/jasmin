@@ -10,6 +10,10 @@ migration that drops or renames one, or changes a column's type, breaks it:
 as before. Only the database side counts: removing a field from the state alone
 (``SeparateDatabaseAndState``) keeps its column.
 
+Raw SQL is held to the same, as a column already out of the state is dropped
+that way: a ``RunSQL`` whose forward SQL drops, renames or retypes counts. SQL
+that a ``RunPython`` function executes is not seen.
+
 The safe way is expand and contract, over two releases: the first stops using
 the column (a state-only removal, or a new column the code fills alongside the
 old one), the next drops it. That second migration declares why it is safe at
@@ -57,6 +61,24 @@ DROPS_OR_RENAMES = (
     migrations.AlterModelTable,
 )
 
+BREAKING_SQL = re.compile(
+    r"\bDROP\s+(?:COLUMN|TABLE)\b"
+    r"|\bRENAME\b(?!\s+CONSTRAINT\b)"
+    r"|\bALTER\s+COLUMN\s+\S+\s+(?:SET\s+DATA\s+)?TYPE\b",
+    re.IGNORECASE,
+)
+
+
+def _forward_sql(operation) -> str:
+    """The statements of a ``RunSQL``, given as one string or as a list of
+    strings and ``(sql, params)`` pairs."""
+    if isinstance(operation.sql, str):
+        return operation.sql
+    return ";\n".join(
+        statement if isinstance(statement, str) else statement[0]
+        for statement in operation.sql
+    )
+
 
 def _target(field) -> str:
     model = field.remote_field.model
@@ -80,6 +102,11 @@ def _breaking_operations(migration, state: ProjectState) -> list[str]:
         for database_operation in _database_operations([operation]):
             if isinstance(database_operation, DROPS_OR_RENAMES):
                 found.append(database_operation.describe())
+            elif isinstance(database_operation, migrations.RunSQL):
+                found.extend(
+                    f"Raw SQL: {match.group()}"
+                    for match in BREAKING_SQL.finditer(_forward_sql(database_operation))
+                )
             elif isinstance(database_operation, migrations.AlterField):
                 model = state.models.get(
                     (migration.app_label, database_operation.model_name_lower)
@@ -179,6 +206,26 @@ def test_detects_drops_renames_and_type_changes():
             database_operations=[migrations.RemoveField("thing", "note")]
         ),
         migrations.DeleteModel("Owner"),
+        migrations.RunSQL("ALTER TABLE example_thing DROP COLUMN IF EXISTS note;"),
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunSQL(
+                    [
+                        "alter table example_thing rename column code to short_code",
+                        (
+                            "ALTER TABLE example_thing ALTER COLUMN name TYPE text",
+                            None,
+                        ),
+                    ]
+                )
+            ]
+        ),
+        migrations.RunSQL("DROP TABLE example_owner;"),
+        migrations.RunSQL(
+            "ALTER TABLE example_thing ALTER COLUMN total SET DEFAULT 0;",
+            reverse_sql="ALTER TABLE example_thing DROP COLUMN total;",
+        ),
+        migrations.RunSQL("ALTER TABLE example_thing ALTER COLUMN total DROP DEFAULT;"),
     ]
     assert _breaking_operations(migration, state) == [
         "Alter field code on thing (its column type changes)",
@@ -186,4 +233,8 @@ def test_detects_drops_renames_and_type_changes():
         "Rename field count on thing to total",
         "Remove field note from thing",
         "Delete model Owner",
+        "Raw SQL: DROP COLUMN",
+        "Raw SQL: rename",
+        "Raw SQL: ALTER COLUMN name TYPE",
+        "Raw SQL: DROP TABLE",
     ]

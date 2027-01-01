@@ -1,4 +1,5 @@
-"""Configuration → Users must not grant a role nobody picked.
+"""Configuration → Users must not grant a role nobody picked, nor leave a login
+without any.
 
 ``create_user_with_invite`` hands its payload to the shared invitation helper,
 whose ``_normalize_roles`` answers an empty role list with ``[member]``. That
@@ -16,7 +17,10 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.accounts.errors import AdminUserRolesRequired
-from apps.accounts.services.user_admin_service import create_user_with_invite
+from apps.accounts.services.user_admin_service import (
+    create_user_with_invite,
+    update_user_admin,
+)
 from apps.authz.roles import Role
 from apps.commissioning.tests.conftest import make_step_up_token
 from apps.commissioning.tests.factories import JasminUserFactory
@@ -77,6 +81,30 @@ class TestCreateRequiresExplicitRoles:
 
         assert payload["roles"] == [Role.OFFICE]
         assert Role.MEMBER not in payload["roles"]
+
+
+class TestUpdateKeepsARole:
+    @pytest.mark.parametrize("roles", [[], None], ids=repr)
+    def test_taking_the_last_role_is_refused(self, tenant, roles):
+        admin = JasminUserFactory(roles=[Role.ADMIN])
+        target = JasminUserFactory(roles=[Role.OFFICE])
+
+        with pytest.raises(AdminUserRolesRequired) as exc:
+            update_user_admin(user=target, data={"roles": roles}, actor=admin)
+
+        assert exc.value.code == _CODE
+        target.refresh_from_db()
+        assert target.roles == [Role.OFFICE]
+
+    def test_a_user_without_a_role_can_still_be_renamed(self, tenant):
+        admin = JasminUserFactory(roles=[Role.ADMIN])
+        target = JasminUserFactory(roles=[])
+
+        update_user_admin(user=target, data={"first_name": "Renamed"}, actor=admin)
+
+        target.refresh_from_db()
+        assert target.first_name == "Renamed"
+        assert target.roles == []
 
 
 @pytest.mark.usefixtures("email_config")

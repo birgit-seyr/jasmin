@@ -26,7 +26,9 @@ AUDIT_LOG_MASK = "********"
 
 
 def mask_for_audit_log(value: str) -> str:
-    """django-auditlog's mask callable (``AUDITLOG_MASK_CALLABLE``).
+    """django-auditlog's mask callable, set in ``AUDITLOG_MASK_CALLABLE`` and on
+    the commissioning registrations, which a host application loads without that
+    setting.
 
     auditlog hands over the string form of the old and the new value, so an
     empty field arrives as ``"None"`` or ``""``. That stays as it is: an empty

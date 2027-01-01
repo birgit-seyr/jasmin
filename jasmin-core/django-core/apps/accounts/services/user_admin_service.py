@@ -1,8 +1,8 @@
 """Admin user management service used by the Configuration → Users page.
 
 Business rules enforced here:
-- A created user must carry at least one explicit role — this surface never
-  defaults one in.
+- A user must carry at least one explicit role, at creation and after every
+  change of roles — this surface never defaults one in.
 - Roles must be in VALID_ROLES.
 - Role combinations must satisfy ``validate_role_combination``.
 - The "member" role can only be granted via the membership flow (a Member
@@ -180,6 +180,11 @@ def ensure_member_role_matches_record(user: JasminUser, new_roles: list[str]) ->
 def _validate_roles(roles: list[str]) -> None:
     if not isinstance(roles, list):
         raise AdminUserError("roles must be a list")
+    if not roles:
+        # A login without a role can sign in but reach nothing. On creation an
+        # empty list must not fall through to the invitation helper's member
+        # default either: this surface does not create members.
+        raise AdminUserRolesRequired("Select at least one role.", field="roles")
     invalid = [r for r in roles if r not in VALID_ROLES]
     if invalid:
         raise AdminUserError(f"Invalid roles: {', '.join(sorted(set(invalid)))}")
@@ -228,13 +233,6 @@ def create_user_with_invite(*, data: dict[str, Any], created_by: JasminUser) -> 
         raise AdminUserError(f"Missing required fields: {', '.join(missing)}")
 
     roles = list(data.get("roles") or [])
-    if not roles:
-        # Never fall through to the invitation helper's member default: this
-        # surface does not create members, so an empty list here would mint a
-        # member login nobody asked for.
-        raise AdminUserRolesRequired(
-            "Select at least one role for the new user.", field="roles"
-        )
     _validate_roles(roles)
     ensure_no_member_role(roles)
 

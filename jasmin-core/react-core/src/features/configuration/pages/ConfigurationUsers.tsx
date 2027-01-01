@@ -17,6 +17,7 @@ import type {
 import {
   DisabledReasonTooltip,
   ExplainerText,
+  LoadFailedAlert,
   PastWarningMessage,
   PageHeader,
   ToolTipIcon,
@@ -192,7 +193,7 @@ export default function ConfigurationUsers() {
 
   // React Query — failures route through the global queryCache.onError
   // toast. Writes call `fetchUsers()` to invalidate and refetch.
-  const { data: rawUsers, isFetching: loading } = useAuthAdminUsersList();
+  const { data: rawUsers, isFetching: loading, isError } = useAuthAdminUsersList();
   const users = useMemo<UserRow[]>(
     () => (rawUsers ?? []) as UserRow[],
     [rawUsers],
@@ -561,24 +562,23 @@ export default function ConfigurationUsers() {
         </Button>
       </div>
 
-      <UsersSection
-        titleKey="users.section_staff"
-        rows={staffUsers}
-        columns={columns}
-        loading={loading}
-      />
-      <UsersSection
-        titleKey="users.section_customers"
-        rows={customerUsers}
-        columns={columns}
-        loading={loading}
-      />
-      <UsersSection
-        titleKey="users.section_members_only"
-        rows={memberOnlyUsers}
-        columns={columns}
-        loading={loading}
-      />
+      {isError && !rawUsers ? (
+        <LoadFailedAlert onRetry={fetchUsers} />
+      ) : (
+        ([
+          ["users.section_staff", staffUsers],
+          ["users.section_customers", customerUsers],
+          ["users.section_members_only", memberOnlyUsers],
+        ] as const).map(([titleKey, rows]) => (
+          <UsersSection
+            key={titleKey}
+            titleKey={titleKey}
+            rows={rows}
+            columns={columns}
+            loading={loading}
+          />
+        ))
+      )}
 
       <ExplainerText>
         {t("explainers.users")}

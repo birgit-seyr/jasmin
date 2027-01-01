@@ -46,6 +46,7 @@ from apps.shared.super_admin.serializers import (
     UpdateUserRolesRequestSerializer,
     UpdateUserRolesResponseSerializer,
 )
+from apps.shared.tenants.errors import WeakPassword
 
 # A password that satisfies AUTH_PASSWORD_VALIDATORS (12-char min + zxcvbn +
 # common/numeric). That policy is enforced on these privileged serializers,
@@ -291,6 +292,29 @@ class TestCreateTenantUserRequest:
         ser = CreateTenantUserRequestSerializer(data={**self.HAPPY, field: "N" * 256})
         assert not ser.is_valid()
         assert field in ser.errors
+
+
+@pytest.mark.parametrize(
+    "serializer_class",
+    [CreateTenantAdminRequestSerializer, CreateTenantUserRequestSerializer],
+)
+class TestPasswordOfATenantLogin:
+    """The tenant's login trims what is typed, so a password stored with spaces
+    at its ends would never match."""
+
+    HAPPY = {"first_name": "User", "last_name": "Person", "email": "user@x.com"}
+
+    def test_spaces_at_the_ends_are_dropped(self, serializer_class):
+        ser = serializer_class(data={**self.HAPPY, "password": f"  {_STRONG_PW} "})
+        assert ser.is_valid(), ser.errors
+        assert ser.validated_data["password"] == _STRONG_PW
+
+    def test_spaces_at_the_ends_do_not_count_towards_the_length(self, serializer_class):
+        ser = serializer_class(
+            data={**self.HAPPY, "password": f"  {_STRONG_PW[:10]}  "}
+        )
+        with pytest.raises(WeakPassword):
+            ser.is_valid()
 
 
 class TestSuperAdminLoginRequest:

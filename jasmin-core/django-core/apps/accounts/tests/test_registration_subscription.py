@@ -18,6 +18,7 @@ from apps.accounts.services.registration_service import (
 from apps.commissioning.errors import (
     DeliveryStationOverCapacity,
     SubscriptionEndBeyondTerm,
+    SubscriptionStationInactive,
     TooManySharesAwaitingConfirmation,
     TrialNotAllowedForShareSize,
 )
@@ -25,6 +26,7 @@ from apps.commissioning.models import (
     CapacityReservation,
     ConsentDocument,
     ConsentRecord,
+    DeliveryStation,
     Member,
     Subscription,
 )
@@ -286,6 +288,20 @@ class TestRegistrationSubscription:
         with pytest.raises(DeliveryStationOverCapacity):
             register_public_applicant(
                 data=_choice(_variation(), station_day, quantity=1), tenant=tenant
+            )
+
+        assert not JasminUser.objects.filter(email=APPLICANT["email"]).exists()
+        assert not Member.objects.filter(email=APPLICANT["email"]).exists()
+
+    def test_an_inactive_station_refuses_the_registration(self, tenant):
+        station_day = _station_day()
+        DeliveryStation.objects.filter(pk=station_day.delivery_station_id).update(
+            is_active=False
+        )
+
+        with pytest.raises(SubscriptionStationInactive):
+            register_public_applicant(
+                data=_choice(_variation(), station_day), tenant=tenant
             )
 
         assert not JasminUser.objects.filter(email=APPLICANT["email"]).exists()

@@ -196,4 +196,111 @@ describe("TenantProvider after a start without a connection", () => {
     expect(screen.getByTestId("onboarding-mode")).toHaveTextContent("false");
     expect(api.tenantsRetrieve).toHaveBeenCalledTimes(1);
   });
+
+  describe("while the browser reports no change of its connection", () => {
+    const slimTenant = { id: "tenant-1", name: "Solawi" };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function advance(milliseconds: number) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(milliseconds);
+      });
+    }
+
+    async function renderFailedStart() {
+      render(
+        <TenantProvider>
+          <NameProbe />
+          <Probe />
+        </TenantProvider>,
+      );
+      await advance(0);
+      expect(screen.getByTestId("tenant-name")).toHaveTextContent(
+        "Network Error",
+      );
+      expect(api.currentRetrieve).toHaveBeenCalledTimes(1);
+    }
+
+    it("loads the tenant and its settings after two seconds, then stops trying", async () => {
+      await renderFailedStart();
+
+      await advance(2_000);
+
+      expect(screen.getByTestId("tenant-name")).toHaveTextContent("Solawi");
+      expect(screen.getByTestId("onboarding-mode")).toHaveTextContent("false");
+      await advance(60_000);
+      expect(api.currentRetrieve).toHaveBeenCalledTimes(2);
+    });
+
+    it("succeeds on the third try, 15 seconds after the start", async () => {
+      api.currentRetrieve
+        .mockReset()
+        .mockRejectedValueOnce(new Error("Network Error"))
+        .mockRejectedValueOnce(new Error("Network Error"))
+        .mockRejectedValueOnce(new Error("Network Error"))
+        .mockResolvedValue(slimTenant);
+      await renderFailedStart();
+
+      await advance(5_000);
+      expect(api.currentRetrieve).toHaveBeenCalledTimes(3);
+      expect(screen.getByTestId("tenant-name")).toHaveTextContent(
+        "Network Error",
+      );
+
+      await advance(10_000);
+      expect(screen.getByTestId("tenant-name")).toHaveTextContent("Solawi");
+    });
+
+    it("gives up after the third try until the tab is shown again", async () => {
+      api.currentRetrieve
+        .mockReset()
+        .mockRejectedValue(new Error("Network Error"));
+      await renderFailedStart();
+
+      await advance(60_000);
+      expect(api.currentRetrieve).toHaveBeenCalledTimes(4);
+
+      api.currentRetrieve.mockResolvedValue(slimTenant);
+      visibility.state = "hidden";
+      document.dispatchEvent(new Event("visibilitychange"));
+      await advance(0);
+      expect(api.currentRetrieve).toHaveBeenCalledTimes(4);
+
+      visibility.state = "visible";
+      document.dispatchEvent(new Event("visibilitychange"));
+      await advance(0);
+      expect(api.currentRetrieve).toHaveBeenCalledTimes(5);
+      expect(screen.getByTestId("tenant-name")).toHaveTextContent("Solawi");
+    });
+
+    it("keeps the settings when an earlier try answers last", async () => {
+      let answerFirstTry: (tenant: typeof slimTenant) => void = () => {};
+      api.currentRetrieve
+        .mockReset()
+        .mockRejectedValueOnce(new Error("Network Error"))
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              answerFirstTry = resolve;
+            }),
+        )
+        .mockResolvedValue(slimTenant);
+      await renderFailedStart();
+      await advance(5_000);
+      expect(screen.getByTestId("onboarding-mode")).toHaveTextContent("false");
+
+      answerFirstTry(slimTenant);
+      await advance(0);
+
+      expect(screen.getByTestId("onboarding-mode")).toHaveTextContent("false");
+      expect(api.tenantsRetrieve).toHaveBeenCalledTimes(1);
+    });
+  });
 });

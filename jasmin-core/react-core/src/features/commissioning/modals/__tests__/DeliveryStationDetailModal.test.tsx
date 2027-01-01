@@ -905,7 +905,7 @@ describe("DeliveryStationDetailModal without station days", () => {
     expect(bodyRows()).toHaveLength(0);
   });
 
-  it("reports a failed load and stops waiting for it", async () => {
+  it("reports a failed load, stops waiting for it and loads again", async () => {
     api.list.mockRejectedValueOnce({
       isAxiosError: true,
       response: { status: 500, data: { message: "Server error" } },
@@ -916,6 +916,12 @@ describe("DeliveryStationDetailModal without station days", () => {
     const dialog = screen.getByRole("dialog");
     await waitFor(() => expect(dialog.querySelector(".loading-placeholder")).toBeNull());
     expect(bodyRows()).toHaveLength(0);
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(bodyRows()).toHaveLength(3));
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
   });
 });
 

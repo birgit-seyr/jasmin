@@ -112,7 +112,7 @@ function renderPage() {
       {profiler.wrap(<ConfigurationLabels />)}
     </QueryClientProvider>,
   );
-  return { profiler, appToast };
+  return { profiler, appToast, queryClient };
 }
 
 const SAVE = "commissioning.labels.save";
@@ -150,6 +150,41 @@ describe("ConfigurationLabels", () => {
 
     expect(data).toEqual(templateRequest(DEFAULT_LAYOUT, "commissioning.labels.template_name"));
     expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it("creates no second template when a list read before the first save answers after it", async () => {
+    stored = [];
+    const { queryClient } = renderPage();
+    await screen.findByText("commissioning.labels.unsaved");
+    let answerOlderList!: (templates: LabelTemplate[]) => void;
+    api.list.mockImplementationOnce(
+      () =>
+        new Promise<LabelTemplate[]>((resolve) => {
+          answerOlderList = resolve;
+        }),
+    );
+    void queryClient.refetchQueries();
+    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+    api.create.mockImplementation(async (data: LabelTemplateRequest) => {
+      stored = [{ id: "tpl-new", ...data }];
+      return stored[0];
+    });
+
+    await saved();
+    await waitFor(() =>
+      expect(screen.queryByText("commissioning.labels.unsaved")).not.toBeInTheDocument(),
+    );
+    answerOlderList([]);
+    await flushMicrotasks();
+    await userEvent.click(
+      screen.getByRole("button", { name: "commissioning.labels.fields.order_number" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: SAVE }));
+
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith("tpl-new", expect.anything()),
+    );
+    expect(api.create).toHaveBeenCalledOnce();
   });
 
   it("offers no save before a stored template is changed", async () => {

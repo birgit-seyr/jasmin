@@ -123,7 +123,8 @@ from apps.shared.tenants.viewsets import TenantViewSet
 from core.errors import InvalidQueryParam, JasminError
 from core.exception_handler import jasmin_exception_handler
 
-# The APIs the host routes, and the modules its e-mails to resellers go through.
+# The APIs the host routes, the modules its e-mails to resellers go through, and
+# the middleware that names the person behind a change.
 import apps.commissioning.services.bulk_email_direct
 import apps.commissioning.services.document_email
 import apps.commissioning.services.invoice_reminder
@@ -132,8 +133,25 @@ import apps.commissioning.tasks
 import apps.commissioning.urls
 import apps.commissioning.views.bulk_email_views
 import apps.commissioning.views.reseller_views
+import apps.shared.audit_log_middleware
 import apps.shared.smtp_host_validator
 import apps.shared.tenants.urls
+
+# The change log masks in full without ``AUDITLOG_MASK_CALLABLE``.
+from auditlog.diff import get_mask_function
+from auditlog.registry import auditlog
+
+from apps.shared.pii_masking import mask_for_audit_log
+
+masked_models = [
+    model
+    for model in auditlog.get_models()
+    if auditlog.get_model_fields(model)["mask_fields"]
+]
+assert masked_models
+for model in masked_models:
+    mask = get_mask_function(auditlog.get_model_fields(model)["mask_callable"])
+    assert mask is mask_for_audit_log, model
 
 # Raises when a migration depends on an app that isn't installed.
 from django.db.migrations.loader import MigrationLoader
@@ -314,8 +332,9 @@ class TestStartsInsideAHost:
         self, host_process
     ):
         """They load without ``apps.accounts`` and the other apps Tapir leaves
-        out, the step-up check lets a signed-in user through there, and an email
-        to a reseller goes out without the notifications app."""
+        out, the change log masks in full, the step-up check lets a signed-in
+        user through there, and an email to a reseller goes out without the
+        notifications app."""
         if host_process.returncode != 0:
             pytest.fail(
                 "jasmin doesn't start with only the apps Tapir installs.\n"

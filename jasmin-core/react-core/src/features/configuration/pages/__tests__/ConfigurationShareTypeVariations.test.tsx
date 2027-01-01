@@ -427,6 +427,52 @@ describe("ConfigurationShareTypeVariations where the farm keeps its share types"
   );
 });
 
+describe("ConfigurationShareTypeVariations failed load", () => {
+  const addShareOption = () =>
+    screen.queryByRole("combobox", { name: "configuration.add_share_option" });
+
+  it("says so, offers no share option to add, and loads again", async () => {
+    api.listShareTypes.mockRejectedValueOnce(new Error("offline"));
+    renderPage();
+
+    await screen.findByText("table.load_failed_title");
+    expect(addShareOption()).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await openVegetables();
+    expect(addShareOption()).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+
+  it("offers no share option to add while the share types load", async () => {
+    api.listShareTypes.mockReturnValue(new Promise(() => {}));
+    renderPage();
+
+    await waitFor(() => expect(api.listShareTypes).toHaveBeenCalled());
+    expect(addShareOption()).not.toBeInTheDocument();
+  });
+
+  it("says which card's share types could not be loaded", async () => {
+    api.listShareTypes.mockImplementation(async (params?: { share_option?: string }) => {
+      if (params?.share_option === "CHICKEN_SHARE") throw new Error("offline");
+      return [VEGETABLES, EGGS].filter(
+        (shareType) =>
+          !params?.share_option || shareType.share_option === params.share_option,
+      );
+    });
+    renderPage();
+    await openVegetables();
+
+    expect(
+      await within(await card("CHICKEN_SHARE")).findByText("table.load_failed_title"),
+    ).toBeInTheDocument();
+    expect(
+      within(await card("HARVEST_SHARE")).queryByText("table.load_failed_title"),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("ConfigurationShareTypeVariations where a host syncs the share types in", () => {
   beforeEach(() => {
     deployment.capabilities = { share_types: false };

@@ -1,4 +1,4 @@
-import { EmptyHint, ToolTipIcon } from "@/shared/ui";
+import { ToolTipIcon } from "@/shared/ui";
 import { useIsMobile, useNumberFormat } from "@hooks/index";
 import { useModal } from "@shared/contexts/ModalContext";
 import {
@@ -41,6 +41,7 @@ import { inputAriaLabel } from "./inputAriaLabel";
 import EditableModal from "./EditableModal";
 import MobileCardList from "./MobileCardList";
 import TableLoadFailed from "./TableLoadFailed";
+import TableNoData from "./TableNoData";
 import TableSearchInput from "./TableSearchInput";
 import {
   allowsRow,
@@ -913,6 +914,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
             // Not while saving: the spinner replaces the cards, and the page
             // would jump to the top.
             loading={loadingProp}
+            loadError={loadError}
             permissions={permissions}
             onEdit={handleModalEdit}
             onAdd={handleModalAdd}
@@ -958,9 +960,7 @@ const EditableTable = <T extends TableRecord = TableRecord>({
                 pagination={paginationConfig}
                 rowSelection={tableRowSelection}
                 summary={tableSummary}
-                locale={{
-                  emptyText: <EmptyHint>{t("table.no_data")}</EmptyHint>,
-                }}
+                locale={{ emptyText: <TableNoData failed={loadError} loading={loadingProp} /> }}
                 scroll={{ x: computedScrollX }}
                 // AntD renders a summary above the rows only under a sticky or
                 // fixed header; without one, ``fixed="top"`` lands at the bottom.

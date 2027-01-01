@@ -287,6 +287,77 @@ class TestEmailDispatch:
         assert sent is True
         assert "Hallo Maria" in mail.outbox[0].body
 
+    @pytest.mark.usefixtures("email_config")
+    @pytest.mark.parametrize("language_from_the_farm", [False, True])
+    @pytest.mark.parametrize(
+        ("own_language", "send_language", "expected"),
+        [
+            ("en", "de", "Hallo Maria"),
+            ("en", "en", "Our own words, Maria"),
+            ("de", "en", "Hi Maria"),
+            ("de", "de", "Our own words, Maria"),
+        ],
+    )
+    def test_an_own_template_counts_only_for_its_language(
+        self, tenant, own_language, send_language, expected, language_from_the_farm
+    ):
+        mail.outbox.clear()
+        Tenant.objects.filter(pk=tenant.pk).update(
+            tenant_language=send_language if language_from_the_farm else own_language
+        )
+        EmailTemplate.objects.create(
+            slug="accounts.password_reset",
+            language=own_language,
+            subject="Our own subject",
+            body_html="<p>Our own words, {{ user.first_name }}</p>",
+            body_text="Our own words, {{ user.first_name }}",
+            is_customized=True,
+        )
+
+        with schema_context(tenant.schema_name):
+            EmailService().send_email(
+                slug="accounts.password_reset",
+                to_emails=["maria@example.org"],
+                context={
+                    "tenant_name": "Test Tenant",
+                    "user": {"first_name": "Maria"},
+                    "reset_url": "https://app.example.org/reset/abc",
+                    "expires_minutes": "60",
+                },
+                language=None if language_from_the_farm else send_language,
+            )
+
+        message = mail.outbox[0]
+        assert expected in message.body
+        assert expected in message.alternatives[0][0]
+        assert (message.subject == "Our own subject") is (own_language == send_language)
+
+    @pytest.mark.usefixtures("email_config")
+    def test_an_own_template_without_a_body_sends_the_shipped_text(self, tenant):
+        mail.outbox.clear()
+        EmailTemplate.objects.create(
+            slug="accounts.password_reset",
+            language="de",
+            subject="Our own subject",
+            body_html="",
+            body_text="",
+            is_customized=True,
+        )
+
+        EmailService(schema_name=tenant.schema_name).send_email(
+            slug="accounts.password_reset",
+            to_emails=["maria@example.org"],
+            context={
+                "tenant_name": "Test Tenant",
+                "user": {"first_name": "Maria"},
+                "reset_url": "https://app.example.org/reset/abc",
+                "expires_minutes": "60",
+            },
+            language="de",
+        )
+
+        assert "Hallo Maria" in mail.outbox[0].body
+
     @pytest.mark.parametrize(
         ("connection", "error"),
         [

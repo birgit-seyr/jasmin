@@ -104,13 +104,10 @@ const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
   // table's ``loading`` uses ``isFetching`` so a revisit (cached under the
   // global staleTime:0) shows a grid refresh spinner instead of silently
   // swapping stale rows for fresh ones.
-  const {
-    data: rawData,
-    isLoading: loading,
-    isFetching,
-  } = useCommissioningDeliveryStationsDaysList(listParams, {
-    query: { enabled: open && !!deliveryStation?.id },
-  });
+  const { data: rawData, isLoading: loading, isFetching, isError } =
+    useCommissioningDeliveryStationsDaysList(listParams, {
+      query: { enabled: open && !!deliveryStation?.id },
+    });
 
   const data = useMemo(
     () => (rawData ?? []) as unknown as StationDayRecord[],
@@ -507,6 +504,8 @@ const DeliveryStationDetailModal: FC<DeliveryStationDetailModalProps> = ({
               apiFunctions={apiFunctions}
               initialData={data}
               loading={isFetching}
+              loadError={isError}
+              onRetry={invalidateData}
               onSaveSuccess={invalidateData}
               onDeleteSuccess={invalidateData}
               permissions={permissions}

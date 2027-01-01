@@ -91,35 +91,16 @@ def capture_tenant_email_context() -> dict:
 
 
 def _template_override(slug: str, language: str) -> EmailTemplate | None:
-    """The tenant's own template for ``slug`` in ``language``, else in the
-    default language; None where it has none or the deployment keeps none."""
+    """The tenant's own template for ``slug`` in ``language``; None where it has
+    none or the deployment keeps none."""
     if not has_email_records():
         return None
 
-    from django.db.models import Case, IntegerField, Q, Value, When
-
     from apps.notifications.models import EmailTemplate
-    from apps.notifications.template_spec import DEFAULT_LANGUAGE
 
-    # Both languages in a SINGLE query. A deterministic rank (requested=0,
-    # fallback=1) picks the preferred row — not an alphabetical order_by, which
-    # would only happen to work for some code pairs.
-    return (
-        EmailTemplate.objects.filter(
-            Q(language=language) | Q(language=DEFAULT_LANGUAGE),
-            slug=slug,
-            is_customized=True,
-        )
-        .annotate(
-            _lang_rank=Case(
-                When(language=language, then=Value(0)),
-                default=Value(1),
-                output_field=IntegerField(),
-            )
-        )
-        .order_by("_lang_rank")
-        .first()
-    )
+    return EmailTemplate.objects.filter(
+        slug=slug, language=language, is_customized=True
+    ).first()
 
 
 def _create_log_rows(to_emails: list[str], **values: Any) -> list[EmailLog]:
@@ -146,30 +127,21 @@ def _update_log_rows(log_rows: list[EmailLog], **values: Any) -> None:
 
 
 def _resolve_template(
-    slug: str,
-    context: dict,
-    language: str,
-    *,
-    language_explicit: bool = False,
+    slug: str, context: dict, language: str
 ) -> tuple[str, str, str, str]:
     """Return (subject_template, html, text, log_template_name).
 
     Lookup order for a given (slug, language):
         1. DB override for (slug, language) — safe Mustache renderer.
-        2. DB override for (slug, DEFAULT_LANGUAGE) — safe Mustache.
-        3. File ``<stem>.<language>.html`` — Django renderer.
-        4. File ``<stem>.<DEFAULT_LANGUAGE>.html`` — Django renderer.
-    Same fallback applies independently to .html and .txt.
+        2. File ``<stem>.<language>.html`` — Django renderer.
+        3. File ``<stem>.<DEFAULT_LANGUAGE>.html`` — Django renderer.
+    The fallback from 2 to 3 applies independently to .html and .txt.
 
-    ``language_explicit`` marks a language the caller asked for by name
-    (e.g. the recipient's ``user_language``) rather than one resolved
-    from the tenant default. An explicitly requested language must win:
-    steps 2 and 3 swap, so the shipped requested-language file outranks
-    a DB override in the fallback language. With ``language_explicit=
-    False`` the order above is unchanged.
+    A DB override in another language is never used: the recipient's language
+    counts for more than the tenant's own wording.
 
     Where the deployment keeps no templates of its tenants
-    (``has_email_records``), only steps 3 and 4 apply, with the spec's
+    (``has_email_records``), only steps 2 and 3 apply, with the spec's
     ``hosted_template`` as the stem if it has one. The registry and the
     renderer hold no models, so they load there too.
     """
@@ -191,7 +163,6 @@ def _resolve_template(
         else spec.default_subject
     )
 
-    # 1 & 2: DB override (requested lang, then fallback lang).
     override = _template_override(slug, language)
 
     # Shipped Django template for a single (language, ext); None where it isn't
@@ -205,20 +176,6 @@ def _resolve_template(
         return template.render(Context(context, autoescape=ext != "txt"))
 
     if override and override.body_html:
-        # An explicitly requested language must win: when the only DB
-        # override is in the fallback language, the shipped file in the
-        # requested language outranks it — otherwise a tenant's German
-        # override would shadow the shipped English body on an explicit
-        # English send.
-        if language_explicit and override.language != language:
-            requested_file_html = _render_file(language, "html")
-            if requested_file_html is not None:
-                return (
-                    default_subject,
-                    requested_file_html,
-                    _render_file(language, "txt") or "",
-                    slug,
-                )
         # Sanitised after substitution: the HTML parser would move a
         # placeholder standing in a table's body out of the table, and every
         # inserted value is escaped text or allowlisted server-built markup.
@@ -233,7 +190,7 @@ def _resolve_template(
         subject_tpl = override.subject or default_subject
         return subject_tpl, html, text, slug
 
-    # 3 & 4: shipped Django template, with fallback to default lang.
+    # Shipped Django template, with fallback to default lang.
     def _render_or_fallback(ext: str) -> str:
         for lang in (language, DEFAULT_LANGUAGE):
             rendered = _render_file(lang, ext)
@@ -315,8 +272,8 @@ class EmailService:
         ``language`` selects which (slug, language) override / file to
         render. If omitted, falls back to the tenant's
         ``tenant_language``, then to the registry's ``DEFAULT_LANGUAGE``
-        ("en"). Missing per-language files fall back to the default
-        language automatically.
+        ("en"). An override counts only for its own language; missing
+        per-language files fall back to the default language automatically.
 
         ``subject`` may be provided explicitly; otherwise it is derived
         from the slug's default (or the tenant override) and rendered
@@ -367,10 +324,8 @@ class EmailService:
 
         from_address = _from_address(from_name, from_email)
 
-        language, language_explicit = self._resolve_send_language(language)
-
         rendered = self._render_body(
-            slug, context, language, language_explicit=language_explicit
+            slug, context, self._resolve_send_language(language)
         )
         if rendered is None:
             return False
@@ -452,8 +407,8 @@ class EmailService:
             ",".join(str(row.id) for row in log_rows) or "-",
         )
 
-    def _resolve_send_language(self, language: str | None) -> tuple[str, bool]:
-        """Resolve the effective send language and whether it was explicit.
+    def _resolve_send_language(self, language: str | None) -> str:
+        """Resolve the effective send language.
 
         Resolution order: explicit (normalized) > tenant default >
         ``DEFAULT_LANGUAGE``. ``normalize_language`` maps aliases ('deu',
@@ -462,12 +417,6 @@ class EmailService:
         (the field is an unvalidated CharField) falls through to the
         tenant/default resolution instead of silently mis-resolving the
         template.
-
-        The returned ``language_explicit`` flag is True when the caller
-        named a language that normalized to a supported code — the resolver
-        lets the shipped file in that language outrank a fallback-language DB
-        override. A language resolved from the tenant default keeps the plain
-        order.
         """
         from apps.notifications.template_spec import (
             DEFAULT_LANGUAGE,
@@ -475,7 +424,6 @@ class EmailService:
         )
 
         language = normalize_language(language)
-        language_explicit = language is not None
         if language is None:
             from apps.shared.tenant_urls import current_tenant
 
@@ -485,15 +433,10 @@ class EmailService:
             language = normalize_language(getattr(tenant, "tenant_language", None))
         if language is None:
             language = DEFAULT_LANGUAGE
-        return language, language_explicit
+        return language
 
     def _render_body(
-        self,
-        slug: str,
-        context: dict,
-        language: str,
-        *,
-        language_explicit: bool,
+        self, slug: str, context: dict, language: str
     ) -> tuple[str, str, str, str] | None:
         """Render (subject_tpl, html, text, log_template_name) for the send.
 
@@ -501,9 +444,7 @@ class EmailService:
         caller can short-circuit with ``return False``.
         """
         try:
-            return _resolve_template(
-                slug, context, language, language_explicit=language_explicit
-            )
+            return _resolve_template(slug, context, language)
         except (
             TemplateDoesNotExist,
             TemplateSyntaxError,

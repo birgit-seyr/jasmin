@@ -114,20 +114,23 @@ def _tenant_schema_or_409(tenant):
 
 
 def _validate_role_selection(roles: list[str]) -> None:
-    """Refuse a role list that is empty or an unusable combination.
+    """Refuse a role list that is empty, names an unknown role or is an unusable
+    combination.
 
     A role-less account can sign in but reach nothing, and no later permission
-    check grants it anything, so at least one role is required.
+    check grants it anything, so at least one role is required. A typo'd role is
+    a 400, never silently filtered into a different effective role set.
     """
-    from apps.accounts.services.user_admin_service import ensure_no_member_role
     from apps.authz.roles import validate_role_combination
 
     if not roles:
-        raise InvalidRoles("Select at least one role for the new user.", field="roles")
+        raise InvalidRoles("Select at least one role.", field="roles")
+    invalid_roles = set(roles) - VALID_ROLES
+    if invalid_roles:
+        raise InvalidRoles(f"Invalid roles: {', '.join(sorted(invalid_roles))}")
     combo_err = validate_role_combination(roles)
     if combo_err:
         raise InvalidRoles(combo_err)
-    ensure_no_member_role(roles)
 
 
 class TenantManagementViewSet(ViewSet):
@@ -661,7 +664,10 @@ class TenantManagementViewSet(ViewSet):
         roles = data.get("roles", [])
         reseller_id = data.get("reseller_id") or None
 
+        from apps.accounts.services.user_admin_service import ensure_no_member_role
+
         _validate_role_selection(roles)
+        ensure_no_member_role(roles)
 
         if reseller_id and "customer" not in roles:
             raise InvalidRoles(
@@ -680,12 +686,6 @@ class TenantManagementViewSet(ViewSet):
                 # and would otherwise slip past this check into the constraint.
                 if user_model.objects.filter(email__iexact=email).exists():
                     raise UserEmailExists()
-
-                invalid_roles = set(roles) - VALID_ROLES
-                if invalid_roles:
-                    raise InvalidRoles(
-                        f"Invalid roles: {', '.join(sorted(invalid_roles))}"
-                    )
 
                 # Atomic so a reseller-link failure (ResellerNotFound /
                 # ResellerAlreadyLinked) rolls back the just-created privileged
@@ -785,17 +785,10 @@ class TenantManagementViewSet(ViewSet):
             another_active_admin_remains,
             ensure_member_role_matches_record,
         )
-        from apps.authz.roles import Role, validate_role_combination
+        from apps.authz.roles import Role
 
-        # Reject unknown roles (mirrors create_user + the in-tenant
-        # update_user_admin) — a typo'd role must be a 400, never silently
-        # filtered into a different effective role set.
-        invalid_roles = set(roles) - VALID_ROLES
-        if invalid_roles:
-            raise InvalidRoles(f"Invalid roles: {', '.join(sorted(invalid_roles))}")
-        combo_err = validate_role_combination(roles)
-        if combo_err:
-            raise InvalidRoles(combo_err)
+        # ``force`` lifts only the last-admin check below.
+        _validate_role_selection(roles)
 
         user_model = get_user_model()
 

@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 
 from apps.shared.languages import DEFAULT_LANGUAGE_CODE, SUPPORTED_LANGUAGE_CODES
 
-# Languages we ship templates for. The first one is the fallback when a
-# requested language has no on-disk file or DB override. Derived from the
+# Languages we ship templates for. DEFAULT_LANGUAGE is the fallback when a
+# requested language has no on-disk file. Derived from the
 # single source in apps/shared/languages.py so this and the accounts
 # user_language choices can't drift.
 SUPPORTED_LANGUAGES: tuple[str, ...] = SUPPORTED_LANGUAGE_CODES

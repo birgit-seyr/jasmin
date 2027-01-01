@@ -100,7 +100,8 @@ class Sync:
 
     def __init__(self, tenant: Tenant) -> None:
         self.tenant = tenant
-        self.user = JasminUserFactory(roles=["office", "admin"])
+        # The host gives the user who opens the page this one role of jasmin's.
+        self.user = JasminUserFactory(roles=["admin"])
 
     def send(
         self,
@@ -224,10 +225,13 @@ def synced(sync) -> dict[str, str]:
     return ids
 
 
-def _deliveries_csv(quantity: int | None, week: int = 10) -> bytes:
+def _deliveries_csv(
+    quantity: int | None, week: int = 10, note: str | None = None
+) -> bytes:
     """The week's amounts as the sync writes them; only the header for a week
-    without deliveries (``None``)."""
-    row = {
+    without deliveries (``None``). Where the same bytes were refused, the sync
+    adds a last column with a ``note`` that makes the file a new one."""
+    row: dict[str, Any] = {
         "year": 2026,
         "delivery_week": week,
         "delivery_station_code": "Hofladen",
@@ -235,6 +239,8 @@ def _deliveries_csv(quantity: int | None, week: int = 10) -> bytes:
         "variation_code": "Ernteanteil / M-Ernteanteil",
         "quantity": quantity,
     }
+    if note is not None:
+        row["note"] = note
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=list(row))
     writer.writeheader()
@@ -383,6 +389,53 @@ class TestTheHostsSync:
 
         stored = Tenant.objects.filter(pk=tenant.pk).values(*details).get()
         assert stored == details
+
+    def test_it_writes_details_the_farm_left_empty(self, sync, tenant):
+        """The host sends every detail, an unset one as empty text."""
+        details = {
+            "name": "Hof Sonnenwiese e.V.",
+            "address": "",
+            "zip_code": "",
+            "city": "",
+            "email": "",
+            "phone_number": "",
+            "website": "",
+        }
+
+        sync.update(TenantViewSet, tenant.pk, details)
+
+        stored = Tenant.objects.filter(pk=tenant.pk).values(*details).get()
+        assert stored == details
+
+    def test_it_sends_a_changed_delivery_cycle(self, sync, synced):
+        """Also while the share type has imported amounts; nothing else of it
+        changes."""
+        _import_week(sync, _deliveries_csv(12))
+        kept = ("name", "short_name", "share_option", "valid_from", "valid_until")
+        stored = ShareType.objects.filter(pk=synced["share_type"])
+        before = stored.values(*kept).get()
+
+        sync.update(
+            ShareTypeViewSet,
+            synced["share_type"],
+            {"delivery_cycle": DeliveryCycleOptions.ODD_WEEKS},
+        )
+
+        assert stored.get().delivery_cycle == DeliveryCycleOptions.ODD_WEEKS
+        assert stored.values(*kept).get() == before
+
+    def test_it_creates_a_share_type_without_a_cycle_jasmin_knows(self, sync):
+        share_type = sync.create(
+            ShareTypeViewSet,
+            {
+                "name": "Eieranteil",
+                "short_name": "Eieranteil",
+                "delivery_cycle": None,
+                "valid_from": CREATED_MONDAY,
+            },
+        )
+
+        assert ShareType.objects.get(pk=share_type).delivery_cycle is None
 
     def test_it_updates_what_it_keeps(self, sync, synced):
         sync.update(
@@ -841,4 +894,19 @@ class TestTheHostsSync:
 
         assert (
             ExternalShareDemand.objects.get(year=2026, delivery_week=10).quantity == 12
+        )
+
+    def test_a_file_with_a_note_column_brings_the_amounts_it_repeats(
+        self, sync, synced
+    ):
+        _import_week(sync, _deliveries_csv(5))
+        _import_week(sync, _deliveries_csv(6))
+
+        batch = _import_week(
+            sync, _deliveries_csv(5, note="Tapir-Sync 2026-03-04T12:00:00+01:00")
+        )
+
+        assert batch.status == ShareImportBatch.STATUS_APPLIED
+        assert (
+            ExternalShareDemand.objects.get(year=2026, delivery_week=10).quantity == 5
         )

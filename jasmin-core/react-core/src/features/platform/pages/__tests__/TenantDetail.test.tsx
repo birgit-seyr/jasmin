@@ -687,17 +687,27 @@ describe("TenantDetail role editing", () => {
     expect(api.patch).not.toHaveBeenCalled();
   });
 
+  it("can't save a user without any role", async () => {
+    const { user, row } = await openRoleEditor(OLLY.email);
+    const save = within(row).getByRole("button", { name: "Save roles" });
+
+    await user.click(within(row).getByRole("checkbox", { name: "member" }));
+    expect(save).toBeDisabled();
+
+    await user.click(within(row).getByRole("checkbox", { name: "office" }));
+    expect(save).toBeEnabled();
+  });
+
   it("reports a failed role update and keeps the editor open", async () => {
-    api.patch.mockRejectedValue(apiError("A user needs at least one role."));
+    api.patch.mockRejectedValue(apiError("This user belongs to a member."));
     const { user, row } = await openRoleEditor(OLLY.email);
 
+    await user.click(within(row).getByRole("checkbox", { name: "office" }));
     await user.click(within(row).getByRole("checkbox", { name: "member" }));
     await user.click(within(row).getByRole("button", { name: "Save roles" }));
 
     await waitFor(() =>
-      expect(notify.error).toHaveBeenCalledWith(
-        "A user needs at least one role.",
-      ),
+      expect(notify.error).toHaveBeenCalledWith("This user belongs to a member."),
     );
     await waitFor(() =>
       expect(

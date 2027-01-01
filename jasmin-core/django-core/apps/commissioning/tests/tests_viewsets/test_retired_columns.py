@@ -1,8 +1,9 @@
-"""Retired columns: gone from the API, accepted and ignored on write.
+"""Retired columns: gone from the database and the API, accepted and ignored on
+write.
 
-Nothing acts on them, so they are no model fields, but the columns stay in the
-database for a release that still reads and writes them. A tab of such a release
-sends them back with a row it loaded, and its save must go through.
+Nothing acts on them. A tab of a release that still had them sends them back with
+a row it loaded, and its save must go through. ``test_members_viewsets.py`` holds
+that for a member's bank details.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from apps.commissioning.models import (
+    Member,
     Order,
     OrdersDeliveryDay,
     Season,
@@ -37,18 +39,38 @@ ARTICLE_ECHO = {
 }
 
 
+@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("model", "retired"),
     [
+        (Member, {"iban", "account_owner"}),
         (Season, {"weeks_without_delivery"}),
-        (ShareArticle, set(ARTICLE_ECHO)),
+        (
+            ShareArticle,
+            {
+                "seller_2_id",
+                "default_offer_unit",
+                "default_harvesting_unit",
+                "default_packing_boxes_unit",
+                "default_market_unit",
+            },
+        ),
         (SharesDeliveryDay, {"acronym"}),
         (OrdersDeliveryDay, {"acronym"}),
         (Order, {"last_possible_ordering_day"}),
     ],
 )
-def test_retired_columns_are_no_model_fields(model, retired):
-    assert retired.isdisjoint({field.name for field in model._meta.fields})
+def test_retired_columns_are_gone(tenant, model, retired):
+    with connection.cursor() as cursor:
+        columns = {
+            column.name
+            for column in connection.introspection.get_table_description(
+                cursor, model._meta.db_table
+            )
+        }
+
+    assert {field.column for field in model._meta.concrete_fields} <= columns
+    assert columns.isdisjoint(retired)
 
 
 @pytest.mark.django_db
@@ -121,18 +143,3 @@ class TestRetiredColumnsOnWrite:
         assert resp.status_code == status.HTTP_200_OK, resp.data
         assert "last_possible_ordering_day" not in resp.data
         assert Order.objects.filter(reseller=reseller).exists()
-
-
-@pytest.mark.django_db
-def test_a_new_season_stores_no_weeks_in_the_retired_column(tenant):
-    """The insert leaves the ``NOT NULL`` column out, so the database fills it."""
-    season = SeasonFactory()
-
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT weeks_without_delivery FROM commissioning_season WHERE id = %s",
-            [season.pk],
-        )
-        row = cursor.fetchone()
-
-    assert row == ([],)

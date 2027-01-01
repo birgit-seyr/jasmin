@@ -416,6 +416,21 @@ describe("Absences", () => {
     await waitFor(() => expect(cross("Pia", THURSDAY)).not.toBeChecked());
   });
 
+  it("takes a refused cross back when the reload fails as well", async () => {
+    vi.spyOn(message, "error").mockImplementation(noToast);
+    staffApi.saveEmployeeWeek.mockRejectedValue(new Error("offline"));
+    const { user } = renderPage();
+    await screen.findByText("Pia");
+    staffApi.fetchWeek.mockRejectedValue(new Error("offline"));
+
+    await user.click(cross("Pia", THURSDAY));
+
+    await waitFor(() => expect(staffApi.fetchWeek).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(cross("Pia", THURSDAY)).toBeEnabled());
+    expect(cross("Pia", THURSDAY)).not.toBeChecked();
+    expect(cross("Pia", TUESDAY)).toBeChecked();
+  });
+
   it("leaves the absences of the HR system's employees to the sync", async () => {
     renderPage();
     await screen.findByText("Pia");

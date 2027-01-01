@@ -17,7 +17,7 @@ class LanguageChoices(models.TextChoices):
     DE = "de", "German"
 
 
-# The fallback when a requested language has no on-disk template or DB override.
+# The fallback when a requested language has no on-disk template.
 DEFAULT_LANGUAGE_CODE: str = LanguageChoices.EN.value
 
 # Tuple of bare codes (e.g. ("en", "de")) for membership checks.

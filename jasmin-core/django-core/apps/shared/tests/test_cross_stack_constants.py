@@ -42,6 +42,7 @@ STATISTICS_RANGE_MODULE = (
 SUBSCRIPTION_FORM_MODULE = (
     REACT_SRC / "features" / "abos" / "modals" / "NewSubscriptionModal.tsx"
 )
+PASSWORD_POLICY_MODULE = REACT_SRC / "shared" / "utils" / "passwordPolicy.ts"
 
 
 def _numeric_const(path: Path, name: str) -> float:
@@ -119,4 +120,18 @@ class TestSubscriptionQuantityMatchesTheServerLimit:
         assert (
             _numeric_const(SUBSCRIPTION_FORM_MODULE, "MAX_SHARES_AWAITING_CONFIRMATION")
             == MAX_SHARES_AWAITING_CONFIRMATION
+        )
+
+
+class TestPasswordLengthMatchesTheServer:
+    def test_the_forms_minimum_matches_the_server_validator(self, settings):
+        """Every form for a new password stops at this length, so a shorter one
+        is refused at the field and not by the server after sending."""
+        [min_length] = [
+            validator["OPTIONS"]["min_length"]
+            for validator in settings.AUTH_PASSWORD_VALIDATORS
+            if validator["NAME"].endswith(".MinimumLengthValidator")
+        ]
+        assert (
+            _numeric_const(PASSWORD_POLICY_MODULE, "PASSWORD_MIN_LENGTH") == min_length
         )

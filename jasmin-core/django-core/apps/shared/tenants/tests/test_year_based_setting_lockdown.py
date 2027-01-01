@@ -126,14 +126,15 @@ class TestYearBasedSettingLockDown:
         assert resp.status_code == status.HTTP_200_OK
 
     # ---- Same value (no-op) -------------------------------------------
-    def test_same_value_allowed_even_with_documents(self, api_client, tenant):
+    @pytest.mark.parametrize("echoed", [False, 0, "False"])
+    def test_same_value_allowed_even_with_documents(self, api_client, tenant, echoed):
         """Re-submitting the same value is not a 'change' — should be allowed."""
         _ensure_settings(tenant, order_numbers_start_new_at_year_change=False)
         reseller = ResellerFactory()
         OrderFactory(reseller=reseller)
 
         resp = _update_settings(
-            api_client, tenant, order_numbers_start_new_at_year_change=False
+            api_client, tenant, order_numbers_start_new_at_year_change=echoed
         )
         assert resp.status_code == status.HTTP_200_OK
 

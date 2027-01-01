@@ -1,7 +1,7 @@
 /**
- * ConfigurationDeliveryExceptions: the sizes a delivery pause is picked for.
- * The table is stubbed to capture its columns; the page's size select is what
- * is under test.
+ * ConfigurationDeliveryExceptions: the sizes a delivery pause is picked for,
+ * and what the page tells its table about a failed load. The table is stubbed
+ * to capture its props.
  */
 
 import { render } from "@testing-library/react";
@@ -29,11 +29,14 @@ vi.mock("@features/commissioning/components/OpenShareTypeVariationsButton", () =
   default: () => null,
 }));
 
+const periods = vi.hoisted(() => ({ isError: false, refetch: vi.fn() }));
+
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   useCommissioningDeliveryExceptionPeriodsList: () => ({
-    data: [],
-    refetch: vi.fn(),
+    data: periods.isError ? undefined : [],
+    refetch: periods.refetch,
     isLoading: false,
+    isError: periods.isError,
   }),
   commissioningDeliveryExceptionPeriodsCreate: vi.fn(),
   commissioningDeliveryExceptionPeriodsDestroy: vi.fn(),
@@ -42,10 +45,15 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 
 vi.mock("@shared/auth", () => ({ useRoles: () => ({ isOffice: true }) }));
 
-let capturedColumns: EditableColumnConfig[] = [];
+interface TableProps {
+  columns: EditableColumnConfig[];
+  loadError?: boolean;
+  onRetry?: () => void;
+}
+let tableProps: TableProps = { columns: [] };
 vi.mock("@shared/tables", () => ({
-  EditableTable: (props: { columns: EditableColumnConfig[] }) => {
-    capturedColumns = props.columns;
+  EditableTable: (props: TableProps) => {
+    tableProps = props;
     return null;
   },
   isUnprotectedRow: () => true,
@@ -86,7 +94,7 @@ vi.mock("@hooks/columns/useTimeBoundColumns", () => ({
 import ConfigurationDeliveryExceptions from "../ConfigurationDeliveryExceptions";
 
 const sizeColumn = () =>
-  capturedColumns.find((column) => column.key === "share_type_variation_string");
+  tableProps.columns.find((column) => column.key === "share_type_variation_string");
 
 const sizeOptionLabels = () => {
   const options = sizeColumn()?.options;
@@ -94,7 +102,27 @@ const sizeOptionLabels = () => {
 };
 
 beforeEach(() => {
-  capturedColumns = [];
+  tableProps = { columns: [] };
+  periods.isError = false;
+  periods.refetch.mockReset();
+});
+
+describe("ConfigurationDeliveryExceptions load", () => {
+  it("tells the table a failed load and loads again on its retry", () => {
+    periods.isError = true;
+
+    render(<ConfigurationDeliveryExceptions />);
+
+    expect(tableProps.loadError).toBe(true);
+    tableProps.onRetry!();
+    expect(periods.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports no failure for a farm without delivery pauses", () => {
+    render(<ConfigurationDeliveryExceptions />);
+
+    expect(tableProps.loadError).toBe(false);
+  });
 });
 
 describe("ConfigurationDeliveryExceptions size select", () => {

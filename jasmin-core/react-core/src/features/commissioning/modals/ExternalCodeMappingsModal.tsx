@@ -62,6 +62,7 @@ export default function ExternalCodeMappingsModal({
   const {
     data: mappingsData,
     isLoading,
+    isError,
     refetch,
   } = useCommissioningExternalCodeMappingsList(
     {},
@@ -265,6 +266,8 @@ export default function ExternalCodeMappingsModal({
         apiFunctions={apiFunctions}
         initialData={data}
         loading={isLoading}
+        loadError={isError}
+        onRetry={() => void refetch()}
         onSaveSuccess={() => void refetch()}
         onDeleteSuccess={() => void refetch()}
         focusIndex="external_code"

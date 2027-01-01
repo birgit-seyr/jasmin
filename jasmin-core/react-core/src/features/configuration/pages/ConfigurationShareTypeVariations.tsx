@@ -35,6 +35,7 @@ import type {
 import {
   DateRangeStatusLegend,
   ExplainerText,
+  LoadFailedAlert,
   LoadingState,
   PageHeader,
   ToolTipIcon,
@@ -97,8 +98,11 @@ function ShareTypeTable({ shareOption, columns }: ShareTypeTableProps) {
     [shareOption],
   );
 
-  const { data: rawData, isLoading } =
-    useCommissioningShareTypesList(listParams);
+  const {
+    data: rawData,
+    isLoading,
+    isError,
+  } = useCommissioningShareTypesList(listParams);
   // Directional cast at the orval boundary: rows gain the table-only
   // ``key`` field.
   const data = useMemo(() => (rawData ?? []) as ShareTypeRecord[], [rawData]);
@@ -230,6 +234,8 @@ function ShareTypeTable({ shareOption, columns }: ShareTypeTableProps) {
         apiFunctions={apiFunctions}
         initialData={data}
         loading={isLoading}
+        loadError={isError}
+        onRetry={invalidateShareTypesList}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         permissions={permissions}
@@ -532,8 +538,11 @@ export default function ConfigurationShareTypeVariations() {
     ],
   );
 
-  const { data: allShareTypes, isLoading: loadingShareTypes } =
-    useCommissioningShareTypesList();
+  const {
+    data: allShareTypes,
+    isError: shareTypesFailed,
+    refetch: refetchShareTypes,
+  } = useCommissioningShareTypesList();
   const unassignedShareTypes = useUnassignedShareTypes();
   // A share option the office starts in this visit, before its first share
   // type is saved.
@@ -550,7 +559,8 @@ export default function ConfigurationShareTypeVariations() {
         withShareTypes.has(option) || addedShareOptions.includes(option),
     );
   }, [allShareTypes, addedShareOptions]);
-  const addableShareOptions = offersShareTypes
+  // Until the share types are known, an option may already have some.
+  const addableShareOptions = offersShareTypes && allShareTypes
     ? Object.values(ShareTypeEnum).filter(
         (option) => !shownShareOptions.includes(option),
       )
@@ -580,9 +590,7 @@ export default function ConfigurationShareTypeVariations() {
           }
         />
       )}
-      {loadingShareTypes ? (
-        <LoadingState />
-      ) : (
+      {allShareTypes ? (
         shownShareOptions.map((option) => (
           <Card
             key={option}
@@ -593,6 +601,10 @@ export default function ConfigurationShareTypeVariations() {
             <ShareTypeTable shareOption={option} columns={shareTypeColumns} />
           </Card>
         ))
+      ) : shareTypesFailed ? (
+        <LoadFailedAlert onRetry={() => void refetchShareTypes()} />
+      ) : (
+        <LoadingState />
       )}
 
       <ShareTypeVariationModal

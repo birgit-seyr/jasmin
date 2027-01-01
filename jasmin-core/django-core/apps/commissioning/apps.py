@@ -40,10 +40,16 @@ class CommissioningConfig(AppConfig):
             Subscription,
         )
 
+        # Named here rather than left to ``AUDITLOG_MASK_CALLABLE``: a host
+        # application brings its own settings, and auditlog's default mask keeps
+        # the second half of each value.
+        mask_callable = "apps.shared.pii_masking.mask_for_audit_log"
+
         # Member: full audit, but mask contact-detail fields so the raw values
         # never leak into the audit log itself.
         auditlog.register(
             Member,
+            mask_callable=mask_callable,
             mask_fields=[
                 "email",
                 "email_2",
@@ -73,6 +79,7 @@ class CommissioningConfig(AppConfig):
         # anonymization act on real rows instead of an empty set.
         auditlog.register(
             ContactEntity,
+            mask_callable=mask_callable,
             mask_fields=[
                 "iban",
                 "email",
@@ -89,6 +96,7 @@ class CommissioningConfig(AppConfig):
         )
         auditlog.register(
             Reseller,
+            mask_callable=mask_callable,
             mask_fields=[
                 "invoice_address",
                 "invoice_plz",
@@ -100,18 +108,24 @@ class CommissioningConfig(AppConfig):
 
         auditlog.register(
             CoopShare,
+            mask_callable=mask_callable,
             mask_fields=["note", "cancellation_reason", "admin_rejection_reason"],
         )
-        auditlog.register(CoopShareTransfer, mask_fields=["note"])
+        auditlog.register(
+            CoopShareTransfer, mask_callable=mask_callable, mask_fields=["note"]
+        )
         # ``notification_token`` is the credential of an open waiting-list
         # offer; the status and timestamps beside it record the offer.
         auditlog.register(
             Subscription,
+            mask_callable=mask_callable,
             mask_fields=["cancellation_reason", "admin_rejection_reason"],
             exclude_fields=["notification_token"],
         )
         # joker_taken changes etc.
-        auditlog.register(ShareDelivery, mask_fields=["note"])
+        auditlog.register(
+            ShareDelivery, mask_callable=mask_callable, mask_fields=["note"]
+        )
         auditlog.register(PaymentCycle)
         # A size's capacity, packing, validity and prices decide what members
         # get, pay and the farm packs, so who changed them is worth keeping.
@@ -139,7 +153,9 @@ class CommissioningConfig(AppConfig):
         # captured. ``body_sha256`` is excluded — it's derived from
         # ``body`` and would just duplicate the diff line.
         auditlog.register(ConsentDocument, exclude_fields=["body_sha256"])
-        auditlog.register(ConsentRecord, mask_fields=["revoked_reason"])
+        auditlog.register(
+            ConsentRecord, mask_callable=mask_callable, mask_fields=["revoked_reason"]
+        )
 
         # The tenant payload reports the packing mode the share sizes are
         # packed in, and the tenant settings refuse a stored pure mode that a

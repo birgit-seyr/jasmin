@@ -53,6 +53,7 @@ import {
 } from "@shared/ui";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
+import { writeSavedRowIntoQuery } from "@shared/utils/writeIntoQuery";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Modal, Space } from "antd";
 import dayjs from "dayjs";
@@ -478,13 +479,10 @@ export default function ShareTypeVariationModal({
   // table's ``loading`` uses ``isFetching`` so a revisit (cached under the
   // global staleTime:0) shows a grid refresh spinner instead of silently
   // swapping stale rows for fresh ones.
-  const {
-    data: rawData,
-    isLoading: loading,
-    isFetching,
-  } = useCommissioningShareTypeVariationsList(listParams, {
-    query: { enabled: open && !!share_type },
-  });
+  const { data: rawData, isLoading: loading, isFetching, isError } =
+    useCommissioningShareTypeVariationsList(listParams, {
+      query: { enabled: open && !!share_type },
+    });
 
   const data = useMemo(
     () =>
@@ -526,13 +524,11 @@ export default function ShareTypeVariationModal({
     (record: TableRecord, action: "create" | "update") => {
       if (action === "update") {
         // The table hands an update's response over as it came.
-        const saved = record as unknown as ShareTypeVariation;
-        queryClient.setQueryData<ShareTypeVariation[]>(
+        writeSavedRowIntoQuery(
+          queryClient,
           getCommissioningShareTypeVariationsListQueryKey(listParams),
-          (rows) =>
-            rows?.map((row) =>
-              row.id === saved.id ? { ...row, ...saved } : row,
-            ),
+          record,
+          action,
         );
       }
       const before = data.find((row) => row.id === record.id);
@@ -812,6 +808,8 @@ export default function ShareTypeVariationModal({
               apiFunctions={apiFunctions}
               initialData={data}
               loading={isFetching}
+              loadError={isError}
+              onRetry={invalidateData}
               // Invalidate on save AND delete. ``onDataChange`` is
               // deliberately NOT wired — it would fire on every
               // local-state change (each keystroke during edit) and

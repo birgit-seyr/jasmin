@@ -4,6 +4,7 @@ import axiosService from "@shared/services/api";
 import { SUPER_ADMIN_ENDPOINTS } from "@features/platform/services/superAdmin";
 import { SUPPORTED_LANGUAGES } from "@shared/i18n/languages";
 import { getErrorMessage } from "@shared/utils/apiError";
+import { PASSWORD_MIN_LENGTH } from "@shared/utils/passwordPolicy";
 
 interface CreateTenantModalProps {
   onClose: () => void;
@@ -186,7 +187,7 @@ export default function CreateTenantModal({ onClose, onSuccess }: CreateTenantMo
                 setFormData({ ...formData, admin_password: e.target.value })
               }
               required
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               className="sa-form-input"
             />
           </div>

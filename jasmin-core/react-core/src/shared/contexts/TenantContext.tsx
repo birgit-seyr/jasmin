@@ -211,7 +211,9 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
       ...(data as unknown as TenantData),
       slug: getTenantFromDomain(),
     };
-    setCurrentTenant(tenantData);
+    // Only called while no tenant is known, and several tries may overlap: a
+    // late answer must not replace a tenant that already has its settings.
+    setCurrentTenant((prev) => prev ?? tenantData);
     setError(null);
     return tenantData;
   }, [getTenantFromDomain]);
@@ -358,13 +360,25 @@ export const TenantProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [currentTenant?.id, refreshTenantFull, loadSlimTenant]);
 
-  // A start without a connection leaves no tenant: load it as soon as the
-  // browser is back online.
+  // A failed start leaves no tenant, and without one every setting reads as its
+  // default: try again shortly after, when the tab is shown again and as soon
+  // as the browser is back online.
   useEffect(() => {
     if (isPlatformDomain() || currentTenant || !error) return;
     const retry = () => void refreshTenant();
+    const retryWhenVisible = () => {
+      if (document.visibilityState === "visible") retry();
+    };
+    const timers = [2_000, 5_000, 15_000].map((delay) =>
+      window.setTimeout(retry, delay),
+    );
     window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
+    document.addEventListener("visibilitychange", retryWhenVisible);
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retryWhenVisible);
+    };
   }, [currentTenant, error, refreshTenant]);
 
   // Get tenant setting. One directional cast to the overloaded getter:

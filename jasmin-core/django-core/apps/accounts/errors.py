@@ -122,12 +122,12 @@ class AdminUserError(BadRequestError):
 
 
 class AdminUserRolesRequired(BadRequestError):
-    """A Configuration → Users create arrived with no role.
+    """A Configuration → Users create or role change arrived with no role.
 
-    What the new login may do is the whole point of the payload, so it has to
-    be an explicit choice. An empty list would otherwise fall through to the
-    invitation helper's member default and mint a member login from a surface
-    that never creates members.
+    What the login may do has to be an explicit choice: one without a role can
+    sign in but reach nothing. On creation an empty list would even fall through
+    to the invitation helper's member default and mint a member login from a
+    surface that never creates members.
     """
 
     code = "admin_user.roles_required"

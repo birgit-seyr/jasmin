@@ -32,6 +32,7 @@ from django_tenants.utils import schema_context
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.accounts.models import JasminUser
+from apps.accounts.serializers import LoginRequestSerializer
 from apps.commissioning.tests.conftest import make_step_up_token
 from apps.commissioning.tests.factories import (
     JasminUserFactory,
@@ -696,6 +697,34 @@ class TestCreateUser:
         with schema_context(tenant.schema_name):
             assert JasminUser.objects.filter(email="user.mixed@example.com").exists()
 
+    def test_a_password_typed_with_spaces_signs_in_at_the_tenant(
+        self, factory, tenant, super_admin
+    ):
+        typed = f" {_STRONG_PW} "
+        email = "spaces@example.com"
+        request = factory.post(
+            f"/tenants/{tenant.id}/create-user/",
+            {
+                "first_name": "Two",
+                "last_name": "Spaces",
+                "email": email,
+                "password": typed,
+                "roles": ["office"],
+            },
+            format="json",
+        )
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        response = _dispatch({"post": "create_user"}, request, pk=tenant.id)
+        assert response.status_code == 201, response.data
+
+        login = LoginRequestSerializer(data={"email": email, "password": typed})
+        login.is_valid(raise_exception=True)
+        with schema_context(tenant.schema_name):
+            created = JasminUser.objects.get(email=email)
+            assert created.check_password(login.validated_data["password"])
+
     def test_requires_step_up_without_claim(self, factory, tenant, super_admin):
         """Creating a user (roles can include ``admin``) is gated: without a
         fresh step-up claim the request is refused before any user is created."""
@@ -812,6 +841,30 @@ class TestUpdateUserRoles:
         assert response.data["code"] == "super_admin.invalid_roles"
         target.refresh_from_db()
         assert set(target.roles) == {"office"}
+
+    @pytest.mark.parametrize("force", [False, True])
+    def test_rejects_taking_the_last_role(self, factory, tenant, super_admin, force):
+        target = JasminUserFactory(roles=["office"])
+        request = factory.patch(
+            f"/tenants/{tenant.id}/users/{target.id}/roles/",
+            {"roles": [], "force": force},
+            format="json",
+        )
+        force_authenticate(
+            request, user=super_admin, token=make_step_up_token(super_admin)
+        )
+        with patch(
+            "apps.shared.super_admin.viewsets.alert_tenant_login_change"
+        ) as alert:
+            response = _dispatch(
+                {"patch": "update_user_roles"}, request, pk=tenant.id, user_id=target.id
+            )
+
+        assert response.status_code == 400
+        assert response.data["code"] == "super_admin.invalid_roles"
+        alert.assert_not_called()
+        target.refresh_from_db()
+        assert target.roles == ["office"]
 
     def test_last_admin_demotion_refused(self, factory, tenant, super_admin):
         """Demoting the tenant's only active admin is refused."""

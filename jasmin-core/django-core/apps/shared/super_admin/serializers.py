@@ -179,7 +179,8 @@ class SuperAdminLoginRequestSerializer(serializers.Serializer):
     """Credentials posted to the super-admin login endpoint."""
 
     email = serializers.EmailField()
-    # trim_whitespace=False: a password is taken verbatim.
+    # trim_whitespace=False: a password is taken verbatim, as ``createsuperadmin``
+    # stores it.
     password = serializers.CharField(trim_whitespace=False, write_only=True)
 
     def validate_email(self, value: str) -> str:
@@ -253,9 +254,8 @@ class CreateTenantAdminRequestSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=PERSON_NAME_MAX_LENGTH)
     last_name = serializers.CharField(max_length=PERSON_NAME_MAX_LENGTH)
     email = serializers.EmailField()
-    # trim_whitespace=False: a password is taken verbatim (matches the
-    # CreateTenantUser serializer).
-    password = serializers.CharField(trim_whitespace=False)
+    # Trimmed, as the tenant's login trims what is typed.
+    password = serializers.CharField()
 
     def validate_email(self, value: str) -> str:
         # ``JasminUser`` stores ``username = email.lower()`` under a unique
@@ -280,9 +280,8 @@ class CreateTenantUserRequestSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=PERSON_NAME_MAX_LENGTH)
     last_name = serializers.CharField(max_length=PERSON_NAME_MAX_LENGTH)
     email = serializers.EmailField()
-    # trim_whitespace=False: a password is taken verbatim — DRF's default would
-    # silently strip surrounding spaces the user typed.
-    password = serializers.CharField(trim_whitespace=False)
+    # Trimmed, as the tenant's login trims what is typed.
+    password = serializers.CharField()
     roles = serializers.ListField(child=serializers.CharField(), required=False)
     reseller_id = serializers.CharField(
         required=False, allow_blank=True, allow_null=True

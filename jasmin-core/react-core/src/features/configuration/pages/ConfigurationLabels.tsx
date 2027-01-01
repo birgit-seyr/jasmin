@@ -8,6 +8,7 @@ import {
   useCommissioningLabelTemplatesList,
   useCommissioningLabelTemplatesUpdate,
 } from "@shared/api/generated/commissioning/commissioning";
+import type { LabelTemplate } from "@shared/api/generated/models";
 import { useLabelFarm } from "@features/commissioning/hooks";
 import { LabelsPDFGenerator } from "@features/commissioning/pdfs";
 import {
@@ -33,6 +34,7 @@ import {
 import { notify } from "@shared/utils";
 import { todayApiDate } from "@shared/utils/apiDate";
 import { getErrorMessage } from "@shared/utils/apiError";
+import { writeIntoQuery } from "@shared/utils/writeIntoQuery";
 import LabelCanvas from "../components/labels/LabelCanvas";
 import LabelElementPanel from "../components/labels/LabelElementPanel";
 import LabelFieldPalette from "../components/labels/LabelFieldPalette";
@@ -101,12 +103,16 @@ export default function ConfigurationLabels() {
       const saved = stored
         ? await update.mutateAsync({ id: stored.id, data })
         : await create.mutateAsync({ data });
-      // Kept as the farm's template at once, so a refetch that fails doesn't
-      // make the next save create a second one.
-      queryClient.setQueryData(getCommissioningLabelTemplatesListQueryKey(), [
-        saved,
-        ...(templates ?? []).filter((template) => template.id !== saved.id),
-      ]);
+      // Kept as the farm's template at once, so neither a refetch that fails nor
+      // one that was read before the save makes the next save create a second one.
+      writeIntoQuery<LabelTemplate[]>(
+        queryClient,
+        getCommissioningLabelTemplatesListQueryKey(),
+        (cached) => [
+          saved,
+          ...(cached ?? []).filter((template) => template.id !== saved.id),
+        ],
+      );
       // An edit made while the save was on its way stays a draft.
       setDraft((current) => (current === savedDraft ? null : current));
       notify.success(t("commissioning.labels.saved"));

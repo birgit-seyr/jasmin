@@ -109,6 +109,8 @@ interface MobileCardListProps<T extends TableRecord> {
   data: T[];
   columns: EditableColumnConfig<T>[];
   loading?: boolean;
+  /** The page's load failed, which the table's banner says: no "no data" then. */
+  loadError?: boolean;
   permissions?: TablePermissions<T>;
   onEdit: (record: T) => void;
   onAdd: () => void;
@@ -128,6 +130,7 @@ function MobileCardList<T extends TableRecord>({
   data,
   columns,
   loading = false,
+  loadError = false,
   permissions = {},
   onEdit,
   onAdd,
@@ -191,7 +194,7 @@ function MobileCardList<T extends TableRecord>({
 
       {activeData.length === 0 ? (
         <div className="mobile-card-empty">
-          {t("table.no_data")}
+          {!loadError && t("table.no_data")}
         </div>
       ) : (
         <>

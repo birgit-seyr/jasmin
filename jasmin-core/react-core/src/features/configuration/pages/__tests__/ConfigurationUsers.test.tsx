@@ -32,7 +32,8 @@ const hookState = vi.hoisted(() => ({
   importedShares: false,
 }));
 const api = vi.hoisted(() => ({
-  users: [] as Record<string, unknown>[],
+  users: [] as Record<string, unknown>[] | undefined,
+  usersFailed: false,
   resend: vi.fn(),
   cancel: vi.fn(),
   resetTwoFactor: vi.fn(),
@@ -62,7 +63,11 @@ vi.mock("@shared/api/generated/auth/auth", () => ({
   authAdminUsersResendInvitationCreate: (id: string) => api.resend(id),
   authAdminUsersResetTwoFactorCreate: (id: string) => api.resetTwoFactor(id),
   getAuthAdminUsersListQueryKey: () => ["/api/auth/admin/users/"],
-  useAuthAdminUsersList: () => ({ data: api.users, isFetching: false }),
+  useAuthAdminUsersList: () => ({
+    data: api.users,
+    isFetching: false,
+    isError: api.usersFailed,
+  }),
 }));
 
 // Renders every column's cell for every row, one test id per row.
@@ -105,7 +110,11 @@ vi.mock("@shared/ui", async () => {
   const toolTipIcon = await vi.importActual<
     typeof import("@shared/ui/ToolTipIcon")
   >("@shared/ui/ToolTipIcon");
+  const loadFailedAlert = await vi.importActual<
+    typeof import("@shared/ui/LoadFailedAlert")
+  >("@shared/ui/LoadFailedAlert");
   return {
+    LoadFailedAlert: loadFailedAlert.default,
     DisabledReasonTooltip: tooltip.default,
     PageHeader: pageHeader.default,
     ToolTipIcon: toolTipIcon.default,
@@ -153,13 +162,14 @@ function renderPage() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <ConfigurationUsers />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 // The button's accessible name also carries its mail icon's label.
@@ -173,6 +183,7 @@ beforeEach(() => {
   hookState.onboardingMode = false;
   hookState.smtpConfigured = true;
   hookState.importedShares = false;
+  api.usersFailed = false;
   api.users = [
     pendingLogin("office-login", ["office"]),
     pendingLogin("customer-login", ["customer", "member"]),
@@ -184,6 +195,31 @@ beforeEach(() => {
   notify.success.mockReset();
   notify.error.mockReset();
   apiError.getErrorMessage.mockReset();
+});
+
+describe("ConfigurationUsers failed load", () => {
+  it("says the logins could not be loaded instead of counting none, and offers a retry", async () => {
+    api.users = undefined;
+    api.usersFailed = true;
+    const client = renderPage();
+    const refetched = vi.spyOn(client, "invalidateQueries");
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByText(/users\.section_staff/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(refetched).toHaveBeenCalledWith({
+      queryKey: ["/api/auth/admin/users/"],
+    });
+  });
+
+  it("keeps the logins it has when a later refresh fails", () => {
+    api.usersFailed = true;
+    renderPage();
+
+    expect(screen.getByTestId("user-row-office-login")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
 });
 
 describe("ConfigurationUsers resend invitation", () => {

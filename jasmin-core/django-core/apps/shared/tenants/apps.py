@@ -23,8 +23,9 @@ class TenantsConfig(AppConfig):
     # Tenant-lifecycle changes are covered by the structured event log
     # instead: the super-admin's ``tenant.created`` / ``tenant.updated`` /
     # ``tenant.admin_created`` / ``user.roles_changed`` lines (``super_admin``
-    # logger), a tenant admin's ``tenant.updated`` (``apps.shared.tenants``)
-    # and ``email_config.updated`` (``authz``). In a container they go to
+    # logger), a tenant admin's ``tenant.updated`` (``apps.shared.tenants``),
+    # and ``email_config.updated`` and ``tenant_settings.sensitive_changed``
+    # (``authz``). In a container they go to
     # stdout like every logger, and in production also to the day's log file
     # the backup container copies off-host; on bare metal to auth.log, app.log
     # and security.log respectively.

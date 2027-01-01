@@ -759,9 +759,9 @@ class Subscription(
         blank=True,
         related_name="renewals",
     )
-    # When the office deleted this term's renewal draft: the nightly renewal
-    # then leaves the term alone (``decline_renewal``). A next term linked to
-    # it afterwards clears this.
+    # When the office deleted or rejected this term's renewal draft: the nightly
+    # renewal then leaves the term alone (``decline_renewal``). A next term
+    # linked to it afterwards clears this.
     renewal_declined_at = models.DateTimeField(null=True, blank=True)
 
     # Human-facing chain identifier. ``subscription_number`` is shared across a
@@ -875,11 +875,20 @@ class Subscription(
             if predecessor and predecessor["subscription_number"] is not None:
                 self.subscription_number = predecessor["subscription_number"]
                 self.renewal_generation = predecessor["renewal_generation"] + 1
-                super().save(*args, **kwargs)
-                declined = Subscription.objects.filter(
-                    pk=self.previous_subscription_id, renewal_declined_at__isnull=False
-                )
-                update_and_log(list(declined), renewal_declined_at=None)
+                with transaction.atomic():
+                    # The database allows one renewal per predecessor, and a
+                    # rejected one must not hold that place.
+                    rejected = Subscription.objects.filter(
+                        previous_subscription_id=self.previous_subscription_id,
+                        admin_rejected_at__isnull=False,
+                    ).exclude(pk=self.pk)
+                    update_and_log(list(rejected), previous_subscription=None)
+                    super().save(*args, **kwargs)
+                    declined = Subscription.objects.filter(
+                        pk=self.previous_subscription_id,
+                        renewal_declined_at__isnull=False,
+                    )
+                    update_and_log(list(declined), renewal_declined_at=None)
                 return
             # A renewal must NEVER become a chain root: falling through to the
             # fresh-Max()+1 branch would assign a DIFFERENT number at

@@ -13,6 +13,7 @@ import {
   getErrorMessage,
   getErrorStatus,
 } from "@shared/utils/apiError";
+import { PASSWORD_MIN_LENGTH } from "@shared/utils/passwordPolicy";
 import { PasswordStrengthMeter } from "../components/PasswordStrengthMeter";
 import { passwordConfirmValidator } from "../utils/password";
 import { LanguageSwitcher, LoadFailedAlert, LoadingState } from "@shared/ui";
@@ -172,7 +173,12 @@ export default function SetPasswordPage() {
                     required: true,
                     message: t("auth.set_password.password_required"),
                   },
-                  { min: 10, message: t("auth.set_password.password_min") },
+                  {
+                    min: PASSWORD_MIN_LENGTH,
+                    message: t("auth.set_password.password_min", {
+                      min: PASSWORD_MIN_LENGTH,
+                    }),
+                  },
                 ]}
               >
                 <Input.Password
@@ -184,7 +190,9 @@ export default function SetPasswordPage() {
 
               <PasswordStrengthMeter
                 password={password}
-                hint={t("auth.set_password.password_hint")}
+                hint={t("auth.set_password.password_hint", {
+                  min: PASSWORD_MIN_LENGTH,
+                })}
               />
 
               <Form.Item

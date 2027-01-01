@@ -241,7 +241,7 @@ describe("ResetPasswordPage (integration)", () => {
     expect(serverHit).toBe(false);
   });
 
-  it("enforces the 10-character minimum client-side", async () => {
+  it("enforces the server's 12-character minimum client-side", async () => {
     let serverHit = false;
     server.use(
       http.post("/api/auth/password-reset/confirm/", () => {
@@ -253,8 +253,15 @@ describe("ResetPasswordPage (integration)", () => {
     renderPage();
 
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("auth.reset_password.new_password"), "short");
-    await user.type(screen.getByLabelText("auth.reset_password.confirm_password"), "short");
+    const oneTooShort = "S3cret-pass";
+    await user.type(
+      screen.getByLabelText("auth.reset_password.new_password"),
+      oneTooShort,
+    );
+    await user.type(
+      screen.getByLabelText("auth.reset_password.confirm_password"),
+      oneTooShort,
+    );
     await user.click(
       screen.getByRole("button", {
         name: "auth.reset_password.submit",

@@ -6,7 +6,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Field, Q, QuerySet
 from django.utils import timezone
 from drf_spectacular.utils import (
     OpenApiResponse,
@@ -84,6 +84,19 @@ def _writable_setting_names() -> frozenset[str]:
         for field in TenantSettings._meta.fields
         if field.editable and field.name not in _SYSTEM_SETTINGS_FIELDS
     )
+
+
+def _setting_differs(field_name: str, new_value: Any, stored_value: Any) -> bool:
+    """Whether ``new_value`` would change the setting, compared as the field
+    stores it: 19, "19" and "19.00" are one tax rate. A value the field can't
+    take counts as a change; the validation before the save refuses it."""
+    field = TenantSettings._meta.get_field(field_name)
+    try:
+        return (
+            not isinstance(field, Field) or field.to_python(new_value) != stored_value
+        )
+    except DjangoValidationError:
+        return True
 
 
 # ``get_serializer_class`` branches per caller role (see its docstring) —
@@ -382,7 +395,7 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
             )
 
         if changed_sensitive:
-            logger.info(
+            _security_log.warning(
                 "tenant_settings.sensitive_changed actor=%s tenant=%s ip=%s changes=%s",
                 auth_user(request).id,
                 tenant.schema_name,
@@ -426,7 +439,7 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
                     sensitive_field
                 ).get_default()
             new_value = new_settings_data[sensitive_field]
-            if _normalized_text(new_value) != _normalized_text(old_value):
+            if _setting_differs(sensitive_field, new_value, old_value):
                 changed_sensitive[sensitive_field] = (
                     _normalized_text(old_value),
                     _normalized_text(new_value),
@@ -455,7 +468,10 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
                 getattr(current_settings, setting_field) if current_settings else False
             )
             new_value = new_settings_data[setting_field]
-            if new_value != current_value and documents_exist():
+            if (
+                _setting_differs(setting_field, new_value, current_value)
+                and documents_exist()
+            ):
                 raise YearNumberingLocked(
                     f"The setting '{setting_field}' cannot be changed "
                     f"because {label} already exist.",
@@ -551,7 +567,9 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
             # the locked current version counts as a change — otherwise a
             # stored value that fails a validator would block every unrelated
             # setting the caller does change, with no UI path to repair it.
-            if current_settings is not None and value == getattr(current_settings, key):
+            if current_settings is not None and not _setting_differs(
+                key, value, getattr(current_settings, key)
+            ):
                 continue
             setattr(new_settings, key, value)
             changed_fields.add(key)

@@ -165,6 +165,17 @@ describe("StationBulkPercentagesModal", () => {
     );
   });
 
+  it("says the stations could not be loaded and loads them again", async () => {
+    api.list.mockRejectedValueOnce(new Error("offline"));
+    renderModal();
+
+    await screen.findByText("table.load_failed_title");
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(await screen.findByText("Market hall")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+
   it("adds and deletes no station", async () => {
     renderModal();
     await screen.findByText("Market hall");

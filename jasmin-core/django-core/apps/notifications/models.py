@@ -34,8 +34,9 @@ class EmailTemplate(models.Model):
 
     Lives in the tenant schema (``apps.notifications`` is a TENANT_APP).
     Per-language overrides: a tenant can customize each ``(slug, language)``
-    independently. The default fallback language is English; see
-    ``apps.notifications.template_renderer`` for the lookup order.
+    independently, and an override counts only for its own language; see
+    ``apps.shared.tenants.email_service._resolve_template`` for the lookup
+    order.
     """
 
     slug = models.CharField(max_length=64)

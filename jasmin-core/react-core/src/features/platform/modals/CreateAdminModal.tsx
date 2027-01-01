@@ -3,6 +3,7 @@ import { FormEvent, useState } from "react";
 import axiosService from "@shared/services/api";
 import { SUPER_ADMIN_ENDPOINTS } from "@features/platform/services/superAdmin";
 import { getErrorMessage } from "@shared/utils/apiError";
+import { PASSWORD_MIN_LENGTH } from "@shared/utils/passwordPolicy";
 
 interface CreateAdminModalProps {
   tenantId: string;
@@ -113,7 +114,7 @@ export default function CreateAdminModal({
                 setFormData({ ...formData, password: e.target.value })
               }
               required
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               className="sa-form-input"
             />
           </div>

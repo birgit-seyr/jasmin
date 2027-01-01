@@ -494,6 +494,18 @@ describe("ExternalCodeMappingsModal contents", () => {
     await waitFor(() => expect(spinner()).not.toBeInTheDocument());
   });
 
+  it("says the mappings could not be loaded and loads them again", async () => {
+    api.mappings.mockRejectedValueOnce(new Error("offline"));
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: OPEN_MAPPINGS }));
+
+    await screen.findByText("table.load_failed_title");
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(shownMappings()).toEqual(SHOWN_MAPPINGS));
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+
   it("is titled, says what the mappings are for and explains them", async () => {
     await renderOpen();
 

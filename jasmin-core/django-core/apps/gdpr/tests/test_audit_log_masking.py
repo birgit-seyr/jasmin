@@ -19,6 +19,7 @@ import importlib
 import json
 
 import pytest
+from auditlog.diff import mask_str
 from auditlog.models import LogEntry
 from auditlog.registry import auditlog
 from django.apps import apps as django_apps
@@ -255,7 +256,7 @@ class TestMaskInFullMigration:
             "fields": {"iban": mask, "zip_code": None, "first_name": "Anna"}
         }
 
-    def test_old_entries_read_like_new_ones_afterwards(self, tenant, settings):
+    def test_old_entries_read_like_new_ones_afterwards(self, tenant, monkeypatch):
         """Entries written with auditlog's default mask match, once rewritten,
         the entries the callable writes for the same changes: a value set,
         cleared, created and deleted alike."""
@@ -291,10 +292,10 @@ class TestMaskInFullMigration:
                 )
             return result
 
-        callable_path = settings.AUDITLOG_MASK_CALLABLE
-        settings.AUDITLOG_MASK_CALLABLE = None
-        old_entries = record_changes()
-        settings.AUDITLOG_MASK_CALLABLE = callable_path
+        with monkeypatch.context() as patch:
+            # Each entry looks the callable up by its path.
+            patch.setattr("apps.shared.pii_masking.mask_for_audit_log", mask_str)
+            old_entries = record_changes()
         new_entries = record_changes()
         # The default mask stored the empty values as "**ne".
         assert "**ne" in json.dumps([entry.changes for entry in old_entries])

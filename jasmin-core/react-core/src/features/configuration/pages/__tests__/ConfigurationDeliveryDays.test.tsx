@@ -485,6 +485,33 @@ describe("ConfigurationDeliveryDays order days", () => {
   });
 });
 
+describe("ConfigurationDeliveryDays failed load", () => {
+  it("says the share days could not be loaded and loads them again", async () => {
+    api.listShareDays.mockRejectedValueOnce(new Error("offline"));
+    renderPage();
+
+    await screen.findByText("table.load_failed_title");
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await screen.findAllByText("configuration.acronym_wednesday");
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+
+  it("says the order days could not be loaded and loads only them again", async () => {
+    api.listOrderDays.mockRejectedValueOnce(new Error("offline"));
+    renderPage();
+
+    await screen.findByText("table.load_failed_title");
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument(),
+    );
+    expect(api.listOrderDays).toHaveBeenCalledTimes(2);
+    expect(api.listShareDays).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("ConfigurationDeliveryDays on a farm that hides washing and cleaning", () => {
   it("shows the washing and cleaning days on both tables by default", async () => {
     renderPage();

@@ -106,6 +106,7 @@ export default function ConfigurationDeliveryExceptions() {
     data: periodsData,
     refetch,
     isLoading,
+    isError,
   } = useCommissioningDeliveryExceptionPeriodsList();
   const data = useMemo<TableRecord[]>(
     () => (periodsData ?? []) as unknown as TableRecord[],
@@ -226,6 +227,8 @@ export default function ConfigurationDeliveryExceptions() {
         focusIndex="share_type_variation_string"
         initialData={data}
         loading={isLoading}
+        loadError={isError}
+        onRetry={invalidateData}
         onSaveSuccess={onSaveSuccess}
         onDeleteSuccess={onDeleteSuccess}
         permissions={permissions}
