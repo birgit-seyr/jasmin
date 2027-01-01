@@ -38,7 +38,7 @@ import { DaySelector, WeekSelector } from "@shared/selectors";
 import { useRoles } from "@shared/auth";
 import { useAuth } from "@shared/contexts/AuthContext";
 import { useDateFormat, useTenant, useYearWeekState } from "@hooks/index";
-import { dateForWeekDayNumber } from "@shared/utils";
+import { dateForWeekDayNumber, hasWeekEnded } from "@shared/utils";
 import { computeLineNetto, roundHalfUp } from "@shared/utils/lineNetto";
 import { useOfferTiers } from "@features/commissioning/hooks/useOfferTiers";
 import CustomerOrderHeader from "../components/CustomerOrderHeader";
@@ -187,17 +187,7 @@ export default function CustomerOrderPage() {
     [queryClient, orderParams, offersParams],
   );
 
-  const isPastWeek = useMemo(() => {
-    // Evaluate "now" inside the memo so it can't go stale if the page
-    // outlives a week boundary; its only inputs are the selection.
-    const now = dayjs();
-    const nowYear = now.isoWeekYear();
-    const nowWeek = now.isoWeek();
-    const week = selectedWeek ?? nowWeek;
-    return (
-      selectedYear < nowYear || (selectedYear === nowYear && week < nowWeek)
-    );
-  }, [selectedYear, selectedWeek]);
+  const isPastWeek = hasWeekEnded(selectedYear, selectedWeek);
 
   const isReadOnly = isPastWeek || isOrderingClosed;
 

@@ -295,6 +295,7 @@ const WEEK = "common.week";
 const DELIVERY = "commissioning.delivery_day";
 const NO_BASE = "commissioning.no_base_combination";
 const NO_DELIVERIES = "commissioning.packing_list_no_columns";
+const LOAD_FAILED = "table.load_failed_title";
 const SHOW_TOURS = "commissioning.show_tours";
 const SHOW_STATIONS = "commissioning.show_delivery_stations";
 const OPEN_STATION = "commissioning.edit_delivery_station";
@@ -419,6 +420,20 @@ describe("AmountShareTypeVariations loading", () => {
     expect(toursSwitch()).not.toBeInTheDocument();
     expect(stationsSwitch()).not.toBeInTheDocument();
     expect(screen.getByText(EXPLAINER)).toBeInTheDocument();
+  });
+
+  it("says the boxes couldn't be loaded, not that there are no deliveries, and loads them on retry", async () => {
+    api.boxMatrix.mockRejectedValueOnce(new Error("Network Error"));
+    renderPage();
+
+    expect(await screen.findByText(LOAD_FAILED)).toBeInTheDocument();
+    expect(screen.queryByText(NO_DELIVERIES)).not.toBeInTheDocument();
+    expect(screen.queryByText("table.no_data")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(rows()).toEqual(WEEK_41_ROWS));
+    expect(screen.queryByText(LOAD_FAILED)).not.toBeInTheDocument();
   });
 });
 

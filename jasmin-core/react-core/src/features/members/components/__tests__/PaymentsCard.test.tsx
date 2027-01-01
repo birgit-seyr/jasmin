@@ -94,9 +94,9 @@ async function openPlan() {
 
 beforeEach(() => {
   chargesHook.mockReset();
-  chargesHook.mockReturnValue({ data: undefined });
+  chargesHook.mockReturnValue({ data: [], isError: false });
   profilesHook.mockReset();
-  profilesHook.mockReturnValue({ data: undefined });
+  profilesHook.mockReturnValue({ data: [], isError: false });
 });
 
 describe("PaymentsCard", () => {
@@ -327,6 +327,52 @@ describe("PaymentsCard", () => {
 
     expect(screen.getByText("sepa.status_revoked")).toBeInTheDocument();
     expect(screen.getByText("DE89 •••• 3000")).toBeInTheDocument();
+  });
+
+  it("says neither that no payment is due nor that the mandate is missing while loading", () => {
+    chargesHook.mockReturnValue({ data: undefined, isError: false });
+    profilesHook.mockReturnValue({ data: undefined, isError: false });
+    renderCard({ memberId: "m1" });
+
+    expect(screen.getAllByText("common.loading")).toHaveLength(2);
+    expect(screen.queryByText("members.no_payments")).not.toBeInTheDocument();
+    expect(screen.queryByText("members.sepa_no_mandate")).not.toBeInTheDocument();
+  });
+
+  it("says when the charges couldn't be loaded, still shows the mandate, and tries again", async () => {
+    const refetch = vi.fn().mockResolvedValue(undefined);
+    chargesHook.mockReturnValue({ data: undefined, isError: true, refetch });
+    renderCard({ memberId: "m1" });
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByText("members.no_payments")).not.toBeInTheDocument();
+    expect(screen.getByText("members.sepa_no_mandate")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when the mandate couldn't be loaded, still shows the payments, and tries again", async () => {
+    const refetch = vi.fn().mockResolvedValue(undefined);
+    profilesHook.mockReturnValue({ data: undefined, isError: true, refetch });
+    renderCard({ memberId: "m1" });
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByText("members.sepa_no_mandate")).not.toBeInTheDocument();
+    expect(screen.getByText("members.no_payments")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the mandate dialog from the link also when nothing could be loaded", () => {
+    chargesHook.mockReturnValue({ data: undefined, isError: true });
+    profilesHook.mockReturnValue({ data: undefined, isError: true });
+    renderCard({ memberId: "m1" }, "/members/members/m1?sepa_mandate=open");
+
+    expect(
+      screen.getByRole("button", { name: "close-sepa-dialog" }),
+    ).toBeInTheDocument();
   });
 
   it("opens the mandate dialog when the link asks for it, and drops the parameter on close", async () => {

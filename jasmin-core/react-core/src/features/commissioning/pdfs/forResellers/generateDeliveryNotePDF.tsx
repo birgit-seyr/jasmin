@@ -1,6 +1,7 @@
 import { loadTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
 import { commissioningDeliveryNotesRetrieve } from "@shared/api/generated/commissioning/commissioning";
 import axiosService from "@shared/services/api";
+import { deliveryNotePdfFilename } from "./pdfDownload";
 import { buildResellerPdfContext } from "./resellerPdfContext";
 import { buildDeliveryNotePdfData } from "./resellerPdfData";
 
@@ -79,7 +80,8 @@ async function makeAndUpload(
     />
   );
 
-  const fileName = `${t("commissioning.delivery_note")}-${deliveryNotePdfData.deliveryNote.prefix}-${deliveryNotePdfData.deliveryNote.delivery_note_number}.pdf`;
+  const { prefix, delivery_note_number } = deliveryNotePdfData.deliveryNote;
+  const fileName = deliveryNotePdfFilename(t, prefix, delivery_note_number);
 
   const pdfBlob = await pdf(pdfDocument).toBlob();
 

@@ -936,4 +936,41 @@ describe("LoggingStorage failures", () => {
     await waitFor(() => expect(isLoading(workflowTable())).toBe(false));
     expect(workflowRows()).toEqual([]);
   });
+
+  it("says the ledger couldn't be loaded, not that it is empty, and loads it on retry", async () => {
+    api.ledger.mockRejectedValueOnce(new Error("ledger down"));
+    renderPage();
+    await harvestsShown();
+
+    const banner = await screen.findByText("table.load_failed_title");
+    expect(isInLedgerSection(banner)).toBe(true);
+    expect(within(ledgerTable()).queryByText("table.no_data")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await cellarLedgerShown();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+
+  it("says the chosen workflow amounts couldn't be loaded, and retries only those", async () => {
+    api.washAmounts.mockRejectedValueOnce(new Error("wash down"));
+    renderPage();
+    await cellarLedgerShown();
+    await harvestsShown();
+
+    await userEvent.click(sourceButton("commissioning.theoretical_wash_amounts"));
+
+    const banner = await screen.findByText("table.load_failed_title");
+    expect(isInLedgerSection(banner)).toBe(false);
+    expect(within(workflowTable()).queryByText("table.no_data")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(workflowRows()[0]?.[3]).toBe("7,50"));
+    expect(api.washAmounts).toHaveBeenCalledTimes(2);
+    expect(api.harvests).toHaveBeenCalledTimes(1);
+    expect(api.cleanAmounts).not.toHaveBeenCalled();
+    expect(api.purchaseAmounts).not.toHaveBeenCalled();
+    expect(api.ledger).toHaveBeenCalledTimes(1);
+  });
 });

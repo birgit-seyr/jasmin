@@ -52,8 +52,12 @@ export default function Absences() {
     () => ({ year: selectedYear, week: selectedWeek }),
     [selectedYear, selectedWeek],
   );
-  const { data: absenceWeek, isFetching } =
-    useStaffAbsencesWeekRetrieve(weekParams);
+  const {
+    data: absenceWeek,
+    isFetching,
+    isError: loadFailed,
+    refetch,
+  } = useStaffAbsencesWeekRetrieve(weekParams);
   const defaultCategoryId = absenceWeek?.categories.find(
     (category) => category.is_default,
   )?.id;
@@ -280,6 +284,8 @@ export default function Absences() {
           columns={columns}
           dataSource={absenceWeek?.employees ?? []}
           loading={isFetching}
+          loadError={loadFailed}
+          onRetry={() => void refetch()}
           pagination={false}
         />
       </div>

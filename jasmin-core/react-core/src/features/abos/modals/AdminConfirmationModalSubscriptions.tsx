@@ -22,6 +22,7 @@ import {
   adminConfirmationFooter,
 } from "@shared/modals/shared";
 import type { SubscriptionRecord } from "@features/abos/pages/types";
+import { loadStateOf, type LoadState } from "@features/members/utils/loadState";
 
 interface AdminConfirmationModalSubscriptionsProps {
   open: boolean;
@@ -53,6 +54,32 @@ const emailNoteKey = (subscription: SubscriptionRecord, onboardingMode: boolean)
     ? "members.confirm_abo_trial_email"
     : "members.confirm_abo_no_email";
 
+/** The state of the member's SEPA mandate, once their billing profile is known. */
+function MandateStatus({
+  loadState,
+  hasActiveMandate,
+  paperPending,
+}: {
+  loadState: LoadState;
+  hasActiveMandate: boolean;
+  paperPending: boolean;
+}) {
+  const { t } = useTranslation();
+  if (loadState === "loading") return t("common.loading");
+  if (loadState === "failed") return t("table.load_failed_title");
+  if (!hasActiveMandate) {
+    return <StatusTag state="failed">{t("sepa.mandate_missing")}</StatusTag>;
+  }
+  // Digitally ready, but the tenant requires the signed paper and it hasn't
+  // been recorded yet — pending, not a contradictory success.
+  if (paperPending) {
+    return (
+      <StatusTag state="pending">{t("sepa.mandate_paper_pending")}</StatusTag>
+    );
+  }
+  return <StatusTag state="success">{t("sepa.mandate_active")}</StatusTag>;
+}
+
 export const AdminConfirmationModalSubscriptions: FC<
   AdminConfirmationModalSubscriptionsProps
 > = ({ open, onClose, subscription, onConfirm, onReject, loading = false }) => {
@@ -71,10 +98,11 @@ export const AdminConfirmationModalSubscriptions: FC<
   // SEPA mandate status for the subscription's member — confirming a
   // subscription for a member without a usable mandate is a red flag the
   // office should see right here.
-  const { data: profiles } = usePaymentsBillingProfilesList(
+  const profilesQuery = usePaymentsBillingProfilesList(
     { member: subscription?.member },
     { query: { enabled: open && !!subscription?.member } },
   );
+  const profiles = profilesQuery.data;
   const billingProfile = useMemo<BillingProfile | undefined>(() => {
     // Server filters to this member (one profile per member), so take the first.
     return profiles?.[0];
@@ -173,17 +201,11 @@ export const AdminConfirmationModalSubscriptions: FC<
             {subscription.email}
           </Descriptions.Item>
           <Descriptions.Item label={t("sepa.mandate_status")}>
-            {!hasActiveMandate ? (
-              <StatusTag state="failed">{t("sepa.mandate_missing")}</StatusTag>
-            ) : requiresSepaPaper && !paperReceived ? (
-              // Digitally ready, but the tenant requires the signed paper and it
-              // hasn't been recorded yet — pending, not a contradictory success.
-              <StatusTag state="pending">
-                {t("sepa.mandate_paper_pending")}
-              </StatusTag>
-            ) : (
-              <StatusTag state="success">{t("sepa.mandate_active")}</StatusTag>
-            )}
+            <MandateStatus
+              loadState={loadStateOf(profilesQuery)}
+              hasActiveMandate={hasActiveMandate}
+              paperPending={requiresSepaPaper && !paperReceived}
+            />
           </Descriptions.Item>
           {billingProfile?.sepa_mandate_reference && (
             <Descriptions.Item label={t("sepa.mandate_reference")}>

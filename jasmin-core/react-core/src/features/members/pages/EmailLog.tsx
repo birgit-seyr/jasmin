@@ -49,7 +49,8 @@ export default function EmailLog() {
   // and with the global ``staleTime: 0`` a revisited filter combination is
   // cached (``isLoading === false``) — only ``isFetching`` shows the spinner
   // while the refetch runs, instead of silently displaying stale rows.
-  const { data, isFetching } = useNotificationsEmailLogsList(params);
+  const { data, isFetching, isError, refetch } =
+    useNotificationsEmailLogsList(params);
 
   const rows = useMemo<EmailLog[]>(
     () => (Array.isArray(data) ? data : []),
@@ -109,6 +110,8 @@ export default function EmailLog() {
         dataSource={rows}
         rowKey="id"
         loading={isFetching}
+        loadError={isError}
+        onRetry={() => void refetch()}
         pagination={{ pageSize: 50, showSizeChanger: true }}
         emptyText={t("members.no_emails_sent")}
       />

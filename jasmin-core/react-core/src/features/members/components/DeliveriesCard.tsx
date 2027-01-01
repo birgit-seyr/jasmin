@@ -4,13 +4,16 @@ import type {
   DeliveryExceptionGap,
   ShareDelivery,
 } from "@shared/api/generated/models";
-import { EmptyHint } from "@shared/ui";
+import { EmptyHint, LoadFailedAlert, LoadingState } from "@shared/ui";
+import type { LoadState } from "../utils/loadState";
 import CurrentWeekDelivery from "./CurrentWeekDelivery";
 import UpcomingDeliveries from "./UpcomingDeliveries";
 
 interface DeliveriesCardProps {
   /** The member's deliveries of confirmed subscriptions. */
   shareDeliveries: ShareDelivery[];
+  loadState: LoadState;
+  onRetry: () => void;
   exceptionGaps: DeliveryExceptionGap[];
   currentWeek: number;
   currentYear: number;
@@ -24,6 +27,8 @@ interface DeliveriesCardProps {
 /** The member's deliveries: this week's in full, the other weeks in rows. */
 export default function DeliveriesCard({
   shareDeliveries,
+  loadState,
+  onRetry,
   exceptionGaps,
   currentWeek,
   currentYear,
@@ -33,6 +38,18 @@ export default function DeliveriesCard({
   togglingOptinId,
 }: DeliveriesCardProps) {
   const { t } = useTranslation();
+
+  if (loadState !== "loaded") {
+    return (
+      <Card className="section-card" title={t("members.deliveries")}>
+        {loadState === "loading" ? (
+          <LoadingState />
+        ) : (
+          <LoadFailedAlert onRetry={onRetry} />
+        )}
+      </Card>
+    );
+  }
 
   return (
     <Card className="section-card" title={t("members.deliveries")}>

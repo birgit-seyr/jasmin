@@ -53,8 +53,12 @@ export default function SaturdayShifts() {
   const { tenantName, logoUrl } = useTenant();
 
   const yearParams = useMemo(() => ({ year: selectedYear }), [selectedYear]);
-  const { data: saturdays, isFetching } =
-    useStaffSaturdayShiftsYearRetrieve(yearParams);
+  const {
+    data: saturdays,
+    isFetching,
+    isError: loadFailed,
+    refetch,
+  } = useStaffSaturdayShiftsYearRetrieve(yearParams);
 
   // The current year opens on the current week, once per year shown: a save
   // changes the data too, and must not scroll away from the cross just set.
@@ -311,7 +315,7 @@ export default function SaturdayShifts() {
       <div className="mt-16">
         <SaturdayShiftsPDFGenerator
           documentProps={pdfProps}
-          isReady={!isFetching}
+          isReady={!isFetching && !!saturdays}
           filename={generatePdfFilename([
             tenantT("staff.saturday_shifts"),
             pdfProps.year,
@@ -328,6 +332,8 @@ export default function SaturdayShifts() {
           columns={columns}
           dataSource={saturdays?.employees ?? []}
           loading={isFetching}
+          loadError={loadFailed}
+          onRetry={() => void refetch()}
           pagination={false}
           scroll={{ x: "max-content" }}
         />

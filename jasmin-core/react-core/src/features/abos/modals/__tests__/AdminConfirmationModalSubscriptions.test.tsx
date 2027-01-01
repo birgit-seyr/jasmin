@@ -57,11 +57,14 @@ vi.mock("@hooks/usePaperReceivedToggle", () => ({
     handlePaperToggle: () => {},
   }),
 }));
+const billing = vi.hoisted(() => ({
+  query: { data: [], isError: false } as { data: unknown; isError: boolean },
+}));
 vi.mock(
   "@shared/api/generated/payments-—-billing-profiles/payments-—-billing-profiles",
   () => ({
     getPaymentsBillingProfilesListQueryKey: () => ["billing_profiles"],
-    usePaymentsBillingProfilesList: () => ({ data: [] }),
+    usePaymentsBillingProfilesList: () => billing.query,
     usePaymentsBillingProfilesPartialUpdate: () => ({
       mutateAsync: () => Promise.resolve(),
       isPending: false,
@@ -109,6 +112,7 @@ function renderModal(abo: SubscriptionRecord) {
 
 beforeEach(() => {
   tenantState.onboardingMode = false;
+  billing.query = { data: [], isError: false };
 });
 
 describe("AdminConfirmationModalSubscriptions onboarding hint", () => {
@@ -156,6 +160,33 @@ describe("AdminConfirmationModalSubscriptions email note", () => {
     expect(screen.getByText(/confirm_abo_intro/)).toHaveTextContent(
       `members.confirm_abo_intro ${note}`,
     );
+  });
+});
+
+describe("AdminConfirmationModalSubscriptions mandate", () => {
+  const TEXTS = [
+    "common.loading",
+    "table.load_failed_title",
+    "sepa.mandate_missing",
+    "sepa.mandate_active",
+  ];
+
+  it.each([
+    ["is loading", { data: undefined, isError: false }, "common.loading"],
+    ["couldn't be loaded", { data: undefined, isError: true }, "table.load_failed_title"],
+    ["is known to be missing", { data: [], isError: false }, "sepa.mandate_missing"],
+    [
+      "is there",
+      { data: [{ id: "bp", is_sepa_ready: true }], isError: false },
+      "sepa.mandate_active",
+    ],
+  ])("says that it %s, and nothing else", (_case, query, text) => {
+    billing.query = query;
+    renderModal(pendingSubscription());
+
+    for (const other of TEXTS) {
+      expect(screen.queryAllByText(other)).toHaveLength(other === text ? 1 : 0);
+    }
   });
 });
 

@@ -32,22 +32,30 @@ vi.mock("@hooks/index", () => ({
 }));
 
 const api = vi.hoisted(() => ({
-  stationDays: undefined as unknown,
-  charges: undefined as unknown,
+  stationDays: [] as unknown,
+  charges: [] as unknown,
+  failed: false,
 }));
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
-  useCommissioningDeliveryStationsDaysList: () => ({ data: api.stationDays }),
+  useCommissioningDeliveryStationsDaysList: () => ({
+    data: api.stationDays,
+    isError: api.failed,
+  }),
 }));
 vi.mock(
   "@shared/api/generated/payments-—-charge-schedule/payments-—-charge-schedule",
   () => ({
-    usePaymentsChargeSchedulesList: () => ({ data: api.charges }),
+    usePaymentsChargeSchedulesList: () => ({
+      data: api.charges,
+      isError: api.failed,
+    }),
   }),
 );
 vi.mock("../../modals/DeliveryStationMemberModal", () => ({
   default: () => null,
 }));
 
+import type { LoadState } from "../../utils/loadState";
 import MemberAtAGlance from "../MemberAtAGlance";
 
 const subscription = (over: Partial<Subscription>): Subscription =>
@@ -77,12 +85,15 @@ const delivery = (over: Partial<ShareDelivery>): ShareDelivery =>
 function renderGlance(
   subscriptions: Subscription[],
   deliveries: ShareDelivery[],
+  loadStates: { subscriptions?: LoadState; deliveries?: LoadState } = {},
 ) {
   render(
     <MemberAtAGlance
       memberId="m1"
       subscriptions={subscriptions}
+      subscriptionsLoadState={loadStates.subscriptions ?? "loaded"}
       deliveries={deliveries}
+      deliveriesLoadState={loadStates.deliveries ?? "loaded"}
       currentYear={2099}
       currentWeek={9}
     />,
@@ -90,9 +101,17 @@ function renderGlance(
 }
 
 beforeEach(() => {
-  api.stationDays = undefined;
-  api.charges = undefined;
+  api.stationDays = [];
+  api.charges = [];
+  api.failed = false;
 });
+
+const NONE_TEXTS = [
+  "members.no_active_subscriptions",
+  "members.no_delivery_stations",
+  "members.at_a_glance.no_delivery",
+  "members.no_payment_due",
+];
 
 describe("MemberAtAGlance", () => {
   it("shows the running subscription, the pickup, the next delivery and the next payment", () => {
@@ -162,13 +181,30 @@ describe("MemberAtAGlance", () => {
 
   it("says plainly when there is no subscription, station, delivery or payment", () => {
     renderGlance([], []);
-    expect(
-      screen.getByText("members.no_active_subscriptions"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("members.no_delivery_stations")).toBeInTheDocument();
-    expect(
-      screen.getByText("members.at_a_glance.no_delivery"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("members.no_payment_due")).toBeInTheDocument();
+    for (const none of NONE_TEXTS) {
+      expect(screen.getByText(none)).toBeInTheDocument();
+    }
+  });
+
+  it.each([
+    ["is loading", "loading", "common.loading"],
+    ["couldn't be loaded", "failed", "table.load_failed_title"],
+  ] as const)("says in every tile that it %s instead of that there is none", (_case, state, text) => {
+    api.stationDays = undefined;
+    api.charges = undefined;
+    api.failed = state === "failed";
+    renderGlance([], [], { subscriptions: state, deliveries: state });
+
+    expect(screen.getAllByText(text)).toHaveLength(4);
+    for (const none of NONE_TEXTS) {
+      expect(screen.queryByText(none)).not.toBeInTheDocument();
+    }
+  });
+
+  it("names no next delivery while an earlier one may be missing", () => {
+    renderGlance([], [delivery({ delivery_week: 10 })], { deliveries: "failed" });
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByText(/commissioning\.KW 10/)).not.toBeInTheDocument();
   });
 });

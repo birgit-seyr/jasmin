@@ -94,11 +94,15 @@ export default function AmountShareTypeVariations({
   // it has tours, rather than loading whole days first.
   const awaitingTours = showTours && daysLoading;
 
-  const { data: boxMatrix, isFetching: boxFetching } =
-    useCommissioningShareDeliveryBoxCombinationMatrixRetrieve(
-      boxMatrixParams as CommissioningShareDeliveryBoxCombinationMatrixRetrieveParams,
-      { query: { enabled: !!boxMatrixParams && !awaitingTours } },
-    );
+  const {
+    data: boxMatrix,
+    isFetching: boxFetching,
+    isError,
+    refetch,
+  } = useCommissioningShareDeliveryBoxCombinationMatrixRetrieve(
+    boxMatrixParams as CommissioningShareDeliveryBoxCombinationMatrixRetrieveParams,
+    { query: { enabled: !!boxMatrixParams && !awaitingTours } },
+  );
 
   const matrixColumns = useMemo<PackingBoxesMatrixColumn[]>(
     () => boxMatrix?.columns ?? [],
@@ -121,9 +125,13 @@ export default function AmountShareTypeVariations({
 
   // No box combinations this week (e.g. a past / empty week): surface the
   // read-only warning instead of an empty grid, and hide the grouping switches.
+  // A failed load says nothing about the week: the table shows its banner.
   const matrixLoading = boxFetching || awaitingTours;
   const noColumns =
-    selectedWeek != null && !matrixLoading && matrixColumns.length === 0;
+    selectedWeek != null &&
+    !matrixLoading &&
+    !isError &&
+    matrixColumns.length === 0;
 
   return (
     <div>
@@ -179,6 +187,8 @@ export default function AmountShareTypeVariations({
             dataSource={boxRows}
             pagination={false}
             loading={matrixLoading}
+            loadError={isError}
+            onRetry={() => void refetch()}
             className="custom-jasmin-table w-max"
             rowKey="id"
             bordered

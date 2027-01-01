@@ -179,3 +179,18 @@ describe("EmailLog purpose filter", () => {
     expect(offeredPurposes()).toEqual([]);
   });
 });
+
+describe("EmailLog load failure", () => {
+  it("says the log couldn't be loaded, not that no email was sent, and loads it on retry", async () => {
+    api.logs.mockRejectedValueOnce(new Error("log down"));
+    renderPage();
+
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByText("members.no_emails_sent")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() => expect(purposeCells()).toHaveLength(3));
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+});

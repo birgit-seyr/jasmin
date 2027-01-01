@@ -3,7 +3,7 @@ import { commissioningInvoicesRetrieve } from "@shared/api/generated/commissioni
 import axiosService from "@shared/services/api";
 import { generatePaymentQRCode } from "../qrcodeGenerator";
 import { generateZUGFeRDXML } from "../zugferd";
-import { isCreditNote } from "./creditNote";
+import { invoicePdfFilename } from "./pdfDownload";
 import { buildResellerPdfContext } from "./resellerPdfContext";
 import {
   buildBankDetails,
@@ -88,14 +88,9 @@ export async function generateAndUploadInvoicePDF(
     />
   );
 
-  // A storno / correction is stored (and emailed) as "Storno-Rechnung-…",
-  // not "Rechnung-…", so the reseller's cancellation attachment isn't named
-  // like a regular invoice.
-  const docLabel = isCreditNote(invoicePdfData.invoice.document_type)
-    ? t("commissioning.storno_invoice_title")
-    : t("commissioning.invoice");
-  const fileName = `${docLabel}-${invoicePdfData.invoice.prefix}-${invoicePdfData.invoice.invoice_number}.pdf`;
-  const xmlFileName = `${docLabel}-${invoicePdfData.invoice.prefix}-${invoicePdfData.invoice.invoice_number}.xml`;
+  const { prefix, invoice_number, document_type } = invoicePdfData.invoice;
+  const fileName = invoicePdfFilename(t, prefix, invoice_number, document_type);
+  const xmlFileName = fileName.replace(/\.pdf$/, ".xml");
 
   // Generate PDF blob and XML string
   const pdfBlob = await pdf(pdfDocument).toBlob();

@@ -5,10 +5,16 @@ import { useTranslation } from "react-i18next";
 import { subscriptionTermEnd } from "@features/abos/utils/subscriptionTerm";
 import type { Subscription } from "@shared/api/generated/models";
 import { AddIcon } from "@shared/icons";
-import { EmptyHint, StatusTag } from "@shared/ui";
+import {
+  EmptyHint,
+  LoadFailedAlert,
+  LoadingState,
+  StatusTag,
+} from "@shared/ui";
 import { useDateFormat } from "@hooks/index";
 import PastSubscriptionsModal from "../modals/PastSubscriptionsModal";
 import SubscriptionDetailModal from "../modals/SubscriptionDetailModal";
+import type { LoadState } from "../utils/loadState";
 import { bucketSubscriptions } from "../utils/memberSubscriptions";
 import { useShareTypeVariationSizeOptions } from "@hooks/useShareTypeVariationSizeOptions";
 import "./ActiveSubscriptionsCard.css";
@@ -19,6 +25,8 @@ type SubscriptionStanding = "active" | "coming" | "pending";
 
 interface ActiveSubscriptionsCardProps {
   subscriptions: Subscription[];
+  loadState: LoadState;
+  onRetry: () => void;
   /** When set, a "+ new subscription" button is shown in the header. */
   onNewSubscription?: () => void;
   /** Hide the new-subscription button (e.g. a cancelled member). */
@@ -27,6 +35,8 @@ interface ActiveSubscriptionsCardProps {
 
 const ActiveSubscriptionsCard = ({
   subscriptions,
+  loadState,
+  onRetry,
   onNewSubscription,
   canAdd = true,
 }: ActiveSubscriptionsCardProps) => {
@@ -173,9 +183,12 @@ const ActiveSubscriptionsCard = ({
         ) : undefined
       }
     >
+      {loadState === "loading" && <LoadingState />}
+      {loadState === "failed" && <LoadFailedAlert onRetry={onRetry} />}
+
       {rows.map(({ sub, kind }) => renderRow(sub, kind))}
 
-      {rows.length === 0 && past.length === 0 && (
+      {loadState === "loaded" && rows.length === 0 && past.length === 0 && (
         <EmptyHint>{t("members.no_active_subscriptions")}</EmptyHint>
       )}
 

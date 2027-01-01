@@ -9,7 +9,7 @@ import { useNotificationsEmailTemplatesList } from "@shared/api/generated/notifi
 import { useTenant, useTimeFormat } from "@hooks/index";
 
 import EmailTemplateEditorModal from "@features/configuration/modals/EmailTemplateEditorModal";
-import { PageHeader, StatusTag } from "@shared/ui";
+import { LoadFailedAlert, PageHeader, StatusTag } from "@shared/ui";
 
 const { Text } = Typography;
 
@@ -39,7 +39,8 @@ export default function ConfigurationEmailTemplates({
   // enabled for this tenant (configured in ConfigurationApp.tsx).
   const showMembers = getSetting("navigation.show_members", true) as boolean;
 
-  const { data, isLoading } = useNotificationsEmailTemplatesList();
+  const { data, isLoading, isError, refetch } =
+    useNotificationsEmailTemplatesList();
 
   const { formatDateTimeWithFallback } = useTimeFormat();
 
@@ -148,6 +149,7 @@ export default function ConfigurationEmailTemplates({
       />
 
       <Space orientation="vertical" size="large" className="w-full">
+        {isError && <LoadFailedAlert onRetry={() => void refetch()} />}
         {grouped.map(({ category, rows }) => (
           <Card
             key={category}
@@ -163,7 +165,7 @@ export default function ConfigurationEmailTemplates({
             />
           </Card>
         ))}
-        {!isLoading && grouped.length === 0 && (
+        {!isLoading && !isError && grouped.length === 0 && (
           <Card>
             <Text type="secondary">
               {t("email_templates.empty")}

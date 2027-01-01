@@ -42,10 +42,11 @@ export default function DecidedDeletionsTable() {
   const { formatDateTime } = useTimeFormat();
   const [page, setPage] = useState(1);
 
-  const { data, isFetching } = useGdprAdminDecidedDeletionsList({
-    limit: HISTORY_PAGE_SIZE,
-    offset: (page - 1) * HISTORY_PAGE_SIZE,
-  });
+  const { data, isFetching, isError, refetch } =
+    useGdprAdminDecidedDeletionsList({
+      limit: HISTORY_PAGE_SIZE,
+      offset: (page - 1) * HISTORY_PAGE_SIZE,
+    });
   // ``OptionalLimitOffsetPagination`` returns ``{count, results}`` at
   // runtime when ``limit`` is passed (always, here). Orval types
   // ``data`` as the bare row list because that's what the schema
@@ -140,6 +141,8 @@ export default function DecidedDeletionsTable() {
         dataSource={rows}
         rowKey="id"
         loading={isFetching}
+        loadError={isError}
+        onRetry={() => void refetch()}
         emptyText={t("gdpr.no_decided")}
         pagination={{
           current: page,

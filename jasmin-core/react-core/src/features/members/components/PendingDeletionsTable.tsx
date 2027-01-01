@@ -47,7 +47,8 @@ export default function PendingDeletionsTable({
   const { formatDateTime } = useTimeFormat();
   const queryClient = useQueryClient();
 
-  const { data, isFetching } = useGdprAdminPendingDeletionsRetrieve();
+  const { data, isFetching, isError, refetch } =
+    useGdprAdminPendingDeletionsRetrieve();
   const pending: AdminPendingDeletion[] = data?.pending ?? [];
   const [approveTarget, setApproveTarget] =
     useState<AdminPendingDeletion | null>(null);
@@ -213,6 +214,8 @@ export default function PendingDeletionsTable({
         rowKey="id"
         pagination={false}
         loading={isFetching}
+        loadError={isError}
+        onRetry={() => void refetch()}
         emptyText={t("gdpr.no_pending")}
       />
 

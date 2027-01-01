@@ -5,11 +5,12 @@ import { useSearchParams } from "react-router";
 import { usePaymentsBillingProfilesList } from "@shared/api/generated/payments-—-billing-profiles/payments-—-billing-profiles";
 import { usePaymentsChargeSchedulesList } from "@shared/api/generated/payments-—-charge-schedule/payments-—-charge-schedule";
 import { PaymentMethodEnum } from "@shared/api/generated/models";
-import { SepaMandateStatusTag, ToolTipIcon } from "@shared/ui";
+import { LoadFailedAlert, SepaMandateStatusTag, ToolTipIcon } from "@shared/ui";
 import { useCurrency, useDateFormat } from "@hooks/index";
 import { useMemberSelfService } from "@shared/auth";
 import SepaSetupModal from "@features/members/modals/SepaSetupModal";
 import PaymentPlan from "./PaymentPlan";
+import { loadStateOf } from "../utils/loadState";
 import {
   groupChargesByDueDate,
   nextPaymentGroup,
@@ -56,13 +57,13 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
     }
   };
 
-  const { data: chargesData } = usePaymentsChargeSchedulesList({
-    member: memberId,
-  });
+  const chargesQuery = usePaymentsChargeSchedulesList({ member: memberId });
+  const chargesData = chargesQuery.data;
+  const chargesState = loadStateOf(chargesQuery);
   // One billing profile per member; the server scopes it to this member.
-  const { data: profiles } = usePaymentsBillingProfilesList({
-    member: memberId,
-  });
+  const profilesQuery = usePaymentsBillingProfilesList({ member: memberId });
+  const profiles = profilesQuery.data;
+  const profilesState = loadStateOf(profilesQuery);
   // A profile on SEPA, or one that had a mandate before it switched to bank
   // transfer: the SEPA register's own rule for which profiles hold a mandate.
   const mandateProfile = profiles?.find(
@@ -79,6 +80,17 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
     .slice(-2)
     .reverse();
 
+  const withoutNextPayment = () => {
+    if (chargesState === "loading") return t("common.loading");
+    return groups.length > 0
+      ? t("members.no_payment_due")
+      : t("members.no_payments");
+  };
+  const mandateDetail = () => {
+    if (profilesState === "loading") return t("common.loading");
+    return mandateProfile?.iban_masked || t("members.sepa_no_mandate");
+  };
+
   return (
     <Card title={t("members.payments")} className="section-card">
       <SepaSetupModal
@@ -90,7 +102,10 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
 
       <div className="payments-summary">
         <div className="payments-summary__label">{t("members.next_payment")}</div>
-        {next ? (
+        {chargesState === "failed" && (
+          <LoadFailedAlert onRetry={() => void chargesQuery.refetch()} />
+        )}
+        {next && (
           <div className="payments-summary__next">
             <span className="payments-summary__amount">
               {formatCurrency(next.total)}
@@ -99,12 +114,9 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
               {t("members.due_on", { date: formatDate(next.date) })}
             </Text>
           </div>
-        ) : (
-          <Text type="secondary">
-            {groups.length > 0
-              ? t("members.no_payment_due")
-              : t("members.no_payments")}
-          </Text>
+        )}
+        {!next && chargesState !== "failed" && (
+          <Text type="secondary">{withoutNextPayment()}</Text>
         )}
       </div>
 
@@ -120,9 +132,13 @@ const PaymentsCard = ({ memberId }: PaymentsCardProps) => {
               />
             )}
           </Space>
-          <Text type="secondary" className="payments-mandate__detail">
-            {mandateProfile?.iban_masked || t("members.sepa_no_mandate")}
-          </Text>
+          {profilesState === "failed" ? (
+            <LoadFailedAlert onRetry={() => void profilesQuery.refetch()} />
+          ) : (
+            <Text type="secondary" className="payments-mandate__detail">
+              {mandateDetail()}
+            </Text>
+          )}
         </div>
         <Button size="small" onClick={() => setSepaModalOpen(true)}>
           {t("sepa.setup_action")}

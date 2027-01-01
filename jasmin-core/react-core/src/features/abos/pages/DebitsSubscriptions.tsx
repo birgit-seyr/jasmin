@@ -46,6 +46,8 @@ export default function DebitsSubscriptions() {
     data: runsData,
     isFetching,
     error,
+    isError,
+    refetch,
   } = usePaymentsBillingRunsList(
     { year: selectedYear },
     // The effect below reports a failed load in the page's own words.
@@ -261,6 +263,8 @@ export default function DebitsSubscriptions() {
       <ReadOnlyReportTable
         rowKey="id"
         loading={isFetching}
+        loadError={isError}
+        onRetry={() => void refetch()}
         dataSource={runs}
         columns={columns}
         pagination={false}

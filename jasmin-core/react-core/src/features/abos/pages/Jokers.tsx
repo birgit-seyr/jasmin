@@ -82,16 +82,17 @@ export default function Jokers() {
   const jokerParams = useMemo(() => buildParams(false), [buildParams]);
   const donationParams = useMemo(() => buildParams(true), [buildParams]);
 
-  const { data: jokerMatrix, isFetching: jokerFetching } =
-    useCommissioningShareDeliveryBoxCombinationMatrixRetrieve(
-      jokerParams as CommissioningShareDeliveryBoxCombinationMatrixRetrieveParams,
-      { query: { enabled: !!jokerParams } },
-    );
-  const { data: donationMatrix, isFetching: donationFetching } =
+  const jokerQuery = useCommissioningShareDeliveryBoxCombinationMatrixRetrieve(
+    jokerParams as CommissioningShareDeliveryBoxCombinationMatrixRetrieveParams,
+    { query: { enabled: !!jokerParams } },
+  );
+  const jokerMatrix = jokerQuery.data;
+  const donationQuery =
     useCommissioningShareDeliveryBoxCombinationMatrixRetrieve(
       donationParams as CommissioningShareDeliveryBoxCombinationMatrixRetrieveParams,
       { query: { enabled: !!donationParams } },
     );
+  const donationMatrix = donationQuery.data;
 
   const jokerMatrixColumns = useMemo<PackingBoxesMatrixColumn[]>(
     () => jokerMatrix?.columns ?? [],
@@ -133,13 +134,15 @@ export default function Jokers() {
   const boxTable = (
     columns: TableColumnsType<BoxMatrixRow>,
     rows: BoxMatrixRow[],
-    loading: boolean,
+    query: typeof jokerQuery,
   ) => (
     <ReadOnlyReportTable
       columns={columns}
       dataSource={rows}
       pagination={false}
-      loading={loading}
+      loading={query.isFetching}
+      loadError={query.isError}
+      onRetry={() => void query.refetch()}
       className="custom-jasmin-table w-max"
       rowKey="id"
       bordered
@@ -202,10 +205,10 @@ export default function Jokers() {
       <div className="jokers-spacer"></div>
       {/* Both tables are always shown; an empty one renders "no data". */}
       <h2>{t("abos.jokers")}</h2>
-      {boxTable(jokerColumns, jokerRows, jokerFetching)}
+      {boxTable(jokerColumns, jokerRows, jokerQuery)}
 
       <h2 className="mt-2em">{t("abos.donation_jokers")}</h2>
-      {boxTable(donationColumns, donationRows, donationFetching)}
+      {boxTable(donationColumns, donationRows, donationQuery)}
 
       <ExplainerText>
         {t("explainers.amount_jokers")}

@@ -96,7 +96,8 @@ export default function ChargesSubscriptions() {
   // Filter-driven table — use isFetching (not isLoading) so revisiting a
   // previously-loaded year/month (cached, staleTime:0) still shows the spinner
   // while it refetches.
-  const { data, isFetching, refetch } = usePaymentsChargeSchedulesList(params);
+  const { data, isFetching, isError, refetch } =
+    usePaymentsChargeSchedulesList(params);
   const rows = useMemo<ChargeSchedule[]>(() => data ?? [], [data]);
 
   // Per-status totals (amount + count) across the whole loaded set.
@@ -392,6 +393,8 @@ export default function ChargesSubscriptions() {
       <ReadOnlyReportTable<DisplayRow>
         rowKey="key"
         loading={isFetching}
+        loadError={isError}
+        onRetry={() => void refetch()}
         dataSource={displayRows}
         columns={columns}
         pagination={false}

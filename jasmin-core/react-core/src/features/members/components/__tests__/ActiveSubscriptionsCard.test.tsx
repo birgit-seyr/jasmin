@@ -5,7 +5,7 @@
 
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { Subscription } from "@shared/api/generated/models";
 
 vi.mock("react-i18next", () => ({
@@ -32,12 +32,33 @@ vi.mock("@shared/ui", async () => ({
   EmptyHint: ({ children }: { children?: React.ReactNode }) => (
     <div>{children}</div>
   ),
+  LoadingState: () => <div>loading</div>,
+  LoadFailedAlert: ({ onRetry }: { onRetry: () => void }) => (
+    <button type="button" onClick={onRetry}>
+      retry
+    </button>
+  ),
 }));
 
 vi.mock("../../modals/PastSubscriptionsModal", () => ({ default: () => null }));
 vi.mock("../../modals/SubscriptionDetailModal", () => ({ default: () => null }));
 
+import type { LoadState } from "../../utils/loadState";
 import ActiveSubscriptionsCard from "../ActiveSubscriptionsCard";
+
+function renderCard(
+  subscriptions: Subscription[],
+  loadState: LoadState = "loaded",
+  onRetry = vi.fn(),
+) {
+  render(
+    <ActiveSubscriptionsCard
+      subscriptions={subscriptions}
+      loadState={loadState}
+      onRetry={onRetry}
+    />,
+  );
+}
 
 const sub = (over: Partial<Subscription>): Subscription =>
   ({
@@ -53,35 +74,51 @@ const sub = (over: Partial<Subscription>): Subscription =>
 
 describe("ActiveSubscriptionsCard", () => {
   it("shows the empty state when the member has no subscriptions", () => {
-    render(<ActiveSubscriptionsCard subscriptions={[]} />);
+    renderCard([]);
     expect(
       screen.getByText("members.no_active_subscriptions"),
     ).toBeInTheDocument();
   });
 
+  it("doesn't say there are none while they are loading", () => {
+    renderCard([], "loading");
+
+    expect(screen.getByText("loading")).toBeInTheDocument();
+    expect(
+      screen.queryByText("members.no_active_subscriptions"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers to try again, and doesn't say there are none, after a failed load", () => {
+    const onRetry = vi.fn();
+    renderCard([], "failed", onRetry);
+
+    expect(
+      screen.queryByText("members.no_active_subscriptions"),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("tags active and coming subscriptions and keeps past ones behind a link", () => {
-    render(
-      <ActiveSubscriptionsCard
-        subscriptions={[
-          sub({
-            id: "a",
-            valid_from: "2020-01-01",
-            share_type_name: "HarvestShare",
-          }),
-          sub({
-            id: "c",
-            valid_from: "2099-01-01",
-            share_type_name: "EggShare",
-          }),
-          sub({
-            id: "p",
-            valid_from: "2019-01-01",
-            valid_until: "2019-12-31",
-            share_type_name: "OldShare",
-          }),
-        ]}
-      />,
-    );
+    renderCard([
+      sub({
+        id: "a",
+        valid_from: "2020-01-01",
+        share_type_name: "HarvestShare",
+      }),
+      sub({
+        id: "c",
+        valid_from: "2099-01-01",
+        share_type_name: "EggShare",
+      }),
+      sub({
+        id: "p",
+        valid_from: "2019-01-01",
+        valid_until: "2019-12-31",
+        share_type_name: "OldShare",
+      }),
+    ]);
 
     expect(
       screen.getByText("members.subscription_status.active"),
@@ -102,18 +139,14 @@ describe("ActiveSubscriptionsCard", () => {
   });
 
   it("tags an unconfirmed, not-yet-past subscription as awaiting confirmation", () => {
-    render(
-      <ActiveSubscriptionsCard
-        subscriptions={[
-          sub({
-            id: "u",
-            admin_confirmed: false,
-            valid_from: "2020-01-01",
-            share_type_name: "PendingShare",
-          }),
-        ]}
-      />,
-    );
+    renderCard([
+      sub({
+        id: "u",
+        admin_confirmed: false,
+        valid_from: "2020-01-01",
+        share_type_name: "PendingShare",
+      }),
+    ]);
     expect(
       screen.getByText("members.subscription_status.awaiting_confirmation"),
     ).toBeInTheDocument();
@@ -121,18 +154,14 @@ describe("ActiveSubscriptionsCard", () => {
   });
 
   it("tags a waiting-list subscription as on the waiting list", () => {
-    render(
-      <ActiveSubscriptionsCard
-        subscriptions={[
-          sub({
-            id: "w",
-            admin_confirmed: false,
-            on_waiting_list: true,
-            share_type_name: "WaitingShare",
-          }),
-        ]}
-      />,
-    );
+    renderCard([
+      sub({
+        id: "w",
+        admin_confirmed: false,
+        on_waiting_list: true,
+        share_type_name: "WaitingShare",
+      }),
+    ]);
     expect(screen.getByText("members.on_waiting_list")).toBeInTheDocument();
     // What happens next is on the page itself, not behind a hover.
     expect(screen.getByText("members.waiting_list_tooltip")).toBeInTheDocument();
@@ -142,19 +171,15 @@ describe("ActiveSubscriptionsCard", () => {
   });
 
   it("omits a rejected subscription", () => {
-    render(
-      <ActiveSubscriptionsCard
-        subscriptions={[
-          sub({
-            id: "r",
-            admin_confirmed: false,
-            admin_rejected_at: "2020-02-01",
-            valid_from: "2020-01-01",
-            share_type_name: "RejectedShare",
-          }),
-        ]}
-      />,
-    );
+    renderCard([
+      sub({
+        id: "r",
+        admin_confirmed: false,
+        admin_rejected_at: "2020-02-01",
+        valid_from: "2020-01-01",
+        share_type_name: "RejectedShare",
+      }),
+    ]);
     expect(screen.queryByText(/RejectedShare/)).not.toBeInTheDocument();
     expect(
       screen.getByText("members.no_active_subscriptions"),
@@ -162,44 +187,32 @@ describe("ActiveSubscriptionsCard", () => {
   });
 
   it("shows the jokers taken only where the subscription has jokers", () => {
-    render(
-      <ActiveSubscriptionsCard
-        subscriptions={[
-          sub({
-            id: "j",
-            share_type_name: "JokerShare",
-            amount_of_jokers: 4,
-            jokers_taken: 2,
-          }),
-          sub({ id: "n", share_type_name: "NoJokerShare", amount_of_jokers: 0 }),
-        ]}
-      />,
-    );
+    renderCard([
+      sub({
+        id: "j",
+        share_type_name: "JokerShare",
+        amount_of_jokers: 4,
+        jokers_taken: 2,
+      }),
+      sub({ id: "n", share_type_name: "NoJokerShare", amount_of_jokers: 0 }),
+    ]);
     expect(screen.getAllByText("members.jokers_taken")).toHaveLength(1);
   });
 
   it("names a subscription's size by its name where it has one, by its size otherwise", () => {
-    render(
-      <ActiveSubscriptionsCard
-        subscriptions={[
-          sub({ id: "n", share_type_name: "Veg", share_type_variation_size_name: "Family box" }),
-          sub({ id: "u", share_type_name: "Fruit", share_type_variation_size_name: "" }),
-        ]}
-      />,
-    );
+    renderCard([
+      sub({ id: "n", share_type_name: "Veg", share_type_variation_size_name: "Family box" }),
+      sub({ id: "u", share_type_name: "Fruit", share_type_variation_size_name: "" }),
+    ]);
     expect(screen.getByText("Veg Family box")).toBeInTheDocument();
     expect(screen.getByText("Fruit commissioning.M")).toBeInTheDocument();
   });
 
   it("marks a trial subscription as such", () => {
-    render(
-      <ActiveSubscriptionsCard
-        subscriptions={[
-          sub({ id: "t", share_type_name: "TrialShare", is_trial: true }),
-          sub({ id: "f", share_type_name: "FullShare", is_trial: false }),
-        ]}
-      />,
-    );
+    renderCard([
+      sub({ id: "t", share_type_name: "TrialShare", is_trial: true }),
+      sub({ id: "f", share_type_name: "FullShare", is_trial: false }),
+    ]);
     expect(screen.getAllByText(/members\.trial_subscription/)).toHaveLength(1);
     expect(
       screen.getByText(/TrialShare/).closest(".subscription-row"),

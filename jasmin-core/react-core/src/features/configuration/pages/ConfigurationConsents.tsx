@@ -47,7 +47,12 @@ export default function ConfigurationConsents() {
     document: ConsentDocument | null;
   }>({ open: false, mode: "create", document: null });
 
-  const { data: rawData, isLoading } = useCommissioningConsentDocumentsList({
+  const {
+    data: rawData,
+    isLoading,
+    isError,
+    refetch,
+  } = useCommissioningConsentDocumentsList({
     locale: tenantLanguage as never,
   });
   const data = useMemo<TableRecord[]>(
@@ -260,6 +265,8 @@ export default function ConfigurationConsents() {
         focusIndex="version"
         initialData={data}
         loading={isLoading}
+        loadError={isError}
+        onRetry={() => void refetch()}
         onDeleteSuccess={onDeleteSuccess}
         permissions={permissions}
       />

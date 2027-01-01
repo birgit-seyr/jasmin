@@ -88,10 +88,18 @@ vi.mock("@shared/api/generated/staff/staff", async (importOriginal) => {
 
 // The PDF button as a stand-in that keeps what the page hands it.
 const pdfButton = vi.hoisted(() => ({
-  props: null as null | { documentProps: unknown; filename: string },
+  props: null as null | {
+    documentProps: unknown;
+    isReady: boolean;
+    filename: string;
+  },
 }));
 vi.mock("@features/staff/pdfs/SaturdayShiftsPDFGenerator", () => ({
-  default: (props: { documentProps: unknown; filename: string }) => {
+  default: (props: {
+    documentProps: unknown;
+    isReady: boolean;
+    filename: string;
+  }) => {
     pdfButton.props = props;
     return null;
   },
@@ -524,6 +532,25 @@ describe("SaturdayShifts", () => {
         ],
       }),
     );
+  });
+
+  it("says the year couldn't be loaded, and has a PDF only once it is", async () => {
+    staffApi.fetchYear.mockRejectedValueOnce(new Error("year down"));
+    const { user } = renderPage();
+
+    expect(
+      await screen.findByText("table.load_failed_title"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("table.no_data")).not.toBeInTheDocument();
+    expect(pdfButton.props?.isReady).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await screen.findByText("Anna");
+    await waitFor(() => expect(pdfButton.props?.isReady).toBe(true));
+    expect(
+      screen.queryByText("table.load_failed_title"),
+    ).not.toBeInTheDocument();
   });
 
   it("finds an employee by name", async () => {

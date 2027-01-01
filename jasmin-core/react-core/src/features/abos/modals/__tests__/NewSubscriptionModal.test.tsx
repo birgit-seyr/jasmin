@@ -58,25 +58,31 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   }),
 }));
 
-// SEPA gate: stub the setup modal + return a ready mandate so the save flow
-// isn't blocked (the modal has its own suite). The stub records the props it is
-// handed — whether the office can reach the mandate-replacement opt-in from
-// here rests entirely on the ``officeMode`` flag passed down.
+// SEPA gate: stub the setup modal + return a ready mandate by default so the
+// save flow isn't blocked (the modal has its own suite). The stub records the
+// props it is handed — whether the office can reach the mandate-replacement
+// opt-in from here rests entirely on the ``officeMode`` flag passed down.
 const sepaModal = vi.hoisted(() => ({
-  lastProps: undefined as { officeMode?: boolean } | undefined,
+  lastProps: undefined as { officeMode?: boolean; open?: boolean } | undefined,
 }));
 vi.mock("@features/members/modals/SepaSetupModal", () => ({
-  default: (props: { officeMode?: boolean }) => {
+  default: (props: { officeMode?: boolean; open?: boolean }) => {
     sepaModal.lastProps = props;
     return null;
   },
+}));
+const billing = vi.hoisted(() => ({
+  profiles: undefined as { is_sepa_ready: boolean }[] | undefined,
+  failed: false,
+  refetch: vi.fn(),
 }));
 vi.mock(
   "@shared/api/generated/payments-—-billing-profiles/payments-—-billing-profiles",
   () => ({
     usePaymentsBillingProfilesList: () => ({
-      data: [{ is_sepa_ready: true }],
-      refetch: vi.fn(),
+      data: billing.profiles,
+      isError: billing.failed,
+      refetch: billing.refetch,
     }),
   }),
 );
@@ -331,6 +337,9 @@ beforeEach(() => {
   getSettingMock.mockReset();
   consentDocuments.list = [];
   sepaModal.lastProps = undefined;
+  billing.profiles = [{ is_sepa_ready: true }];
+  billing.failed = false;
+  billing.refetch.mockReset().mockResolvedValue(undefined);
   subscriptionTerm.lastOptions = undefined;
   subscribeCreateMock.mockReset().mockResolvedValue(undefined);
   abosCreateMock.mockReset().mockResolvedValue(undefined);
@@ -611,6 +620,64 @@ describe("NewSubscriptionModal — SEPA setup hand-off", () => {
     renderModal();
 
     expect(sepaModal.lastProps?.officeMode).toBe(false);
+  });
+});
+
+describe("NewSubscriptionModal — what is known about the mandate", () => {
+  const MISSING = "abos.sepa_mandate_missing";
+  const saveButton = () => screen.getByText("common.save").closest("button");
+
+  beforeEach(() => {
+    rolesMock.mockReturnValue({ isMemberOnly: false });
+    getSettingMock.mockImplementation((_k: string, fb?: unknown) => fb);
+  });
+
+  it("loading: no warning, and nothing to save yet", () => {
+    billing.profiles = undefined;
+    renderModal();
+    selectVariation();
+
+    expect(screen.queryByText(MISSING)).not.toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("failed to load: says so and tries again, without sending anyone to the setup", () => {
+    billing.profiles = undefined;
+    billing.failed = true;
+    renderModal();
+    selectVariation();
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByText(MISSING)).not.toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(billing.refetch).toHaveBeenCalledTimes(1);
+    expect(sepaModal.lastProps?.open).toBe(false);
+  });
+
+  it("missing: warns and opens the setup", () => {
+    billing.profiles = [];
+    renderModal();
+    selectVariation();
+
+    expect(screen.getByText(MISSING)).toBeInTheDocument();
+    expect(saveButton()).toBeEnabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "abos.set_up_sepa_mandate" }),
+    );
+    expect(sepaModal.lastProps?.open).toBe(true);
+  });
+
+  it("public registration: needs no mandate, so its missing profiles block nothing", () => {
+    billing.profiles = undefined;
+    renderModal({ memberId: undefined, mode: "public", onIntent: vi.fn() });
+    selectVariation();
+
+    expect(saveButton()).toBeEnabled();
+    expect(screen.queryByText(MISSING)).not.toBeInTheDocument();
   });
 });
 

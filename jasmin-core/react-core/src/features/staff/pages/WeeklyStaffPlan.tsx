@@ -23,6 +23,7 @@ import {
   DndGrid,
   EmptyHint,
   ExplainerText,
+  LoadFailedAlert,
   usePastelColorMap,
   PageHeader,
 } from "@shared/ui";
@@ -86,7 +87,12 @@ export default function WeeklyStaffPlan() {
 
   // Not while a save of this week runs: read before the save lands, the week
   // would come back without it. It is read again once the save is through.
-  const { data: grid, isFetching } = useStaffWeeklyPlanGridRetrieve(listParams, {
+  const {
+    data: grid,
+    isFetching,
+    isError,
+    refetch,
+  } = useStaffWeeklyPlanGridRetrieve(listParams, {
     query: { enabled: !isSavingWeek },
   });
 
@@ -356,7 +362,9 @@ export default function WeeklyStaffPlan() {
       {isOffice && weekIsOver && (
         <p className="color-text-tertiary mt-16">{t("staff.week_is_over")}</p>
       )}
-      {canEdit && currentWeekIsEmpty && (
+      {isError && !grid && <LoadFailedAlert onRetry={() => void refetch()} />}
+      {/* Only once the week is known: until then the cells are not its own. */}
+      {grid && canEdit && currentWeekIsEmpty && (
         <WeeklyPlanCopyTools
           key={`${selectedYear}-${selectedWeek}`}
           year={selectedYear}

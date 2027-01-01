@@ -21,6 +21,7 @@ import {
   useShareTypeVariationSizeOptions,
 } from "@hooks/index";
 import DeliveryStationMemberModal from "../modals/DeliveryStationMemberModal";
+import { loadStateOf, type LoadState } from "../utils/loadState";
 import { deliveryDate, nextDelivery } from "../utils/memberDeliveries";
 import { bucketSubscriptions } from "../utils/memberSubscriptions";
 import type { PaymentGroup } from "../utils/paymentGroups";
@@ -32,8 +33,10 @@ import {
 interface MemberAtAGlanceProps {
   memberId: string;
   subscriptions: Subscription[];
+  subscriptionsLoadState: LoadState;
   /** The member's deliveries of confirmed subscriptions. */
   deliveries: ShareDelivery[];
+  deliveriesLoadState: LoadState;
   currentYear: number;
   currentWeek: number;
 }
@@ -60,7 +63,24 @@ function Muted({ children }: { children: ReactNode }) {
   return <dd className="member-glance__muted">{children}</dd>;
 }
 
-function SubscriptionTile({ subscriptions }: { subscriptions: Subscription[] }) {
+/** The line of a tile without a value: `none` once it is known that there is
+ *  nothing, until then that it is loading or couldn't be loaded. */
+function WithoutValue({ loadState, none }: { loadState: LoadState; none: string }) {
+  const { t } = useTranslation();
+  if (loadState === "loading") return <Muted>{t("common.loading")}</Muted>;
+  if (loadState === "failed") {
+    return <Muted>{t("table.load_failed_title")}</Muted>;
+  }
+  return <Muted>{none}</Muted>;
+}
+
+function SubscriptionTile({
+  subscriptions,
+  loadState,
+}: {
+  subscriptions: Subscription[];
+  loadState: LoadState;
+}) {
   const { t } = useTranslation();
   const { formatDate } = useDateFormat();
   const { getShareTypeVariationSizeLabel } = useShareTypeVariationSizeOptions();
@@ -75,7 +95,10 @@ function SubscriptionTile({ subscriptions }: { subscriptions: Subscription[] }) 
   return (
     <Tile label={t("members.at_a_glance.subscription")}>
       {shown.length === 0 && (
-        <Muted>{t("members.no_active_subscriptions")}</Muted>
+        <WithoutValue
+          loadState={loadState}
+          none={t("members.no_active_subscriptions")}
+        />
       )}
       {shown.map((subscription) => {
         const name = [
@@ -118,10 +141,11 @@ function PickupTile({ memberId }: { memberId: string }) {
 
   // The station-days of the member's confirmed subscriptions, resolved on the
   // server from each subscription's default station-day.
-  const { data: stationDays } = useCommissioningDeliveryStationsDaysList(
+  const stationDaysQuery = useCommissioningDeliveryStationsDaysList(
     { member: memberId },
     { query: { enabled: !!memberId } },
   );
+  const stationDays = stationDaysQuery.data;
 
   // A subscription may reference an older (succeeded) station-day row while an
   // upcoming delivery uses the current one for the SAME station + weekday:
@@ -141,7 +165,10 @@ function PickupTile({ memberId }: { memberId: string }) {
   return (
     <Tile label={t("members.at_a_glance.pickup")}>
       {pickupDays.length === 0 && (
-        <Muted>{t("members.no_delivery_stations")}</Muted>
+        <WithoutValue
+          loadState={loadStateOf(stationDaysQuery)}
+          none={t("members.no_delivery_stations")}
+        />
       )}
       {pickupDays.map((stationDay) => (
         <dd key={stationDay.id}>
@@ -164,20 +191,26 @@ function PickupTile({ memberId }: { memberId: string }) {
 
 function NextDeliveryTile({
   delivery,
+  loadState,
   currentYear,
   currentWeek,
 }: {
   delivery: ShareDelivery | null;
+  loadState: LoadState;
   currentYear: number;
   currentWeek: number;
 }) {
   const { t } = useTranslation();
   const { formatDate } = useDateFormat();
 
-  if (!delivery) {
+  // While one of the two years is missing, the next delivery may be in it.
+  if (!delivery || loadState !== "loaded") {
     return (
       <Tile label={t("members.at_a_glance.next_delivery")}>
-        <Muted>{t("members.at_a_glance.no_delivery")}</Muted>
+        <WithoutValue
+          loadState={loadState}
+          none={t("members.at_a_glance.no_delivery")}
+        />
       </Tile>
     );
   }
@@ -205,7 +238,13 @@ function NextDeliveryTile({
   );
 }
 
-function NextPaymentTile({ payment }: { payment: PaymentGroup | null }) {
+function NextPaymentTile({
+  payment,
+  loadState,
+}: {
+  payment: PaymentGroup | null;
+  loadState: LoadState;
+}) {
   const { t } = useTranslation();
   const { formatDate } = useDateFormat();
   const { formatCurrency } = useCurrency();
@@ -222,7 +261,7 @@ function NextPaymentTile({ payment }: { payment: PaymentGroup | null }) {
           </span>
         </dd>
       ) : (
-        <Muted>{t("members.no_payment_due")}</Muted>
+        <WithoutValue loadState={loadState} none={t("members.no_payment_due")} />
       )}
     </Tile>
   );
@@ -235,16 +274,19 @@ function NextPaymentTile({ payment }: { payment: PaymentGroup | null }) {
 export default function MemberAtAGlance({
   memberId,
   subscriptions,
+  subscriptionsLoadState,
   deliveries,
+  deliveriesLoadState,
   currentYear,
   currentWeek,
 }: MemberAtAGlanceProps) {
   const { t } = useTranslation();
   // The same query as the payments card's, so the two share one request.
-  const { data: charges } = usePaymentsChargeSchedulesList(
+  const chargesQuery = usePaymentsChargeSchedulesList(
     { member: memberId },
     { query: { enabled: !!memberId } },
   );
+  const charges = chargesQuery.data;
   const payment = useMemo(
     () => nextPaymentGroup(groupChargesByDueDate(charges ?? [])),
     [charges],
@@ -254,14 +296,21 @@ export default function MemberAtAGlance({
   return (
     <section aria-label={t("members.at_a_glance.label")}>
       <dl className="member-glance">
-        <SubscriptionTile subscriptions={subscriptions} />
+        <SubscriptionTile
+          subscriptions={subscriptions}
+          loadState={subscriptionsLoadState}
+        />
         <PickupTile memberId={memberId} />
         <NextDeliveryTile
           delivery={upcoming}
+          loadState={deliveriesLoadState}
           currentYear={currentYear}
           currentWeek={currentWeek}
         />
-        <NextPaymentTile payment={payment} />
+        <NextPaymentTile
+          payment={payment}
+          loadState={loadStateOf(chargesQuery)}
+        />
       </dl>
     </section>
   );

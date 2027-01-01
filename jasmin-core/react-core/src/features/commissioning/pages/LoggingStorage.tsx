@@ -113,10 +113,14 @@ export default function LoggingStorage() {
     [selectedStorage, dateRange, selectedShareArticle],
   );
 
-  const { data: rawData, isLoading: loading } =
-    useCommissioningStorageLoggingList(storageLoggingParams, {
-      query: { enabled: !!selectedStorage },
-    });
+  const {
+    data: rawData,
+    isLoading: loading,
+    isError: loadFailed,
+    refetch,
+  } = useCommissioningStorageLoggingList(storageLoggingParams, {
+    query: { enabled: !!selectedStorage },
+  });
   const data = useMemo(() => {
     const rows: StorageLoggingEntry[] = rawData ?? [];
     if (!hideInactiveStorage) return rows;
@@ -134,68 +138,41 @@ export default function LoggingStorage() {
     [selectedYear, selectedWorkflowShareArticle],
   );
 
-  const { data: harvestData, isLoading: harvestLoading } =
-    useCommissioningTheoreticalHarvestsList(workflowParams, {
-      query: { enabled: selectedSource === "HARVEST" },
-    });
-  const { data: cleanData, isLoading: cleanLoading } =
-    useCommissioningTheoreticalCleanAmountsList(workflowParams, {
-      query: { enabled: selectedSource === "CLEAN" },
-    });
-  const { data: washData, isLoading: washLoading } =
-    useCommissioningTheoreticalWashAmountsList(workflowParams, {
-      query: { enabled: selectedSource === "WASH" },
-    });
-  const { data: purchaseData, isLoading: purchaseLoading } =
-    useCommissioningTheoreticalPurchaseAmountsList(workflowParams, {
-      query: { enabled: selectedSource === "PURCHASE" },
-    });
-
-  // Directional casts at the orval boundary: these endpoints use optional
-  // limit/offset pagination — without a ``limit`` param (as here) they return
-  // a plain array, not the generated paginated envelope.
-  const workflowData = useMemo(() => {
-    let rows: WorkflowEntry[];
-    switch (selectedSource) {
-      case "HARVEST":
-        rows = (harvestData ?? []) as unknown as TheoreticalHarvest[];
-        break;
-      case "CLEAN":
-        rows = (cleanData ?? []) as unknown as TheoreticalCleanAmount[];
-        break;
-      case "WASH":
-        rows = (washData ?? []) as unknown as TheoreticalWashAmount[];
-        break;
-      case "PURCHASE":
-        rows = (purchaseData ?? []) as unknown as TheoreticalPurchase[];
-        break;
-      default:
-        rows = [];
-    }
-    if (hideInactiveWorkflow) {
-      rows = rows.filter((r) => {
-        if (r.amount === null || r.amount === undefined) return true;
-        return parseFloat(String(r.amount)) !== 0;
-      });
-    }
-    return rows;
-  }, [
-    selectedSource,
-    harvestData,
-    cleanData,
-    washData,
-    purchaseData,
-    hideInactiveWorkflow,
-  ]);
-
-  const workflowLoading =
+  const harvestQuery = useCommissioningTheoreticalHarvestsList(workflowParams, {
+    query: { enabled: selectedSource === "HARVEST" },
+  });
+  const cleanQuery = useCommissioningTheoreticalCleanAmountsList(
+    workflowParams,
+    { query: { enabled: selectedSource === "CLEAN" } },
+  );
+  const washQuery = useCommissioningTheoreticalWashAmountsList(workflowParams, {
+    query: { enabled: selectedSource === "WASH" },
+  });
+  const purchaseQuery = useCommissioningTheoreticalPurchaseAmountsList(
+    workflowParams,
+    { query: { enabled: selectedSource === "PURCHASE" } },
+  );
+  const workflowQuery =
     selectedSource === "HARVEST"
-      ? harvestLoading
+      ? harvestQuery
       : selectedSource === "CLEAN"
-        ? cleanLoading
+        ? cleanQuery
         : selectedSource === "WASH"
-          ? washLoading
-          : purchaseLoading;
+          ? washQuery
+          : purchaseQuery;
+  const rawWorkflowData = workflowQuery.data;
+
+  const workflowData = useMemo(() => {
+    // Directional cast at the orval boundary: these endpoints use optional
+    // limit/offset pagination — without a ``limit`` param (as here) they
+    // return a plain array, not the generated paginated envelope.
+    const rows = (rawWorkflowData ?? []) as unknown as WorkflowEntry[];
+    if (!hideInactiveWorkflow) return rows;
+    return rows.filter((r) => {
+      if (r.amount === null || r.amount === undefined) return true;
+      return parseFloat(String(r.amount)) !== 0;
+    });
+  }, [rawWorkflowData, hideInactiveWorkflow]);
 
   const getTypeColor = (type: string) => {
     switch (type) {
@@ -487,6 +464,8 @@ export default function LoggingStorage() {
             dataSource={data}
             pagination={paginationConfig}
             loading={loading}
+            loadError={loadFailed}
+            onRetry={() => void refetch()}
             rowKey="id"
             className="w-max custom-jasmin-table"
           />
@@ -542,7 +521,9 @@ export default function LoggingStorage() {
           columns={workflowColumns}
           dataSource={workflowData}
           pagination={workflowPaginationConfig}
-          loading={workflowLoading}
+          loading={workflowQuery.isFetching}
+          loadError={workflowQuery.isError}
+          onRetry={() => void workflowQuery.refetch()}
           rowKey="id"
           className="w-max custom-jasmin-table"
         />

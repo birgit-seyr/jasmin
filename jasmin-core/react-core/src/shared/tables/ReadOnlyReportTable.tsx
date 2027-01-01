@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyHint } from "@shared/ui";
 
+import TableLoadFailed from "./BasicEditableTable/TableLoadFailed";
 import TableSearchInput from "./BasicEditableTable/TableSearchInput";
 import TotalsRowBody from "./TotalsRowBody";
 import { type TotalsRow, TotalsRowContext } from "./totalsRowContext";
@@ -13,7 +14,8 @@ import { useHeldSortOrder } from "./useHeldSortOrder";
 /**
  * Lightweight read-only report table: a thin wrapper over AntD ``Table`` that
  * bakes in the shared ``custom-jasmin-table`` class, ``size="small"`` and the
- * subtle-grey ``EmptyHint`` empty state.
+ * subtle-grey ``EmptyHint`` empty state, and shows the load-failed banner in
+ * place of that empty state when the page's query failed.
  *
  * This is intentionally NOT ``EditableTable``: server-paginated tables and
  * tables with custom action columns (approve / reject / download) belong here,
@@ -28,6 +30,13 @@ export interface ReadOnlyReportTableProps<T> extends TableProps<T> {
    * wins over this.
    */
   emptyText?: ReactNode;
+  /**
+   * The page query's `isError` and its retry. The table then shows the
+   * load-failed banner above the rows, so a failed load never reads as an
+   * empty list.
+   */
+  loadError?: boolean;
+  onRetry?: () => void;
   /**
    * A search box above the table, as the editable table has: it keeps the
    * rows of ``dataSource`` with a column value containing the text — the
@@ -53,6 +62,9 @@ export default function ReadOnlyReportTable<T extends object>({
   size = "small",
   emptyText,
   locale,
+  loading,
+  loadError = false,
+  onRetry,
   searchable = false,
   totalsRow,
   sortScope,
@@ -108,34 +120,40 @@ export default function ReadOnlyReportTable<T extends object>({
     [components, hasTotalsRow],
   );
 
-  const table = (
-    <TotalsRowContext.Provider value={totalsRow ?? null}>
-      <Table<T>
-        className={className}
-        size={size}
-        locale={{
-          emptyText: <EmptyHint>{emptyText ?? t("table.no_data")}</EmptyHint>,
-          ...locale,
-        }}
-        columns={shownColumns}
-        dataSource={shownRows}
-        components={tableComponents}
-        rowKey={rowKey}
-        onChange={handleChange}
-        {...rest}
-      />
-    </TotalsRowContext.Provider>
-  );
-  if (!searchable) return table;
   return (
     <>
-      <div className="mb-8">
-        <TableSearchInput
-          value={searchText}
-          onChange={(event) => setSearchText(event.target.value)}
+      <TableLoadFailed
+        failed={loadError}
+        loading={Boolean(loading)}
+        onRetry={onRetry}
+      />
+      {searchable && (
+        <div className="mb-8">
+          <TableSearchInput
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+          />
+        </div>
+      )}
+      <TotalsRowContext.Provider value={totalsRow ?? null}>
+        <Table<T>
+          className={className}
+          size={size}
+          locale={{
+            emptyText: <EmptyHint>{emptyText ?? t("table.no_data")}</EmptyHint>,
+            ...locale,
+            // An empty node: left undefined, AntD fills in its own text.
+            ...(loadError && !loading ? { emptyText: <></> } : {}),
+          }}
+          columns={shownColumns}
+          dataSource={shownRows}
+          components={tableComponents}
+          rowKey={rowKey}
+          loading={loading}
+          onChange={handleChange}
+          {...rest}
         />
-      </div>
-      {table}
+      </TotalsRowContext.Provider>
     </>
   );
 }

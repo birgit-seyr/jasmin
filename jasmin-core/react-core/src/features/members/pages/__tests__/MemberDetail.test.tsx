@@ -9,6 +9,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import dayjs from "dayjs";
 
 import { axe } from "@/test/axe";
 import { server } from "@/test/msw/server";
@@ -78,8 +79,14 @@ vi.mock("@shared/contexts/AuthContext", () => ({
 // Stub every child component & modal — we don't test their internals here.
 vi.mock("@features/members/components/ActiveSubscriptionsCard", () => ({
   // The "+ new subscription" button lives in this card.
-  default: ({ onNewSubscription }: { onNewSubscription?: () => void }) => (
-    <div data-testid="active-subscriptions-card">
+  default: ({
+    onNewSubscription,
+    loadState,
+  }: {
+    onNewSubscription?: () => void;
+    loadState: string;
+  }) => (
+    <div data-testid="active-subscriptions-card" data-load-state={loadState}>
       <button
         type="button"
         data-testid="active-subscriptions-new-btn"
@@ -101,7 +108,18 @@ vi.mock("@features/members/components/DeliveriesCard", () => ({
   },
 }));
 vi.mock("@features/members/components/MemberAtAGlance", () => ({
-  default: () => <div data-testid="at-a-glance" />,
+  default: ({
+    subscriptionsLoadState,
+    deliveriesLoadState,
+  }: {
+    subscriptionsLoadState: string;
+    deliveriesLoadState: string;
+  }) => (
+    <div
+      data-testid="at-a-glance"
+      data-load-states={`${subscriptionsLoadState} ${deliveriesLoadState}`}
+    />
+  ),
 }));
 
 vi.mock("@features/abos/modals/NewSubscriptionModal", () => ({
@@ -446,6 +464,76 @@ describe("MemberDetail (integration)", () => {
     expect(await findName()).toBeInTheDocument();
   });
 
+  it("tells the cards that the subscriptions failed to load, and loads them on retry", async () => {
+    let subscriptionCalls = 0;
+    server.use(
+      http.get(`/api/commissioning/members/${MEMBER_ID}/`, () =>
+        HttpResponse.json(baseMember),
+      ),
+      http.get("/api/commissioning/share_delivery/", () =>
+        HttpResponse.json([]),
+      ),
+      http.get("/api/commissioning/abos/", () => {
+        subscriptionCalls += 1;
+        return subscriptionCalls === 1
+          ? HttpResponse.json(
+              { code: "server_error", message: "boom" },
+              { status: 500 },
+            )
+          : HttpResponse.json([]);
+      }),
+    );
+
+    renderPage();
+    await findName();
+
+    const subscriptionsCard = screen.getByTestId("active-subscriptions-card");
+    const atAGlance = screen.getByTestId("at-a-glance");
+    await waitFor(() =>
+      expect(subscriptionsCard).toHaveAttribute("data-load-state", "failed"),
+    );
+    // Without the subscriptions no delivery counts as the member's.
+    expect(deliveriesCard.lastProps?.loadState).toBe("failed");
+    expect(atAGlance).toHaveAttribute("data-load-states", "failed failed");
+
+    (deliveriesCard.lastProps!.onRetry as () => void)();
+
+    await waitFor(() =>
+      expect(atAGlance).toHaveAttribute("data-load-states", "loaded loaded"),
+    );
+    expect(subscriptionsCard).toHaveAttribute("data-load-state", "loaded");
+    expect(deliveriesCard.lastProps?.loadState).toBe("loaded");
+  });
+
+  it("keeps the subscriptions when only next year's deliveries fail to load", async () => {
+    server.use(
+      http.get(`/api/commissioning/members/${MEMBER_ID}/`, () =>
+        HttpResponse.json(baseMember),
+      ),
+      http.get("/api/commissioning/share_delivery/", ({ request }) =>
+        new URL(request.url).searchParams.get("year") === String(dayjs().isoWeekYear() + 1)
+          ? HttpResponse.json(
+              { code: "server_error", message: "boom" },
+              { status: 500 },
+            )
+          : HttpResponse.json([]),
+      ),
+      http.get("/api/commissioning/abos/", () => HttpResponse.json([])),
+    );
+
+    renderPage();
+    await findName();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("at-a-glance")).toHaveAttribute(
+        "data-load-states",
+        "loaded failed",
+      ),
+    );
+  });
+});
+
+describe("MemberDetail (integration) requests, actions and views", () => {
   it("calls share_delivery + abos with the member id from the route", async () => {
     const seen: { url: string }[] = [];
     server.use(

@@ -7,7 +7,6 @@ import {
   Card,
   Flex,
   Space,
-  Spin,
   Upload,
 } from "antd";
 import type { UploadFile } from "antd";
@@ -195,8 +194,12 @@ export default function ImportShares() {
   // React Query — failures route through the global queryCache.onError
   // toast. Writes call `fetchBatches()` to invalidate and refetch.
   const queryClient = useQueryClient();
-  const { data: batches = [], isFetching: loading } =
-    useCommissioningShareImportBatchesOverviewList();
+  const {
+    data: batches = [],
+    isFetching: loading,
+    isError,
+    refetch,
+  } = useCommissioningShareImportBatchesOverviewList();
   const fetchBatches = useCallback(async () => {
     await queryClient.invalidateQueries({
       queryKey: getCommissioningShareImportBatchesOverviewListQueryKey(),
@@ -469,58 +472,61 @@ export default function ImportShares() {
       )}
 
       <Card title={t("import_shares.history")} className="mt-16">
-        <Spin spinning={loading}>
-          <ReadOnlyReportTable
-            rowKey="id"
-            dataSource={batches}
-            onRow={(record) => ({
-              onClick: () => setActiveBatchId(record.id),
-              style: { cursor: "pointer" },
-            })}
-            columns={[
-              {
-                title: t("import_shares.columns.year"),
-                dataIndex: "year",
-                width: 80,
-              },
-              {
-                title: t("import_shares.columns.week"),
-                dataIndex: "delivery_week",
-                width: 80,
-              },
-              {
-                title: t("import_shares.columns.status"),
-                dataIndex: "status",
-                width: 130,
-                render: (s: ShareImportBatchStatusEnum) => (
-                  <StatusTag state={BATCH_STATE[s]}>
-                    {t(`import_shares.status.${s}`)}
-                  </StatusTag>
-                ),
-              },
-              {
-                title: t("import_shares.columns.rows"),
-                dataIndex: "row_count",
-                width: 80,
-              },
-              {
-                title: t("import_shares.columns.errors_count"),
-                dataIndex: "error_count",
-                width: 80,
-              },
-              {
-                title: t("import_shares.columns.file"),
-                dataIndex: "original_filename",
-                render: (_: unknown, batch) => <OpenBatchButton batch={batch} onOpen={setActiveBatchId} />,
-              },
-              {
-                title: t("import_shares.columns.created"),
-                dataIndex: "created_at",
-                render: (v: string) => formatDateTime(v),
-              },
-            ]}
-          />
-        </Spin>
+        <ReadOnlyReportTable
+          rowKey="id"
+          dataSource={batches}
+          loading={loading}
+          loadError={isError}
+          onRetry={() => void refetch()}
+          onRow={(record) => ({
+            onClick: () => setActiveBatchId(record.id),
+            style: { cursor: "pointer" },
+          })}
+          columns={[
+            {
+              title: t("import_shares.columns.year"),
+              dataIndex: "year",
+              width: 80,
+            },
+            {
+              title: t("import_shares.columns.week"),
+              dataIndex: "delivery_week",
+              width: 80,
+            },
+            {
+              title: t("import_shares.columns.status"),
+              dataIndex: "status",
+              width: 130,
+              render: (s: ShareImportBatchStatusEnum) => (
+                <StatusTag state={BATCH_STATE[s]}>
+                  {t(`import_shares.status.${s}`)}
+                </StatusTag>
+              ),
+            },
+            {
+              title: t("import_shares.columns.rows"),
+              dataIndex: "row_count",
+              width: 80,
+            },
+            {
+              title: t("import_shares.columns.errors_count"),
+              dataIndex: "error_count",
+              width: 80,
+            },
+            {
+              title: t("import_shares.columns.file"),
+              dataIndex: "original_filename",
+              render: (_: unknown, batch) => (
+                <OpenBatchButton batch={batch} onOpen={setActiveBatchId} />
+              ),
+            },
+            {
+              title: t("import_shares.columns.created"),
+              dataIndex: "created_at",
+              render: (v: string) => formatDateTime(v),
+            },
+          ]}
+        />
       </Card>
 
       <ExplainerText maxWidth="75%">

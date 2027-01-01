@@ -7,12 +7,15 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { loadTenantLanguageT, generatePaymentQRCode, upload, rendered } = vi.hoisted(() => ({
-  loadTenantLanguageT: vi.fn(),
-  generatePaymentQRCode: vi.fn(),
-  upload: vi.fn(),
-  rendered: [] as Record<string, unknown>[],
-}));
+const { loadTenantLanguageT, generatePaymentQRCode, upload, rendered, invoice } = vi.hoisted(
+  () => ({
+    loadTenantLanguageT: vi.fn(),
+    generatePaymentQRCode: vi.fn(),
+    upload: vi.fn(),
+    rendered: [] as Record<string, unknown>[],
+    invoice: { prefix: "RE", invoice_number: 12, document_type: "invoice" },
+  }),
+);
 
 vi.mock("@hooks/configuration/useTenantLanguageT", () => ({ loadTenantLanguageT }));
 
@@ -41,10 +44,7 @@ vi.mock("../../zugferd", () => ({ generateZUGFeRDXML: () => "<xml/>" }));
 vi.mock("../resellerPdfData", () => ({
   buildBankDetails: () => ({}),
   resolvePaymentTerms: () => ({}),
-  buildInvoicePdfData: () => ({
-    invoice: { prefix: "RE", invoice_number: 12, document_type: "invoice" },
-    totals: { brutto: 10 },
-  }),
+  buildInvoicePdfData: () => ({ invoice, totals: { brutto: 10 } }),
   buildDeliveryNotePdfData: () => ({
     deliveryNote: { prefix: "LS", delivery_note_number: 31 },
   }),
@@ -64,6 +64,7 @@ const uploadedFileName = (field: string) =>
 
 beforeEach(() => {
   rendered.length = 0;
+  invoice.document_type = "invoice";
   upload.mockReset().mockResolvedValue(undefined);
   generatePaymentQRCode.mockReset().mockResolvedValue(null);
   loadTenantLanguageT.mockReset().mockResolvedValue((key: string) => `farm:${key}`);
@@ -78,6 +79,15 @@ describe("stored reseller documents", () => {
     expect(t("commissioning.amount")).toBe("farm:commissioning.amount");
     expect(uploadedFileName("file")).toBe("farm:commissioning.invoice-RE-12.pdf");
     expect(uploadedFileName("xml_file")).toBe("farm:commissioning.invoice-RE-12.xml");
+  });
+
+  it("names both files of a storno as one", async () => {
+    invoice.document_type = "storno";
+
+    await storeInvoice();
+
+    expect(uploadedFileName("file")).toBe("farm:commissioning.storno_invoice_title-RE-12.pdf");
+    expect(uploadedFileName("xml_file")).toBe("farm:commissioning.storno_invoice_title-RE-12.xml");
   });
 
   it.each([

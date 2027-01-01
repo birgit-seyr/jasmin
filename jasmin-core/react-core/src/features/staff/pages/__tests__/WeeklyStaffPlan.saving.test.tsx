@@ -1,6 +1,7 @@
 /**
  * The weekly plan while a save still runs or after the server refused one: what
- * the week holds when the office leaves it, comes back or edits on.
+ * the week holds when the office leaves it, comes back or edits on. And what it
+ * offers when the week itself couldn't be loaded.
  */
 import { screen, waitFor } from "@testing-library/react";
 import { message } from "antd";
@@ -188,5 +189,35 @@ describe("WeeklyStaffPlan saving", () => {
 
     expect(cellButton("Harvest", 2, MONDAY)).toBeEmptyDOMElement();
     expect(cellButton("Harvest", 1, MONDAY)).toHaveTextContent("Anna");
+  });
+});
+
+describe("WeeklyStaffPlan after a failed load", () => {
+  it("says the week couldn't be loaded, offers no copy into it, and loads it on retry", async () => {
+    staffApi.fetchGrid
+      .mockRejectedValueOnce(new Error("grid down"))
+      .mockImplementation(async (params: StaffWeeklyPlanGridRetrieveParams) =>
+        weekGrid({ ...params }),
+      );
+    const { user } = renderPlan();
+
+    expect(
+      await screen.findByText("table.load_failed_title"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("common.loading")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "staff.copy_into_this_week" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await screen.findByText("Harvest", { selector: "th" });
+    expect(
+      screen.queryByText("table.load_failed_title"),
+    ).not.toBeInTheDocument();
+    // The week turns out empty, so it takes a copy.
+    expect(
+      screen.getByRole("button", { name: "staff.copy_into_this_week" }),
+    ).toBeInTheDocument();
   });
 });

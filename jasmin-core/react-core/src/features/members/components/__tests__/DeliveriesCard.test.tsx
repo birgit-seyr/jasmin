@@ -77,6 +77,8 @@ function renderCard(
   render(
     <DeliveriesCard
       shareDeliveries={shareDeliveries}
+      loadState="loaded"
+      onRetry={vi.fn()}
       exceptionGaps={exceptionGaps}
       currentYear={2099}
       currentWeek={10}
@@ -94,6 +96,35 @@ describe("DeliveriesCard", () => {
     renderCard([]);
     expect(screen.getByText("members.no_deliveries")).toBeInTheDocument();
   });
+
+  it.each(["loading", "failed"] as const)(
+    "doesn't say there are no deliveries while the load is %s",
+    async (loadState) => {
+      const onRetry = vi.fn();
+      render(
+        <DeliveriesCard
+          shareDeliveries={[]}
+          loadState={loadState}
+          onRetry={onRetry}
+          exceptionGaps={[]}
+          currentYear={2099}
+          currentWeek={10}
+          onEditDelivery={vi.fn()}
+          onToggleOptin={vi.fn()}
+          togglingOptinId={null}
+        />,
+      );
+
+      expect(screen.queryByText("members.no_deliveries")).not.toBeInTheDocument();
+      if (loadState === "loading") {
+        expect(screen.getByRole("status")).toHaveTextContent("common.loading");
+        return;
+      }
+      expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("shows this week's contents and lists only the other weeks as rows", () => {
     renderCard([

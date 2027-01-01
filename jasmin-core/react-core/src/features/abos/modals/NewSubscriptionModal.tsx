@@ -51,6 +51,7 @@ import {
 import { endWithinWindow, outsideWindow } from "@shared/utils/validityRange";
 import { termWeekKeys } from "@shared/utils/weekRange";
 import { useDeliveryStationPicker } from "../hooks/useDeliveryStationPicker";
+import SepaMandateNotice from "../components/SepaMandateNotice";
 import ShareTypeVariationPickerGrid from "../components/ShareTypeVariationPickerGrid";
 import { DeliveryStationMap, StatusTag } from "@shared/ui";
 import NumberInput from "@shared/ui/NumberInput";
@@ -58,6 +59,7 @@ import ToolTipIcon from "@shared/ui/ToolTipIcon";
 import { filterVariationsForTrial, notify, todayApiDate } from "@shared/utils";
 import { getErrorCode, getErrorMessage } from "@shared/utils/apiError";
 import SepaSetupModal from "@features/members/modals/SepaSetupModal";
+import { loadStateOf } from "@features/members/utils/loadState";
 import { usePaymentsBillingProfilesList } from "@shared/api/generated/payments-—-billing-profiles/payments-—-billing-profiles";
 
 const { Text, Paragraph } = Typography;
@@ -186,11 +188,12 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   // member page. Office reads the member's profile (member filter); a member
   // reads their own (no filter — the endpoint scopes to them).
   const needsSepaMandate = !publicMode && !!memberId;
+  const billingProfilesQuery = usePaymentsBillingProfilesList(
+    selfService ? {} : { member: memberId ?? "" },
+    { query: { enabled: needsSepaMandate } },
+  );
   const { data: billingProfiles, refetch: refetchBillingProfiles } =
-    usePaymentsBillingProfilesList(
-      selfService ? {} : { member: memberId ?? "" },
-      { query: { enabled: needsSepaMandate } },
-    );
+    billingProfilesQuery;
   const sepaReady =
     !needsSepaMandate || Boolean(billingProfiles?.[0]?.is_sepa_ready);
   // Set when the backend refused a NORMAL create with an over-capacity 409 —
@@ -808,10 +811,12 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
               // The Abo-Vertrag consent is mandatory: keep the primary button
               // greyed out (not green) until it's ticked when the tenant
               // publishes one. Also blocked when a full term can't be queued
-              // (waiting list off) — there's no way to complete the subscribe.
+              // (waiting list off) — there's no way to complete the subscribe —
+              // and until it is known whether a required mandate is there.
               primaryDisabled={Boolean(
                 (subscriptionContractDoc && !subscriptionContractAccepted) ||
-                (!allowsWaitingList && isFullForTerm),
+                (!allowsWaitingList && isFullForTerm) ||
+                (needsSepaMandate && !billingProfiles),
               )}
             />
           ) : null
@@ -1225,25 +1230,12 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                 title={t("abos.public_sepa_mandate_hint")}
               />
             )}
-            {needsSepaMandate && !sepaReady && (
-              <Alert
-                type="warning"
-                showIcon
-                className="mt-12"
-                title={t(
-                  selfService
-                    ? "abos.sepa_mandate_missing_self"
-                    : "abos.sepa_mandate_missing",
-                )}
-                action={
-                  <Button
-                    size="small"
-                    type="primary"
-                    onClick={() => setSepaModalOpen(true)}
-                  >
-                    {t("abos.set_up_sepa_mandate")}
-                  </Button>
-                }
+            {!sepaReady && (
+              <SepaMandateNotice
+                loadState={loadStateOf(billingProfilesQuery)}
+                selfService={selfService}
+                onRetry={() => void refetchBillingProfiles()}
+                onSetUp={() => setSepaModalOpen(true)}
               />
             )}
 

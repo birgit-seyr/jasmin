@@ -28,15 +28,12 @@ const MemberEmailsModal: FC<MemberEmailsModalProps> = ({
   // Signature is ``(id, params, {query})``: positional 2 is reserved
   // for orval URL params (none here), positional 3 is the TanStack
   // Query options.
-  const { data, isLoading } = useCommissioningMembersEmailsList(
-    memberId ?? "",
-    undefined,
-    {
+  const { data, isLoading, isError, refetch } =
+    useCommissioningMembersEmailsList(memberId ?? "", undefined, {
       query: {
         enabled: !!memberId && open,
       },
-    },
-  );
+    });
 
   const rows = useMemo<MemberEmailLog[]>(() => data ?? [], [data]);
 
@@ -59,6 +56,8 @@ const MemberEmailsModal: FC<MemberEmailsModalProps> = ({
         dataSource={rows}
         rowKey="id"
         loading={isLoading}
+        loadError={isError}
+        onRetry={() => void refetch()}
         pagination={{ pageSize: 20 }}
         emptyText={t("members.no_emails_sent")}
       />

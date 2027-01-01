@@ -50,7 +50,7 @@ import {
   activeAtDateForWeek,
   editableOnlyOnCreate,
   isWeekInPast,
-  mondayOfIsoWeek,
+  nextIsoWeek,
   notify,
 } from "@shared/utils";
 import { getErrorMessage, messageForErrorCode } from "@shared/utils/apiError";
@@ -436,17 +436,6 @@ export default function Forecast() {
     plots,
   });
 
-  const nextWeekInfo = useMemo(() => {
-    const nextWeekDate = mondayOfIsoWeek(
-      selectedYear,
-      selectedWeek,
-    ).add(1, "week");
-    return {
-      week: nextWeekDate.isoWeek(),
-      year: nextWeekDate.isoWeekYear(),
-    };
-  }, [selectedYear, selectedWeek]);
-
   const apiFunctions = useMemo<ApiFunctions>(
     () =>
       wrapApiFunctions<ForecastModel & TableRecord>({
@@ -480,7 +469,7 @@ export default function Forecast() {
             title={t("commissioning.confirm_forecast_copy_title")}
             description={t("commissioning.confirm_forecast_copy_message", {
               count: selectedRowKeys.length,
-              nextWeek: nextWeekInfo.week,
+              nextWeek: nextIsoWeek(selectedYear, selectedWeek).week,
             })}
             icon={null}
             onConfirm={async () => {

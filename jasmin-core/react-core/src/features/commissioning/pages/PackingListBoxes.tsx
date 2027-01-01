@@ -259,21 +259,13 @@ export default function PackingListBoxes() {
       }),
       [selectedYear, selectedWeek],
     );
-  const { shareDeliveryDays, shareDeliveryDayOf } = useShareDeliveryDays(
+  const { dayNumbers, shareDeliveryDayOf } = useShareDeliveryDays(
     shareDeliveryDaysParams,
-  );
-
-  const deliveryDayOptions = useMemo<number[]>(
-    () =>
-      Array.from(
-        new Set(shareDeliveryDays.map((day) => Number(day.day_number))),
-      ).sort((a, b) => a - b),
-    [shareDeliveryDays],
   );
 
   // Opens on today's weekday when it is a delivery day.
   const [selectedDeliveryDay, setSelectedDeliveryDay] = useListedDeliveryDay(
-    deliveryDayOptions,
+    dayNumbers,
     dayjs().isoWeekday() - 1,
   );
 
@@ -454,7 +446,7 @@ export default function PackingListBoxes() {
           setSelectedDay={setSelectedDeliveryDay}
           selectedWeek={selectedWeek}
           selectedYear={selectedYear}
-          days={deliveryDayOptions}
+          days={dayNumbers}
           suffix={t("commissioning.delivery_day")}
         />
         {tourSelectorActive && (

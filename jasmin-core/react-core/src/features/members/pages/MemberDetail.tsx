@@ -45,6 +45,7 @@ import MemberOpenItems from "../components/MemberOpenItems";
 import MemberProfileHeader from "../components/MemberProfileHeader";
 import PaymentsCard from "../components/PaymentsCard";
 import { useMemberDeliveryChangeRules } from "../hooks/useMemberDeliveryChangeRules";
+import { loadStateOf } from "../utils/loadState";
 
 const { Text } = Typography;
 
@@ -90,18 +91,20 @@ const MemberDetail = () => {
     query: { enabled: !!id },
   });
 
-  const { data: shareDeliveriesData } = useCommissioningShareDeliveryList(
+  const deliveriesQuery = useCommissioningShareDeliveryList(
     { member: id, year: currentYear },
     { query: { enabled: !!id } },
   );
+  const shareDeliveriesData = deliveriesQuery.data;
 
   // Also fetch NEXT year: a subscription that starts in the next calendar year
   // has its deliveries (and jokers) there, so a current-year-only query would
   // hide all of a not-yet-started membership's future deliveries.
-  const { data: nextYearDeliveriesData } = useCommissioningShareDeliveryList(
+  const nextYearDeliveriesQuery = useCommissioningShareDeliveryList(
     { member: id, year: currentYear + 1 },
     { query: { enabled: !!id } },
   );
+  const nextYearDeliveriesData = nextYearDeliveriesQuery.data;
 
   // On-off opt-in toggle (folded into the deliveries card — no separate card).
   // The deadline / lock state lives on each ShareDelivery row; the dedicated
@@ -140,14 +143,30 @@ const MemberDetail = () => {
     () => ({ member: id, waiting_list_offer_declined_or_expired: false }),
     [id],
   );
-  const { data: subscriptionsData } = useCommissioningAbosList(
+  const subscriptionsQuery = useCommissioningAbosList(
     subscriptionListParams,
     { query: { enabled: !!id } },
   );
+  const subscriptionsData = subscriptionsQuery.data;
   const subscriptions = useMemo(
     () => subscriptionsData ?? [],
     [subscriptionsData],
   );
+
+  const subscriptionsLoadState = loadStateOf(subscriptionsQuery);
+  // The deliveries shown are those of confirmed subscriptions, so without the
+  // subscriptions nothing is known about them either.
+  const deliveriesLoadState = loadStateOf(
+    subscriptionsQuery,
+    deliveriesQuery,
+    nextYearDeliveriesQuery,
+  );
+  const reloadSubscriptions = () => void subscriptionsQuery.refetch();
+  const reloadDeliveries = () => {
+    reloadSubscriptions();
+    void deliveriesQuery.refetch();
+    void nextYearDeliveriesQuery.refetch();
+  };
 
   // Weeks the member's subscriptions WOULD deliver but don't, because a
   // delivery exception (Lieferpause) removed the ShareDelivery — there is no
@@ -362,7 +381,9 @@ const MemberDetail = () => {
       <MemberAtAGlance
         memberId={id!}
         subscriptions={subscriptions}
+        subscriptionsLoadState={subscriptionsLoadState}
         deliveries={confirmedDeliveries}
+        deliveriesLoadState={deliveriesLoadState}
         currentYear={currentYear}
         currentWeek={currentWeek}
       />
@@ -373,11 +394,15 @@ const MemberDetail = () => {
           <div className="member-detail-stack">
             <ActiveSubscriptionsCard
               subscriptions={subscriptions}
+              loadState={subscriptionsLoadState}
+              onRetry={reloadSubscriptions}
               onNewSubscription={() => setNewSubscriptionModalVisible(true)}
               canAdd={!member.cancelled_at}
             />
             <DeliveriesCard
               shareDeliveries={confirmedDeliveries}
+              loadState={deliveriesLoadState}
+              onRetry={reloadDeliveries}
               exceptionGaps={exceptionGaps}
               currentWeek={currentWeek}
               currentYear={currentYear}

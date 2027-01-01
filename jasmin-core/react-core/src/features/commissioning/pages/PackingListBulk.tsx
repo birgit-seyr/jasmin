@@ -118,7 +118,8 @@ export default function PackingListBulk() {
       }),
       [selectedYear, selectedWeek],
     );
-  const { shareDeliveryDays, shareDeliveryDayOf } = useShareDeliveryDays(
+  // The day selector lists only the tenant's ACTUAL delivery weekdays.
+  const { dayNumbers, shareDeliveryDayOf } = useShareDeliveryDays(
     shareDeliveryDaysParams,
   );
 
@@ -127,19 +128,10 @@ export default function PackingListBulk() {
     selectedYear,
   );
 
-  // The day selector lists only the tenant's ACTUAL delivery weekdays.
-  const deliveryDayOptions = useMemo<number[]>(
-    () =>
-      Array.from(
-        new Set(shareDeliveryDays.map((day) => Number(day.day_number))),
-      ).sort((a, b) => a - b),
-    [shareDeliveryDays],
-  );
-
   // Backend day numbers run 0 = Monday … 6 = Sunday; the page opens on
   // today's weekday when it is a delivery day.
   const [selectedDeliveryDay, setSelectedDeliveryDay] = useListedDeliveryDay(
-    deliveryDayOptions,
+    dayNumbers,
     dayjs().isoWeekday() - 1,
   );
 
@@ -373,7 +365,7 @@ export default function PackingListBulk() {
           setSelectedDay={setSelectedDeliveryDay}
           selectedWeek={selectedWeek}
           selectedYear={selectedYear}
-          days={deliveryDayOptions}
+          days={dayNumbers}
           suffix={t("commissioning.delivery_day")}
           customDateCalculator={calculateDeliveryDate}
         />

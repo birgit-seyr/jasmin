@@ -1,11 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminPendingDeletion } from "@shared/api/generated/models";
 
-const rows = vi.hoisted(() => ({ pending: [] as AdminPendingDeletion[] }));
+const rows = vi.hoisted(() => ({
+  pending: [] as AdminPendingDeletion[],
+  loadFailed: false,
+  refetch: vi.fn(),
+}));
 const approval = vi.hoisted(() => ({
   mutate: vi.fn(),
   preview: undefined as unknown,
@@ -37,8 +41,10 @@ vi.mock("@hooks/index", async () => {
 
 vi.mock("@shared/api/generated/gdpr/gdpr", () => ({
   useGdprAdminPendingDeletionsRetrieve: () => ({
-    data: { pending: rows.pending },
+    data: rows.loadFailed ? undefined : { pending: rows.pending },
     isFetching: false,
+    isError: rows.loadFailed,
+    refetch: rows.refetch,
   }),
   useGdprAdminApproveDeletionCreate: () => ({
     mutate: approval.mutate,
@@ -80,6 +86,40 @@ function row(overrides: Partial<AdminPendingDeletion>): AdminPendingDeletion {
 }
 
 describe("PendingDeletionsTable", () => {
+  afterEach(() => {
+    rows.loadFailed = false;
+  });
+
+  it("says the requests couldn't be loaded, not that none is open, and retries", () => {
+    rows.loadFailed = true;
+    rows.refetch.mockReset();
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PendingDeletionsTable onRejectRequested={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByText("gdpr.no_pending")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "table.retry" }));
+    expect(rows.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when no request is open", () => {
+    rows.pending = [];
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PendingDeletionsTable onRejectRequested={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText("gdpr.no_pending")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+
   it("names the member an office-filed request is for and how they asked", () => {
     rows.pending = [
       row({}),
