@@ -14,7 +14,7 @@ import {
 import { notify } from '@shared/utils';
 import { getErrorMessage } from "@shared/utils/apiError";
 import { getShareTypeVariationSizeLabelPure } from "@hooks/index";
-import { LoadingState } from "@shared/ui";
+import { LoadFailedAlert, LoadingState } from "@shared/ui";
 import { possibleComponents } from "@features/commissioning/utils/shareSizeComposition";
 
 import "./VirtualComponentModal.css";
@@ -55,27 +55,41 @@ export default function VirtualComponentModal({
   const [selectedVariations, setSelectedVariations] = useState<
     Record<string, number | null>
   >({});
+  // Whether selectedVariations holds the stored composition of this opening.
+  const [seeded, setSeeded] = useState(false);
 
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   const queryEnabled = open && !!share_type && !!share_type_variation;
 
-  const { data: variationsData, isLoading: variationsLoading } =
-    useCommissioningShareTypeVariationsList(
-      queryEnabled ? { share_type: String(share_type) } : undefined,
-      { query: { enabled: queryEnabled } },
-    );
+  const {
+    data: variationsData,
+    isLoading: variationsLoading,
+    isError: variationsError,
+    refetch: refetchVariations,
+  } = useCommissioningShareTypeVariationsList(
+    queryEnabled ? { share_type: String(share_type) } : undefined,
+    { query: { enabled: queryEnabled } },
+  );
 
-  const { data: existingComponents, isLoading: componentsLoading } =
-    useCommissioningVirtualVariationComponentsList(
-      queryEnabled
-        ? { virtual_variation: String(share_type_variation) }
-        : undefined,
-      { query: { enabled: queryEnabled } },
-    );
+  const {
+    data: existingComponents,
+    isFetching: componentsFetching,
+    isError: componentsError,
+    refetch: refetchComponents,
+  } = useCommissioningVirtualVariationComponentsList(
+    queryEnabled
+      ? { virtual_variation: String(share_type_variation) }
+      : undefined,
+    { query: { enabled: queryEnabled } },
+  );
 
-  const loading = variationsLoading || componentsLoading;
+  // Saving replaces the whole composition, so the list and Save wait until the
+  // stored one is seeded. A refetch that fails after that hides nothing.
+  const loadFailed =
+    (variationsError && !variationsData) || (componentsError && !seeded);
+  const loading = !loadFailed && (variationsLoading || !seeded);
 
   // A component it already has stays listed even where it is composed itself,
   // so it can be taken out.
@@ -99,8 +113,8 @@ export default function VirtualComponentModal({
   // arrives. The ``seeded`` guard stops a background refetch (existingComponents
   // getting a new reference) from re-seeding and clobbering the user's
   // in-progress checkbox / quantity edits. Reset on close so the next open
-  // re-seeds.
-  const [seeded, setSeeded] = useState(false);
+  // re-seeds. Data cached from an earlier opening can predate the last save, so
+  // the seed waits for the opening's own fetch.
   const [wasVisible, setWasVisible] = useState(open);
   if (open !== wasVisible) {
     setWasVisible(open);
@@ -109,7 +123,13 @@ export default function VirtualComponentModal({
       setSeeded(false);
     }
   }
-  if (open && !seeded && existingComponents) {
+  if (
+    open &&
+    !seeded &&
+    existingComponents &&
+    !componentsFetching &&
+    !componentsError
+  ) {
     const selections: Record<string, number> = {};
     existingComponents.forEach((component) => {
       selections[component.physical_variation] = component.quantity;
@@ -215,12 +235,19 @@ export default function VirtualComponentModal({
           onCancel={onClose}
           onPrimary={handleSave}
           loading={saving}
-          primaryDisabled={loading}
+          primaryDisabled={loading || loadFailed}
         />
       }
     >
       {loading ? (
         <LoadingState />
+      ) : loadFailed ? (
+        <LoadFailedAlert
+          onRetry={() => {
+            void refetchVariations();
+            void refetchComponents();
+          }}
+        />
       ) : (
         <div>
           <p className="modal-intro">

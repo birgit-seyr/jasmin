@@ -4,30 +4,28 @@ import {
 } from "@features/commissioning/components";
 import { PackingListBulkMobileCard } from "@features/commissioning/components/mobileCards";
 import {
-  useAmountUnitSizeColumns,
   useCurrentDays,
   useDeliveryStationOfDay,
   useDeliveryStations,
-  useShareArticleColumn,
+  usePackingBaseColumns,
   useShareDeliveryDays,
   useListedDeliveryDay,
+  withBackupSublines,
 } from "@features/commissioning/hooks";
 import { PackingListBulkPDFGenerator } from "@features/commissioning/pdfs";
 import type { PackingListBulkPage } from "@features/commissioning/pdfs/exports/PackingListBulkPDF";
 import { DeliveryStationSelector } from "@features/commissioning/selectors";
+import { rowBackups } from "@features/commissioning/utils/packingBackups";
 import {
   useDateFormat,
   useDeliveryDayLabel,
   useInvalidateAfterTableMutation,
   useIsMobile,
-  useNoteColumn,
   useNumberFormat,
   useTenant,
   useYearWeekState,
 } from "@hooks/index";
 import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
-import { getUnitLabelPure } from "@hooks/useUnitOptions";
-import { getVegetableSizeLabelPure } from "@hooks/useVegetableSizeOptions";
 import {
   getCommissioningPackingListBulkListQueryKey,
   useCommissioningPackingListBulkList,
@@ -58,7 +56,6 @@ import {
 } from "@shared/ui";
 import {
   activeAtDateForWeek,
-  editableOnlyOnCreate,
   formatAmountForUnit,
   formatDayLabel,
   formatWeekLabel,
@@ -71,11 +68,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-
-const shareArticleFilters = {
-  is_harvest_share_article: true,
-  is_active: true,
-};
 
 /** A row's total in the tenant's number format, at its unit's precision —
  *  the text the table, the phone card and the printed list all show. */
@@ -110,7 +102,8 @@ export default function PackingListBulk() {
   const { format, separators } = useNumberFormat();
   const { dateFormat, mobileDateFormat } = useDateFormat();
   const deliveryDayLabel = useDeliveryDayLabel();
-  const { noteColumn } = useNoteColumn({ disabled: true });
+  const { baseColumns, noteColumn, withUnitSizeLabels } =
+    usePackingBaseColumns();
   const { getSetting, tenantName, logoUrl } = useTenant();
   const showSize = Boolean(getSetting("show_size_column"));
 
@@ -235,29 +228,7 @@ export default function PackingListBulk() {
   };
 
   // ----- Columns ---------------------------------------------------------
-  const { shareArticleColumn } = useShareArticleColumn({
-    filters: shareArticleFilters,
-    showFruitsAndVegs: true,
-    autofillContext: "harvest",
-  });
-
-  const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
-    overrides: {
-      unit: { disabled: editableOnlyOnCreate },
-      size: { disabled: editableOnlyOnCreate },
-    },
-    showAmount: false,
-  });
-
   const columns = useMemo<EditableColumnConfig<TableRecord>[]>(() => {
-    const baseColumns: EditableColumnConfig<TableRecord>[] = [
-      {
-        ...shareArticleColumn,
-        disabled: editableOnlyOnCreate,
-      },
-      ...amountUnitSizeColumns,
-    ];
-
     const totalAmountColumn: EditableColumnConfig<TableRecord> = {
       title: t("commissioning.total_amount"),
       dataIndex: "total_amount",
@@ -267,15 +238,16 @@ export default function PackingListBulk() {
       width: "10em",
       disabled: true,
       render: (value: unknown, record: TableRecord) =>
-        totalAmountText(value, record.unit, format),
+        withBackupSublines(
+          totalAmountText(value, record.unit, format),
+          rowBackups(record).map((backup) =>
+            totalAmountText(backup.total_amount, backup.unit, format),
+          ),
+        ),
     };
 
-    const endColumns: EditableColumnConfig<TableRecord>[] = [
-      noteColumn,
-    ];
-
-    return [...baseColumns, totalAmountColumn, ...endColumns];
-  }, [t, shareArticleColumn, amountUnitSizeColumns, noteColumn, format]);
+    return [...baseColumns, totalAmountColumn, noteColumn];
+  }, [t, baseColumns, noteColumn, format]);
 
   const apiFunctions = useMemo<ApiFunctions>(() => wrapApiFunctions({}), []);
 
@@ -321,15 +293,15 @@ export default function PackingListBulk() {
 
   const toPrintRows = useCallback(
     (rows: PackingListBulkRow[]) =>
-      rows.map((item) => ({
+      withUnitSizeLabels(rows).map((item) => ({
         ...item,
         total_amount_text: totalAmountText(item.total_amount, item.unit, format),
-        unit_label: item.unit ? getUnitLabelPure(item.unit, tenantT) : "",
-        size_label: item.size
-          ? getVegetableSizeLabelPure(item.size, tenantT)
-          : "",
+        backups: rowBackups(item).map((backup) => ({
+          ...backup,
+          total_amount_text: totalAmountText(backup.total_amount, backup.unit, format),
+        })),
       })),
-    [format, tenantT],
+    [format, withUnitSizeLabels],
   );
 
   const stationPages = useMemo<PackingListBulkPage[] | null>(

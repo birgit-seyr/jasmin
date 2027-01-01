@@ -503,7 +503,7 @@ class TestCreateMovementsOnThePackingDay:
             ]
             # That evening the office counts 2 kg there, through the entry
             # path: a delta against the current balance (2 − 2 = 0), then the
-            # day's rebuild, whose cascade drops the snapshot it made.
+            # day's rebuild, which leaves no snapshot there.
             evening = make_aware(datetime(2026, 4, 7, 23, 0))
             MovementShareArticleFactory(
                 share_article=article,
@@ -520,7 +520,7 @@ class TestCreateMovementsOnThePackingDay:
                 str(small.pk),
                 day_start=make_aware(datetime(2026, 4, 7, 0, 0)),
                 day_end=make_aware(datetime(2026, 4, 7, 23, 59, 59)),
-                snapshot_date=evening,
+                after_date=evening,
             )
             assert not StockSnapshot.objects.filter(
                 storage=small, snapshot_date=evening

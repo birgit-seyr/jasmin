@@ -163,12 +163,15 @@ def recompute_chains_with_virtual_demand(physical_variation_ids: Iterable[str]) 
         recompute_chain_shares(chain_ids)
 
 
-def recompute_order_contents(order_content_ids: Iterable[Any]) -> None:
+def recompute_order_contents(
+    order_content_ids: Iterable[Any], *, collect_movements: list | None = None
+) -> None:
     """Rebuild theoreticals + ORDERCONTENT movements for the given OrderContents.
 
     Call this at the end of any service operation that created / updated /
-    deleted an ``OrderContent``. Mirrors ``recompute_shares`` but for the
-    reseller (Order) chain.
+    deleted an ``OrderContent``, or a ``Forecast`` its harvest hangs off.
+    Mirrors ``recompute_shares`` but for the reseller (Order) chain;
+    ``collect_movements`` does the same as there.
 
     Wired into ``OrderContentService.create_order_with_content_and_crates``
     and ``update_order_content``; the delete path cascades inventories via
@@ -191,7 +194,9 @@ def recompute_order_contents(order_content_ids: Iterable[Any]) -> None:
         return
 
     try:
-        OrderContentService().recompute_for_order_contents(order_contents)
+        OrderContentService().recompute_for_order_contents(
+            order_contents, collect_movements=collect_movements
+        )
     except Exception:
         logger.exception(
             "Recompute of theoreticals/movements failed for order_contents=%s",

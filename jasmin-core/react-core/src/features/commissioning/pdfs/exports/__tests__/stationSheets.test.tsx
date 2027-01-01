@@ -81,6 +81,7 @@ const noticePage = (marksKind: boolean): StationContentsPage => ({
           sizeLabel: "",
           amount: "500",
           unit: "g",
+          backup: null,
           note: "",
           sellerName: "",
           organicStatus: null,
@@ -91,6 +92,7 @@ const noticePage = (marksKind: boolean): StationContentsPage => ({
           sizeLabel: "large",
           amount: "2",
           unit: "pcs",
+          backup: null,
           note: "The thin ones",
           sellerName: "",
           organicStatus: null,
@@ -109,6 +111,7 @@ const noticePage = (marksKind: boolean): StationContentsPage => ({
           sizeLabel: "",
           amount: "1,5",
           unit: "kg",
+          backup: null,
           note: "",
           sellerName: "",
           organicStatus: null,
@@ -318,6 +321,97 @@ describe("StationContentsPDF", () => {
     expect(textOf(cardOf(container, "Fruit"))).toContain(
       "Apples (Obsthof Huber)",
     );
+  });
+
+  it("names an article's backup in a quieter line under it, not as one more article", () => {
+    const page = noticePage(false);
+    const withBackups = {
+      ...page,
+      cards: page.cards.map((card) => ({
+        ...card,
+        loose: true,
+        lines: card.lines.map((line) => ({
+          ...line,
+          backup:
+            line.name === "Carrots"
+              ? {
+                  name: "Parsnips",
+                  sizeLabel: "large",
+                  amount: "300",
+                  unit: "g",
+                  organicStatus: null,
+                }
+              : line.name === "Leek"
+                ? {
+                    name: "Kohlrabi",
+                    sizeLabel: "",
+                    amount: "1",
+                    unit: "",
+                    organicStatus: null,
+                  }
+                : null,
+        })),
+      })),
+    };
+    const { container } = render(
+      <StationContentsPDF pages={[withBackups]} tenant={TENANT} t={t} />,
+    );
+
+    const vegetables = cardOf(container, "Vegetables");
+    const backup = within(vegetables).getByText(
+      "commissioning.station_contents.backup: Parsnips · large, 300 g",
+    );
+    expect(Number(styleOf(backup).fontSize)).toBeLessThan(
+      Number(styleOf(within(vegetables).getByText("Carrots")).fontSize),
+    );
+    expect(textOf(backup.parentElement!)).toMatch(/^Carrots/);
+    expect(
+      within(vegetables).getByText(
+        "commissioning.station_contents.backup: Kohlrabi, 1",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(vegetables).getByText(
+        "commissioning.station_contents.article_count:2",
+      ),
+    ).toBeInTheDocument();
+    expect(textOf(cardOf(container, "Fruit"))).not.toContain(
+      "commissioning.station_contents.backup",
+    );
+  });
+
+  it("tags an organic backup and explains the mark though no planned article carries it", () => {
+    const page = noticePage(false);
+    const withOrganicBackup = {
+      ...page,
+      organicControlNumber: "DE-ÖKO-123",
+      cards: page.cards.map((card) => ({
+        ...card,
+        lines: card.lines.map((line) => ({
+          ...line,
+          backup:
+            line.name === "Carrots"
+              ? {
+                  name: "Parsnips",
+                  sizeLabel: "",
+                  amount: "300",
+                  unit: "g",
+                  organicStatus: "organic" as const,
+                }
+              : null,
+        })),
+      })),
+    };
+    const { container } = render(
+      <StationContentsPDF pages={[withOrganicBackup]} tenant={TENANT} t={t} />,
+    );
+
+    expect(textOf(cardOf(container, "Vegetables"))).toMatch(
+      /backup: Parsnips, 300\sg {2}commissioning\.organic\.organic/,
+    );
+    expect(
+      screen.getByText("commissioning.organic.organic_footer, DE-ÖKO-123"),
+    ).toBeInTheDocument();
   });
 
   it("names no control number on a page without organic articles", () => {

@@ -99,6 +99,16 @@ async function copyForecastsToNextWeek(
   }
 }
 
+/**
+ * The tick of a share's only size, for a forecast stored "for all". The grid has
+ * no "for all" checkbox for such a share, and the stored links don't name a size
+ * that was added or succeeded after the forecast was entered.
+ */
+function tickedOnlySize(variationKeys: string[]): Record<string, true> {
+  const [onlySize, ...furtherSizes] = variationKeys;
+  return onlySize && furtherSizes.length === 0 ? { [onlySize]: true } : {};
+}
+
 export default function Forecast() {
   const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
     useYearWeekState();
@@ -232,9 +242,26 @@ export default function Forecast() {
     listParams,
     { query: { enabled: columnsReady } },
   );
+
+  const vegVariationKeys = useMemo(
+    () => shareTypeVariations.map((v) => variationColumnKey(v.id!)),
+    [shareTypeVariations],
+  );
+  const fruitVariationKeys = useMemo(
+    () => shareTypeVariationsFruits.map((v) => variationColumnKey(v.id!)),
+    [shareTypeVariationsFruits],
+  );
+
   const data = useMemo<TableRecord[]>(
-    () => (rawData ?? []).map((item) => ({ ...item, key: item.id })),
-    [rawData],
+    () =>
+      (rawData ?? []).map((item) => ({
+        ...item,
+        ...(item.for_all_harvest_shares && tickedOnlySize(vegVariationKeys)),
+        ...(item.for_all_harvest_shares_fruit &&
+          tickedOnlySize(fruitVariationKeys)),
+        key: item.id,
+      })),
+    [rawData, vegVariationKeys, fruitVariationKeys],
   );
   const invalidateData = useCallback(() => {
     setSelectedRowKeys([]);
@@ -246,13 +273,11 @@ export default function Forecast() {
     useInvalidateAfterTableMutation(invalidateData);
 
   const customSave = useCallback(
-    (transformedData: Record<string, unknown>) => {
-      return {
-        ...transformedData,
-        year: selectedYear,
-        delivery_week: selectedWeek,
-      };
-    },
+    (transformedData: Record<string, unknown>) => ({
+      ...transformedData,
+      year: selectedYear,
+      delivery_week: selectedWeek,
+    }),
     [selectedYear, selectedWeek],
   );
 
@@ -261,26 +286,13 @@ export default function Forecast() {
       if (isNewRow(record)) {
         const defaultValues: Record<string, unknown> = {
           size: "M",
-          // New rows default to "for all"; tick the per-variation boxes too
-          // (when they're shown, i.e. >1 variation) so the grid never shows a
-          // ticked master over unticked variations.
+          // New rows default to "for all"; tick the per-variation boxes too, so
+          // the grid never shows a ticked master over unticked variations.
           for_all_harvest_shares: true,
-          ...(shareTypeVariationsCount > 1 &&
-            Object.fromEntries(
-              shareTypeVariations.map((v) => [
-                variationColumnKey(v.id!),
-                true,
-              ]),
-            )),
+          ...Object.fromEntries(vegVariationKeys.map((key) => [key, true])),
           ...(fruit_and_veg_shares_are_separate && {
             for_all_harvest_shares_fruit: true,
-            ...(shareTypeVariationsFruitsCount > 1 &&
-              Object.fromEntries(
-                shareTypeVariationsFruits.map((v) => [
-                  variationColumnKey(v.id!),
-                  true,
-                ]),
-              )),
+            ...Object.fromEntries(fruitVariationKeys.map((key) => [key, true])),
           }),
         };
 
@@ -290,13 +302,7 @@ export default function Forecast() {
 
       return record;
     },
-    [
-      fruit_and_veg_shares_are_separate,
-      shareTypeVariations,
-      shareTypeVariationsCount,
-      shareTypeVariationsFruits,
-      shareTypeVariationsFruitsCount,
-    ],
+    [fruit_and_veg_shares_are_separate, vegVariationKeys, fruitVariationKeys],
   );
 
   // ── "For all" master ⇄ per-variation checkbox sync ──────────────────────
@@ -308,15 +314,6 @@ export default function Forecast() {
   // them); unticking any variation unticks the master; re-ticking the last
   // variation re-ticks the master. (``setFieldsValue`` doesn't fire onChange,
   // so these can't loop.)
-  const vegVariationKeys = useMemo(
-    () => shareTypeVariations.map((v) => variationColumnKey(v.id!)),
-    [shareTypeVariations],
-  );
-  const fruitVariationKeys = useMemo(
-    () => shareTypeVariationsFruits.map((v) => variationColumnKey(v.id!)),
-    [shareTypeVariationsFruits],
-  );
-
   const onForAllVegChange = useCallback(
     (value: unknown): Record<string, unknown> =>
       Object.fromEntries(vegVariationKeys.map((key) => [key, value === true])),
@@ -427,9 +424,7 @@ export default function Forecast() {
     amountUnitSizeColumns,
     noteColumn,
     fruit_and_veg_shares_are_separate,
-    shareTypeVariationsCount,
     shareTypeVariationColumns,
-    shareTypeVariationsFruitsCount,
     shareTypeVariationFruitsColumns,
     onForAllVegChange,
     onForAllFruitChange,

@@ -639,6 +639,194 @@ class TestReplaceSharePlanningPreservesBackup:
 
 
 @pytest.mark.django_db
+class TestReplaceSharePlanningKeepsTheFinalization:
+    """A finalized planning row stays finalized when its amounts are corrected,
+    with the packing percentages frozen when it was finalized."""
+
+    @pytest.fixture
+    def setup(self, tenant, user):
+        """One size planned at two stations."""
+        article = ShareArticleFactory(
+            percentage_added_to_commissioning_list_packing=5,
+            percentage_added_to_bulk_packing_list=10,
+        )
+        day = SharesDeliveryDayFactory(day_number=2)
+        stations = [
+            DeliveryStationFactory(percentage_added_to_bulk_packing_list=percentage)
+            for percentage in (1, 2, 3)
+        ]
+        for station in stations:
+            DeliveryStationDayFactory(delivery_day=day, delivery_station=station)
+        variation = ShareTypeVariationFactory()
+        share = ShareFactory(
+            year=2026,
+            delivery_week=15,
+            delivery_day=day,
+            share_type_variation=variation,
+        )
+        return {
+            "article": article,
+            "day": day,
+            "stations": stations,
+            "variation": variation,
+            "user": user,
+            "contents": [
+                ShareContentFactory(
+                    share=share, share_article=article, delivery_station=station
+                )
+                for station in stations[:2]
+            ],
+        }
+
+    @staticmethod
+    def _finalize(setup, contents):
+        """Finalize on the Thursday before, then change the percentages."""
+        with time_machine.travel(datetime(2026, 4, 2, 12, 0), tick=False):
+            for content in contents:
+                content.finalize(user=setup["user"])
+        article = setup["article"]
+        article.percentage_added_to_commissioning_list_packing = 50
+        article.percentage_added_to_bulk_packing_list = 20
+        article.save()
+
+    @staticmethod
+    def _replace(setup, *cells):
+        """Save the slot with ``cells`` of variation, station and amount."""
+        day = f"day_{setup['day'].pk}"
+        with (
+            patch.object(
+                ShareContentService, "create_all_theoretical_objects", return_value={}
+            ),
+            patch.object(ShareContentService, "create_movements", return_value=[]),
+        ):
+            returned = ShareContentService().replace_share_planning(
+                slot=PlanningSlot(
+                    year=2026,
+                    delivery_week=15,
+                    share_article_id=str(setup["article"].pk),
+                    unit="KG",
+                    size="M",
+                ),
+                data={
+                    f"{day}_variation_{variation.pk}_station_{station.pk}": amount
+                    for variation, station, amount in cells
+                },
+            )
+        stored = {
+            (
+                content.share.share_type_variation_id,
+                content.delivery_station_id,
+            ): content
+            for content in ShareContent.objects.filter(
+                share_article=setup["article"]
+            ).select_related("share")
+        }
+        # The response is built from the returned rows.
+        assert {content.pk: content.is_finalized for content in returned} == {
+            content.pk: content.is_finalized for content in stored.values()
+        }
+        return [stored[variation.pk, station.pk] for variation, station, _ in cells]
+
+    @staticmethod
+    def _percentages(content):
+        return (
+            content.percentage_added_to_commissioning_list_packing,
+            content.percentage_added_to_bulk_packing_list,
+        )
+
+    def test_a_corrected_row_keeps_what_finalizing_wrote(self, setup):
+        self._finalize(setup, setup["contents"])
+        first, second, _ = setup["stations"]
+
+        rows = self._replace(
+            setup, (setup["variation"], first, "7"), (setup["variation"], second, "8")
+        )
+
+        assert [row.amount for row in rows] == [Decimal("7"), Decimal("8")]
+        assert [self._percentages(row) for row in rows] == [(5, 11), (5, 12)]
+        for row, old in zip(rows, setup["contents"], strict=True):
+            assert row.pk != old.pk
+            assert row.is_finalized
+            assert row.finalized_at == old.finalized_at
+            assert row.finalized_by_id == setup["user"].pk
+
+    def test_a_size_or_station_new_to_the_slot_is_finalized_with_it(self, setup):
+        self._finalize(setup, setup["contents"])
+        first, second, added_station = setup["stations"]
+        added_size = ShareTypeVariationFactory()
+
+        rows = self._replace(
+            setup,
+            (setup["variation"], first, "5"),
+            (added_size, second, "3"),
+            (setup["variation"], added_station, "4"),
+        )
+
+        assert all(row.is_finalized for row in rows)
+        finalized_at = setup["contents"][0].finalized_at
+        assert {row.finalized_at for row in rows} == {finalized_at}
+        # A station the slot already had keeps its frozen percentage; the added
+        # one takes the article's and its own of today.
+        assert [self._percentages(row) for row in rows] == [(5, 11), (5, 12), (5, 23)]
+
+    def test_a_partly_finalized_slot_is_open_after_a_correction(self, setup):
+        self._finalize(setup, setup["contents"][:1])
+        first, second, _ = setup["stations"]
+
+        rows = self._replace(
+            setup, (setup["variation"], first, "7"), (setup["variation"], second, "8")
+        )
+
+        for row in rows:
+            assert not row.is_finalized
+            assert row.finalized_at is None
+            assert self._percentages(row) == (None, None)
+
+    def test_an_empty_row_a_forecast_added_doesnt_open_the_slot(self, setup):
+        """Saving a forecast adds an open row without an amount for a size the
+        office left out."""
+        self._finalize(setup, setup["contents"])
+        first, second, _ = setup["stations"]
+        added_size = ShareTypeVariationFactory()
+        ShareContentFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=15,
+                delivery_day=setup["contents"][0].share.delivery_day,
+                share_type_variation=added_size,
+            ),
+            share_article=setup["article"],
+            delivery_station=first,
+            unit="KG",
+            size="M",
+            amount=Decimal("0"),
+        )
+
+        rows = self._replace(
+            setup,
+            (setup["variation"], first, "7"),
+            (setup["variation"], second, "8"),
+            (added_size, first, "3"),
+        )
+
+        assert all(row.is_finalized for row in rows)
+        assert [self._percentages(row) for row in rows] == [(5, 11), (5, 12), (5, 11)]
+
+    def test_an_emptied_slot_planned_anew_is_open(self, setup):
+        """The forecast keeps its emptied, finalized rows in the list."""
+        forecast = ForecastFactory(share_article=setup["article"])
+        self._finalize(setup, setup["contents"])
+        ShareContent.objects.filter(share_article=setup["article"]).update(
+            forecast=forecast, amount=None
+        )
+
+        (row,) = self._replace(setup, (setup["variation"], setup["stations"][0], "7"))
+
+        assert not row.is_finalized
+        assert row.finalized_at is None
+
+
+@pytest.mark.django_db
 class TestUpdateBackupFields:
     @staticmethod
     def _row_with_backup():

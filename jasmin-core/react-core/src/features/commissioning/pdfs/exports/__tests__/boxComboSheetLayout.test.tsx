@@ -37,6 +37,8 @@ const LABELS: Record<string, string> = {
   "commissioning.note": "Note",
   "commissioning.done": "Done",
   "commissioning.box_count": "Boxes",
+  "commissioning.backup": "Backup",
+  "commissioning.backup_amount_varies": "varies",
   "commissioning.delivery_station": "Depot",
   "commissioning.S": "S",
   "commissioning.M": "M",
@@ -92,10 +94,26 @@ const articles = (count: number) =>
     ...Object.fromEntries(COLUMNS.map((col) => [col.key, "0,25"])),
   }));
 
-const packingList = (count: number, columns = COLUMNS) => (
+/** The articles, each with one planned as its backup. */
+const articlesWithBackups = (count: number) =>
+  articles(count).map((article, index) => ({
+    ...article,
+    backups: [
+      {
+        share_article_name: `Chard ${String(index).padStart(3, "0")}`,
+        unit: "KG",
+        size: "M",
+        unit_label: "kg",
+        size_label: "medium",
+        amounts: Object.fromEntries(COLUMNS.map((col) => [col.key, index % 2 ? 0.015 : null])),
+      },
+    ],
+  }));
+
+const packingList = (count: number, columns = COLUMNS, data = articles(count)) => (
   <PackingBoxesMatrixPDF
     columns={columns}
-    data={articles(count)}
+    data={data}
     tenant={TENANT}
     year={2026}
     week={41}
@@ -145,6 +163,15 @@ describe("box-combination sheet layout", () => {
     }
     expect(pages.at(-1)).toContain("article 089");
     expect(pages.at(-1)).toContain("boxes");
+  }, 30_000);
+
+  it("keeps each article and its backup on one page of a long packing list", async () => {
+    const pages = await pageTexts(packingList(60, COLUMNS, articlesWithBackups(60)));
+    expect(pages.length).toBeGreaterThan(1);
+    const numbersOf = (name: string) =>
+      pages.map((page) => Array.from(page.matchAll(new RegExp(`${name} (\\d{3})`, "g")), (match) => match[1]));
+    expect(numbersOf("chard")).toEqual(numbersOf("article"));
+    expect(numbersOf("chard").flat()).toHaveLength(60);
   }, 30_000);
 
   it("prints a short tour on one page", async () => {

@@ -125,7 +125,29 @@ describe("PurchaseListPDF", () => {
     expect(styleOf(within(pears).getByText("2"))).toMatchObject({ fontWeight: 700 });
   });
 
-  it("prints a grey dash where an article has no amount per PU or PUs to order", () => {
+  it("prints the amount to order in the article's unit where no amount per PU is known", () => {
+    renderList({
+      rows: [
+        {
+          key: "oranges",
+          article: "Oranges",
+          unitLabel: "kg",
+          amountPerPu: null,
+          packagingUnits: null,
+          amountInUnit: { whole: "60", fraction: ",00" },
+          note: "",
+        },
+      ],
+    });
+    expect(Array.from(rowOf("Oranges").children, (cell) => cell.textContent)).toEqual([
+      "Oranges",
+      "—",
+      "60,00kg",
+      "",
+    ]);
+  });
+
+  it("prints a grey dash where an article has no amount per PU or nothing to order", () => {
     renderList();
     expect(Array.from(rowOf("Ginger").children, (cell) => cell.textContent)).toEqual([
       "Ginger",

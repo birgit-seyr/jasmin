@@ -909,6 +909,31 @@ class TestUpdateStartsTheWeekAfterNext:
             assert self._amounts(setup, week) == [Decimal(amount)] * 3
 
     @pytest.mark.parametrize(
+        ("weekly_planning", "day_of_delete", "first_cleared_week"),
+        [(True, 9, 17), (False, 9, 16), (False, 6, 15), (False, 12, 16)],
+    )
+    def test_a_delete_clears_from_the_week_a_change_starts(
+        self, setup, weekly_planning, day_of_delete, first_cleared_week
+    ):
+        setup["variation"] = ShareTypeVariationFactory(
+            share_type=ShareTypeFactory(
+                share_option="HONEY_SHARE", needs_complex_planning=weekly_planning
+            )
+        )
+        self._create(setup, (15, 18), "0.5", share_option="HONEY_SHARE")
+
+        with time_machine.travel(
+            datetime.datetime(2026, 4, day_of_delete, 12, 0), tick=False
+        ):
+            DefaultShareContentService.delete_default_share_content_bulk(
+                2026, setup["article"], "KG", "M", share_option="HONEY_SHARE"
+            )
+
+        for week in (15, 16, 17, 18):
+            amount = None if week >= first_cleared_week else Decimal("0.5")
+            assert self._amounts(setup, week) == [amount] * 3
+
+    @pytest.mark.parametrize(
         "other_type",
         [
             {

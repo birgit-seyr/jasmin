@@ -1,8 +1,14 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import type { Styles } from "@react-pdf/renderer";
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 
 import type { PackingBoxesMatrixColumn } from "@shared/api/generated/models";
+import {
+  backupCellText,
+  rowBackups,
+  type RowBackup,
+} from "@features/commissioning/utils/packingBackups";
 import { splitAtDecimalMark } from "@features/commissioning/utils/splitNumber";
 
 import {
@@ -129,6 +135,27 @@ const styles = StyleSheet.create({
     color: sheet.ink,
   },
 
+  backupRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 16.5,
+  },
+  backupName: {
+    paddingBottom: 3,
+    fontSize: 8.25,
+    color: sheet.secondary,
+  },
+  backupText: {
+    paddingBottom: 3,
+    fontSize: 9,
+    color: sheet.secondary,
+  },
+  backupVaries: {
+    paddingBottom: 3,
+    fontSize: 7.5,
+    color: sheet.secondary,
+  },
+
   countRow: {
     flexDirection: "row",
     minHeight: 27,
@@ -160,8 +187,11 @@ export interface PackingBoxesMatrixItem {
   unit_label?: string;
   size_label?: string;
   note?: string;
+  backups?: RowBackup[];
   [key: string]: unknown;
 }
+
+type CellText = (value: unknown, item: PackingBoxesMatrixItem) => string;
 
 export interface PackingBoxesMatrixPDFProps {
   columns: PackingBoxesMatrixColumn[];
@@ -181,7 +211,7 @@ export interface PackingBoxesMatrixPDFProps {
   showCountRow?: boolean;
   /** A cell's text, as the page shows it — an amount in the tenant's number
    *  format. Defaults to a plain box count. */
-  cellText?: (value: unknown, item: PackingBoxesMatrixItem) => string;
+  cellText?: CellText;
   /** The tenant's decimal mark, at which the amounts of a column line up. */
   decimalMark?: string;
   t: TFunction;
@@ -264,16 +294,76 @@ function ColumnLabels({ layout, t }: { layout: TableLayout; t: TFunction }) {
   );
 }
 
-function AmountCell({ text, decimalMark }: { text: string; decimalMark: string }) {
+/** An amount's figures, in boxes wide enough for three decimals. */
+function AmountCell({
+  text,
+  decimalMark,
+  style = styles.amount,
+}: {
+  text: string;
+  decimalMark: string;
+  style?: Styles[string];
+}) {
   const { whole, fraction } = splitAtDecimalMark(text, decimalMark);
   return (
     <SheetFigures
       whole={whole}
       fraction={fraction}
       wholeWidth={13.5}
-      fractionWidth={18}
-      style={styles.amount}
+      fractionWidth={23}
+      style={style}
     />
+  );
+}
+
+/** The article planned to replace the row's own, under it in smaller type. */
+function BackupRow({
+  backup,
+  layout,
+  cellText,
+  decimalMark,
+  t,
+}: {
+  backup: RowBackup;
+  layout: TableLayout;
+  cellText: CellText;
+  decimalMark: string;
+  t: TFunction;
+}) {
+  return (
+    <View style={styles.backupRow}>
+      <View style={styles.article}>
+        <Text style={styles.backupName}>
+          {`${t("commissioning.backup")}: ${backup.share_article_name}`}
+        </Text>
+      </View>
+      <View style={styles.unit}>
+        <Text style={styles.backupText}>{backup.unit_label || ""}</Text>
+      </View>
+      {layout.showSize && (
+        <View style={styles.size}>
+          <Text style={styles.backupText}>{backup.size_label || ""}</Text>
+        </View>
+      )}
+      {layout.columns.map((column) => {
+        const text = backupCellText(backup, column.key, cellText, t);
+        return (
+          <View key={column.key} style={[styles.cell, ...comboCell(layout, column)]}>
+            {backup.amounts?.[column.key] === null ? (
+              <Text style={styles.backupVaries}>{text}</Text>
+            ) : (
+              <AmountCell
+                text={text}
+                decimalMark={decimalMark}
+                style={styles.backupText}
+              />
+            )}
+          </View>
+        );
+      })}
+      <View style={[styles.note, styles.noteCell]} />
+      <View style={styles.done} />
+    </View>
   );
 }
 
@@ -283,43 +373,54 @@ function ArticleRow({
   layout,
   cellText,
   decimalMark,
+  t,
 }: {
   item: PackingBoxesMatrixItem;
   first: boolean;
   layout: TableLayout;
-  cellText: (value: unknown, item: PackingBoxesMatrixItem) => string;
+  cellText: CellText;
   decimalMark: string;
+  t: TFunction;
 }) {
   return (
-    <View
-      style={first ? styles.articleRow : [styles.articleRow, styles.rowRule]}
-      wrap={false}
-    >
-      <View style={styles.article}>
-        <Text style={styles.articleName}>{item.share_article_name || ""}</Text>
-      </View>
-      <View style={styles.unit}>
-        <Text style={styles.quiet}>{item.unit_label || ""}</Text>
-      </View>
-      {layout.showSize && (
-        <View style={styles.size}>
-          <Text style={styles.quiet}>{item.size_label || ""}</Text>
+    <View wrap={false}>
+      <View style={first ? styles.articleRow : [styles.articleRow, styles.rowRule]}>
+        <View style={styles.article}>
+          <Text style={styles.articleName}>{item.share_article_name || ""}</Text>
         </View>
-      )}
-      {layout.columns.map((column) => (
-        <View key={column.key} style={[styles.cell, ...comboCell(layout, column)]}>
-          <AmountCell
-            text={cellText(item[column.key], item)}
-            decimalMark={decimalMark}
-          />
+        <View style={styles.unit}>
+          <Text style={styles.quiet}>{item.unit_label || ""}</Text>
         </View>
+        {layout.showSize && (
+          <View style={styles.size}>
+            <Text style={styles.quiet}>{item.size_label || ""}</Text>
+          </View>
+        )}
+        {layout.columns.map((column) => (
+          <View key={column.key} style={[styles.cell, ...comboCell(layout, column)]}>
+            <AmountCell
+              text={cellText(item[column.key], item)}
+              decimalMark={decimalMark}
+            />
+          </View>
+        ))}
+        <View style={[styles.note, styles.noteCell]}>
+          <Text style={styles.noteText}>{item.note || ""}</Text>
+        </View>
+        <View style={styles.done}>
+          <SheetTickBox />
+        </View>
+      </View>
+      {rowBackups(item).map((backup, index) => (
+        <BackupRow
+          key={index}
+          backup={backup}
+          layout={layout}
+          cellText={cellText}
+          decimalMark={decimalMark}
+          t={t}
+        />
       ))}
-      <View style={[styles.note, styles.noteCell]}>
-        <Text style={styles.noteText}>{item.note || ""}</Text>
-      </View>
-      <View style={styles.done}>
-        <SheetTickBox />
-      </View>
     </View>
   );
 }
@@ -406,6 +507,7 @@ const PackingBoxesMatrixPDF = ({
               layout={layout}
               cellText={cellText}
               decimalMark={decimalMark}
+              t={t}
             />
           ))}
           {showCountRow && <CountRow layout={layout} t={t} />}

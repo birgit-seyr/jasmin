@@ -77,6 +77,20 @@ const bulkPage = (station: string, rows: number) => ({
     size_label: "medium",
     total_amount_text: `${index},30`,
     note: note(index),
+    // Every other article has a backup under it.
+    backups:
+      index % 2
+        ? [
+            {
+              share_article_name: `Backup ${index}`,
+              unit: "KG",
+              size: "M",
+              unit_label: "kg",
+              size_label: "medium",
+              total_amount_text: `${index},10`,
+            },
+          ]
+        : [],
   })),
 });
 

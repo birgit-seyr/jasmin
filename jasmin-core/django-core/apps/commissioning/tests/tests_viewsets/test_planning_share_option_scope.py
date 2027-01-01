@@ -173,6 +173,25 @@ class TestWeeklyPlanning:
         }
         assert finalized == {setup["fruit"].id: True, setup["harvest"].id: False}
 
+    def test_a_corrected_row_is_answered_as_finalized(self, api_client, setup, rows):
+        """The page shows the check mark from the answer, without a refetch."""
+        api_client.post(
+            reverse("bulk_finalize_share_content"),
+            {"ids": [rows[FRUIT]]},
+            format="json",
+        )
+
+        resp = api_client.patch(
+            reverse("harvest_share_planning-detail", args=[rows[FRUIT]]),
+            {_cell(setup, "fruit"): "8"},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        assert resp.data["is_finalized"] is True
+        assert _planned(setup)[FRUIT] == Decimal("8")
+        assert _get_finalization_status([rows[FRUIT]]) == {rows[FRUIT]: True}
+
     def test_an_id_without_the_option_asks_about_every_option(self, setup, rows):
         ShareContent.objects.filter(share__share_type_variation=setup["fruit"]).update(
             is_finalized=True

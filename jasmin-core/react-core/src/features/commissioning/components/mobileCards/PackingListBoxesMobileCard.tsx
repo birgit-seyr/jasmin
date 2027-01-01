@@ -6,6 +6,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
+import { MobileCardBackup } from "./MobileCardBackup";
 import {
   MobileCard,
   MobileCardContent,
@@ -15,6 +16,10 @@ import {
   MobileCardTitle,
 } from "./primitives";
 import { recordText } from "./recordText";
+import {
+  backupCellText,
+  rowBackups,
+} from "@features/commissioning/utils/packingBackups";
 import { getSizeLabelOrEmpty } from "@features/commissioning/utils/sizeLabel";
 
 /** The packing list's box-combination columns, grouped by share type. */
@@ -49,7 +54,7 @@ interface PackingListBoxesMobileCardProps {
   groups: CombinationGroups;
   columns: PackingBoxesMatrixColumn[];
   /** An amount's text, as the table's cell shows it. */
-  amountText: (value: unknown, record: TableRecord) => string;
+  amountText: (value: unknown, record: Record<string, unknown>) => string;
 }
 
 /** An article on the phone: how much of it goes into each kind of box. */
@@ -59,11 +64,13 @@ export function PackingListBoxesMobileCard({
   columns,
   amountText,
 }: PackingListBoxesMobileCardProps) {
+  const { t } = useTranslation();
   const { getVegetableSizeLabel } = useVegetableSizeOptions();
   const { getUnitLabel } = useUnitOptions();
 
   const unitLabel = getUnitLabel(record.unit as string);
-  const amounts = combinationsOf(groups, columns)
+  const combinations = combinationsOf(groups, columns);
+  const amounts = combinations
     .map((combination) => ({
       ...combination,
       text: amountText(record[combination.key], record),
@@ -90,6 +97,26 @@ export function PackingListBoxesMobileCard({
             />
           ))}
         </MobileCardMetricsRow>
+        {rowBackups(record).map((backup, index) => (
+          <MobileCardBackup key={index} backup={backup}>
+            {combinations.map(({ key, label }) => {
+              const text = backupCellText(backup, key, amountText, t);
+              return text === "" ? null : (
+                <MobileCardMetric
+                  key={key}
+                  label={label}
+                  value={text}
+                  unit={
+                    backup.amounts?.[key] === null
+                      ? undefined
+                      : backup.unit && getUnitLabel(backup.unit)
+                  }
+                  emphasis="secondary"
+                />
+              );
+            })}
+          </MobileCardBackup>
+        ))}
         <MobileCardNote note={recordText(record, "note")} />
       </MobileCardContent>
     </MobileCard>

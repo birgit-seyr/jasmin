@@ -33,6 +33,7 @@ import StationContentsPDF from "../StationContentsPDF";
 
 // Labels as short as the real ones where a size's name stands beside them.
 const LABELS: Record<string, string> = {
+  "commissioning.station_contents.backup": "Replacement",
   "commissioning.station_contents.article_count": "6 articles",
   "commissioning.station_contents.in_box": "In the box",
   "commissioning.station_contents.take_yourself": "Take yourself",
@@ -84,7 +85,8 @@ const stationPage = (stationName: string, members: number) => ({
 });
 
 /** A notice with ``cards`` shares of six articles each, boxed and loose by
- *  turns, some of them organic, with a note or a seller here and there. */
+ *  turns, some of them organic, with a note or a seller here and there and a
+ *  backup for the last. */
 const notice = (cards: number, sizeName = "M", shareTypeName = "Share type") => (
   <StationContentsPDF
     pages={[
@@ -105,6 +107,16 @@ const notice = (cards: number, sizeName = "M", shareTypeName = "Share type") => 
             sizeLabel: line === 1 ? "large" : "",
             amount: "1,5",
             unit: "kg",
+            backup:
+              line === 5
+                ? {
+                    name: `Backup ${card}-${line}`,
+                    sizeLabel: "",
+                    amount: "300",
+                    unit: "g",
+                    organicStatus: "organic" as const,
+                  }
+                : null,
             note: line === 2 ? "Firm, for storing" : "",
             sellerName: line === 3 ? "Obsthof Huber" : "",
             organicStatus: line % 2 === 0 ? ("organic" as const) : null,
@@ -144,6 +156,7 @@ describe("station sheet layout", () => {
       expect(holding).toHaveLength(1);
       // The card's last line on the same page as its head.
       expect(holding[0]).toContain(`article ${card}-5`);
+      expect(holding[0]).toContain(`replacement: backup ${card}-5, 300 g`);
     }
   }, 30_000);
 

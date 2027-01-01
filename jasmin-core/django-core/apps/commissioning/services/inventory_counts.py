@@ -89,14 +89,14 @@ def _locked_day_inventory(parsed: dict) -> MovementShareArticle | None:
 
 
 def rebuild_inventory_day(parsed: dict) -> None:
-    """Rebuild the day's snapshot baseline and cascade the later counts, after
-    the day's INVENTORY row was written."""
+    """Drop the day's snapshots and cascade the later counts, after the day's
+    INVENTORY row was written."""
     day_start, day_end = inventory_day_window(parsed)
     SnapshotService.rebuild_entity_day(
         *_entity(parsed),
         day_start=day_start,
         day_end=day_end,
-        snapshot_date=inventory_datetime(
+        after_date=inventory_datetime(
             parsed["year"], parsed["delivery_week"], parsed["day_number"]
         ),
     )
@@ -109,9 +109,9 @@ def record_counted_amount(
 
     ``amount`` holds the correction delta against the balance BEFORE this row,
     so this row's own stored correction is taken back out of the running balance
-    before the new delta is derived. The day's snapshot baseline is then rebuilt
-    and the later INVENTORY deltas re-cascaded, or every downstream balance
-    keeps reflecting the old count.
+    before the new delta is derived. The day's snapshots are then dropped and the
+    later INVENTORY deltas re-cascaded, or every downstream balance keeps
+    reflecting the old count.
     """
     counted = to_decimal(counted)
     _, day_end = inventory_day_window(parsed)

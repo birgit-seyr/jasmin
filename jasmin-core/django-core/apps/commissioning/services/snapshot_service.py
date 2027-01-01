@@ -83,15 +83,14 @@ class SnapshotService:
         *,
         day_start,
         day_end,
-        snapshot_date,
-        cascade_after=None,
+        after_date,
     ) -> None:
-        """Rebuild an entity's snapshot baseline after a day's INVENTORY changed.
+        """Bring an entity's stock in line after a day's INVENTORY changed.
 
-        Deletes the day's snapshots (``day_start``..``day_end``), recreates the
-        day snapshot at *snapshot_date*, then cascades future INVENTORY deltas
-        and snapshots (``after_date`` = *cascade_after*, defaulting to
-        *snapshot_date*).
+        Deletes the day's snapshots (``day_start``..``day_end``), then cascades
+        the INVENTORY deltas and snapshots after *after_date*, the moment of the
+        count. The day keeps no snapshot: the count itself is the known balance
+        there.
         """
         SnapshotService.delete_snapshots_for_entity(
             share_article_id,
@@ -101,19 +100,8 @@ class SnapshotService:
             date_from=day_start,
             date_to=day_end,
         )
-        SnapshotService.create_snapshot_for_entity(
-            share_article_id,
-            unit,
-            size,
-            storage_id,
-            snapshot_date=snapshot_date,
-        )
         SnapshotService.cascade_future_inventories(
-            share_article_id,
-            unit,
-            size,
-            storage_id,
-            after_date=cascade_after if cascade_after is not None else snapshot_date,
+            share_article_id, unit, size, storage_id, after_date=after_date
         )
 
     @staticmethod

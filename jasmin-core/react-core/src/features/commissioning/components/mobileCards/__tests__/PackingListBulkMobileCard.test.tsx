@@ -115,6 +115,15 @@ describe("PackingListBulkMobileCard", () => {
     expect(card().querySelector(".text-meta")).toBeNull();
   });
 
+  it("names the article planned as a backup with its own size, total and unit", () => {
+    const backups = [{ share_article_name: "Parsnips", unit: "PCS", size: "L", total_amount: 7 }];
+    render(<PackingListBulkMobileCard record={bulkRow({ backups })} />);
+
+    const backup = screen.getByText("commissioning.backup: Parsnips commissioning.large");
+    expect(backup.nextElementSibling?.textContent).toBe(`${TOTAL}7,0commissioning.units.pcs`);
+    expect(total()).toEqual([TOTAL, "1.234,50", "commissioning.units.kg"]);
+  });
+
   it("is not a button", () => {
     render(<PackingListBulkMobileCard record={bulkRow()} />);
 

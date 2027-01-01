@@ -324,26 +324,26 @@ describe("PlanningShareContentLongTermBase plan", () => {
     expect(within(carrots).getByText("commissioning.units.kg")).toBeInTheDocument();
     expect(within(carrots).getByText("20")).toBeInTheDocument();
     expect(within(carrots).getByText("29")).toBeInTheDocument();
-    expect(within(carrots).getByText("3,000")).toBeInTheDocument();
-    expect(within(carrots).getByText("5,500")).toBeInTheDocument();
+    expect(within(carrots).getByText("3,00")).toBeInTheDocument();
+    expect(within(carrots).getByText("5,50")).toBeInTheDocument();
     expect(within(carrots).getByText("1.150 commissioning.units.kg")).toBeInTheDocument();
     expect(within(carrots).getByText("Sow under fleece")).toBeInTheDocument();
   });
 
-  it("shows piece-counted amounts and totals in whole pieces", async () => {
+  it("shows piece-counted amounts at one decimal and their total in whole pieces", async () => {
     renderPlanner();
     await loaded();
 
     const kohlrabi = rowOf("Kohlrabi");
-    expect(within(kohlrabi).getByText("4")).toBeInTheDocument();
-    expect(within(kohlrabi).getByText("6")).toBeInTheDocument();
+    expect(within(kohlrabi).getByText("4,0")).toBeInTheDocument();
+    expect(within(kohlrabi).getByText("6,0")).toBeInTheDocument();
     expect(within(kohlrabi).getByText("560 commissioning.units.pcs")).toBeInTheDocument();
   });
 
-  it("shows a fractional piece amount as planned", async () => {
+  it("shows a few grams and a fractional piece amount as planned", async () => {
     // Twelve weeks of 20 × 1.5 + 10 × 2 lettuces: 600 pieces.
     serverPlans = [
-      CARROTS,
+      { ...CARROTS, "amount_var-small": "0.015" } as PlanRow,
       planRow({
         share_article: "art-lettuce", unit: "PCS", range_1: 20, range_2: 31,
         "amount_var-small": "1.500", "amount_var-large": "2.000",
@@ -352,9 +352,9 @@ describe("PlanningShareContentLongTermBase plan", () => {
     renderPlanner();
     await loaded();
 
+    expect(within(rowOf("Carrots")).getByText("0,015")).toBeInTheDocument();
     const lettuce = rowOf("Lettuce");
     expect(within(lettuce).getByText("1,5")).toBeInTheDocument();
-    expect(within(lettuce).getByText("2")).toBeInTheDocument();
     expect(within(lettuce).getByText("600 commissioning.units.pcs")).toBeInTheDocument();
     // Lettuce comes in whole heads: only the half is marked.
     expect(
@@ -563,7 +563,7 @@ describe("PlanningShareContentLongTermBase new row", () => {
     expect(payload).not.toHaveProperty("needed_amount");
     // 20 × 0.5 kg + 10 × 1 kg a week for ten weeks.
     await rowShows("Beetroot", "200 commissioning.units.kg");
-    expect(within(rowOf("Beetroot")).getByText("0,500")).toBeInTheDocument();
+    expect(within(rowOf("Beetroot")).getByText("0,50")).toBeInTheDocument();
     expect(bodyRows()).toHaveLength(4);
   });
 
@@ -769,7 +769,7 @@ describe("PlanningShareContentLongTermBase planned rows", () => {
     );
     // 20 × 2.5 kg + 10 × 5.5 kg a week for ten weeks.
     await rowShows("Carrots", "1.050 commissioning.units.kg");
-    expect(within(rowOf("Carrots")).getByText("2,500")).toBeInTheDocument();
+    expect(within(rowOf("Carrots")).getByText("2,50")).toBeInTheDocument();
   });
 
   it("moves a row to the odd weeks and shows the smaller total and timeline", async () => {

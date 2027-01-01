@@ -120,6 +120,7 @@ const SMALL_LABEL = "commissioning.S";
 const LARGE_LABEL = "commissioning.L";
 const SAVE = "common.save";
 const CANCEL = "common.cancel";
+const RETRY = "table.retry";
 
 let serverComponents: VirtualVariationComponentListItem[] = [];
 
@@ -358,6 +359,48 @@ describe("VirtualComponentModal contents", () => {
     expect(screen.getByRole("button", { name: SAVE })).toBeEnabled();
   });
 
+  it.each(["listComponents", "listVariations"] as const)(
+    "offers a retry instead of the list and no save when %s fails",
+    async (list) => {
+      const user = userEvent.setup();
+      serverComponents = [component("var-large", 2)];
+      api[list].mockRejectedValueOnce(new Error("Network Error"));
+      renderModal();
+
+      const retry = await screen.findByRole("button", { name: RETRY });
+      expect(within(dialog()).queryByRole("checkbox")).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("commissioning.no_other_variations"),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
+
+      await user.click(retry);
+
+      await loaded();
+      expect(checkbox(LARGE_LABEL)).toBeChecked();
+      expect(quantityOf(LARGE_LABEL)).toHaveValue("2");
+      expect(screen.queryByRole("button", { name: RETRY })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: SAVE })).toBeEnabled();
+    },
+  );
+
+  it("starts from the composition the server answers, not from an older cached one", async () => {
+    serverComponents = [component("var-large", 2)];
+    const { queryClient, setVisible } = renderModal({ open: false });
+    queryClient.setQueryData(
+      [
+        "/api/commissioning/virtual_variation_components/",
+        { virtual_variation: "var-family" },
+      ],
+      [component("var-small", 1)],
+    );
+    setVisible(true);
+    await loaded();
+
+    await waitFor(() => expect(checkbox(LARGE_LABEL)).toBeChecked());
+    expect(checkbox(SMALL_LABEL)).not.toBeChecked();
+  });
+
   it("settles after mounting instead of re-rendering in a loop", async () => {
     serverComponents = [component("var-small", 2)];
     const { profiler } = renderModal();
@@ -438,6 +481,26 @@ describe("VirtualComponentModal editing", () => {
     expect(checkbox(SMALL_LABEL)).toBeChecked();
     expect(checkbox(LARGE_LABEL)).not.toBeChecked();
   });
+
+  it("keeps edits in progress, and their save, when a background refetch fails", async () => {
+    const user = userEvent.setup();
+    serverComponents = [component("var-large", 2)];
+    const { queryClient } = renderModal();
+    await loaded();
+    await waitFor(() => expect(checkbox(LARGE_LABEL)).toBeChecked());
+    await user.click(checkbox(SMALL_LABEL));
+
+    api.listVariations.mockRejectedValue(new Error("Network Error"));
+    api.listComponents.mockRejectedValue(new Error("Network Error"));
+    await queryClient.refetchQueries();
+    await flushMicrotasks();
+
+    expect(api.listComponents).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: RETRY })).not.toBeInTheDocument();
+    expect(checkbox(SMALL_LABEL)).toBeChecked();
+    expect(checkbox(LARGE_LABEL)).toBeChecked();
+    expect(screen.getByRole("button", { name: SAVE })).toBeEnabled();
+  });
 });
 
 // ── Saving ──────────────────────────────────────────────────────────────────
@@ -489,6 +552,21 @@ describe("VirtualComponentModal saving", () => {
     await waitFor(() => expect(checkbox(LARGE_LABEL)).toBeChecked());
 
     await user.click(checkbox(LARGE_LABEL));
+    await user.click(screen.getByRole("button", { name: SAVE }));
+
+    await waitFor(() =>
+      expect(api.saveComponents).toHaveBeenCalledWith({
+        virtual_variation: "var-family",
+        components: [],
+      }),
+    );
+  });
+
+  it("saves a composition that was stored empty and stays so", async () => {
+    const user = userEvent.setup();
+    renderModal();
+    await loaded();
+
     await user.click(screen.getByRole("button", { name: SAVE }));
 
     await waitFor(() =>

@@ -21,9 +21,7 @@ interface UseForecastColumnsArgs {
   amountUnitSizeColumns: EditableColumnConfig<TableRecord>[];
   noteColumn: EditableColumnConfig<TableRecord>;
   fruit_and_veg_shares_are_separate: boolean;
-  shareTypeVariationsCount: number;
   shareTypeVariationColumns: EditableColumnConfig<TableRecord>[];
-  shareTypeVariationsFruitsCount: number;
   shareTypeVariationFruitsColumns: EditableColumnConfig<TableRecord>[];
   onForAllVegChange: (value: unknown) => Record<string, unknown>;
   onForAllFruitChange: (value: unknown) => Record<string, unknown>;
@@ -36,15 +34,56 @@ interface UseForecastColumnsArgs {
   plots: PlotOption[];
 }
 
+/**
+ * The checkboxes of one share: "for all" beside one per size, or the only
+ * size's alone, as "for all" would say the same.
+ */
+function shareColumn({
+  key,
+  title,
+  forAllKey,
+  forAllTitle,
+  onForAllChange,
+  sizeColumns,
+}: {
+  key: string;
+  title: string;
+  forAllKey: string;
+  forAllTitle: string;
+  onForAllChange: (value: unknown) => Record<string, unknown>;
+  sizeColumns: EditableColumnConfig<TableRecord>[];
+}): EditableColumnConfig<TableRecord> {
+  const [onlySize, ...furtherSizes] = sizeColumns;
+  if (onlySize && furtherSizes.length === 0) {
+    return { ...onlySize, title, className: "column-group-start" };
+  }
+  return {
+    title: <span className="text-xs">{title}</span>,
+    dataIndex: key,
+    key,
+    className: "column-group-start",
+    children: [
+      {
+        title: forAllTitle,
+        dataIndex: forAllKey,
+        key: forAllKey,
+        inputType: "checkbox",
+        required: false,
+        className: "column-group-start",
+        onFieldChange: onForAllChange,
+      },
+      ...sizeColumns,
+    ],
+  };
+}
+
 export function useForecastColumns({
   columnsReady,
   shareArticleColumn,
   amountUnitSizeColumns,
   noteColumn,
   fruit_and_veg_shares_are_separate,
-  shareTypeVariationsCount,
   shareTypeVariationColumns,
-  shareTypeVariationsFruitsCount,
   shareTypeVariationFruitsColumns,
   onForAllVegChange,
   onForAllFruitChange,
@@ -68,101 +107,35 @@ export function useForecastColumns({
         disabled: editableOnlyOnCreate,
       },
       ...amountUnitSizeColumns,
-      ...((fruit_and_veg_shares_are_separate
+      ...(fruit_and_veg_shares_are_separate
         ? [
-            ...((shareTypeVariationsCount > 0
-              ? [
-                  {
-                    title: (
-                      <span className="text-xs">
-                        {t("commissioning.for_veg_shares")}
-                      </span>
-                    ),
-                    dataIndex: "for_veg_shares",
-                    key: "for_veg_shares",
-                    className: "column-group-start",
-                    children: [
-                      {
-                        title: <>{t("commissioning.for_all")}</>,
-                        dataIndex: "for_all_harvest_shares",
-                        key: "for_all_harvest_shares",
-                        inputType: "checkbox",
-                        required: false,
-                        className: "column-group-start",
-                        onFieldChange: onForAllVegChange,
-                      },
-                      ...shareTypeVariationColumns,
-                    ],
-                  },
-                ]
-              : [
-                  {
-                    title: <>{t("commissioning.for_all_veg_shares")}</>,
-                    dataIndex: "for_all_harvest_shares",
-                    key: "for_all_harvest_shares",
-                    inputType: "checkbox",
-                    required: false,
-                    className: "column-group-start",
-                  },
-                ]) satisfies EditableColumnConfig<TableRecord>[]),
-            ...((shareTypeVariationsFruitsCount > 0
-              ? [
-                  {
-                    title: (
-                      <span className="text-xs">
-                        {t("commissioning.for_fruit_shares")}
-                      </span>
-                    ),
-                    dataIndex: "for_fruit_shares",
-                    key: "for_fruit_shares",
-                    className: "column-group-start",
-                    children: [
-                      {
-                        title: <>{t("commissioning.for_all")}</>,
-                        dataIndex: "for_all_harvest_shares_fruit",
-                        key: "for_all_harvest_shares_fruit",
-                        inputType: "checkbox",
-                        required: false,
-                        className: "column-group-start",
-                        onFieldChange: onForAllFruitChange,
-                      },
-                      ...shareTypeVariationFruitsColumns,
-                    ],
-                  },
-                ]
-              : [
-                  {
-                    title: <>{t("commissioning.for_all_fruit_shares")}</>,
-                    dataIndex: "for_all_harvest_shares_fruit",
-                    key: "for_all_harvest_shares_fruit",
-                    inputType: "checkbox",
-                    required: false,
-                    className: "column-group-start",
-                  },
-                ]) satisfies EditableColumnConfig<TableRecord>[]),
+            shareColumn({
+              key: "for_veg_shares",
+              title: t("commissioning.for_veg_shares"),
+              forAllKey: "for_all_harvest_shares",
+              forAllTitle: t("commissioning.for_all"),
+              onForAllChange: onForAllVegChange,
+              sizeColumns: shareTypeVariationColumns,
+            }),
+            shareColumn({
+              key: "for_fruit_shares",
+              title: t("commissioning.for_fruit_shares"),
+              forAllKey: "for_all_harvest_shares_fruit",
+              forAllTitle: t("commissioning.for_all"),
+              onForAllChange: onForAllFruitChange,
+              sizeColumns: shareTypeVariationFruitsColumns,
+            }),
           ]
         : [
-            {
-              title: (
-                <span className="text-xs">{t("commissioning.for_shares")}</span>
-              ),
-              dataIndex: "for_shares",
+            shareColumn({
               key: "for_shares",
-              className: "column-group-start",
-              children: [
-                {
-                  title: <>{t("commissioning.for_all")}</>,
-                  dataIndex: "for_all_harvest_shares",
-                  key: "for_all_harvest_shares",
-                  inputType: "checkbox",
-                  required: false,
-                  className: "column-group-start",
-                  onFieldChange: onForAllVegChange,
-                },
-                ...shareTypeVariationColumns,
-              ],
-            },
-          ]) satisfies EditableColumnConfig<TableRecord>[]),
+              title: t("commissioning.for_shares"),
+              forAllKey: "for_all_harvest_shares",
+              forAllTitle: t("commissioning.for_all"),
+              onForAllChange: onForAllVegChange,
+              sizeColumns: shareTypeVariationColumns,
+            }),
+          ]),
       ...((sells_to_resellers
         ? [
             ...((offerGroupsCount > 1
@@ -256,9 +229,7 @@ export function useForecastColumns({
     shareArticleColumn,
     amountUnitSizeColumns,
     fruit_and_veg_shares_are_separate,
-    shareTypeVariationsCount,
     shareTypeVariationColumns,
-    shareTypeVariationsFruitsCount,
     shareTypeVariationFruitsColumns,
     onForAllVegChange,
     onForAllFruitChange,

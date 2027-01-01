@@ -25,9 +25,9 @@ export const useShareContentGranularity = (params: GranularityParams = {}) => {
   );
 
   return {
-    weeksOk: data?.weeks_ok ?? null,
-    daysOk: data?.days_ok ?? null,
-    toursOk: data?.tours_ok ?? null,
+    weeksOk: data?.weeks_ok,
+    daysOk: data?.days_ok,
+    toursOk: data?.tours_ok,
     loading: isLoading,
     error,
     refetch,

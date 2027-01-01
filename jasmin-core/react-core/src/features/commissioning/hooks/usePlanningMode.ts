@@ -5,11 +5,11 @@ interface UsePlanningModeParams {
   /** The farm's ``default_planning_granularity``. */
   defaultMode: string;
   /** Whether the week's amounts are the same on every delivery day, at every
-   *  station of a day, and at every station of a tour; null until the check
-   *  has answered. */
-  weeksOk: boolean | null;
-  daysOk: boolean | null;
-  toursOk: boolean | null;
+   *  station of a day, and at every station of a tour; undefined until the
+   *  check has answered. */
+  weeksOk: boolean | undefined;
+  daysOk: boolean | undefined;
+  toursOk: boolean | undefined;
   toursExist: boolean;
   /** Whether the week has more than one delivery day; with one, planning by
    *  week is planning by day. */
@@ -44,7 +44,7 @@ export function usePlanningMode({
   const openedAs = useRef<string | null>(null);
 
   useEffect(() => {
-    if (daysOk === null || toursOk === null || !ready) return;
+    if (daysOk === undefined || toursOk === undefined || !ready) return;
     const neededMode =
       weeksOk && severalDays
         ? WEEK_PLANNING_MODE

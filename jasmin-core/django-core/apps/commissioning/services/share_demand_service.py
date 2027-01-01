@@ -22,7 +22,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import Protocol
 
-from django.db.models import Q, QuerySet, Sum
+from django.db.models import Q, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -32,15 +32,8 @@ from core.tenant_db import connection
 from ..models import (
     CapacityReservation,
     ExternalShareDemand,
-    Share,
     ShareDelivery,
 )
-
-# --- public DTO -------------------------------------------------------------
-
-
-DemandByVariation = dict[str, int]  # {variation_id: qty}
-DemandByStation = dict[str, int]  # {delivery_station_id: qty}
 
 # A station day's capacity is taken by the main share types; an additional
 # share rides along in a member's box.
@@ -56,12 +49,6 @@ _EXTERNAL_OF_MAIN_SHARE_TYPES = Q(
 
 
 class _DemandBackend(Protocol):
-    def quantity_for_share(self, share: Share) -> int: ...
-
-    def quantity_by_station(self, share: Share) -> DemandByStation: ...
-
-    def variation_totals(self, year: int, delivery_week: int) -> DemandByVariation: ...
-
     def aggregated_rows(
         self,
         *,
@@ -70,7 +57,6 @@ class _DemandBackend(Protocol):
         delivery_weeks: Iterable[int] | None = None,
         delivery_day_id: str | None = None,
         delivery_day_ids: Iterable[str] | None = None,
-        variation_id: str | None = None,
         variation_ids: Iterable[str] | None = None,
         delivery_station_id: str | None = None,
         tour_number: int | None = None,
@@ -105,39 +91,6 @@ class _DemandBackend(Protocol):
 class SubscriptionDemandBackend:
     """Aggregates over ``ShareDelivery`` (the existing model)."""
 
-    def quantity_for_share(self, share: Share) -> int:
-        return (
-            ShareDelivery.objects.shippable()
-            .filter(share=share)
-            .aggregate(n=Sum("subscription__quantity"))
-            .get("n")
-            or 0
-        )
-
-    def quantity_by_station(self, share: Share) -> DemandByStation:
-        rows = (
-            ShareDelivery.objects.shippable()
-            .filter(share=share)
-            .values("delivery_station_day__delivery_station_id")
-            .annotate(n=Sum("subscription__quantity"))
-        )
-        out: DemandByStation = {}
-        for r in rows:
-            station_id = r["delivery_station_day__delivery_station_id"]
-            if station_id is None:
-                continue
-            out[station_id] = int(r["n"] or 0)
-        return out
-
-    def variation_totals(self, year: int, delivery_week: int) -> DemandByVariation:
-        rows = (
-            ShareDelivery.objects.shippable()
-            .filter(share__year=year, share__delivery_week=delivery_week)
-            .values("share__share_type_variation_id")
-            .annotate(n=Sum("subscription__quantity"))
-        )
-        return {r["share__share_type_variation_id"]: int(r["n"] or 0) for r in rows}
-
     def aggregated_rows(
         self,
         *,
@@ -146,7 +99,6 @@ class SubscriptionDemandBackend:
         delivery_weeks: Iterable[int] | None = None,
         delivery_day_id: str | None = None,
         delivery_day_ids: Iterable[str] | None = None,
-        variation_id: str | None = None,
         variation_ids: Iterable[str] | None = None,
         delivery_station_id: str | None = None,
         tour_number: int | None = None,
@@ -175,8 +127,6 @@ class SubscriptionDemandBackend:
             qs = qs.filter(share__delivery_day_id=delivery_day_id)
         if delivery_day_ids is not None:
             qs = qs.filter(share__delivery_day_id__in=list(delivery_day_ids))
-        if variation_id is not None:
-            qs = qs.filter(subscription__share_type_variation_id=(variation_id))
         if variation_ids is not None:
             qs = qs.filter(
                 subscription__share_type_variation_id__in=list(variation_ids)
@@ -380,38 +330,6 @@ class SubscriptionDemandBackend:
 class ExternalDemandBackend:
     """Aggregates over ``ExternalShareDemand`` (CSV-imported)."""
 
-    @staticmethod
-    def _of_share(share: Share) -> QuerySet[ExternalShareDemand]:
-        """The demand rows a share packs for: its week, size and delivery day."""
-        return ExternalShareDemand.objects.filter(
-            year=share.year,
-            delivery_week=share.delivery_week,
-            share_type_variation_id=share.share_type_variation_id,
-            delivery_station_day__delivery_day_id=share.delivery_day_id,
-        )
-
-    def quantity_for_share(self, share: Share) -> int:
-        return self._of_share(share).aggregate(n=Sum("quantity")).get("n") or 0
-
-    def quantity_by_station(self, share: Share) -> DemandByStation:
-        rows = (
-            self._of_share(share)
-            .values("delivery_station_day__delivery_station_id")
-            .annotate(n=Sum("quantity"))
-        )
-        out: DemandByStation = defaultdict(int)
-        for r in rows:
-            out[r["delivery_station_day__delivery_station_id"]] += int(r["n"])
-        return dict(out)
-
-    def variation_totals(self, year: int, delivery_week: int) -> DemandByVariation:
-        rows = (
-            ExternalShareDemand.objects.filter(year=year, delivery_week=delivery_week)
-            .values("share_type_variation_id")
-            .annotate(n=Sum("quantity"))
-        )
-        return {r["share_type_variation_id"]: int(r["n"]) for r in rows}
-
     def aggregated_rows(
         self,
         *,
@@ -420,7 +338,6 @@ class ExternalDemandBackend:
         delivery_weeks: Iterable[int] | None = None,
         delivery_day_id: str | None = None,
         delivery_day_ids: Iterable[str] | None = None,
-        variation_id: str | None = None,
         variation_ids: Iterable[str] | None = None,
         delivery_station_id: str | None = None,
         tour_number: int | None = None,
@@ -445,8 +362,6 @@ class ExternalDemandBackend:
             qs = qs.filter(
                 delivery_station_day__delivery_day_id__in=list(delivery_day_ids)
             )
-        if variation_id is not None:
-            qs = qs.filter(share_type_variation_id=variation_id)
         if variation_ids is not None:
             qs = qs.filter(share_type_variation_id__in=list(variation_ids))
         if delivery_station_id is not None:
@@ -588,18 +503,6 @@ class ShareDemandService:
     """Façade. All callers go through these classmethods."""
 
     @classmethod
-    def quantity_for_share(cls, share: Share) -> int:
-        return _resolve_backend().quantity_for_share(share)
-
-    @classmethod
-    def quantity_by_station(cls, share: Share) -> DemandByStation:
-        return _resolve_backend().quantity_by_station(share)
-
-    @classmethod
-    def variation_totals(cls, year: int, delivery_week: int) -> DemandByVariation:
-        return _resolve_backend().variation_totals(year, delivery_week)
-
-    @classmethod
     def aggregated_rows(
         cls,
         *,
@@ -608,7 +511,6 @@ class ShareDemandService:
         delivery_weeks: Iterable[int] | None = None,
         delivery_day_id: str | None = None,
         delivery_day_ids: Iterable[str] | None = None,
-        variation_id: str | None = None,
         variation_ids: Iterable[str] | None = None,
         delivery_station_id: str | None = None,
         tour_number: int | None = None,
@@ -621,7 +523,6 @@ class ShareDemandService:
             delivery_weeks=delivery_weeks,
             delivery_day_id=delivery_day_id,
             delivery_day_ids=delivery_day_ids,
-            variation_id=variation_id,
             variation_ids=variation_ids,
             delivery_station_id=delivery_station_id,
             tour_number=tour_number,

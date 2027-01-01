@@ -13,7 +13,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { amountCellText } from "@shared/utils/amountFormat";
+import { amountCellText, formatShareAmount } from "@shared/utils/amountFormat";
 import { formatNumber } from "@shared/utils/numberFormat";
 
 vi.mock("react-i18next", () => ({
@@ -92,9 +92,12 @@ function articleRow(overrides: Partial<TableRecord> = {}): TableRecord {
 
 /** The page's cell text for a farm with this number format. */
 const amountTextFor =
-  (locale: string) => (value: unknown, record: TableRecord) =>
-    amountCellText(value, record.unit as string, (amount, decimals) =>
-      formatNumber(amount, decimals, locale),
+  (locale: string) => (value: unknown, record: Record<string, unknown>) =>
+    amountCellText(
+      value,
+      record.unit as string,
+      (amount, decimals) => formatNumber(amount, decimals, locale),
+      formatShareAmount,
     );
 
 function renderArticle(record: TableRecord = articleRow(), locale = "de-DE") {
@@ -140,12 +143,12 @@ describe("PackingListBoxesMobileCard", () => {
     expect(figures().map(([, amount]) => amount)).toEqual(["0.50", "1.25", "1,234.50"]);
   });
 
-  it("writes amounts of a counted unit at one decimal", () => {
+  it("writes amounts of a counted unit at one decimal, a quarter at two", () => {
     renderArticle(articleRow({ unit: "PCS", "veg-s": 2, "veg-l-fruit": 0.75 }));
 
     expect(figures()).toEqual([
       ["Vegetables small", "2,0", "commissioning.units.pcs"],
-      ["Vegetables large + fruit", "0,8", "commissioning.units.pcs"],
+      ["Vegetables large + fruit", "0,75", "commissioning.units.pcs"],
       ["Fruit box only", "1.234,5", "commissioning.units.pcs"],
     ]);
   });
@@ -160,6 +163,32 @@ describe("PackingListBoxesMobileCard", () => {
     renderArticle(articleRow({ "veg-s": undefined, "fruit-only": 0 }));
 
     expect(figures()).toEqual([["Vegetables large + fruit", "1,25", KG]]);
+  });
+
+  it("names the article planned as a backup with its amounts, and says where the stations' differ", () => {
+    renderArticle(
+      articleRow({
+        "veg-l-fruit": 0,
+        "fruit-only": 0,
+        backups: [
+          {
+            share_article_name: "Parsnips",
+            unit: "PCS",
+            size: "L",
+            amounts: { "veg-s": 2, "fruit-only": null },
+          },
+        ],
+      }),
+    );
+
+    expect(
+      screen.getByText("commissioning.backup: Parsnips commissioning.large"),
+    ).toBeInTheDocument();
+    expect(figures()).toEqual([
+      ["Vegetables small", "0,50", KG],
+      ["Vegetables small", "2,0", "commissioning.units.pcs"],
+      ["Fruit box only", "commissioning.backup_amount_varies", ""],
+    ]);
   });
 
   it.each([

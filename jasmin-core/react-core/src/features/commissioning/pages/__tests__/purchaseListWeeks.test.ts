@@ -12,6 +12,7 @@ import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/u
 import {
   isNextWeekOnlyRowKey,
   mergePurchaseListRows,
+  purchaseAmounts,
   stockTakenByRow,
 } from "../purchaseListWeeks";
 
@@ -275,6 +276,23 @@ describe("stockTakenByRow", () => {
     const taken = stockTakenByRow([carrots, leeks, kale]);
 
     expect([taken.get(carrots), taken.get(leeks), taken.get(kale)]).toEqual([9, 0, 0]);
+  });
+});
+
+describe("purchaseAmounts", () => {
+  it("counts an order typed in the article's unit in the row's amount per PU, its amount unchanged", () => {
+    const planned = { theoretical_purchase_amount: 60, additional_theoretical_purchase_amount: 30 };
+
+    expect(purchaseAmounts(row({ ...planned, amount_per_pu: "15.000" }))).toMatchObject({
+      theoreticalPurchaseInPu: 4,
+      additionalPurchaseInPu: 2,
+      totalPurchaseListAmount: 6,
+    });
+    // 30 kg are no whole number of 25 kg PUs: 1.2, still 30 kg.
+    expect(purchaseAmounts(row({ ...planned, amount_per_pu: "25.000" }))).toMatchObject({
+      theoreticalPurchaseInPu: 3,
+      additionalPurchaseInPu: 1.2,
+    });
   });
 });
 

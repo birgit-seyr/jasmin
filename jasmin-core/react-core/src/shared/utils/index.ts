@@ -25,6 +25,7 @@ export {
   decimalsForUnit,
   formatAmountForUnit,
   formatMemberAmount,
+  formatShareAmount,
   renderNumber,
 } from './amountFormat';
 export { getShareOptionLabel } from './shareOptionLabel';

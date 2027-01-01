@@ -128,6 +128,11 @@ export default function DeliveryTours() {
   }, [selectedDay, toursByDay, toursData]);
 
   const [tourPlans, setTourPlans] = useState<StationSlot[][]>([]);
+  // Freshest plan for the DnD handler (it runs on DOM events, not in render).
+  const tourPlansRef = useRef(tourPlans);
+  useLayoutEffect(() => {
+    tourPlansRef.current = tourPlans;
+  }, [tourPlans]);
   // The day whose saved plan the grid holds. Every save replaces a day's whole
   // plan, so the grid takes edits only once it holds the selected day's.
   const [planDay, setPlanDay] = useState<string | null>(null);
@@ -287,41 +292,34 @@ export default function DeliveryTours() {
   // Place a chip: from the palette (unique — clears any existing copy) or moved
   // between cells (swaps if the target is occupied).
   const handlePlace = useCallback((payload: DndDragPayload, to: GridPos) => {
+    const next = tourPlansRef.current.map((tour) => [...tour]);
+    const toTour = next[to.col];
+    if (!toTour) return;
+    if (payload.from) {
+      const fromTour = next[payload.from.col];
+      const moved = fromTour?.[payload.from.row];
+      // A pick-up kept over a day switch may point at a cell that holds another
+      // station by now: move none rather than that one.
+      if (!fromTour || moved?.value !== payload.chip.id) return;
+      fromTour[payload.from.row] = toTour[to.row] ?? null;
+      toTour[to.row] = moved;
+    } else {
+      const station = deliveryStationsRef.current.find(
+        (s) => s.value === payload.chip.id,
+      );
+      // Picked up on a day that serves it, put down on one that doesn't.
+      if (!station) return;
+      next.forEach((tour) =>
+        tour.forEach((slot, row) => {
+          if (slot && slot.value === station.value) {
+            tour[row] = null;
+          }
+        }),
+      );
+      toTour[to.row] = station;
+    }
     userEditedRef.current = true;
-    setTourPlans((prev) => {
-      const next = prev.map((tour) => [...tour]);
-      const toTour = next[to.col];
-      if (payload.from) {
-        const fromTour = next[payload.from.col];
-        const moved = fromTour?.[payload.from.row] ?? null;
-        const target = toTour?.[to.row] ?? null;
-        if (fromTour) {
-          fromTour[payload.from.row] = null;
-        }
-        if (toTour) {
-          toTour[to.row] = moved;
-        }
-        if (target && fromTour) {
-          fromTour[payload.from.row] = target;
-        }
-      } else {
-        const station = deliveryStationsRef.current.find(
-          (s) => s.value === payload.chip.id,
-        );
-        if (!station) return prev;
-        next.forEach((tour) =>
-          tour.forEach((slot, row) => {
-            if (slot && slot.value === station.value) {
-              tour[row] = null;
-            }
-          }),
-        );
-        if (toTour) {
-          toTour[to.row] = station;
-        }
-      }
-      return next;
-    });
+    setTourPlans(next);
   }, []);
 
   const handleRemove = useCallback((pos: GridPos) => {

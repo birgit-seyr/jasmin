@@ -34,6 +34,7 @@ from ..models import (
 from ..models.choices import UnitOptions
 from ..utils.iso_week_utils import compute_rolled_back_week, make_noon_datetime
 from .past_days import PastDays
+from .purchase_plan_rows import default_amount_per_pu
 
 if TYPE_CHECKING:
     from ..models import Forecast, OrderContent, Reseller, ShareArticle, ShareContent
@@ -226,7 +227,9 @@ def _ensure_purchase_placeholder(src: TheoreticalSourceData) -> None:
     """Make sure the planned purchase has a row on its weekly slot: the
     supplier's own, an empty placeholder, which follows the plan to its
     supplier, or else a purchase documented from another supplier, which keeps
-    its own and carries the plan. Only an empty slot gets a new placeholder."""
+    its own and carries the plan. Only an empty slot gets a new placeholder,
+    which starts from the article's amount per packaging unit; a row already
+    there keeps its own, as the office's order is counted in it."""
     slot = Purchase.objects.filter(
         year=src.year,
         delivery_week=src.delivery_week,
@@ -259,7 +262,10 @@ def _ensure_purchase_placeholder(src: TheoreticalSourceData) -> None:
         size=src.size,
         storage=src.storage,
         seller=src.seller,
-        defaults={"amount": None},
+        defaults={
+            "amount": None,
+            "amount_per_pu": default_amount_per_pu(src.share_article, src.unit),
+        },
     )
 
 
@@ -568,9 +574,7 @@ def create_theoretical_objects(
         union: list[MovementShareArticle] = (
             collect_movements if collect_movements is not None else []
         )
-        _recalculate_actual_corrections_for_movements(
-            movements, collect_movements=union
-        )
+        recalculate_actual_corrections(movements, collect_movements=union)
         union.extend(movements)
 
         if collect_movements is None:
@@ -732,31 +736,6 @@ def _create_theoretical_movements(
 # ──────────────────────────────────────────────────────
 # Actual correction recalculation
 # ──────────────────────────────────────────────────────
-
-
-def _recalculate_actual_corrections_for_movements(
-    theoretical_movements: list[MovementShareArticle],
-    *,
-    collect_movements: list[MovementShareArticle] | None = None,
-) -> None:
-    """Recalculate actual correction deltas for dimensions affected by
-    the given theoretical movements.
-
-    An actual correction movement (e.g. harvest with ``counted_amount``)
-    stores ``amount = counted_amount − Σ(theoretical movements for same dimension)``.
-    When theoretical movements change, this delta must be recomputed.
-    """
-    # Collect unique movement_types to find affected actual correction movements.
-    affected_types: set[str] = set()
-    for movement in theoretical_movements:
-        affected_types.add(movement.movement_type)
-
-    if not affected_types:
-        return
-
-    recalculate_actual_corrections(
-        theoretical_movements, affected_types, collect_movements=collect_movements
-    )
 
 
 DimensionKey = tuple[str, str | None, str | None, str | None, str | None]
@@ -961,6 +940,26 @@ def recalculate_actual_corrections(
             collect_movements.extend(cascaded_movements)
         else:
             SnapshotService.cascade_for_movements(cascaded_movements)
+
+
+def settle_removed_movements(
+    removed: list[MovementShareArticle],
+    already_collected: Sequence[MovementShareArticle] = (),
+) -> None:
+    """Re-derive the actual corrections on the days of the ``removed``
+    movements, then cascade once over them, the changed corrections and
+    ``already_collected`` (the movements a recompute before this call
+    deferred). Called after the delete, in its transaction."""
+    from .snapshot_service import SnapshotService
+
+    deferred_movements = [*already_collected, *removed]
+    # The corrections take the theoretical_sum locks, the cascade the
+    # current_balance ones. Every path takes them in this order, and the latter
+    # in one sorted pass, or two overlapping writes could deadlock.
+    if removed:
+        recalculate_actual_corrections(removed, collect_movements=deferred_movements)
+    if deferred_movements:
+        SnapshotService.cascade_for_movements(deferred_movements)
 
 
 def build_theoretical_objects_from_rows(

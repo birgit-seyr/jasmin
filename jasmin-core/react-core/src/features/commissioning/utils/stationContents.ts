@@ -1,5 +1,6 @@
 import type {
   PackingModeEnum,
+  StationContentsBackup,
   StationContentsShare,
 } from "@shared/api/generated/models";
 import type { OrganicStatus } from "@hooks/configuration/useOrganicGate";
@@ -7,19 +8,26 @@ import type { SheetDate } from "@features/commissioning/pdfs/exports/ListPDFShar
 import { formatMemberAmount } from "@shared/utils";
 import { getShareSizeLabelOrEmpty, getSizeLabelOrEmpty } from "./sizeLabel";
 
-export interface StationContentsLine {
-  key: string;
+/** An article as members read it, with the amount one share holds. */
+export interface ArticleAmount {
   name: string;
   /** The article's size, or "" for the default size. */
   sizeLabel: string;
   amount: string;
   unit: string;
-  note: string;
-  /** The name the seller shows members, where the farm shows sellers. */
-  sellerName: string;
   /** Organic or in conversion where the farm is certified to say so; see
    *  ``useOrganicGate``. */
   organicStatus: Exclude<OrganicStatus, "conventional"> | null;
+}
+
+export interface StationContentsLine extends ArticleAmount {
+  key: string;
+  /** What replaces the article should it run out; null where nothing is
+   *  planned. */
+  backup: ArticleAmount | null;
+  note: string;
+  /** The name the seller shows members, where the farm shows sellers. */
+  sellerName: string;
 }
 
 export interface StationContentsCard {
@@ -64,6 +72,27 @@ interface CardLabels {
 export const marksPackingKind = (packingMode: PackingModeEnum): boolean =>
   packingMode === "MIXED";
 
+function articleAmount(
+  article: StationContentsBackup,
+  labels: CardLabels,
+): ArticleAmount {
+  const { amount, unit } = formatMemberAmount(
+    Number(article.amount),
+    article.unit,
+    labels.format,
+  );
+  return {
+    name: labels.articleName(article.share_article_name),
+    sizeLabel: getSizeLabelOrEmpty(article.size, labels.articleSizeLabel),
+    amount,
+    unit: unit ? labels.unitLabel(unit) : "",
+    organicStatus:
+      labels.marksOrganic && article.organic_status !== "conventional"
+        ? article.organic_status
+        : null,
+  };
+}
+
 /** One card per share, in the order the station contents list them. */
 export function buildStationContentsCards(
   shares: StationContentsShare[],
@@ -78,27 +107,12 @@ export function buildStationContentsCards(
       share.size_name,
     ),
     loose: share.is_packed_bulk,
-    lines: share.items.map((item) => {
-      const { amount, unit } = formatMemberAmount(
-        Number(item.amount),
-        item.unit,
-        labels.format,
-      );
-      return {
-        key: item.id,
-        name: labels.articleName(item.share_article_name),
-        sizeLabel: getSizeLabelOrEmpty(item.size, labels.articleSizeLabel),
-        amount,
-        unit: unit ? labels.unitLabel(unit) : "",
-        note: item.note,
-        sellerName: labels.showsSellers
-          ? item.seller_name_for_member_pages
-          : "",
-        organicStatus:
-          labels.marksOrganic && item.organic_status !== "conventional"
-            ? item.organic_status
-            : null,
-      };
-    }),
+    lines: share.items.map((item) => ({
+      key: item.id,
+      ...articleAmount(item, labels),
+      backup: item.backup ? articleAmount(item.backup, labels) : null,
+      note: item.note,
+      sellerName: labels.showsSellers ? item.seller_name_for_member_pages : "",
+    })),
   }));
 }

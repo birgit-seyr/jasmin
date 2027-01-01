@@ -53,7 +53,12 @@ interface UseBoxCombinationColumnsOptions {
    *  needs it. */
   width?: string;
   /** Cell renderer. Defaults to hide-zeros + integer format. */
-  renderCell?: (value: unknown, record: TableRecord, index: number) => ReactNode;
+  renderCell?: (
+    value: unknown,
+    record: TableRecord,
+    index: number,
+    columnKey: string,
+  ) => ReactNode;
 }
 
 /**
@@ -135,7 +140,8 @@ export function useBoxCombinationColumns(
                   col,
                   t("commissioning.no_base_combination"),
                 ),
-                render: cellRender,
+                render: (value, record, index) =>
+                  cellRender(value, record, index, col.key),
               }),
             ),
         }),

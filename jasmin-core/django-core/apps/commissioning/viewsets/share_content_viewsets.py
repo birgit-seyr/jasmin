@@ -26,6 +26,7 @@ from ..serializers import (
 )
 from ..serializers.packing_matrix_serializer import (
     PackingBoxesMatrixSerializer,
+    PackingBulkBackupSerializer,
     PackingListRowSerializer,
 )
 from ..serializers.shares_serializer import HarvestSharePlanningRowSerializer
@@ -565,6 +566,7 @@ class PackingListBulkViewSet(RolePermissionsMixin, viewsets.ViewSet):
                     "size": drf_serializers.CharField(),
                     "total_amount": drf_serializers.FloatField(),
                     "note": drf_serializers.CharField(allow_blank=True),
+                    "backups": PackingBulkBackupSerializer(many=True),
                 },
                 many=True,
             )

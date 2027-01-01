@@ -4,13 +4,17 @@ Planning writes a row for every station running in the week, so a station that
 joins a planned week has none until the plan is brought to it. It is brought per
 share (week and size) as a whole, never article by article, so that a box never
 mixes two plans.
+
+A station switched on again can hold a part of the plan: changing one article
+while it was off removed that article's row and wrote it for the active stations
+only. What is left of the plan is completed, a share of its own is not touched.
 """
 
 from __future__ import annotations
 
 import datetime
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from functools import cache
 
 from django.db import transaction
@@ -22,6 +26,7 @@ from apps.shared.iso_week_filters import iso_week_bound
 
 from ..models import (
     DefaultShareContent,
+    DeliveryStation,
     DeliveryStationDay,
     Forecast,
     Share,
@@ -33,8 +38,10 @@ from .share_demand_service import ShareDemandService
 
 # Year, delivery week and share type variation id.
 _ShareKey = tuple[int, int, str]
-# A station's rows with an amount in one share, by article, unit and size.
-_Plan = dict[tuple[str, str, str], ShareContent]
+# Article id, unit and size.
+_Slot = tuple[str, str, str]
+# A station's rows with an amount in one share.
+_Plan = dict[_Slot, ShareContent]
 # Year, delivery week, article id, unit and size.
 _ForecastKey = tuple[int, int, str, str, str]
 
@@ -75,14 +82,46 @@ def plan_newly_covered_weeks(
 
     Returns the number of rows written.
     """
-    is_new = _newly_covered(station_day, before)
-    plans = _plans_to_take_over(station_day, is_new)
-    long_term = [
-        default
-        for default in _long_term_rows()
-        if is_new(default.year, default.delivery_week)
-        and _share_key(default) not in plans
-    ]
+    contents = _write_plan(station_day, _newly_covered(station_day, before))
+    recompute_shares(_demanded_share_ids(contents, station_day))
+    return len(contents)
+
+
+@transaction.atomic
+def plan_switched_on_station(station: DeliveryStation) -> None:
+    """Bring a station that was switched on the contents planned without it, as
+    planning writes none for a station that is switched off.
+
+    As :func:`plan_newly_covered_weeks` for each of its days that isn't over,
+    but a share it still holds an unchanged part of the plan in gets the rest.
+    """
+    demanded: set[str] = set()
+    # The newest first: in a host a day still open after a move would otherwise
+    # hand its contents to the day the station moved to.
+    for station_day in (
+        DeliveryStationDay.current.active_at_date_or_future(timezone.localdate())
+        .filter(delivery_station=station)
+        .select_related("delivery_day")
+        .order_by("-valid_from", "pk")
+    ):
+        contents = _write_plan(
+            station_day, _newly_covered(station_day, None), complete=True
+        )
+        demanded |= _demanded_share_ids(contents, station_day)
+    # Once for all days, so that the stock locks are taken in one sorted pass.
+    recompute_shares(demanded)
+
+
+def _write_plan(
+    station_day: DeliveryStationDay,
+    is_new: Callable[[int, int], bool],
+    *,
+    complete: bool = False,
+) -> list[ShareContent]:
+    """Write the station's missing contents and return them; with ``complete``
+    also in the shares it holds a part of the plan in."""
+    plans, kept = _plans_to_take_over(station_day, is_new, complete=complete)
+    long_term = _long_term_to_take_over(is_new, plans, kept)
     shares = _shares(
         station_day.delivery_day,
         {key for key, plan in plans.items() if plan}
@@ -98,7 +137,7 @@ def plan_newly_covered_weeks(
         for default in long_term
     ]
     if not contents:
-        return 0
+        return []
 
     # A row the station already has here is an unfilled one, kept for its
     # forecast: it takes the amount and keeps the forecast.
@@ -110,8 +149,7 @@ def plan_newly_covered_weeks(
             field.name for field in _COPIED_FIELDS if field.name != "forecast"
         ],
     )
-    _recompute_where_demanded(contents, station_day)
-    return len(contents)
+    return contents
 
 
 def _newly_covered(
@@ -133,10 +171,17 @@ def _newly_covered(
 
 
 def _plans_to_take_over(
-    station_day: DeliveryStationDay, is_new: Callable[[int, int], bool]
-) -> dict[_ShareKey, _Plan]:
+    station_day: DeliveryStationDay,
+    is_new: Callable[[int, int], bool],
+    *,
+    complete: bool,
+) -> tuple[dict[_ShareKey, _Plan], dict[_ShareKey, _Plan]]:
     """The contents the station takes over, for every share that doesn't follow
-    the long-term plan; an empty plan where the station has contents already."""
+    the long-term plan; an empty plan where the station has contents already.
+
+    With ``complete`` such a share takes what it lacks of the plan instead. The
+    second result holds the station's own contents there.
+    """
     station_id = station_day.delivery_station_id
     today = Week.withdate(timezone.localdate())
     this_week = (today.year, today.week)
@@ -161,9 +206,13 @@ def _plans_to_take_over(
         )
     )
     plans: dict[_ShareKey, _Plan] = {}
+    kept: dict[_ShareKey, _Plan] = {}
     for key, by_day in own.items():
         if station_day.delivery_day_id in by_day:
-            plans[key] = {}
+            if complete:
+                kept[key] = by_day[station_day.delivery_day_id]
+            else:
+                plans[key] = {}
         elif moved := _moved_plan(by_day, own_days, Week(key[0], key[1]).monday()):
             plans[key] = moved
 
@@ -177,8 +226,39 @@ def _plans_to_take_over(
         if is_new(share.year, share.delivery_week) and _share_key(share) not in plans
     }
     if undecided:
-        plans.update(_common_plans(station_day, undecided))
-    return plans
+        for key, plan in _common_plans(station_day, undecided).items():
+            plans[key] = _missing_rows(plan, kept.get(key, {}))
+    return plans, kept
+
+
+def _missing_rows[Row: (ShareContent, DefaultShareContent)](
+    plan: Mapping[_Slot, Row], kept: _Plan
+) -> dict[_Slot, Row]:
+    """The rows of ``plan`` beside the ``kept`` ones; none where a kept one isn't
+    in the plan with the same amount, as the share then has a plan of its own."""
+    for slot, content in kept.items():
+        planned = plan.get(slot)
+        if planned is None or planned.amount != content.amount:
+            return {}
+    return {slot: row for slot, row in plan.items() if slot not in kept}
+
+
+def _long_term_to_take_over(
+    is_new: Callable[[int, int], bool],
+    plans: dict[_ShareKey, _Plan],
+    kept: dict[_ShareKey, _Plan],
+) -> list[DefaultShareContent]:
+    """The long-term rows of the shares ``plans`` leaves open."""
+    by_share: dict[_ShareKey, dict[_Slot, DefaultShareContent]] = defaultdict(dict)
+    for default in _long_term_rows():
+        key = _share_key(default)
+        if key not in plans and is_new(default.year, default.delivery_week):
+            by_share[key][_slot(default)] = default
+    return [
+        default
+        for key, plan in by_share.items()
+        for default in _missing_rows(plan, kept.get(key, {})).values()
+    ]
 
 
 def _moved_plan(
@@ -259,8 +339,8 @@ def _common_plans(
     return common
 
 
-def _slot(content: ShareContent) -> tuple[str, str, str]:
-    return (content.share_article_id, content.unit, content.size)
+def _slot(row: ShareContent | DefaultShareContent) -> _Slot:
+    return (row.share_article_id, row.unit, row.size)
 
 
 def _long_term_rows() -> list[DefaultShareContent]:
@@ -374,16 +454,19 @@ def _from_long_term(
     )
 
 
-def _recompute_where_demanded(
+def _demanded_share_ids(
     contents: list[ShareContent], station_day: DeliveryStationDay
-) -> None:
-    """Book the new rows in the weeks the station has demand in.
+) -> set[str]:
+    """The shares of the new rows in the weeks the station has demand in, whose
+    amounts have to be booked.
 
     A station that joins a day has none yet, so its rows take nothing from stock,
     and the delivery or the import that brings the demand recomputes the share.
     Recomputing every share anyway would take seconds for each station of a
     planned season.
     """
+    if not contents:
+        return set()
     demanded_weeks = {
         row["delivery_week"]
         for row in ShareDemandService.aggregated_rows(
@@ -392,10 +475,8 @@ def _recompute_where_demanded(
             delivery_station_id=station_day.delivery_station_id,
         )
     }
-    recompute_shares(
-        {
-            content.share_id
-            for content in contents
-            if content.share.delivery_week in demanded_weeks
-        }
-    )
+    return {
+        content.share_id
+        for content in contents
+        if content.share.delivery_week in demanded_weeks
+    }

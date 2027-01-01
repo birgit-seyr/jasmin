@@ -2,26 +2,40 @@
 
 from __future__ import annotations
 
+import datetime
+from decimal import Decimal
+from unittest.mock import patch
+
 import pytest
 from django.db import IntegrityError, transaction
 
 from apps.commissioning.errors import RequiredFieldMissing, ResellerInUse
 from apps.commissioning.models import (
     ContactEntity,
+    DefaultShareContent,
     DeliveryStation,
     OfferGroup,
     Reseller,
+    ShareContent,
 )
+from apps.commissioning.services.recompute import recompute_shares
 from apps.commissioning.services.reseller_and_delivery_station_service import (
     ResellerAndDeliveryStationService,
 )
+from apps.commissioning.tests.demand_modes import add_demand, booked, use_demand_mode
 from apps.commissioning.tests.factories import (
     ContactEntityFactory,
+    DefaultShareContentFactory,
+    DeliveryStationDayFactory,
     DeliveryStationFactory,
     OfferGroupFactory,
     ResellerFactory,
     ShareArticleFactory,
     ShareContentFactory,
+    ShareFactory,
+    SharesDeliveryDayFactory,
+    ShareTypeVariationFactory,
+    StorageFactory,
 )
 
 
@@ -303,6 +317,196 @@ class TestUpdateDeliveryStation:
         station.refresh_from_db()
         assert station.linked_reseller_id == reseller.pk
         assert station.is_also_seller
+
+
+# ---------------------------------------------------------------------------
+# a station switched on again
+# ---------------------------------------------------------------------------
+@pytest.mark.django_db
+class TestAStationSwitchedOnAgain:
+    """The long-term plan was saved while the station was switched off. Today is
+    the Monday of week 15, so week 14 is past."""
+
+    WEEKS = (14, 15, 20)
+
+    @pytest.fixture
+    def size(self, tenant):
+        size = ShareTypeVariationFactory()
+        article = ShareArticleFactory()
+        for week in self.WEEKS:
+            DefaultShareContentFactory(
+                year=2026,
+                delivery_week=week,
+                share_type_variation=size,
+                share_article=article,
+                amount=Decimal("2"),
+            )
+        return size
+
+    @staticmethod
+    def _station(*, is_active=False):
+        contact = ContactEntityFactory(address="St", zip_code="88888", city="City")
+        return DeliveryStationFactory(contact=contact, is_active=is_active)
+
+    @staticmethod
+    def _station_day(station, day_number=2, **fields):
+        return DeliveryStationDayFactory(
+            delivery_station=station,
+            delivery_day=SharesDeliveryDayFactory(day_number=day_number),
+            **fields,
+        )
+
+    @staticmethod
+    def _planned(station):
+        """Delivery day number, week and amount of the station's contents."""
+        return sorted(
+            ShareContent.objects.filter(delivery_station=station).values_list(
+                "share__delivery_day__day_number", "share__delivery_week", "amount"
+            )
+        )
+
+    def test_it_gets_the_contents_from_this_week_on(self, size, svc):
+        station = self._station()
+        self._station_day(station)
+
+        svc.update_delivery_station(station, {"is_active": True})
+
+        assert self._planned(station) == [(2, 15, 2), (2, 20, 2)]
+
+    def test_on_each_of_its_days_that_isnt_over(self, size, svc):
+        station = self._station()
+        self._station_day(station, 2)
+        self._station_day(station, 3, valid_from=datetime.date(2026, 5, 4))
+        self._station_day(station, 4, valid_until=datetime.date(2026, 4, 5))
+
+        svc.update_delivery_station(station, {"is_active": True})
+
+        assert self._planned(station) == [(2, 15, 2), (2, 20, 2), (3, 20, 2)]
+
+    def test_what_was_planned_before_stays(self, size, svc):
+        station = self._station()
+        station_day = self._station_day(station)
+        ShareContentFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=20,
+                delivery_day=station_day.delivery_day,
+                share_type_variation=size,
+            ),
+            delivery_station=station,
+            amount=Decimal("5"),
+        )
+
+        svc.update_delivery_station(station, {"is_active": True})
+
+        assert self._planned(station) == [(2, 15, 2), (2, 20, 5)]
+
+    @pytest.mark.parametrize(("carrots_left", "expected"), [("2", [1, 2]), ("5", [5])])
+    def test_a_share_holding_a_part_of_the_plan_gets_the_rest(
+        self, size, svc, carrots_left, expected
+    ):
+        """Changing one article of the plan while the station was off removed
+        that article's row there. A share with an amount of its own stays."""
+        station = self._station()
+        station_day = self._station_day(station)
+        carrots = DefaultShareContent.objects.filter(share_type_variation=size)[0]
+        DefaultShareContentFactory(
+            year=2026,
+            delivery_week=20,
+            share_type_variation=size,
+            share_article=ShareArticleFactory(),
+            amount=Decimal("1"),
+        )
+        ShareContentFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=20,
+                delivery_day=station_day.delivery_day,
+                share_type_variation=size,
+            ),
+            share_article=carrots.share_article,
+            delivery_station=station,
+            unit=carrots.unit,
+            size=carrots.size,
+            amount=Decimal(carrots_left),
+        )
+
+        svc.update_delivery_station(station, {"is_active": True})
+
+        planned = [row for row in self._planned(station) if row[1] == 20]
+        assert planned == [(2, 20, amount) for amount in expected]
+
+    def test_the_stock_of_all_its_days_is_booked_in_one_pass(
+        self, size, svc, tenant, settings
+    ):
+        """Several passes in one transaction could deadlock with another save."""
+        use_demand_mode("subscriptions", tenant, settings)
+        StorageFactory(is_short_term_harvest_storage=True)
+        station = self._station()
+        for day_number in (2, 3):
+            add_demand(
+                "subscriptions", self._station_day(station, day_number), size, 20, 3
+            )
+
+        with patch(
+            "apps.commissioning.services.station_day_planning.recompute_shares",
+            wraps=recompute_shares,
+        ) as recompute:
+            svc.update_delivery_station(station, {"is_active": True})
+
+        recompute.assert_called_once()
+        assert booked(delivery_station=station) == 12
+
+    def test_its_demand_is_taken_from_stock(self, size, svc, tenant, settings):
+        use_demand_mode("subscriptions", tenant, settings)
+        StorageFactory(is_short_term_harvest_storage=True)
+        station = self._station()
+        add_demand("subscriptions", self._station_day(station), size, 20, 3)
+
+        svc.update_delivery_station(station, {"is_active": True})
+
+        assert booked(delivery_station=station) == 6
+
+    @pytest.mark.parametrize(
+        ("is_active", "update"),
+        [
+            (True, {"is_active": True}),
+            (True, {"is_active": False}),
+            (False, {"is_active": False}),
+            (False, {"info": "Behind the barn"}),
+        ],
+    )
+    def test_without_the_switch_nothing_is_planned(self, size, svc, is_active, update):
+        station = self._station(is_active=is_active)
+        self._station_day(station)
+
+        svc.update_delivery_station(station, update)
+
+        assert self._planned(station) == []
+
+    def test_linking_it_to_a_reseller_switches_it_on_as_well(self, size, svc):
+        station = self._station()
+        self._station_day(station)
+        reseller = ResellerFactory(contact=station.contact, is_reseller=True)
+
+        svc.update_reseller(reseller, {"is_also_delivery_station": True})
+
+        assert self._planned(station) == [(2, 15, 2), (2, 20, 2)]
+
+    @pytest.mark.parametrize(("is_active", "linked"), [(True, False), (False, True)])
+    def test_a_reseller_save_that_switches_nothing_on_plans_nothing(
+        self, size, svc, is_active, linked
+    ):
+        station = self._station(is_active=is_active)
+        self._station_day(station)
+        reseller = ResellerFactory(contact=station.contact, is_reseller=True)
+        if linked:
+            station.linked_reseller = reseller
+            station.save()
+
+        svc.update_reseller(reseller, {"is_also_delivery_station": True})
+
+        assert self._planned(station) == []
 
 
 # ---------------------------------------------------------------------------

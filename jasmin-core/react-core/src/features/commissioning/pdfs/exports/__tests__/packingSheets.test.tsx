@@ -173,6 +173,9 @@ const renderBulk = (props: Partial<PackingListBulkPDFProps> = {}) =>
     />,
   );
 
+/** A loose row's lines, the article's and one per backup, each as its cells. */
+const linesOf = (row: HTMLElement) => Array.from(row.children, cellsOf);
+
 describe("PackingListBulkPDF", () => {
   it("prints a page per station, each headed by the list and naming its station", () => {
     const { container } = renderBulk();
@@ -196,7 +199,7 @@ describe("PackingListBulkPDF", () => {
     expect(labelRows(container)[0]!.textContent).toBe(
       "Vegetables and fruitsSizeTotalNoteDone",
     );
-    expect(rowsOf(container).map((row) => cellsOf(row))).toEqual([
+    expect(rowsOf(container).flatMap(linesOf)).toEqual([
       ["Pears", "medium", "3,30kg", "", ""],
       ["Apples", "medium", "6,60kg", "Topaz", ""],
       ["Leeks", "", "—", "", ""],
@@ -206,9 +209,32 @@ describe("PackingListBulkPDF", () => {
     });
   });
 
+  it("prints an article's backup under it, unbroken, with one tick box and the row's rule below both", () => {
+    const quinces = {
+      share_article_name: "Quinces",
+      unit: "PCS",
+      size: "L",
+      unit_label: "pcs",
+      size_label: "large",
+      total_amount_text: "12,0",
+    };
+    const [pears, apples] = FARM_SHOP.data;
+    const { container } = renderBulk({
+      pages: [{ ...FARM_SHOP, data: [{ ...pears!, backups: [quinces] }, apples!] }],
+    });
+    const [withBackup, last] = rowsOf(container);
+    expect(linesOf(withBackup!)).toEqual([
+      ["Pears", "medium", "3,30kg", "", ""],
+      ["commissioning.backup: Quinces", "large", "12,0pcs"],
+    ]);
+    expect(styleOf(withBackup!).borderBottomColor).toBe(sheet.rowRule);
+    expect(linesOf(last!)).toHaveLength(1);
+    expect(styleOf(last!).borderBottomColor).toBe(sheet.accent);
+  });
+
   it("leaves the size column out when the farm doesn't show sizes", () => {
     const { container } = renderBulk({ showSize: false });
     expect(labelRows(container)[0]!.textContent).toBe("Vegetables and fruitsTotalNoteDone");
-    expect(cellsOf(rowsOf(container)[1]!)).toEqual(["Apples", "6,60kg", "Topaz", ""]);
+    expect(linesOf(rowsOf(container)[1]!)).toEqual([["Apples", "6,60kg", "Topaz", ""]]);
   });
 });

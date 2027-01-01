@@ -212,6 +212,7 @@ const bulkRow = (
   size: "M",
   total_amount: totalAmount,
   note: "",
+  backups: [],
   ...overrides,
 });
 
@@ -777,20 +778,29 @@ describe("PackingListBulk downloads", () => {
     ).toEqual(["Farm shop"]);
   });
 
-  it("shows and prints a weight with decimals in the tenant's number format", async () => {
+  it("shows and prints a weight with decimals and its backup's in the tenant's number format", async () => {
+    const leeks = { share_article_id: "sa-Leeks", share_article_name: "Leeks", unit: "PCS", size: "L", total_amount: 9 };
     farm.bulkRows = {
-      [dayAndStation(TUESDAY, FARM_SHOP.id)]: [bulkRow(FARM_SHOP, "Carrots", 4.5)],
+      [dayAndStation(TUESDAY, FARM_SHOP.id)]: [bulkRow(FARM_SHOP, "Carrots", 4.5, { backups: [leeks] })],
     };
     renderPage();
     await screen.findByText("Carrots");
 
-    expect(within(rowOf("Carrots")).getByText("4,50")).toBeInTheDocument();
+    for (const text of ["4,50", "commissioning.backup: Leeks", "9,0", "commissioning.units.pcs"]) {
+      expect(within(rowOf("Carrots")).getByText(text)).toBeInTheDocument();
+    }
     await userEvent.click(screen.getByRole("button", { name: DOWNLOAD_LIST }));
 
     await waitFor(() => expect(printed.documents).toHaveLength(1));
+    const labels = { unit_label: "farm:commissioning.units.pcs", size_label: "farm:commissioning.large" };
     expect(
       (printed.documents[0]!.props.pages as { data: unknown[] }[])[0]!.data,
-    ).toEqual([expect.objectContaining({ total_amount_text: "4,50" })]);
+    ).toEqual([
+      expect.objectContaining({
+        total_amount_text: "4,50",
+        backups: [{ ...leeks, ...labels, total_amount_text: "9,0" }],
+      }),
+    ]);
   });
 
   it("says there is nothing to pack and keeps both downloads disabled", async () => {

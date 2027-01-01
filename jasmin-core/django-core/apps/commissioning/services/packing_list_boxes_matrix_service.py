@@ -20,12 +20,15 @@ Output shape (consumed by ``PackingListBoxes.tsx``)::
                      base_share_type_sort_index, base_is_packed_bulk,
                      add_ons: [...], count } ],
       "rows":    [ { id, share_article_id, share_article_name, unit, size,
-                     note, "<combo_key>": <per-box quantity>, ... } ],
+                     note, "<combo_key>": <per-box quantity>, ...,
+                     backups: [ { share_article_id, share_article_name, unit,
+                                  size, amounts: { "<combo_key>": ... } } ] } ],
     }
 
 Each cell is the per-BOX quantity of that article in that combination (base
 contents + add-on contents); the per-combination ``count`` is rendered by the
-frontend as the pinned first row.
+frontend as the pinned first row. A backup's amount is None where the delivery
+stations plan different ones.
 
 Virtual variations are FOLDED into their physical components before box
 derivation (see ``_boxlines_for_delivery``): a subscription to a virtual
@@ -50,6 +53,7 @@ from ..models import ShareContent, ShareDelivery, ShareTypeVariation
 from ..models.choices import ShareTypeVariationSizeOptions
 from ..utils.delivery_utils import tour_station_ids
 from ..utils.iso_week_utils import saturday_of_iso_week
+from ..utils.packing_backups import BACKUP_COLUMNS, PackingBackups
 from ..utils.packing_divergence import record_amount
 from ..utils.packing_queries import packing_share_contents
 from ..utils.share_type_variation_amounts import VirtualComponents
@@ -133,14 +137,14 @@ class PackingListBoxesMatrixService:
         )
         if packing_station is not None:
             contents = contents.filter(packing_station=packing_station)
-        amount_by_cell, article_meta = cls._collect_amounts(
+        amount_by_cell, article_meta, backups = cls._collect_amounts(
             contents,
             variation_ids=list(variation_by_id.keys()),
             one_station=delivery_station is not None,
         )
 
         columns = cls._build_columns(combinations, variation_by_id)
-        rows = cls._build_rows(columns, amount_by_cell, article_meta)
+        rows = cls._build_rows(columns, amount_by_cell, article_meta, backups)
         return {"columns": columns, "rows": rows}
 
     @classmethod
@@ -731,15 +735,16 @@ class PackingListBoxesMatrixService:
         *,
         variation_ids: list[str],
         one_station: bool,
-    ) -> tuple[_AmountByCell, _ArticleMeta]:
+    ) -> tuple[_AmountByCell, _ArticleMeta, PackingBackups]:
         """Per-(article, unit, size, variation) amount map + per-article-row
-        metadata from the day's packing ``contents``. One query, no N+1.
-        ``one_station`` says the contents are a single delivery station's.
+        metadata and backups from the day's packing ``contents``. One query, no
+        N+1. ``one_station`` says the contents are a single delivery station's.
         """
         amount_by_cell: _AmountByCell = {}
         article_meta: _ArticleMeta = {}
+        backups = PackingBackups()
         if not variation_ids:
-            return amount_by_cell, article_meta
+            return amount_by_cell, article_meta, backups
 
         rows = contents.filter(share__share_type_variation_id__in=variation_ids).values(
             "share_article__id",
@@ -751,13 +756,14 @@ class PackingListBoxesMatrixService:
             "share__share_type_variation__share_type__is_additional_share_type",
             "share__delivery_day_id",
             "amount",
+            *BACKUP_COLUMNS,
         )
 
         # Guard the all-stations view: the same (article, unit, size, variation)
         # can receive rows from several stations. Collapsing keeps one, which is
         # only correct when the amounts AGREE — else refuse loudly. Keyed by
-        # delivery_day too (mirrors PackingListService): two delivery days
-        # sharing a packing day may legitimately differ.
+        # delivery_day too (mirrors PackingListService): the stations of one
+        # delivery day must agree.
         seen: dict[tuple[str, str, str, str, str], Decimal] = {}
         for row in rows:
             article_key = (row["share_article__id"], row["unit"], row["size"])
@@ -791,7 +797,8 @@ class PackingListBoxesMatrixService:
                     variation_id=variation_id,
                 )
             amount_by_cell[(*article_key, variation_id)] = amount
-        return amount_by_cell, article_meta
+            backups.add(article_key, variation_id, row)
+        return amount_by_cell, article_meta, backups
 
     # ── Step D/E: assemble columns + rows ─────────────────────────────────
     @classmethod
@@ -928,6 +935,7 @@ class PackingListBoxesMatrixService:
         columns: list[dict[str, Any]],
         amount_by_cell: _AmountByCell,
         article_meta: _ArticleMeta,
+        backups: PackingBackups,
     ) -> list[dict[str, Any]]:
         # Each column's variations = base + add-ons.
         column_variations: list[tuple[str, list[str]]] = []
@@ -972,6 +980,7 @@ class PackingListBoxesMatrixService:
                 # Quantities (not money): a clean float at the boundary.
                 row[column_key] = float(total)
             if has_value:
+                row["backups"] = backups.for_row(article_key, column_variations)
                 rows.append(row)
 
         return rows

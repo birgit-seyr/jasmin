@@ -23,18 +23,35 @@ export const formatAmountForUnit = (
 ): string => format(value, decimalsForUnit(unit));
 
 /**
+ * An amount per share at its unit's display precision, with one decimal more
+ * where that one isn't zero: 15 g read 0,015 and a pound 0,50, a quarter of a
+ * cabbage 0,25 and a half 0,5.
+ */
+export const formatShareAmount = (
+  value: number,
+  unit: string | null | undefined,
+  format: NumberFormatter,
+): string => {
+  const decimals = decimalsForUnit(unit);
+  const needsOneMore = Math.round(value * 10 ** (decimals + 1)) % 10 !== 0;
+  return format(value, needsOneMore ? decimals + 1 : decimals);
+};
+
+/**
  * A produce amount as a matrix cell shows it: blank for none — null, empty,
- * zero or not a number — and otherwise at its unit's display precision.
+ * zero or not a number — and otherwise as `formatAmount` writes it, by default
+ * at its unit's display precision.
  */
 export const amountCellText = (
   value: unknown,
   unit: string | null | undefined,
   format: NumberFormatter,
+  formatAmount = formatAmountForUnit,
 ): string => {
   const amount = Number(value);
   return value == null || value === "" || !Number.isFinite(amount) || amount === 0
     ? ""
-    : formatAmountForUnit(amount, unit, format);
+    : formatAmount(amount, unit, format);
 };
 
 /**

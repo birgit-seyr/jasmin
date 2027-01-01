@@ -1,3 +1,7 @@
+import {
+  formatAmountForUnit,
+  withoutFloatNoise,
+} from "@shared/utils/amountFormat";
 import { splitAtDecimalMark, type SplitNumber } from "./splitNumber";
 
 /**
@@ -16,6 +20,9 @@ export interface PurchaseSheetRow {
   amountPerPu: SplitNumber | null;
   /** The packaging units to order; null where there are none. */
   packagingUnits: SplitNumber | null;
+  /** The amount to order in the article's unit, only on a row without an
+   *  amount per packaging unit, which can't count it in packaging units. */
+  amountInUnit?: SplitNumber | null;
   note: string;
 }
 
@@ -33,12 +40,26 @@ export function buildPurchaseSheetRows(
     value > 0
       ? splitAtDecimalMark(numbers.format(value, 2), numbers.decimalChar)
       : null;
-  return records.map((record, index) => ({
-    key: String(record.id ?? record.key ?? index),
-    article: String(record.computed_article_with_size ?? ""),
-    unitLabel: String(record.computed_unit_label ?? ""),
-    amountPerPu: split(Number(record.amount_per_pu)),
-    packagingUnits: split(Number(record.computed_total_purchase_list_amount)),
-    note: (record.note as string | null) ?? "",
-  }));
+  // What the plan still needs, next week's part included where it is on the
+  // list, with the office's correction.
+  const amountInUnit = (record: Record<string, unknown>) => {
+    const amount = withoutFloatNoise(
+      Number(record.computed_to_purchase_combined ?? 0) +
+        Number(record.additional_theoretical_purchase_amount ?? 0),
+    );
+    const text = formatAmountForUnit(amount, record.unit as string, numbers.format);
+    return amount > 0 ? splitAtDecimalMark(text, numbers.decimalChar) : null;
+  };
+  return records.map((record, index) => {
+    const amountPerPu = split(Number(record.amount_per_pu));
+    return {
+      key: String(record.id ?? record.key ?? index),
+      article: String(record.computed_article_with_size ?? ""),
+      unitLabel: String(record.computed_unit_label ?? ""),
+      amountPerPu,
+      packagingUnits: split(Number(record.computed_total_purchase_list_amount)),
+      amountInUnit: amountPerPu ? undefined : amountInUnit(record),
+      note: (record.note as string | null) ?? "",
+    };
+  });
 }

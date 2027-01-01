@@ -215,6 +215,41 @@ describe("PackingBoxesMatrixPDF", () => {
     ]);
   });
 
+  it("prints an article's backup under it, unbroken and with one box to tick for both", () => {
+    const { container } = renderPackingList({
+      data: [
+        {
+          id: "carrots",
+          share_article_name: "Carrots",
+          unit_label: "kg",
+          size_label: "medium",
+          small: 0.5,
+          "medium-bread": 0.75,
+          backups: [
+            {
+              share_article_name: "Parsnips",
+              unit: "PCS",
+              size: "L",
+              unit_label: "pcs",
+              size_label: "large",
+              amounts: { small: 2, "medium-bread": null },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(unbrokenRows(container)[0]).toEqual([
+      ...["Carrots", "kg", "medium", "0", ",50", "0", ",75", ""],
+      ...["commissioning.backup: Parsnips", "pcs", "large", "2", ",00"],
+      "commissioning.backup_amount_varies",
+    ]);
+    const tickBoxes = Array.from(container.querySelectorAll("[data-style]")).filter(
+      (element) => styleOf(element).borderColor === sheet.tick,
+    );
+    expect(tickBoxes).toHaveLength(1);
+  });
+
   it("leaves out the size column and the box count where the page does", () => {
     const { container } = renderPackingList({ showSize: false, showCountRow: false });
 

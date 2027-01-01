@@ -308,11 +308,11 @@ describe("useDeliveryDayColumns widths under a size's name", () => {
 });
 
 describe("useDeliveryDayColumns amount cells", () => {
-  it("shows a kilo amount at three decimals in the farm's format", () => {
+  it("shows a kilo amount in the farm's format, with its third decimal where that isn't zero", () => {
     const column = findColumn(build(), cellKey("var-l"));
 
     expect(cellText(column, 0.075, carrotRow)).toBe("0,075");
-    expect(cellText(column, "1234.5", carrotRow)).toBe("1.234,500");
+    expect(cellText(column, "1234.5", carrotRow)).toBe("1.234,50");
   });
 
   it("shows a piece amount at one decimal", () => {
@@ -321,17 +321,17 @@ describe("useDeliveryDayColumns amount cells", () => {
     expect(cellText(column, 2, { key: "r", unit: "PCS" })).toBe("2,0");
   });
 
-  it("shows an amount without a unit at three decimals", () => {
+  it("shows an amount without a unit as a kilo amount", () => {
     const column = findColumn(build(), cellKey("var-l"));
 
-    expect(cellText(column, 2, { key: "r" })).toBe("2,000");
+    expect(cellText(column, 2, { key: "r" })).toBe("2,00");
   });
 
   it("follows the farm's number locale", () => {
     tenantState.settings = { number_locale: "en-US" };
     const column = findColumn(build(), cellKey("var-l"));
 
-    expect(cellText(column, 1234.5, carrotRow)).toBe("1,234.500");
+    expect(cellText(column, 1234.5, carrotRow)).toBe("1,234.50");
   });
 
   it("marks an amount the packing step doesn't divide, a third of a lettuce", () => {
@@ -377,7 +377,7 @@ describe("useDeliveryDayColumns amount cells", () => {
     ];
 
     for (const leaf of leaves) {
-      expect(cellText(leaf, 0.25, carrotRow)).toBe("0,250");
+      expect(cellText(leaf, 0.25, carrotRow)).toBe("0,25");
       expect(leaf.inputType).toBe("positive_decimal3");
     }
   });
@@ -402,7 +402,7 @@ describe("useDeliveryDayColumns amount cells", () => {
 
     const cell = renderCell(column, 0.75, carrotRow).firstElementChild as HTMLElement;
 
-    expect(cell.textContent).toBe("0,750");
+    expect(cell.textContent).toBe("0,75");
     expect(cell).toHaveClass("planning-variation-cell");
     expect(cell).not.toHaveClass("planning-variation-cell-highlight");
   });

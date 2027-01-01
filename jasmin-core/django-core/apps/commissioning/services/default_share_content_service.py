@@ -90,8 +90,9 @@ class DefaultShareContentService:
 
     @staticmethod
     def _first_week_a_change_replans(share_option: str | None) -> Week:
-        """``_first_replanned_week``, but for an option without weekly planning
-        the first week a new row fills: only the row itself can correct it.
+        """The first week a changed or deleted row reaches: that of
+        ``_first_replanned_week``, but for an option without weekly planning
+        the first week a new row fills, as only the row itself can correct it.
 
         The option's running share type decides, else the next one to start, as
         it does for whether the app shows the weekly planning page."""
@@ -874,23 +875,13 @@ class DefaultShareContentService:
         # range, week pattern or station set no longer covers stays emptied, so
         # its shares are rebuilt here, and the removed movements' corrections
         # re-derived (a create refilling no share leaves them to the caller).
-        # All of it cascades once: one sorted ``current_balance:*`` lock pass,
-        # since two passes could AB/BA-deadlock against an overlapping acquirer.
         if emptied_share_ids:
             from .recompute import recompute_shares
 
             recompute_shares(emptied_share_ids, collect_movements=deferred_movements)
-        if affected_movements:
-            from .theoretical_objects import recalculate_actual_corrections
+        from .theoretical_objects import settle_removed_movements
 
-            deferred_movements.extend(affected_movements)
-            recalculate_actual_corrections(
-                affected_movements, collect_movements=deferred_movements
-            )
-        if deferred_movements:
-            from .snapshot_service import SnapshotService
-
-            SnapshotService.cascade_for_movements(deferred_movements)
+        settle_removed_movements(affected_movements, deferred_movements)
 
         return result
 
@@ -907,9 +898,9 @@ class DefaultShareContentService:
         ``share_option``'s, when given — and cascade the deletion to the future
         ShareContent they materialised.
 
-        ShareContent from **current ISO week + 2** onward is removed; the next
-        two weeks are already in the packing pipeline, so those slots (and all
-        past weeks) are left intact. Mirrors ``update_default_share_content``'s
+        ShareContent is removed from ``_first_week_a_change_replans`` on, where
+        an update plans anew; the weeks before it are left intact, and so are
+        harvests of days before today. Mirrors ``update_default_share_content``'s
         cascade: capture the affected Shares + MovementShareArticle rows BEFORE
         deleting, then recompute the emptied Shares and cascade stock snapshots
         so downstream balances stay correct.
@@ -938,7 +929,7 @@ class DefaultShareContentService:
         affected_movements: list[MovementShareArticle] = []
 
         # Near year end the cutoff lies in the next ISO year.
-        cutoff = DefaultShareContentService._first_replanned_week()
+        cutoff = DefaultShareContentService._first_week_a_change_replans(share_option)
         cutoff_year, cutoff_week = cutoff.year, cutoff.week
 
         if share_article is not None and year >= cutoff_year:
@@ -976,25 +967,14 @@ class DefaultShareContentService:
         queryset.delete()
 
         # ``recompute_shares`` is idempotent and a no-op for fully-emptied
-        # Shares; cascade snapshots for the entities whose movements were
-        # removed so downstream stock balances stay correct. Folded into ONE
-        # union cascade (single sorted advisory-lock pass) — see the matching
-        # note in update_default_share_content.
+        # Shares.
         deferred_movements: list[MovementShareArticle] = []
         if emptied_share_ids:
             from .recompute import recompute_shares
 
             recompute_shares(emptied_share_ids, collect_movements=deferred_movements)
-        if affected_movements:
-            from .theoretical_objects import recalculate_actual_corrections
+        from .theoretical_objects import settle_removed_movements
 
-            deferred_movements.extend(affected_movements)
-            recalculate_actual_corrections(
-                affected_movements, collect_movements=deferred_movements
-            )
-        if deferred_movements:
-            from .snapshot_service import SnapshotService
-
-            SnapshotService.cascade_for_movements(deferred_movements)
+        settle_removed_movements(affected_movements, deferred_movements)
 
         return count

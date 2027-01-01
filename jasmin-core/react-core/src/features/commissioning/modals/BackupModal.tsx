@@ -12,7 +12,7 @@ import {
   useUnitOptions,
   getShareTypeVariationSizeLabelPure,
 } from "@hooks/index";
-import { formatAmountForUnit } from "@shared/utils";
+import { formatShareAmount } from "@shared/utils";
 import { widthForNames } from "@shared/utils/nameColumnWidth";
 import {
   amountColumnCount,
@@ -197,6 +197,13 @@ export default function BackupModal({
           valueField: "backup_share_article",
           displayField: "backup_share_article_name",
         },
+        // The unit so far belongs to the article picked before, so an article
+        // without a default unit empties it.
+        onFieldChange: (articleId) => ({
+          backup_unit:
+            shareArticles.find((article) => article.value === articleId)
+              ?.default_movement_unit ?? null,
+        }),
       },
       {
         title: t("commissioning.unit"),
@@ -229,7 +236,7 @@ export default function BackupModal({
       const numValue = Number(value);
       if (isNaN(numValue) || numValue === 0) return "";
       const unit = (record.backup_unit as string | null | undefined) || data?.unit;
-      return formatAmountForUnit(numValue, unit, format);
+      return formatShareAmount(numValue, unit, format);
     };
     // Match the base table's size label.
     const variationTitle = (variation: ShareTypeVariationOption): ReactNode =>
@@ -245,7 +252,7 @@ export default function BackupModal({
       title,
       dataIndex: `backup_${key}`,
       key: `backup_${key}`,
-      inputType: "positive_decimal2",
+      inputType: "positive_decimal3",
       align: "center",
       width: widthForNames("6em", [variation.size_name], {
         columns: columnsPerSize,

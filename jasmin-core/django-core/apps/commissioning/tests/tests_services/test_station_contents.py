@@ -178,6 +178,112 @@ class TestGetStationContents:
             "",
         ]
 
+    def test_each_share_carries_the_backup_planned_for_its_own_size(self, tenant):
+        day = SharesDeliveryDayFactory(day_number=_DAY, default_packing_day=_DAY)
+        station_day = DeliveryStationDayFactory(delivery_day=day)
+        station = station_day.delivery_station
+        vegetables = ShareTypeFactory(share_option="HARVEST_SHARE")
+        small = ShareTypeVariationFactory(share_type=vegetables, size="S", sort_order=1)
+        large = ShareTypeVariationFactory(share_type=vegetables, size="L", sort_order=2)
+        carrots = ShareArticleFactory(name="Karotten")
+        parsnips = ShareArticleFactory(name="Pastinaken", organic_status="organic")
+        kohlrabi = ShareArticleFactory(name="Kohlrabi", organic_status="conventional")
+        small_share = _share(small, day)
+        large_share = _share(large, day)
+        _content(
+            small_share,
+            station,
+            carrots,
+            "0.5",
+            backup_share_article=parsnips,
+            backup_amount=Decimal("0.3"),
+            backup_size="L",
+        )
+        _content(
+            large_share,
+            station,
+            carrots,
+            "1",
+            backup_share_article=kohlrabi,
+            backup_amount=Decimal("2"),
+            backup_unit="PCS",
+        )
+        _collect(small_share, station_day, small)
+        _collect(large_share, station_day, large)
+
+        items = [share["items"] for share in _contents(station_day)["shares"]]
+
+        # One article each: the backup is no further article and changes no
+        # amount.
+        assert [[item["amount"] for item in lines] for lines in items] == [
+            [Decimal("0.5")],
+            [Decimal("1")],
+        ]
+        assert [lines[0]["backup"] for lines in items] == [
+            # Without a unit of its own it counts in the article's.
+            {
+                "share_article_name": "Pastinaken",
+                "amount": Decimal("0.3"),
+                "unit": "KG",
+                "size": "L",
+                "organic_status": "organic",
+            },
+            {
+                "share_article_name": "Kohlrabi",
+                "amount": Decimal("2"),
+                "unit": "PCS",
+                "size": "M",
+                "organic_status": "conventional",
+            },
+        ]
+
+    def test_two_contents_of_one_article_keep_their_own_backups(self, tenant):
+        day = SharesDeliveryDayFactory(day_number=_DAY, default_packing_day=_DAY)
+        station_day = DeliveryStationDayFactory(delivery_day=day)
+        variation = ShareTypeVariationFactory(size="M", sort_order=1)
+        share = _share(variation, day)
+        carrots = ShareArticleFactory(name="Karotten")
+        for size, backup_name in (("M", "Pastinaken"), ("L", "Kohlrabi")):
+            _content(
+                share,
+                station_day.delivery_station,
+                carrots,
+                "1",
+                size=size,
+                backup_share_article=ShareArticleFactory(name=backup_name),
+                backup_amount=Decimal("1"),
+            )
+        _collect(share, station_day, variation)
+
+        [share_entry] = _contents(station_day)["shares"]
+
+        assert {
+            item["size"]: item["backup"]["share_article_name"]
+            for item in share_entry["items"]
+        } == {"M": "Pastinaken", "L": "Kohlrabi"}
+
+    @pytest.mark.parametrize("backup_amount", [None, Decimal("0")], ids=str)
+    def test_a_size_without_a_backup_amount_has_no_backup(self, tenant, backup_amount):
+        """Planning a backup writes its article on every size; only an amount
+        says that a size gets it."""
+        day = SharesDeliveryDayFactory(day_number=_DAY, default_packing_day=_DAY)
+        station_day = DeliveryStationDayFactory(delivery_day=day)
+        variation = ShareTypeVariationFactory(size="M", sort_order=1)
+        share = _share(variation, day)
+        _content(
+            share,
+            station_day.delivery_station,
+            ShareArticleFactory(name="Karotten"),
+            "1",
+            backup_share_article=ShareArticleFactory(name="Pastinaken"),
+            backup_amount=backup_amount,
+        )
+        _collect(share, station_day, variation)
+
+        [share_entry] = _contents(station_day)["shares"]
+
+        assert share_entry["items"][0]["backup"] is None
+
     def test_each_article_carries_its_organic_status(self, tenant):
         day = SharesDeliveryDayFactory(day_number=_DAY, default_packing_day=_DAY)
         station_day = DeliveryStationDayFactory(delivery_day=day)
@@ -259,13 +365,24 @@ class TestGetStationContents:
                 virtual_variation=large, physical_variation=physical, quantity=1
             )
         article = ShareArticleFactory()
-        _content(_share(medium, day), station, article, "2")
-        _content(_share(small, day), station, article, "1")
+        backup_article = ShareArticleFactory()
+        for physical, amount, backup_amount in ((medium, "2", "3"), (small, "1", "2")):
+            _content(
+                _share(physical, day),
+                station,
+                article,
+                amount,
+                backup_share_article=backup_article,
+                backup_amount=Decimal(backup_amount),
+            )
         _collect(_share(large, day), station_day, large)
 
         shares = _contents(station_day)["shares"]
 
-        assert {share["variation_id"] for share in shares} == {medium.pk, small.pk}
+        assert {
+            share["variation_id"]: share["items"][0]["backup"]["amount"]
+            for share in shares
+        } == {medium.pk: Decimal(3), small.pk: Decimal(2)}
 
     def test_imported_demand_decides_what_is_collected(self, tenant):
         """A tenant that imports its weekly demand has no deliveries; the
@@ -319,7 +436,19 @@ class TestStationContentsEndpoint:
             size="M", size_name="Familienkiste", sort_order=1
         )
         share = _share(variation, day)
-        _content(share, station_day.delivery_station, ShareArticleFactory(), "0.5")
+        _content(
+            share,
+            station_day.delivery_station,
+            ShareArticleFactory(name="Karotten"),
+            "0.5",
+            backup_share_article=ShareArticleFactory(
+                name="Pastinaken", organic_status="in_conversion"
+            ),
+            backup_amount=Decimal("0.3"),
+        )
+        _content(
+            share, station_day.delivery_station, ShareArticleFactory(name="Lauch"), "1"
+        )
         _collect(share, station_day, variation)
 
         response = api_client.get(
@@ -333,8 +462,18 @@ class TestStationContentsEndpoint:
         )
 
         assert response.status_code == 200
-        assert response.json()["shares"][0]["items"][0]["amount"] == "0.500"
-        assert response.json()["shares"][0]["size_name"] == "Familienkiste"
+        [share_entry] = response.json()["shares"]
+        assert share_entry["size_name"] == "Familienkiste"
+        items = {item["share_article_name"]: item for item in share_entry["items"]}
+        assert items["Karotten"]["amount"] == "0.500"
+        assert items["Karotten"]["backup"] == {
+            "share_article_name": "Pastinaken",
+            "amount": "0.300",
+            "unit": "KG",
+            "size": "M",
+            "organic_status": "in_conversion",
+        }
+        assert items["Lauch"]["backup"] is None
 
     def test_refuses_a_request_without_a_station(self, tenant, api_client):
         response = api_client.get(

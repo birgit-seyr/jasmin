@@ -33,7 +33,6 @@ from apps.commissioning.tests.factories import (
     MemberFactory,
     PaymentCycleFactory,
     ShareDeliveryFactory,
-    ShareFactory,
     SharesDeliveryDayFactory,
     ShareTypeFactory,
     ShareTypeVariationFactory,
@@ -124,18 +123,33 @@ def _make_import_batch(year=2026, delivery_week=15):
 
 @pytest.mark.django_db
 class TestSubscriptionDemandBackend:
-    def test_quantity_for_share_sums_subscription_quantity(self, tenant):
+    def test_aggregated_rows_sums_the_quantities_of_one_share(self, tenant):
         variation = ShareTypeVariationFactory()
         day = SharesDeliveryDayFactory(day_number=2)
         sd = DeliveryStationDayFactory(delivery_day=day, tour_number=1)
-        share, _ = _make_subscription_delivery(
-            variation=variation, delivery_day=day, station_day=sd, quantity=3
+        for quantity in (3, 4):
+            _make_subscription_delivery(
+                variation=variation, delivery_day=day, station_day=sd, quantity=quantity
+            )
+        # Another size of the same week and day is not asked for.
+        _make_subscription_delivery(
+            variation=ShareTypeVariationFactory(),
+            delivery_day=day,
+            station_day=sd,
+            quantity=99,
         )
 
-        backend = SubscriptionDemandBackend()
-        assert backend.quantity_for_share(share) == 3
+        (row,) = SubscriptionDemandBackend().aggregated_rows(
+            year=2026,
+            delivery_week=15,
+            delivery_day_id=day.pk,
+            variation_ids=[variation.pk],
+        )
+        assert row["variation_id"] == variation.pk
+        assert row["station_id"] == sd.delivery_station_id
+        assert row["count"] == 7
 
-    def test_quantity_for_share_excludes_opted_out_on_off(self, tenant):
+    def test_aggregated_rows_excludes_opted_out_on_off(self, tenant):
         """On-off (``requires_optin``) deliveries the member opted OUT of do
         not ship, so they must not count as demand — mirrors the billing
         rule in apps/payments/services.py."""
@@ -147,30 +161,10 @@ class TestSubscriptionDemandBackend:
 
         # Same share, two members: one opted out (default_optin_state=False
         # stamps is_opted_in=False on insert), one toggled opted in.
-        share, opted_out = _make_subscription_delivery(
-            variation=variation, delivery_day=day, station_day=sd, quantity=5
+        _, opted_out = _make_subscription_delivery(
+            variation=variation, delivery_day=day, station_day=sd, quantity=4
         )
         assert opted_out.is_opted_in is False
-
-        _, opted_in = _make_subscription_delivery(
-            variation=variation, delivery_day=day, station_day=sd, quantity=3
-        )
-        opted_in.is_opted_in = True
-        opted_in.save(update_fields=["is_opted_in"])
-
-        backend = SubscriptionDemandBackend()
-        assert backend.quantity_for_share(share) == 3
-
-    def test_aggregated_rows_excludes_opted_out_on_off(self, tenant):
-        variation = ShareTypeVariationFactory(
-            requires_optin=True, default_optin_state=False
-        )
-        day = SharesDeliveryDayFactory(day_number=2)
-        sd = DeliveryStationDayFactory(delivery_day=day, tour_number=1)
-
-        _make_subscription_delivery(
-            variation=variation, delivery_day=day, station_day=sd, quantity=4
-        )  # opted out
         _, opted_in = _make_subscription_delivery(
             variation=variation, delivery_day=day, station_day=sd, quantity=2
         )
@@ -333,22 +327,36 @@ class TestSubscriptionDemandBackend:
 
 @pytest.mark.django_db
 class TestExternalDemandBackend:
-    def test_quantity_for_share_sums_external_rows(self, tenant):
+    def test_aggregated_rows_filters_by_day_and_size(self, tenant):
         variation = ShareTypeVariationFactory()
         day = SharesDeliveryDayFactory(day_number=2)
         sd = DeliveryStationDayFactory(delivery_day=day)
-        share = ShareFactory(
-            year=2026,
-            delivery_week=15,
-            delivery_day=day,
-            share_type_variation=variation,
-        )
+        other_day = SharesDeliveryDayFactory(day_number=4)
         batch = _make_import_batch()
         _make_external_demand(
             batch=batch, variation=variation, station_day=sd, quantity=8
         )
+        _make_external_demand(
+            batch=batch,
+            variation=variation,
+            station_day=DeliveryStationDayFactory(delivery_day=other_day),
+            quantity=99,
+        )
+        _make_external_demand(
+            batch=batch,
+            variation=ShareTypeVariationFactory(),
+            station_day=sd,
+            quantity=99,
+        )
 
-        assert ExternalDemandBackend().quantity_for_share(share) == 8
+        (row,) = ExternalDemandBackend().aggregated_rows(
+            year=2026,
+            delivery_week=15,
+            delivery_day_id=day.pk,
+            variation_ids=[variation.pk],
+        )
+        assert row["station_id"] == sd.delivery_station_id
+        assert row["count"] == 8
 
     def test_aggregated_rows_groups_by_station_day(self, tenant):
         variation = ShareTypeVariationFactory()
@@ -419,24 +427,21 @@ class TestShareDemandServiceDispatcher:
         variation = ShareTypeVariationFactory()
         day = SharesDeliveryDayFactory(day_number=2)
         sd = DeliveryStationDayFactory(delivery_day=day, tour_number=1)
-        share, _ = _make_subscription_delivery(
+        _make_subscription_delivery(
             variation=variation, delivery_day=day, station_day=sd, quantity=3
         )
 
         # No ExternalShareDemand rows -> with default settings we must use
         # the subscription backend.
-        assert ShareDemandService.quantity_for_share(share) == 3
+        (row,) = ShareDemandService.aggregated_rows(
+            year=2026, delivery_week=15, variation_ids=[variation.pk]
+        )
+        assert row["count"] == 3
 
     def test_facade_delegates_to_external_backend_when_flag_on(self, tenant):
         variation = ShareTypeVariationFactory()
         day = SharesDeliveryDayFactory(day_number=2)
         sd = DeliveryStationDayFactory(delivery_day=day)
-        share = ShareFactory(
-            year=2026,
-            delivery_week=15,
-            delivery_day=day,
-            share_type_variation=variation,
-        )
         batch = _make_import_batch()
         _make_external_demand(
             batch=batch, variation=variation, station_day=sd, quantity=11
@@ -446,7 +451,10 @@ class TestShareDemandServiceDispatcher:
             "apps.commissioning.services.share_demand_service._resolve_backend",
             return_value=ExternalDemandBackend(),
         ):
-            assert ShareDemandService.quantity_for_share(share) == 11
+            (row,) = ShareDemandService.aggregated_rows(
+                year=2026, delivery_week=15, variation_ids=[variation.pk]
+            )
+        assert row["count"] == 11
 
     def test_resolve_backend_falls_back_to_schema_name(self, tenant):
         # On the Huey worker, connection.tenant under schema_context is a

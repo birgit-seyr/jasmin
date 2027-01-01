@@ -147,9 +147,8 @@ def _known_balances(
 
     A count's ``counted_amount`` is the balance at the count, which no change
     of the movements before it moves (the cascade re-derives the count's
-    delta to keep it). It serves where the count has no snapshot of its own,
-    as after an entry: the entry's cascade starts at the count and drops the
-    snapshot the entry made there.
+    delta to keep it). It serves where the count has no snapshot of its own, as
+    after an entry, which makes none and drops those of its day.
     """
     balances: dict[tuple, tuple[Decimal, datetime]] = {}
     snapshots = (

@@ -41,6 +41,7 @@ import {
   useShareContentGranularity,
   useShareDeliveryDays,
   useListedDeliveryDay,
+  withBackupSublines,
 } from "@features/commissioning/hooks";
 import type { ShareDeliveryDayOption } from "@features/commissioning/hooks/useShareDeliveryDays";
 import {
@@ -50,6 +51,10 @@ import {
 import ShareWeightsSection from "@features/commissioning/components/ShareWeightsSection";
 import PackingListBoxesExplainer from "@features/commissioning/components/PackingListBoxesExplainer";
 import { PackingBoxesMatrixPDFGenerator } from "@features/commissioning/pdfs";
+import {
+  backupCellText,
+  rowBackups,
+} from "@features/commissioning/utils/packingBackups";
 import {
   useIsMobile,
   useNumberFormat,
@@ -61,6 +66,7 @@ import {
   activeAtDateForWeek,
   amountCellText,
   formatDayLabel,
+  formatShareAmount,
   formatWeekLabel,
   generatePdfFilename,
   getDayName,
@@ -362,14 +368,29 @@ export default function PackingListBoxes() {
   const { format, separators } = useNumberFormat();
   const amountText = useCallback(
     (value: unknown, record: Record<string, unknown>) =>
-      amountCellText(value, record.unit as string | undefined, format),
+      amountCellText(
+        value,
+        record.unit as string | undefined,
+        format,
+        formatShareAmount,
+      ),
     [format],
+  );
+  const renderAmounts = useCallback(
+    (value: unknown, record: TableRecord, _index: number, columnKey: string) =>
+      withBackupSublines(
+        amountText(value, record),
+        rowBackups(record).map((backup) =>
+          backupCellText(backup, columnKey, amountText, t),
+        ),
+      ),
+    [amountText, t],
   );
 
   // --- Combination columns (grouped by base share_type) — the SAME columns
   // the delivery-station member matrix uses. ---
   const comboColumns = useBoxCombinationColumns(matrixColumns, {
-    renderCell: amountText,
+    renderCell: renderAmounts,
   });
 
   const columns = useMemo<EditableColumnConfig<TableRecord>[]>(

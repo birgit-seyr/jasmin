@@ -4,12 +4,12 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { UnitEnum } from "@shared/api/generated/models";
 import ToolTipIcon from "@shared/ui/ToolTipIcon";
 import {
   amountCellText,
   decimalsForUnit,
   formatAmountForUnit,
+  formatShareAmount,
 } from "@shared/utils";
 import { widthForNames } from "@shared/utils/nameColumnWidth";
 import { getShareTypeVariationSizeLabelPure } from "@hooks/index";
@@ -92,12 +92,7 @@ export function useDeliveryDayColumns({
       if (isEmpty && !shouldHighlight) return "";
 
       const unit = planningRowUnit(record);
-      // A kilogram amount at the 3 decimals it is stored with, so 75 g reads
-      // as 0,075, as on the long-term planning.
-      const displayValue =
-        unit && unit !== UnitEnum.KG
-          ? formatAmountForUnit(numValue, unit, format)
-          : format(numValue, 3);
+      const displayValue = formatShareAmount(numValue, unit, format);
       const step = packingStep(
         articleById.get(String(record.share_article)),
         unit,

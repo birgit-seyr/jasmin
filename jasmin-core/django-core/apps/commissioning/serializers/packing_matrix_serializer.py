@@ -27,6 +27,33 @@ class PackingListRowSerializer(serializers.Serializer):
     packing_station = serializers.IntegerField()
 
 
+class PackingBackupSerializer(serializers.Serializer):
+    """The article planned to replace a matrix row's own should it run out.
+
+    ``amounts`` holds its amount under the row's column keys; a column without
+    a backup is absent."""
+
+    share_article_id = serializers.CharField()
+    share_article_name = serializers.CharField()
+    unit = serializers.CharField(allow_blank=True)
+    size = serializers.CharField(allow_blank=True)
+    amounts = serializers.DictField(
+        child=serializers.FloatField(allow_null=True),
+        help_text="null where the delivery stations get different amounts.",
+    )
+
+
+class PackingBulkBackupSerializer(serializers.Serializer):
+    """The article planned to replace a loose row's own should it run out, at
+    the station's total with the row's buffer."""
+
+    share_article_id = serializers.CharField()
+    share_article_name = serializers.CharField()
+    unit = serializers.CharField(allow_blank=True)
+    size = serializers.CharField(allow_blank=True)
+    total_amount = serializers.FloatField()
+
+
 class PackingBoxesMatrixRowSerializer(serializers.Serializer):
     """Stable fields of a packing boxes matrix row — one per
     ``(share_article, unit, size)``. Dynamic ``combo_<signature>`` per-box
@@ -40,6 +67,7 @@ class PackingBoxesMatrixRowSerializer(serializers.Serializer):
     unit = serializers.CharField(allow_blank=True)
     size = serializers.CharField(allow_blank=True)
     note = serializers.CharField(allow_blank=True)
+    backups = PackingBackupSerializer(many=True)
 
 
 class PackingBoxesMatrixSerializer(serializers.Serializer):

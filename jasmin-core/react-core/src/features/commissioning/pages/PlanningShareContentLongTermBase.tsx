@@ -60,6 +60,7 @@ import {
 } from "@shared/ui";
 import {
   editableOnlyOnCreate,
+  formatShareAmount,
   isYearInPast,
   mondayOfIsoWeek,
   toApiDate,
@@ -78,15 +79,6 @@ import {
   type VariationWeightCount,
 } from "../utils/planningWeightSplit";
 
-/** Pieces and bunches may be planned in fractions (the amount input takes two
- *  decimals): show as many decimals as the amount has, so a whole count stays
- *  "4" and half a kohlrabi reads "1,5" rather than "2". */
-const pieceDecimals = (amount: number): number => {
-  const hundredths = Math.round(amount * 100);
-  if (hundredths % 100 === 0) return 0;
-  return hundredths % 10 === 0 ? 1 : 2;
-};
-
 /** A row's delivery weeks as blocks on a line of the year's weeks. */
 function DeliveryWeeksTimeline({ record }: { record: TableRecord }) {
   if (!record.range_1 || !record.range_2) return null;
@@ -96,28 +88,11 @@ function DeliveryWeeksTimeline({ record }: { record: TableRecord }) {
 
   if (isNaN(startWeek) || isNaN(endWeek)) return null;
 
-  // Calculate which weeks will actually have deliveries
-  const actualWeeks = [];
-  for (let week = startWeek; week <= endWeek; week++) {
-    let include = true;
-
-    if (record.only_odd_weeks && week % 2 === 0) {
-      include = false;
-    }
-    if (record.only_even_weeks && week % 2 !== 0) {
-      include = false;
-    }
-    if (record.only_every_three_weeks) {
-      const position = week - startWeek;
-      if (position % 3 !== 0) {
-        include = false;
-      }
-    }
-
-    if (include) {
-      actualWeeks.push(week);
-    }
-  }
+  const actualWeeks = deliveryWeekNumbers(startWeek, endWeek, {
+    onlyOdd: Boolean(record.only_odd_weeks),
+    onlyEven: Boolean(record.only_even_weeks),
+    onlyEveryThree: Boolean(record.only_every_three_weeks),
+  });
 
   const weekWidth = 10;
   const padding = 4;
@@ -279,20 +254,17 @@ function useSizeAmountColumns(
           if (isNaN(numValue)) return String(value);
 
           const unit = record.unit as string;
-          const decimals =
-            unit === "PCS" || unit === "BUNCH"
-              ? pieceDecimals(numValue)
-              : 3;
+          const shown = formatShareAmount(numValue, unit, format);
           const step = packingStep(
             articleById.get(String(record.share_article)),
             unit,
           );
 
           return fitsPackingStep(numValue, step) ? (
-            format(numValue, decimals)
+            shown
           ) : (
             <OffStepAmount step={step} unit={unit}>
-              {format(numValue, decimals)}
+              {shown}
             </OffStepAmount>
           );
         },

@@ -137,11 +137,11 @@ function PurchaseRow({
       </View>
       <View style={columns.ordered}>
         <Figures
-          value={row.packagingUnits}
+          value={row.packagingUnits ?? row.amountInUnit ?? null}
           wholeWidth={61.5}
           figure={styles.orderedFigure}
           unit={styles.orderedUnit}
-          unitText={puLabel}
+          unitText={row.packagingUnits ? puLabel : row.unitLabel}
         />
       </View>
       <View style={columns.note}>
@@ -152,7 +152,8 @@ function PurchaseRow({
 }
 
 /** The week's purchases to order, an article a row, with the amount per
- *  packaging unit and the packaging units to order. */
+ *  packaging unit and the packaging units to order, or the amount to order in
+ *  the article's unit where no amount per packaging unit is known. */
 export default function PurchaseListPDF({
   rows,
   tenant,

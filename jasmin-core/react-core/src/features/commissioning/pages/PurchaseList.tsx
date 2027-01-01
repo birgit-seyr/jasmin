@@ -290,12 +290,12 @@ export default function PurchaseList() {
           : "";
 
       const additionalPurchaseInPuText =
-        additionalPurchaseInPu > 0
+        additionalPurchaseInPu !== 0
           ? `${format(additionalPurchaseInPu, 2)} ${t("commissioning.pu")}`
           : "";
 
       const totalPurchaseListAmountText =
-        totalPurchaseListAmount > 0
+        totalPurchaseListAmount !== 0
           ? `${format(totalPurchaseListAmount, 2)} ${t("commissioning.pu")}`
           : "";
 

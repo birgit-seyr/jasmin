@@ -9,9 +9,8 @@ amount as it is seen and refuses loudly — raising
 :class:`PackingAmountsDivergeAcrossStations` — the moment two stations disagree,
 rather than silently dropping one station's amount.
 
-The cell key is caller-supplied so each view keeps its own granularity (every
-site keys by delivery day, so two delivery days that share a packing day may
-legitimately differ and must NOT trip the guard).
+The cell key is caller-supplied so each view keeps its own granularity; every site
+keys by delivery day, whose stations have to agree.
 """
 
 from __future__ import annotations

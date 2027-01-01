@@ -1,20 +1,28 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import F, IntegerField
+from django.db.models import F, IntegerField, QuerySet
 from django.db.models.functions import Coalesce
 from isoweek import Week
 
 from ..models import (
     DeliveryStation,
+    ShareContent,
     ShareTypeVariation,
 )
 from ..utils import sort_share_articles
 from ..utils.delivery_utils import tour_station_ids
 from ..utils.iso_week_utils import saturday_of_iso_week
+from ..utils.packing_backups import (
+    BACKUP_COLUMNS,
+    BackupArticle,
+    PackingBackups,
+    backup_article,
+)
 from ..utils.packing_divergence import record_amount
 from ..utils.packing_queries import packing_share_contents
 from ..utils.share_type_variation_amounts import (
@@ -24,6 +32,9 @@ from ..utils.sort_order import share_type_ranks, size_order_annotation
 from ..utils.weight import quantize_weight
 
 _UNSET = object()  # sentinel: "not hoisted" vs a legitimately None delivery_day
+
+# (delivery_station_id, share_article_id, unit, size) -> total of each backup
+_BulkBackups = defaultdict[tuple[str, str, str, str], dict[BackupArticle, Decimal]]
 
 
 class PackingListService:
@@ -142,11 +153,10 @@ class PackingListService:
         # arbitrary one, which is only correct when their amounts AGREE — the
         # office's per-delivery-day granularity guard (days_ok) keeps the
         # all-stations view to exactly those consistent cases. If they diverge,
-        # refuse loudly rather than silently drop a station's amount. The cell is
-        # keyed by delivery day too: days_ok is computed PER delivery day, so two
-        # delivery days that share a packing day may legitimately differ and must
-        # NOT trip this. (Skipped when a concrete station scopes the request:
-        # there's one row per cell then, so no collapse.)
+        # refuse loudly rather than silently drop a station's amount. The key
+        # holds the delivery day too: the stations of one delivery day must
+        # agree. (Skipped when a concrete station scopes the request: there's
+        # one row per cell then, so no collapse.)
         seen_amounts: dict[tuple[str, str, str], Any] = {}
         for content in content_rows:
             composite_key = (
@@ -329,6 +339,10 @@ class PackingListService:
             if day_id == delivery_day_id:
                 totals_by_station[station_key][pv_id] = total
 
+        backups_by_row = PackingListService._bulk_backups(
+            share_contents, totals_by_station
+        )
+
         # Resolve the station-invariant active variations once; together with
         # the delivery_day already computed above, the per-station calls below
         # reuse them instead of re-querying the variation list + delivery_day
@@ -378,12 +392,14 @@ class PackingListService:
                 if total_amount <= 0:
                     continue
 
-                pct = bulk_pct_by_row.get(
-                    (station_id, item["share_article"], item["unit"], item["size"]), 0
+                row_key = (
+                    station_id,
+                    item["share_article"],
+                    item["unit"],
+                    item["size"],
                 )
-                total_amount = quantize_weight(
-                    total_amount * (Decimal(pct) / Decimal(100) + 1)
-                )
+                buffer = Decimal(bulk_pct_by_row.get(row_key, 0)) / Decimal(100) + 1
+                total_amount = quantize_weight(total_amount * buffer)
 
                 rows.append(
                     {
@@ -400,10 +416,53 @@ class PackingListService:
                         # caller, which casts to float once at the boundary.
                         "total_amount": total_amount,
                         "note": item.get("note", ""),
+                        "backups": {
+                            backup: quantize_weight(amount * buffer)
+                            for backup, amount in backups_by_row[row_key].items()
+                        },
                     }
                 )
 
         return rows
+
+    @staticmethod
+    def _bulk_backups(
+        share_contents: QuerySet[ShareContent],
+        totals_by_station: Mapping[str, Mapping[str, int]],
+    ) -> _BulkBackups:
+        """What each row needs of its backups, added up like the article's own
+        total but without its buffer."""
+        contents = share_contents.filter(
+            amount__gt=0, backup_amount__gt=0, backup_share_article__isnull=False
+        ).values(
+            "delivery_station_id",
+            "share_article_id",
+            "unit",
+            "size",
+            "share__share_type_variation_id",
+            *BACKUP_COLUMNS,
+        )
+        backups_by_row: _BulkBackups = defaultdict(dict)
+        for content in contents:
+            station_id = content["delivery_station_id"]
+            variation_count = totals_by_station.get(station_id, {}).get(
+                content["share__share_type_variation_id"], 0
+            )
+            backup = backup_article(content)
+            if backup is None or not variation_count:
+                continue
+            row_key = (
+                station_id,
+                content["share_article_id"],
+                content["unit"],
+                content["size"],
+            )
+            row_backups = backups_by_row[row_key]
+            row_backups[backup] = (
+                row_backups.get(backup, Decimal("0"))
+                + content["backup_amount"] * variation_count
+            )
+        return backups_by_row
 
     @staticmethod
     def get_packing_list_bulk(
@@ -471,6 +530,10 @@ class PackingListService:
                     existing["total_amount"] += row["total_amount"]
                     if not existing["note"] and row["note"]:
                         existing["note"] = row["note"]
+                    for backup, amount in row["backups"].items():
+                        existing["backups"][backup] = (
+                            existing["backups"].get(backup, Decimal("0")) + amount
+                        )
 
         # Keyed by name and id: two stations may share a name.
         grouped: defaultdict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -478,6 +541,10 @@ class PackingListService:
             # Float at the boundary (the existing contract), computed from the
             # quantized Decimal sum — so the value is clean (no fp drift).
             row["total_amount"] = float(row["total_amount"])
+            row["backups"] = [
+                {**backup._asdict(), "total_amount": float(amount)}
+                for backup, amount in sorted(row["backups"].items())
+            ]
             grouped[(row["delivery_station_name"], row["delivery_station"])].append(row)
 
         sorted_rows: list[dict[str, Any]] = []
@@ -538,9 +605,11 @@ class PackingListService:
             "note",
             "share__delivery_day_id",
             "share__share_type_variation__id",
+            *BACKUP_COLUMNS,
         ).order_by("share_article__name", "unit", "size")
 
         articles_dict: dict[str, dict[str, Any]] = {}
+        backups = PackingBackups()
         present_variation_ids: set[str] = set()
         # All-stations safety net (no station scope): the same cell must not
         # carry two divergent per-share amounts within one delivery day —
@@ -580,6 +649,7 @@ class PackingListService:
                     variation_id=variation_id,
                 )
             articles_dict[composite_key][variation_key] = amount
+            backups.add(composite_key, variation_id, content)
 
         # Drop rows where every variation cell is 0 (mirrors get_packing_list).
         filtered_rows = [
@@ -590,6 +660,12 @@ class PackingListService:
                 for variation_id in present_variation_ids
             )
         ]
+        backup_columns = [
+            (f"variation_{variation_id}", [variation_id])
+            for variation_id in present_variation_ids
+        ]
+        for row in filtered_rows:
+            row["backups"] = backups.for_row(row["id"], backup_columns)
 
         columns = PackingListService._member_amount_columns(
             present_variation_ids, active_at_date

@@ -23,6 +23,28 @@ const pageState = vi.hoisted(() => ({
   sizesByOption: {} as Record<string, { id: string; size: string; size_name?: string }[]>,
   // Whether the columns were last built with a separate fruit share.
   fruitSeparate: undefined as boolean | undefined,
+  // The stored forecasts, and the rows the page makes of them.
+  forecasts: [] as Record<string, unknown>[],
+  rows: [] as Record<string, unknown>[],
+  vegSizeColumns: [] as {
+    dataIndex: string;
+    onFieldChange: (
+      value: unknown,
+      record: unknown,
+      form: unknown,
+      dataIndex: string,
+    ) => unknown;
+  }[],
+  // What the page does with a row before it is edited and saved.
+  customSave: undefined as
+    | ((row: Record<string, unknown>) => Record<string, unknown>)
+    | undefined,
+  customEdit: undefined as
+    | ((
+        row: Record<string, unknown>,
+        form: { setFieldsValue: (values: unknown) => void },
+      ) => Record<string, unknown>)
+    | undefined,
 }));
 
 const { t, notify, copyToNextWeek } = vi.hoisted(() => ({
@@ -64,7 +86,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   ) => {
     pageState.listEnabled.push(options?.query?.enabled);
     return {
-      data: [],
+      data: pageState.forecasts,
       isLoading: false,
       isFetching: false,
       isError: false,
@@ -143,10 +165,13 @@ vi.mock("@features/commissioning/hooks", () => ({
   // below, so an empty column set is enough for the render/smoke tests.
   useForecastColumns: ({
     fruit_and_veg_shares_are_separate,
+    shareTypeVariationColumns,
   }: {
     fruit_and_veg_shares_are_separate: boolean;
+    shareTypeVariationColumns: typeof pageState.vegSizeColumns;
   }) => {
     pageState.fruitSeparate = fruit_and_veg_shares_are_separate;
+    pageState.vegSizeColumns = shareTypeVariationColumns;
     return [];
   },
 }));
@@ -163,9 +188,23 @@ vi.mock("@shared/contexts/AuthContext", () => ({
 // module as plain passthroughs so the page's ``gatedByPermission`` /
 // ``wrapApiFunctions`` calls don't blow up.
 vi.mock("@shared/tables", () => ({
-  EditableTable: ({ loading }: { loading?: boolean }) => (
-    <div data-testid="editable-table" data-loading={String(Boolean(loading))} />
-  ),
+  EditableTable: (props: {
+    loading?: boolean;
+    initialData: typeof pageState.rows;
+    customSave: typeof pageState.customSave;
+    customEdit: typeof pageState.customEdit;
+  }) => {
+    pageState.rows = props.initialData;
+    pageState.customSave = props.customSave;
+    pageState.customEdit = props.customEdit;
+    return (
+      <div
+        data-testid="editable-table"
+        data-loading={String(Boolean(props.loading))}
+      />
+    );
+  },
+  isNewRow: (row: { key?: unknown }) => row.key === -1,
   gatedByPermission: (canEdit: boolean) => ({ canEdit }),
   wrapApiFunctions: (fns: unknown) => fns,
 }));
@@ -225,6 +264,7 @@ function makeQueryClient() {
 beforeEach(() => {
   pageState.variationsLoading = false;
   pageState.sizesByOption = {};
+  pageState.forecasts = [];
   pageState.fruitSeparate = undefined;
   pageState.listEnabled = [];
   pageState.selectedRowKeys = [];
@@ -342,6 +382,93 @@ describe("Forecast fruit share", () => {
     for (const size of ["Family box", "L", "Fruit bowl"]) {
       expect(t).toHaveBeenCalledWith("commissioning.for_size", { size });
     }
+  });
+});
+
+describe("Forecast share checkboxes", () => {
+  const ONE_SIZE_EACH = {
+    HARVEST_SHARE: [{ id: "veg", size: "M" }],
+    HARVEST_SHARE_FRUIT: [{ id: "fruit", size: "M" }],
+  };
+  const SEVERAL_SIZES = {
+    HARVEST_SHARE: [
+      { id: "small", size: "S" },
+      { id: "medium", size: "M" },
+    ],
+  };
+
+  async function renderWith(sizesByOption: typeof pageState.sizesByOption) {
+    pageState.sizesByOption = sizesByOption;
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <Forecast />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("editable-table");
+  }
+
+  it("shows the only size ticked on a forecast stored for all, linked to it or not", async () => {
+    // The size succeeded the one the forecast was entered for.
+    pageState.forecasts = [
+      {
+        id: "f1",
+        for_all_harvest_shares: true,
+        for_all_harvest_shares_fruit: false,
+        variation_ended: true,
+      },
+    ];
+    await renderWith(ONE_SIZE_EACH);
+
+    expect(pageState.rows).toEqual([
+      expect.objectContaining({
+        for_all_harvest_shares: true,
+        variation_veg: true,
+      }),
+    ]);
+    expect(pageState.rows[0]).not.toHaveProperty("variation_fruit");
+  });
+
+  it("leaves the sizes as stored where a share has several", async () => {
+    pageState.forecasts = [
+      { id: "f1", for_all_harvest_shares: true, variation_small: true },
+    ];
+    await renderWith(SEVERAL_SIZES);
+
+    expect(pageState.rows[0]).not.toHaveProperty("variation_medium");
+  });
+
+  it("keeps the stored for-all flag when only the note changed", async () => {
+    await renderWith(ONE_SIZE_EACH);
+
+    for (const forAll of [true, false]) {
+      expect(
+        pageState.customSave!({
+          note: "late",
+          for_all_harvest_shares: forAll,
+          variation_veg: true,
+        }),
+      ).toMatchObject({ for_all_harvest_shares: forAll, variation_veg: true });
+    }
+  });
+
+  it("takes for all along when the only size is ticked or unticked", async () => {
+    await renderWith(ONE_SIZE_EACH);
+
+    const [onlySize] = pageState.vegSizeColumns;
+    const form = { getFieldValue: () => undefined };
+    for (const ticked of [true, false]) {
+      expect(
+        onlySize!.onFieldChange(ticked, {}, form, onlySize!.dataIndex),
+      ).toEqual({ for_all_harvest_shares: ticked });
+    }
+  });
+
+  it("ticks the only size of a new row", async () => {
+    await renderWith(ONE_SIZE_EACH);
+
+    expect(
+      pageState.customEdit!({ key: -1 }, { setFieldsValue: vi.fn() }),
+    ).toMatchObject({ variation_veg: true, variation_fruit: true });
   });
 });
 

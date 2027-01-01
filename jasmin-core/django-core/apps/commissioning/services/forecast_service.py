@@ -5,7 +5,7 @@ from collections import defaultdict
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from isoweek import Week
 
 from ..errors import OfferGroupNotFound, ShareTypeVariationNotFound
@@ -16,6 +16,7 @@ from ..models import (
     Forecast,
     ForecastOfferGroup,
     ForecastShareTypeVariation,
+    MovementShareArticle,
     OfferGroup,
     Share,
     ShareContent,
@@ -30,9 +31,11 @@ from ..utils import (
     split_forecast_amount_by_weight,
 )
 from ..utils.iso_week_utils import saturday_of_iso_week
+from .order_content_locks import lock_order_lines_of_forecast
 from .past_days import not_yet_past
-from .recompute import recompute_shares
+from .recompute import recompute_order_contents, recompute_shares
 from .renewal import resolve_variation_for_term
+from .snapshot_service import SnapshotService
 from .target_weights import target_weights_in_week
 
 logger = logging.getLogger(__name__)
@@ -41,15 +44,18 @@ logger = logging.getLogger(__name__)
 # the model, so it can't drift from it: ``ForecastSerializer`` (``fields =
 # "__all__"``) decides which columns are writable, and its ``validated_data``
 # never carries a read-only one. Everything else in that dict is a
-# ``variation_<id>`` / ``offer_group_<id>`` selection flag.
-_FORECAST_FIELDS = frozenset(field.name for field in Forecast._meta.concrete_fields)
+# ``variation_<id>`` / ``offer_group_<id>`` selection flag. Maps each column's
+# field name to its attribute, which holds a foreign key as its id.
+_FORECAST_FIELDS = {
+    field.name: field.attname for field in Forecast._meta.concrete_fields
+}
 
 # Forecast fields whose change does NOT affect the materialised
 # ShareContent rows (or anything downstream that ``recompute_shares``
-# rebuilds). Editing one of these alone takes the light path —
-# ``Forecast.save(update_fields=...)`` and nothing else. Editing
-# anything else takes the full path (delete-theoreticals → rewrite
-# variations / offer groups → re-create ShareContents → recompute).
+# rebuilds). An update that changes nothing else takes the light path —
+# ``Forecast.save(update_fields=...)`` and nothing else. Any other change
+# takes the full path (delete-theoreticals → rewrite variations / offer
+# groups → re-create ShareContents → recompute).
 #
 # Why these are safe:
 #   * ``note`` — pure documentation, never read by the planning math.
@@ -57,26 +63,9 @@ _FORECAST_FIELDS = frozenset(field.name for field in Forecast._meta.concrete_fie
 #   * ``bed_number`` — display-only on the harvesting list header.
 #   * ``plot`` — display-only on the harvesting list header.
 #
-# A field NOT in this set (``amount``, ``share_article``, ``unit``,
-# ``size``, ``year``, ``delivery_week``, ``for_all_*``)
-# takes the full path because it changes either the ShareContent
-# rows themselves or which variations the forecast covers.
-#
-# Variation flag fields (``variation_<id>``) and offer-group flag
-# fields (``offer_group_<id>``) come in via the same validated_data
-# dict but live OUTSIDE ``_FORECAST_FIELDS``. A flag that changes the
-# forecast's selection takes the full path, because the
-# ForecastShareTypeVariation / ForecastOfferGroup rewrites and the
-# downstream ShareContent recompute depend on it; a flag that repeats
-# the stored selection leaves the light path open (``_is_light_update``).
-_LIGHT_UPDATE_FIELDS = frozenset(
-    {
-        "note",
-        "sort_order",
-        "bed_number",
-        "plot",
-    }
-)
+# Every other field (``amount``, ``for_all_*``, …) and every selection flag
+# changes the ShareContent rows or which variations the forecast covers.
+_LIGHT_UPDATE_FIELDS = frozenset({"note", "sort_order", "bed_number", "plot"})
 
 
 def _drop_prefetched_links(forecast: Forecast, accessor: str) -> None:
@@ -148,6 +137,7 @@ class ForecastService:
         self, validated_data: dict[str, Any]
     ) -> Forecast:
         forecast = self._create_forecast(validated_data)
+        order_content_ids = lock_order_lines_of_forecast(forecast)
 
         forecast_variations = self._create_share_type_variations(
             forecast, validated_data
@@ -165,10 +155,15 @@ class ForecastService:
         # relink can only fix rows that already have theoreticals, never create
         # missing ones. ``recompute_shares`` is idempotent, so folding in rows
         # whose numbers are unchanged is safe.
-        self._recompute_affected_shares(
+        # The week's order lines of the article follow, in the same stock cascade.
+        deferred: list[MovementShareArticle] = []
+        recompute_shares(
             {str(share_content.share_id) for share_content in created}
-            | {str(share_content.share_id) for share_content in updated}
+            | {str(share_content.share_id) for share_content in updated},
+            collect_movements=deferred,
         )
+        recompute_order_contents(order_content_ids, collect_movements=deferred)
+        SnapshotService.cascade_for_movements(deferred)
 
         return forecast
 
@@ -176,28 +171,23 @@ class ForecastService:
     def update_forecast_with_related_objects(
         self, instance: Forecast, validated_data: dict[str, Any]
     ) -> Forecast:
-        # Light-path short-circuit: if the office only edited
-        # display-only / documentation fields and didn't touch any
-        # variation / offer-group flag, do a single
-        # ``Forecast.save(update_fields=...)`` and skip the
-        # delete-theoreticals → rewrite-relations → recompute chain.
-        # A note-only edit on a heavy forecast takes ~600 ms without
-        # this short-circuit and <50 ms with it (recompute_shares + the
-        # bulk re-create are ~95% of the cost).
-        # See ``tests_services/test_forecast_service_perf.py`` for
-        # the regression-guarding budgets.
+        # Light-path short-circuit: a note-only edit on a heavy forecast takes
+        # ~600 ms on the full path and <50 ms here (recompute_shares + the bulk
+        # re-create are ~95% of the cost). The budgets are held by
+        # ``tests_services/test_forecast_service_perf.py``.
         if self._is_light_update(instance, validated_data):
-            forecast_fields = self._extract_forecast_fields(validated_data)
-            for attr, value in forecast_fields.items():
+            # Only the light columns are written: a whole row repeats the
+            # others, and an amount saved at the same moment must stay.
+            light_fields = {
+                name: value
+                for name, value in validated_data.items()
+                if name in _LIGHT_UPDATE_FIELDS
+            }
+            for attr, value in light_fields.items():
                 setattr(instance, attr, value)
-            # ``update_fields=`` skips Django's auto_now machinery for
-            # untouched columns and skips the model's signal payload
-            # for irrelevant fields. The CheckConstraints on
-            # ``Forecast`` cover the touched columns; ``full_clean``
-            # is unnecessary for these fields (none have
-            # cross-field validators), matching the rest of the
-            # service's bulk paths.
-            instance.save(update_fields=list(forecast_fields.keys()))
+            # No ``full_clean``: none of these fields has a cross-field
+            # validator, matching the rest of the service's bulk paths.
+            instance.save(update_fields=list(light_fields))
             return instance
 
         # Capture the shares affected by this update BEFORE mutating the
@@ -319,57 +309,77 @@ class ForecastService:
 
         return update_data
 
-    @staticmethod
-    def _is_light_update(instance: Forecast, validated_data: dict[str, Any]) -> bool:
-        """True when this update touches only light fields AND doesn't
-        change the variation / offer-group selection.
+    @classmethod
+    def _is_light_update(
+        cls, instance: Forecast, validated_data: dict[str, Any]
+    ) -> bool:
+        """True when this update changes only light fields.
 
-        "Touches only light fields": every key in ``validated_data``
-        that targets a Forecast column is in ``_LIGHT_UPDATE_FIELDS``.
-        ``variation_<id>`` / ``offer_group_<id>`` keys disqualify
-        because they go through the relation-rewrite path; we also
-        compare them against the current state so a payload that
-        re-asserts the same flags (no diff) still takes the light
-        path. Keys that don't target Forecast fields and aren't
-        relation flags are ignored (forward-compat against new
-        serializer fields).
+        The other columns in it have to repeat the stored values and the
+        ``variation_<id>`` / ``offer_group_<id>`` flags the stored links. Keys
+        that are neither are ignored.
         """
-        # Lazily load the currently-set relation ids ONCE (one query each)
-        # instead of a .exists() per variation_/offer_group_ key — the payload
-        # can carry one flag per variation, so a per-key probe would be an N+1.
-        existing_variation_ids: set[str] | None = None
-        existing_offer_group_ids: set[str] | None = None
-        for key, value in validated_data.items():
-            if key in _LIGHT_UPDATE_FIELDS:
-                continue
-            if key in _FORECAST_FIELDS:
-                # Heavy field present → full path.
-                return False
-            if key.startswith("variation_"):
-                if existing_variation_ids is None:
-                    existing_variation_ids = set(
-                        ForecastShareTypeVariation.objects.filter(
-                            forecast=instance
-                        ).values_list("share_type_variation_id", flat=True)
-                    )
-                share_type_variation_id = key.removeprefix("variation_")
-                is_set_now = share_type_variation_id in existing_variation_ids
-                if bool(value) != is_set_now:
-                    return False
-                continue
-            if key.startswith("offer_group_"):
-                if existing_offer_group_ids is None:
-                    existing_offer_group_ids = set(
-                        ForecastOfferGroup.objects.filter(
-                            forecast=instance
-                        ).values_list("offer_group_id", flat=True)
-                    )
-                offer_group_id = key.removeprefix("offer_group_")
-                is_set_now = offer_group_id in existing_offer_group_ids
-                if bool(value) != is_set_now:
-                    return False
-                continue
-        return True
+        other_columns = {
+            _FORECAST_FIELDS[name]: getattr(value, "pk", value)
+            for name, value in cls._extract_forecast_fields(validated_data).items()
+            if name not in _LIGHT_UPDATE_FIELDS
+        }
+        if any(
+            getattr(instance, attname) != value
+            for attname, value in other_columns.items()
+        ):
+            return False
+
+        flags = {
+            key: bool(value)
+            for key, value in validated_data.items()
+            if key.startswith(("variation_", "offer_group_"))
+        }
+        if not other_columns and not flags:
+            return True
+        linked_flags = {
+            f"variation_{link.share_type_variation_id}"
+            for link in ForecastShareTypeVariation.objects.filter(forecast=instance)
+        }
+        linked_flags.update(
+            f"offer_group_{link.offer_group_id}"
+            for link in ForecastOfferGroup.objects.filter(forecast=instance)
+        )
+        if other_columns:
+            return cls._is_linked_as_saved_now(instance, validated_data, linked_flags)
+        return all(is_set == (key in linked_flags) for key, is_set in flags.items())
+
+    @classmethod
+    def _is_linked_as_saved_now(
+        cls, instance: Forecast, validated_data: dict[str, Any], linked_flags: set[str]
+    ) -> bool:
+        """True when a full save of this row would leave the links as they are.
+
+        Only a full save links a size added after the forecast to its "for
+        all" flags, takes over share contents that have no forecast yet, and
+        fills a week that has none.
+        """
+        update_data = cls._complete_partial_update(instance, validated_data)
+        variation_ids = [
+            variation.pk for variation in cls._variations_to_link(update_data)
+        ]
+        flags_to_link = {
+            key
+            for key, value in update_data.items()
+            if key.startswith("offer_group_") and value
+        }
+        flags_to_link.update(f"variation_{pk}" for pk in variation_ids)
+        if flags_to_link != linked_flags:
+            return False
+        content_forecast_ids = ShareContent.objects.filter(
+            share__year=instance.year,
+            share__delivery_week=instance.delivery_week,
+            share__share_type_variation_id__in=variation_ids,
+            share_article_id=instance.share_article_id,
+            unit=instance.unit,
+            size=instance.size,
+        ).values_list("forecast_id", flat=True)
+        return set(content_forecast_ids) == {instance.pk}
 
     @transaction.atomic
     def bulk_copy_forecast_to_next_week(
@@ -440,13 +450,11 @@ class ForecastService:
     def _create_forecast(self, validated_data: dict[str, Any]) -> Forecast:
         return Forecast.objects.create(**self._extract_forecast_fields(validated_data))
 
-    @transaction.atomic
-    def _create_share_type_variations(
-        self,
-        forecast: Forecast,
+    @staticmethod
+    def _variations_to_link(
         validated_data: dict[str, Any],
-    ) -> list[ForecastShareTypeVariation]:
-        """Create ``ForecastShareTypeVariation`` rows.
+    ) -> QuerySet[ShareTypeVariation]:
+        """The sizes this data links a forecast to.
 
         If ``for_all_harvest_shares`` (or fruit variant) is set, all matching
         active variations are linked.  Otherwise, only explicitly flagged
@@ -493,16 +501,22 @@ class ForecastService:
         # before it is left out. PHYSICAL only: a virtual size's demand is
         # already represented by its physical components, so forecasting it
         # too would double-count, and it has no content of its own to forecast.
-        variations = ShareTypeVariation.current.active_at_date(active_at_date).filter(
+        return ShareTypeVariation.current.active_at_date(active_at_date).filter(
             Q(share_type__share_option__in=share_options) | Q(id__in=explicit_ids),
             variation_type=ShareTypeVariation.VariationType.PHYSICAL,
         )
+
+    @transaction.atomic
+    def _create_share_type_variations(
+        self, forecast: Forecast, validated_data: dict[str, Any]
+    ) -> list[ForecastShareTypeVariation]:
+        """Create the ``ForecastShareTypeVariation`` rows."""
         return list(
             ForecastShareTypeVariation.objects.bulk_create(
                 ForecastShareTypeVariation(
                     forecast=forecast, share_type_variation=share_type_variation
                 )
-                for share_type_variation in variations
+                for share_type_variation in self._variations_to_link(validated_data)
             )
         )
 
@@ -896,12 +910,9 @@ class ForecastService:
             # ``share_contents_to_update`` are EXISTING ShareContents whose
             # ``forecast`` FK was just re-pointed at this Forecast. Re-link any
             # harvest theoreticals they ALREADY have so the FK is consistent
-            # immediately (before the callers' recompute runs). This does NOT
-            # cover a row that was previously forecastless: it has no
-            # TheoreticalHarvest to re-link, and its harvest theoretical must be
-            # CREATED — which only ``recompute_shares`` can do. That is why both
-            # callers additionally recompute the ``updated`` rows;
-            # this relink is just best-effort immediate consistency.
+            # immediately (before the callers' recompute runs). A row without a
+            # forecast has no TheoreticalHarvest to re-link; the recompute
+            # creates it.
             #
             # Only ``TheoreticalHarvest`` carries the ``forecast`` FK —
             # ``TheoreticalPurchase`` / ``TheoreticalWashAmount`` /
@@ -917,12 +928,9 @@ class ForecastService:
                 )
             ).update(forecast=forecast)
 
-        # Recompute does NOT run here — the two callers own that decision
-        # and build their own affected-share set. Both must recompute the
-        # ``updated`` (re-pointed) rows so an adopted forecastless ShareContent
-        # gets its harvest theoreticals created; ``update_*`` additionally folds
-        # in the shares already on this forecast (captured before the mutation)
-        # so their old movements are cascaded. Return both groups.
+        # Recompute does NOT run here. Both callers must recompute the
+        # ``updated`` (re-pointed) rows too, so an adopted forecastless
+        # ShareContent gets its harvest theoreticals created.
         return created, share_contents_to_update
 
     @staticmethod

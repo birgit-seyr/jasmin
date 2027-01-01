@@ -99,6 +99,18 @@ import { useTranslation } from "react-i18next";
  */
 type PlanningListCacheRow = Record<string, unknown> & { id?: string | number };
 
+/**
+ * Whether the planner may delete a row. Not one scaffolded from a forecast or
+ * from leftover stock: the next fetch would bring it back, so its amounts are
+ * edited or zeroed instead. A row still being added can always go.
+ */
+function canDeletePlanningRow(record: TableRecord): boolean {
+  if (isNewRow(record)) return true;
+  if (record.forecast) return false;
+  const stock = Number(record.current_stock_begin_of_week);
+  return !(Number.isFinite(stock) && stock > 0);
+}
+
 interface PlanningShareContentBaseProps {
   shareOption: ShareTypeEnum;
   shareArticleFilters: Record<string, boolean>;
@@ -153,33 +165,6 @@ export default function PlanningShareContentBase({
   const { currencySymbol, formatCurrency } = useCurrency();
   const { getUnitLabel } = useUnitOptions();
   const { isOffice } = useRoles();
-  const permissions = useMemo(
-    () => ({
-      ...gatedByPermission(!isPast && isOffice),
-      // Forecast-driven and stock-sourced rows are NOT planner-
-      // creations — they were scaffolded by the system from
-      // upstream data (a Forecast row → green + bold; leftover
-      // stock from last week → green + normal weight, see
-      // ``styles/planningRowEmphasis.planningRowStatus``). Deleting one
-      // here would only nuke the planner's per-(day, variation,
-      // tour, station) ShareContent line, but the underlying
-      // forecast / stock would re-scaffold the row on the next
-      // fetch — the planner's "delete" wouldn't stick and the
-      // result would be confusing. Block delete on these so the
-      // planner edits or zeros the amounts instead.
-      //
-      // The placeholder "Add row" entry (``key === -1``) is always
-      // deletable (cancel-out of an in-flight add).
-      canDeleteRecord: (record: TableRecord) => {
-        if (isNewRow(record)) return true;
-        if (record.forecast) return false;
-        const stock = Number(record.current_stock_begin_of_week);
-        if (Number.isFinite(stock) && stock > 0) return false;
-        return true;
-      },
-    }),
-    [isPast, isOffice],
-  );
 
   // Single source of truth for the (day × variation) axes. The base grid
   // AND the BackupModal consume this same hook, so their day/variation
@@ -218,8 +203,12 @@ export default function PlanningShareContentBase({
     weeksOk,
     daysOk,
     toursOk,
+    loading: granularityLoading,
     refetch: refetchGranularity,
   } = useShareContentGranularity(granularParams);
+  // Without the answer the grid may show a coarser mode than the week is
+  // planned in, and a save would level amounts that differ below it.
+  const granularityKnown = daysOk !== undefined;
   const [planningMode, setPlanningMode] = usePlanningMode({
     defaultMode: defaultPlanningGranularity,
     weeksOk,
@@ -230,6 +219,14 @@ export default function PlanningShareContentBase({
     ready: !shareDeliveryDaysLoading,
     week: `${shareOption}-${selectedYear}-${selectedWeek}`,
   });
+
+  const permissions = useMemo(
+    () => ({
+      ...gatedByPermission(!isPast && isOffice && granularityKnown),
+      canDeleteRecord: canDeletePlanningRow,
+    }),
+    [isPast, isOffice, granularityKnown],
+  );
 
   // The averages are fetched by `share_option` (+ `active_at_date`); the
   // backend resolves the variation IDs server-side via the same filter as
@@ -1060,9 +1057,9 @@ export default function PlanningShareContentBase({
               disabled={isPast}
               toursExist={toursExist}
               severalDays={shareDeliveryDays.length > 1}
-              weeksOk={weeksOk ?? undefined}
-              daysOk={daysOk ?? undefined}
-              toursOk={toursOk ?? undefined}
+              weeksOk={weeksOk}
+              daysOk={daysOk}
+              toursOk={toursOk}
             />
             {planningMode !== WEEK_PLANNING_MODE && (
               <DayGroupingToggle daysTogether={showDaysTogether} onChange={setShowDaysTogether} />
@@ -1126,9 +1123,12 @@ export default function PlanningShareContentBase({
           apiFunctions={apiFunctions}
           focusIndex="share_article_name"
           initialData={filteredData}
-          loading={isFetching}
-          loadError={isError && hasVariationColumns}
-          onRetry={invalidateData}
+          loading={isFetching || granularityLoading}
+          loadError={(isError || !granularityKnown) && hasVariationColumns}
+          onRetry={() => {
+            invalidateData();
+            void refetchGranularity();
+          }}
           onDataChange={setLiveData}
           onSaveSuccess={handleSaveSuccess}
           onDeleteSuccess={handleDeleteSuccess}

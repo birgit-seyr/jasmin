@@ -92,6 +92,7 @@ export const article = (
   columns: PackingBoxesMatrixColumn[],
   amounts: (number | undefined)[],
   note = "",
+  backups: MatrixRow["backups"] = [],
 ): MatrixRow =>
   // The amounts sit under the column keys, which the generated row type
   // leaves out.
@@ -102,6 +103,7 @@ export const article = (
     unit,
     size,
     note,
+    backups,
     ...Object.fromEntries(columns.map((column, index) => [column.key, amounts[index]])),
   }) as MatrixRow;
 

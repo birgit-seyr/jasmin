@@ -6,6 +6,7 @@ import {
   type OrganicStatus,
 } from "@hooks/configuration/useOrganicGate";
 import type {
+  ArticleAmount,
   StationContentsCard,
   StationContentsLine,
   StationContentsPage,
@@ -173,7 +174,12 @@ const organicTagColor = (status: Certified) => ({
  *  where the page carries none. */
 function OrganicNote({ page, t }: { page: StationContentsPage; t: TFunction }) {
   const statuses = new Set(
-    page.cards.flatMap((card) => card.lines.map((line) => line.organicStatus)),
+    page.cards.flatMap((card) =>
+      card.lines.flatMap((line) => [
+        line.organicStatus,
+        line.backup?.organicStatus,
+      ]),
+    ),
   );
   const shown = (["organic", "in_conversion"] as const).filter((status) =>
     statuses.has(status),
@@ -199,6 +205,29 @@ function OrganicNote({ page, t }: { page: StationContentsPage; t: TFunction }) {
   );
 }
 
+/** The mark behind an article's name; nothing for a conventional one. */
+function OrganicTag({ status, t }: { status: Certified | null; t: TFunction }) {
+  if (!status) return null;
+  return (
+    <Text
+      style={[styles.organicTag, organicTagColor(status)]}
+    >{`  ${organicStatusLabel(t, status)}`}</Text>
+  );
+}
+
+/** What to take instead once the article runs out. Its amount stands in the
+ *  text, not in the column of the amounts a share holds, so it doesn't read as
+ *  one more article to take. */
+function backupText(
+  { name, sizeLabel, amount, unit }: ArticleAmount,
+  t: TFunction,
+): string {
+  const article = sizeLabel ? `${name} · ${sizeLabel}` : name;
+  // A no-break space, so a line never ends between an amount and its unit.
+  const taken = unit ? `${amount}\u00a0${unit}` : amount;
+  return `${t("commissioning.station_contents.backup")}: ${article}, ${taken}`;
+}
+
 function ContentsLine({
   line,
   first,
@@ -222,13 +251,15 @@ function ContentsLine({
           {line.sellerName && (
             <Text style={styles.aside}>{` (${line.sellerName})`}</Text>
           )}
-          {line.organicStatus && (
-            <Text
-              style={[styles.organicTag, organicTagColor(line.organicStatus)]}
-            >{`  ${organicStatusLabel(t, line.organicStatus)}`}</Text>
-          )}
+          <OrganicTag status={line.organicStatus} t={t} />
         </Text>
         {line.note ? <Text style={styles.note}>{line.note}</Text> : null}
+        {line.backup && (
+          <Text style={styles.aside}>
+            {backupText(line.backup, t)}
+            <OrganicTag status={line.backup.organicStatus} t={t} />
+          </Text>
+        )}
       </View>
       <View style={styles.amount}>
         <View style={styles.amountBox}>

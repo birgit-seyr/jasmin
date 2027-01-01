@@ -66,6 +66,8 @@ from ..services import (
     ForecastService,
     GenericDocumentationService,
 )
+from ..services.order_content_locks import lock_order_lines_of_forecast
+from ..services.recompute import recompute_order_contents
 from ..utils.lookup import get_or_404
 from ..utils.query_params import DOCUMENTATION_MODELS, validate_query_params
 from ..utils.read_only_week import refuse_read_only_week
@@ -378,6 +380,7 @@ class ForecastViewSet(BaseArchivableViewSet):
         from ..services.theoretical_objects import recalculate_actual_corrections
 
         refuse_read_only_week(instance.year, instance.delivery_week)
+        order_content_ids = lock_order_lines_of_forecast(instance)
         share_contents = ShareContent.objects.filter(forecast=instance)
         # Wide capture (both movement halves) plus this Forecast's own
         # theoretical-harvest movements: TheoreticalHarvest rows linked directly
@@ -394,11 +397,17 @@ class ForecastViewSet(BaseArchivableViewSet):
 
         # The theoretical_sum locks before the current_balance ones, as in every
         # other path, and one cascade over everything.
+        deferred_movements = list(affected_movements)
         if affected_movements:
-            deferred_movements = list(affected_movements)
             recalculate_actual_corrections(
                 affected_movements, collect_movements=deferred_movements
             )
+        # An order line's harvest went with the forecast, unless another one of
+        # the article, in another unit, still plans it.
+        recompute_order_contents(
+            order_content_ids, collect_movements=deferred_movements
+        )
+        if deferred_movements:
             SnapshotService.cascade_for_movements(deferred_movements)
 
     def scope_queryset(self, queryset: QuerySet[Forecast]) -> QuerySet[Forecast]:

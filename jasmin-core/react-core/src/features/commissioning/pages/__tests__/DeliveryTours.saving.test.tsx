@@ -212,12 +212,17 @@ function shownTours(): string[][] {
   return shown;
 }
 
-/** Picks a station up from the palette and puts it into a cell. */
-async function place(user: User, station: Station, tour: number, position: number) {
+/** Picks a station up from the palette by click. */
+async function pickUp(user: User, station: Station) {
   const palette = screen.getByRole("heading", {
     name: "commissioning.available_delivery_stations",
   }).parentElement!;
   await user.click(within(palette).getByRole("button", { name: nameOf(station) }));
+}
+
+/** Picks a station up from the palette and puts it into a cell. */
+async function place(user: User, station: Station, tour: number, position: number) {
+  await pickUp(user, station);
   await user.click(cellButton(tour, position));
 }
 
@@ -343,6 +348,41 @@ describe("DeliveryTours saving", () => {
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({ content: REFUSAL }),
     );
+  });
+
+  it("moves no station of another day with one picked up before the day switch", async () => {
+    plans[FRIDAY.id] = [{ tour_number: 1, positions: [at(2, MILL)] }];
+    const user = await openPage();
+
+    // Tuesday has the bakery where Friday has the mill.
+    await user.click(cellButton(1, 2));
+    await chooseDay(user, FRIDAY);
+    const friday = [[`2 ${nameOf(MILL)}`]];
+    await waitFor(() => expect(shownTours().slice(0, 1)).toEqual(friday));
+    await user.click(cellButton(1, 4));
+    await settle();
+
+    expect(shownTours().slice(0, 1)).toEqual(friday);
+    expect(saves).toHaveLength(0);
+  });
+
+  it("saves nothing for a station put down on a day that doesn't serve it", async () => {
+    const user = await openPage();
+
+    await pickUp(user, TOWN_HALL);
+    await chooseDay(user, FRIDAY);
+    await waitFor(() =>
+      expect(shownTours()).toEqual([[], [], ["2 Church Square"]]),
+    );
+    await user.click(cellButton(1, 1));
+    await settle();
+    expect(shownTours()).toEqual([[], [], ["2 Church Square"]]);
+
+    // Opening a day is no edit of its plan.
+    await chooseDay(user, TUESDAY);
+    await waitFor(() => expect(shownTours()).toEqual(TUESDAY_SHOWN));
+    await settle();
+    expect(saves).toHaveLength(0);
   });
 
   it("keeps the newer plan when only the save before it is refused", async () => {

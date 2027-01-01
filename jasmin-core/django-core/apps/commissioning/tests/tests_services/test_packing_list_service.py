@@ -795,6 +795,8 @@ class TestGetPackingListBulk:
                     amount=Decimal("2"),
                     unit="KG",
                     size="M",
+                    backup_share_article=article,
+                    backup_amount=Decimal("1"),
                 )
 
         _make_week(15, 2)
@@ -1487,6 +1489,160 @@ class TestGetPackingListBulk:
         assert totals[open_article.id] == pytest.approx(30.0)
 
 
+@pytest.mark.django_db
+@pytest.mark.usefixtures("clock_in_factory_week")
+class TestPackingListBulkBackups:
+    """A loose row's backup is added up like the row: its amount per share
+    times the shares, with the row's buffer."""
+
+    @pytest.fixture
+    def delivery_day(self, tenant):
+        return SharesDeliveryDayFactory(day_number=2)
+
+    @pytest.fixture
+    def station(self, delivery_day):
+        return DeliveryStationDayFactory(delivery_day=delivery_day).delivery_station
+
+    @staticmethod
+    def _plan(delivery_day, station, variation, article, **fields):
+        return ShareContentFactory(
+            share=ShareFactory(
+                delivery_day=delivery_day, share_type_variation=variation
+            ),
+            share_article=article,
+            delivery_station=station,
+            **{"amount": Decimal("0.5"), "unit": "KG", "backup_unit": "KG", **fields},
+        )
+
+    @staticmethod
+    def _rows(delivery_day, per_station):
+        with patch(
+            "apps.commissioning.services.packing_list_service."
+            "batch_get_physical_variation_totals_for_week",
+            return_value=_bulk_station_totals(delivery_day, per_station),
+        ):
+            return PackingListService.get_packing_list_bulk(
+                year=2026, delivery_week=15, day_number=2, is_past=False
+            )
+
+    def test_the_sizes_are_added_up_with_the_rows_buffer(self, delivery_day, station):
+        small = ShareTypeVariationFactory(size="S")
+        medium = ShareTypeVariationFactory(size="M", share_type=small.share_type)
+        spinach = ShareArticleFactory(percentage_added_to_bulk_packing_list=20)
+        chard = ShareArticleFactory(name="Mangold")
+        # Only the second size has a backup amount.
+        self._plan(
+            delivery_day,
+            station,
+            small,
+            spinach,
+            backup_share_article=chard,
+            backup_amount=Decimal("0"),
+        )
+        self._plan(
+            delivery_day,
+            station,
+            medium,
+            spinach,
+            backup_share_article=chard,
+            backup_amount=Decimal("0.2"),
+        )
+
+        (row,) = self._rows(delivery_day, {station.id: {small.pk: 5, medium.pk: 10}})
+
+        # 0.5 KG × 15 shares × 1.20
+        assert row["total_amount"] == 9.0
+        # 0.2 KG × 10 shares × 1.20
+        assert row["backups"] == [
+            {
+                "share_article_id": chard.id,
+                "share_article_name": "Mangold",
+                "unit": "KG",
+                "size": "M",
+                "total_amount": 2.4,
+            }
+        ]
+
+    def test_a_finalized_row_keeps_its_buffer_for_the_backup(
+        self, delivery_day, station
+    ):
+        variation = ShareTypeVariationFactory()
+        spinach = ShareArticleFactory(percentage_added_to_bulk_packing_list=20)
+        self._plan(
+            delivery_day,
+            station,
+            variation,
+            spinach,
+            backup_share_article=ShareArticleFactory(),
+            backup_amount=Decimal("0.2"),
+        ).finalize()
+        spinach.percentage_added_to_bulk_packing_list = 0
+        spinach.save(update_fields=["percentage_added_to_bulk_packing_list"])
+
+        (row,) = self._rows(delivery_day, {station.id: {variation.pk: 10}})
+
+        assert [backup["total_amount"] for backup in row["backups"]] == [2.4]
+
+    def test_the_same_backup_in_two_share_types_is_one_total(
+        self, delivery_day, station
+    ):
+        vegetables = ShareTypeVariationFactory(
+            share_type=ShareTypeFactory(share_option="HARVEST_SHARE")
+        )
+        fruit = ShareTypeVariationFactory(
+            share_type=ShareTypeFactory(share_option="HARVEST_SHARE_FRUIT")
+        )
+        spinach, chard = ShareArticleFactory(), ShareArticleFactory()
+        for variation, backup_amount in ((vegetables, "0.2"), (fruit, "0.1")):
+            self._plan(
+                delivery_day,
+                station,
+                variation,
+                spinach,
+                backup_share_article=chard,
+                backup_amount=Decimal(backup_amount),
+            )
+
+        (row,) = self._rows(
+            delivery_day, {station.id: {vegetables.pk: 10, fruit.pk: 5}}
+        )
+
+        assert [backup["total_amount"] for backup in row["backups"]] == [2.5]
+
+    def test_each_station_gets_its_own_backup(self, delivery_day, station):
+        without_backup = DeliveryStationDayFactory(
+            delivery_day=delivery_day
+        ).delivery_station
+        variation = ShareTypeVariationFactory()
+        spinach = ShareArticleFactory()
+        self._plan(
+            delivery_day,
+            station,
+            variation,
+            spinach,
+            backup_share_article=ShareArticleFactory(),
+            backup_amount=Decimal("0.2"),
+        )
+        ShareContentFactory(
+            share=Share.objects.get(share_type_variation=variation),
+            share_article=spinach,
+            delivery_station=without_backup,
+        )
+
+        rows = self._rows(
+            delivery_day,
+            {station.id: {variation.pk: 10}, without_backup.id: {variation.pk: 10}},
+        )
+
+        totals = {
+            row["delivery_station"]: [
+                backup["total_amount"] for backup in row["backups"]
+            ]
+            for row in rows
+        }
+        assert totals == {station.id: [2.0], without_backup.id: []}
+
+
 # ---------------------------------------------------------------------------
 # Default-content materialization → packing-list visibility
 #
@@ -1683,7 +1839,7 @@ class TestDefaultContentMaterializationVisibility:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("clock_in_factory_week")
 class TestGetMemberAmountsMatrix:
-    def _content(self, variation, station, article, amount, day):
+    def _content(self, variation, station, article, amount, day, **backup):
         share = ShareFactory(
             year=2026,
             delivery_week=15,
@@ -1699,7 +1855,46 @@ class TestGetMemberAmountsMatrix:
             amount=amount,
             unit="KG",
             size="M",
+            **backup,
         )
+
+    def test_a_row_carries_its_backup_per_variation(self, tenant):
+        day = SharesDeliveryDayFactory(day_number=2)
+        station = DeliveryStationDayFactory(delivery_day=day).delivery_station
+        small = ShareTypeVariationFactory(size="S")
+        medium = ShareTypeVariationFactory(size="M", share_type=small.share_type)
+        spinach = ShareArticleFactory()
+        chard = ShareArticleFactory(name="Mangold")
+        self._content(small, station, spinach, Decimal("0.5"), day)
+        self._content(
+            medium,
+            station,
+            spinach,
+            Decimal("0.5"),
+            day,
+            backup_share_article=chard,
+            backup_unit="PCS",
+            backup_amount=Decimal("1"),
+        )
+
+        matrix = PackingListService.get_member_amounts_matrix(
+            year=2026,
+            delivery_week=15,
+            day_number=2,
+            is_past=False,
+            delivery_station=str(station.pk),
+        )
+
+        (row,) = matrix["rows"]
+        assert row["backups"] == [
+            {
+                "share_article_id": chard.id,
+                "share_article_name": "Mangold",
+                "unit": "PCS",
+                "size": "M",
+                "amounts": {f"variation_{medium.pk}": 1.0},
+            }
+        ]
 
     def test_column_per_variation_grouped_base_before_additional(self, tenant):
         """One column per variation (empty add_ons, zero count); the base share

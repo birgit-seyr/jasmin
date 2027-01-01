@@ -18,6 +18,7 @@ from ..models import (
     ShareDelivery,
 )
 from ..utils.deletion_utils import can_delete_instance
+from .station_day_planning import plan_switched_on_station
 
 # What doesn't keep a station's linked reseller from being deleted with the
 # unlink: the station itself, and an erasure request's audit row, which
@@ -103,15 +104,19 @@ class ResellerAndDeliveryStationService:
             delivery_station = DeliveryStation.objects.filter(
                 linked_reseller=instance
             ).first()
+            switched_on = False
             if delivery_station is None:
                 delivery_station, _ = DeliveryStation.objects.get_or_create(
                     contact=instance.contact
                 )
+                switched_on = not delivery_station.is_active
                 delivery_station.is_active = True
                 delivery_station.linked_reseller = instance
             delivery_station.is_also_reseller = instance.is_reseller
             delivery_station.is_also_seller = instance.is_seller
             delivery_station.save()
+            if switched_on:
+                plan_switched_on_station(delivery_station)
         elif is_also_delivery_station is False:
             try:
                 delivery_station = DeliveryStation.objects.get(linked_reseller=instance)
@@ -185,6 +190,7 @@ class ResellerAndDeliveryStationService:
 
         self._update_contact(instance.contact, contact_data)
 
+        was_active = instance.is_active
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
@@ -219,6 +225,9 @@ class ResellerAndDeliveryStationService:
                     instance.save(update_fields=["is_also_reseller", "is_also_seller"])
             except Reseller.DoesNotExist:
                 pass
+
+        if instance.is_active and not was_active:
+            plan_switched_on_station(instance)
 
         return instance
 

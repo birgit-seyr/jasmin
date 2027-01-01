@@ -739,6 +739,21 @@ describe("BackupModal editing", () => {
     expect(cellUnder(SIZE)).toHaveTextContent("commissioning.large");
   });
 
+  it("takes and shows a few grams of a backup counted in kilos", async () => {
+    await renderOpen();
+    await startEditing();
+    await typeAmount(TUE, SMALL, "0,015");
+    await save();
+
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith(
+        CARROTS.id,
+        expect.objectContaining({ [amountKey("sdd-tue", "var-small")]: "0.015" }),
+      ),
+    );
+    await waitFor(() => expect(amountCell(TUE, SMALL)).toHaveTextContent(/^0,015$/));
+  });
+
   it("keeps the typed amount open for another try when the save is refused, and says why", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     api.update.mockRejectedValueOnce({

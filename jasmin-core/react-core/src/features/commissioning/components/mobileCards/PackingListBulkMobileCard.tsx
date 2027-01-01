@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useNumberFormat, useVegetableSizeOptions, useUnitOptions } from "@hooks/index";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
 import { formatAmountForUnit } from "@shared/utils";
+import { MobileCardBackup } from "./MobileCardBackup";
 import {
   MOBILE_CARD_PLACEHOLDER,
   MobileCard,
@@ -12,6 +13,7 @@ import {
   MobileCardTitle,
 } from "./primitives";
 import { recordText } from "./recordText";
+import { rowBackups } from "@features/commissioning/utils/packingBackups";
 import { getSizeLabelOrEmpty } from "@features/commissioning/utils/sizeLabel";
 
 interface PackingListBulkMobileCardProps {
@@ -47,6 +49,16 @@ export function PackingListBulkMobileCard({
             unit={unitLabel}
           />
         </MobileCardMetricsRow>
+        {rowBackups(record).map((backup, index) => (
+          <MobileCardBackup key={index} backup={backup}>
+            <MobileCardMetric
+              label={t("commissioning.total_amount")}
+              value={formatAmountForUnit(backup.total_amount ?? 0, backup.unit, format)}
+              unit={backup.unit && getUnitLabel(backup.unit)}
+              emphasis="secondary"
+            />
+          </MobileCardBackup>
+        ))}
         <MobileCardNote note={noteText} />
       </MobileCardContent>
     </MobileCard>

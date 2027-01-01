@@ -30,6 +30,7 @@ from apps.commissioning.models import (
 from apps.commissioning.services.documentation_summary_service import (
     DocumentationSummaryService,
 )
+from apps.commissioning.services.purchase_plan_rows import row_amount_per_pu
 from apps.commissioning.services.theoretical_objects import (
     TheoreticalSourceData,
     _ensure_purchase_placeholder,
@@ -175,6 +176,58 @@ class TestPlannerPlaceholder:
         placeholder.refresh_from_db()
         assert placeholder.seller_id == seller.pk
         assert _slot(article).count() == 1
+
+    @pytest.mark.parametrize(
+        ("unit", "amount_per_pu"),
+        [
+            ("KG", Decimal("12.5")),
+            ("PCS", Decimal("80")),
+            ("BUNCH", Decimal("20")),
+            ("L", None),
+        ],
+    )
+    def test_a_new_placeholder_starts_from_the_articles_amount_per_pu(
+        self, tenant, storage, unit, amount_per_pu
+    ):
+        article = ShareArticleFactory(
+            is_purchased=True,
+            default_kg_per_pu_purchase=Decimal("12.5"),
+            default_pieces_per_pu_purchase=Decimal("80"),
+            default_bunches_per_pu_purchase=20,
+            default_kg_per_pu_harvest=Decimal("5"),
+        )
+        plan = _plan(article, storage, ResellerFactory())
+        plan.unit = unit
+
+        _ensure_purchase_placeholder(plan)
+
+        placeholder = _slot(article).get()
+        assert (placeholder.amount, placeholder.amount_per_pu) == (None, amount_per_pu)
+
+    def test_an_article_without_an_amount_per_pu_leaves_it_empty(
+        self, tenant, article, storage
+    ):
+        _ensure_purchase_placeholder(_plan(article, storage, ResellerFactory()))
+
+        assert _slot(article).get().amount_per_pu is None
+
+    @pytest.mark.parametrize("another_supplier", [False, True])
+    def test_a_later_plan_keeps_the_offices_amount_per_pu(
+        self, tenant, storage, another_supplier
+    ):
+        article = ShareArticleFactory(
+            is_purchased=True, default_kg_per_pu_purchase=Decimal("15")
+        )
+        seller = ResellerFactory()
+        placeholder = _row(article, storage, seller, None)
+        Purchase.objects.filter(pk=placeholder.pk).update(amount_per_pu=Decimal("10"))
+        planned = ResellerFactory() if another_supplier else seller
+
+        _ensure_purchase_placeholder(_plan(article, storage, planned))
+
+        row = _slot(article).get()
+        assert (row.pk, row.seller_id) == (placeholder.pk, planned.pk)
+        assert row.amount_per_pu == Decimal("10")
 
 
 @pytest.mark.django_db
@@ -501,6 +554,72 @@ class TestThePlanShowsOnce:
         assert _summary(article, single_id=placeholder.id) == {
             placeholder.id: (Decimal("8"), 0)
         }
+
+
+@pytest.mark.django_db
+class TestAmountPerPuInTheSummary:
+    @pytest.fixture
+    def oranges(self):
+        return ShareArticleFactory(
+            is_purchased=True, default_kg_per_pu_purchase=Decimal("15")
+        )
+
+    @pytest.mark.parametrize("stored", [None, Decimal("0")])
+    def test_a_row_without_one_shows_the_articles(
+        self, tenant, oranges, storage, stored
+    ):
+        """An order already typed keeps its amount: it is stored in the
+        article's unit, and the row is only read."""
+        seller = ResellerFactory()
+        row = _row(oranges, storage, seller, None)
+        Purchase.objects.filter(pk=row.pk).update(amount_per_pu=stored)
+        typed = AdditionalTheoreticalPurchaseFactory(
+            year=YEAR,
+            delivery_week=WEEK,
+            day_number=PURCHASE_DAY,
+            share_article=oranges,
+            storage=storage,
+            seller=seller,
+            amount=Decimal("30"),
+        )
+
+        [shown] = _rows(oranges)
+
+        assert shown["amount_per_pu"] == Decimal("15")
+        assert shown["additional_theoretical_purchase_amount"] == Decimal("30")
+        row.refresh_from_db()
+        typed.refresh_from_db()
+        assert (row.amount_per_pu, typed.amount) == (stored, Decimal("30"))
+
+    def test_the_offices_own_wins_over_the_articles(self, tenant, oranges, storage):
+        row = _row(oranges, storage, ResellerFactory(), None)
+        Purchase.objects.filter(pk=row.pk).update(amount_per_pu=Decimal("10"))
+
+        assert [shown["amount_per_pu"] for shown in _rows(oranges)] == [Decimal("10")]
+
+    def test_stays_empty_where_the_article_has_none_either(
+        self, tenant, article, storage
+    ):
+        _row(article, storage, ResellerFactory(), None)
+
+        assert [shown["amount_per_pu"] for shown in _rows(article)] == [None]
+
+    def test_reading_the_articles_costs_no_query(
+        self, tenant, oranges, storage, django_assert_num_queries
+    ):
+        for _ in range(3):
+            _row(oranges, storage, ResellerFactory(), None)
+        _, _, actual = DocumentationSummaryService._fetch_entry_querysets(
+            DocumentationSummaryService._get_managers("purchase"),
+            DocumentationSummaryService._build_base_filter(YEAR, WEEK),
+            model="purchase",
+        )
+        rows = list(actual.filter(share_article=oranges.pk))
+
+        with django_assert_num_queries(0):
+            shown = [row_amount_per_pu("purchase", row) for row in rows]
+
+        assert shown == [Decimal("15")] * 3
 
 
 @pytest.mark.django_db

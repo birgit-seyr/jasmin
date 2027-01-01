@@ -12,23 +12,27 @@ import { getUnitLabelPure } from "@hooks/useUnitOptions";
 import { getVegetableSizeLabelPure } from "@hooks/useVegetableSizeOptions";
 import { editableOnlyOnCreate } from "@shared/utils";
 
+import { rowBackups } from "../../utils/packingBackups";
 import { useAmountUnitSizeColumns } from "./useAmountUnitSizeColumns";
 import { useShareArticleColumn } from "./useShareArticleColumn";
 
-// A packing-list row can carry a BACKUP article (the substitute veg planned in
-// the BackupModal). When present we render its name / unit / size as a second,
-// GREY line inside the SAME cell — so the backup reads as a sub-line of the
-// vegetable it backs up, in the right columns.
-export function withBackupSubline(
+const NO_BREAK_SPACE = "\u00a0";
+
+/** A cell of a row with backups: a grey line per backup under the row's own.
+ *  An empty line keeps its height, so a backup reads across the columns. */
+export function withBackupSublines(
   main: ReactNode,
-  backup: ReactNode,
+  sublines: ReactNode[],
 ): ReactNode {
-  if (backup === null || backup === undefined || backup === "")
-    return main ?? "";
+  if (sublines.length === 0) return main ?? "";
   return (
     <>
-      <div>{main}</div>
-      <div className="text-subline">{backup}</div>
+      <div>{main || NO_BREAK_SPACE}</div>
+      {sublines.map((subline, index) => (
+        <div key={index} className="text-subline">
+          {subline || NO_BREAK_SPACE}
+        </div>
+      ))}
     </>
   );
 }
@@ -79,34 +83,30 @@ export function usePackingBaseColumns(
             : ((record.share_article_name as ReactNode) ??
               (value as ReactNode) ??
               "");
-          const backup = record.backup_share_article_name
-            ? `${t("commissioning.backup")}: ${record.backup_share_article_name}`
-            : null;
-          return withBackupSubline(original, backup);
+          return withBackupSublines(
+            original,
+            rowBackups(record).map(
+              (backup) => `${t("commissioning.backup")}: ${backup.share_article_name}`,
+            ),
+          );
         },
       },
       ...amountUnitSizeColumns.map((col): EditableColumnConfig<TableRecord> => {
         const isUnit = col.dataIndex === "unit";
-        const isSize = col.dataIndex === "size";
         return {
           ...col,
           render: (value: unknown, record: TableRecord, index: number) => {
             const original = col.render
               ? col.render(value, record, index)
               : ((value as ReactNode) ?? "");
-            let backup: ReactNode = null;
-            if (record.backup_share_article_name) {
-              if (isUnit && record.backup_share_article_unit) {
-                backup = getUnitLabel(
-                  record.backup_share_article_unit as string,
-                );
-              } else if (isSize && record.backup_share_article_size) {
-                backup = getVegetableSizeLabel(
-                  record.backup_share_article_size as string,
-                );
-              }
-            }
-            return withBackupSubline(original, backup);
+            return withBackupSublines(
+              original,
+              rowBackups(record).map(({ unit, size }) =>
+                isUnit
+                  ? unit && getUnitLabel(unit)
+                  : size && getVegetableSizeLabel(size),
+              ),
+            );
           },
         };
       }),
@@ -116,14 +116,20 @@ export function usePackingBaseColumns(
 
   // The labels the printed list shows, in the farm's language.
   const withUnitSizeLabels = useCallback(
-    <T extends TableRecord>(rows: T[]): T[] =>
-      rows.map((item) => ({
+    <T extends object>(rows: T[]) => {
+      const labelsOf = (labelled: object) => {
+        const { unit, size } = labelled as { unit?: string | null; size?: string | null };
+        return {
+          unit_label: unit ? getUnitLabelPure(unit, tenantT) : "",
+          size_label: size ? getVegetableSizeLabelPure(size, tenantT) : "",
+        };
+      };
+      return rows.map((item) => ({
         ...item,
-        unit_label: item.unit ? getUnitLabelPure(item.unit as string, tenantT) : "",
-        size_label: item.size
-          ? getVegetableSizeLabelPure(item.size as string, tenantT)
-          : "",
-      })),
+        ...labelsOf(item),
+        backups: rowBackups(item).map((backup) => ({ ...backup, ...labelsOf(backup) })),
+      }));
+    },
     [tenantT],
   );
 

@@ -77,8 +77,7 @@ class ShareContentViewSet(BaseArchivableViewSet):
     def perform_destroy(self, instance):
         from ..models import MovementShareArticle
         from ..services.recompute import recompute_shares
-        from ..services.snapshot_service import SnapshotService
-        from ..services.theoretical_objects import recalculate_actual_corrections
+        from ..services.theoretical_objects import settle_removed_movements
 
         share_id = instance.share_id
         with transaction.atomic():
@@ -88,20 +87,15 @@ class ShareContentViewSet(BaseArchivableViewSet):
             # share_content link). recompute_for_shares only re-cascades the
             # SURVIVING ShareContents, so a storage this row UNIQUELY fed would
             # keep a stale snapshot AND a stale actual correction (entity total !=
-            # counted). Capture BOTH halves before the delete, then re-derive
-            # corrections + cascade once, over the rebuild's movements too: the
-            # theoretical_sum locks come before the current_balance ones, as in
-            # every other path.
+            # counted). Capture BOTH halves before the delete and settle them
+            # together with the rebuild's movements.
             deleted_movements = list(
                 MovementShareArticle.objects.for_share_contents(instance)
             )
             instance.delete()
-            deferred_movements = list(deleted_movements)
+            deferred_movements: list[MovementShareArticle] = []
             recompute_shares([share_id], collect_movements=deferred_movements)
-            recalculate_actual_corrections(
-                deleted_movements, collect_movements=deferred_movements
-            )
-            SnapshotService.cascade_for_movements(deferred_movements)
+            settle_removed_movements(deleted_movements, deferred_movements)
 
 
 class ShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
@@ -682,14 +676,6 @@ class DefaultShareContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
 # Helpers
 # ──────────────────────────────────────────────
 
-_DAY_CHANGE_DEFAULTS = {
-    "harvesting_day": "default_harvesting_day",
-    "packing_day": "default_packing_day",
-    "washing_day": "default_washing_day",
-    "cleaning_day": "default_cleaning_day",
-    "get_current_stock_day": "default_get_current_stock_day",
-}
-
 
 def _build_day_data(share: Share, day_number: int) -> dict[str, Any]:
     """Build day-level planning data dict from a Share instance."""
@@ -701,7 +687,7 @@ def _build_day_data(share: Share, day_number: int) -> dict[str, Any]:
         "changed_day_number": share.changed_day_number,
     }
 
-    for field, default_attr in _DAY_CHANGE_DEFAULTS.items():
+    for field, default_attr in Share.DAY_FIELD_DEFAULTS.items():
         value = getattr(share, field)
         row[field] = value
         row[f"{field}_changed"] = (

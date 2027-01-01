@@ -155,7 +155,7 @@ export function purchaseAmounts(row: DocumentationSummaryRecord) {
   const theoreticalPurchaseInPu =
     amountPerPu > 0 ? fullPuCount(effectiveToPurchase, amountPerPu) : 0;
   const additionalPurchaseInPu =
-    amountPerPu > 0 ? additionalPurchase / amountPerPu : 0;
+    amountPerPu > 0 ? withoutFloatNoise(additionalPurchase / amountPerPu) : 0;
 
   return {
     amountPerPu,

@@ -40,6 +40,7 @@ from ..services.documentation_stock import StockKey, calculate_theoretical_stock
 from ..services.purchase_organic import add_organic_status
 from ..services.purchase_plan_rows import (
     requested_purchase_rows,
+    row_amount_per_pu,
     rows_with_their_plans,
 )
 from ..services.stock_service import StockService
@@ -427,9 +428,7 @@ class DocumentationSummaryService:
             "forecast_bed_number": forecast_bed_number,
             "forecast_note": forecast_note,
             "theoretical_current_stock": theoretical_current_stock,
-            "amount_per_pu": (
-                entry.amount_per_pu if model in ["harvest", "purchase"] else None
-            ),
+            "amount_per_pu": row_amount_per_pu(model, entry),
             "harvesting_crate": (
                 entry.harvesting_crate.id
                 if model == "harvest" and entry.harvesting_crate

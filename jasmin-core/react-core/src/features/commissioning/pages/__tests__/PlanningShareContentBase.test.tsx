@@ -58,86 +58,7 @@ const api = vi.hoisted(() => ({
   refetchGranularity: vi.fn(),
 }));
 
-// Ids carry no underscore: the planning cell keys use "_" as the delimiter.
-const DELIVERY_DAYS = [
-  {
-    id: "dtue",
-    day_number: 1,
-    valid_from: "2026-01-05",
-    number_of_tours: 1,
-    used_tours: [1],
-    delivery_stations: [
-      { id: "stmarket", short_name: "Market", tour_number: 1, stop_order: 1 },
-    ],
-  },
-];
-const VARIATIONS = [
-  { id: "vsmall", size: "S", sort_order: 1, share_type: "harvest", valid_from: "2026-01-05" },
-  { id: "vlarge", size: "L", sort_order: 2, share_type: "harvest", valid_from: "2026-01-05" },
-];
-const SHARE_ARTICLES = [
-  {
-    id: "art-carrot",
-    name: "Carrots",
-    default_movement_unit: "KG",
-    kg_per_piece_M: "0.150",
-    net_price_for_boxes_pieces: "0.40",
-    default_packing_station: 2,
-  },
-  {
-    id: "art-apple",
-    name: "Apples commissioning.purchased_name_suffix",
-    default_movement_unit: "KG",
-    is_purchased: true,
-    seller_1: "seller-orchard",
-  },
-];
-const SELLERS = [{ id: "seller-orchard", company_name: "Orchard Co" }];
-// Subscribers per (day, variation) this week.
-const SUBSCRIBER_COUNTS = {
-  "day_dtue_variation_vsmall": 10,
-  "day_dtue_variation_vlarge": 4,
-  "day_dfri_variation_vsmall": 3,
-};
-// Per-share amounts. 10 * 0.5 kg + 4 * 1 kg = 9 kg of bought-in apples.
-const PLANNING_ROWS = [
-  {
-    id: "row-carrot",
-    share_article: "art-carrot",
-    share_article_name: "Carrots",
-    unit: "KG",
-    size: "M",
-    price_per_unit: "1.10",
-    "day_dtue_variation_vsmall": 0.3,
-    "day_dtue_variation_vlarge": 0.6,
-  },
-  {
-    id: "row-apple",
-    share_article: "art-apple",
-    share_article_name: "Apples commissioning.purchased_name_suffix",
-    unit: "KG",
-    size: "M",
-    price_per_unit: "2.00",
-    "day_dtue_variation_vsmall": 0.5,
-    "day_dtue_variation_vlarge": 1,
-  },
-];
 const GRANULARITY = { days_ok: true, tours_ok: true };
-// A tour-planned week: Tuesday runs tours 1 and 2, Friday's station carries no
-// tour number (the backend sends ``used_tours: null`` for it).
-const TOUR_WEEK_DAYS = [
-  { ...DELIVERY_DAYS[0], number_of_tours: 2, used_tours: [1, 2] },
-  {
-    id: "dfri",
-    day_number: 4,
-    valid_from: "2026-01-05",
-    number_of_tours: 1,
-    used_tours: null,
-    delivery_stations: [
-      { id: "stfarm", short_name: "Farm", tour_number: null, stop_order: 1 },
-    ],
-  },
-];
 const TOUR_GRANULARITY = { days_ok: false, tours_ok: true };
 const EMPTY: unknown[] = [];
 
@@ -162,6 +83,10 @@ const WEEK_GRANULARITY = { weeks_ok: true, days_ok: true, tours_ok: true };
 // The week the page loads; tests switch to the tour-planned week, or to the
 // two days planned alike.
 const week = vi.hoisted(() => ({ tourPlanned: false, sameEveryDay: false }));
+// The check for amounts that differ below a level: answered, loading or failed.
+const granularity = vi.hoisted(() => ({
+  state: "answered" as "answered" | "loading" | "failed",
+}));
 // The standard amounts per size; tests set their own.
 const standardAmounts = vi.hoisted(() => ({ list: [] as unknown[] }));
 
@@ -174,13 +99,16 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     SETTLED_AVERAGES,
   useCommissioningShareArticlesList: () => SETTLED_ARTICLES,
   useCommissioningGranularityRetrieve: () => ({
-    data: week.sameEveryDay
-      ? WEEK_GRANULARITY
-      : week.tourPlanned
-        ? TOUR_GRANULARITY
-        : GRANULARITY,
-    isLoading: false,
-    error: null,
+    data:
+      granularity.state !== "answered"
+        ? undefined
+        : week.sameEveryDay
+          ? WEEK_GRANULARITY
+          : week.tourPlanned
+            ? TOUR_GRANULARITY
+            : GRANULARITY,
+    isLoading: granularity.state === "loading",
+    error: granularity.state === "failed" ? new Error("Network Error") : null,
     refetch: api.refetchGranularity,
   }),
   useCommissioningDefaultShareArticlesInShareList: () =>
@@ -247,6 +175,15 @@ vi.mock("@shared/tables", async (importOriginal) => {
 });
 
 import PlanningShareContentBase from "../PlanningShareContentBase";
+import {
+  DELIVERY_DAYS,
+  PLANNING_ROWS,
+  SELLERS,
+  SHARE_ARTICLES,
+  SUBSCRIBER_COUNTS,
+  TOUR_WEEK_DAYS,
+  VARIATIONS,
+} from "./planningShareContent.fixtures";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -300,6 +237,7 @@ beforeEach(() => {
   table.props = null;
   week.tourPlanned = false;
   week.sameEveryDay = false;
+  granularity.state = "answered";
   tenantSettings.values = {};
   api.refetchGranularity.mockReset();
   api.variationsList.mockReset().mockReturnValue(settled(VARIATIONS));
@@ -369,6 +307,34 @@ describe("PlanningShareContentBase", () => {
     renderPage();
 
     expect(grid().loadError).toBe(false);
+  });
+
+  it("can't be edited until it is known how finely the week is planned", () => {
+    granularity.state = "loading";
+    renderPage();
+
+    expect(grid().loading).toBe(true);
+    expect(screen.getByTestId("planning-grid")).toHaveAttribute("data-can-edit", "false");
+  });
+
+  it("stays read-only and offers a retry when that check fails", () => {
+    granularity.state = "failed";
+    const { invalidateSpy } = renderPage();
+
+    expect(grid().loading).toBe(false);
+    expect(grid().loadError).toBe(true);
+    expect(screen.getByTestId("planning-grid")).toHaveAttribute("data-can-edit", "false");
+
+    act(() => grid().onRetry?.());
+    expect(api.refetchGranularity).toHaveBeenCalled();
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: planningListKey() });
+  });
+
+  it("can be edited, without an error, once the check has answered", () => {
+    renderPage();
+
+    expect(grid().loadError).toBe(false);
+    expect(screen.getByTestId("planning-grid")).toHaveAttribute("data-can-edit", "true");
   });
 
   it("adds up the week's buy-in cost of purchased articles in the tenant's currency", () => {

@@ -1,7 +1,7 @@
 /**
  * usePackingBaseColumns: the packing lists' leading columns — the article
- * (locked once saved), its unit and size (each with the backup article's on a
- * grey second line), a read-only note column for the end, and the unit/size
+ * (locked once saved), its unit and size (each with a backup article's on a
+ * grey line of its own), a read-only note column for the end, and the unit/size
  * labels the PDF reads. The generated share-articles client is the boundary.
  */
 import { render, renderHook } from "@testing-library/react";
@@ -43,7 +43,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
   },
 }));
 
-import { usePackingBaseColumns, withBackupSubline } from "../usePackingBaseColumns";
+import { usePackingBaseColumns, withBackupSublines } from "../usePackingBaseColumns";
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -62,9 +62,7 @@ const savedRow = (fields: Record<string, unknown> = {}): TableRecord => ({
 });
 
 const withBackup = savedRow({
-  backup_share_article_name: "Lauch",
-  backup_share_article_unit: "BUNCH",
-  backup_share_article_size: "L",
+  backups: [{ share_article_name: "Lauch", unit: "BUNCH", size: "L" }],
 });
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -78,12 +76,12 @@ const column = (columns: EditableColumnConfig<TableRecord>[], dataIndex: string)
   return found;
 };
 
-/** A cell as its lines: [main] or [main, grey backup line]. */
+/** A cell as its lines: [main] or [main, a grey line per backup]. */
 function cellLines(col: EditableColumnConfig<TableRecord>, record: TableRecord): string[] {
   const { container } = render(<>{col.render?.(record[col.dataIndex as string], record, 0) as ReactNode}</>);
-  const subline = container.querySelector(".text-subline");
-  if (!subline) return [container.textContent ?? ""];
-  return [subline.previousElementSibling?.textContent ?? "", subline.textContent ?? ""];
+  const sublines = Array.from(container.querySelectorAll(".text-subline"));
+  if (sublines.length === 0) return [container.textContent ?? ""];
+  return [sublines[0]!.previousElementSibling, ...sublines].map((line) => line?.textContent ?? "");
 }
 
 const isLocked = (col: EditableColumnConfig<TableRecord>, record: TableRecord) =>
@@ -95,15 +93,21 @@ beforeEach(() => {
   articlesApi.params = [];
 });
 
-// ── withBackupSubline ───────────────────────────────────────────────────────
+// ── withBackupSublines ──────────────────────────────────────────────────────
 
-describe("withBackupSubline", () => {
-  it.each([null, undefined, ""])("returns the main content alone without a backup (%s)", (backup) => {
-    expect(withBackupSubline("Karotten", backup)).toBe("Karotten");
+describe("withBackupSublines", () => {
+  it("returns the main content alone without a backup", () => {
+    expect(withBackupSublines("Karotten", [])).toBe("Karotten");
   });
 
   it("returns an empty string for neither", () => {
-    expect(withBackupSubline(null, null)).toBe("");
+    expect(withBackupSublines(null, [])).toBe("");
+  });
+
+  it("keeps a line for an empty amount, so the backup stays level across the cells", () => {
+    const { container } = render(<>{withBackupSublines("", ["0,20", ""])}</>);
+
+    expect(Array.from(container.children, (line) => line.textContent)).toEqual(["\u00a0", "0,20", "\u00a0"]);
   });
 });
 
@@ -186,21 +190,30 @@ describe("usePackingBaseColumns cells", () => {
     expect(cellLines(column(baseColumns, "size"), withBackup)).toEqual(["commissioning.medium", "commissioning.large"]);
   });
 
-  it("leaves the unit and size lines out for a backup without them", () => {
+  it("gives each of several backups a line, an empty one where it has no unit or size", () => {
     const { baseColumns } = columnsFor();
-    const row = savedRow({ backup_share_article_name: "Lauch", backup_share_article_unit: null });
+    const row = savedRow({
+      backups: [
+        { share_article_name: "Lauch", unit: "", size: "" },
+        { share_article_name: "Mangold", unit: "KG", size: "S" },
+      ],
+    });
 
-    expect(cellLines(column(baseColumns, "share_article_name"), row)).toHaveLength(2);
-    expect(cellLines(column(baseColumns, "unit"), row)).toEqual(["commissioning.units.kg"]);
-    expect(cellLines(column(baseColumns, "size"), row)).toEqual(["commissioning.medium"]);
-  });
-
-  it("ignores a backup unit and size without a backup article", () => {
-    const { baseColumns } = columnsFor();
-    const row = savedRow({ backup_share_article_unit: "BUNCH", backup_share_article_size: "L" });
-
-    expect(cellLines(column(baseColumns, "unit"), row)).toEqual(["commissioning.units.kg"]);
-    expect(cellLines(column(baseColumns, "size"), row)).toEqual(["commissioning.medium"]);
+    expect(cellLines(column(baseColumns, "share_article_name"), row)).toEqual([
+      "Karotten",
+      "commissioning.backup: Lauch",
+      "commissioning.backup: Mangold",
+    ]);
+    expect(cellLines(column(baseColumns, "unit"), row)).toEqual([
+      "commissioning.units.kg",
+      "\u00a0",
+      "commissioning.units.kg",
+    ]);
+    expect(cellLines(column(baseColumns, "size"), row)).toEqual([
+      "commissioning.medium",
+      "\u00a0",
+      "commissioning.small",
+    ]);
   });
 
   it("falls back to the cell value for an article without a name", () => {
@@ -225,6 +238,23 @@ describe("usePackingBaseColumns labels", () => {
       ["pl-2", "", ""],
     ]);
     expect(rows[0]).not.toHaveProperty("unit_label");
+  });
+
+  it("adds them to a row's backups too", () => {
+    const { withUnitSizeLabels } = columnsFor();
+
+    expect(withUnitSizeLabels([withBackup, savedRow()]).map((row) => row.backups)).toEqual([
+      [
+        {
+          share_article_name: "Lauch",
+          unit: "BUNCH",
+          size: "L",
+          unit_label: "commissioning.units.bunch",
+          size_label: "commissioning.large",
+        },
+      ],
+      [],
+    ]);
   });
 });
 

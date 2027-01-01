@@ -22,6 +22,7 @@ const share = (
       note: "",
       seller_name_for_member_pages: "",
       organic_status: "organic",
+      backup: null,
     },
     {
       id: "row-carrots",
@@ -33,6 +34,13 @@ const share = (
       note: "",
       seller_name_for_member_pages: "",
       organic_status: "conventional",
+      backup: {
+        share_article_name: "Parsnips Zukauf",
+        amount: "0.300",
+        unit: "KG",
+        size: "L",
+        organic_status: "organic",
+      },
     },
     {
       id: "row-leek",
@@ -44,6 +52,7 @@ const share = (
       note: "",
       seller_name_for_member_pages: "Gärtnerei Moser",
       organic_status: "in_conversion",
+      backup: null,
     },
   ],
   ...overrides,
@@ -85,6 +94,23 @@ describe("buildStationContentsCards", () => {
     expect(hidden!.lines[2]).toMatchObject({ name: "Leek", sellerName: "" });
   });
 
+  it("gives an article's backup in the words and amounts of the articles, and nothing where none is planned", () => {
+    const [card] = buildStationContentsCards([share()], labels());
+
+    expect(card!.lines.map((line) => line.backup)).toEqual([
+      null,
+      {
+        name: "Parsnips",
+        sizeLabel: "article L",
+        amount: "300",
+        unit: "g",
+        organicStatus: "organic",
+      },
+      null,
+    ]);
+    expect(card!.lines[1]).toMatchObject({ name: "Carrots", amount: "750", unit: "g" });
+  });
+
   it("marks nothing organic where the farm has no control number", () => {
     const [card] = buildStationContentsCards(
       [share()],
@@ -92,6 +118,7 @@ describe("buildStationContentsCards", () => {
     );
 
     expect(card!.lines.every((line) => line.organicStatus === null)).toBe(true);
+    expect(card!.lines[1]!.backup!.organicStatus).toBeNull();
   });
 
   it("leaves out the size of a one-size share", () => {

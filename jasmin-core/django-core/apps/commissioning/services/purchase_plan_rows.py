@@ -1,4 +1,5 @@
-"""Which purchase summary row shows a slot's plan.
+"""Which purchase summary row shows a slot's plan, and with which amount per
+packaging unit.
 
 A weekly slot (article, unit, size and storage) can hold purchases from several
 suppliers, one row each. Each planned amount, a ``TheoreticalPurchase`` or an
@@ -12,7 +13,41 @@ a supplier, as an order's is, shows on the slot's row without one, if any.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any
+
+from apps.shared.money import to_decimal
+
+from ..models.choices import UnitOptions
+
+if TYPE_CHECKING:
+    from ..models import ShareArticle
+
+_DEFAULT_AMOUNT_PER_PU_FIELDS: dict[str, str] = {
+    UnitOptions.KG: "default_kg_per_pu_purchase",
+    UnitOptions.PCS: "default_pieces_per_pu_purchase",
+    UnitOptions.BUNCH: "default_bunches_per_pu_purchase",
+}
+
+
+def default_amount_per_pu(article: ShareArticle, unit: str) -> Decimal | None:
+    """How much of ``unit`` a packaging unit holds when ``article`` is bought,
+    as set on the article; None where nothing or 0 is."""
+    field = _DEFAULT_AMOUNT_PER_PU_FIELDS.get(unit)
+    default = getattr(article, field) if field else None
+    return to_decimal(default) if default else None
+
+
+def row_amount_per_pu(model: str, entry: Any) -> Decimal | None:
+    """The amount per packaging unit ``entry``'s summary row shows: the
+    harvest's or purchase's own, for a purchase without one the article's. The
+    other models have none."""
+    if model not in ("harvest", "purchase"):
+        return None
+    if model == "harvest" or entry.amount_per_pu:
+        return entry.amount_per_pu
+    article_default = default_amount_per_pu(entry.share_article, entry.unit)
+    return article_default or entry.amount_per_pu
 
 
 def rows_with_their_plans(

@@ -9,6 +9,7 @@ demand, not from its contents.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, NamedTuple
 
 from ..models import ShareArticle, SharesDeliveryDay
@@ -45,7 +46,7 @@ def get_station_contents(
         day_number=day_number,
         delivery_station=delivery_station,
     )
-    notes_and_sellers = _note_and_seller_by_variation(
+    content_details = _content_details_by_variation(
         year=year,
         delivery_week=delivery_week,
         day_number=day_number,
@@ -67,9 +68,7 @@ def get_station_contents(
             _station_contents_item(
                 row,
                 row[column["key"]],
-                notes_and_sellers.get(
-                    (variation_id, row["id"]), _NoteAndSeller("", "")
-                ),
+                content_details.get((variation_id, row["id"]), _ContentDetails()),
                 organic_status_by_article[row["share_article_id"]],
             )
             for row in matrix["rows"]
@@ -91,19 +90,20 @@ def get_station_contents(
     return {"shares": shares}
 
 
-class _NoteAndSeller(NamedTuple):
-    note: str
-    seller_name_for_member_pages: str
+class _ContentDetails(NamedTuple):
+    note: str = ""
+    seller_name_for_member_pages: str = ""
+    backup: dict[str, Any] | None = None
 
 
 def _station_contents_item(
     row: dict[str, Any],
     amount: Any,
-    note_and_seller: _NoteAndSeller,
+    details: _ContentDetails,
     organic_status: str,
 ) -> dict[str, Any]:
     """One article of a share: the member-amounts row with the share's own
-    amount, note and seller."""
+    amount, note, seller and backup."""
     return {
         "id": row["id"],
         "share_article_id": row["share_article_id"],
@@ -111,9 +111,10 @@ def _station_contents_item(
         "amount": amount,
         "unit": row["unit"] or "",
         "size": row["size"] or "",
-        "note": note_and_seller.note,
-        "seller_name_for_member_pages": note_and_seller.seller_name_for_member_pages,
+        "note": details.note,
+        "seller_name_for_member_pages": details.seller_name_for_member_pages,
         "organic_status": organic_status,
+        "backup": details.backup,
     }
 
 
@@ -142,36 +143,63 @@ def _collected_variation_ids(
     return fold_virtual_ids_to_physical(demanded, year, delivery_week)
 
 
-def _note_and_seller_by_variation(
+def _content_details_by_variation(
     *,
     year: int,
     delivery_week: int,
     day_number: int,
     delivery_station: str,
     is_past: bool,
-) -> dict[tuple[str, str], _NoteAndSeller]:
-    """Each share's own note on an article and the name its seller shows
-    members, keyed by its variation and the member-amounts row id (article,
-    unit and size). The member-amounts matrix keeps one note per row,
-    whichever variation's it read first, and no seller."""
+) -> dict[tuple[str, str], _ContentDetails]:
+    """Each share's own details of an article, keyed by its variation and the
+    member-amounts row id (article, unit and size). The member-amounts matrix
+    keeps one note per row, whichever variation's it read first, and neither
+    seller nor backup."""
     contents = packing_share_contents(
         year,
         delivery_week,
         day_number,
         is_past=is_past,
         delivery_station=delivery_station,
-    ).values_list(
+    ).values(
         "share__share_type_variation_id",
         "share_article_id",
         "unit",
         "size",
         "note",
         "seller__name_for_member_pages",
+        "backup_share_article__name",
+        "backup_share_article__organic_status",
+        "backup_amount",
+        "backup_unit",
+        "backup_size",
     )
     return {
-        (variation_id, f"{article_id}_{unit}_{size}"): _NoteAndSeller(
-            note or "", seller or ""
+        (
+            content["share__share_type_variation_id"],
+            f"{content['share_article_id']}_{content['unit']}_{content['size']}",
+        ): _ContentDetails(
+            note=content["note"] or "",
+            seller_name_for_member_pages=content["seller__name_for_member_pages"] or "",
+            backup=_backup(content),
         )
-        for variation_id, article_id, unit, size, note, seller in contents
-        if note or seller
+        for content in contents
+    }
+
+
+def _backup(content: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The article planned to replace the content's own should it run out.
+
+    None without an amount, too: the planning writes the backup article on
+    every size of its row, and an amount of zero means this size gets none.
+    """
+    if not content["backup_share_article__name"] or not content["backup_amount"]:
+        return None
+    return {
+        "share_article_name": content["backup_share_article__name"],
+        "amount": content["backup_amount"],
+        # A backup without a unit of its own is planned in the article's.
+        "unit": content["backup_unit"] or content["unit"] or "",
+        "size": content["backup_size"] or "",
+        "organic_status": content["backup_share_article__organic_status"],
     }

@@ -60,6 +60,21 @@ _SLOT_LEVEL_FIELDS = (
 # rebuild would insert the pair the database refuses.
 _EXCLUSIVE_SLOT_FLAGS = {"washing": "cleaning", "cleaning": "washing"}
 
+_BACKUP_FIELDS = (
+    "backup_share_article_id",
+    "backup_unit",
+    "backup_size",
+    "backup_amount",
+)
+# What ``ShareContent.finalize`` writes.
+_FINALIZED_FIELDS = (
+    "is_finalized",
+    "finalized_at",
+    "finalized_by_id",
+    "percentage_added_to_commissioning_list_packing",
+    "percentage_added_to_bulk_packing_list",
+)
+
 
 def _create_unless_planned(contents: list[ShareContent]) -> list[ShareContent]:
     """Create ``contents``, refusing in words a row whose share, article,
@@ -106,6 +121,57 @@ def _merge_stored_slot_fields(
             stored.seller_id if field == "seller" else getattr(stored, field)
         )
     return merged
+
+
+def _keep_backup_and_finalization(
+    share_contents: list[ShareContent], old_rows: list[ShareContent]
+) -> None:
+    """Give a slot's rebuilt ``share_contents`` what their planning data doesn't
+    carry: the backup of the row with the same share and station, and the
+    finalization, if all of ``old_rows`` with an amount were finalized. The open,
+    empty rows a forecast adds to a finalized slot don't count.
+
+    A row new to a finalized slot is finalized with it: one open row would open
+    the whole slot. It takes the packing percentages of its station's other
+    rows; for a station new to the slot, the bulk packing list's is what
+    ``ShareContent.finalize`` would freeze now.
+    """
+    planned = [old for old in old_rows if old.amount]
+    was_finalized = bool(planned) and all(old.is_finalized for old in planned)
+    old_by_cell = {(old.share_id, old.delivery_station_id): old for old in old_rows}
+    planned_by_station = {old.delivery_station_id: old for old in planned}
+
+    changed = []
+    for share_content in share_contents:
+        station_id = share_content.delivery_station_id
+        old = old_by_cell.get((share_content.share_id, station_id))
+        is_changed = was_finalized
+        if old is not None and (old.backup_share_article_id or old.backup_amount):
+            _copy_fields(_BACKUP_FIELDS, old, share_content)
+            is_changed = True
+        if was_finalized:
+            finalized = (
+                old if old and old.amount else planned_by_station.get(station_id)
+            )
+            _copy_fields(_FINALIZED_FIELDS, finalized or planned[0], share_content)
+            if finalized is None:
+                article = share_content.share_article
+                station = share_content.delivery_station
+                article_percentage = article.percentage_added_to_bulk_packing_list or 0
+                station_percentage = station.percentage_added_to_bulk_packing_list or 0
+                share_content.percentage_added_to_bulk_packing_list = (
+                    article_percentage + station_percentage
+                )
+        if is_changed:
+            changed.append(share_content)
+    ShareContent.objects.bulk_update(changed, [*_BACKUP_FIELDS, *_FINALIZED_FIELDS])
+
+
+def _copy_fields(
+    fields: Iterable[str], source: ShareContent, target: ShareContent
+) -> None:
+    for field in fields:
+        setattr(target, field, getattr(source, field))
 
 
 def _required_slot_unit(data: dict[str, Any]) -> str:
@@ -316,6 +382,7 @@ class ShareContentPlanning(ShareContentStock):
                 "share_article",
                 "forecast",
                 "seller",
+                "delivery_station",
             )
         )
 
@@ -544,10 +611,11 @@ class ShareContentPlanning(ShareContentStock):
         * Ad-hoc rows (no forecast link) are DELETED, since their only
           reason to exist was the human-typed amount that's now gone.
 
-        Non-empty payloads keep the original wipe-and-rebuild semantics.
+        Any other payload rebuilds every row; the backup and the finalization
+        stay (see ``_keep_backup_and_finalization``).
         """
         from .snapshot_service import SnapshotService
-        from .theoretical_objects import recalculate_actual_corrections
+        from .theoretical_objects import settle_removed_movements
 
         # The slot coordinates come from the caller (the composite pk), not the
         # body: a partial update needn't repeat them, and a body that disagreed
@@ -610,71 +678,23 @@ class ShareContentPlanning(ShareContentStock):
                 recompute_shares(
                     affected_share_ids, collect_movements=deferred_movements
                 )
-            if old_movements:
-                deferred_movements.extend(old_movements)
-                # recompute_shares only re-derives the SURVIVING contents'
-                # dimensions; a dropped ad-hoc row's uniquely-fed theoretical
-                # storage (e.g. its own wash/clean storage) would keep a stale
-                # actual correction. Re-derive over the captured 5-way set.
-                recalculate_actual_corrections(
-                    old_movements, collect_movements=deferred_movements
-                )
-            if deferred_movements:
-                SnapshotService.cascade_for_movements(deferred_movements)
+            # recompute_shares only re-derives the SURVIVING contents'
+            # dimensions; a dropped ad-hoc row's uniquely-fed theoretical
+            # storage (e.g. its own wash/clean storage) would keep a stale
+            # actual correction. Re-derive over the captured 5-way set.
+            settle_removed_movements(old_movements, deferred_movements)
             # Re-fetch what survived so the response shows the cleared
             # forecast scaffold to the frontend.
             return list(slot.share_contents())
 
-        # Preserve the backup plan across the wipe-and-rebuild. It lives on
-        # ShareContent (backup_share_article/unit/size + backup_amount), but the
-        # rebuild from ``data`` carries only the MAIN amounts — so without this,
-        # editing any cell silently drops the row's whole backup plan. Key it by
-        # the ShareContent's own identity within the slot, ``(share,
-        # delivery_station)`` (its unique constraint), so a PER-STATION backup is
-        # preserved exactly rather than collapsed onto a single value.
-        preserved_backup: dict[tuple[str, str | None], tuple[Any, ...]] = {}
-        for old in old_share_contents:
-            if old.backup_share_article_id or old.backup_amount:
-                preserved_backup[(old.share_id, old.delivery_station_id)] = (
-                    old.backup_share_article_id,
-                    old.backup_unit,
-                    old.backup_size,
-                    old.backup_amount,
-                )
-
+        old_rows = list(old_share_contents)
         old_share_contents.delete()
         share_contents = self.process_share_planning_data(
             data,
             collect_movements=deferred_movements,
             replaced_movements=old_movements,
         )
-
-        # Re-stamp each rebuilt row from its matching (share, delivery_station).
-        if preserved_backup:
-            to_restamp = []
-            for share_content in share_contents:
-                backup = preserved_backup.get(
-                    (share_content.share_id, share_content.delivery_station_id)
-                )
-                if backup is None:
-                    continue
-                (
-                    share_content.backup_share_article_id,
-                    share_content.backup_unit,
-                    share_content.backup_size,
-                    share_content.backup_amount,
-                ) = backup
-                to_restamp.append(share_content)
-            if to_restamp:
-                ShareContent.objects.bulk_update(
-                    to_restamp,
-                    [
-                        "backup_share_article",
-                        "backup_unit",
-                        "backup_size",
-                        "backup_amount",
-                    ],
-                )
+        _keep_backup_and_finalization(share_contents, old_rows)
 
         # The old movements' corrections were re-derived before the new
         # movements were allocated; their entities join the one cascade.
@@ -691,7 +711,7 @@ class ShareContentPlanning(ShareContentStock):
         Returns the number of deleted rows. Raises `ShareContentNotFound` if no
         rows match.
         """
-        from .snapshot_service import SnapshotService
+        from .theoretical_objects import settle_removed_movements
 
         share_contents = slot.share_contents()
 
@@ -707,26 +727,12 @@ class ShareContentPlanning(ShareContentStock):
         # + their movements, so a dimension whose theoreticals vanish would keep
         # a stale actual correction (entity total ≠ counted) — mirror
         # ``recompute_for_shares``.
-        from .theoretical_objects import recalculate_actual_corrections
-
         affected_movements = list(
             MovementShareArticle.objects.for_share_contents(share_contents)
         )
         deleted_count = share_contents.count()
         share_contents.delete()
-
-        if affected_movements:
-            # Keep the global lock order theoretical_sum → current_balance: run
-            # the theoretical-correction pass FIRST (it takes theoretical_sum
-            # locks) but DEFER its current_balance cascade into ONE pass, instead
-            # of cascading current_balance up front and re-locking it after
-            # theoretical_sum — the AB/BA inversion every sibling path avoids.
-            # Mirrors replace_share_planning / process_share_planning_data.
-            deferred_movements = list(affected_movements)
-            recalculate_actual_corrections(
-                affected_movements, collect_movements=deferred_movements
-            )
-            SnapshotService.cascade_for_movements(deferred_movements)
+        settle_removed_movements(affected_movements)
 
         return deleted_count
 

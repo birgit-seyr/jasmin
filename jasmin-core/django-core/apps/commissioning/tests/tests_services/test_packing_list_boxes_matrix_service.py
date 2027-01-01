@@ -706,6 +706,211 @@ class TestGetBoxesMatrix:
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("clock_in_factory_week")
+class TestBoxesMatrixBackups:
+    """The article planned to replace a row's own, with its amount per box."""
+
+    @pytest.fixture
+    def station_day(self, tenant):
+        return DeliveryStationDayFactory(
+            delivery_day=SharesDeliveryDayFactory(day_number=_DAY)
+        )
+
+    @pytest.fixture
+    def spinach(self, tenant):
+        return ShareArticleFactory(name="Spinat")
+
+    @pytest.fixture
+    def chard(self, tenant):
+        return ShareArticleFactory(name="Mangold")
+
+    @staticmethod
+    def _delivered_share(variation, station_days, member=None):
+        """The variation's share, with one box of it at each station."""
+        share = _share(variation, station_days[0].delivery_day)
+        for station_day in station_days:
+            subscription = SubscriptionFactory(
+                member=member or MemberFactory(),
+                share_type_variation=variation,
+                quantity=1,
+                default_delivery_station_day=station_day,
+            )
+            ShareDeliveryFactory(
+                share=share,
+                delivery_station_day=station_day,
+                subscription=subscription,
+            )
+        return share
+
+    @staticmethod
+    def _plan(share, station_day, article, backup, backup_amount, **fields):
+        planned = {
+            "amount": Decimal("0.5"),
+            "unit": "KG",
+            "size": "M",
+            "backup_unit": "KG",
+            **fields,
+        }
+        return ShareContentFactory(
+            share=share,
+            share_article=article,
+            delivery_station=station_day.delivery_station,
+            backup_share_article=backup,
+            backup_amount=(
+                Decimal(backup_amount) if backup_amount is not None else None
+            ),
+            **planned,
+        )
+
+    @staticmethod
+    def _rows(**scope):
+        return PackingListBoxesMatrixService.get_boxes_matrix(
+            year=_YEAR, delivery_week=_WEEK, day_number=_DAY, **scope
+        )["rows"]
+
+    def test_a_backup_comes_with_its_amount_in_the_sizes_that_have_one(
+        self, station_day, spinach, chard
+    ):
+        small, medium = _base_variation("S"), _base_variation("M")
+        small_share = self._delivered_share(small, [station_day])
+        medium_share = self._delivered_share(medium, [station_day])
+        # The planning writes the article on every size and 0 where none is meant.
+        self._plan(small_share, station_day, spinach, chard, "0")
+        self._plan(medium_share, station_day, spinach, chard, "0.2", backup_size="L")
+
+        (row,) = self._rows()
+
+        assert row["backups"] == [
+            {
+                "share_article_id": chard.id,
+                "share_article_name": "Mangold",
+                "unit": "KG",
+                "size": "L",
+                "amounts": {f"combo_{medium.id}|": 0.2},
+            }
+        ]
+        # The article's own amounts stay as planned.
+        assert row[f"combo_{small.id}|"] == 0.5
+        assert row[f"combo_{medium.id}|"] == 0.5
+
+    @pytest.mark.parametrize(
+        ("has_article", "backup_amount"),
+        [(False, None), (False, "0.2"), (True, None), (True, "0")],
+    )
+    def test_a_row_without_a_planned_backup_has_none(
+        self, station_day, spinach, chard, has_article, backup_amount
+    ):
+        share = self._delivered_share(_base_variation("M"), [station_day])
+        backup = chard if has_article else None
+        self._plan(share, station_day, spinach, backup, backup_amount)
+
+        (row,) = self._rows()
+
+        assert row["backups"] == []
+
+    def test_a_size_without_the_article_has_no_backup_for_it(
+        self, station_day, spinach, chard
+    ):
+        small, medium = _base_variation("S"), _base_variation("M")
+        small_share = self._delivered_share(small, [station_day])
+        medium_share = self._delivered_share(medium, [station_day])
+        self._plan(small_share, station_day, spinach, chard, "0.1", amount=Decimal("0"))
+        self._plan(medium_share, station_day, spinach, chard, "0.2")
+
+        (row,) = self._rows()
+
+        assert [backup["amounts"] for backup in row["backups"]] == [
+            {f"combo_{medium.id}|": 0.2}
+        ]
+
+    def test_a_backup_without_a_unit_takes_the_articles(
+        self, station_day, spinach, chard
+    ):
+        share = self._delivered_share(_base_variation("M"), [station_day])
+        self._plan(share, station_day, spinach, chard, "0.2", backup_unit=None)
+
+        (row,) = self._rows()
+
+        assert [backup["unit"] for backup in row["backups"]] == ["KG"]
+
+    def test_the_same_backup_in_base_and_add_on_is_added_up(
+        self, station_day, spinach, chard
+    ):
+        base, add_on = _base_variation("M"), _addon_variation("HONEY_SHARE", "HONIG")
+        member = MemberFactory()
+        base_share = self._delivered_share(base, [station_day], member)
+        add_on_share = self._delivered_share(add_on, [station_day], member)
+        self._plan(base_share, station_day, spinach, chard, "0.3")
+        self._plan(add_on_share, station_day, spinach, chard, "0.1")
+
+        (row,) = self._rows()
+
+        assert [backup["amounts"] for backup in row["backups"]] == [
+            {f"combo_{base.id}|{add_on.id}": 0.4}
+        ]
+
+    def test_different_backups_in_base_and_add_on_are_told_apart(
+        self, station_day, spinach, chard
+    ):
+        base, add_on = _base_variation("M"), _addon_variation("HONEY_SHARE", "HONIG")
+        member = MemberFactory()
+        base_share = self._delivered_share(base, [station_day], member)
+        add_on_share = self._delivered_share(add_on, [station_day], member)
+        kale = ShareArticleFactory(name="Grünkohl")
+        self._plan(base_share, station_day, spinach, chard, "0.3")
+        self._plan(add_on_share, station_day, spinach, kale, "0.1")
+
+        (row,) = self._rows()
+
+        column_key = f"combo_{base.id}|{add_on.id}"
+        assert [
+            (backup["share_article_name"], backup["amounts"])
+            for backup in row["backups"]
+        ] == [("Grünkohl", {column_key: 0.1}), ("Mangold", {column_key: 0.3})]
+
+    @pytest.mark.parametrize(
+        ("other_amount", "expected"), [("0.2", 0.2), ("0.3", None), ("0", None)]
+    )
+    def test_stations_that_plan_different_amounts_leave_the_amount_open(
+        self, station_day, spinach, chard, other_amount, expected
+    ):
+        """The list itself stays: the article's own amounts agree."""
+        other_station_day = DeliveryStationDayFactory(
+            delivery_day=station_day.delivery_day
+        )
+        variation = _base_variation("M")
+        share = self._delivered_share(variation, [station_day, other_station_day])
+        self._plan(share, station_day, spinach, chard, "0.2")
+        self._plan(share, other_station_day, spinach, chard, other_amount)
+        column_key = f"combo_{variation.id}|"
+
+        (row,) = self._rows()
+        (row_of_one_station,) = self._rows(
+            delivery_station=station_day.delivery_station_id
+        )
+
+        assert row[column_key] == 0.5
+        assert [backup["amounts"] for backup in row["backups"]] == [
+            {column_key: expected}
+        ]
+        assert [backup["amounts"] for backup in row_of_one_station["backups"]] == [
+            {column_key: 0.2}
+        ]
+
+    def test_a_backup_stays_with_its_article_at_a_packing_station(
+        self, station_day, spinach, chard
+    ):
+        share = self._delivered_share(_base_variation("M"), [station_day])
+        self._plan(share, station_day, spinach, chard, "0.2", packing_station=2)
+
+        assert self._rows(packing_station=1) == []
+        (row,) = self._rows(packing_station=2)
+        assert [backup["share_article_name"] for backup in row["backups"]] == [
+            "Mangold"
+        ]
+
+
+@pytest.mark.django_db
 class TestGetStationMemberMatrix:
     def test_member_row_carries_their_combination_quantity(self, tenant):
         delivery_day = SharesDeliveryDayFactory(day_number=_DAY)
@@ -1220,3 +1425,26 @@ class TestVirtualFolding:
         )
         rows_by_name = {row["share_article_name"]: row for row in result["rows"]}
         assert rows_by_name["Möhren"][veggie_col["key"]] == 5
+
+    def test_folded_virtual_box_carries_its_components_backup(self, tenant):
+        delivery_day = SharesDeliveryDayFactory(day_number=_DAY)
+        station_day = DeliveryStationDayFactory(delivery_day=delivery_day)
+        veggie = self._physical("3.0", "M")
+        virtual = self._virtual("L", [(veggie, "1")])
+        ShareContentFactory(
+            share=_share(veggie, delivery_day),
+            delivery_station=station_day.delivery_station,
+            backup_share_article=ShareArticleFactory(name="Mangold"),
+            backup_unit="KG",
+            backup_amount=Decimal("0.2"),
+        )
+        self._subscribe(MemberFactory(), virtual, station_day, delivery_day)
+
+        result = PackingListBoxesMatrixService.get_boxes_matrix(
+            year=_YEAR, delivery_week=_WEEK, day_number=_DAY
+        )
+
+        (row,) = result["rows"]
+        assert [backup["amounts"] for backup in row["backups"]] == [
+            {f"combo_{veggie.id}|": 0.2}
+        ]

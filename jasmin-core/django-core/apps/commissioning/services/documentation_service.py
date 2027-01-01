@@ -328,9 +328,7 @@ class GenericDocumentationService:
 
     @staticmethod
     @transaction.atomic
-    def _create_movement(
-        instance: DocumentationModel, _data: Any = None
-    ) -> MovementShareArticle | None:
+    def _create_movement(instance: DocumentationModel) -> MovementShareArticle | None:
         fk_field = _MODEL_REGISTRY.get(type(instance))
         # Skip placeholder Harvest/Purchase on a harvest storage (short OR long
         # term, amount=None) — theoreticals already cover stock for that dimension.

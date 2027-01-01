@@ -17,7 +17,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -444,6 +444,48 @@ describe("PurchaseList columns", () => {
     const cell = column?.render as (value: unknown, record: TableRecord) => unknown;
     // 4 kg of apples at 2 kg per PU.
     expect(cell(undefined, rowOf("art-a"))).toBe("2 commissioning.pu");
+  });
+
+  it("shows a correction below zero and what it leaves to order", async () => {
+    const corrected = (additional: number) =>
+      settled([
+        summaryRow({
+          id: "cur-a",
+          share_article: "art-a",
+          share_article_name: "Apples",
+          theoretical_purchase_amount: 11.7,
+          additional_theoretical_purchase_amount: additional,
+          amount_per_pu: "2.34",
+        }),
+      ]);
+    const texts = () => {
+      const row = rowOf("art-a");
+      return [
+        row.computed_additional_purchase_in_pu_text,
+        row.computed_total_purchase_list_amount_text,
+      ];
+    };
+
+    // 5 PUs planned, 7 taken off again: 2 more than the plan holds.
+    const tooMuch = corrected(-16.38);
+    api.summaryRetrieve.mockReturnValue(tooMuch);
+    renderPage();
+    await screen.findByText("commissioning.purchase_list");
+    expect(texts()).toEqual([
+      "-7 commissioning.pu",
+      "-2 commissioning.pu",
+    ]);
+    cleanup();
+
+    // All 5 taken off: nothing is left to order.
+    const everything = corrected(-11.7);
+    api.summaryRetrieve.mockReturnValue(everything);
+    renderPage();
+    await screen.findByText("commissioning.purchase_list");
+    expect(texts()).toEqual([
+      "-5 commissioning.pu",
+      "",
+    ]);
   });
 
   it("shows each row's supplier, to pick on a new row only, until the list is one supplier's", async () => {
@@ -887,6 +929,16 @@ describe("PurchaseList PDF", () => {
       packagingUnits: { whole: "2", fraction: "" },
       note: "apples this week",
     });
+  });
+
+  it("prints the need in the article's unit without an amount per PU, next week's once ticked", async () => {
+    const need = { id: "cur-o", share_article: "art-o", theoretical_purchase_amount: 7 };
+    api.summaryRetrieve.mockReturnValue(settled([summaryRow({ ...need, amount_per_pu: null })]));
+    renderPage();
+    const printed = () => (pdfGenerator.props?.rows as { amountInUnit?: unknown }[])[0]?.amountInUnit;
+    expect(printed()).toEqual({ whole: "7", fraction: "" });
+    await includeNextWeek();
+    expect(printed()).toEqual({ whole: "14", fraction: "" });
   });
 });
 

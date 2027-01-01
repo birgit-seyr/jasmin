@@ -229,11 +229,11 @@ describe("useBoxCombinationColumns cells", () => {
     expect(leaf().render?.(value, record, 0)).toBe(shown);
   });
 
-  it("draws the cells with the caller's renderer when given one", () => {
+  it("draws the cells with the caller's renderer when given one, naming the column", () => {
     const renderCell = vi.fn(() => "x");
 
     expect(leaf({ renderCell }).render?.(4, record, 3)).toBe("x");
-    expect(renderCell).toHaveBeenCalledWith(4, record, 3);
+    expect(renderCell).toHaveBeenCalledWith(4, record, 3, "c-veg-m");
   });
 
   it("keeps the columns while the input stays the same", () => {

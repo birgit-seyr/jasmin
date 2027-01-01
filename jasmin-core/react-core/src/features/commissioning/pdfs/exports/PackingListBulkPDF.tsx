@@ -1,5 +1,7 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { TFunction } from "i18next";
+import { rowBackups, type RowBackup } from "@features/commissioning/utils/packingBackups";
+import { splitAtDecimalMark } from "@features/commissioning/utils/splitNumber";
 import {
   articleSheetStyles,
   DayListFooter,
@@ -8,7 +10,11 @@ import {
   UNIT_WIDTH,
   type ListDay,
 } from "./articleSheet";
-import { SheetTickBox, type TenantInfo } from "./ListPDFSharedComponents";
+import {
+  SheetFigures,
+  SheetTickBox,
+  type TenantInfo,
+} from "./ListPDFSharedComponents";
 import { pdfTheme } from "./pdfTheme";
 import { rowStyle, sheetStyles } from "./sheetBase";
 
@@ -19,6 +25,24 @@ const styles = StyleSheet.create({
     fontWeight: 700,
     letterSpacing: -0.2,
     color: pdfTheme.colors.sheet.ink,
+  },
+  // An article's line with its backups under it, ruled under the last of them.
+  row: { flexDirection: "column", alignItems: "stretch" },
+  // With the rule under it as high as a row of ``articleSheetStyles``.
+  articleLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 26.25,
+    paddingVertical: 3,
+  },
+  backupLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingBottom: 4.5,
+  },
+  backupText: {
+    fontSize: 9,
+    color: pdfTheme.colors.sheet.secondary,
   },
 });
 
@@ -41,6 +65,7 @@ export interface PackingListBulkItem {
   /** The total as the page shows it, in the tenant's number format. */
   total_amount_text?: string;
   note?: string;
+  backups?: RowBackup[];
 }
 
 /** One station's list, starting a page of its own. */
@@ -85,43 +110,97 @@ function ColumnLabels({ showSize, t }: { showSize: boolean; t: TFunction }) {
   );
 }
 
+/** The article planned to replace the row's own, under it in smaller type. */
+function BackupLine({
+  backup,
+  showSize,
+  decimalChar,
+  t,
+}: {
+  backup: RowBackup;
+  showSize: boolean;
+  decimalChar: string;
+  t: TFunction;
+}) {
+  const { whole, fraction } = splitAtDecimalMark(
+    backup.total_amount_text ?? "",
+    decimalChar,
+  );
+  return (
+    <View style={styles.backupLine}>
+      <View style={columns.article}>
+        <Text style={styles.backupText}>
+          {`${t("commissioning.backup")}: ${backup.share_article_name}`}
+        </Text>
+      </View>
+      {showSize && (
+        <View style={columns.size}>
+          <Text style={styles.backupText}>{backup.size_label ?? ""}</Text>
+        </View>
+      )}
+      <View style={[articleSheetStyles.figures, columns.amount]}>
+        <SheetFigures
+          whole={whole}
+          fraction={fraction}
+          wholeWidth={60}
+          fractionWidth={21}
+          style={styles.backupText}
+        />
+        <Text style={articleSheetStyles.unit}>{backup.unit_label ?? ""}</Text>
+      </View>
+    </View>
+  );
+}
+
 function BulkRow({
   item,
   last,
   showSize,
   decimalChar,
+  t,
 }: {
   item: PackingListBulkItem;
   last: boolean;
   showSize: boolean;
   decimalChar: string;
+  t: TFunction;
 }) {
-  const { row } = articleSheetStyles;
   return (
-    <View style={rowStyle(last, row)} wrap={false}>
-      <View style={columns.article}>
-        <Text style={articleSheetStyles.article}>
-          {item.share_article_name ?? ""}
-        </Text>
-      </View>
-      {showSize && (
-        <View style={columns.size}>
-          <Text style={articleSheetStyles.size}>{item.size_label ?? ""}</Text>
+    <View style={rowStyle(last, styles.row)} wrap={false}>
+      <View style={styles.articleLine}>
+        <View style={columns.article}>
+          <Text style={articleSheetStyles.article}>
+            {item.share_article_name ?? ""}
+          </Text>
         </View>
-      )}
-      <SheetAmount
-        text={item.total_amount_text ?? ""}
-        unit={item.unit_label ?? ""}
-        decimalChar={decimalChar}
-        wholeWidth={60}
-        style={columns.amount}
-      />
-      <View style={columns.note}>
-        <Text style={articleSheetStyles.note}>{item.note ?? ""}</Text>
+        {showSize && (
+          <View style={columns.size}>
+            <Text style={articleSheetStyles.size}>{item.size_label ?? ""}</Text>
+          </View>
+        )}
+        <SheetAmount
+          text={item.total_amount_text ?? ""}
+          unit={item.unit_label ?? ""}
+          decimalChar={decimalChar}
+          wholeWidth={60}
+          style={columns.amount}
+        />
+        <View style={columns.note}>
+          <Text style={articleSheetStyles.note}>{item.note ?? ""}</Text>
+        </View>
+        <View style={articleSheetStyles.done}>
+          <SheetTickBox />
+        </View>
       </View>
-      <View style={articleSheetStyles.done}>
-        <SheetTickBox />
-      </View>
+      {rowBackups(item).map((backup, index) => (
+        <BackupLine
+          key={index}
+          backup={backup}
+          showSize={showSize}
+          decimalChar={decimalChar}
+          t={t}
+        />
+      ))}
     </View>
   );
 }
@@ -163,6 +242,7 @@ function StationPage({
             last={index === page.data.length - 1}
             showSize={showSize}
             decimalChar={decimalChar}
+            t={t}
           />
         ))}
       </View>
