@@ -27,10 +27,10 @@ from apps.authz.permissions import (
     RolePermissionsMixin,
     has_any_role,
 )
+from apps.shared.numbering_hooks import numbered_documents
 from apps.shared.packing_mode_hooks import check_packing_mode_switch
 from apps.shared.request_utils import auth_user, body, client_ip, request_tenant
 from core.serializers import ErrorResponseSerializer
-from core.throttling import TenantScopedRateThrottle
 
 from .errors import (
     CoopSharesBoundsInverted,
@@ -61,22 +61,6 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 # The "authz" logger routes to the security log.
 _security_log = logging.getLogger("authz")
-
-# Mapping: year-based setting field → (model import path, document type label)
-YEAR_BASED_SETTING_TO_MODEL: dict[str, tuple[str, str]] = {
-    "order_numbers_start_new_at_year_change": (
-        "apps.commissioning.models.Order",
-        "orders",
-    ),
-    "delivery_note_numbers_start_new_at_year_change": (
-        "apps.commissioning.models.DeliveryNoteReseller",
-        "delivery notes",
-    ),
-    "invoice_numbers_start_new_at_year_change": (
-        "apps.commissioning.models.InvoiceReseller",
-        "invoices",
-    ),
-}
 
 # Concrete TenantSettings columns the versioning machinery owns — a request
 # payload never assigns them.
@@ -464,26 +448,19 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
         new_settings_data: dict[str, Any],
     ) -> None:
         """Reject changing a year-based numbering setting once documents exist."""
-        for setting_field, (
-            model_path,
-            label,
-        ) in YEAR_BASED_SETTING_TO_MODEL.items():
+        for setting_field, (label, documents_exist) in numbered_documents().items():
             if setting_field not in new_settings_data:
                 continue
             current_value = (
                 getattr(current_settings, setting_field) if current_settings else False
             )
             new_value = new_settings_data[setting_field]
-            if new_value != current_value:
-                from django.utils.module_loading import import_string
-
-                model_class = import_string(model_path)
-                if model_class.objects.exists():
-                    raise YearNumberingLocked(
-                        f"The setting '{setting_field}' cannot be changed "
-                        f"because {label} already exist.",
-                        field=setting_field,
-                    )
+            if new_value != current_value and documents_exist():
+                raise YearNumberingLocked(
+                    f"The setting '{setting_field}' cannot be changed "
+                    f"because {label} already exist.",
+                    field=setting_field,
+                )
 
     @staticmethod
     def _validate_packing_mode_switch(
@@ -646,31 +623,13 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
     def locked_settings(self, request: Request) -> Response:
         """Return year-based numbering settings that cannot be changed
         because documents already exist for the calling tenant."""
-        locked: list[str] = []
-        for setting_field, (model_path, _label) in YEAR_BASED_SETTING_TO_MODEL.items():
-            from django.utils.module_loading import import_string
-
-            model_class = import_string(model_path)
-            if model_class.objects.exists():
-                locked.append(setting_field)
+        locked = [
+            setting_field
+            for setting_field, (_label, documents_exist) in numbered_documents().items()
+            if documents_exist()
+        ]
 
         return Response({"locked_settings": locked})
-
-
-class EmailConfigTestSendThrottle(TenantScopedRateThrottle):
-    """Scope-bound throttle for the ``test_email`` action.
-
-    Attached via ``@action(throttle_classes=[...])`` so the scope
-    applies only to the test-send action, not the rest of the
-    viewset's endpoints (which would otherwise share the rate
-    budget). The scope name matches
-    ``DEFAULT_THROTTLE_RATES["email_test_send"]`` and is shared with
-    the notification-template test-send — both are "send a test
-    email" capabilities, so one combined budget per user is the
-    point, not an accident.
-    """
-
-    scope = "email_test_send"
 
 
 class TenantEmailConfigViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
@@ -716,6 +675,13 @@ class TenantEmailConfigViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
         "reply_to_email",
         "accounting_email",
     )
+
+    def get_throttles(self):
+        # A test email really goes out, so a stolen login must not send them in
+        # a loop. The email-template editor's test send shares the limit.
+        if self.action == "test_email":
+            self.throttle_scope = "email_test_send"
+        return super().get_throttles()
 
     def get_queryset(self) -> QuerySet[TenantEmailConfig]:
         tenant = getattr(self.request, "tenant", None)
@@ -842,12 +808,7 @@ class TenantEmailConfigViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
             429: ErrorResponseSerializer,
         },
     )
-    @action(
-        detail=False,
-        methods=["post"],
-        url_path="test",
-        throttle_classes=[EmailConfigTestSendThrottle],
-    )
+    @action(detail=False, methods=["post"], url_path="test")
     def test_email(self, request: Request) -> Response:
         """Send a test email to verify the configuration works."""
         from .errors import (

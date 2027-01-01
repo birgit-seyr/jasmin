@@ -6,6 +6,7 @@ external-code-mapping plumbing they depend on.
 
 from __future__ import annotations
 
+import hashlib
 from datetime import date
 from decimal import Decimal
 
@@ -1965,6 +1966,70 @@ class TestAReplacedFileComesBack:
         _import(empty, week=15)
 
         assert _demand(15) == []
+
+
+@pytest.mark.django_db
+class TestTwoUploadsOfOneFileAtOnce:
+    """The second upload waits for the week's lock and then finds the first
+    one's batch."""
+
+    def test_the_weeks_lock_comes_before_every_other_query(self, import_world):
+        user = JasminUserFactory(roles=["office"])
+
+        with CaptureQueriesContext(connection) as queries:
+            ShareImportService.ingest_upload(
+                file_bytes=_week_csv(4, week=15),
+                original_filename="w15.csv",
+                year=2026,
+                delivery_week=15,
+                uploaded_by=user,
+            )
+
+        statements = [
+            query["sql"]
+            for query in queries.captured_queries
+            if not query["sql"].lstrip().upper().startswith(("SET ", "SAVEPOINT"))
+        ]
+        assert "pg_advisory_xact_lock" in statements[0]
+        assert "share_import:2026:15" in statements[0]
+
+    @pytest.mark.parametrize(
+        "status", [ShareImportBatch.STATUS_APPLIED, ShareImportBatch.STATUS_UPLOADED]
+    )
+    def test_an_upload_that_waited_finds_the_first_ones_batch(
+        self, import_world, monkeypatch, status
+    ):
+        data = _week_csv(4, week=15)
+        first: list[ShareImportBatch] = []
+
+        def wait_for_the_first_upload(key: str) -> None:
+            if not first:
+                first.append(
+                    ShareImportBatch.objects.create(
+                        file="share_imports/w15.csv",
+                        file_checksum=hashlib.sha256(data).hexdigest(),
+                        year=2026,
+                        delivery_week=15,
+                        status=status,
+                    )
+                )
+
+        monkeypatch.setattr(
+            "apps.commissioning.services.share_import_service"
+            ".acquire_advisory_xact_lock",
+            wait_for_the_first_upload,
+        )
+
+        if status == ShareImportBatch.STATUS_APPLIED:
+            with pytest.raises(ShareImportFileAlreadyUsed) as exc_info:
+                _ingest(data, week=15)
+            assert exc_info.value.details == {
+                "batch_id": first[0].pk,
+                "status": status,
+            }
+        else:
+            assert _ingest(data, week=15).pk == first[0].pk
+        assert ShareImportBatch.objects.count() == 1
 
 
 @pytest.mark.django_db

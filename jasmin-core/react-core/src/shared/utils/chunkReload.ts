@@ -17,9 +17,13 @@
  */
 
 import * as Sentry from "@sentry/react";
+import { reloadPage } from "./reloadPage";
 
 const RELOAD_AT_KEY = "chunk-reload-at";
-const RELOAD_WINDOW_MS = 10_000;
+// Long enough for a host application's page, which synchronises before it
+// loads: with a shorter window a chunk that is really missing would reload the
+// page for ever.
+const RELOAD_WINDOW_MS = 60_000;
 
 /** True if ``error`` is a failed dynamic import / chunk load (not a normal app
  * bug). Message-based so it works in the dev server too, where Vite's
@@ -39,7 +43,7 @@ export function isDynamicImportError(error: unknown): boolean {
  * Reload the page ONCE to recover a stale/failed chunk. Returns ``true`` if it
  * triggered a reload, ``false`` if the loop-guard blocked it.
  *
- * Guard: if we already reloaded for a chunk error within the last 10s and it's
+ * Guard: if we already reloaded for a chunk error within the last minute and it's
  * STILL failing, the chunk is genuinely broken (offline, blocked by an
  * extension, a real 404) — don't reload-storm; let the caller surface the
  * error instead.
@@ -64,6 +68,6 @@ export function reloadOnceForChunkError(error?: unknown): boolean {
     level: "warning",
     extra: { error: error instanceof Error ? error.message : String(error ?? "") },
   });
-  window.location.reload();
+  reloadPage();
   return true;
 }

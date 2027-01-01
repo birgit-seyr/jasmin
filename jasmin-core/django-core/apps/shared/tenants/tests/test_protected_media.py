@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 import pytest
 import time_machine
 from django.core import signing
+from django.core.files.base import ContentFile
 from django.test import RequestFactory, override_settings
 
 from core.protected_media import (
@@ -191,8 +192,15 @@ class TestProtectedMediaView:
         )
         assert response.headers["Content-Disposition"] == "attachment"
 
-    def test_debug_streams_the_file_directly(self, tenant, tmp_path, settings):
-        settings.DEBUG = True
+    @pytest.fixture(params=["debug", "inside_a_host"])
+    def django_sends_media(self, request, settings):
+        """The two deployments without jasmin's nginx in front."""
+        settings.DEBUG = request.param == "debug"
+        if request.param == "inside_a_host":
+            settings.JASMIN_HOST = "tapir"
+
+    @pytest.mark.usefixtures("django_sends_media")
+    def test_django_streams_the_file_directly(self, tenant, tmp_path, settings):
         settings.MEDIA_ROOT = tmp_path
         (tmp_path / "test_tenants").mkdir()
         file_path = tmp_path / "test_tenants" / "note.pdf"
@@ -202,10 +210,13 @@ class TestProtectedMediaView:
         response = self._get(path, token=sign_media_path(path))
         assert response.status_code == 200
         assert b"".join(response.streaming_content) == b"%PDF-1.7 test"
+        assert "X-Accel-Redirect" not in response.headers
         assert response.headers["Content-Disposition"].startswith("inline")
 
-    def test_debug_streams_other_files_as_attachments(self, tenant, tmp_path, settings):
-        settings.DEBUG = True
+    @pytest.mark.usefixtures("django_sends_media")
+    def test_django_streams_other_files_as_attachments(
+        self, tenant, tmp_path, settings
+    ):
         settings.MEDIA_ROOT = tmp_path
         (tmp_path / "test_tenants").mkdir()
         file_path = tmp_path / "test_tenants" / "RE-2026-001.xml"
@@ -219,22 +230,60 @@ class TestProtectedMediaView:
         assert response.headers["Content-Disposition"] == "attachment"
         response.close()
 
-    def test_debug_missing_file_is_404(self, tenant, tmp_path, settings):
-        settings.DEBUG = True
+    @pytest.mark.usefixtures("django_sends_media")
+    @pytest.mark.parametrize(
+        ("name", "csp"),
+        [("note.pdf", None), ("RE-2026-001.xml", "sandbox; default-src 'none'")],
+    )
+    def test_django_sends_the_headers_nginx_adds(
+        self, tenant, tmp_path, settings, name, csp
+    ):
+        settings.MEDIA_ROOT = tmp_path
+        (tmp_path / "test_tenants").mkdir()
+        (tmp_path / "test_tenants" / name).write_bytes(b"content")
+
+        path = f"test_tenants/{name}"
+        response = self._get(path, token=sign_media_path(path))
+        response.close()
+        assert response.status_code == 200
+        assert response.headers["Cache-Control"] == "private, max-age=2592000"
+        assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert response.headers["X-Frame-Options"] == "SAMEORIGIN"
+        assert response.headers.get("Content-Security-Policy") == csp
+
+    def test_a_host_without_the_tenant_media_setting_serves_what_it_stored(
+        self, tenant, tmp_path, settings
+    ):
+        settings.DEBUG = False
+        settings.JASMIN_HOST = "tapir"
+        settings.MEDIA_ROOT = tmp_path
+        del settings.MULTITENANT_RELATIVE_MEDIA_ROOT
+        storage = SignedTenantFileSystemStorage()
+        name = storage.save("invoicesresellers/RE-1.pdf", ContentFile(b"%PDF-1.7"))
+        assert (tmp_path / "test_tenants" / name).is_file()
+
+        url = urlsplit(storage.url(name))
+        response = self._get(
+            unquote(url.path.removeprefix("/media/")),
+            token=parse_qs(url.query)["st"][0],
+        )
+        assert response.status_code == 200
+        assert b"".join(response.streaming_content) == b"%PDF-1.7"
+
+    @pytest.mark.usefixtures("django_sends_media")
+    def test_a_missing_file_is_404(self, tenant, tmp_path, settings):
         settings.MEDIA_ROOT = tmp_path
         path = "test_tenants/gone.pdf"
         response = self._get(path, token=sign_media_path(path))
         assert response.status_code == 404
 
-    def test_debug_refuses_a_symlink_out_of_the_media_root(
-        self, tenant, tmp_path, settings
-    ):
+    @pytest.mark.usefixtures("django_sends_media")
+    def test_a_symlink_out_of_the_media_root_is_403(self, tenant, tmp_path, settings):
         media_root = tmp_path / "media"
         (media_root / "test_tenants").mkdir(parents=True)
         outside = tmp_path / "secret.pdf"
         outside.write_bytes(b"%PDF-1.7 secret")
         (media_root / "test_tenants" / "link.pdf").symlink_to(outside)
-        settings.DEBUG = True
         settings.MEDIA_ROOT = media_root
 
         path = "test_tenants/link.pdf"
@@ -286,7 +335,7 @@ def _map_value(entries: dict[str, str], value: str) -> str:
 class TestGatewayMediaHeaders:
     """nginx's half: nginx/nginx.conf.template in production, nginx.conf.local
     in dev. nginx does not carry a CSP header across the X-Accel-Redirect, so
-    the sandbox exists only in these configs."""
+    behind it the sandbox comes from these configs."""
 
     PROTECTED_MEDIA_DIRECTIVES = {
         "add_header Content-Security-Policy $protected_media_csp always;",

@@ -36,7 +36,6 @@ from apps.shared.request_utils import auth_user, request_tenant
 from core.errors import NotFoundError
 from core.pagination import OptionalLimitOffsetPagination
 from core.serializers import ErrorResponseSerializer
-from core.throttling import TenantScopedRateThrottle
 
 from .errors import (
     EmailDispatchFailed,
@@ -67,20 +66,6 @@ from .template_spec import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-class EmailTestSendThrottle(TenantScopedRateThrottle):
-    """Scope-bound throttle for the per-template ``test_send`` action.
-
-    DRF's ``ScopedRateThrottle`` keys off ``view.throttle_scope`` for
-    function views; on viewset actions we attach a custom throttle
-    class via ``@action(throttle_classes=[...])`` so the action
-    scope doesn't apply to the rest of the viewset's endpoints
-    (which would otherwise share the rate budget). The scope name
-    matches ``DEFAULT_THROTTLE_RATES["email_test_send"]``.
-    """
-
-    scope = "email_test_send"
 
 
 # Shared OpenAPI parameter for the ``?language=`` query string. Declared
@@ -211,6 +196,13 @@ class EmailTemplateViewSet(RolePermissionsMixin, viewsets.ViewSet):
     write_permission = IsAdmin
     lookup_field = "slug"
     lookup_value_regex = r"[\w.]+"
+
+    def get_throttles(self):
+        # A test email really goes out, so a stolen login must not send them in
+        # a loop. The email settings' test send shares the limit.
+        if self.action == "test_send":
+            self.throttle_scope = "email_test_send"
+        return super().get_throttles()
 
     @extend_schema(
         operation_id="notifications_email_templates_list",
@@ -350,12 +342,7 @@ class EmailTemplateViewSet(RolePermissionsMixin, viewsets.ViewSet):
             502: ErrorResponseSerializer,
         },
     )
-    @action(
-        detail=True,
-        methods=["post"],
-        url_path="test_send",
-        throttle_classes=[EmailTestSendThrottle],
-    )
+    @action(detail=True, methods=["post"], url_path="test_send")
     def test_send(self, request: Request, slug: str) -> Response:
         """Send a real email with the current saved template + sample context
         to the requesting user, or to the tenant's contact address when the

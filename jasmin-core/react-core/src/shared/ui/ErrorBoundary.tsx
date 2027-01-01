@@ -6,6 +6,7 @@ import {
   isDynamicImportError,
   reloadOnceForChunkError,
 } from "@shared/utils/chunkReload";
+import { reloadPage } from "@shared/utils/reloadPage";
 import i18n from "@shared/i18n";
 
 const { Paragraph, Title } = Typography;
@@ -77,10 +78,6 @@ export default class ErrorBoundary extends Component<Props, State> {
     }
   }
 
-  private handleReload = () => {
-    window.location.reload();
-  };
-
   private handleSignIn = () => {
     window.location.href = "/login";
   };
@@ -105,12 +102,16 @@ export default class ErrorBoundary extends Component<Props, State> {
               : i18n.t("errors.boundary.subtitle")}
           </Paragraph>
           <div className="error-boundary-actions">
-            <Button type="primary" onClick={this.handleReload}>
+            <Button type="primary" onClick={reloadPage}>
               {i18n.t("errors.boundary.reload")}
             </Button>
-            <Button onClick={this.handleSignIn}>
-              {i18n.t("errors.boundary.sign_in")}
-            </Button>
+            {/* In a host application's frame the host signs people in, and
+                the frame has no /login page. */}
+            {window.top === window && (
+              <Button onClick={this.handleSignIn}>
+                {i18n.t("errors.boundary.sign_in")}
+              </Button>
+            )}
           </div>
           {import.meta.env.DEV && (
             // Raw error messages can leak internals (API URLs, ids,

@@ -53,6 +53,13 @@ describe("reloadOnceForChunkError", () => {
     expect(reloadMock).toHaveBeenCalledTimes(1);
   });
 
+  it("doesn't reload again when the last reload took half a minute", () => {
+    window.sessionStorage.setItem("chunk-reload-at", String(Date.now() - 30_000));
+
+    expect(reloadOnceForChunkError()).toBe(false);
+    expect(reloadMock).not.toHaveBeenCalled();
+  });
+
   it("reports the reload it makes, with the failed import", () => {
     reloadOnceForChunkError(new Error("Failed to fetch dynamically imported module"));
     reloadOnceForChunkError(new Error("still failing"));

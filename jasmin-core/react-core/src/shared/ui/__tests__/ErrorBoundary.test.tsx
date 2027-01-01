@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("react-i18next", () => ({
@@ -37,6 +38,7 @@ describe("ErrorBoundary", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     sentry.captureReactException.mockClear();
     sentry.captureMessage.mockClear();
@@ -60,6 +62,34 @@ describe("ErrorBoundary", () => {
     const [reported, info] = sentry.captureReactException.mock.calls[0]!;
     expect(reported).toBe(error);
     expect(info.componentStack).toContain("Crash");
+  });
+
+  it("offers a reload and the sign-in page where there is no frame", async () => {
+    render(
+      <ErrorBoundary>
+        <Crash error={new Error("Cannot read properties of undefined")} />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByRole("button", { name: "Erneut anmelden" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Seite neu laden" }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads the host page from inside its frame, without a sign-in of its own", async () => {
+    const reloadHost = vi.fn();
+    vi.stubGlobal("top", { location: { reload: reloadHost } });
+
+    render(
+      <ErrorBoundary>
+        <Crash error={new Error("Cannot read properties of undefined")} />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Seite neu laden" }));
+    expect(reloadHost).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("reloads for a failed chunk import instead of reporting it as a crash", () => {

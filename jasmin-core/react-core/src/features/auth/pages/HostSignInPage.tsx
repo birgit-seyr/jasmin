@@ -1,6 +1,7 @@
 import { Button, Result } from "antd";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { reloadPage } from "@shared/utils/reloadPage";
 
 /** When this tab last reloaded the host page to renew the sign-in. */
 const LAST_RELOAD_KEY = "host-sign-in-reloaded-at";
@@ -27,28 +28,18 @@ function noteReload(): boolean {
   }
 }
 
-/** Reloads the page jasmin is embedded in, which renews the host's session or
- * shows the host's own sign-in. The two share an origin; should they not, the
- * page just stays put. */
-function reloadHostPage() {
-  try {
-    (window.top ?? window).location.reload();
-  } catch {
-    /* no-op */
-  }
-}
-
 /**
  * The sign-in page where jasmin has no logins of its own: the host application
  * signs people in. A session that ends here — the host's sign-in expired, or
- * jasmin's token couldn't be renewed — reloads the host page once; if that
- * happened a moment ago, the page offers the reload instead of looping.
+ * jasmin's token couldn't be renewed — reloads the host page once, which
+ * renews the host's session or shows its own sign-in; if that happened a
+ * moment ago, the page offers the reload instead of looping.
  */
 export default function HostSignInPage() {
   const { t } = useTranslation();
 
   useEffect(() => {
-    if (!reloadedRecently() && noteReload()) reloadHostPage();
+    if (!reloadedRecently() && noteReload()) reloadPage();
   }, []);
 
   return (
@@ -57,7 +48,7 @@ export default function HostSignInPage() {
       title={t("auth.host_sign_in.title")}
       subTitle={t("auth.host_sign_in.message")}
       extra={
-        <Button type="primary" onClick={reloadHostPage}>
+        <Button type="primary" onClick={reloadPage}>
           {t("auth.host_sign_in.reload")}
         </Button>
       }

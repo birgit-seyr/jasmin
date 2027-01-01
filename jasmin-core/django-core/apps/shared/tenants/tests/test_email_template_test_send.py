@@ -1,8 +1,8 @@
-"""Who an email template's test send may go to.
+"""Who an email template's test send may go to, and how often.
 
 The template's body is the admin's to write, so the endpoint holds the same
 recipient rule as the SMTP test send: the caller's own address or the tenant's
-contact address, never anyone else's.
+contact address, never anyone else's. The two also share one limit a minute.
 """
 
 from __future__ import annotations
@@ -87,3 +87,27 @@ class TestEmailTemplateTestSendRecipient:
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert resp.data["code"] == "email_config.test_recipient_not_allowed"
         assert not send_email.called
+
+
+@pytest.mark.django_db
+class TestEmailTemplateTestSendLimit:
+    def test_five_a_minute_together_with_the_email_settings_test(
+        self, admin_client, admin, send_email
+    ):
+        allowed = [admin_client.post(URL, {}, format="json") for _ in range(5)]
+
+        refused = admin_client.post(URL, {}, format="json")
+        mail_server_test = admin_client.post(
+            reverse("tenant_email_config-test-email"),
+            {"to_email": admin.email},
+            format="json",
+        )
+
+        assert [resp.status_code for resp in allowed] == [status.HTTP_200_OK] * 5
+        for resp in (refused, mail_server_test):
+            assert resp.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+            assert resp.headers["Retry-After"]
+        assert send_email.call_count == 5
+        # Only the test sends are limited.
+        templates = admin_client.get(reverse("email-template-list"))
+        assert templates.status_code == status.HTTP_200_OK

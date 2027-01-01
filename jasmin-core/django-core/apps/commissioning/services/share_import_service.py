@@ -79,6 +79,7 @@ from ..models import (
 )
 from ..models.managers import active_on_date_q
 from ..models.mixin import TimeBoundMixin
+from ..utils.iso_week_utils import next_iso_week
 from ..utils.read_only_week import first_writable_week
 from .delivery_cycle import filter_weeks_by_delivery_cycle
 
@@ -276,41 +277,46 @@ class ShareImportService:
         delivery_week: int,
         uploaded_by,
     ) -> ShareImportBatch:
-        # Here rather than in ``apply``: a host application uploads each week's
-        # file on every sync, and an unchanged one is refused below without
-        # reaching ``apply``.
-        cls._drop_estimates_of_imported_weeks()
+        with transaction.atomic():
+            # First, so that the second of two uploads of one file finds the
+            # first one's batch, and before the recompute's locks, as in ``apply``.
+            acquire_advisory_xact_lock(f"share_import:{year}:{delivery_week}")
+            # Here rather than in ``apply``: a host application uploads each
+            # week's file on every sync, and an unchanged one is refused below
+            # without reaching ``apply``.
+            cls._drop_estimates_of_imported_weeks()
 
-        checksum = hashlib.sha256(file_bytes).hexdigest()
+            checksum = hashlib.sha256(file_bytes).hexdigest()
 
-        # A replaced file may come back, as when a change is undone: it becomes
-        # a batch of its own, and the superseded one stays as history.
-        existing = (
-            ShareImportBatch.objects.filter(
-                year=year, delivery_week=delivery_week, file_checksum=checksum
+            # A replaced file may come back, as when a change is undone: it
+            # becomes a batch of its own, and the superseded one stays as history.
+            existing = (
+                ShareImportBatch.objects.filter(
+                    year=year, delivery_week=delivery_week, file_checksum=checksum
+                )
+                .exclude(status=ShareImportBatch.STATUS_SUPERSEDED)
+                .first()
             )
-            .exclude(status=ShareImportBatch.STATUS_SUPERSEDED)
-            .first()
-        )
-        if existing is not None:
-            # Idempotent: the same bytes for the same week are the same batch.
-            # Once that batch is applied, though, handing it back reads as a
-            # fresh upload while every later stage refuses it — a green toast
-            # in front of a dead Apply button. Say so instead.
-            cls.assert_file_not_already_used(existing)
-            return existing
+            if existing is None:
+                batch = ShareImportBatch(
+                    year=year,
+                    delivery_week=delivery_week,
+                    file_checksum=checksum,
+                    original_filename=original_filename,
+                    created_by=uploaded_by,
+                    status=ShareImportBatch.STATUS_UPLOADED,
+                )
+                batch.file.save(original_filename, ContentFile(file_bytes), save=False)
+                batch.save()
+                return batch
 
-        batch = ShareImportBatch(
-            year=year,
-            delivery_week=delivery_week,
-            file_checksum=checksum,
-            original_filename=original_filename,
-            created_by=uploaded_by,
-            status=ShareImportBatch.STATUS_UPLOADED,
-        )
-        batch.file.save(original_filename, ContentFile(file_bytes), save=False)
-        batch.save()
-        return batch
+        # Idempotent: the same bytes for the same week are the same batch. Once
+        # that batch is applied, though, handing it back reads as a fresh upload
+        # while every later stage refuses it — a green toast in front of a dead
+        # Apply button. Say so instead, and outside the block: raised in it, the
+        # refusal would bring the dropped estimates back.
+        cls.assert_file_not_already_used(existing)
+        return existing
 
     # ---- 2. parse + validate ---------------------------------------------
 
@@ -587,7 +593,7 @@ class ShareImportService:
         cls._lock_week_and_reread_status(batch)
         # The seed below replaces the next week's demand, so that week is locked
         # too: after the own one, the order in which every apply takes the two.
-        next_year, next_week = cls._next_iso_week(batch.year, batch.delivery_week)
+        next_year, next_week = next_iso_week(batch.year, batch.delivery_week)
         acquire_advisory_xact_lock(f"share_import:{next_year}:{next_week}")
         if batch.status not in {
             ShareImportBatch.STATUS_PREVIEW_READY,
@@ -705,14 +711,6 @@ class ShareImportService:
         )
         recompute_shares(share_ids)
 
-    @staticmethod
-    def _next_iso_week(year: int, week: int) -> tuple[int, int]:
-        """The ISO ``(year, week)`` after ``(year, week)`` — delegates to the
-        shared ``iso_week_utils.next_iso_week`` (handles 52/53-week rollover)."""
-        from ..utils.iso_week_utils import next_iso_week
-
-        return next_iso_week(year, week)
-
     @classmethod
     def _seed_next_week_estimate(
         cls, *, batch: ShareImportBatch, rows: list[ParsedRow]
@@ -724,7 +722,7 @@ class ShareImportService:
         no rows because nothing is delivered then. Otherwise a prior estimate
         is replaced with the fresh copy; ``True`` then, for the caller's recompute.
         """
-        next_year, next_week = cls._next_iso_week(batch.year, batch.delivery_week)
+        next_year, next_week = next_iso_week(batch.year, batch.delivery_week)
 
         if ShareImportBatch.objects.filter(
             year=next_year,

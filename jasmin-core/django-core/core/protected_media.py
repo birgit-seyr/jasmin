@@ -8,8 +8,10 @@ fetch tenant documents). Instead:
    out. One override point — no serializer changes anywhere.
 2. ``protected_media_view`` validates the token and hands the actual
    file transfer back to nginx via ``X-Accel-Redirect`` (internal
-   location ``/_protected_media/``). Under ``DEBUG`` it streams the
-   file itself so plain ``runserver`` works.
+   location ``/_protected_media/``). Under ``DEBUG``, so that plain
+   ``runserver`` works, and inside a host application, whose proxy
+   doesn't know that location, it streams the file itself and sets the
+   headers nginx adds to media.
 
 Why capability URLs instead of session auth: media is fetched by the
 browser itself (``<img src>``, ``window.open``) — those requests carry
@@ -47,6 +49,7 @@ from django.http import (
 )
 from django_tenants.files.storage import TenantFileSystemStorage
 
+from apps.shared.host_capabilities import STANDALONE, jasmin_host
 from core.tenant_db import connection
 
 _SALT = "protected-media"
@@ -179,8 +182,11 @@ def protected_media_view(request: HttpRequest, path: str) -> HttpResponseBase:
     if path_schema != connection.schema_name:
         return HttpResponseForbidden("Media path does not match this tenant.")
 
+    inline = PurePosixPath(path).suffix.lower() in INLINE_MEDIA_SUFFIXES
     response: HttpResponseBase
-    if settings.DEBUG:
+    # Only jasmin's own nginx understands X-Accel-Redirect; through any other
+    # proxy the browser would get an empty page.
+    if settings.DEBUG or jasmin_host() != STANDALONE:
         media_root = Path(settings.MEDIA_ROOT).resolve()
         file_path = (media_root / path).resolve()
         # The path checks above already refuse a traversal; resolving catches a
@@ -190,6 +196,12 @@ def protected_media_view(request: HttpRequest, path: str) -> HttpResponseBase:
         if not file_path.is_file():
             return HttpResponseNotFound("No such media file.")
         response = FileResponse(file_path.open("rb"))
+        # What nginx adds at the internal location.
+        response.headers["Cache-Control"] = "private, max-age=2592000"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+        if not inline:
+            response.headers["Content-Security-Policy"] = "sandbox; default-src 'none'"
     else:
         response = HttpResponse()
         # Drop Django's default ``text/html`` so nginx derives the type
@@ -197,7 +209,7 @@ def protected_media_view(request: HttpRequest, path: str) -> HttpResponseBase:
         del response.headers["Content-Type"]
         response.headers["X-Accel-Redirect"] = quote(INTERNAL_MEDIA_LOCATION + path)
 
-    if PurePosixPath(path).suffix.lower() not in INLINE_MEDIA_SUFFIXES:
+    if not inline:
         # No filename, so the name an ``<a download>`` link asks for wins. nginx
         # carries this header across the X-Accel-Redirect.
         response.headers["Content-Disposition"] = "attachment"

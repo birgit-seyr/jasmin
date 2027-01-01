@@ -866,8 +866,8 @@ REST_FRAMEWORK = {
         # limit like 2/hour locks the tab out after a couple of opens. 30/hour
         # matches normal tab usage while still capping a runaway client.
         "gdpr_sar_export": "30/hour",
-        # Test-send in the email-template editor sends a real mail.
-        # A compromised office account could use it as a spam relay.
+        # Shared by the test sends of the email settings and the template editor:
+        # each sends a real mail, and a compromised admin must not loop them.
         # 5/minute matches "I'm iterating on the wording" cadence.
         "email_test_send": "5/minute",
         # Invitation verify/accept and the waiting-list offer links are

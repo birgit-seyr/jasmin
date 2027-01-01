@@ -29,6 +29,7 @@ from __future__ import annotations
 from unittest import mock
 
 import pytest
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -51,9 +52,12 @@ def admin(tenant):
 
 @pytest.fixture()
 def admin_client(admin, tenant_host):
+    # The test sends are throttled through the cache.
+    cache.clear()
     client = APIClient(HTTP_HOST=tenant_host)
     client.force_authenticate(user=admin)
-    return client
+    yield client
+    cache.clear()
 
 
 def _make_config(tenant) -> TenantEmailConfig:
@@ -155,18 +159,28 @@ class TestTenantSmtpTestSend:
 
         assert not send_email.called
 
-    def test_throttle_is_attached_to_the_action(self):
-        """A throttle on the action keeps the (allowlisted) test send
-        from being driven in a loop. Scope shared with the template
-        editor's test send."""
-        from apps.shared.tenants.viewsets import (
-            EmailConfigTestSendThrottle,
-            TenantEmailConfigViewSet,
-        )
+    def test_the_sixth_test_within_a_minute_is_refused(
+        self, admin_client, admin, tenant
+    ):
+        """The limit keeps the (allowlisted) test send from being driven in a
+        loop; the rest of the email settings stays open."""
+        _make_config(tenant)
 
-        throttles = TenantEmailConfigViewSet.test_email.kwargs["throttle_classes"]
-        assert EmailConfigTestSendThrottle in throttles
-        assert EmailConfigTestSendThrottle.scope == "email_test_send"
+        with mock.patch.object(
+            EmailService, "send_email", autospec=True, return_value=True
+        ) as send_email:
+            allowed = [
+                admin_client.post(URL, {"to_email": admin.email}, format="json")
+                for _ in range(5)
+            ]
+            refused = admin_client.post(URL, {"to_email": admin.email}, format="json")
+
+        assert [resp.status_code for resp in allowed] == [status.HTTP_200_OK] * 5
+        assert refused.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert refused.headers["Retry-After"]
+        assert send_email.call_count == 5
+        config = admin_client.get(reverse("tenant_email_config-list"))
+        assert config.status_code == status.HTTP_200_OK
 
     def test_happy_path_routes_through_email_service(self, admin_client, admin, tenant):
         config = _make_config(tenant)

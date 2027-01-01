@@ -156,3 +156,22 @@ class CommissioningConfig(AppConfig):
 
         set_packing_mode_source(packing_mode_of_tenant)
         set_packing_mode_switch_guard(refuse_packing_mode_switch)
+
+        # The tenant settings keep the yearly numbering of a kind of document
+        # fixed once one exists. ``exists`` is passed uncalled: it queries on
+        # each call, in the schema active then.
+        from apps.shared.numbering_hooks import register_numbered_documents
+
+        register_numbered_documents(
+            "order_numbers_start_new_at_year_change", "orders", Order.objects.exists
+        )
+        register_numbered_documents(
+            "delivery_note_numbers_start_new_at_year_change",
+            "delivery notes",
+            DeliveryNoteReseller.objects.exists,
+        )
+        register_numbered_documents(
+            "invoice_numbers_start_new_at_year_change",
+            "invoices",
+            InvoiceReseller.objects.exists,
+        )
