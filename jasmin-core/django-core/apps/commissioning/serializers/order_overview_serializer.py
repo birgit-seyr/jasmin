@@ -27,6 +27,9 @@ class CombinedOrderOverviewSerializer(serializers.Serializer):
     delivery_note_prefix = serializers.CharField(allow_null=True)
     delivery_note_date = serializers.DateField(allow_null=True)
     delivery_note_is_finalized = serializers.BooleanField()
+    delivery_note_has_file = serializers.BooleanField(
+        help_text="As invoice_has_file, for the delivery note's PDF."
+    )
     delivery_note_has_been_sent_to_reseller = serializers.BooleanField()
     delivery_note_has_been_sent_to_reseller_at = serializers.DateTimeField(
         allow_null=True

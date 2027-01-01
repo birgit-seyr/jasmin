@@ -143,9 +143,6 @@ export default function Invoices() {
   });
 
   const { monthFormat } = useDateFormat();
-  const documentColumns = useResellerDocumentColumns({
-    withDeliveryNoteDownload: true,
-  });
 
   const listParams = useMemo<CommissioningOrdersOverviewListParams>(
     () => ({
@@ -187,25 +184,20 @@ export default function Invoices() {
     handleInvoicesCreated,
     handleSummaryInvoiceCreated,
     handleInvoicesFinalized,
-    storingInvoiceIds,
+    storingDocumentIds,
   } = useInvoiceDocuments(orders, refreshRows);
+  const documentColumns = useResellerDocumentColumns({
+    withDeliveryNoteDownload: true,
+    storingDocumentIds,
+  });
 
   // Derive table rows directly from the query result. The table is
   // read-only (READ_ONLY_PERMISSION below), so there's no need to mirror
   // ordersData into local state — that would cost an extra render cycle and
   // create a stale-state timing trap in tests.
   const data = useMemo<InvoiceOverviewRow[]>(
-    () =>
-      orders.map((item) => ({
-        ...item,
-        // An invoice whose PDF is being made right now isn't missing one.
-        ...(item.invoice_id !== null &&
-        storingInvoiceIds.includes(item.invoice_id)
-          ? { invoice_has_file: true }
-          : {}),
-        key: item.id,
-      })),
-    [orders, storingInvoiceIds],
+    () => orders.map((item) => ({ ...item, key: item.id })),
+    [orders],
   );
 
   const filteredData = useMemo(() => {

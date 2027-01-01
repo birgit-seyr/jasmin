@@ -177,6 +177,9 @@ vi.mock("@shared/ui", async () => ({
   ),
   ViewDetailsButton: () => <button>view-details</button>,
   ToolTipIcon: () => null,
+  StatusTag: ({ children }: { children?: React.ReactNode }) => (
+    <span>{children}</span>
+  ),
   // The page renders ``BulkActionButton`` directly with apiFunction +
   // selectedIds. We mirror just enough of its real behaviour to surface
   // the catch → notify.error path — that's the FinalizedError plan item.
@@ -227,7 +230,7 @@ vi.mock("@shared/ui", async () => ({
 
 // EditableTable stub: expose a "select-first-row" button so we can drive
 // rowSelection without dragging the real table behaviour into this test, and
-// render each row's action buttons.
+// render each row's delivery note number and action buttons.
 vi.mock("@shared/tables", async () => {
   // wrapApiFunctions is pure (type-only deps) — use the real one.
   const { wrapApiFunctions } = await import(
@@ -259,6 +262,11 @@ vi.mock("@shared/tables", async () => {
         <span data-testid="row-count">{initialData?.length ?? 0}</span>
         {initialData?.map((row) => (
           <div key={row.id}>
+            <div data-testid="delivery-note-number">
+              {columns
+                ?.find((column) => column.dataIndex === "delivery_note_number")
+                ?.render?.(undefined, row)}
+            </div>
             {columns
               ?.find((column) => column.dataIndex === "actions")
               ?.render?.(undefined, row)}
@@ -475,6 +483,37 @@ describe("bulk finalize button", () => {
     expect(id).toBe("dn-7");
     expect(tenant).toEqual({ tenant_language: "fr" });
     expect(loadTenantLanguageT).toHaveBeenCalledWith({ tenant_language: "fr" });
+  });
+
+  it("calls a delivery note's PDF missing once making it failed, not while it is being made", async () => {
+    const MISSING = "commissioning.delivery_note_pdf_missing_tag";
+    let rows = [makeRow()];
+    ordersOverviewListHookMock.mockImplementation(() => ({ data: rows, refetch: vi.fn() }));
+    // The server finalizes the delivery note; its PDF is stored only afterwards.
+    bulkFinalizeMock.mockImplementation(() => {
+      rows = [makeRow({ delivery_note_is_finalized: true, delivery_note_has_file: false })];
+      return Promise.resolve({ results: [{ success: true, delivery_note_id: "dn-7" }] });
+    });
+    let failPdf: (reason: Error) => void = () => {};
+    vi.mocked(generateAndUploadDeliveryNotePDF).mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        failPdf = reject;
+      }),
+    );
+    renderPage();
+
+    await userEvent.click(screen.getByText("select-all"));
+    await userEvent.click(screen.getByTestId(FINALIZE_BUTTON_TESTID));
+
+    await waitFor(() => expect(generateAndUploadDeliveryNotePDF).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("delivery-note-number")).toHaveTextContent("commissioning.finalized");
+    expect(screen.getByTestId("delivery-note-number")).not.toHaveTextContent(MISSING);
+
+    failPdf(new Error("render failed"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("delivery-note-number")).toHaveTextContent(MISSING),
+    );
   });
 
   it.each([

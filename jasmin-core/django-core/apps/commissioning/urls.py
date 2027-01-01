@@ -13,6 +13,7 @@ from .views import (
     BulkSendDocumentsViaEmailView,
     BulkSendInvoiceRemindersViaEmailView,
     BulkSendOffersViaEmailView,
+    BulkSendPaymentReceiptsViaEmailView,
     BulkSetToPaidDocumentsView,
     BulkUnfinalizeShareContentView,
     BulkUnfinalizeView,
@@ -534,6 +535,11 @@ urlpatterns = [
         "bulk_send_offers_via_email/",
         BulkSendOffersViaEmailView.as_view(),
         name="bulk_send_offers_via_email",
+    ),
+    path(
+        "bulk_send_payment_receipts_via_email/",
+        BulkSendPaymentReceiptsViaEmailView.as_view(),
+        name="bulk_send_payment_receipts_via_email",
     ),
     path(
         "upload_offer_pdf/",

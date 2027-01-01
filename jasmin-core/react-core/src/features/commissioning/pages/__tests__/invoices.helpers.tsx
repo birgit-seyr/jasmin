@@ -144,8 +144,8 @@ export async function sharedUiStubs(notify: {
 /**
  * The ``@shared/tables`` of the page. The EditableTable stub renders the FIRST
  * row's actions column so the per-row Storno button (and any other row-level
- * controls) are reachable from the test, and exposes a "select-all" button for
- * bulk wiring tests.
+ * controls) are reachable from the test, and its invoice and delivery note
+ * numbers, and exposes a "select-all" button for bulk wiring tests.
  */
 export async function sharedTablesStubs() {
   // wrapApiFunctions is pure (type-only deps) — use the real one. So is the
@@ -184,6 +184,9 @@ export async function sharedTablesStubs() {
       });
       const actionsCol = columns?.find((c) => c.key === "actions");
       const invoiceNumberCol = columns?.find((c) => c.key === "invoice_number");
+      const deliveryNoteNumberCol = columns?.find(
+        (c) => c.key === "delivery_note_number",
+      );
       return (
         <div data-testid="editable-table">
           <button
@@ -208,6 +211,11 @@ export async function sharedTablesStubs() {
           {rows[0] && invoiceNumberCol?.render && (
             <div data-testid="row-invoice-number">
               {invoiceNumberCol.render(rows[0].invoice_number, rows[0])}
+            </div>
+          )}
+          {rows[0] && deliveryNoteNumberCol?.render && (
+            <div data-testid="row-delivery-note-number">
+              {deliveryNoteNumberCol.render(rows[0].delivery_note_number, rows[0])}
             </div>
           )}
         </div>

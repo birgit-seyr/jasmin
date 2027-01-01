@@ -23,7 +23,7 @@ from apps.shared.tenants.email_service import (
 )
 
 from .bulk_email_job import create_send_record_idempotent, emit_progress
-from .send_failures import SendFailure, order_send_failure
+from .send_failures import SendFailure, order_send_failure, orders_not_found
 
 logger = logging.getLogger(__name__)
 
@@ -227,24 +227,14 @@ def bulk_send_invoice_reminders(
     from apps.commissioning.models import Order
     from apps.commissioning.services import InvoiceService
 
-    orders = Order.objects.filter(id__in=order_ids).select_related(
-        "delivery_note", "reseller", "reseller__contact"
+    orders = list(
+        Order.objects.filter(id__in=order_ids).select_related(
+            "delivery_note", "reseller", "reseller__contact"
+        )
     )
 
     results: list[dict[str, Any]] = []
-    errors: list[dict[str, Any]] = []
-
-    if not orders.exists():
-        return {
-            "total_processed": len(order_ids),
-            "successful": 0,
-            "failed": 0,
-            "results": results,
-            "errors": [
-                {"order_id": order_id, **SendFailure.ORDER_NOT_FOUND.row_fields()}
-                for order_id in order_ids
-            ],
-        }
+    errors = orders_not_found(order_ids, orders)
 
     by_reseller: dict[str, dict[str, Any]] = defaultdict(
         lambda: {"reseller": None, "invoices": []}

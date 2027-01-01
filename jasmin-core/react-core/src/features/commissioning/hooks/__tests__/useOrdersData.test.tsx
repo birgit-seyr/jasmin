@@ -735,6 +735,92 @@ describe("useOrdersData order note", () => {
       note: "Leave at the back door",
     });
   });
+
+  describe("with a save answered late", () => {
+    const NOTE = "Leave at the back door";
+    const unavailable = { isAxiosError: true, response: { status: 503, data: {} } };
+
+    /** Types a note into reseller-1's order and waits until its save is on the
+     *  way; reseller-2 has an order of its own. */
+    async function renderWithSaveOnItsWay() {
+      api.orderContents.mockImplementation(async ({ reseller }: { reseller: string }) => ({
+        items: [CARROTS],
+        order: { ...ORDER, order_id: reseller === "reseller-2" ? "order-2" : "order-1" },
+        orders_delivery_day_defaults: NO_DAY_DEFAULTS,
+      }));
+      let succeed: (answer: unknown) => void = () => {};
+      let fail: (error: unknown) => void = () => {};
+      api.setOrderNote.mockResolvedValue({}).mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            succeed = resolve;
+            fail = reject;
+          }),
+      );
+      const view = await renderLoadedOrder();
+      act(() => view.result.current.setOrderNote(NOTE));
+      await waitFor(() => expect(api.setOrderNote).toHaveBeenCalledTimes(1), {
+        timeout: 3000,
+      });
+      return {
+        ...view,
+        succeed: () => act(async () => succeed({})),
+        fail: () => act(async () => fail(unavailable)),
+      };
+    }
+
+    async function openOtherOrder(result: { current: ReturnType<typeof useOrdersData> }) {
+      act(() => result.current.setSelectedReseller("reseller-2"));
+      await waitFor(() => expect(result.current.orderState.orderId).toBe("order-2"));
+    }
+
+    it("names the order note when it fails after the office opened another order", async () => {
+      const { result, unmount, fail } = await renderWithSaveOnItsWay();
+      await openOtherOrder(result);
+
+      await fail();
+
+      expect(notifyMock.error).toHaveBeenCalledTimes(1);
+      expect(notifyMock.error).toHaveBeenCalledWith("commissioning.order_note_save_failed");
+      // Nothing of it waits to be sent from the other order.
+      unmount();
+      expect(api.setOrderNote).toHaveBeenCalledTimes(1);
+    });
+
+    it("names the order note when it fails after the page was left", async () => {
+      const { unmount, fail } = await renderWithSaveOnItsWay();
+      unmount();
+
+      await fail();
+
+      expect(notifyMock.error).toHaveBeenCalledWith("commissioning.order_note_save_failed");
+      expect(api.setOrderNote).toHaveBeenCalledTimes(1);
+    });
+
+    it("still saves the same text as the note of the order opened meanwhile", async () => {
+      const { result, succeed } = await renderWithSaveOnItsWay();
+      await openOtherOrder(result);
+      await succeed();
+
+      act(() => result.current.setOrderNote(NOTE));
+
+      await waitFor(
+        () => expect(api.setOrderNote).toHaveBeenLastCalledWith("order-2", { note: NOTE }),
+        { timeout: 3000 },
+      );
+    });
+
+    it("keeps the text typed while the failed save was on its way", async () => {
+      const { result, unmount, fail } = await renderWithSaveOnItsWay();
+      act(() => result.current.setOrderNote("Ring twice"));
+      await fail();
+
+      unmount();
+
+      expect(api.setOrderNote).toHaveBeenCalledTimes(2);
+      expect(api.setOrderNote).toHaveBeenLastCalledWith("order-1", { note: "Ring twice" });
+    });
+  });
 });
 
 describe("useOrdersData PDFs after finalizing", () => {

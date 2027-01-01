@@ -11,7 +11,12 @@ from typing import Any
 from django.db import DatabaseError
 
 from .bulk_email_job import emit_progress
-from .send_failures import SendFailure, order_send_failure, send_failure
+from .send_failures import (
+    SendFailure,
+    order_send_failure,
+    orders_not_found,
+    send_failure,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,16 +49,7 @@ def bulk_send_documents(
             "delivery_note", "reseller"
         )
     )
-    found = {str(order.id) for order in orders}
-    errors: list[dict[str, Any]] = [
-        {
-            "order_id": str(order_id),
-            "order_number": None,
-            **SendFailure.ORDER_NOT_FOUND.row_fields(),
-        }
-        for order_id in order_ids
-        if str(order_id) not in found
-    ]
+    errors = orders_not_found(order_ids, orders)
     results: list[dict[str, Any]] = []
     invoice_by_delivery_note = (
         InvoiceService.get_invoices_for_delivery_notes(

@@ -51,7 +51,6 @@ export default function DeliveryNotes() {
 
   const { t } = useTranslation();
   const tenantT = useTenantLanguageT();
-  const documentColumns = useResellerDocumentColumns();
 
   const listParams = useMemo<CommissioningOrdersOverviewListParams>(
     () => ({
@@ -113,8 +112,9 @@ export default function DeliveryNotes() {
   const refreshOrders = useCallback(() => {
     void refetchOrders();
   }, [refetchOrders]);
-  const { finalizeDeliveryNotes, handleDeliveryNotesFinalized } =
-    useDeliveryNoteDocuments(refreshOrders);
+  const { finalizeDeliveryNotes, handleDeliveryNotesFinalized, storingDocumentIds } =
+    useDeliveryNoteDocuments(refetchOrders);
+  const documentColumns = useResellerDocumentColumns({ storingDocumentIds });
 
   // Delivery-note ids of the selected rows that carry a finalized delivery
   // note — the only ones with a stored PDF to bundle into the bulk ZIP.

@@ -52,6 +52,7 @@ import {
 import type { OfferGroupOption } from "@features/commissioning/hooks/useOfferGroups";
 import { notify } from "@shared/utils";
 import { getErrorMessage, getServerErrorMessage } from "@shared/utils/apiError";
+import { writeSavedRowIntoQuery } from "@shared/utils/writeIntoQuery";
 
 const RESELLER_LIST_PARAMS: CommissioningResellersListParams = {
   is_reseller: true,
@@ -139,10 +140,11 @@ export default function ListResellers() {
   // the params-scoped key the list hook populated.
   const patchRowById = useCallback(
     (id: unknown, patch: Record<string, unknown>) => {
-      queryClient.setQueryData(
+      writeSavedRowIntoQuery(
+        queryClient,
         getCommissioningResellersListQueryKey(RESELLER_LIST_PARAMS),
-        (old) =>
-          old?.map((row) => (row.id === id ? { ...row, ...patch } : row)),
+        { ...patch, id },
+        "update",
       );
     },
     [queryClient],

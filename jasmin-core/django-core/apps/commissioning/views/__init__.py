@@ -2,6 +2,7 @@ from .bulk_email_views import (
     BulkSendDocumentsViaEmailView,
     BulkSendInvoiceRemindersViaEmailView,
     BulkSendOffersViaEmailView,
+    BulkSendPaymentReceiptsViaEmailView,
 )
 from .data_import_views import DataImportView
 from .delivery_views import (

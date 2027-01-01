@@ -170,6 +170,31 @@ class TestCombinedOrderOverviewView:
         assert without_file["invoice_has_file"] is False
         assert with_file["invoice_has_file"] is True
 
+    def test_a_row_says_whether_its_delivery_note_has_a_stored_pdf(
+        self, api_client, tenant
+    ):
+        from apps.commissioning.tests.tests_services.test_invoice_service import (
+            _finalized_delivery_note,
+        )
+
+        delivery_note = _finalized_delivery_note(tenant)
+        params = {"year": 2026, "reseller": str(delivery_note.order.reseller_id)}
+        bare_order = OrderFactory()
+
+        (without_delivery_note,) = api_client.get(
+            URL_ORDERS_OVERVIEW,
+            {"year": bare_order.year, "reseller": str(bare_order.reseller_id)},
+        ).data
+        (without_file,) = api_client.get(URL_ORDERS_OVERVIEW, params).data
+        DeliveryNoteReseller.objects.filter(pk=delivery_note.pk).update(
+            file="deliverynotes/a.pdf"
+        )
+        (with_file,) = api_client.get(URL_ORDERS_OVERVIEW, params).data
+
+        assert without_delivery_note["delivery_note_has_file"] is False
+        assert without_file["delivery_note_has_file"] is False
+        assert with_file["delivery_note_has_file"] is True
+
     def test_empty_without_orders(self, api_client, tenant):
         resp = api_client.get(URL_ORDERS_OVERVIEW, {"year": 2026, "delivery_week": 53})
         assert resp.status_code == status.HTTP_200_OK
@@ -770,7 +795,8 @@ class TestBulkSetToPaidDocumentsView:
         undo = "true" if state == "unpaid" else "false"
 
         with patch(
-            "apps.commissioning.views.reseller_views.queue_payment_receipts"
+            "apps.commissioning.views.reseller_views.queue_payment_receipts",
+            return_value=[],
         ) as receipts:
             resp = api_client.post(
                 f"{URL_SET_TO_PAID}?undo={undo}",
@@ -1290,6 +1316,25 @@ class TestBulkSendInvoiceRemindersViaEmail:
         assert job.kind == "invoice_reminder.bulk_send"
         assert job.status == "queued"
 
+    def test_the_job_gets_the_orders_and_finds_the_farm_by_itself(
+        self, step_up_client, tenant, django_capture_on_commit_callbacks
+    ):
+        with (
+            patch("apps.commissioning.tasks.run_bulk_invoice_reminder_send") as send,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            resp = step_up_client.post(
+                URL_SEND_REMINDERS,
+                {"ids": ["order-1"], "model": "invoice"},
+                format="json",
+            )
+
+        send.assert_called_once_with(
+            schema_name=tenant.schema_name,
+            job_id=str(resp.data["job_id"]),
+            order_ids=["order-1"],
+        )
+
 
 # ---------------------------------------------------------------------------
 # BulkSendDocumentsViaEmailView (enqueue contract; the send is a service test)
@@ -1425,6 +1470,38 @@ class TestBulkSendOffersViaEmail:
         job = BackgroundJob.objects.get(pk=resp.data["job_id"])
         assert job.kind == "offer.bulk_send"
         assert job.status == "queued"
+
+    def test_the_job_gets_the_selection_and_finds_the_farm_by_itself(
+        self, step_up_client, tenant, django_capture_on_commit_callbacks
+    ):
+        from apps.commissioning.tests.factories import OfferGroupFactory
+
+        offer_group = OfferGroupFactory()
+        reseller = ResellerFactory()
+
+        with (
+            patch("apps.commissioning.tasks.run_bulk_offer_send") as send,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            resp = step_up_client.post(
+                URL_SEND_OFFERS,
+                {
+                    "year": 2026,
+                    "delivery_week": 15,
+                    "offer_group": str(offer_group.id),
+                    "reseller_ids": [str(reseller.id)],
+                },
+                format="json",
+            )
+
+        send.assert_called_once_with(
+            schema_name=tenant.schema_name,
+            job_id=str(resp.data["job_id"]),
+            reseller_ids=[str(reseller.id)],
+            year=2026,
+            delivery_week=15,
+            offer_group_id=str(offer_group.id),
+        )
 
 
 # ---------------------------------------------------------------------------

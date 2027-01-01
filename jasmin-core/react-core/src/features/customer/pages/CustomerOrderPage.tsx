@@ -376,7 +376,9 @@ export default function CustomerOrderPage() {
   );
 
   return (
-    <div className="customer-order-page">
+    <div
+      className={`customer-order-page${pendingCount > 0 ? " customer-order-page--pending" : ""}`}
+    >
       {contextHolder}
       <CustomerOrderHeader reseller={reseller} logoUrl={logoUrl} />
 

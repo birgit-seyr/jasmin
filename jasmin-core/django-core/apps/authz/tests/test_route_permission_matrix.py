@@ -192,6 +192,20 @@ MATRIX: list[tuple[str, str, str, str]] = [
     ("/api/commissioning/crate_contents/", "post", "staff", "deny"),
     ("/api/commissioning/crate_contents/", "post", "gardener", "deny"),
     ("/api/commissioning/crate_contents/", "post", "office", "4xx"),
+    # ------- Payment receipts to resellers (Office) -------
+    # Office "4xx": the empty body is refused past the permission layer.
+    (
+        "/api/commissioning/bulk_send_payment_receipts_via_email/",
+        "post",
+        "staff",
+        "deny",
+    ),
+    (
+        "/api/commissioning/bulk_send_payment_receipts_via_email/",
+        "post",
+        "office",
+        "4xx",
+    ),
     # ------- Organic purchases (Staff read) -------
     # "4xx": the date range is required and the harness sends none.
     ("/api/commissioning/organic_purchases/", "get", "member", "deny"),

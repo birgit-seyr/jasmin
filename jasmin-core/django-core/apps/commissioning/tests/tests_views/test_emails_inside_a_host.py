@@ -36,6 +36,7 @@ from apps.commissioning.tests.factories import (
 from apps.commissioning.tests.tests_services.test_document_email import (
     _order_with_final_invoice,
 )
+from apps.shared.errors import JobAlreadyRunning
 from apps.shared.tenants.models import TenantEmailConfig, TenantSettings
 
 pytestmark = pytest.mark.django_db
@@ -43,6 +44,8 @@ pytestmark = pytest.mark.django_db
 URL_OFFERS = reverse("bulk_send_offers_via_email")
 URL_DOCUMENTS = reverse("bulk_send_documents_via_email")
 URL_REMINDERS = reverse("bulk_send_invoice_reminders_via_email")
+URL_RECEIPTS = reverse("bulk_send_payment_receipts_via_email")
+URL_SET_TO_PAID = reverse("bulk_set_to_paid_documents")
 
 
 @pytest.fixture
@@ -360,6 +363,114 @@ class TestBulkSendsWithinTheRequest:
         assert result["errors"][0]["error"] == (
             "The email could not be sent — check the mail server settings."
         )
+
+
+class TestPaymentReceipts:
+    """They go out with the request that marks the invoices as paid; what it has
+    no time for comes back as ``remaining_receipt_ids``."""
+
+    def _mark_as_paid(self, client, orders):
+        return client.post(
+            URL_SET_TO_PAID,
+            {"ids": [str(order.id) for order in orders], "model": "invoice"},
+            format="json",
+        )
+
+    def test_the_receipts_left_over_are_sent_by_the_next_request(
+        self, mail_server, reseller, api_client, outbox, no_time_left
+    ):
+        pairs = [_order_with_final_invoice(reseller, day) for day in range(3)]
+
+        paid = self._mark_as_paid(api_client, [order for order, _ in pairs])
+
+        assert paid.status_code == 200, paid.data
+        assert paid.data["successful"] == 3
+        left = paid.data["remaining_receipt_ids"]
+        assert len(left) == 2
+        assert set(left) < {str(invoice.pk) for _, invoice in pairs}
+        for _, invoice in pairs:
+            invoice.refresh_from_db()
+            assert invoice.has_been_paid is True
+        assert len(outbox) == 1
+
+        rest = api_client.post(URL_RECEIPTS, {"ids": left}, format="json")
+
+        assert rest.status_code == 200, rest.data
+        assert [row["invoice_id"] for row in rest.data["results"]] == left[:1]
+        assert rest.data["results"][0]["invoice_number"]
+        assert rest.data["remaining_ids"] == left[1:]
+        assert len(outbox) == 2
+
+    def test_nothing_is_left_over_when_the_time_was_enough(
+        self, mail_server, reseller, api_client, outbox
+    ):
+        order, _invoice = _order_with_final_invoice(reseller, 0)
+
+        response = self._mark_as_paid(api_client, [order])
+
+        assert "remaining_receipt_ids" not in response.data
+        assert [message.to for message in outbox] == [["orders@example.org"]]
+
+    def test_an_invoice_set_back_to_unpaid_gets_no_receipt_and_no_row(
+        self, mail_server, reseller, api_client, outbox
+    ):
+        _order, invoice = _order_with_final_invoice(reseller, 0)
+        invoice.mark_as_paid()
+        invoice.mark_as_unpaid()
+
+        response = api_client.post(
+            URL_RECEIPTS, {"ids": [str(invoice.pk)]}, format="json"
+        )
+
+        assert response.status_code == 200, response.data
+        assert response.data["total_processed"] == 0
+        assert response.data["results"] == response.data["errors"] == []
+        assert outbox == []
+
+    def test_a_receipt_that_does_not_go_out_is_named(
+        self, mail_server, reseller, api_client
+    ):
+        _order, invoice = _order_with_final_invoice(reseller, 0)
+        invoice.mark_as_paid()
+
+        with mock.patch.object(
+            EmailBackend, "send_messages", side_effect=ConnectionRefusedError
+        ):
+            response = api_client.post(
+                URL_RECEIPTS, {"ids": [str(invoice.pk)]}, format="json"
+            )
+
+        assert response.data["failed"] == 1
+        (row,) = response.data["errors"]
+        assert row["invoice_id"] == str(invoice.pk)
+        assert row["error_code"] == "not_sent_check_server"
+
+    def test_the_payment_stands_when_sending_breaks(
+        self, mail_server, reseller, api_client, outbox
+    ):
+        order, invoice = _order_with_final_invoice(reseller, 0)
+
+        with mock.patch(
+            "apps.commissioning.services.payment_receipts.send_within_request",
+            side_effect=JobAlreadyRunning("still running"),
+        ):
+            response = self._mark_as_paid(api_client, [order])
+
+        assert response.status_code == 200, response.data
+        assert response.data["remaining_receipt_ids"] == [str(invoice.pk)]
+        invoice.refresh_from_db()
+        assert invoice.has_been_paid is True
+        assert outbox == []
+
+    def test_the_rest_is_refused_without_a_mail_server(
+        self, host, tenant, reseller, api_client
+    ):
+        TenantEmailConfig.objects.filter(tenant=tenant).delete()
+
+        response = api_client.post(URL_RECEIPTS, {"ids": ["invoice-1"]}, format="json")
+
+        assert response.status_code == 409, response.data
+        assert response.data["code"] == "email_config.sending_not_set_up"
 
 
 class TestOfferEmail:

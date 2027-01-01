@@ -42,6 +42,7 @@ import {
 } from "@shared/utils";
 import { getErrorMessage, readBlobErrorBody } from "@shared/utils/apiError";
 import { formatWeekLabel } from "@shared/utils/weekLabels";
+import { writeSavedRowIntoQuery } from "@shared/utils/writeIntoQuery";
 import {
   useCurrency,
   useInvalidateAfterTableMutation,
@@ -137,12 +138,11 @@ export default function MarketPrices() {
         invalidateData();
         return;
       }
-      queryClient.setQueryData<MarketPrice[]>(
+      writeSavedRowIntoQuery(
+        queryClient,
         getCommissioningMarketPricesListQueryKey(listParams),
-        (cached) =>
-          cached?.map((price) =>
-            price.id === saved.id ? { ...price, ...(saved as Partial<MarketPrice>) } : price,
-          ),
+        saved,
+        action,
       );
     },
     [invalidateData, queryClient, listParams],

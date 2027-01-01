@@ -129,6 +129,11 @@ vi.mock("@features/commissioning/pdfs", () => ({
   }) => <button data-invoice-id={invoiceId}>{buttonText}</button>,
 }));
 
+// The delivery note's number cell imports its download from its own file.
+vi.mock("@features/commissioning/pdfs/forResellers/DeliveryNotePDFButtons", () => ({
+  default: () => null,
+}));
+
 vi.mock("@shared/ui/JobProgressDrawer", () => ({
   JobProgressDrawer: ({ jobId }: { jobId: string | null }) =>
     jobId ? <div data-testid="job-drawer">{jobId}</div> : null,
@@ -530,6 +535,38 @@ describe("creating invoices", () => {
       expect(generateAndUploadInvoicePDF).not.toHaveBeenCalled();
     },
   );
+
+  it("doesn't call a delivery note's PDF missing while it is being made", async () => {
+    const MISSING = "commissioning.delivery_note_pdf_missing_tag";
+    let rows = [makeRow({ has_invoice: false, has_finalized_invoice: false, invoice_id: null })];
+    ordersOverviewHookMock.mockImplementation(() => ({ data: rows, refetch: vi.fn() }));
+    // Creating the invoice finalizes the delivery note; its PDF is stored only
+    // afterwards.
+    bulkCreateDocsMock.mockImplementation(() => {
+      rows = [makeRow({ has_finalized_invoice: false, delivery_note_has_file: false })];
+      return Promise.resolve({
+        results: [{ success: true, delivery_note_id: "dn-77", invoice_id: "inv-42" }],
+      });
+    });
+    let failPdf: (reason: Error) => void = () => {};
+    vi.mocked(generateAndUploadDeliveryNotePDF).mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        failPdf = reject;
+      }),
+    );
+    renderPage();
+
+    await userEvent.click(screen.getByTestId(CREATE_ONE));
+
+    await waitFor(() => expect(storedDeliveryNotes()).toEqual(["dn-77"]));
+    expect(screen.getByTestId("row-delivery-note-number")).not.toHaveTextContent(MISSING);
+
+    failPdf(new Error("render failed"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("row-delivery-note-number")).toHaveTextContent(MISSING),
+    );
+  });
 
   it("stores the PDFs of the delivery notes a summary invoice finalizes", async () => {
     bulkCreateSummaryMock.mockResolvedValue({

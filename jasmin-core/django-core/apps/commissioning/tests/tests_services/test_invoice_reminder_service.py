@@ -293,6 +293,46 @@ class TestBulkSendInvoiceReminders:
         for inv in (invoice_a, invoice_b, invoice_c):
             assert inv.full_number in invoices_table
 
+    def test_an_order_deleted_meanwhile_is_reported_beside_the_sent_ones(self, tenant):
+        reseller = ResellerFactory(invoice_email="reseller@example.org")
+        orders = [
+            OrderFactory(reseller=reseller, delivery_week=week) for week in (15, 16)
+        ]
+        by_dn_id = {
+            DeliveryNoteResellerFactory(order=order).pk: _sent_invoice(reseller)
+            for order in orders
+        }
+
+        with (
+            mock.patch(
+                "apps.commissioning.services.invoice_service."
+                "InvoiceService.get_invoices_for_delivery_notes",
+                return_value=by_dn_id,
+            ),
+            mock.patch(
+                "apps.shared.tenants.email_service.EmailService.send_email",
+                autospec=True,
+                return_value=True,
+            ),
+        ):
+            result = bulk_send_invoice_reminders(
+                order_ids=[str(orders[0].id), "gone", str(orders[1].id)], email_ctx=CTX
+            )
+
+        assert result["total_processed"] == 3
+        assert (result["successful"], result["failed"]) == (2, 1)
+        (error,) = result["errors"]
+        assert (error["order_id"], error["error_code"]) == ("gone", "order_not_found")
+
+    def test_a_selection_of_unknown_orders_only_counts_each_as_failed(self, tenant):
+        result = bulk_send_invoice_reminders(
+            order_ids=["gone-1", "gone-2"], email_ctx=CTX
+        )
+
+        assert result["total_processed"] == 2
+        assert (result["successful"], result["failed"]) == (0, 2)
+        assert [row["order_id"] for row in result["errors"]] == ["gone-1", "gone-2"]
+
     def test_an_invoice_over_several_orders_is_listed_once(self, tenant):
         reseller = ResellerFactory(invoice_email="reseller@example.org")
         orders = [OrderFactory(reseller=reseller, day_number=day) for day in range(3)]

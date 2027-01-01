@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCapability } from "@hooks/configuration/useCapability";
 import type {
@@ -32,7 +32,8 @@ const addUp = (
  * repeats a failed item, and closing the drawer or leaving the page ends the
  * repeating.
  *
- * ``send`` rejects when the first request fails; the caller reports that.
+ * ``send`` rejects when the first request fails; the caller reports that. It
+ * stays the same function while ``sendEmails`` and ``onClose`` do.
  * ``onClose`` runs when the drawer closes, for the page to show the new "sent"
  * stamps, and again once the request still under way then has ended.
  */
@@ -58,62 +59,65 @@ export function useBulkEmailSend(
     [],
   );
 
-  const send = async (ids: string[]): Promise<void> => {
-    currentSend.current += 1;
-    const thisSend = currentSend.current;
-    const isOnScreen = () => currentSend.current === thisSend;
+  const send = useCallback(
+    async (ids: string[]): Promise<void> => {
+      currentSend.current += 1;
+      const thisSend = currentSend.current;
+      const isOnScreen = () => currentSend.current === thisSend;
 
-    let sent: BulkEmailSendResult = {
-      total_processed: 0,
-      successful: 0,
-      failed: 0,
-      results: [],
-      errors: [],
-      remaining_ids: ids,
-    };
-    const show = (status: string, error = "") =>
-      setJob({
-        status,
-        error,
-        result: sent,
-        progress: {
-          processed: ids.length - sent.remaining_ids.length,
-          successful: sent.successful,
-          failed: sent.failed,
-          total: ids.length,
-        },
-      });
+      let sent: BulkEmailSendResult = {
+        total_processed: 0,
+        successful: 0,
+        failed: 0,
+        results: [],
+        errors: [],
+        remaining_ids: ids,
+      };
+      const show = (status: string, error = "") =>
+        setJob({
+          status,
+          error,
+          result: sent,
+          progress: {
+            processed: ids.length - sent.remaining_ids.length,
+            successful: sent.successful,
+            failed: sent.failed,
+            total: ids.length,
+          },
+        });
 
-    if (!hasJobs) show("running");
-    try {
-      const first = await sendEmails(ids);
-      if ("job_id" in first) {
-        setJobId(first.job_id);
-        return;
-      }
-      sent = first;
-    } catch (requestError) {
-      setJob(null);
-      throw requestError;
-    }
-
-    const sendTheRest = async () => {
-      let error = "";
-      while (!error && sent.remaining_ids.length > 0 && isOnScreen()) {
-        show("running");
-        try {
-          // A backend without background jobs never answers with one.
-          const next = await sendEmails(sent.remaining_ids);
-          sent = addUp(sent, next as BulkEmailSendResult);
-        } catch (requestError) {
-          error = getErrorMessage(requestError, t("common.action_failed"));
+      if (!hasJobs) show("running");
+      try {
+        const first = await sendEmails(ids);
+        if ("job_id" in first) {
+          setJobId(first.job_id);
+          return;
         }
+        sent = first;
+      } catch (requestError) {
+        setJob(null);
+        throw requestError;
       }
-      if (!isOnScreen()) onClose();
-      else show(error ? "failed" : "done", error);
-    };
-    void sendTheRest();
-  };
+
+      const sendTheRest = async () => {
+        let error = "";
+        while (!error && sent.remaining_ids.length > 0 && isOnScreen()) {
+          show("running");
+          try {
+            // A backend without background jobs never answers with one.
+            const next = await sendEmails(sent.remaining_ids);
+            sent = addUp(sent, next as BulkEmailSendResult);
+          } catch (requestError) {
+            error = getErrorMessage(requestError, t("common.action_failed"));
+          }
+        }
+        if (!isOnScreen()) onClose();
+        else show(error ? "failed" : "done", error);
+      };
+      void sendTheRest();
+    },
+    [hasJobs, onClose, sendEmails, t],
+  );
 
   return {
     send,

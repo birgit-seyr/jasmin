@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   commissioningBulkFinalizeDocumentsCreate,
@@ -22,12 +22,17 @@ interface OrderIds {
  * of those that finalized.
  *
  * The request waits for the farm's language, which the PDFs are written in,
- * and isn't sent without it.
+ * and isn't sent without it. ``refreshRows`` loads the page's rows again, and is
+ * waited for where it returns a promise.
+ *
+ * ``storingDocumentIds`` are the delivery notes whose PDF is being made right
+ * now: finalized already, and without a stored file only until this is through.
  */
-export function useDeliveryNoteDocuments(invalidateData: () => void) {
+export function useDeliveryNoteDocuments(refreshRows: () => unknown) {
   const { t } = useTranslation();
   const { getSetting, tenant, logoUrl, bioLogoUrl } = useTenant();
   const queryClient = useQueryClient();
+  const [storingDocumentIds, setStoringDocumentIds] = useState<string[]>([]);
 
   const finalizeDeliveryNotes = useCallback(
     async ({ ids }: OrderIds) => {
@@ -45,33 +50,45 @@ export function useDeliveryNoteDocuments(invalidateData: () => void) {
       const deliveryNoteIds = results.flatMap((r) =>
         r.success ? [r.delivery_note_id] : [],
       );
-      // The rows show the new state while the PDFs are still being made.
-      invalidateData();
-      await uploadPdfsWarningOnFailure(
-        deliveryNoteIds.map(
-          (id) => () =>
-            generateAndUploadDeliveryNotePDF(
-              id,
-              tenant,
-              getSetting,
-              logoUrl,
-              bioLogoUrl,
-            ),
-        ),
-        t,
-      );
-      // The PDF buttons read a delivery note's stored file from its own query.
-      await Promise.all(
-        deliveryNoteIds.map((id) =>
-          queryClient.invalidateQueries({
-            queryKey: getCommissioningDeliveryNotesRetrieveQueryKey(id),
-          }),
-        ),
-      );
-      invalidateData();
+      setStoringDocumentIds((ids) => [...ids, ...deliveryNoteIds]);
+      try {
+        // The rows show the new state while the PDFs are still being made.
+        void refreshRows();
+        await uploadPdfsWarningOnFailure(
+          deliveryNoteIds.map(
+            (id) => () =>
+              generateAndUploadDeliveryNotePDF(
+                id,
+                tenant,
+                getSetting,
+                logoUrl,
+                bioLogoUrl,
+              ),
+          ),
+          t,
+        );
+        // The PDF buttons read a delivery note's stored file from its own query.
+        await Promise.all(
+          deliveryNoteIds.map((id) =>
+            queryClient.invalidateQueries({
+              queryKey: getCommissioningDeliveryNotesRetrieveQueryKey(id),
+            }),
+          ),
+        );
+        // The rows say whether each PDF is stored before the ids are let go.
+        await refreshRows();
+      } finally {
+        setStoringDocumentIds((ids) =>
+          ids.filter((id) => !deliveryNoteIds.includes(id)),
+        );
+      }
     },
-    [t, tenant, getSetting, logoUrl, bioLogoUrl, queryClient, invalidateData],
+    [t, tenant, getSetting, logoUrl, bioLogoUrl, queryClient, refreshRows],
   );
 
-  return { finalizeDeliveryNotes, handleDeliveryNotesFinalized };
+  return {
+    finalizeDeliveryNotes,
+    handleDeliveryNotesFinalized,
+    storingDocumentIds,
+  };
 }

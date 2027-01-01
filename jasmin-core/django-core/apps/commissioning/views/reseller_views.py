@@ -642,7 +642,6 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
             207: BulkSetToPaidResponseSerializer,
         },
     )
-    @transaction.atomic
     def post(self, request: Request) -> Response:
         order_ids = _unique_order_ids(parse_bulk_ids(request))
         model = body(request).get("model")  # Should be "invoice"
@@ -655,6 +654,19 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                 code="bulk_set_paid.model_invalid",
             )
 
+        response, paid_invoice_ids = self._mark(order_ids, undo, request.user)
+        # After the transaction: a receipt goes out only for a recorded payment.
+        remaining_receipt_ids = queue_payment_receipts(paid_invoice_ids)
+        if remaining_receipt_ids:
+            response.data["remaining_receipt_ids"] = remaining_receipt_ids
+        return response
+
+    @transaction.atomic
+    def _mark(
+        self, order_ids: list[str], undo: bool | None, user: Any
+    ) -> tuple[Response, list[str]]:
+        """Mark the orders' invoices as paid, or as unpaid with ``undo``. Returns
+        the answer and the invoices now newly paid."""
         orders = _get_orders_with_related(order_ids)
         if not orders.exists():
             raise NotFoundError("No valid orders found")
@@ -665,7 +677,8 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
         # batch resolve to the SAME invoice. Track invoices already acted on so
         # the 2nd..Nth order reports one success no-op instead of a spurious
         # "already paid" / "not paid, cannot undo" failure.
-        processed_invoices: dict[str, str] = {}
+        processed_invoice_ids: list[str] = []
+        action = "unpaid" if undo else "paid"
 
         def handler(
             order: Order,
@@ -682,14 +695,14 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                 raise InvoiceNotFound("No invoice found for this delivery note")
 
             invoice_id = str(invoice.id)
-            if invoice_id in processed_invoices:
+            if invoice_id in processed_invoice_ids:
                 # Another order in this batch already acted on this same
                 # (summary) invoice — report one outcome per invoice, not a
                 # spurious already-paid / not-paid failure for the siblings.
                 results.append(
                     {
                         **_invoice_result(order, delivery_note, invoice),
-                        "action": processed_invoices[invoice_id],
+                        "action": action,
                     }
                 )
                 return
@@ -713,77 +726,41 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                     " marked as paid"
                 )
 
+            # Only a paid invoice can be undone, only an unpaid one paid.
+            if invoice.has_been_paid != bool(undo):
+                message, code = (
+                    ("Invoice is not paid, cannot undo", InvoiceNotPaid.code)
+                    if undo
+                    else ("Invoice has already been paid", InvoiceAlreadyPaid.code)
+                )
+                errors.append(
+                    {
+                        "order_id": str(order.id),
+                        "order_number": order.full_number,
+                        "invoice_number": invoice.full_number,
+                        "error": message,
+                        "code": code,
+                        "success": False,
+                    }
+                )
+                return
+
+            row: dict[str, Any] = {"action": action}
             if undo:
-                if not invoice.has_been_paid:
-                    errors.append(
-                        {
-                            "order_id": str(order.id),
-                            "order_number": order.full_number,
-                            "invoice_number": invoice.full_number,
-                            "error": "Invoice is not paid, cannot undo",
-                            "code": InvoiceNotPaid.code,
-                            "success": False,
-                        }
-                    )
-                    return
-
                 invoice.mark_as_unpaid()
-                processed_invoices[invoice_id] = "unpaid"
-                results.append(
-                    {
-                        **_invoice_result(order, delivery_note, invoice),
-                        "action": "unpaid",
-                    }
-                )
             else:
-                if invoice.has_been_paid:
-                    errors.append(
-                        {
-                            "order_id": str(order.id),
-                            "order_number": order.full_number,
-                            "invoice_number": invoice.full_number,
-                            "error": "Invoice has already been paid",
-                            "code": InvoiceAlreadyPaid.code,
-                            "success": False,
-                        }
-                    )
-                    return
-
-                invoice.mark_as_paid(user=request.user)
-                processed_invoices[invoice_id] = "paid"
-                results.append(
-                    {
-                        **_invoice_result(order, delivery_note, invoice),
-                        "paid_at": (
-                            invoice.paid_at.isoformat() if invoice.paid_at else None
-                        ),
-                        "action": "paid",
-                    }
+                invoice.mark_as_paid(user=user)
+                row["paid_at"] = (
+                    invoice.paid_at.isoformat() if invoice.paid_at else None
                 )
+            processed_invoice_ids.append(invoice_id)
+            results.append({**_invoice_result(order, delivery_note, invoice), **row})
 
         results, errors = _run_per_order_bulk(orders, handler)
         _append_missing_order_errors(order_ids, orders, errors)
-        queue_payment_receipts(
-            [
-                invoice_id
-                for invoice_id, outcome in processed_invoices.items()
-                if outcome == "paid"
-            ]
-        )
-
-        response_data = {
-            "model": model,
-            "action": "unpaid" if undo else "paid",
-            "total_processed": len(order_ids),
-            "successful": len(results),
-            "failed": len(errors),
-            "results": results,
-        }
-        if errors:
-            response_data["errors"] = errors
-
-        status_code = status.HTTP_207_MULTI_STATUS if errors else status.HTTP_200_OK
-        return Response(response_data, status=status_code)
+        response = _build_bulk_response("invoice", order_ids, results, errors)
+        response.data["action"] = action
+        return response, [] if undo else processed_invoice_ids
 
 
 class BulkCopyOffersToNextWeekView(APIViewRolePermissionsMixin, APIView):

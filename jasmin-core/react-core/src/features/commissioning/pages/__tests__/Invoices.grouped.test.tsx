@@ -108,6 +108,11 @@ vi.mock("@features/commissioning/pdfs", () => ({
   }) => <button data-invoice-id={invoiceId}>{buttonText}</button>,
 }));
 
+// The delivery note's number cell imports its download from its own file.
+vi.mock("@features/commissioning/pdfs/forResellers/DeliveryNotePDFButtons", () => ({
+  default: () => null,
+}));
+
 vi.mock("@shared/ui/JobProgressDrawer", () => ({
   JobProgressDrawer: ({ jobId }: { jobId: string | null }) =>
     jobId ? <div data-testid="job-drawer">{jobId}</div> : null,

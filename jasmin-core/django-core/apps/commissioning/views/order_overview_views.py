@@ -224,6 +224,7 @@ class CombinedOrderOverviewView(APIViewRolePermissionsMixin, APIView):
             "delivery_note_is_finalized": (
                 delivery_note.is_finalized if delivery_note else False
             ),
+            "delivery_note_has_file": bool(delivery_note and delivery_note.file),
             "delivery_note_has_been_sent_to_reseller": (
                 delivery_note.has_been_sent_to_reseller if delivery_note else False
             ),

@@ -36,7 +36,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { ToolTipIcon } from "@shared/ui";
+import { LoadFailedAlert, LoadingState, ToolTipIcon } from "@shared/ui";
 import { useRoles } from "@shared/auth";
 
 type InvoiceContentRecord = InvoiceResellerContent & TableRecord;
@@ -69,10 +69,14 @@ export default function InvoiceModal({
   // ``isFetching`` (not ``isLoading``): drives the EditableTable grid spinner.
   // With staleTime:0 a reopened (cached) invoice has ``isLoading === false``,
   // so only ``isFetching`` shows the refresh while the retrieve refetches.
-  const { data: invoiceData, isFetching: loading } =
-    useCommissioningInvoicesRetrieve(invoiceId!, {
-      query: { enabled: open && !!invoiceId },
-    });
+  const {
+    data: invoiceData,
+    isFetching: loading,
+    isError,
+    refetch,
+  } = useCommissioningInvoicesRetrieve(invoiceId!, {
+    query: { enabled: open && !!invoiceId },
+  });
 
   const lineItems = useMemo(
     () => (invoiceData?.line_items ?? []) as InvoiceContentRecord[],
@@ -280,7 +284,7 @@ export default function InvoiceModal({
       title={
         invoiceData
           ? `${t("commissioning.invoice_details")} ${invoiceData.prefix}-${invoiceData.invoice_number}`
-          : ""
+          : t("commissioning.invoice_details")
       }
       open={open}
       onCancel={onClose}
@@ -296,7 +300,7 @@ export default function InvoiceModal({
         </div>
       }
     >
-      {invoiceData && (
+      {invoiceData ? (
         <div>
           <div className="mb-1em">
             <p>
@@ -382,6 +386,10 @@ export default function InvoiceModal({
             {formatCurrency(totalBrutto)}
           </div>
         </div>
+      ) : isError ? (
+        <LoadFailedAlert onRetry={() => void refetch()} />
+      ) : (
+        <LoadingState />
       )}
     </Modal>
   );

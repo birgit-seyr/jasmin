@@ -165,6 +165,37 @@
   background-color: var(--color-warning-bg);
 }
 
+/* Below 992px the order card comes after the whole offers table, so the box
+   with the unsaved amounts stays at the bottom of the window instead, above
+   the phone's own bottom bar and below AntD's dialogs (z-index 1000). */
+@media (max-width: 991.98px) {
+  .customer-order-summary__pending {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 100;
+    margin-top: 0;
+    padding: 12px max(16px, env(safe-area-inset-right))
+      calc(12px + env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    border-top: 2px solid var(--color-warning);
+    border-radius: 0;
+    box-shadow: 0 -2px 8px var(--color-shadow-strong);
+  }
+
+  /* Room for the box, its text and buttons on two lines, below the page's
+     last row … */
+  .customer-order-page--pending {
+    padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  }
+
+  /* … and below an amount that keyboard focus scrolls to. */
+  .customer-order-page--pending .order-amount-stepper :is(input, button) {
+    scroll-margin-bottom: calc(120px + env(safe-area-inset-bottom));
+  }
+}
+
 .customer-order-summary__saved.ant-typography {
   display: block;
   margin-top: 12px;

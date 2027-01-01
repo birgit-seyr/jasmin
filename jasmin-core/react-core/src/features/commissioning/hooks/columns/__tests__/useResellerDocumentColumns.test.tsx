@@ -165,6 +165,45 @@ describe("useResellerDocumentColumns", () => {
     expect(cell({ has_finalized_invoice: true })).not.toContain("commissioning.invoice_pdf_missing_tag");
   });
 
+  it.each([false, true])(
+    "marks a finalized delivery note whose PDF was never stored, and no other (download button: %s)",
+    (withDeliveryNoteDownload) => {
+      const { result } = renderHook(() => useResellerDocumentColumns({ withDeliveryNoteDownload }));
+      const MISSING = "commissioning.delivery_note_pdf_missing_tag";
+      const cell = (fields: Partial<CombinedOrderOverview>) =>
+        cellText(
+          result.current.deliveryNoteNumber,
+          row({ delivery_note_id: "dn-1", delivery_note_number: "LS-1", ...fields }),
+        );
+
+      expect(cell({ delivery_note_is_finalized: true, delivery_note_has_file: false })).toContain(MISSING);
+      expect(cell({ delivery_note_is_finalized: true, delivery_note_has_file: true })).not.toContain(MISSING);
+      // A draft has no PDF yet, and a row from a release without the field says nothing.
+      expect(cell({ delivery_note_is_finalized: false, delivery_note_has_file: false })).not.toContain(MISSING);
+      expect(cell({ delivery_note_is_finalized: true })).not.toContain(MISSING);
+    },
+  );
+
+  it("doesn't mark a document whose PDF is being made right now", () => {
+    const storingDocumentIds = ["dn-1", "inv-1"];
+    const { result } = renderHook(() => useResellerDocumentColumns({ storingDocumentIds }));
+    const { deliveryNoteNumber, invoiceNumber } = result.current;
+    const record = (number: 1 | 2) =>
+      row({
+        delivery_note_id: `dn-${number}`,
+        delivery_note_is_finalized: true,
+        delivery_note_has_file: false,
+        invoice_id: `inv-${number}`,
+        has_finalized_invoice: true,
+        invoice_has_file: false,
+      });
+
+    expect(cellText(deliveryNoteNumber, record(1))).not.toContain("pdf_missing_tag");
+    expect(cellText(invoiceNumber, record(1))).not.toContain("pdf_missing_tag");
+    expect(cellText(deliveryNoteNumber, record(2))).toContain("pdf_missing_tag");
+    expect(cellText(invoiceNumber, record(2))).toContain("pdf_missing_tag");
+  });
+
   it("shows the net total as money, and a missing one as zero", () => {
     const { result } = renderHook(() => useResellerDocumentColumns());
 

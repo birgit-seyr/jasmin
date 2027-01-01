@@ -560,6 +560,36 @@ describe("the order", () => {
 
     await waitFor(() => expect(lastMutationsParams().selectedDay).not.toBe(dayBefore));
   });
+
+  /** Whether the browser would ask before it closes or reloads the tab. */
+  const asksBeforeUnload = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it("asks before the tab closes, only while an amount is unsaved", async () => {
+    useCustomerOrderMutationsMock.mockReturnValue(mutations({ "offer-b": 2 }));
+    const { container, unmount } = renderPage();
+    await screen.findByTestId("order-header");
+
+    expect(asksBeforeUnload()).toBe(true);
+    // Leaves room for the box that is fixed to the bottom of a narrow screen.
+    expect(container.querySelector(".customer-order-page--pending")).not.toBeNull();
+
+    unmount();
+    expect(asksBeforeUnload()).toBe(false);
+  });
+
+  it("lets the tab close with nothing unsaved", async () => {
+    // The amount typed is the one already ordered.
+    useCustomerOrderMutationsMock.mockReturnValue(mutations({ "offer-a": 3 }));
+    const { container } = renderPage();
+    await screen.findByTestId("order-header");
+
+    expect(asksBeforeUnload()).toBe(false);
+    expect(container.querySelector(".customer-order-page--pending")).toBeNull();
+  });
 });
 
 describe("while the order loads", () => {

@@ -177,4 +177,42 @@ describe("useDeliveryNoteDocuments PDFs", () => {
     );
     expect(invalidateData).toHaveBeenCalledTimes(2);
   });
+
+  it("names the delivery notes whose PDF is being made until the rows were read again, also when one fails", async () => {
+    let failPdf: (reason: Error) => void = () => {};
+    vi.mocked(generateAndUploadDeliveryNotePDF).mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        failPdf = reject;
+      }),
+    );
+    const { result, invalidateData } = renderDocuments();
+    let rowsRead: () => void = () => {};
+    invalidateData.mockReturnValueOnce(undefined).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        rowsRead = resolve;
+      }),
+    );
+    expect(result.current.storingDocumentIds).toEqual([]);
+
+    let finished: Promise<void> = Promise.resolve();
+    await act(async () => {
+      finished = result.current.handleDeliveryNotesFinalized({
+        total_processed: 1,
+        successful: 1,
+        failed: 0,
+        results: [RESULT],
+      });
+    });
+    expect(result.current.storingDocumentIds).toEqual(["dn-1"]);
+
+    await act(async () => failPdf(new Error("render failed")));
+    expect(invalidateData).toHaveBeenCalledTimes(2);
+    expect(result.current.storingDocumentIds).toEqual(["dn-1"]);
+
+    await act(async () => {
+      rowsRead();
+      await finished;
+    });
+    expect(result.current.storingDocumentIds).toEqual([]);
+  });
 });

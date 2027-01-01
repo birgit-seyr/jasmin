@@ -3,12 +3,14 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   commissioningBulkSendInvoiceRemindersViaEmailCreate,
+  commissioningBulkSendPaymentReceiptsViaEmailCreate,
   commissioningBulkSetToPaidDocumentsCreate,
   commissioningSetInvoiceNotePartialUpdate,
   getCommissioningOrdersOverviewListQueryKey,
   useCommissioningOrdersOverviewList,
 } from "@shared/api/generated/commissioning/commissioning";
 import type {
+  BulkDocumentRequest,
   CombinedOrderOverview,
   CommissioningOrdersOverviewListParams,
   PatchedSetInvoiceNoteRequest,
@@ -39,8 +41,12 @@ import {
 } from "@hooks/index";
 import { useResellerDocumentColumns } from "@features/commissioning/hooks/columns/useResellerDocumentColumns";
 import { useBulkEmailSend } from "@features/commissioning/hooks/useBulkEmailSend";
+import { notify } from "@shared/utils";
 
 type CombinedOrderOverviewRow = CombinedOrderOverview & TableRecord;
+
+const sendReceiptEmails = (ids: string[]) =>
+  commissioningBulkSendPaymentReceiptsViaEmailCreate({ ids });
 
 export default function PaymentsResellers() {
   const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
@@ -91,6 +97,31 @@ export default function PaymentsResellers() {
       }),
     invalidateData,
   );
+  const { send: sendReceipts, drawer: receiptDrawer } = useBulkEmailSend(
+    sendReceiptEmails,
+    invalidateData,
+  );
+
+  // A backend without background jobs sends the receipts within the request and
+  // names the invoices it had no time for. The send of those isn't awaited: the
+  // payment is recorded, whatever becomes of its receipt.
+  const setToPaid = useCallback(
+    async (payload: BulkDocumentRequest) => {
+      const answer = await commissioningBulkSetToPaidDocumentsCreate(payload);
+      const receiptIds = answer.remaining_receipt_ids ?? [];
+      if (receiptIds.length > 0) {
+        void sendReceipts(receiptIds).catch(() =>
+          notify.error(
+            t("commissioning.payment_receipts_not_sent", {
+              count: receiptIds.length,
+            }),
+          ),
+        );
+      }
+      return answer;
+    },
+    [sendReceipts, t],
+  );
 
   const {
     selectedRowKeys,
@@ -128,9 +159,7 @@ export default function PaymentsResellers() {
               {!record.invoice_cancelled_by && !record.has_been_paid && (
                 <BulkActionButton
                   selectedIds={[record.id]}
-                  apiFunction={(payload) =>
-                    commissioningBulkSetToPaidDocumentsCreate(payload)
-                  }
+                  apiFunction={setToPaid}
                   buttonText={t("commissioning.set_to_paid")}
                   buttonProps={{
                     type: "primary",
@@ -145,7 +174,7 @@ export default function PaymentsResellers() {
         },
         noteColumn,
       ],
-    [t, documentColumns, invalidateData, noteColumn],
+    [t, documentColumns, invalidateData, noteColumn, setToPaid],
   );
 
   const apiFunctions = useMemo<ApiFunctions>(
@@ -208,9 +237,7 @@ export default function PaymentsResellers() {
       <div className="button-row">
         <BulkActionButton
           selectedIds={selectedRowKeys}
-          apiFunction={(payload) =>
-            commissioningBulkSetToPaidDocumentsCreate(payload)
-          }
+          apiFunction={setToPaid}
           buttonText={t("commissioning.set_to_paid_bulk")}
           buttonProps={{ type: "primary" }}
           disabled={
@@ -274,6 +301,10 @@ export default function PaymentsResellers() {
       <JobProgressDrawer
         {...reminderDrawer}
         title={t("commissioning.send_reminders_bulk_via_email")}
+      />
+      <JobProgressDrawer
+        {...receiptDrawer}
+        title={t("commissioning.send_payment_receipts")}
       />
     </div>
   );

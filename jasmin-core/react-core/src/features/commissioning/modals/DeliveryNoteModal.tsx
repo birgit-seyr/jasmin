@@ -30,6 +30,7 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
+import { LoadFailedAlert, LoadingState } from "@shared/ui";
 
 type DeliveryNoteContentRecord = DeliveryNoteResellerContent & TableRecord;
 
@@ -65,10 +66,14 @@ export default function DeliveryNoteModal({
   // With the global staleTime:0, reopening a previously-viewed note has
   // ``isLoading === false`` (cached), so only ``isFetching`` surfaces the
   // refresh while the retrieve refetches.
-  const { data: deliveryNoteData, isFetching: loading } =
-    useCommissioningDeliveryNotesRetrieve(deliveryNoteId!, {
-      query: { enabled: open && !!deliveryNoteId },
-    });
+  const {
+    data: deliveryNoteData,
+    isFetching: loading,
+    isError,
+    refetch,
+  } = useCommissioningDeliveryNotesRetrieve(deliveryNoteId!, {
+    query: { enabled: open && !!deliveryNoteId },
+  });
 
   const lineItems = useMemo(
     () => (deliveryNoteData?.line_items ?? []) as DeliveryNoteContentRecord[],
@@ -261,7 +266,7 @@ export default function DeliveryNoteModal({
       title={
         deliveryNoteData
           ? `${t("commissioning.delivery_note_details")} ${deliveryNoteData.prefix}-${deliveryNoteData.delivery_note_number}`
-          : ""
+          : t("commissioning.delivery_note_details")
       }
       open={open}
       onCancel={onClose}
@@ -270,7 +275,7 @@ export default function DeliveryNoteModal({
         <ModalCloseFooter key="close" onClose={onClose} />,
       ]}
     >
-      {deliveryNoteData && (
+      {deliveryNoteData ? (
         <div>
           <div className="mb-1em">
             <p>
@@ -321,6 +326,10 @@ export default function DeliveryNoteModal({
             </>
           )}
         </div>
+      ) : isError ? (
+        <LoadFailedAlert onRetry={() => void refetch()} />
+      ) : (
+        <LoadingState />
       )}
     </Modal>
   );

@@ -1,8 +1,10 @@
-"""The office's bulk emails to resellers: offers, documents and payment reminders.
+"""The office's bulk emails to resellers: offers, documents, payment reminders and
+payment receipts.
 
 Each runs as a background job (202, the client polls the job) or, where the
 deployment has none (``has_email_records``), within the request (200, see
-``services.bulk_email_direct``).
+``services.bulk_email_direct``). The receipts go out with the payment itself;
+their endpoint sends only what that request had no time for.
 """
 
 from __future__ import annotations
@@ -28,7 +30,10 @@ from core.serializers import ErrorResponseSerializer
 
 from ..errors import CommissioningError, OfferGroupNotFound
 from ..models import OfferGroup
-from ..serializers.bulk_serializer import BulkEmailSendResultSerializer
+from ..serializers.bulk_serializer import (
+    BulkEmailSendResultSerializer,
+    BulkIdsRequestSerializer,
+)
 from ..serializers.reseller_requests_serializer import (
     BackgroundJobEnqueueResponseSerializer,
     BulkDocumentRequestSerializer,
@@ -38,6 +43,7 @@ from ..services import OfferService
 from ..services.bulk_email_direct import by_reseller, one_by_one, send_within_request
 from ..services.document_email import bulk_send_documents
 from ..services.invoice_reminder import bulk_send_invoice_reminders
+from ..services.payment_receipts import send_receipts_within_request
 from ..utils.lookup import get_or_404
 from ..utils.validation_utils import parse_bulk_ids, validate_bulk_document_request
 
@@ -116,12 +122,7 @@ class BulkSendInvoiceRemindersViaEmailView(APIViewRolePermissionsMixin, APIView)
                 request,
                 kind=kind,
                 task=run_bulk_invoice_reminder_send,
-                task_kwargs={
-                    "order_ids": [str(order_id) for order_id in order_ids],
-                    # For a worker of the release before, which finds no farm
-                    # name and bank details of its own.
-                    "email_ctx": capture_tenant_email_context(),
-                },
+                task_kwargs={"order_ids": [str(order_id) for order_id in order_ids]},
             )
 
         assert_tenant_can_send_email()
@@ -194,6 +195,39 @@ class BulkSendDocumentsViaEmailView(APIViewRolePermissionsMixin, APIView):
         )
 
 
+class BulkSendPaymentReceiptsViaEmailView(APIViewRolePermissionsMixin, APIView):
+    """No step-up: marking an invoice as paid, which sends the same receipts,
+    asks for none, and a receipt only ever goes to the stored address of a
+    reseller whose invoice is paid. A password prompt here would also come after
+    the payment is recorded, and dismissing it would lose the receipts."""
+
+    read_permission = IsOffice
+    write_permission = IsOffice
+
+    @extend_schema(
+        summary="Send the payment receipts that are left over",
+        description=(
+            "Emails the receipts of the invoices (``ids``) that "
+            "``bulk_set_to_paid_documents`` returned as "
+            "``remaining_receipt_ids``, and answers with those it had no time "
+            "for in turn. An invoice no longer marked as paid gets no receipt "
+            "and no row."
+        ),
+        request=BulkIdsRequestSerializer,
+        responses={
+            200: BulkEmailSendResultSerializer,
+            400: ErrorResponseSerializer,
+            # ``EmailSendingNotSetUp`` — the tenant has no SMTP host of its own;
+            # ``JobAlreadyRunning``.
+            409: ErrorResponseSerializer,
+        },
+    )
+    def post(self, request: Request) -> Response:
+        invoice_ids = parse_bulk_ids(request)
+        assert_tenant_can_send_email()
+        return Response(send_receipts_within_request(invoice_ids))
+
+
 class BulkSendOffersViaEmailView(APIViewRolePermissionsMixin, APIView):
     read_permission = IsOffice
     write_permission = IsOffice
@@ -245,8 +279,6 @@ class BulkSendOffersViaEmailView(APIViewRolePermissionsMixin, APIView):
                     "year": data["year"],
                     "delivery_week": data["delivery_week"],
                     "offer_group_id": str(offer_group.id),
-                    # As for the reminders above.
-                    "email_ctx": capture_tenant_email_context(),
                 },
             )
 

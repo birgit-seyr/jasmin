@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from django.db import models
@@ -132,3 +133,20 @@ def order_send_failure(order: Order, failure: SendFailure) -> dict[str, Any]:
         "order_number": order.full_number,
         **failure.row_fields(),
     }
+
+
+def orders_not_found(
+    order_ids: Iterable[str], orders: Iterable[Order]
+) -> list[dict[str, Any]]:
+    """A row for each of ``order_ids`` that none of ``orders`` has, such as an
+    order deleted since it was selected."""
+    found = {str(order.id) for order in orders}
+    return [
+        {
+            "order_id": str(order_id),
+            "order_number": None,
+            **SendFailure.ORDER_NOT_FOUND.row_fields(),
+        }
+        for order_id in order_ids
+        if str(order_id) not in found
+    ]

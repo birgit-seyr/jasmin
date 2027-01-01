@@ -1,4 +1,5 @@
 import { Button, Card, Space, Typography } from "antd";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "@hooks/index";
 import type { OrderDocuments } from "@features/customer/utils/orderDocuments";
@@ -40,6 +41,7 @@ export default function CustomerOrderSummaryCard({
 }: Props) {
   const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
+  const pendingTextId = useId();
 
   return (
     <Card
@@ -67,8 +69,14 @@ export default function CustomerOrderSummaryCard({
       )}
 
       {pendingCount > 0 ? (
-        <div className="customer-order-summary__pending">
-          <Text>{t("customer.unsaved_changes", { count: pendingCount })}</Text>
+        // On a narrow screen the box is fixed to the bottom of the window.
+        <section
+          className="customer-order-summary__pending"
+          aria-labelledby={pendingTextId}
+        >
+          <Text id={pendingTextId} role="status">
+            {t("customer.unsaved_changes", { count: pendingCount })}
+          </Text>
           <Space>
             <Button onClick={onDiscard} disabled={saving}>
               {t("customer.discard")}
@@ -77,7 +85,7 @@ export default function CustomerOrderSummaryCard({
               {t("common.save")}
             </Button>
           </Space>
-        </div>
+        </section>
       ) : (
         order &&
         editable && (

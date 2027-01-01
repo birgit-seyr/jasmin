@@ -4,7 +4,7 @@
  * order only.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -95,6 +95,20 @@ describe("CustomerOrderSummaryCard", () => {
       screen.getByRole("button", { name: "customer.discard" }),
     );
     expect(onDiscard).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the box with the unsaved amounts, so a screen reader finds it", () => {
+    renderCard({ pendingCount: 2 });
+
+    const box = screen.getByRole("region", {
+      name: "customer.unsaved_changes 2",
+    });
+    expect(within(box).getByRole("status")).toHaveTextContent(
+      "customer.unsaved_changes 2",
+    );
+    expect(
+      within(box).getByRole("button", { name: "common.save" }),
+    ).toBeInTheDocument();
   });
 
   it("holds the discard button while saving", () => {

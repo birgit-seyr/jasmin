@@ -213,6 +213,14 @@ class BulkSetToPaidResponseSerializer(serializers.Serializer):
     failed = serializers.IntegerField()
     results = serializers.ListField(child=BulkSetToPaidResultRowSerializer())
     errors = serializers.ListField(child=BulkOrderErrorRowSerializer(), required=False)
+    remaining_receipt_ids = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text=(
+            "Invoices whose receipt the request had no time to send, for "
+            "``bulk_send_payment_receipts_via_email``. Left out when there are none."
+        ),
+    )
 
 
 # --- Offer Sending Status ---

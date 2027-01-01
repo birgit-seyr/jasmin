@@ -7,15 +7,19 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string, fallback?: unknown) =>
-      typeof fallback === "string" ? fallback : key,
-    i18n: { language: "de", changeLanguage: () => Promise.resolve() },
-  }),
-  Trans: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
-  initReactI18next: { type: "3rdParty", init: () => {} },
-}));
+vi.mock("react-i18next", () => {
+  // The same function on every render, as i18next's own.
+  const t = (key: string, fallback?: unknown) =>
+    typeof fallback === "string" ? fallback : key;
+  return {
+    useTranslation: () => ({
+      t,
+      i18n: { language: "de", changeLanguage: () => Promise.resolve() },
+    }),
+    Trans: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+    initReactI18next: { type: "3rdParty", init: () => {} },
+  };
+});
 
 const { hasJobs } = vi.hoisted(() => ({ hasJobs: { current: true } }));
 vi.mock("@hooks/configuration/useCapability", () => ({
@@ -90,6 +94,17 @@ describe("useBulkEmailSend with a background job", () => {
 describe("useBulkEmailSend within the request", () => {
   beforeEach(() => {
     hasJobs.current = false;
+  });
+
+  it("keeps send the same function while the drawer moves on", async () => {
+    sendEmails.mockResolvedValue(answer(["a"], [], []));
+    const { result } = renderSend();
+    const { send } = result.current;
+
+    await act(() => send(["a"]));
+
+    expect(result.current.drawer.job?.status).toBe("done");
+    expect(result.current.send).toBe(send);
   });
 
   it("opens the drawer before the first answer", async () => {

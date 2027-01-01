@@ -20,10 +20,15 @@ interface ResellerDocumentColumnsOptions {
   withDeliveryNoteDownload?: boolean;
   /** Puts a download button for a finalized invoice's e-PDF beside its number. */
   withInvoiceDownload?: boolean;
+  /** The documents whose PDF is being made right now, which isn't missing. */
+  storingDocumentIds?: readonly string[];
 }
 
 // Shown, sorted, never edited: a row's save leaves these out.
 const DISPLAY_ONLY = { readOnly: true, disabled: true, sortable: true } as const;
+
+// One array for every render, which keeps the columns memoized.
+const NO_DOCUMENTS: readonly string[] = [];
 
 /**
  * The order overview's columns that the delivery-note, invoice and payment
@@ -34,6 +39,7 @@ const DISPLAY_ONLY = { readOnly: true, disabled: true, sortable: true } as const
 export const useResellerDocumentColumns = ({
   withDeliveryNoteDownload = false,
   withInvoiceDownload = false,
+  storingDocumentIds = NO_DOCUMENTS,
 }: ResellerDocumentColumnsOptions = {}) => {
   const { t } = useTranslation();
   const { formatDate } = useDateFormat();
@@ -83,6 +89,24 @@ export const useResellerDocumentColumns = ({
         {number}
       </>
     );
+
+    // For a finalized document. A row without the field, from an older server,
+    // says nothing about the PDF.
+    const pdfMissingMark = (
+      documentId: string | null,
+      hasFile: boolean | undefined,
+      tag: string,
+      hint: string,
+    ) =>
+      hasFile === false &&
+      !(documentId && storingDocumentIds.includes(documentId)) && (
+        <>
+          <StatusTag state="failed" variant="filled">
+            {tag}
+          </StatusTag>
+          <ToolTipIcon title={hint} />
+        </>
+      );
 
     const sentColumn = (
       dataIndex:
@@ -146,24 +170,42 @@ export const useResellerDocumentColumns = ({
             record.delivery_note_number,
             record.delivery_note_is_finalized,
           );
-          if (!withDeliveryNoteDownload) return number;
+          const missingMark =
+            record.delivery_note_is_finalized &&
+            pdfMissingMark(
+              record.delivery_note_id,
+              record.delivery_note_has_file,
+              t("commissioning.delivery_note_pdf_missing_tag"),
+              t("commissioning.delivery_note_pdf_missing_hint"),
+            );
+          if (!withDeliveryNoteDownload) {
+            return (
+              <>
+                {number}
+                {missingMark}
+              </>
+            );
+          }
           return (
-            <span className="dn-number-cell">
-              {number}
-              {record.delivery_note_id && (
-                <DeliveryNotePDFButtons
-                  deliveryNoteId={record.delivery_note_id}
-                  buttonSize="small"
-                  buttonType="text"
-                  buttonText=""
-                  ariaLabel={t("commissioning.download_delivery_note_n", {
-                    number: record.delivery_note_number,
-                  })}
-                  icon={<DownloadIcon />}
-                  className="dn-number-download"
-                />
-              )}
-            </span>
+            <>
+              <span className="dn-number-cell">
+                {number}
+                {record.delivery_note_id && (
+                  <DeliveryNotePDFButtons
+                    deliveryNoteId={record.delivery_note_id}
+                    buttonSize="small"
+                    buttonType="text"
+                    buttonText=""
+                    ariaLabel={t("commissioning.download_delivery_note_n", {
+                      number: record.delivery_note_number,
+                    })}
+                    icon={<DownloadIcon />}
+                    className="dn-number-download"
+                  />
+                )}
+              </span>
+              {missingMark}
+            </>
           );
         },
       ),
@@ -192,14 +234,13 @@ export const useResellerDocumentColumns = ({
                 />
               )}
             </span>
-            {record.has_finalized_invoice && record.invoice_has_file === false && (
-              <>
-                <StatusTag state="failed" variant="filled">
-                  {t("commissioning.invoice_pdf_missing_tag")}
-                </StatusTag>
-                <ToolTipIcon title={t("commissioning.invoice_pdf_missing_hint")} />
-              </>
-            )}
+            {record.has_finalized_invoice &&
+              pdfMissingMark(
+                record.invoice_id,
+                record.invoice_has_file,
+                t("commissioning.invoice_pdf_missing_tag"),
+                t("commissioning.invoice_pdf_missing_hint"),
+              )}
             {record.invoice_cancelled_by ? (
               <StatusTag state="cancelled" variant="filled">
                 {t("commissioning.storno_short")}
@@ -228,5 +269,12 @@ export const useResellerDocumentColumns = ({
         t("resellers.has_been_sent_to_accounting"),
       ),
     };
-  }, [t, formatDate, formatCurrency, withDeliveryNoteDownload, withInvoiceDownload]);
+  }, [
+    t,
+    formatDate,
+    formatCurrency,
+    withDeliveryNoteDownload,
+    withInvoiceDownload,
+    storingDocumentIds,
+  ]);
 };

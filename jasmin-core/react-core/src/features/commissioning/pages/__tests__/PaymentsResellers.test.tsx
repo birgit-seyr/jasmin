@@ -106,6 +106,7 @@ const ordersOverviewHookMock = vi.fn();
 const ordersOverviewListFnMock = vi.fn();
 const bulkSetToPaidMock = vi.fn();
 const bulkSendRemindersMock = vi.fn();
+const bulkSendReceiptsMock = vi.fn<(...args: unknown[]) => unknown>();
 const setInvoiceNotePatchMock = vi.fn();
 
 vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
@@ -117,9 +118,18 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     bulkSetToPaidMock(...args),
   commissioningBulkSendInvoiceRemindersViaEmailCreate: (...args: unknown[]) =>
     bulkSendRemindersMock(...args),
+  commissioningBulkSendPaymentReceiptsViaEmailCreate: (...args: unknown[]) =>
+    bulkSendReceiptsMock(...args),
   commissioningSetInvoiceNotePartialUpdate: (...args: unknown[]) =>
     setInvoiceNotePatchMock(...args),
   getCommissioningOrdersOverviewListQueryKey: (p?: unknown) => ["orders", p],
+}));
+
+// A deployment without background jobs, where the receipts go out within the
+// request.
+const { hasJobs } = vi.hoisted(() => ({ hasJobs: { current: true } }));
+vi.mock("@hooks/configuration/useCapability", () => ({
+  useCapability: () => hasJobs.current,
 }));
 
 // ── Sub-component stubs ─────────────────────────────────────────────────────
@@ -165,6 +175,9 @@ vi.mock("@shared/ui", async () => ({
     <div data-testid="explainer">{children}</div>
   ),
   ToolTipIcon: () => null,
+  // The result table of the progress drawer uses these two.
+  EmptyHint: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  LoadFailedAlert: () => null,
   // LabeledSwitch — render a native checkbox so userEvent.click drives
   // ``onChange`` with the next boolean. ``showOnlyNotPaid`` is the only
   // switch on the page.
@@ -355,6 +368,8 @@ beforeEach(() => {
   ordersOverviewListFnMock.mockReset().mockResolvedValue([]);
   bulkSetToPaidMock.mockReset().mockResolvedValue({ results: [] });
   bulkSendRemindersMock.mockReset().mockResolvedValue({ job_id: "job-1" });
+  bulkSendReceiptsMock.mockReset();
+  hasJobs.current = true;
   setInvoiceNotePatchMock.mockReset();
   notifyMock.success.mockReset();
   notifyMock.error.mockReset();
@@ -619,6 +634,83 @@ describe("bulk action bar", () => {
     };
     expect(arg.ids).toEqual(["ord-1"]);
     expect(arg.model).toBe("invoice");
+  });
+
+  it("sends the receipts the payment request left over, in a drawer of their own", async () => {
+    hasJobs.current = false;
+    bulkSetToPaidMock.mockResolvedValue({
+      results: [],
+      remaining_receipt_ids: ["inv-2", "inv-3"],
+    });
+    bulkSendReceiptsMock
+      .mockResolvedValueOnce({
+        total_processed: 1,
+        successful: 1,
+        failed: 0,
+        results: [{ invoice_id: "inv-2", invoice_number: "RE-2", success: true }],
+        errors: [],
+        remaining_ids: ["inv-3"],
+      })
+      .mockResolvedValueOnce({
+        total_processed: 1,
+        successful: 0,
+        failed: 1,
+        results: [],
+        errors: [
+          {
+            invoice_id: "inv-3",
+            invoice_number: "RE-3",
+            error: "No email address found for reseller",
+            success: false,
+          },
+        ],
+        remaining_ids: [],
+      });
+    renderPage();
+    await userEvent.click(screen.getByTestId("select-all"));
+    await userEvent.click(screen.getByTestId(SET_PAID_TESTID));
+
+    expect(
+      await screen.findByText("commissioning.send_payment_receipts"),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("RE-2")).toBeInTheDocument();
+    expect(await screen.findByText("RE-3")).toBeInTheDocument();
+    expect(bulkSendReceiptsMock.mock.calls).toEqual([
+      [{ ids: ["inv-2", "inv-3"] }],
+      [{ ids: ["inv-3"] }],
+    ]);
+  });
+
+  it("sends nothing more when the payment request left no receipt over", async () => {
+    renderPage();
+    await userEvent.click(screen.getByTestId("select-all"));
+    await userEvent.click(screen.getByTestId(SET_PAID_TESTID));
+
+    await waitFor(() => expect(notifyMock.success).toHaveBeenCalled());
+    expect(bulkSendReceiptsMock).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText("commissioning.send_payment_receipts"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the payment a success when its receipts can't be sent, and says so", async () => {
+    hasJobs.current = false;
+    bulkSetToPaidMock.mockResolvedValue({
+      results: [],
+      remaining_receipt_ids: ["inv-2"],
+    });
+    bulkSendReceiptsMock.mockRejectedValue(new Error("no mail server"));
+    renderPage();
+    await userEvent.click(screen.getByTestId("select-all"));
+    await userEvent.click(screen.getByTestId(SET_PAID_TESTID));
+
+    await waitFor(() =>
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        "commissioning.payment_receipts_not_sent",
+      ),
+    );
+    expect(notifyMock.error).toHaveBeenCalledTimes(1);
+    expect(notifyMock.success).toHaveBeenCalled();
   });
 
   it("passes { undo: true } as the second arg when set-to-unpaid bulk fires", async () => {

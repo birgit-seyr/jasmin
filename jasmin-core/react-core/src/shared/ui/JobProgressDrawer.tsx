@@ -17,6 +17,7 @@ interface PerItemResult {
   reseller_name?: string;
   order_id?: string;
   order_number?: string | null;
+  invoice_id?: string;
   invoice_number?: string;
   document_number?: string;
   already_sent?: boolean;
@@ -34,8 +35,9 @@ interface JobResult {
 }
 
 /** Every per-item row of a finished job. The per-order jobs (invoice
- * reminders, invoices and delivery notes by email) report their failures in a
- * separate ``errors`` list; the offers job keeps them in ``results``. */
+ * reminders, invoices and delivery notes by email) and the payment receipts
+ * report their failures in a separate ``errors`` list; the offers job keeps
+ * them in ``results``. */
 const perItemRows = (result: JobResult): PerItemResult[] => [
   ...(result.results ?? []),
   ...(result.errors ?? []),
@@ -224,7 +226,9 @@ export const JobProgressDrawer: FC<JobProgressDrawerProps> = ({
                 {t("job_progress.per_item_results")}
               </Title>
               <ReadOnlyReportTable<PerItemResult>
-                rowKey={(row) => row.reseller_id ?? row.order_id ?? ""}
+                rowKey={(row) =>
+                  row.reseller_id ?? row.order_id ?? row.invoice_id ?? ""
+                }
                 pagination={false}
                 dataSource={rows}
                 columns={[

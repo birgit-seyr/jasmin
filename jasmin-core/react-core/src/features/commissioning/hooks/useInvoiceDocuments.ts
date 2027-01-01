@@ -37,8 +37,9 @@ interface OrderIds {
  * invoice, where the answer to finalizing it names one. ``refreshRows``
  * loads them again, and is waited for where it returns a promise.
  *
- * ``storingInvoiceIds`` are the invoices whose PDF is being made right now:
- * finalized already, and without a stored file only until this is through.
+ * ``storingDocumentIds`` are the invoices and delivery notes whose PDF is being
+ * made right now: finalized already, and without a stored file only until this
+ * is through.
  */
 export function useInvoiceDocuments(
   orders: CombinedOrderOverview[],
@@ -47,7 +48,7 @@ export function useInvoiceDocuments(
   const { t } = useTranslation();
   const { getSetting, tenant, logoUrl, bioLogoUrl } = useTenant();
   const queryClient = useQueryClient();
-  const [storingInvoiceIds, setStoringInvoiceIds] = useState<string[]>([]);
+  const [storingDocumentIds, setStoringDocumentIds] = useState<string[]>([]);
 
   const createInvoices = useCallback(
     async ({ ids }: OrderIds) => {
@@ -80,9 +81,8 @@ export function useInvoiceDocuments(
   // storing one also emails it, and this page can't do it again later.
   const storePdfs = useCallback(
     async (deliveryNoteIds: string[], invoiceIds: string[]) => {
-      if (invoiceIds.length > 0) {
-        setStoringInvoiceIds((ids) => [...ids, ...invoiceIds]);
-      }
+      const documentIds = [...invoiceIds, ...deliveryNoteIds];
+      setStoringDocumentIds((ids) => [...ids, ...documentIds]);
       try {
         // The rows show the new state while the PDFs are still being made.
         void refreshRows();
@@ -127,11 +127,9 @@ export function useInvoiceDocuments(
         // The rows say whether each PDF is stored before the ids are let go.
         await refreshRows();
       } finally {
-        if (invoiceIds.length > 0) {
-          setStoringInvoiceIds((ids) =>
-            ids.filter((id) => !invoiceIds.includes(id)),
-          );
-        }
+        setStoringDocumentIds((ids) =>
+          ids.filter((id) => !documentIds.includes(id)),
+        );
       }
     },
     [t, tenant, getSetting, logoUrl, bioLogoUrl, queryClient, refreshRows],
@@ -183,6 +181,6 @@ export function useInvoiceDocuments(
     handleInvoicesCreated,
     handleSummaryInvoiceCreated,
     handleInvoicesFinalized,
-    storingInvoiceIds,
+    storingDocumentIds,
   };
 }

@@ -732,6 +732,9 @@ export function useOrdersData() {
   // lets a flush on order-switch / unmount target the *outgoing* order even
   // after the on-screen order (and ``lastServerNote``) has already moved on.
   const pendingNote = useRef<{ orderId: string; note: string } | null>(null);
+  // The order on screen, null between two orders and once the page is left: a
+  // save answered late must not touch the note of another order.
+  const shownOrderId = useRef<string | null>(null);
 
   // Auto-save the order note with debounce. Persist only genuine user
   // edits: a value just seeded from the server (``lastServerNote``)
@@ -750,17 +753,19 @@ export function useOrdersData() {
     pendingNote.current = { orderId, note: orderNote };
 
     const saveNote = async () => {
-      const noteToSave = orderNote;
       pendingNote.current = null;
       try {
-        await commissioningSetOrderNotePartialUpdate(orderId, {
-          note: noteToSave,
-        });
-        lastServerNote.current = noteToSave;
+        await commissioningSetOrderNotePartialUpdate(orderId, { note: orderNote });
+        if (shownOrderId.current === orderId) lastServerNote.current = orderNote;
       } catch (error) {
+        if (shownOrderId.current !== orderId) {
+          notify.error(t("commissioning.order_note_save_failed"));
+          return;
+        }
         notify.error(getErrorMessage(error, t("common.error_saving_data")));
-        // Re-arm so the edit is retried on the next flush instead of lost.
-        pendingNote.current = { orderId, note: noteToSave };
+        // Re-arm so the edit is retried on the next flush instead of lost,
+        // unless a newer one is already waiting.
+        pendingNote.current ??= { orderId, note: orderNote };
       }
     };
     const timer = setTimeout(() => void saveNote(), 800);
@@ -776,9 +781,12 @@ export function useOrdersData() {
   // close can still race it — the in-app switch/unmount case is what's covered).
   // A failure is toasted through the static ``notify``, which still shows once
   // this page is gone; the toast names the note, since the office may already
-  // be looking at another order.
+  // be looking at another order. The same effect keeps ``shownOrderId``, which
+  // tells a save that was already running whether its order is still shown.
   useEffect(() => {
+    shownOrderId.current = orderState.orderId ? String(orderState.orderId) : null;
     return () => {
+      shownOrderId.current = null;
       const pending = pendingNote.current;
       if (!pending) return;
       pendingNote.current = null;
