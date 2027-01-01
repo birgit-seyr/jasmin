@@ -318,6 +318,20 @@ refactors, tests and tooling stay in the commit log.
   time.
 - Saving a plan, a harvest or purchase and a stock count of the same article at the
   same moment should no longer make one of them fail with a general error.
+- A long-term plan for a single week no longer comes back as "only odd weeks" or "only
+  even weeks". Until now, extending such a row to more weeks planned only every second
+  one, so check rows that were extended that way.
+- When two people add the same article to the long-term planning, the second one is told
+  that it is already planned. Until now it said "saved", but the weeks both had planned
+  kept the first amounts.
+- The help text of the harvest forecast says what happens when a size is unticked:
+  amounts already planned for it stay until they are cleared in the weekly planning.
+- The totals above the harvest list and in its PDF, and the station overview of farms
+  that upload their share amounts, show the sizes in the farm's own order, then as S, M,
+  L. Until now they could read L, M, S.
+- When jasmin runs inside a host application, opening its page twice while the share
+  amounts are being transferred no longer ends in an error page for the second visit.
+  Uploading the same import file twice at the same moment no longer fails either.
 
 ### Packing lists and station notices
 
@@ -338,6 +352,11 @@ refactors, tests and tooling stay in the commit log.
 - The packing lists, the pickup sheets of the stations, the list in the offer email
   and the stock comparison sort umlauts with their letter ("Äpfel" before "Zwiebeln")
   and sizes as S, M, L.
+- The packing list for boxes, the pickup sheets and the box counts of stations and tours
+  order the share types as the members' amounts sheet and the statistics do: by sort
+  order, then the smallest size, then name. Where several share types have the same sort
+  order, columns can stand in a different order than before; the sort order of the sizes
+  sets it.
 
 ### Delivery tours
 
@@ -499,6 +518,10 @@ refactors, tests and tooling stay in the commit log.
 - "Set as expected" for harvests and purchases no longer overwrites another amount that
   someone entered in the meantime: it names the article, sets nothing and loads the
   list again.
+- An additional purchase for a supplier that was deleted in the meantime is refused with
+  a message. Until now it was saved without a supplier.
+- For scripts using the API: changing only the amount of an additional harvest or
+  purchase keeps its amount per PU and its crate; sending them as null still clears them.
 
 ### Operations
 
@@ -559,7 +582,28 @@ refactors, tests and tooling stay in the commit log.
   looking empty. This covers the harvest, purchase, loose packing, washing and
   cleaning lists, the pickup lists and station notices, and the lists of members,
   subscriptions, the waiting list, deliveries, SEPA mandates, reseller payments,
-  market prices and delivery station fees.
+  market prices and delivery station fees. It also covers deletion requests, charges,
+  debit runs, jokers, share amounts, share imports, the stock log, the email log and a
+  member's sent emails, absences, Saturday shifts, the weekly staff plan, email
+  templates and consents.
+- A member's page no longer says "no active subscriptions", "no deliveries", "no payment
+  due" or "no mandate" while it is still loading or after loading failed. It says so,
+  and the cards offer to try again. The dialog for a new subscription asks for a SEPA
+  mandate only once it knows there is none, and can be saved only once that is known.
+  The dialog for confirming a subscription no longer shows the mandate as missing while
+  it is still loading.
+- Test emails from the email settings and the email templates are limited to five a
+  minute per person, as intended, both places counted together. The limit never took
+  effect until now.
+- The API address `/api/commissioning/share_contents/` is gone. No page used it, and it
+  could change planned amounts of closed weeks. A script of your own plans through
+  `/api/commissioning/harvest_share_planning/`.
+- When jasmin runs inside a host application, delivery notes, invoices, offers, pictures
+  and logos can be opened there once the host has done its steps in `HOST-CHANGES.md`.
+  Until now these links led to an error page.
+- When jasmin runs inside a host application, reloading after an update or an error
+  reloads the whole page instead of ending in "page not found". The error page no longer
+  shows a sign-in button of its own there.
 - The PDFs of the harvest list, of the purchase list and for all stations can only
   be downloaded once everything on them has loaded. Until now a part that failed to
   load was left out without a word: a station, a delivery day, or the following

@@ -18,7 +18,6 @@
 
 // Cyclomatic complexity per function; worst function in each file.
 export const complexityPins = {
-  "src/features/abos/modals/AdminConfirmationModalSubscriptions.tsx": 26,
   "src/features/abos/modals/NewSubscriptionModal.tsx": 93,
   "src/features/commissioning/components/OrderInfoPanel.tsx": 32,
   "src/features/commissioning/hooks/columns/useOrderColumns.tsx": 31,
@@ -40,12 +39,12 @@ export const complexityPins = {
 // Longest function per file, blank lines and comments excluded.
 export const functionLengthPins = {
   "src/features/abos/hooks/columns/useSubscriptionListColumns.tsx": 570,
-  "src/features/abos/modals/NewSubscriptionModal.tsx": 891,
+  "src/features/abos/modals/NewSubscriptionModal.tsx": 880,
   "src/features/commissioning/hooks/useOrdersData.ts": 437,
   "src/features/commissioning/modals/DeliveryStationDetailModal.tsx": 405,
   "src/features/commissioning/modals/ShareTypeVariationModal.tsx": 426,
   "src/features/commissioning/pages/Invoices.tsx": 543,
-  "src/features/commissioning/pages/LoggingStorage.tsx": 443,
+  "src/features/commissioning/pages/LoggingStorage.tsx": 425,
   "src/features/commissioning/pages/Orders.tsx": 455,
   "src/features/commissioning/pages/PlanningShareContentBase.tsx": 792,
   "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 486,
@@ -59,7 +58,7 @@ export const functionLengthPins = {
 // Total file length, blank lines and comments INCLUDED — a file you have to
 // scroll is a file you have to scroll.
 export const fileLengthPins = {
-  "src/features/abos/modals/NewSubscriptionModal.tsx": 1280,
+  "src/features/abos/modals/NewSubscriptionModal.tsx": 1272,
   "src/features/commissioning/pages/PlanningShareContentBase.tsx": 1167,
   "src/features/commissioning/pages/__tests__/DocumentationWaste.test.tsx": 1012,
 };

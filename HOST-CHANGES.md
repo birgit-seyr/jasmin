@@ -35,9 +35,103 @@ notice is in `CHANGELOG.md`.
     deletes the PDFs of sent offers after six full calendar years and those never
     sent after a week.
 
-  The first run deletes everything that is past these periods by then. Without
-  the step nothing breaks, but the files stay and a changed invoice goes
-  unnoticed.
+  The first run deletes everything that is past these periods by then. If you
+  move the stored files as described next, move them before the jobs run for the
+  first time. Without the step nothing breaks, but the files stay and a changed
+  invoice goes unnoticed.
+- Delivery notes, invoices, offers, pictures and logos can now be opened inside a
+  host. jasmin links to a stored file with a signed address that is valid for
+  about a day; `core.protected_media.protected_media_view` checks it and, where
+  `JASMIN_HOST` names a host, sends the file itself. If you planned to write a
+  media view of your own, the route in step 4 takes its place; the other steps
+  still apply. Without the steps below nothing changes: the links lead to a 404,
+  and sending documents by email works as before.
+
+  Before anything else, check whether your proxy publishes the folder. Take the
+  file name of a stored invoice from `MEDIA_ROOT/invoicesresellers/` and open
+  `https://<your host>/media/invoicesresellers/<file name>` in a private window.
+  A 404 is right. If the PDF opens, anyone with the address can read invoices
+  and offers without a login: take the rule out of the proxy at once, don't wait
+  for this release. The proxy must pass `/media/` to Django and never serve
+  `MEDIA_ROOT` itself.
+
+  Then, in one deployment:
+  1. Put `MEDIA_ROOT` on a volume that every container running jasmin's code
+     mounts, the workers that run the upkeep jobs included. Check the path: a
+     volume beside the folder keeps nothing, and the files are gone with the next
+     container. If the folder is not on a volume yet, copy the files out of the
+     running container before you replace it. Your own folders in `MEDIA_ROOT`
+     belong on the volume too, as an empty volume mounted there hides them: check
+     after mounting that they are on it.
+  2. Where jasmin is switched on, make its storage the default one:
+     `STORAGES["default"]["BACKEND"] = "core.protected_media.SignedTenantFileSystemStorage"`.
+     It keeps the files in `MEDIA_ROOT/<schema name>/`, where the schema name is
+     the one your connection reports for jasmin's tenant.
+  3. Your own file fields use the default storage too. Give each of them
+     `storage=FileSystemStorage()` (from `django.core.files.storage`), so their
+     files stay where they are. `makemigrations` then writes a migration that
+     changes no column. Check the packages you installed as well: one with file
+     fields and no storage of its own would use jasmin's.
+  4. Where jasmin is switched on, add the route, at the root and not below a
+     prefix:
+     `path("media/<path:path>", protected_media_view, name="jasmin_media")`.
+     The view needs no login, as the signature is the key. You can wrap it in a
+     permission check of your own, since the browser sends your session cookie
+     with these requests, but one that asks for a manage permission hides the
+     pictures and documents from staff without it.
+  5. Make sure `SECRET_KEY` is a secret value of your own and not a default from
+     the source code. Whoever knows it can sign addresses. Changing it logs
+     everyone out, breaks the signed links you have already sent, and changes
+     whatever else you derive from it, such as a password computed with
+     `salted_hmac`. If you have to change it, put the old value into
+     `SECRET_KEY_FALLBACKS` for a while so links already sent keep working, but
+     not when the old value is the public default.
+  6. Stop the application and its workers, move jasmin's folders, and start the
+     new version:
+
+         cd <MEDIA_ROOT>
+         mkdir -p <schema name>
+         mv deliverynotesresellers invoicesresellers offersresellers share_imports pictures_delivery_station pictures_share_type_variation consent_documents logos bio_logos app_icons <schema name>/
+
+     `mv` may only complain about folders that don't exist. If it says a
+     directory is not empty, the new version has already stored files there:
+     merge that folder by hand and overwrite nothing. Afterwards none of these
+     folders may be left directly in `MEDIA_ROOT`. The database needs no change.
+
+     A file left behind can't be opened or emailed any more, and jasmin doesn't
+     delete it when its retention period ends. So move the files before the
+     upkeep jobs above run for the first time: a run between the new storage and
+     the move deletes the entries of old imports and offers, and their files stay
+     for good.
+  7. Recommended: keep the query string of `/media/` out of your access logs. It
+     holds the signature, which opens the file for a day.
+
+  Afterwards, open a delivery note and a picture from jasmin. The same address
+  without `?st=…` must answer 403. To go back to the older package and its
+  storage setting, move the folders back into `MEDIA_ROOT` first: it looks for
+  the files there, and emailing an older document fails otherwise.
+- Install the system package `ghostscript` in the image that runs jasmin, in the
+  development image too: one more name in the `apt-get install` line. jasmin
+  turns each invoice PDF into an e-invoice with it, a PDF/A-3 that carries the
+  XML. It needs version 9.50 or later; Debian's own package is 10.x. The color
+  profile comes with jasmin, and no further fonts are needed.
+
+  Without the step invoices are stored and emailed as plain PDFs with the XML
+  beside them, the e-PDF download opens the plain PDF with a warning, and each
+  new invoice logs `factur-x PDF/A-3 conversion failed`.
+
+  To check, run `docker run --rm --entrypoint gs <image> --version`, which prints
+  the version. Then download the e-PDF of an invoice that has an XML. A file must
+  be downloaded, not a PDF opened in a new tab, and its attachments must list
+  `factur-x.xml`. If either fails, look into the log: `sRGB profile missing`
+  means that your build of the package left out the color profile,
+  `apps/commissioning/services/facturx_assets/srgb.icc`. If you also move the
+  stored files (see above), check this after the move.
+
+  Invoices stored before the step need no repair for the download, which builds
+  the e-PDF from the stored PDF and XML. Their stored PDF stays a plain one,
+  though, so emailing such an invoice again still sends the plain PDF with the
+  XML beside it.
 - A share size's `description` and a station day's `special_instructions` are
   stored exactly as sent when they hold no `<`: a name such as `Obst & Gemüse`
   stays that way, where v2026.12.31 turns it into `Obst &amp; Gemüse`. A sync
