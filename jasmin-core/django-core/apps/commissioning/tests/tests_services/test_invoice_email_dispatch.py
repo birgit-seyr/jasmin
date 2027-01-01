@@ -40,7 +40,9 @@ from decimal import Decimal
 from unittest import mock
 
 import pytest
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.mail import get_connection
 
 from apps.commissioning.models import InvoiceReseller
 from apps.commissioning.services.invoice_service import InvoiceService
@@ -48,6 +50,7 @@ from apps.commissioning.tests.factories import (
     InvoiceResellerFactory,
     ResellerFactory,
 )
+from apps.notifications.models import EmailLog, EmailTemplate
 from apps.shared.tenants.email_service import EmailService
 from apps.shared.tenants.models import TenantEmailConfig
 from core.tenant_db import connection
@@ -407,6 +410,151 @@ class TestSendToAccounting:
         assert len(attachments) == 2
         mimetypes = {a[2] for a in attachments}
         assert mimetypes == {"application/pdf", "application/xml"}
+
+
+# ---------------------------------------------------------------------------
+# Credit notes
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+class TestCreditNoteEmail:
+    """A storno or correction goes out with a template of its own. These tests
+    render the real email and swap only the SMTP connection."""
+
+    @pytest.fixture(autouse=True)
+    def _in_memory_mail(self, tenant, monkeypatch, accounting_email_config):
+        in_memory = get_connection(
+            backend="django.core.mail.backends.locmem.EmailBackend"
+        )
+        monkeypatch.setattr(EmailService, "_get_connection", lambda _self: in_memory)
+        monkeypatch.setattr(connection.tenant, "tenant_language", "de")
+        mail.outbox.clear()
+
+    @staticmethod
+    def _document(reseller, *, prefix: str, number: int, **kwargs) -> InvoiceReseller:
+        document = InvoiceResellerFactory(
+            reseller=reseller,
+            is_finalized=True,
+            prefix=prefix,
+            number=number,
+            date=datetime.date(2026, 6, 1),
+            **kwargs,
+        )
+        _attach_pdf(document)
+        return document
+
+    @pytest.fixture
+    def invoice(self, reseller_with_email):
+        return self._document(reseller_with_email, prefix="RE", number=4711)
+
+    @pytest.fixture
+    def storno(self, reseller_with_email, invoice):
+        return self._document(
+            reseller_with_email,
+            prefix="RK",
+            number=4712,
+            document_type="storno",
+            cancels_invoice=invoice,
+        )
+
+    @pytest.mark.parametrize(
+        ("language", "subject", "texts"),
+        [
+            (
+                "de",
+                "Stornorechnung RK-4712 — ",
+                (
+                    "Stornierte Rechnung: RE-4711",
+                    "Gesamtbetrag: -15,00 €",
+                    "ist keine Zahlung fällig",
+                ),
+            ),
+            (
+                "en",
+                "Cancellation invoice RK-4712 — ",
+                ("Canceled invoice: RE-4711", "Total: -15,00 €", "No payment is due"),
+            ),
+        ],
+        ids=["de", "en"],
+    )
+    def test_names_the_cancellation_and_asks_for_no_payment(
+        self, monkeypatch, storno, language, subject, texts
+    ):
+        iban = "DE89370400440532013000"
+        monkeypatch.setattr(connection.tenant, "tenant_language", language)
+        monkeypatch.setattr(connection.tenant, "iban", iban)
+
+        with _with_total("-15"):
+            assert InvoiceService.send_to_reseller(storno) is True
+            assert InvoiceService.send_to_accounting(storno) is True
+
+        assert [message.to for message in mail.outbox] == [
+            ["reseller@example.org"],
+            ["datev@coop.de"],
+        ]
+        for message in mail.outbox:
+            html = message.alternatives[0][0]
+            assert message.subject.startswith(subject)
+            assert all(text in message.body for text in texts)
+            assert "<strong>RE-4711</strong>" in html
+            assert "<strong>-15,00 €</strong>" in html
+            for body in (message.body, html):
+                assert texts[-1] in body
+                assert iban not in body
+            assert len(message.attachments) == 1
+
+    def test_keeps_the_purposes_and_the_sent_stamps(self, storno):
+        InvoiceService.send_to_reseller(storno)
+        InvoiceService.send_to_accounting(storno)
+
+        logged = EmailLog.objects.filter(related_object_id=str(storno.pk))
+        assert dict(logged.values_list("purpose", "template")) == {
+            "invoice:reseller": "commissioning.invoice_cancellation",
+            "invoice:accounting": "commissioning.invoice_cancellation",
+        }
+        storno.refresh_from_db()
+        assert storno.has_been_sent_to_reseller is True
+        assert storno.has_been_sent_to_accounting is True
+
+    def test_a_farms_own_invoice_text_stays_with_invoices(self, invoice, storno):
+        EmailTemplate.objects.create(
+            slug="commissioning.invoice",
+            language="de",
+            subject="Unsere Rechnung {{ invoice.number }}",
+            body_html="<p>Bitte überweisen.</p>",
+            is_customized=True,
+        )
+
+        InvoiceService.send_to_reseller(invoice)
+        InvoiceService.send_to_reseller(storno)
+
+        for_invoice, for_storno = mail.outbox
+        assert for_invoice.subject == "Unsere Rechnung RE-4711"
+        assert for_storno.subject.startswith("Stornorechnung RK-4712 — ")
+        assert "Bitte überweisen" not in for_storno.alternatives[0][0]
+
+    def test_a_correction_without_a_cancelled_invoice_shows_a_dash(
+        self, reseller_with_email
+    ):
+        correction = self._document(
+            reseller_with_email, prefix="RK", number=4713, document_type="correction"
+        )
+
+        InvoiceService.send_to_reseller(correction)
+        # A farm's own text only substitutes, so the value itself must read well.
+        EmailTemplate.objects.create(
+            slug="commissioning.invoice_cancellation",
+            language="de",
+            body_html="<p>Storno zu: {{ invoice.cancelled_number }}</p>",
+            body_text="Storno zu: {{ invoice.cancelled_number }}",
+            is_customized=True,
+        )
+        InvoiceService.send_to_reseller(correction)
+
+        shipped, own = mail.outbox
+        assert "Stornierte Rechnung: –" in shipped.body
+        assert own.body == "Storno zu: –"
 
 
 # ---------------------------------------------------------------------------

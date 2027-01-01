@@ -27,10 +27,11 @@ without one (``save_with_number_retry``).
 from __future__ import annotations
 
 from django.db import transaction
+from django.db.models import Q
 from django.db.transaction import TransactionManagementError
 
 from ..errors import OrderContentChanged
-from ..models import Offer, Order, OrderContent
+from ..models import Forecast, Offer, Order, OrderContent
 
 # How many times a write looks up its line's offer and order before it gives
 # up. A retry follows only when another write moved the line between the lookup
@@ -93,3 +94,26 @@ def lock_order_content(order_content_id: str) -> OrderContent:
         "The order line moved to another offer or order while it was being saved.",
         details={"order_content_id": order_content_id},
     )
+
+
+def lock_order_lines_of_forecast(forecast: Forecast) -> list[str]:
+    """Lock the week's order lines of the forecast's article and size and
+    return their ids.
+
+    An order line's harvest is planned only while a forecast of its article and
+    size exists, in whatever unit, so these lines are re-planned when one
+    appears or goes. They are locked before anything touches the stock, the
+    order in which saving a line takes its locks.
+    """
+    lines = (
+        OrderContent.objects.select_for_update(of=("self",))
+        .filter(
+            Q(share_article_id=forecast.share_article_id)
+            | Q(offer__share_article_id=forecast.share_article_id),
+            order__year=forecast.year,
+            order__delivery_week=forecast.delivery_week,
+            size=forecast.size,
+        )
+        .order_by("id")
+    )
+    return [line.pk for line in lines]

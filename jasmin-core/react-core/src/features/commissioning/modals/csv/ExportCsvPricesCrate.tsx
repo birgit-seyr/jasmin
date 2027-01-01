@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "@hooks/index";
 import { useCommissioningCrateNetPricesList } from "@shared/api/generated/commissioning/commissioning";
+import { crateNetPricesAtDate } from "./crateNetPricesAtDate";
 import ExportCsvAtDateModal, { type PriceColumn } from "./ExportCsvAtDateModal";
 
 interface ExportCsvPricesCrateProps {
@@ -10,19 +11,25 @@ interface ExportCsvPricesCrateProps {
 }
 
 /**
- * Row supplier: the crate-prices endpoint has no date param, so it returns the
- * current crate net prices regardless of the picked date (the date only names
- * the export file). Gated on `loadedDate` so nothing is fetched before Load.
+ * Row supplier: the price each crate has on the loaded date. Gated on
+ * `loadedDate` so nothing is fetched before Load.
  */
 function useCrateRowsAtDate(loadedDate: string | null) {
   const { data, isLoading } = useCommissioningCrateNetPricesList(
     {},
     { query: { enabled: !!loadedDate } },
   );
-  return {
-    rows: (data ?? null) as unknown as Record<string, unknown>[] | null,
-    isLoading,
-  };
+  const rows = useMemo(
+    () =>
+      loadedDate && data
+        ? (crateNetPricesAtDate(data, loadedDate) as unknown as Record<
+            string,
+            unknown
+          >[])
+        : null,
+    [data, loadedDate],
+  );
+  return { rows, isLoading };
 }
 
 export default function ExportCsvPricesCrate({

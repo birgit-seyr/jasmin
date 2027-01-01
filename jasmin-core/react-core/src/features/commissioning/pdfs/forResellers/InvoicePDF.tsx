@@ -123,12 +123,15 @@ interface InvoiceData {
   invoice_number?: string | number;
   invoice_date?: string;
   reseller_name?: string | null;
+  reseller_name2?: string | null;
   reseller_address?: string | null;
   reseller_zip?: string | null;
   reseller_city?: string | null;
   reseller_country?: string | null;
   reseller_uid?: string | null;
   corresponding_delivery_notes?: string;
+  first_delivery_date?: string | null;
+  last_delivery_date?: string | null;
   is_finalized?: boolean;
   finalized_at?: string | null;
   document_hash?: string;
@@ -194,6 +197,29 @@ interface InvoicePDFProps {
   previewMode?: boolean;
 }
 
+/** When the goods were delivered: a day, or the period of several. A credit
+ * note and an invoice without a delivery note state none. */
+function DeliveryTime({
+  invoice,
+  dateFormat,
+  t,
+}: {
+  invoice: InvoiceData;
+  dateFormat: string;
+  t: TFunction;
+}) {
+  const { first_delivery_date: first, last_delivery_date: last } = invoice;
+  if (isCreditNote(invoice.document_type) || !first || !last) return null;
+  const firstDay = dayjs(first).format(dateFormat);
+  return (
+    <Text style={styles.label}>
+      {first === last
+        ? `${t("commissioning.delivery_date_invoice_pdf")}${firstDay}`
+        : `${t("commissioning.delivery_period_invoice_pdf")}${firstDay} – ${dayjs(last).format(dateFormat)}`}
+    </Text>
+  );
+}
+
 export default function InvoicePDF({
   data,
   t,
@@ -252,6 +278,7 @@ export default function InvoicePDF({
               {invoice.corresponding_delivery_notes}
             </Text>
           )}
+          <DeliveryTime invoice={invoice} dateFormat={dateFormat} t={t} />
           {creditNote && invoice.correction_reason && (
             <Text style={styles.label}>
               {t("commissioning.correction_reason")}:{" "}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 import time_machine
@@ -19,6 +20,7 @@ from apps.commissioning.models import (
     Offer,
     Order,
 )
+from apps.commissioning.services import invoice_service
 from apps.commissioning.services.documentation_service import (
     GenericDocumentationService,
 )
@@ -428,6 +430,16 @@ def _post_orders(api_client, url, delivery_notes, model):
     )
 
 
+def _counted_invoice_lookups():
+    """Counts how often delivery notes are resolved to their invoices; the
+    lookup of a single note goes through the same function."""
+    return patch.object(
+        invoice_service,
+        "current_invoices_by_delivery_note",
+        wraps=invoice_service.current_invoices_by_delivery_note,
+    )
+
+
 # ---------------------------------------------------------------------------
 # BulkFinalizeDocumentsView
 # ---------------------------------------------------------------------------
@@ -737,8 +749,6 @@ class TestBulkSetToPaidDocumentsView:
     def test_refuses_an_invoice_in_the_wrong_state(
         self, api_client, tenant, state, message, code
     ):
-        from unittest.mock import patch
-
         from apps.commissioning.services import InvoiceService
         from apps.commissioning.tests.tests_services.test_invoice_service import (
             _finalized_delivery_note,
@@ -796,18 +806,20 @@ class TestBulkSetToPaidDocumentsView:
         dn2 = _finalized_delivery_note(tenant, reseller=reseller, delivery_week=16)
         InvoiceService.create_summary_invoice_from_delivery_notes([dn1, dn2])
 
-        resp = api_client.post(
-            URL_SET_TO_PAID,
-            {
-                "ids": [str(dn1.order.id), str(dn2.order.id)],
-                "model": "invoice",
-            },
-            format="json",
-        )
+        with _counted_invoice_lookups() as lookups:
+            resp = api_client.post(
+                URL_SET_TO_PAID,
+                {
+                    "ids": [str(dn1.order.id), str(dn2.order.id)],
+                    "model": "invoice",
+                },
+                format="json",
+            )
 
         assert resp.status_code in (status.HTTP_200_OK, status.HTTP_207_MULTI_STATUS)
         assert resp.data["successful"] == 2
         assert resp.data["failed"] == 0
+        assert lookups.call_count == 1
 
 
 # ---------------------------------------------------------------------------
@@ -1442,6 +1454,24 @@ class TestBulkFinalizeDocumentsViewHappyPath:
             assert row["invoice_id"] == str(invoice.id)
             assert row["invoice_number"] == invoice.full_number
 
+    def test_both_orders_of_a_summary_invoice_show_its_final_number(
+        self, api_client, tenant
+    ):
+        delivery_notes, invoice = _summary_invoice(tenant, weeks=(15, 16))
+        draft_number = invoice.full_number
+
+        with _counted_invoice_lookups() as lookups:
+            resp = _post_orders(
+                api_client, URL_FINALIZE_DOCS, delivery_notes, "invoice"
+            )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        final_number = InvoiceReseller.objects.get(pk=invoice.pk).full_number
+        assert final_number != draft_number
+        numbers = [row["invoice_number"] for row in resp.data["results"]]
+        assert numbers == [final_number] * 2
+        assert lookups.call_count == 1
+
     def test_a_summary_invoice_that_is_already_final_fails_for_each_order(
         self, api_client, tenant
     ):
@@ -1454,6 +1484,23 @@ class TestBulkFinalizeDocumentsViewHappyPath:
         assert (resp.data["successful"], resp.data["failed"]) == (0, 2)
         codes = [row["code"] for row in resp.data["errors"]]
         assert codes == ["invoice.already_finalized"] * 2
+
+    def test_a_summary_invoice_without_a_price_fails_for_each_order(
+        self, api_client, tenant
+    ):
+        delivery_notes, invoice = _summary_invoice(tenant, weeks=(15, 16))
+        line = invoice.items.first()
+        invoice.items.filter(pk=line.pk).update(price_per_unit=None)
+
+        resp = _post_orders(api_client, URL_FINALIZE_DOCS, delivery_notes, "invoice")
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert (resp.data["successful"], resp.data["failed"]) == (0, 2)
+        for row in resp.data["errors"]:
+            assert row["code"] == "invoice.price_missing"
+            assert line.share_article.name in row["error"]
+        invoice.refresh_from_db()
+        assert invoice.is_finalized is False
 
 
 # ---------------------------------------------------------------------------

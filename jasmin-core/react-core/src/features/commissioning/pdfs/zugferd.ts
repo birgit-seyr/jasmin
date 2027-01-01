@@ -28,7 +28,10 @@ interface InvoiceData {
   prefix?: string;
   invoice_number?: string | number;
   invoice_date?: string;
+  first_delivery_date?: string | null;
+  last_delivery_date?: string | null;
   reseller_name?: string | null;
+  reseller_name2?: string | null;
   reseller_address?: string | null;
   reseller_zip?: string | null;
   reseller_city?: string | null;
@@ -69,11 +72,10 @@ function escapeXml(str: string): string {
 
 /** Map free-text country names (German + English) and 3-letter codes to
  * the ISO 3166-1 alpha-2 code that BR-CL-14 requires. Returns the input
- * upper-cased if it already looks like a 2-letter code; falls back to
- * ``"AT"`` for blank input. */
-function toIso3166Alpha2(country: string | null | undefined): string {
-  if (!country) return "AT";
-  const v = country.trim().toUpperCase();
+ * upper-cased if it already looks like a 2-letter code, and ``null`` for a
+ * blank or unknown country. */
+function toIso3166Alpha2(country: string | null | undefined): string | null {
+  const v = (country ?? "").trim().toUpperCase();
   if (/^[A-Z]{2}$/.test(v)) return v;
   const map: Record<string, string> = {
     ÖSTERREICH: "AT", OESTERREICH: "AT", AUSTRIA: "AT", AUT: "AT",
@@ -84,17 +86,54 @@ function toIso3166Alpha2(country: string | null | undefined): string {
     SLOWENIEN: "SI", SLOVENIA: "SI", SVN: "SI",
     UNGARN: "HU", HUNGARY: "HU", HUN: "HU",
     TSCHECHIEN: "CZ", "CZECH REPUBLIC": "CZ", CZE: "CZ",
+    NIEDERLANDE: "NL", NETHERLANDS: "NL", NLD: "NL",
+    BELGIEN: "BE", BELGIUM: "BE", BEL: "BE",
+    LUXEMBURG: "LU", LUXEMBOURG: "LU", LUX: "LU",
+    LIECHTENSTEIN: "LI", LIE: "LI",
+    DÄNEMARK: "DK", DENMARK: "DK", DNK: "DK",
+    POLEN: "PL", POLAND: "PL", POL: "PL",
+    SLOWAKEI: "SK", SLOVAKIA: "SK", SVK: "SK",
   };
-  return map[v] ?? "AT";
+  return map[v] ?? null;
+}
+
+/** An address's country line. Without a known country it is left out: a
+ * validator then names the gap, where a guess would state a wrong country. */
+function countryLine(country: string | null): string {
+  return country
+    ? `
+          <ram:CountryID>${country}</ram:CountryID>`
+    : "";
+}
+
+/** An address's second line (BT-51 for the buyer), left out where there is none. */
+function secondAddressLine(text: string | null | undefined): string {
+  return text
+    ? `
+          <ram:LineTwo>${escapeXml(text)}</ram:LineTwo>`
+    : "";
+}
+
+/** The seller's and the buyer's country. A customer without a known country is
+ * taken to be in the farm's own. */
+function partyCountries(
+  tenantSettings: TenantPDFSettings,
+  invoice: InvoiceData,
+): { sellerCountry: string | null; buyerCountry: string | null } {
+  const sellerCountry = toIso3166Alpha2(tenantSettings.country);
+  return {
+    sellerCountry,
+    buyerCountry: toIso3166Alpha2(invoice.reseller_country) ?? sellerCountry,
+  };
 }
 
 /** Ensure a VAT identifier starts with an ISO 3166-1 alpha-2 country
  * prefix (BR-CO-09). If the tenant stored just the local part
- * (e.g. ``U12345678``), we prepend the seller's country code. */
-function ensureVatPrefix(vatId: string, sellerCountry: string): string {
+ * (e.g. ``U12345678``), we prepend the party's country code, if known. */
+function ensureVatPrefix(vatId: string, country: string | null): string {
   const trimmed = vatId.trim().replace(/\s+/g, "").toUpperCase();
   if (/^[A-Z]{2}/.test(trimmed)) return trimmed;
-  return `${sellerCountry}${trimmed}`;
+  return `${country ?? ""}${trimmed}`;
 }
 
 /** Map our internal unit codes to UN/ECE Recommendation 20 codes that
@@ -210,6 +249,15 @@ function organicIncludedNotesXml(
     .join("");
 }
 
+/** A line's unit price and quantity as EN 16931 wants them: the price is never
+ * negative (BR-27), so a credit's sign goes to the quantity. */
+function withPositivePrice(
+  price: number,
+  quantity: number,
+): { price: number; quantity: number } {
+  return price < 0 ? { price: -price, quantity: -quantity } : { price, quantity };
+}
+
 function generateLineItemsXML(
   lineItems: LineItemBase[],
   crateItems: LineItemBase[],
@@ -221,8 +269,8 @@ function generateLineItemsXML(
   // A storno / correction is emitted as a credit note (TypeCode 381), which
   // states the reversed invoice's amounts with their own signs, while its
   // records carry them negated — so flip every sign back. A line that was
-  // negative on the invoice (returned empties) stays negative here. The unit
-  // price is never negated, so it is left untouched.
+  // negative on the invoice (returned empties) stays negative here. The records
+  // never negate the unit price.
   const asStated = (value: number): number => (isCreditNote ? -value : value);
 
   for (const item of lineItems) {
@@ -242,6 +290,7 @@ function generateLineItemsXML(
     // that can drift a cent on small discounted lines.
     const allowanceCents =
       Math.round(amount * pricePerUnit * 100) - Math.round(netAmount * 100);
+    const stated = withPositivePrice(pricePerUnit, asStated(amount));
 
     xml += `
       <ram:IncludedSupplyChainTradeLineItem>
@@ -258,12 +307,12 @@ function generateLineItemsXML(
         </ram:SpecifiedTradeProduct>
         <ram:SpecifiedLineTradeAgreement>
           <ram:NetPriceProductTradePrice>
-            <ram:ChargeAmount>${pricePerUnit.toFixed(2)}</ram:ChargeAmount>
+            <ram:ChargeAmount>${stated.price.toFixed(2)}</ram:ChargeAmount>
             <ram:BasisQuantity unitCode="${toUnEceUnitCode(item.unit)}">1</ram:BasisQuantity>
           </ram:NetPriceProductTradePrice>
         </ram:SpecifiedLineTradeAgreement>
         <ram:SpecifiedLineTradeDelivery>
-          <ram:BilledQuantity unitCode="${toUnEceUnitCode(item.unit)}">${asStated(amount).toFixed(3)}</ram:BilledQuantity>
+          <ram:BilledQuantity unitCode="${toUnEceUnitCode(item.unit)}">${stated.quantity.toFixed(3)}</ram:BilledQuantity>
         </ram:SpecifiedLineTradeDelivery>
         <ram:SpecifiedLineTradeSettlement>
           <ram:ApplicableTradeTax>
@@ -303,6 +352,7 @@ function generateLineItemsXML(
     // in cents so the EN 16931 line calculation balances exactly.
     const allowanceCents =
       Math.round(amount * pricePerUnit * 100) - Math.round(netAmount * 100);
+    const stated = withPositivePrice(pricePerUnit, asStated(amount));
 
     xml += `
       <ram:IncludedSupplyChainTradeLineItem>
@@ -315,12 +365,12 @@ function generateLineItemsXML(
         </ram:SpecifiedTradeProduct>
         <ram:SpecifiedLineTradeAgreement>
           <ram:NetPriceProductTradePrice>
-            <ram:ChargeAmount>${pricePerUnit.toFixed(2)}</ram:ChargeAmount>
+            <ram:ChargeAmount>${stated.price.toFixed(2)}</ram:ChargeAmount>
             <ram:BasisQuantity unitCode="${toUnEceUnitCode(item.unit)}">1</ram:BasisQuantity>
           </ram:NetPriceProductTradePrice>
         </ram:SpecifiedLineTradeAgreement>
         <ram:SpecifiedLineTradeDelivery>
-          <ram:BilledQuantity unitCode="${toUnEceUnitCode(item.unit)}">${asStated(amount).toFixed(0)}</ram:BilledQuantity>
+          <ram:BilledQuantity unitCode="${toUnEceUnitCode(item.unit)}">${stated.quantity.toFixed(0)}</ram:BilledQuantity>
         </ram:SpecifiedLineTradeDelivery>
         <ram:SpecifiedLineTradeSettlement>
           <ram:ApplicableTradeTax>
@@ -368,6 +418,42 @@ function generateTaxBreakdownXML(
       </ram:ApplicableTradeTax>`,
     )
     .join("");
+}
+
+/**
+ * When the goods were delivered: deliveries on several days as the invoicing
+ * period (BG-14) in the settlement block, a single day as the delivery date
+ * (BT-72) in the delivery block. Without a delivery note, as on a storno, that
+ * is the invoice date.
+ */
+function generateDeliveryTimeXML(invoice: InvoiceData): {
+  header: string;
+  settlement: string;
+} {
+  const { first_delivery_date: first, last_delivery_date: last } = invoice;
+  if (first && last && first !== last) {
+    return {
+      header: "",
+      settlement: `
+      <ram:BillingSpecifiedPeriod>
+        <ram:StartDateTime>
+          <udt:DateTimeString format="102">${formatDate(first)}</udt:DateTimeString>
+        </ram:StartDateTime>
+        <ram:EndDateTime>
+          <udt:DateTimeString format="102">${formatDate(last)}</udt:DateTimeString>
+        </ram:EndDateTime>
+      </ram:BillingSpecifiedPeriod>`,
+    };
+  }
+  return {
+    header: `
+      <ram:ActualDeliverySupplyChainEvent>
+        <ram:OccurrenceDateTime>
+          <udt:DateTimeString format="102">${formatDate(last || invoice.invoice_date || "")}</udt:DateTimeString>
+        </ram:OccurrenceDateTime>
+      </ram:ActualDeliverySupplyChainEvent>`,
+    settlement: "",
+  };
 }
 
 // ─── Main export ────────────────────────────────────────────────────────────
@@ -435,6 +521,8 @@ export function generateZUGFeRDXML(
   const creditNote = isCreditNote(invoice.document_type);
   const documentTypeCode = creditNote ? "381" : "380";
   const asStated = (value: number): number => (creditNote ? -value : value);
+  const deliveryTime = generateDeliveryTimeXML(invoice);
+  const { sellerCountry, buyerCountry } = partyCountries(tenantSettings, invoice);
 
   const resolvedTerms: PaymentTerms = paymentTerms ?? {
     days: tenantSettings.payment_terms_reseller_in_days ?? 14,
@@ -516,17 +604,13 @@ export function generateZUGFeRDXML(
         <ram:PostalTradeAddress>
           <ram:PostcodeCode>${escapeXml(tenantSettings.zip_code || "")}</ram:PostcodeCode>
           <ram:LineOne>${escapeXml(tenantSettings.address || "")}</ram:LineOne>
-          <ram:CityName>${escapeXml(tenantSettings.city || "")}</ram:CityName>
-          <ram:CountryID>${toIso3166Alpha2(tenantSettings.country)}</ram:CountryID>
+          <ram:CityName>${escapeXml(tenantSettings.city || "")}</ram:CityName>${countryLine(sellerCountry)}
         </ram:PostalTradeAddress>${
       tenantSettings.uid
         ? `
         <ram:SpecifiedTaxRegistration>
           <ram:ID schemeID="VA">${escapeXml(
-            ensureVatPrefix(
-              tenantSettings.uid,
-              toIso3166Alpha2(tenantSettings.country),
-            ),
+            ensureVatPrefix(tenantSettings.uid, sellerCountry),
           )}</ram:ID>
         </ram:SpecifiedTaxRegistration>`
         : ""
@@ -537,18 +621,14 @@ export function generateZUGFeRDXML(
         <ram:Name>${escapeXml(invoice.reseller_name || "")}</ram:Name>
         <ram:PostalTradeAddress>
           <ram:PostcodeCode>${escapeXml(invoice.reseller_zip || "")}</ram:PostcodeCode>
-          <ram:LineOne>${escapeXml(invoice.reseller_address || "")}</ram:LineOne>
-          <ram:CityName>${escapeXml(invoice.reseller_city || "")}</ram:CityName>
-          <ram:CountryID>${toIso3166Alpha2(invoice.reseller_country)}</ram:CountryID>
+          <ram:LineOne>${escapeXml(invoice.reseller_address || "")}</ram:LineOne>${secondAddressLine(invoice.reseller_name2)}
+          <ram:CityName>${escapeXml(invoice.reseller_city || "")}</ram:CityName>${countryLine(buyerCountry)}
         </ram:PostalTradeAddress>${
       invoice.reseller_uid
         ? `
         <ram:SpecifiedTaxRegistration>
           <ram:ID schemeID="VA">${escapeXml(
-            ensureVatPrefix(
-              invoice.reseller_uid,
-              toIso3166Alpha2(invoice.reseller_country),
-            ),
+            ensureVatPrefix(invoice.reseller_uid, buyerCountry),
           )}</ram:ID>
         </ram:SpecifiedTaxRegistration>`
         : ""
@@ -556,19 +636,15 @@ export function generateZUGFeRDXML(
       </ram:BuyerTradeParty>
     </ram:ApplicableHeaderTradeAgreement>
     
-    <ram:ApplicableHeaderTradeDelivery>
-      <ram:ActualDeliverySupplyChainEvent>
-        <ram:OccurrenceDateTime>
-          <udt:DateTimeString format="102">${formatDate(invoice.invoice_date || "")}</udt:DateTimeString>
-        </ram:OccurrenceDateTime>
-      </ram:ActualDeliverySupplyChainEvent>
+    <ram:ApplicableHeaderTradeDelivery>${deliveryTime.header}
     </ram:ApplicableHeaderTradeDelivery>
     
     <ram:ApplicableHeaderTradeSettlement>
       <ram:InvoiceCurrencyCode>${currencyCode}</ram:InvoiceCurrencyCode>${
       // CII D16B enforces a strict child-element sequence here:
       //   InvoiceCurrencyCode → SpecifiedTradeSettlementPaymentMeans →
-      //   ApplicableTradeTax → SpecifiedTradePaymentTerms →
+      //   ApplicableTradeTax → BillingSpecifiedPeriod →
+      //   SpecifiedTradePaymentTerms →
       //   SpecifiedTradeSettlementHeaderMonetarySummation
       // PaymentMeans MUST appear before ApplicableTradeTax — putting it
       // at the end triggers xsd:cvc-complex-type.2.4.a in Mustang/KoSIT.
@@ -590,7 +666,7 @@ export function generateZUGFeRDXML(
       </ram:SpecifiedTradeSettlementPaymentMeans>`
         : ""
     }
-      ${generateTaxBreakdownXML(taxBreakdown, creditNote)}
+      ${generateTaxBreakdownXML(taxBreakdown, creditNote)}${deliveryTime.settlement}
 ${generatePaymentTermsXML(invoice.invoice_date || "", resolvedTerms, creditNote, t)}
 
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>

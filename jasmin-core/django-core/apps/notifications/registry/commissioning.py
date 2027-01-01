@@ -623,6 +623,54 @@ COMMISSIONING_SPECS: dict[str, EmailTemplateSpec] = {
             "tenant": {"bank_details": "DE12 3456 7890 1234 5678 90 — GENODEF1XXX"},
         },
     ),
+    "commissioning.invoice_cancellation": EmailTemplateSpec(
+        slug="commissioning.invoice_cancellation",
+        label="Stornorechnung",
+        description=(
+            "Wird mit der Stornorechnung als PDF an Wiederverkäufer:innen und "
+            "an die Buchhaltung gesendet, anstelle der Vorlage „Rechnung“."
+        ),
+        default_template="commissioning/emails/invoice_cancellation",
+        default_subject="Stornorechnung {{ invoice.number }} — {{ tenant_name }}",
+        default_subject_en=(
+            "Cancellation invoice {{ invoice.number }} — {{ tenant_name }}"
+        ),
+        category="resellers",
+        variables=[
+            TENANT_NAME,
+            RESELLER_NAME,
+            EmailVariable(
+                name="invoice.number",
+                label="Stornonummer",
+                description="Eindeutige Nummer der Stornorechnung.",
+            ),
+            EmailVariable(
+                name="invoice.cancelled_number",
+                label="Stornierte Rechnung",
+                description=(
+                    "Nummer der Rechnung, die storniert wird. Steht keine fest, "
+                    "erscheint ein Strich (–)."
+                ),
+            ),
+            EmailVariable(
+                name="invoice.total",
+                label="Stornobetrag",
+                description=(
+                    "Gesamtbetrag der Stornorechnung inklusive Währung, wie im "
+                    "PDF ein Minusbetrag."
+                ),
+            ),
+        ],
+        sample={
+            "tenant_name": "Beispiel-Solawi",
+            "reseller": {"name": "Bio Laden Müller"},
+            "invoice": {
+                "number": "RK-2026-0003",
+                "cancelled_number": "RE-2026-0042",
+                "total": "-1.234,56 €",
+            },
+        },
+    ),
     "commissioning.invoice_reminder": EmailTemplateSpec(
         slug="commissioning.invoice_reminder",
         label="Zahlungserinnerung",

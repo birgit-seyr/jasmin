@@ -589,6 +589,46 @@ class TestSummaryInvoiceFromMultipleDeliveryNotes:
         assert invoice.is_finalized is True
         assert invoice.number is not None
 
+    def test_invoice_states_the_first_and_last_delivery_day(self, tenant):
+        """The day of a crate-only delivery note counts too; a storno, which has
+        no delivery notes, states none."""
+        from apps.commissioning.serializers.resellers_serializer import (
+            InvoiceResellerSerializer,
+        )
+
+        _ensure_settings(connection.tenant)
+        reseller = ResellerFactory()
+        article_line = [(Decimal("2"), Decimal("3.50"), Decimal("7"))]
+        crate_line = [(2, Decimal("1.50"), Decimal("19"))]
+        delivery_notes = []
+        for week, lines in (
+            (16, {"article_lines": article_line}),
+            (15, {"crate_lines": crate_line}),
+            (17, {"article_lines": article_line}),
+        ):
+            delivery_note = DeliveryNoteService.create_from_order(
+                order=_make_order_with_lines(reseller, week=week, **lines)
+            )
+            DeliveryNoteService.finalize_delivery_note(delivery_note)
+            delivery_note.refresh_from_db()
+            delivery_notes.append(delivery_note)
+        days = [delivery_note.date for delivery_note in delivery_notes]
+        assert len(set(days)) == 3
+
+        invoice = InvoiceService.create_summary_invoice_from_delivery_notes(
+            delivery_notes
+        )
+
+        data = InvoiceResellerSerializer(invoice).data
+        assert data["first_delivery_date"] == days[1]
+        assert data["last_delivery_date"] == days[2]
+
+        InvoiceService.finalize_invoice(invoice)
+        storno = InvoiceService.create_storno(invoice, reason="wrong price")
+        data = InvoiceResellerSerializer(storno).data
+        assert data["first_delivery_date"] is None
+        assert data["last_delivery_date"] is None
+
     def test_crate_only_dn_is_traceable_and_not_double_billable(self, tenant):
         """A crate-only delivery note (no article lines) must be uniquely
         traceable to its invoice and billable at most once. Its article M2M is

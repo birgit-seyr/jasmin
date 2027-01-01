@@ -1,0 +1,12 @@
+Stornorechnung {{ invoice.number }}
+
+Hallo {{ reseller.name }},
+
+anbei findest du die Stornorechnung {{ invoice.number }}.
+
+Stornierte Rechnung: {{ invoice.cancelled_number }}
+Gesamtbetrag: {{ invoice.total }}
+
+Für die Stornorechnung ist keine Zahlung fällig.
+
+— Das Team von {{ tenant_name }}

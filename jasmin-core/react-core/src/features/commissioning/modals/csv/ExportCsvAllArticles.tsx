@@ -9,6 +9,7 @@ import type {
   ShareArticle,
 } from "@shared/api/generated/models";
 import { useCurrency, useTenant } from "@hooks/index";
+import { crateNetPricesAtDate } from "./crateNetPricesAtDate";
 import ExportCsvAtDateModal, {
   type ExportCsvColumn,
   type PriceColumn,
@@ -73,23 +74,13 @@ function useAllArticleRowsAtDate(loadedDate: string | null) {
   const loading = articleLoading || crateLoading;
   const isReady = !!loadedDate && !loading;
 
-  const activeCratePrices = useMemo<CrateNetPrice[]>(() => {
-    if (!loadedDate || !cratePricesRaw) return [];
-    const rows = cratePricesRaw as CrateNetPrice[];
-    const seen = new Set<string>();
-    const result: CrateNetPrice[] = [];
-    for (const row of rows) {
-      const crateId = row.crate;
-      if (seen.has(crateId)) continue;
-      const from = row.valid_from;
-      const until = row.valid_until ?? "";
-      if (from > loadedDate) continue;
-      if (until && until < loadedDate) continue;
-      seen.add(crateId);
-      result.push(row);
-    }
-    return result;
-  }, [cratePricesRaw, loadedDate]);
+  const activeCratePrices = useMemo<CrateNetPrice[]>(
+    () =>
+      loadedDate && cratePricesRaw
+        ? crateNetPricesAtDate(cratePricesRaw, loadedDate)
+        : [],
+    [cratePricesRaw, loadedDate],
+  );
 
   const rows = useMemo<Record<string, unknown>[] | null>(() => {
     if (!isReady) return null;

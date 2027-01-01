@@ -6,7 +6,11 @@ import type {
 } from "@shared/tables/BasicEditableTable/types";
 import { useRoles } from "@shared/auth";
 import ToolTipIcon from "@shared/ui/ToolTipIcon";
-import { hasTierPrice, pickTierPriceFromAmount } from "@shared/utils/tierPrice";
+import {
+  hasTierPrice,
+  pickTierPriceFromAmount,
+  type TierPrices,
+} from "@shared/utils/tierPrice";
 import OpenShareArticleButton from "../../components/OpenShareArticleButton";
 import { useShareArticles } from "../useShareArticles";
 import {
@@ -82,6 +86,13 @@ interface ShareArticleColumnConfig {
   tooltip?: boolean | null;
 }
 
+/** The tier prices picking an article or a unit put on the form. */
+const tierPricesOf = (form: FormInstance): TierPrices => ({
+  price_1: form.getFieldValue("price_1") as TierPrices["price_1"],
+  price_2: form.getFieldValue("price_2") as TierPrices["price_2"],
+  price_3: form.getFieldValue("price_3") as TierPrices["price_3"],
+});
+
 export const useShareArticleColumn = (config: ShareArticleColumnConfig = {}) => {
   const {
     filters = NO_FILTERS,
@@ -106,6 +117,37 @@ export const useShareArticleColumn = (config: ShareArticleColumnConfig = {}) => 
 
   const isLoading = shareArticlesLoading;
 
+  /** The tier price of ``amount``, from the prices the form holds. */
+  const tierPriceForAmount = useCallback(
+    (amount: unknown, form: FormInstance): number =>
+      pickTierPriceFromAmount(
+        amount as number | string | null | undefined,
+        form.getFieldValue("amount_per_pu") as number | string | null,
+        tierPricesOf(form),
+        finalTiers,
+      ),
+    [finalTiers],
+  );
+
+  /**
+   * The line's price after its article or unit changed: the old price belongs
+   * to the old pick. Empty until an amount is entered, and for an article
+   * without a price in that unit. Offers have no ``price_per_unit`` and pass no
+   * ``finalTiers``.
+   */
+  const repriceLine = useCallback(
+    (form: FormInstance) => {
+      if (autofillContext !== "reseller" || !finalTiers) return;
+      const amount: unknown = form.getFieldValue("amount");
+      const priced =
+        amount != null && amount !== "" && hasTierPrice(tierPricesOf(form));
+      form.setFieldsValue({
+        price_per_unit: priced ? tierPriceForAmount(amount, form) : null,
+      });
+    },
+    [autofillContext, finalTiers, tierPriceForAmount],
+  );
+
   /**
    * Default share-article-change handler. Seeds ``unit`` from the
    * article's ``default_movement_unit``, then writes the context-specific
@@ -127,11 +169,12 @@ export const useShareArticleColumn = (config: ShareArticleColumnConfig = {}) => 
       form.setFieldsValue(
         computeShareArticlePatch(autofillContext, article, defaultUnit),
       );
+      repriceLine(form);
       if (sellers) form.setFieldsValue(suggestedSellerPatch(article, sellers));
       onDefaultsApplied?.(shareArticleValue, defaultUnit, form);
       return {};
     },
-    [autofillContext, shareArticles, sellers, onDefaultsApplied],
+    [autofillContext, shareArticles, sellers, onDefaultsApplied, repriceLine],
   );
 
   /**
@@ -154,10 +197,11 @@ export const useShareArticleColumn = (config: ShareArticleColumnConfig = {}) => 
       const article = shareArticles.find((a) => a.value === articleId);
       if (!article) return {};
       form.setFieldsValue(computeUnitChangePatch(autofillContext, article, newUnit));
+      repriceLine(form);
       onDefaultsApplied?.(articleId, newUnit, form);
       return {};
     },
-    [autofillContext, shareArticles, onDefaultsApplied],
+    [autofillContext, shareArticles, onDefaultsApplied, repriceLine],
   );
 
   /**
@@ -184,22 +228,11 @@ export const useShareArticleColumn = (config: ShareArticleColumnConfig = {}) => 
       form: FormInstance,
     ) => {
       if (autofillContext !== "reseller") return {};
-      const prices = {
-        price_1: form.getFieldValue("price_1") as number | string | null,
-        price_2: form.getFieldValue("price_2") as number | string | null,
-        price_3: form.getFieldValue("price_3") as number | string | null,
-      };
-      if (!hasTierPrice(prices)) return {};
-      const pricePerUnit = pickTierPriceFromAmount(
-        newAmount as number | string | null | undefined,
-        form.getFieldValue("amount_per_pu") as number | string | null,
-        prices,
-        finalTiers,
-      );
-      form.setFieldsValue({ price_per_unit: pricePerUnit });
+      if (!hasTierPrice(tierPricesOf(form))) return {};
+      form.setFieldsValue({ price_per_unit: tierPriceForAmount(newAmount, form) });
       return {};
     },
-    [autofillContext, finalTiers],
+    [autofillContext, tierPriceForAmount],
   );
 
   const fieldChangeHandler = useMemo(() => {

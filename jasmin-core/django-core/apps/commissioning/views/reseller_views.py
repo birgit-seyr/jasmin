@@ -132,6 +132,18 @@ def _append_missing_order_errors(
 _get_invoice_for_delivery_note = InvoiceService.get_invoice_for_delivery_note
 
 
+def _invoices_by_delivery_note(orders: Iterable[Order]) -> dict[str, InvoiceReseller]:
+    """The orders' invoices by delivery note id, looked up in one batch. A
+    summary invoice comes as a separate instance for each of its notes."""
+    return InvoiceService.get_invoices_for_delivery_notes(
+        [
+            order.delivery_note.pk
+            for order in orders
+            if getattr(order, "delivery_note", None) is not None
+        ]
+    )
+
+
 def _has_finalized_delivery_note(order: Order) -> bool:
     delivery_note = getattr(order, "delivery_note", None)
     return delivery_note is not None and delivery_note.is_finalized
@@ -179,9 +191,7 @@ def _run_per_order_bulk(
 
     def record_error(order: Order, exc: Exception) -> None:
         item_error = bulk_item_error(str(order.id), exc)
-        errors.append(
-            format_order_error(order, item_error["error"], item_error["code"])
-        )
+        errors.append({**format_order_error(order, item_error["error"]), **item_error})
 
     bulk_with_savepoints(
         orders,
@@ -421,10 +431,15 @@ class BulkFinalizeDocumentsView(APIViewRolePermissionsMixin, APIView):
         if not orders.exists():
             raise NotFoundError("No valid orders found")
 
-        reservations = self._reserve(orders, model, request.user)
+        invoice_by_delivery_note = (
+            _invoices_by_delivery_note(orders) if model == "invoice" else {}
+        )
+        reservations = self._reserve(
+            orders, model, invoice_by_delivery_note.values(), request.user
+        )
         # A summary invoice spans several orders: the first of them finalizes
         # it, and the others report that result, not "already finalized".
-        finalized_invoice_ids: set[str] = set()
+        finalized_invoices: dict[str, InvoiceReseller] = {}
 
         def handler(
             order: Order,
@@ -453,12 +468,12 @@ class BulkFinalizeDocumentsView(APIViewRolePermissionsMixin, APIView):
                     errors.append(error)
                     return
 
-                invoice = _get_invoice_for_delivery_note(delivery_note)
+                invoice = invoice_by_delivery_note.get(delivery_note.pk)
                 if not invoice:
                     raise InvoiceNotFound("No invoice found for this delivery note")
 
                 if (
-                    invoice.pk not in finalized_invoice_ids
+                    invoice.pk not in finalized_invoices
                     and not InvoiceService.finalize_invoice(
                         invoice=invoice, user=request.user, skip_quota=True
                     )
@@ -467,7 +482,9 @@ class BulkFinalizeDocumentsView(APIViewRolePermissionsMixin, APIView):
                         format_order_error(order, "Failed to finalize invoice")
                     )
                     return
-                finalized_invoice_ids.add(invoice.pk)
+                # The finalized instance carries the final number; the other
+                # orders' own instances still hold the draft's.
+                invoice = finalized_invoices.setdefault(invoice.pk, invoice)
                 results.append(_invoice_result(order, delivery_note, invoice))
 
         results, errors = _run_per_order_bulk(orders, handler)
@@ -477,7 +494,10 @@ class BulkFinalizeDocumentsView(APIViewRolePermissionsMixin, APIView):
 
     @staticmethod
     def _reserve(
-        orders: QuerySet[Order], model: str, actor: Any
+        orders: QuerySet[Order],
+        model: str,
+        invoices: Iterable[InvoiceReseller],
+        actor: Any,
     ) -> list[FinalizationReservation]:
         """Reserve the finalizations this batch may perform, up front, so an
         over-cap batch is refused (429) before anything is finalized; the run
@@ -502,13 +522,7 @@ class BulkFinalizeDocumentsView(APIViewRolePermissionsMixin, APIView):
                     actor=actor,
                 )
             ]
-        invoice_ids = {
-            invoice.pk
-            for invoice in InvoiceService.get_invoices_for_delivery_notes(
-                [note.pk for note in delivery_notes]
-            ).values()
-            if not invoice.is_finalized
-        }
+        invoice_ids = {invoice.pk for invoice in invoices if not invoice.is_finalized}
         return [
             reserve_finalizations(
                 RateLimitedAction.INVOICE_FINALIZATION,
@@ -557,13 +571,7 @@ class BulkDeleteDocumentsView(APIViewRolePermissionsMixin, APIView):
         # them reports the deletion instead of "no invoice found".
         invoice_by_delivery_note: dict[str, InvoiceReseller] = {}
         if model == "invoice":
-            invoice_by_delivery_note = InvoiceService.get_invoices_for_delivery_notes(
-                [
-                    order.delivery_note.pk
-                    for order in orders
-                    if getattr(order, "delivery_note", None) is not None
-                ]
-            )
+            invoice_by_delivery_note = _invoices_by_delivery_note(orders)
         deleted_invoice_numbers: dict[str, str] = {}
 
         def handler(
@@ -667,6 +675,8 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
         if not orders.exists():
             raise NotFoundError("No valid orders found")
 
+        invoice_by_delivery_note = _invoices_by_delivery_note(orders)
+
         # A summary invoice spans several orders, so many orders in one
         # batch resolve to the SAME invoice. Track invoices already acted on so
         # the 2nd..Nth order reports one success no-op instead of a spurious
@@ -683,7 +693,7 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                 errors.append(error)
                 return
 
-            invoice = _get_invoice_for_delivery_note(delivery_note)
+            invoice = invoice_by_delivery_note.get(delivery_note.pk)
             if not invoice:
                 raise InvoiceNotFound("No invoice found for this delivery note")
 
@@ -694,21 +704,21 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                 # spurious already-paid / not-paid failure for the siblings.
                 results.append(
                     {
-                        "order_id": str(order.id),
-                        "order_number": order.full_number,
-                        "delivery_note_id": str(delivery_note.id),
-                        "delivery_note_number": delivery_note.full_number,
-                        "invoice_id": invoice_id,
-                        "invoice_number": invoice.full_number,
+                        **_invoice_result(order, delivery_note, invoice),
                         "action": processed_invoices[invoice_id],
-                        "success": True,
                     }
                 )
                 return
 
             # Locked and read again: of two requests at once, only the first
             # marks it paid and sends the receipt.
-            invoice = InvoiceReseller.objects.select_for_update().get(pk=invoice.pk)
+            invoice = get_or_404(
+                InvoiceReseller,
+                invoice.pk,
+                "Invoice",
+                error_cls=InvoiceNotFound,
+                queryset=InvoiceReseller.objects.select_for_update(),
+            )
 
             # A cancelled (storno'd) invoice is no longer a live payable —
             # refuse to mark it paid. (Undoing an earlier payment is still
@@ -737,14 +747,8 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                 processed_invoices[invoice_id] = "unpaid"
                 results.append(
                     {
-                        "order_id": str(order.id),
-                        "order_number": order.full_number,
-                        "delivery_note_id": str(delivery_note.id),
-                        "delivery_note_number": delivery_note.full_number,
-                        "invoice_id": str(invoice.id),
-                        "invoice_number": invoice.full_number,
+                        **_invoice_result(order, delivery_note, invoice),
                         "action": "unpaid",
-                        "success": True,
                     }
                 )
             else:
@@ -765,17 +769,11 @@ class BulkSetToPaidDocumentsView(APIViewRolePermissionsMixin, APIView):
                 processed_invoices[invoice_id] = "paid"
                 results.append(
                     {
-                        "order_id": str(order.id),
-                        "order_number": order.full_number,
-                        "delivery_note_id": str(delivery_note.id),
-                        "delivery_note_number": delivery_note.full_number,
-                        "invoice_id": str(invoice.id),
-                        "invoice_number": invoice.full_number,
+                        **_invoice_result(order, delivery_note, invoice),
                         "paid_at": (
                             invoice.paid_at.isoformat() if invoice.paid_at else None
                         ),
                         "action": "paid",
-                        "success": True,
                     }
                 )
 

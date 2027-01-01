@@ -32,6 +32,8 @@ const DE_TRANSLATIONS: Record<string, string> = {
   "commissioning.invoice_number_pdf": "Rechnungs-Nr.: ",
   "commissioning.invoice_date": "Rechnungsdatum: ",
   "commissioning.corresponding_delivery_notes": "Zugehörige Lieferscheine: ",
+  "commissioning.delivery_date_invoice_pdf": "Lieferdatum: ",
+  "commissioning.delivery_period_invoice_pdf": "Lieferzeitraum: ",
   "commissioning.delivery_note": "Lieferschein",
   "commissioning.delivery_note_number": "Lieferschein-Nr.: ",
   "commissioning.delivery_note_date": "Lieferschein-Datum: ",
@@ -498,6 +500,26 @@ describe("PDF generation – write sample files to disk", () => {
       expect(collectText(tree)).toContain("€");
     });
 
+    it.each([
+      ["2026-05-28", "2026-06-11", "Lieferzeitraum: 28.05.2026 – 11.06.2026"],
+      ["2026-06-11", "2026-06-11", "Lieferdatum: 11.06.2026"],
+    ])("InvoicePDF states when it was delivered (%s to %s)", (first, last, stated) => {
+      const data = buildInvoiceData(1);
+      data.invoice.first_delivery_date = first;
+      data.invoice.last_delivery_date = last;
+      const tree = <InvoicePDF data={data} t={t} tenantSettings={tenantSettings} />;
+
+      expect(collectText(tree)).toContain(stated);
+    });
+
+    it("InvoicePDF names no delivery day it doesn't know", () => {
+      const tree = (
+        <InvoicePDF data={buildInvoiceData(1)} t={t} tenantSettings={tenantSettings} />
+      );
+
+      expect(collectText(tree)).not.toMatch(/Lieferdatum|Lieferzeitraum/);
+    });
+
     it("DeliveryNotePDF threads the passed currencySymbol into price cells", () => {
       const data = buildDeliveryNoteData(5);
       const tree = (
@@ -514,6 +536,54 @@ describe("PDF generation – write sample files to disk", () => {
       const txt = collectText(tree);
       expect(txt).toContain("CHF");
       expect(txt).not.toContain("€");
+    });
+
+    describe("DeliveryNotePDF discount column", () => {
+      const article: LineItemBase = {
+        share_article_name: "Karotten",
+        amount: "10.000",
+        price_per_unit: "2.00",
+        unit: "KG",
+      };
+      const crate: LineItemBase = {
+        crate_type_name: "Napfkiste",
+        amount: 3,
+        price_per_unit: "4.00",
+      };
+      const deliveryNoteText = (articleDiscount: number | null, crateDiscount: number) =>
+        collectText(
+          <DeliveryNotePDF
+            data={{
+              ...buildDeliveryNoteData(0),
+              lineItems: [{ ...article, rabatt: articleDiscount }],
+              crateItems: [{ ...crate, rabatt: crateDiscount }],
+            }}
+            t={t}
+            tenantSettings={tenantSettings}
+          />,
+        );
+
+      it.each([
+        ["an article line", 10, 0, "/kg10 %", "/Stk.-"],
+        ["a crate line", null, 5, "/kg-", "/Stk.5 %"],
+      ])(
+        "prints the discount of %s beside the price, a dash on the other line",
+        (_line, articleDiscount, crateDiscount, articleCells, crateCells) => {
+          const txt = deliveryNoteText(articleDiscount, crateDiscount);
+
+          expect(txt).toContain("Preis/EinheitRabatt");
+          expect(txt).toContain(articleCells);
+          expect(txt).toContain(crateCells);
+        },
+      );
+
+      it("leaves the column out when no line has a discount", () => {
+        const txt = deliveryNoteText(null, 0);
+
+        expect(txt).toContain("Preis/Einheit");
+        expect(txt).not.toContain("Rabatt");
+        expect(txt).not.toContain("%");
+      });
     });
   });
 });

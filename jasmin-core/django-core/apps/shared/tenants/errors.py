@@ -140,6 +140,20 @@ class EmptyNumberingPrefix(BadRequestError):
     code = "tenant_settings.empty_numbering_prefix"
 
 
+class NumberingPrefixTooLong(BadRequestError):
+    """A document prefix leaves no room for the year: with yearly numbering the
+    documents' ten characters hold the prefix and "-2026"."""
+
+    code = "tenant_settings.numbering_prefix_too_long"
+
+
+class NumberingPrefixesEqual(BadRequestError):
+    """Invoices and cancellations count separately, so one prefix for both gives
+    two documents the same number."""
+
+    code = "tenant_settings.numbering_prefixes_equal"
+
+
 class CoopSharesBoundsInverted(BadRequestError):
     """The configured coop-share window is inverted (min > max). No member
     total can satisfy it, so every non-trial coop-share save and admin
@@ -287,6 +301,8 @@ __all__ = [
     "HrSystemAddressesApart",
     "YearNumberingLocked",
     "EmptyNumberingPrefix",
+    "NumberingPrefixTooLong",
+    "NumberingPrefixesEqual",
     "CoopSharesBoundsInverted",
     "InvalidSettingsPayload",
     "InvalidSettingsValue",

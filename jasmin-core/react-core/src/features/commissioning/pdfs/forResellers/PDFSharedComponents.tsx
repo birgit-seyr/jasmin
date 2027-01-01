@@ -73,6 +73,9 @@ export function PDFResellerInfo({
       <View style={styles.divider} />
 
       <Text style={styles.label}>{resellerInfo.reseller_name}</Text>
+      {resellerInfo.reseller_name2 && (
+        <Text style={styles.label}>{resellerInfo.reseller_name2}</Text>
+      )}
       {resellerInfo.reseller_address && (
         <Text style={styles.label}>{resellerInfo.reseller_address}</Text>
       )}

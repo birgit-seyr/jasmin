@@ -723,6 +723,33 @@ class TestRecomputeOrderContentsWiring:
         # The newly-created OrderContent id is what gets passed to recompute.
         mock_recompute.assert_called_once_with([result["id"]])
 
+    @patch("apps.commissioning.services.recompute.recompute_order_contents")
+    def test_a_line_that_changes_the_orders_days_recomputes_every_line(
+        self, mock_recompute, tenant
+    ):
+        slot = {
+            "reseller": ResellerFactory(),
+            "year": 2026,
+            "delivery_week": 15,
+            "day_number": 4,
+            "amount": Decimal("10"),
+        }
+        first = OrderContentService.create_order_with_content_and_crates(
+            offer=OfferFactory(amount=Decimal("100"), unit="KG", size="M"),
+            harvesting_day=3,
+            **slot,
+        )
+        mock_recompute.reset_mock()
+
+        second = OrderContentService.create_order_with_content_and_crates(
+            offer=OfferFactory(amount=Decimal("100"), unit="KG", size="M"),
+            harvesting_day=2,
+            **slot,
+        )
+
+        mock_recompute.assert_called_once()
+        assert set(mock_recompute.call_args.args[0]) == {first["id"], second["id"]}
+
     @patch.object(OrderContentService, "create_movements", side_effect=_noop_movements)
     @patch.object(
         OrderContentService,

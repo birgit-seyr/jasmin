@@ -676,6 +676,8 @@ class InvoiceResellerSerializer(
     invoice_number = serializers.CharField(source="display_number", read_only=True)
     invoice_date = serializers.DateField(source="date", read_only=True, allow_null=True)
     corresponding_delivery_notes = serializers.SerializerMethodField()
+    first_delivery_date = serializers.SerializerMethodField()
+    last_delivery_date = serializers.SerializerMethodField()
     cancels_invoice_number = serializers.SerializerMethodField()
     # ``created_by_name`` comes from ``CreatedByNameMixin``.
 
@@ -729,25 +731,36 @@ class InvoiceResellerSerializer(
             return obj.cancels_invoice.full_number
         return None
 
-    def get_corresponding_delivery_notes(self, obj) -> str | None:
-        """Get list of delivery notes referenced by invoice contents"""
-        delivery_notes = set()
-
-        for content in obj.items.all():
-            # iterate over all delivery_note_contents
-            for delivery_note_content in content.delivery_note_contents.all():
-                delivery_notes.add(delivery_note_content.delivery_note.full_number)
-
+    @staticmethod
+    def _delivery_notes(obj) -> set[DeliveryNoteReseller]:
+        """The delivery notes the invoice's lines come from; none for a storno."""
+        delivery_notes = {
+            delivery_note_content.delivery_note
+            for content in obj.items.all()
+            for delivery_note_content in content.delivery_note_contents.all()
+        }
         # Crate-only invoices have no article items — their delivery-note
         # provenance lives on the crate-line M2M, so walk that too (else the
         # "Zugehörige Lieferscheine" field renders blank on the UI + PDF).
         for crate_content in obj.crate_items.all():
             for crate_dn_content in crate_content.crate_delivery_note_contents.all():
                 if crate_dn_content.delivery_note:
-                    delivery_notes.add(crate_dn_content.delivery_note.full_number)
+                    delivery_notes.add(crate_dn_content.delivery_note)
+        return delivery_notes
 
-        # Return as comma-separated string
-        return ", ".join(sorted(delivery_notes)) if delivery_notes else None
+    def get_corresponding_delivery_notes(self, obj) -> str | None:
+        """The numbers of the invoice's delivery notes, comma-separated."""
+        numbers = {note.full_number for note in self._delivery_notes(obj)}
+        return ", ".join(sorted(numbers)) if numbers else None
+
+    def _delivery_dates(self, obj) -> list[date]:
+        return [note.date for note in self._delivery_notes(obj) if note.date]
+
+    def get_first_delivery_date(self, obj) -> date | None:
+        return min(self._delivery_dates(obj), default=None)
+
+    def get_last_delivery_date(self, obj) -> date | None:
+        return max(self._delivery_dates(obj), default=None)
 
     @extend_schema_field(CrateItemSummarySerializer(many=True))
     def get_crate_items(self, obj):
@@ -897,6 +910,7 @@ class DeliveryNoteResellerSerializer(
             "created_by",
             "created_at",
             "has_been_sent_to_reseller_at",
+            "is_cancelled",
         ]
 
     def get_order_date(self, obj) -> date | None:

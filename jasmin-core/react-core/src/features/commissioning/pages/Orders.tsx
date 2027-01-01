@@ -91,8 +91,6 @@ export default function Orders() {
     handleFinalizeInvoicesSuccess,
     handleFinalizeDeliveryNotesSuccess,
     handleCreateInvoiceSuccess,
-    calculatePricePerUnit,
-    data,
     loading,
     loadFailed,
     cratesLoading,
@@ -133,10 +131,6 @@ export default function Orders() {
         selectedDay,
         selectedReseller,
         orderDays,
-        // ``OrderContentRow`` builds on a generated interface, which has no
-        // index signature to make it a ``Record``.
-        data as unknown as Record<string, unknown>[],
-        calculatePricePerUnit,
       ),
     [
       createCustomSave,
@@ -145,8 +139,6 @@ export default function Orders() {
       selectedDay,
       selectedReseller,
       orderDays,
-      data,
-      calculatePricePerUnit,
     ],
   );
 

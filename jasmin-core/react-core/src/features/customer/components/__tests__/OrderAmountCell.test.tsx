@@ -78,16 +78,19 @@ beforeEach(() => {
 // ── Frozen ──────────────────────────────────────────────────────────────────
 
 describe("frozen", () => {
-  it("renders the rounded ordered amount when read-only and ordered > 0", () => {
+  it.each([
+    [4.6, "4,60"],
+    [4, "4"],
+  ])("shows the placed %s PUs exactly when read-only", (ordered, shown) => {
     render(
       <OrderAmountCell
         {...makeProps({
           isReadOnly: true,
-          record: makeRow({ id: OFFER_ID, ordered_amount_num: 4.6 }),
+          record: makeRow({ id: OFFER_ID, ordered_amount_num: ordered }),
         })}
       />,
     );
-    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(screen.getByText(shown)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
@@ -129,7 +132,7 @@ describe("frozen", () => {
         })}
       />,
     );
-    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("3,20")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 });

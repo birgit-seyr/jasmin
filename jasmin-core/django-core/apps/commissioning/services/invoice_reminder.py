@@ -95,11 +95,14 @@ def _reminder_context(
     """The ``commissioning.invoice_reminder`` context for one reseller.
 
     Pre-flattened so the template is substitution-only (no ``{% for %}``) and
-    renders identically under a tenant override (safe Mustache renderer).
+    renders identically under a tenant override (safe Mustache renderer). An
+    invoice covering several delivery notes comes once per order and is listed
+    once.
     """
     language = ctx["tenant_language"] or "en"
+    invoices = {invoice.id: invoice for _order, invoice in invoices_with_orders}
     invoice_dicts = [
-        _invoice_to_dict(invoice, formats) for _order, invoice in invoices_with_orders
+        _invoice_to_dict(invoice, formats) for invoice in invoices.values()
     ]
     return {
         "tenant_name": ctx["tenant_name"],

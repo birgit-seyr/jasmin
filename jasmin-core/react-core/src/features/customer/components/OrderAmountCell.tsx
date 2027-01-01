@@ -1,5 +1,6 @@
 import { Button, Space, Typography } from "antd";
 import { useTranslation } from "react-i18next";
+import { useNumberFormat } from "@hooks/useNumberFormat";
 import { DecreaseIcon, IncreaseIcon } from "@shared/icons";
 import NumberInput from "@shared/ui/NumberInput";
 import type {
@@ -31,6 +32,7 @@ export default function OrderAmountCell({
   onSubmit,
 }: Props) {
   const { t } = useTranslation();
+  const { format } = useNumberFormat();
   // Table rows always carry the offer id (it's the rowKey); the base list
   // item type keeps id nullable for placeholder-free shapes.
   const offerId = record.id as string;
@@ -39,10 +41,15 @@ export default function OrderAmountCell({
   const orderFinalized = record.order_is_finalized;
 
   // Frozen rows — the week is over or closed, the order is locked, or this
-  // line is finalized — show the placed amount, or a dash.
+  // line is finalized — show the placed amount, or a dash. The office can place
+  // part of a PU.
   if (isReadOnly || (orderFinalized && orderContentId)) {
     if (ordered != null && ordered > 0) {
-      return <span className="order-amount-value">{Math.round(ordered)}</span>;
+      return (
+        <span className="order-amount-value">
+          {format(ordered, Number.isInteger(ordered) ? 0 : 2)}
+        </span>
+      );
     }
     return <Text type="secondary">-</Text>;
   }

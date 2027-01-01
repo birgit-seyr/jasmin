@@ -926,13 +926,11 @@ class DeliveryNoteReseller(
         """Delivery notes are legally one-way once finalized.
 
         Once issued (Lieferschein), the document and its number must be
-        archived unchanged (GoBD / HGB §257). To revise, cancel and create
-        a new delivery note.
+        archived unchanged (GoBD / HGB §257).
         """
         raise FinalizedError(
             "Cannot unfinalize DeliveryNoteReseller — finalized"
-            " delivery notes are immutable. To revise, cancel and create"
-            " a new delivery note."
+            " delivery notes are immutable."
         )
 
 

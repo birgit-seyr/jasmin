@@ -1,8 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { FormInstance } from "antd";
 import { Modal } from "antd";
 import ModalCloseFooter from "@shared/modals/ModalCloseFooter";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   commissioningCrateContentsDeliveryNoteCreate,
@@ -20,9 +19,9 @@ import type { DeliveryNoteResellerContent } from "@shared/api/generated/models/d
 import { useRoles } from "@shared/auth";
 import { useDateFormat, useDefaultTaxRates, useNoteColumn, useNumberFormat, useTenant } from '@hooks/index';
 import { formatAmountForUnit } from "@shared/utils";
-import { makeContentCustomEdit, makeFkCustomSave } from "./resellerContentTableCallbacks";
+import { makeContentCustomEdit, makeLineCustomSave } from "./resellerContentTableCallbacks";
 import { withUpstreamDiffs } from "./upstreamDiffColumns";
-import { useAmountUnitSizeColumns, useShareArticleColumn, useVarietyColumn } from '@features/commissioning/hooks';
+import { useAmountUnitSizeColumns, useLinePriceColumns, useOfferTiers, useShareArticleColumn, useVarietyColumn } from '@features/commissioning/hooks';
 import { useDocumentCrateTable } from "@features/commissioning/hooks/useDocumentCrateTable";
 import { FinalizedNotice } from '@features/commissioning/components';
 import { EditableTable, gatedByPermission, wrapApiFunctions, isNewRow } from "@shared/tables";
@@ -75,6 +74,15 @@ export default function DeliveryNoteModal({
     () => (deliveryNoteData?.line_items ?? []) as DeliveryNoteContentRecord[],
     [deliveryNoteData],
   );
+  // The rows the table holds, its edits included: an update doesn't read the
+  // delivery note again, and a new line is checked against them.
+  const [liveLineItems, setLiveLineItems] =
+    useState<DeliveryNoteContentRecord[]>(lineItems);
+  const [seededLineItems, setSeededLineItems] = useState(lineItems);
+  if (lineItems !== seededLineItems) {
+    setSeededLineItems(lineItems);
+    setLiveLineItems(lineItems);
+  }
   const isFinalized = deliveryNoteData?.is_finalized ?? false;
   const permissions = useMemo(
     () => gatedByPermission(!isFinalized && isOffice),
@@ -83,52 +91,39 @@ export default function DeliveryNoteModal({
 
   // Delivery notes include both regular and extra share articles.
   // ``get_price_info=true`` makes the backend annotate each
-  // ShareArticle option with its ``tax_rate`` at the order's delivery
-  // date (and every other DecimalField on ``ShareArticleNetPrice``) so
-  // the share-article-change handler can pick the right tax rate
-  // without a second round-trip. ``shareArticles`` exposed below
-  // carries those annotations.
-  const {
-    shareArticleColumn,
-    shareArticles,
-  } = useShareArticleColumn({
-    filters: {
-      include_extra: true,
-      get_price_info: true,
-      price_date: deliveryNoteData?.order_date ?? undefined,
-    } as Record<string, unknown>,
-    onFieldChange: (...args: unknown[]) => {
-      // Auto-fill ``tax_rate`` on share-article pick. Use the
-      // article's own tax_rate at the order's date (annotated by the
-      // backend via ``get_price_info=true``) when present, fall back to
-      // the tenant default. The ``OrderableItem`` model requires
-      // tax_rate non-null at save time — without this the office
-      // would have to remember to set it for every new line.
-      const shareArticleValue = args[0] as string | undefined;
-      const form = args[2] as FormInstance | undefined;
-      if (!form) return {};
-      const picked = shareArticles.find(
-        (a) => a.value === shareArticleValue,
-      ) as (Record<string, unknown> & { tax_rate?: string | number }) | undefined;
-      const articleTaxRate =
-        picked && picked.tax_rate != null ? Number(picked.tax_rate) : null;
-      const resolved =
-        articleTaxRate != null && Number.isFinite(articleTaxRate)
-          ? articleTaxRate
-          : defaultTaxRateArticles;
-      form.setFieldsValue({ tax_rate: resolved });
-      return { tax_rate: resolved };
-    },
-  });
+  // ShareArticle option with its prices and ``tax_rate`` at the order's
+  // delivery date, which the handlers fill into a new line. The invoice
+  // takes the line's price over.
+  const finalTiers = useOfferTiers();
+  const { shareArticleColumn, handleUnitChange, handleAmountChange } =
+    useShareArticleColumn({
+      filters: {
+        include_extra: true,
+        get_price_info: true,
+        price_date: deliveryNoteData?.order_date ?? undefined,
+      },
+      autofillContext: "reseller",
+      finalTiers,
+    });
   const { noteColumn } = useNoteColumn();
   const varietyColumn = useVarietyColumn();
+  // A credit line may carry a negative price.
+  const linePriceColumns = useLinePriceColumns({
+    withDiffs: true,
+    priceWithUnit: true,
+    allowNegativePrice: true,
+  });
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     overrides: {
+      unit: {
+        onFieldChange: handleUnitChange,
+      },
       amount: {
         title: t("commissioning.delivered_amount"),
         width: "7em",
         inputType: "positive_decimal3",
+        onFieldChange: handleAmountChange,
         render: (value: unknown, record: DeliveryNoteContentRecord) => {
           const numValue = Number(value);
           if (isNaN(numValue) || numValue === 0) return "";
@@ -172,10 +167,22 @@ export default function DeliveryNoteModal({
       {
         ...shareArticleColumn,
         disabled: (record) => !isNewRow(record),
+        // The article's own VAT rate overwrites the default. One without a
+        // rate gets the default instead of the rate of the article picked
+        // before it, which nobody would see: there is no VAT column here.
+        onFieldChange: (value, record, form, dataIndex) => {
+          form.setFieldsValue({ tax_rate: defaultTaxRateArticles });
+          return shareArticleColumn.onFieldChange?.(
+            value,
+            record,
+            form,
+            dataIndex,
+          );
+        },
       },
       varietyColumn,
       ...withUpstreamDiffs(amountUnitSizeColumns, format),
-
+      linePriceColumns.pricePerUnit,
       noteColumn,
       // ``tax_rate`` is intentionally NOT shown as a column on the
       // delivery note — corrections happen on the InvoiceModal where
@@ -184,12 +191,29 @@ export default function DeliveryNoteModal({
       // persisted on the row so the OrderableItem NOT NULL
       // constraint is satisfied.
     ],
-    [shareArticleColumn, varietyColumn, amountUnitSizeColumns, noteColumn, format],
+    [
+      shareArticleColumn,
+      defaultTaxRateArticles,
+      varietyColumn,
+      amountUnitSizeColumns,
+      linePriceColumns,
+      noteColumn,
+      format,
+    ],
   );
 
+  const repeatedLineMessage = t(
+    "validation.unique.share_article_unit_size_must_be_unique",
+  );
   const customSave = useMemo(
-    () => makeFkCustomSave("delivery_note", deliveryNoteId),
-    [deliveryNoteId],
+    () =>
+      makeLineCustomSave(
+        "delivery_note",
+        deliveryNoteId,
+        liveLineItems,
+        repeatedLineMessage,
+      ),
+    [deliveryNoteId, liveLineItems, repeatedLineMessage],
   );
 
   // ``tax_rate`` defaults to the tenant fallback so the model (``OrderableItem``)
@@ -289,10 +313,7 @@ export default function DeliveryNoteModal({
             loading={loading}
             customSave={customSave}
             customEdit={customEdit}
-            uniqueCheck={["share_article", "size", "unit"]}
-            uniqueCheckMessage={t(
-              "validation.unique.share_article_unit_size_must_be_unique",
-            )}
+            onDataChange={setLiveLineItems}
           />
           {(showCratesOnDocuments || !!deliveryNoteData.crate_items?.length) && (
             <>

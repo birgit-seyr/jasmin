@@ -140,6 +140,36 @@ class OrderContentService:
         return math.ceil(Decimal(amount) / Decimal(pu_divisor))
 
     @staticmethod
+    def _rebuild_crate_row(
+        order_content: OrderContent, offer: Offer, amount: Decimal
+    ) -> None:
+        """Replace the line's crate row with the crates ``amount`` needs, at the
+        crate's price on the order's date.
+
+        A zero-amount line gets none, which would only add an empty VAT bucket
+        downstream, nor does any line while the tenant keeps crates off its
+        documents; a row written before the setting changed still goes.
+        """
+        crate_type = offer.used_crate
+        if crate_type is None:
+            return
+        pricing_date = date_from_order(order_content.order)
+        pricing = crate_type.get_pricing_on_date(pricing_date)
+        CrateOrderContent.objects.filter(order_content=order_content).delete()
+        if amount > 0 and crates_should_be_on_documents():
+            CrateOrderContent.objects.create(
+                order_content=order_content,
+                crate_type=crate_type,
+                amount=OrderContentService._crate_count(
+                    amount, amount_per_pu_or_one(offer)
+                ),
+                price_per_unit=pricing.price if pricing else None,
+                tax_rate=resolve_crate_tax_rate(
+                    crate_type, pricing_date, default=get_default_tax_rate_crates()
+                ),
+            )
+
+    @staticmethod
     def _refuse_offer_change(
         order_content: OrderContent, sent_offer: Offer | None
     ) -> None:
@@ -354,8 +384,8 @@ class OrderContentService:
         #      disabling a GoBD audit surface rather than crashing.
         #
         # Zero is also what the UPDATE path persists for a None
-        # (``update_order_content_and_crates``), and update delegates here when
-        # the row is absent, so create and update agree.
+        # (``update_order_content``), and update delegates here when the row is
+        # absent, so create and update agree.
         #
         # NB the arithmetic below sits behind ``if offer:``, so without this a
         # share_article line (no offer) would store NULL and only fail later,
@@ -396,7 +426,9 @@ class OrderContentService:
         # Locked after the offer, as in every line write (``order_content_locks``),
         # so the line can't go into an order being finalized.
         order = Order.objects.select_for_update().get(pk=order.pk)
-        apply_order_days(order, created=created, day_number=day_number, sent=kwargs)
+        days_changed = apply_order_days(
+            order, created=created, day_number=day_number, sent=kwargs
+        )
 
         # tax_rate is NOT NULL on OrderableItem — resolve from the canonical
         # chain (offer/share_article pricing → tenant default → hardcoded)
@@ -431,33 +463,7 @@ class OrderContentService:
         )
 
         if offer is not None:
-            crate_type = offer.used_crate
-            if crate_type is not None:
-                pricing_date = date_from_order(order)
-                pricing = crate_type.get_pricing_on_date(pricing_date)
-                CrateOrderContent.objects.filter(order_content=order_content).delete()
-                # Only spawn a crate row for a non-zero line — mirrors the
-                # update path's `if new_amount > 0` guard so create + update leave
-                # identical crate artefacts (a zero-amount line gets no dead
-                # amount-0 crate row + no stray empty VAT bucket downstream).
-                # Also skip entirely when the tenant keeps crates OFF documents
-                # (the wipe above still runs, so flipping the setting off cleans
-                # up as lines are re-saved).
-                if amount > 0 and crates_should_be_on_documents():
-                    # Same canonical chain as above:
-                    # crate pricing → tenant default → hardcoded constant.
-                    crate_tax_rate = resolve_crate_tax_rate(
-                        crate_type,
-                        pricing_date,
-                        default=get_default_tax_rate_crates(),
-                    )
-                    CrateOrderContent.objects.create(
-                        order_content=order_content,
-                        crate_type=crate_type,
-                        amount=OrderContentService._crate_count(amount, pu_divisor),
-                        price_per_unit=pricing.price if pricing else None,
-                        tax_rate=crate_tax_rate,
-                    )
+            OrderContentService._rebuild_crate_row(order_content, offer, amount)
             offer.update_available_amount(amount / pu_divisor)
 
         # Single canonical entry point — mirrors the ShareContent side
@@ -467,7 +473,12 @@ class OrderContentService:
         # (recompute → order_content_service).
         from .recompute import recompute_order_contents
 
-        recompute_order_contents([order_content.id])
+        # Changed days move the order's other lines too.
+        recompute_order_contents(
+            list(order.ordercontent_set.values_list("id", flat=True))
+            if days_changed
+            else [order_content.id]
+        )
 
         return serialize_order_content(order_content)
 
@@ -552,31 +563,7 @@ class OrderContentService:
 
             offer.amount -= amount_difference / pu_divisor
             offer.save(update_fields=["amount"])
-
-            crate_type = offer.used_crate
-            if crate_type is not None:
-                pricing_date = date_from_order(order_content.order)
-                pricing = crate_type.get_pricing_on_date(pricing_date)
-                CrateOrderContent.objects.filter(order_content=order_content).delete()
-                # Skip when the tenant keeps crates OFF documents (the wipe still
-                # runs, mirroring the create path's gate).
-                if new_amount > 0 and crates_should_be_on_documents():
-                    # Mirror the create path: `tax_rate` is NOT NULL on the
-                    # CrateOrderContent table, so resolve it via the same
-                    # crate pricing → tenant default → hardcoded constant
-                    # chain used in create_order_with_content_and_crates.
-                    crate_tax_rate = resolve_crate_tax_rate(
-                        crate_type,
-                        pricing_date,
-                        default=get_default_tax_rate_crates(),
-                    )
-                    CrateOrderContent.objects.create(
-                        order_content=order_content,
-                        crate_type=crate_type,
-                        amount=OrderContentService._crate_count(new_amount, pu_divisor),
-                        price_per_unit=pricing.price if pricing else None,
-                        tax_rate=crate_tax_rate,
-                    )
+            OrderContentService._rebuild_crate_row(order_content, offer, new_amount)
 
         old_note = order_content.note
         if new_amount is not None:
@@ -640,7 +627,7 @@ class OrderContentService:
         # theoreticals vanish would otherwise keep a stale actual correction
         # (entity total ≠ counted) — mirror recompute_for_order_contents and
         # re-derive below.
-        from .theoretical_objects import recalculate_actual_corrections
+        from .theoretical_objects import settle_removed_movements
 
         affected_movements = list(
             MovementShareArticle.objects.for_order_contents(order_content)
@@ -658,18 +645,7 @@ class OrderContentService:
 
         order_pk = order_content.order_id
         order_content.delete()
-
-        # Re-derive the actual harvest/purchase corrections for the now-removed
-        # theoretical dimensions (their theoretical_sum just dropped), then
-        # cascade future inventories for all affected entities once: the
-        # theoretical_sum locks come before the current_balance ones, as in
-        # every other path.
-        if affected_movements:
-            deferred_movements = list(affected_movements)
-            recalculate_actual_corrections(
-                affected_movements, collect_movements=deferred_movements
-            )
-            SnapshotService.cascade_for_movements(deferred_movements)
+        settle_removed_movements(affected_movements)
 
         # ``OrderContent.delete()`` (model-level) already auto-deletes the
         # order when it was the last child — see TestEmptyParentAutoCleanup.
@@ -684,7 +660,10 @@ class OrderContentService:
 
     @transaction.atomic
     def recompute_for_order_contents(
-        self, order_contents: list[OrderContent] | Any
+        self,
+        order_contents: list[OrderContent] | Any,
+        *,
+        collect_movements: list[MovementShareArticle] | None = None,
     ) -> list[Any]:
         """Wipe + rebuild theoreticals and ORDERCONTENT movements for the
         given OrderContents.
@@ -692,6 +671,9 @@ class OrderContentService:
         Idempotent — safe to call any time the inputs change. Locks the
         OrderContent rows for the duration of the transaction to prevent
         concurrent rebuilds from racing.
+
+        ``collect_movements`` leaves the snapshot cascade to a caller with more
+        movements to fold into the same single pass.
 
         Returns the list of touched OrderContent ids.
         """
@@ -780,7 +762,9 @@ class OrderContentService:
             loaded_order_contents, collect_movements=deferred_movements
         )
 
-        if deferred_movements:
+        if collect_movements is not None:
+            collect_movements.extend(deferred_movements)
+        elif deferred_movements:
             SnapshotService.cascade_for_movements(deferred_movements)
 
         return [order_content.id for order_content in loaded_order_contents]

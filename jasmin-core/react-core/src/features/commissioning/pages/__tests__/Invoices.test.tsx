@@ -60,6 +60,7 @@ vi.mock("@shared/utils", () => ({
     const e = err as { response?: { data?: { message?: string } } };
     return e?.response?.data?.message ?? fallback ?? "Action failed";
   },
+  generatePdfFilename: (parts: (string | number)[]) => parts.join("_"),
 }));
 
 vi.mock("@shared/services/api", () => ({
@@ -150,6 +151,11 @@ vi.mock(
   }),
 );
 
+const downloadZip = vi.fn<(...args: unknown[]) => void>();
+vi.mock("@features/commissioning/pdfs/forResellers/bulkInvoiceZip", () => ({
+  downloadSelectedInvoiceEpdfsZip: (...args: unknown[]) => downloadZip(...args),
+}));
+
 // Read lazily (inside the component body), so a plain module-scope const is
 // safe here — no vi.hoisted needed.
 const resellerSelectorPropsMock = vi.fn();
@@ -231,12 +237,16 @@ describe("Invoices (render-loop smoke)", () => {
 });
 
 describe("Invoices mount", () => {
-  it("queries the orders overview with year (current dayjs year)", () => {
-    renderPage();
-    expect(ordersOverviewHookMock).toHaveBeenCalled();
-    const [params] = ordersOverviewHookMock.mock.calls[0]!;
-    const p = params as { year: number };
-    expect(typeof p.year).toBe("number");
+  it("opens on the year this week's orders are filed under", () => {
+    // 1 January 2027 lies in week 53 of 2026.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 1, 12) });
+    try {
+      renderPage();
+      const [params] = ordersOverviewHookMock.mock.calls[0]!;
+      expect(params).toMatchObject({ year: 2026 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("renders selectors and the table", () => {
@@ -299,6 +309,28 @@ describe("bulk send by email", () => {
       });
     });
     expect(await screen.findByTestId("job-drawer")).toHaveTextContent("job-1");
+  });
+});
+
+describe("ZIP of the selected invoices", () => {
+  it("holds a summary invoice over several rows once", async () => {
+    ordersOverviewHookMock.mockReturnValue({
+      data: [
+        makeRow({ id: "ord-1", invoice_id: "inv-summary" }),
+        makeRow({ id: "ord-2", invoice_id: "inv-summary" }),
+        makeRow({ id: "ord-3", invoice_id: "inv-single" }),
+      ],
+      refetch: vi.fn(),
+    });
+    renderPage();
+
+    await userEvent.click(screen.getByText("select-all"));
+    await userEvent.click(
+      screen.getByTestId("bulk-download.selected_invoices_bulk_zip"),
+    );
+
+    await waitFor(() => expect(downloadZip).toHaveBeenCalledOnce());
+    expect(downloadZip.mock.calls[0]![0]).toEqual(["inv-summary", "inv-single"]);
   });
 });
 

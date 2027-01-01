@@ -3,7 +3,7 @@
  *
  * The modal owns the delivery-note fetch, the wiring of its two grids (line
  * items and crates), the read-only gate for finalized notes and non-office
- * users, and the VAT-rate autofill a new line needs before it can be saved.
+ * users, and the price and VAT autofill of a new line.
  * EditableTable is replaced by a stub that records the props each grid
  * receives and renders every row through the real column ``render``
  * functions; a test that needs the table's own editing renders the crate
@@ -75,10 +75,19 @@ const CRATE_TYPES = [
   { id: "ct-small", name: "Small crate", short_name: "Small" },
   { id: "ct-large", name: "Large crate", short_name: "Large" },
 ];
-// ``get_price_info`` annotates each article with its current VAT rate; the
-// honey has none, and the seedlings are legitimately VAT-free.
+// ``get_price_info`` annotates each article with its current prices and VAT
+// rate; the honey has neither, and the seedlings are legitimately VAT-free.
 const SHARE_ARTICLES = [
-  { id: "art-carrot", name: "Carrots", default_movement_unit: "KG", tax_rate: "7.00" },
+  {
+    id: "art-carrot",
+    name: "Carrots",
+    default_movement_unit: "KG",
+    default_kg_per_pu_reseller: "10.000",
+    net_price_for_orders_kg_1: "3.50",
+    net_price_for_orders_kg_2: "3.00",
+    net_price_for_orders_pieces_1: "0.80",
+    tax_rate: "7.00",
+  },
   { id: "art-honey", name: "Honey", default_movement_unit: "PCS" },
   { id: "art-seedlings", name: "Seedlings", default_movement_unit: "PCS", tax_rate: "0.00" },
 ];
@@ -442,12 +451,16 @@ describe("DeliveryNoteModal cells", () => {
     expect(amount?.inputType).toBe("positive_decimal3");
   });
 
-  it("shows no VAT column, so the rate is only corrected on the invoice", () => {
+  it("shows each line's price, which the invoice takes over, but no discount, net amount or VAT column", () => {
     renderModal();
 
-    expect(
-      grid("lines").columns.some((column) => column.dataIndex === "tax_rate"),
-    ).toBe(false);
+    expect(screen.getByTestId("lines-line-1-price_per_unit")).toHaveTextContent(
+      "3,50 €/commissioning.units.kg",
+    );
+    const lineColumns = grid("lines").columns.map((column) => column.dataIndex);
+    for (const invoiceOnly of ["rabatt", "line_netto", "tax_rate"]) {
+      expect(lineColumns).not.toContain(invoiceOnly);
+    }
     expect(screen.getByTestId("lines-line-1-note")).toHaveTextContent("washed");
   });
 
@@ -514,48 +527,98 @@ describe("DeliveryNoteModal read-only states", () => {
   });
 });
 
-// ── VAT autofill on a new line ──────────────────────────────────────────────
+// ── Price and VAT autofill on a new line ────────────────────────────────────
 
-describe("DeliveryNoteModal VAT autofill", () => {
-  const pickArticle = (articleId: string) => {
-    const articleColumn = grid("lines").columns.find(
-      (column) => column.dataIndex === "share_article_name",
-    )!;
-    const form = makeForm();
-    const patch = articleColumn.onFieldChange!(
-      articleId,
-      { key: -1 },
-      form,
-      "share_article_name",
-    );
-    return { form, patch };
-  };
+describe("DeliveryNoteModal autofill", () => {
+  /** A new line's form, whose cells are changed as the table changes them. */
+  function newLine() {
+    const values: Record<string, unknown> = {};
+    const form = {
+      setFieldsValue: (patch: Record<string, unknown>) => {
+        Object.assign(values, patch);
+      },
+      getFieldValue: (field: string) => values[field],
+    } as unknown as FormInstance;
+    const change = (dataIndex: string, value: unknown) => {
+      values[dataIndex] = value;
+      const column = grid("lines").columns.find((c) => c.dataIndex === dataIndex);
+      column!.onFieldChange!(value, { key: -1 }, form, dataIndex);
+    };
+    return { values, change };
+  }
 
-  it("takes the VAT rate of the picked share article", () => {
+  it("fills the article's price for the unit and amount entered", () => {
+    tenantSettings.values = { used_tiers_for_offers: [1, 5] };
     renderModal();
+    const { values, change } = newLine();
 
-    const { form, patch } = pickArticle("art-carrot");
+    change("share_article_name", "art-carrot");
+    expect(values.unit).toBe("KG");
 
-    expect(form.setFieldsValue).toHaveBeenCalledWith({ tax_rate: 7 });
-    expect(patch).toEqual({ tax_rate: 7 });
+    // 10 kg a packaging unit: 20 kg are two units, 50 kg reach the second tier.
+    change("amount", "20");
+    expect(Number(values.price_per_unit)).toBe(3.5);
+    change("amount", "50");
+    expect(Number(values.price_per_unit)).toBe(3);
+
+    // The unit has a price of its own, without the amount typed again.
+    change("unit", "PCS");
+    expect(Number(values.price_per_unit)).toBe(0.8);
   });
 
-  it("falls back to the tenant's default article VAT rate when the article carries none", () => {
+  it("leaves the price of an article without one empty instead of 0", () => {
+    renderModal();
+    const { values, change } = newLine();
+
+    change("share_article_name", "art-honey");
+    change("amount", "2");
+
+    expect(values.price_per_unit).toBeNull();
+  });
+
+  it("drops the price of the article picked before it", () => {
+    renderModal();
+    const { values, change } = newLine();
+
+    change("share_article_name", "art-carrot");
+    change("amount", "20");
+    expect(Number(values.price_per_unit)).toBe(3.5);
+    change("share_article_name", "art-honey");
+    expect(values.price_per_unit).toBeNull();
+    change("amount", "3");
+
+    expect(values.price_per_unit).toBeNull();
+  });
+
+  it("takes the VAT rate of the picked share article", () => {
     tenantSettings.values = { default_tax_rate_articles: 10.7 };
     renderModal();
+    const { values, change } = newLine();
 
-    const { form } = pickArticle("art-honey");
+    change("share_article_name", "art-carrot");
 
-    expect(form.setFieldsValue).toHaveBeenCalledWith({ tax_rate: 10.7 });
+    expect(Number(values.tax_rate)).toBe(7);
+  });
+
+  it("falls back to the tenant's default article VAT rate when the article carries none, also after one that does", () => {
+    tenantSettings.values = { default_tax_rate_articles: 10.7 };
+    renderModal();
+    const { values, change } = newLine();
+
+    change("share_article_name", "art-carrot");
+    change("share_article_name", "art-honey");
+
+    expect(values.tax_rate).toBe(10.7);
   });
 
   it("keeps a VAT-free article at 0 % instead of the tenant default", () => {
     tenantSettings.values = { default_tax_rate_articles: 10.7 };
     renderModal();
+    const { values, change } = newLine();
 
-    const { form } = pickArticle("art-seedlings");
+    change("share_article_name", "art-seedlings");
 
-    expect(form.setFieldsValue).toHaveBeenCalledWith({ tax_rate: 0 });
+    expect(Number(values.tax_rate)).toBe(0);
   });
 
   it("seeds a new line with size M, unit KG and the tenant's default article VAT rate", () => {
@@ -615,6 +678,27 @@ describe("DeliveryNoteModal line persistence", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: DELIVERY_NOTE_QUERY_KEY,
     });
+  });
+
+  it("refuses a second new line of an article, size and unit, also of one just edited, but not a change to a listed line", () => {
+    renderModal();
+    const carrots = { share_article: "art-carrot", unit: "KG", size: "M" };
+    const large = { ...carrots, size: "L" };
+
+    expect(() => grid("lines").customSave!(carrots, { key: -1 })).toThrow(
+      "validation.unique.share_article_unit_size_must_be_unique",
+    );
+    expect(grid("lines").customSave!(carrots, { key: "line-9" })).toEqual({
+      ...carrots,
+      delivery_note: "dn-1",
+    });
+
+    act(() =>
+      grid("lines").onDataChange?.([{ ...CARROT_LINE, ...large, key: "line-1" }]),
+    );
+
+    expect(() => grid("lines").customSave!(large, { key: -1 })).toThrow();
+    expect(grid("lines").customSave!(carrots, { key: -1 })).toMatchObject(carrots);
   });
 
   it("updates an existing line through the generated client without refetching the note", async () => {

@@ -250,6 +250,22 @@ class InvoiceCancelledNotPayable(ConflictError):
     code = "invoice.cancelled_not_payable"
 
 
+class InvoicePriceMissing(BadRequestError):
+    """An invoice can't be finalized while an article line has no price: the
+    line would be billed at 0. A price of 0 is allowed, it was entered.
+    ``context`` picks the text that names the articles
+    (``errors.invoice.price_missing_named``)."""
+
+    code = "invoice.price_missing"
+
+    def __init__(self, articles: list[str]) -> None:
+        names = ", ".join(articles)
+        super().__init__(
+            f"The invoice has no price for: {names}. Enter it on the draft invoice.",
+            details={"context": "named", "articles": names},
+        )
+
+
 class DeliveryNoteNotFound(NotFoundError):
     code = "delivery_note.not_found"
 

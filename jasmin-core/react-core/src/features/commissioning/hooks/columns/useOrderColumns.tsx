@@ -24,7 +24,6 @@ import type {
 import { ToolTipIcon } from "@shared/ui";
 import {
   activeAtDateForWeek,
-  decimalsForUnit,
   editableOnlyOnCreate,
   formatAmountForUnit,
 } from "@shared/utils";
@@ -120,10 +119,10 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
   );
   const { offers } = useOfferOptions(offersParams);
 
-  // Tier thresholds drive the live price-per-unit tier pick on amount
-  // entry. Same source-of-truth as ``useOrdersData``'s save-time calc.
-  // Single-tier mode (``[1]``) when the tenant hasn't configured tiers
-  // — only ``price_1`` is ever picked, no quantity-based escalation.
+  // Tier thresholds drive the price-per-unit tier pick, live on amount
+  // entry and again when an offer line is saved. Single-tier mode (``[1]``)
+  // when the tenant hasn't configured tiers — only ``price_1`` is ever
+  // picked, no quantity-based escalation.
   const finalTiers = useOfferTiers();
 
   // The order's delivery week prices its articles and crates alike.
@@ -345,18 +344,9 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
         washing_day: number | null;
         cleaning_day: number | null;
       },
-      dataItems: Record<string, unknown>[],
-      calculatePricePerUnit: (
-        amount: number | string,
-        record: Record<string, unknown>,
-      ) => number | null,
     ) => {
-      return (
-        transformedData: Record<string, unknown>,
-        fullRecord?: Record<string, unknown>,
-      ) => {
-        if (!transformedData.offer && !transformedData.share_article)
-          return null;
+      return (transformedData: Record<string, unknown>) => {
+        if (!transformedData.share_article) return null;
         if (
           transformedData.size === null ||
           transformedData.size === undefined ||
@@ -364,22 +354,8 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
         ) {
           transformedData.size = "M";
         }
-        if (
-          transformedData.offer &&
-          (!transformedData.amount || (transformedData.amount as number) <= 0)
-        ) {
-          // Clearing an existing offer order removes the OrderContent (offers
-          // with no order are placeholder stubs, not null-amount rows). A
-          // placeholder / new row has nothing to persist, so abort instead.
-          const isExistingOrderContent =
-            !!fullRecord &&
-            !fullRecord.is_placeholder &&
-            !isNewRow(fullRecord) &&
-            !!fullRecord.id;
-          return isExistingOrderContent ? { __deleteOnSave: true } : null;
-        }
 
-        const baseData: Record<string, unknown> = {
+        return {
           ...transformedData,
           year: selectedYear,
           delivery_week: selectedWeek,
@@ -388,30 +364,6 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
           rabatt: transformedData.rabatt || null,
           ...orderDaysPayload(orderDaysVal, shownWorkDays),
         };
-
-        if (transformedData.offer && transformedData.amount) {
-          const recordToUse = fullRecord || transformedData;
-          let recordWithPrices = recordToUse;
-          if (!recordWithPrices.price_1 && recordWithPrices.id) {
-            recordWithPrices =
-              dataItems.find((item) => item.id === recordWithPrices.id) ||
-              recordWithPrices;
-          }
-          const calculatedPrice = calculatePricePerUnit(
-            transformedData.amount as number,
-            recordWithPrices,
-          );
-          if (calculatedPrice !== null)
-            baseData.price_per_unit = calculatedPrice;
-        }
-
-        if (transformedData.share_article) {
-          return {
-            ...baseData,
-            share_article: transformedData.share_article,
-          };
-        }
-        return baseData;
       };
     },
     [shownWorkDays],
@@ -480,7 +432,7 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
         if (transformedData.offer && transformedData.ordered_amount) {
           // Price the line from the SELECTED offer's tier prices, picked by the
           // ordered amount — already in PU here, so NO amount_per_pu division
-          // (contrast the article save, where the amount is in the row's unit).
+          // (contrast handleAmountChange, whose amount is in the row's unit).
           // Read from the offers list: a freshly-picked offer row doesn't carry
           // price_1/2/3, so this is correct for new and existing lines alike.
           const offer = offers.find(
@@ -512,12 +464,9 @@ export function useOrderColumns({ params, dataCrates }: UseOrderColumnsParams) {
             transformedData.amount_per_pu || fullRecord?.amount_per_pu,
           );
           if (!isNaN(orderedAmount) && !isNaN(amountPerPu) && amountPerPu > 0) {
-            const calculatedAmount = orderedAmount * amountPerPu;
-            baseData.amount = Number(
-              calculatedAmount.toFixed(
-                decimalsForUnit(transformedData.unit as string | undefined),
-              ),
-            );
+            // Three decimals, as stored: price, deposit crates and stock are
+            // computed from this amount, so it isn't rounded as it is shown.
+            baseData.amount = Number((orderedAmount * amountPerPu).toFixed(3));
           }
         }
 

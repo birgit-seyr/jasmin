@@ -19,8 +19,10 @@ ORDER_DAY_FIELDS = (
 
 def apply_order_days(
     order: Order, *, created: bool, day_number: int, sent: dict[str, Any]
-) -> None:
-    """Set the order's days from ``sent``, popping each one off it.
+) -> bool:
+    """Set the order's days from ``sent``, popping each one off it. Returns
+    whether an existing order's days changed: its other lines are then planned
+    for the old ones.
 
     A new order takes the delivery day's order default for a day not sent or
     sent empty. A work day left out may stay empty, as a customer's order does
@@ -37,7 +39,7 @@ def apply_order_days(
                 changed = True
         if changed:
             order.save()
-        return
+        return changed
 
     defaults = OrdersDeliveryDay.objects.filter(day_number=day_number).first()
     for field in ORDER_DAY_FIELDS:
@@ -52,3 +54,4 @@ def apply_order_days(
             raise OrderDayMissing(field=field, day_number=day_number)
         setattr(order, field, value)
     order.save()
+    return False

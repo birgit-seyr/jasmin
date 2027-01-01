@@ -155,6 +155,20 @@ describe("buildInvoicePdfData", () => {
     });
   });
 
+  it("hands on the first and the last delivery day", () => {
+    const data = buildInvoicePdfData(
+      makeInvoiceReseller({
+        first_delivery_date: "2026-05-28",
+        last_delivery_date: "2026-06-11",
+      }),
+      bank,
+    );
+    expect(data.invoice).toMatchObject({
+      first_delivery_date: "2026-05-28",
+      last_delivery_date: "2026-06-11",
+    });
+  });
+
   it("sums the tax breakdown when the backend sends no totals", () => {
     const { sum_netto: _netto, sum_brutto: _brutto, ...withoutTotals } = makeInvoiceReseller({
       tax_breakdown: breakdown,

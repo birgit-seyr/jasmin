@@ -65,10 +65,8 @@ class DeliveryNoteService:
                 code="delivery_note.already_exists",
             )
 
-        # Under the one-way finalize contract, a finalized order without a
-        # delivery note is a legally inconsistent state (the DN cannot have
-        # been deleted without also deleting the order). Refuse loudly
-        # rather than silently re-issuing a number for an immutable order.
+        # A finalized order without a delivery note is allowed here: deleting a
+        # draft delivery note leaves its order finalized.
 
         crate_lines = CrateOrderContent.objects.filter(
             models.Q(order=order) | models.Q(order_content__order=order)

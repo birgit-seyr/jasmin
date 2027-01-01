@@ -590,7 +590,7 @@ class TestCascadingFinalization:
         """Finalizing an invoice cascades and assigns final numbers to DN and order."""
         _ensure_settings(connection.tenant)
         order = OrderFactory()
-        OrderContentFactory(order=order)
+        OrderContentFactory(order=order, price_per_unit=Decimal("3.00"))
         dn = DeliveryNoteService.create_from_order(order)
         inv = InvoiceService.create_from_delivery_note(dn)
 

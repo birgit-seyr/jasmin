@@ -71,7 +71,7 @@ def _ensure_settings(tenant, **overrides):
 def _make_order_with_content(reseller=None, **order_kwargs):
     """Create an order with one share-article content row + one crate row."""
     order = OrderFactory(reseller=reseller or ResellerFactory(), **order_kwargs)
-    OrderContentFactory(order=order)
+    OrderContentFactory(order=order, price_per_unit=Decimal("3.00"))
     CrateOrderContent.objects.create(
         order=order,
         crate_type=CrateFactory(),

@@ -40,6 +40,13 @@ const styles = {
     unitColumn: { width: "10%", textAlign: "left", paddingLeft: 5 },
     sizeColumn: { width: "10%", textAlign: "center", paddingRight: 5 },
     priceColumn: { width: "25%", textAlign: "right", paddingRight: 5 },
+    // The two share the price column's width when a line has a discount.
+    priceBesideDiscountColumn: {
+      width: "16%",
+      textAlign: "right",
+      paddingRight: 5,
+    },
+    discountColumn: { width: "9%", textAlign: "center" },
   }),
 };
 
@@ -110,6 +117,11 @@ export default function DeliveryNotePDF({
   const getUnitLabel = (value: string) => getUnitLabelPure(value, t);
   const getVegetableSizeLabel = (value: string) => getVegetableSizeLabelPure(value, t);
 
+  const hasDiscount = [...lineItems, ...crateItems].some((item) => !!item.rabatt);
+  const priceColumn = hasDiscount
+    ? styles.priceBesideDiscountColumn
+    : styles.priceColumn;
+
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -156,9 +168,14 @@ export default function DeliveryNotePDF({
             <Text style={styles.sizeColumn}>{t("commissioning.size")}</Text>
             <Text style={styles.amountColumn}>{t("commissioning.amount")}</Text>
             <Text style={styles.unitColumn}>{t("commissioning.unit")}</Text>
-            <Text style={styles.priceColumn}>
+            <Text style={priceColumn}>
               {t("commissioning.price_per_unit_invoice_pdf")}
             </Text>
+            {hasDiscount && (
+              <Text style={styles.discountColumn}>
+                {t("commissioning.rabatt_pdf")}
+              </Text>
+            )}
           </View>
 
           {lineItems.map((item, index) => (
@@ -179,11 +196,16 @@ export default function DeliveryNotePDF({
                 {formatAmount(item.amount, item.unit, locale)}
               </Text>
               <Text style={styles.unitColumn}>{getUnitLabel(item.unit ?? "")}</Text>
-              <Text style={styles.priceColumn}>
+              <Text style={priceColumn}>
                 {item.price_per_unit
                   ? `${formatCurrency(formatNumber(item.price_per_unit, 2, locale), currencySymbol)}/${getUnitLabel(item.unit ?? "")}`
                   : "-"}
               </Text>
+              {hasDiscount && (
+                <Text style={styles.discountColumn}>
+                  {item.rabatt ? `${item.rabatt} %` : "-"}
+                </Text>
+              )}
             </View>
           ))}
 
@@ -203,9 +225,14 @@ export default function DeliveryNotePDF({
               {/* Crates are always counted in pieces — matches the "/piece"
                   price denominator below. ``item.unit`` is empty for crates. */}
               <Text style={styles.unitColumn}>{t("commissioning.piece_short")}</Text>
-              <Text style={styles.priceColumn}>
+              <Text style={priceColumn}>
                 {item.price_per_unit ? `${formatCurrency(formatNumber(item.price_per_unit, 2, locale), currencySymbol)}/${t("commissioning.piece_short")}` : "-"}
               </Text>
+              {hasDiscount && (
+                <Text style={styles.discountColumn}>
+                  {item.rabatt ? `${item.rabatt} %` : "-"}
+                </Text>
+              )}
             </View>
           ))}
         </View>

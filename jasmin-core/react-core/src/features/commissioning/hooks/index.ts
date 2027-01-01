@@ -46,7 +46,7 @@ export { useStorages } from './useStorages';
 export { useAmountUnitSizeColumns } from './columns/useAmountUnitSizeColumns';
 export { useBoxCombinationColumns } from './columns/useBoxCombinationColumns';
 export { useExpectedActualColumns } from './columns/useExpectedActualColumns';
-export { usePackingBaseColumns } from './columns/usePackingBaseColumns';
+export { usePackingBaseColumns, withBackupSublines } from './columns/usePackingBaseColumns';
 export { useCratesColumns } from './columns/useCratesColumns';
 export { useDeliveryDayColumns } from './columns/useDeliveryDayColumns';
 export { useFinalColumn } from './columns/useFinalColumn';

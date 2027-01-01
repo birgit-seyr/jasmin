@@ -31,6 +31,7 @@ from .einvoice_upload import delete_replaced_file
 from .email_dispatch import load_pdf_attachments, send_document_email
 from .finalize_utils import finalize_children, lock_invoice_numbers, lock_open_document
 from .invoice_hash import compute_document_hash
+from .invoice_line_prices import refuse_article_lines_without_price
 from .invoice_payment_dates import payment_due_date, stamp_payment_dates
 from .send_failures import recipient_failure
 
@@ -319,6 +320,7 @@ class InvoiceService:
                 "Cannot finalize invoice - it has no items",
                 code="invoice.empty",
             )
+        refuse_article_lines_without_price(invoice)
 
         # Volume cap: refuse if this tenant is over its finalization quota. This
         # is the legally-relevant moment (a sequential number is minted and the
@@ -861,12 +863,16 @@ class InvoiceService:
             row.save(update_fields=[timestamp_field])
 
     @staticmethod
+    def _invoice_email_slug(invoice: InvoiceReseller) -> str:
+        """A credit note asks for no payment, so it has a template of its own."""
+        if invoice.document_type in CREDIT_NOTE_TYPES:
+            return "commissioning.invoice_cancellation"
+        return "commissioning.invoice"
+
+    @staticmethod
     def _build_invoice_email_context(invoice: InvoiceReseller) -> dict:
-        """Render the ``{{ var }}`` context for the
-        ``commissioning.invoice`` template. Identical shape for the
-        reseller-facing and accounting-facing sends today; if the
-        wording ever needs to diverge, split into two slugs and pass
-        different contexts here."""
+        """The ``{{ var }}`` context for both templates of
+        ``_invoice_email_slug``, the same for reseller and accounting."""
         from apps.shared.tenants.email_service import capture_tenant_email_context
 
         reseller = invoice.reseller
@@ -888,12 +894,16 @@ class InvoiceService:
         total_str = formats.format_money(invoice.sum_brutto)
 
         invoice_number = invoice.full_number
+        # Never empty: a tenant's own template can't leave out the line.
+        cancelled = invoice.cancels_invoice
+        cancelled_number = cancelled.full_number if cancelled else "–"
 
         return {
             "tenant_name": tenant_context["tenant_name"],
             "reseller": {"name": reseller_name},
             "invoice": {
                 "number": invoice_number,
+                "cancelled_number": cancelled_number,
                 "period": period_str,
                 "total": total_str,
                 "due_date": due_date_str,
@@ -937,7 +947,7 @@ class InvoiceService:
         )
         return send_document_email(
             invoice,
-            slug="commissioning.invoice",
+            slug=InvoiceService._invoice_email_slug(invoice),
             to_email=to_email,
             context_builder=lambda: InvoiceService._build_invoice_email_context(
                 invoice
@@ -970,7 +980,7 @@ class InvoiceService:
         )
         return send_document_email(
             invoice,
-            slug="commissioning.invoice",
+            slug=InvoiceService._invoice_email_slug(invoice),
             to_email=to_email,
             context_builder=lambda: InvoiceService._build_invoice_email_context(
                 invoice

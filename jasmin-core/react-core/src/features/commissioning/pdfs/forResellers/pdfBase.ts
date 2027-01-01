@@ -52,6 +52,8 @@ export interface FooterSettings {
 
 export interface ResellerInfo {
   reseller_name?: string | null;
+  /** The recipient's second line: c/o, department. */
+  reseller_name2?: string | null;
   reseller_address?: string | null;
   reseller_zip?: string | null;
   reseller_city?: string | null;

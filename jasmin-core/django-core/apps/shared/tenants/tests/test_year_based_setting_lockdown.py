@@ -245,6 +245,89 @@ class TestPrefixBlankGuard:
 
 
 # ===================================================================
+# A prefix has to leave room for the year, and invoices and
+# cancellations need one each.
+# ===================================================================
+@pytest.mark.django_db
+class TestChangedPrefixes:
+    @pytest.mark.parametrize(
+        ("year_field", "prefix_field"),
+        [
+            ("order_numbers_start_new_at_year_change", "order_number_prefix"),
+            (
+                "delivery_note_numbers_start_new_at_year_change",
+                "delivery_note_number_prefix",
+            ),
+            ("invoice_numbers_start_new_at_year_change", "invoice_number_prefix"),
+            (
+                "invoice_numbers_start_new_at_year_change",
+                "correction_invoice_number_prefix",
+            ),
+        ],
+    )
+    def test_a_long_prefix_and_yearly_numbering_exclude_each_other(
+        self, api_client, tenant, year_field, prefix_field
+    ):
+        _ensure_settings(tenant, **{year_field: True})
+        too_long = _update_settings(api_client, tenant, **{prefix_field: "STORNO"})
+        fits = _update_settings(api_client, tenant, **{prefix_field: "STORN"})
+        running = _update_settings(
+            api_client, tenant, **{year_field: False, prefix_field: "STORNO"}
+        )
+        switched_on = _update_settings(api_client, tenant, **{year_field: True})
+
+        for refused in (too_long, switched_on):
+            assert refused.status_code == status.HTTP_400_BAD_REQUEST
+            assert refused.data["code"] == "tenant_settings.numbering_prefix_too_long"
+            assert refused.data["field"] == prefix_field
+            assert refused.data["details"] == {"prefix": "STORNO", "max_length": 5}
+        assert fits.status_code == status.HTTP_200_OK
+        assert running.status_code == status.HTTP_200_OK
+
+    @pytest.mark.parametrize(
+        "prefixes",
+        [
+            {"correction_invoice_number_prefix": "RE"},
+            {"invoice_number_prefix": "RK"},
+            {
+                "invoice_number_prefix": "X",
+                "correction_invoice_number_prefix": "X ",
+            },
+        ],
+    )
+    def test_invoices_and_cancellations_need_different_prefixes(
+        self, api_client, tenant, prefixes
+    ):
+        _ensure_settings(
+            tenant,
+            invoice_number_prefix="RE",
+            correction_invoice_number_prefix="RK",
+        )
+
+        resp = _update_settings(api_client, tenant, **prefixes)
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.data["code"] == "tenant_settings.numbering_prefixes_equal"
+
+    def test_stored_prefixes_dont_block_saving_the_other_settings(
+        self, api_client, tenant
+    ):
+        """The settings page sends every field back with each save."""
+        stored = {
+            "invoice_numbers_start_new_at_year_change": True,
+            "invoice_number_prefix": "RECHNUNG",
+            "correction_invoice_number_prefix": "RECHNUNG",
+        }
+        _ensure_settings(tenant, **stored)
+
+        resp = _update_settings(
+            api_client, tenant, **stored, payment_terms_reseller_in_days=21
+        )
+
+        assert resp.status_code == status.HTTP_200_OK
+
+
+# ===================================================================
 # Settings field validation
 # ===================================================================
 @pytest.mark.django_db

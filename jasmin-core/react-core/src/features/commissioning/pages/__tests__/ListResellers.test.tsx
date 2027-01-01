@@ -413,8 +413,8 @@ describe("ListResellers loading and layout", () => {
       "table.actions", "common.link", "", "commissioning.is_active", "members.user_status",
       "resellers.is_also_delivery_station", "resellers.is_seller", "resellers.company_name",
       "resellers.first_name", "resellers.last_name", "resellers.address", "resellers.zip_code",
-      "resellers.city", "resellers.email", "resellers.phone", "resellers.phone2",
-      "resellers.offer_group", "commissioning.note",
+      "resellers.city", "resellers.country", "resellers.email", "resellers.phone",
+      "resellers.phone2", "resellers.offer_group", "commissioning.note",
     ]);
     expect(screen.getByText("explainers.list_resellers")).toBeInTheDocument();
   });

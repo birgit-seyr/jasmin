@@ -38,11 +38,7 @@ import {
   computeTaxBreakdown,
   totalsFromBreakdown,
 } from "@features/commissioning/pdfs/forResellers/pdfBase";
-import {
-  computeLineNetto,
-  roundHalfUp,
-  type LineNettoInput,
-} from "@shared/utils/lineNetto";
+import { computeLineNetto, type LineNettoInput } from "@shared/utils/lineNetto";
 // Direct module path (not the ``components/tables`` barrel): the barrel
 // pulls in ``EditableTable``, which imports the ``hooks`` barrel — and that
 // barrel re-exports this very module, forming a Rollup chunk cycle.
@@ -53,16 +49,13 @@ import type {
   ApiFunctions,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { pickTierPriceFromAmount } from "@shared/utils/tierPrice";
 import { notify } from "@shared/utils";
 import { getErrorMessage } from "@shared/utils/apiError";
 import { useCurrency } from "@hooks/configuration/useCurrency";
 import { useDefaultTaxRates } from "@hooks/configuration/useDefaultTaxRates";
-import { useTenant } from "@hooks/configuration/useTenant";
 import { useNumberFormat } from "@hooks/useNumberFormat";
 import { useDeliveryNoteDocuments } from "./useDeliveryNoteDocuments";
 import { useInvoiceDocuments } from "./useInvoiceDocuments";
-import { useOfferTiers } from "./useOfferTiers";
 import { useOrderTableRows } from "./useOrderTableRows";
 
 /**
@@ -75,13 +68,12 @@ import { useOrderTableRows } from "./useOrderTableRows";
  *     offer that doesn't yet have an OrderContent. These carry the
  *     offer's id as ``id`` and have ``is_placeholder: true``.
  *
- * The ``line_netto`` / ``line_brutto`` augmentations are added locally
- * by ``withLineTotals``. ``key`` is the EditableTable per-row key.
+ * ``line_netto`` is added locally by ``withLineTotals``. ``key`` is the
+ * EditableTable per-row key.
  */
 export type OrderContentRow = OrderContentListItem & {
   is_placeholder?: boolean;
   line_netto?: number;
-  line_brutto?: number;
   key?: number;
 };
 
@@ -91,7 +83,6 @@ export type OrderContentRow = OrderContentListItem & {
 export type CrateOrderContentRow = Omit<CrateOrderSummary, "line_netto"> &
   TableRecord & {
     line_netto?: number;
-    line_brutto?: number;
   };
 
 export interface OrderState {
@@ -252,15 +243,12 @@ export function useOrdersData() {
     default_cleaning_day: null,
   });
 
-  const { getSetting, tenant, logoUrl } = useTenant();
   const { formatCurrency } = useCurrency();
   const { format } = useNumberFormat();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
-  const { articles: defaultTaxRateArticles, crates: defaultTaxRateCrates } =
-    useDefaultTaxRates();
-  const finalTiers = useOfferTiers();
+  const { articles: defaultTaxRateArticles } = useDefaultTaxRates();
 
   // One scope object feeds three endpoints — order contents, days-with-orders
   // and crate contents. Crate contents has the strictest contract (all four
@@ -297,26 +285,16 @@ export function useOrdersData() {
     [],
   );
 
-  const calculateLineBrutto = useCallback(
-    (item: Record<string, unknown>, defaultTaxRate: number) => {
-      const netto = parseFloat(String(item.line_netto ?? calculateLineNetto(item))) || 0;
-      const tax = parseFloat(String(item.tax_rate));
-      const rate = Number.isFinite(tax) ? tax : defaultTaxRate;
-      return roundHalfUp(netto * (1 + rate / 100));
-    },
-    [calculateLineNetto],
-  );
-
   // Generic over the row type so callers preserve their concrete shape
   // (``OrderContentRow``, ``CrateOrderContentRow``) through the spread —
-  // the line_netto/brutto math is field-name based and works for both.
+  // the line_netto math is field-name based and works for both.
   //
   // ``preferServerNetto`` keeps the backend-computed ``line_netto`` (a
   // canonical Decimal string) for freshly-fetched rows instead of
   // recomputing it in JS floating point. Live edit rows pass it falsy so
   // the inline preview recomputes from the edited amount/price.
   const withLineTotals = useCallback(
-    <T,>(item: T, defaultTaxRate: number, preferServerNetto = false) => {
+    <T,>(item: T, preferServerNetto = false) => {
       const asRecord = item as Record<string, unknown>;
       const serverNetto = asRecord.line_netto;
       const hasServerNetto =
@@ -327,37 +305,9 @@ export function useOrdersData() {
       const netto = hasServerNetto
         ? parseFloat(String(serverNetto)) || 0
         : calculateLineNetto(asRecord);
-      return {
-        ...item,
-        line_netto: netto,
-        line_brutto: calculateLineBrutto(
-          { ...asRecord, line_netto: netto },
-          defaultTaxRate,
-        ),
-      };
+      return { ...item, line_netto: netto };
     },
-    [calculateLineNetto, calculateLineBrutto],
-  );
-
-  const calculatePricePerUnit = useCallback(
-    (amount: number | string, record: Record<string, unknown>) => {
-      if (!amount || !record.offer) return null;
-      // Single source of truth — see ``utils/tierPrice.ts``. Tier
-      // thresholds are PU-based; the typed amount is the row's unit
-      // (KG / PCS / BUNCH), so we divide through ``amount_per_pu``
-      // inside the helper.
-      return pickTierPriceFromAmount(
-        amount,
-        record.amount_per_pu as number | string | null,
-        {
-          price_1: record.price_1 as number | string | null,
-          price_2: record.price_2 as number | string | null,
-          price_3: record.price_3 as number | string | null,
-        },
-        finalTiers,
-      );
-    },
-    [finalTiers],
+    [calculateLineNetto],
   );
 
   // --- API functions ---
@@ -512,15 +462,13 @@ export function useOrdersData() {
   const [seededCrates, setSeededCrates] = useState<{
     rawCratesData: typeof rawCratesData;
     hasOrder: boolean;
-    defaultTaxRateCrates: typeof defaultTaxRateCrates;
   }>();
   if (
     !seededCrates ||
     seededCrates.rawCratesData !== rawCratesData ||
-    seededCrates.hasOrder !== hasOrder ||
-    seededCrates.defaultTaxRateCrates !== defaultTaxRateCrates
+    seededCrates.hasOrder !== hasOrder
   ) {
-    setSeededCrates({ rawCratesData, hasOrder, defaultTaxRateCrates });
+    setSeededCrates({ rawCratesData, hasOrder });
     if (!hasOrder) {
       setDataCrates([]);
     } else if (rawCratesData) {
@@ -529,7 +477,7 @@ export function useOrdersData() {
       // parses it into the row's number field.
       setDataCrates(
         rawCratesData.map((item) =>
-          withLineTotals({ ...item, key: item.id }, defaultTaxRateCrates, true),
+          withLineTotals({ ...item, key: item.id }, true),
         ),
       );
     }
@@ -619,9 +567,7 @@ export function useOrdersData() {
 
   const handleCratesDataChange = useCallback(
     (newData: CrateOrderContentRow[]) => {
-      const dataWithTotals = newData.map((item) =>
-        withLineTotals(item, defaultTaxRateCrates),
-      );
+      const dataWithTotals = newData.map((item) => withLineTotals(item));
       setDataCrates(dataWithTotals);
 
       // The crates table also produces a backend-assigned order on
@@ -633,7 +579,7 @@ export function useOrdersData() {
         syncOrderStateFromRow(newData[0]);
       }
     },
-    [withLineTotals, defaultTaxRateCrates, syncOrderStateFromRow],
+    [withLineTotals, syncOrderStateFromRow],
   );
 
   // --- Finalize success handlers ---
@@ -660,7 +606,7 @@ export function useOrdersData() {
         );
       }
 
-      offersData = offersData.map((item) => withLineTotals(item, defaultTaxRateArticles));
+      offersData = offersData.map((item) => withLineTotals(item));
       offersData.sort((a, b) =>
         ((a.offer_name as string) || "").toLowerCase().localeCompare(
           ((b.offer_name as string) || "").toLowerCase(),
@@ -668,7 +614,7 @@ export function useOrdersData() {
       );
 
       let articlesData = data.filter((item) => !item.offer);
-      articlesData = articlesData.map((item) => withLineTotals(item, defaultTaxRateArticles));
+      articlesData = articlesData.map((item) => withLineTotals(item));
       articlesData.sort((a, b) => {
         const nameA = ((a.share_article_name as string) || "").toLowerCase();
         const nameB = ((b.share_article_name as string) || "").toLowerCase();
@@ -695,14 +641,14 @@ export function useOrdersData() {
       filteredDataArticlesCount: 0,
       filteredDataOffersCount: 0,
     };
-  }, [data, showOnlyOrderedOffers, withLineTotals, defaultTaxRateArticles]);
+  }, [data, showOnlyOrderedOffers, withLineTotals]);
 
   // Cast through unknown: the runtime shape is OrderContentRow, but the
   // EditableTable's onChange callback is typed generically.
   const toOrderRow = useCallback(
     (row: Record<string, unknown>) =>
-      withLineTotals(row as unknown as OrderContentRow, defaultTaxRateArticles),
-    [withLineTotals, defaultTaxRateArticles],
+      withLineTotals(row as unknown as OrderContentRow),
+    [withLineTotals],
   );
   const handleDataChange = useOrderTableRows({
     setData,
@@ -870,16 +816,12 @@ export function useOrdersData() {
 
     // Callbacks
     fetchData: invalidateData,
-    fetchCratesData: invalidateData,
     handleDataChange,
     handleCratesDataChange,
     handleSaveSuccess,
     handleFinalizeInvoicesSuccess,
     handleFinalizeDeliveryNotesSuccess,
     handleCreateInvoiceSuccess,
-    calculatePricePerUnit,
-    calculateLineNetto,
-    calculateLineBrutto,
 
     // Summary
     summaryColumns,
@@ -889,8 +831,5 @@ export function useOrdersData() {
 
     // Settings
     defaultTaxRateArticles,
-    getSetting,
-    tenant,
-    logoUrl,
   };
 }

@@ -108,6 +108,28 @@ class TestBulkSendInvoices:
         assert result["results"][0]["already_sent"] is True
         assert send_email.call_count == 0
 
+    def test_a_summary_invoice_goes_out_once(self, tenant, reseller, send_email):
+        orders = [_order_with_final_delivery_note(reseller, day) for day in range(3)]
+        invoice = InvoiceService.create_summary_invoice_from_delivery_notes(
+            [order.delivery_note for order in orders]
+        )
+        InvoiceReseller.objects.filter(pk=invoice.pk).update(is_finalized=True)
+        invoice.refresh_from_db()
+        invoice.file = _pdf()
+        invoice.save(update_fields=["file"])
+
+        result = bulk_send_documents(
+            order_ids=[str(order.id) for order in orders], model="invoice"
+        )
+
+        assert send_email.call_count == 1
+        assert result["successful"] == 3
+        assert [row.get("already_sent") for row in result["results"]] == [
+            None,
+            True,
+            True,
+        ]
+
     def test_unsendable_invoices_are_reported(self, tenant, reseller, send_email):
         draft, _ = _order_with_final_invoice(reseller, 0, finalized=False)
         no_pdf, _ = _order_with_final_invoice(reseller, 1, pdf=False)

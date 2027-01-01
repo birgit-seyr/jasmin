@@ -146,7 +146,6 @@ vi.mock("@features/commissioning/hooks/useOrdersData", () => ({
     handleFinalizeInvoicesSuccess: vi.fn(),
     handleFinalizeDeliveryNotesSuccess: vi.fn(),
     handleCreateInvoiceSuccess: vi.fn(),
-    calculatePricePerUnit: vi.fn(),
 
     // Summary
     summaryColumns: [],

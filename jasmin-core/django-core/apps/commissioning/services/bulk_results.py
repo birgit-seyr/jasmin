@@ -20,11 +20,12 @@ from ..models import Order
 logger = logging.getLogger(__name__)
 
 
-def bulk_item_error(item_id: str, exc: Exception) -> dict[str, str]:
-    """The ``error`` and ``code`` of one failed item in a bulk response.
+def bulk_item_error(item_id: str, exc: Exception) -> dict[str, Any]:
+    """The ``error`` and ``code`` of one failed item in a bulk response, and the
+    ``details`` its translated text needs, if it has any.
 
-    A ``JasminError`` is a deliberate refusal whose message and code are
-    written for the client, so it passes through. So do the messages of a
+    A ``JasminError`` is a deliberate refusal whose message, code and details
+    are written for the client, so it passes through. So do the messages of a
     Django ``ValidationError``, which a model's ``clean()`` writes for the
     user, under the generic ``validation_error`` code. Any other exception's
     text can carry SQL, constraint names or internal detail: it is logged here
@@ -32,7 +33,10 @@ def bulk_item_error(item_id: str, exc: Exception) -> dict[str, str]:
     message.
     """
     if isinstance(exc, JasminError):
-        return {"error": exc.message, "code": exc.code}
+        item_error: dict[str, Any] = {"error": exc.message, "code": exc.code}
+        if exc.details:
+            item_error["details"] = exc.details
+        return item_error
     if isinstance(exc, DjangoValidationError):
         message = " ".join(exc.messages)
         logger.info("Bulk item %s refused: %s", item_id, message)

@@ -17,7 +17,7 @@ import type { CrateInvoiceContentWriteRequest } from "@shared/api/generated/mode
 import type { InvoiceResellerContent } from "@shared/api/generated/models/invoiceResellerContent";
 import { computeLineNetto, type LineNettoInput } from "@shared/utils/lineNetto";
 import { formatAmountForUnit } from "@shared/utils";
-import { makeContentCustomEdit, makeFkCustomSave } from "./resellerContentTableCallbacks";
+import { makeContentCustomEdit, makeLineCustomSave } from "./resellerContentTableCallbacks";
 import { withUpstreamDiffs } from "./upstreamDiffColumns";
 import { useCurrency, useDateFormat, useDefaultTaxRates, useNumberFormat, useTenant } from '@hooks/index';
 import { useAmountUnitSizeColumns, useLinePriceColumns, useOfferTiers, useShareArticleColumn, useVarietyColumn } from '@features/commissioning/hooks';
@@ -172,9 +172,13 @@ export default function InvoiceModal({
     },
   });
 
+  const repeatedLineMessage = t(
+    "validation.unique.share_article_unit_size_must_be_unique",
+  );
   const customSave = useMemo(
-    () => makeFkCustomSave("invoice", invoiceId),
-    [invoiceId],
+    () =>
+      makeLineCustomSave("invoice", invoiceId, liveLineItems, repeatedLineMessage),
+    [invoiceId, liveLineItems, repeatedLineMessage],
   );
 
   const customEdit = useMemo(
@@ -329,10 +333,6 @@ export default function InvoiceModal({
             loading={loading}
             customSave={customSave}
             customEdit={customEdit}
-            uniqueCheck={["share_article", "size", "unit"]}
-            uniqueCheckMessage={t(
-              "validation.unique.share_article_unit_size_must_be_unique",
-            )}
             onDataChange={(d) => setLiveLineItems(d as InvoiceContentRecord[])}
             onSaveSuccess={handleSaveSuccess}
             onDeleteSuccess={handleDeleteSuccess}

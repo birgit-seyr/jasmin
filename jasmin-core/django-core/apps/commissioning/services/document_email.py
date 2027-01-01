@@ -73,6 +73,9 @@ def bulk_send_documents(
     )
 
     successful = 0
+    # The orders of a summary invoice each hold a copy of it, which doesn't
+    # learn that another one's was sent.
+    sent_in_this_run: set[str] = set()
     for processed, order in enumerate(orders, start=1):
         try:
             document, failure = _sendable_document(
@@ -80,10 +83,14 @@ def bulk_send_documents(
             )
             if failure is not None:
                 errors.append(order_send_failure(order, failure))
-            elif document.has_been_sent_to_reseller_at is not None:
+            elif (
+                document.has_been_sent_to_reseller_at is not None
+                or document.pk in sent_in_this_run
+            ):
                 results.append(_result(order, document, already_sent=True))
                 successful += 1
             elif send(document):
+                sent_in_this_run.add(document.pk)
                 results.append(_result(order, document))
                 successful += 1
             else:

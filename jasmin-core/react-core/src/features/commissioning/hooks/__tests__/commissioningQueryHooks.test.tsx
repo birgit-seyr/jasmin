@@ -176,8 +176,8 @@ describe("useShareContentGranularity", () => {
   it("waits for a year and a week", () => {
     const { result } = renderHook(() => useShareContentGranularity({ year: 2026 }));
     expect(queryOptionsOf(client.granularityRetrieve).query.enabled).toBe(false);
-    expect(result.current.daysOk).toBeNull();
-    expect(result.current.toursOk).toBeNull();
+    expect(result.current.daysOk).toBeUndefined();
+    expect(result.current.toursOk).toBeUndefined();
   });
 
   it("forwards the scope and reads both answers", () => {

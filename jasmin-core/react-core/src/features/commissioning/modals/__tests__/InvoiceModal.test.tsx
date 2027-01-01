@@ -677,17 +677,9 @@ describe("InvoiceModal line persistence", () => {
     api.contentsCreate.mockResolvedValue(created);
 
     const lines = grid("lines");
-    const payload = lines.customSave!(
-      { share_article: "art-carrot", amount: 2, unit: "KG", size: "M" },
-      { key: -1 },
-    );
-    expect(payload).toEqual({
-      share_article: "art-carrot",
-      amount: 2,
-      unit: "KG",
-      size: "M",
-      invoice: "inv-1",
-    });
+    const line = { share_article: "art-carrot", amount: 2, unit: "KG", size: "L" };
+    const payload = lines.customSave!(line, { key: -1 });
+    expect(payload).toEqual({ ...line, invoice: "inv-1" });
 
     await expect(lines.apiFunctions!.create!(payload!)).resolves.toEqual({
       data: created,
@@ -740,6 +732,15 @@ describe("InvoiceModal line persistence", () => {
       unit: "KG",
       tax_rate: 10,
     });
+  });
+
+  it("refuses a second new line of an article, size and unit, not a change to a listed one", () => {
+    renderModal();
+    const { customSave, uniqueCheck } = grid("lines");
+    const carrots = { share_article: "art-carrot", unit: "KG", size: "M" };
+    expect(() => customSave!(carrots, { key: -1 })).toThrow("must_be_unique");
+    expect(customSave!(carrots, { key: "line-9" })).toMatchObject(carrots);
+    expect(uniqueCheck).toBeUndefined();
   });
 
   it("leaves an existing line untouched when it enters edit mode", () => {

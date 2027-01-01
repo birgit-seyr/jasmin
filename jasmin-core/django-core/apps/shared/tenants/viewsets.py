@@ -34,7 +34,6 @@ from core.throttling import TenantScopedRateThrottle
 
 from .errors import (
     CoopSharesBoundsInverted,
-    EmptyNumberingPrefix,
     InvalidSettingsPayload,
     InvalidSettingsValue,
     YearNumberingLocked,
@@ -45,6 +44,7 @@ from .models import (
     TenantSettings,
     validate_offer_tiers,
 )
+from .numbering_prefixes import refuse_empty_prefixes, refuse_unusable_changes
 from .sensitive_changes import (
     bank_changes,
     mail_server_changes,
@@ -393,7 +393,8 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
                 request, current_settings, new_settings_data
             )
 
-            self._validate_numbering_prefixes(new_settings_data)
+            refuse_empty_prefixes(new_settings_data)
+            refuse_unusable_changes(current_settings, new_settings_data)
             self._validate_year_numbering_locks(current_settings, new_settings_data)
             self._validate_coop_shares_bounds(current_settings, new_settings_data)
             self._validate_packing_mode_switch(current_settings, new_settings_data)
@@ -464,31 +465,6 @@ class TenantSettingsViewSet(RolePermissionsMixin, viewsets.GenericViewSet):
             RequiresStepUp().has_permission(request, self)
 
         return changed_sensitive
-
-    @staticmethod
-    def _validate_numbering_prefixes(new_settings_data: dict[str, Any]) -> None:
-        """Refuse to blank a legal-document numbering prefix.
-
-        Numbering prefixes are legal-document labels — refuse to blank
-        them. This endpoint setattr's raw values and save()s without the
-        serializer, so the serializer's allow_blank=False never fires; a
-        cleared correction prefix would otherwise make stornos render as
-        bare 1, 2, 3… while invoices keep their "RE-" label.
-        """
-        for prefix_field in (
-            "invoice_number_prefix",
-            "correction_invoice_number_prefix",
-            "order_number_prefix",
-            "delivery_note_number_prefix",
-        ):
-            if prefix_field in new_settings_data:
-                value = new_settings_data[prefix_field]
-                if value is None or str(value).strip() == "":
-                    raise EmptyNumberingPrefix(
-                        f"'{prefix_field}' cannot be empty — document "
-                        "numbers must carry a prefix.",
-                        field=prefix_field,
-                    )
 
     @staticmethod
     def _validate_year_numbering_locks(

@@ -1021,6 +1021,16 @@ class TestDeliveryNoteResellerViewSet:
         (row,) = [r for r in resp.data if r["id"] == delivery_note.pk]
         assert row["order_date"] is None
 
+    def test_a_patch_does_not_cancel_a_delivery_note(self, api_client, tenant):
+        delivery_note = DeliveryNoteResellerFactory()
+        url = reverse("delivery_notes-detail", kwargs={"pk": delivery_note.pk})
+
+        resp = api_client.patch(url, {"is_cancelled": True}, format="json")
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        delivery_note.refresh_from_db()
+        assert delivery_note.is_cancelled is False
+
     def test_upload_pdf_requires_finalized(self, api_client, tenant):
         dn = DeliveryNoteResellerFactory()
         url = reverse("delivery_notes-upload-pdf", kwargs={"pk": dn.pk})

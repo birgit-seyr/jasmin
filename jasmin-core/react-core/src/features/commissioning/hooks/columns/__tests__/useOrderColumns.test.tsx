@@ -194,7 +194,7 @@ describe("useOrderColumns saving an order line", () => {
         dataCrates: [],
       }),
     );
-    const save = result.current.createCustomSave(2026, 40, 2, "r1", ORDER_DAYS, [], () => null);
+    const save = result.current.createCustomSave(2026, 40, 2, "r1", ORDER_DAYS);
     // A row carries the order's days as the table loaded them, empty ones too.
     const line = save({ share_article: "sa-carrots", amount: 2, size: "M", washing_day: null, cleaning_day: null });
     // What the JSON body sends.
@@ -214,4 +214,30 @@ describe("useOrderColumns saving an order line", () => {
     expect(line).not.toHaveProperty("washing_day");
     expect(line).not.toHaveProperty("cleaning_day");
   });
+
+  it.each([
+    ["KG", 3, "0.125", 0.375],
+    ["PCS", 0.25, "5", 1.25],
+  ])(
+    "keeps the exact amount of an offer line in %s",
+    (unit, orderedAmount, amountPerPu, amount) => {
+      const { result } = renderHook(() =>
+        useOrderColumns({
+          params: { year: 2026, delivery_week: 40, day_number: 2, reseller: "r1" },
+          dataCrates: [],
+        }),
+      );
+      const save = result.current.createCustomSaveOffers(2026, 40, 2, "r1", ORDER_DAYS);
+
+      expect(
+        save({
+          offer: "offer-1",
+          ordered_amount: orderedAmount,
+          amount_per_pu: amountPerPu,
+          unit,
+          size: "M",
+        }),
+      ).toMatchObject({ amount });
+    },
+  );
 });

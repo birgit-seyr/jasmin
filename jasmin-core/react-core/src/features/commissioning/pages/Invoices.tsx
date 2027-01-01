@@ -119,7 +119,9 @@ export default function Invoices() {
     onSelectedRowsChange: handleRowSelectionChange,
     rowSelection: rowSelectionConfig,
   } = useTableRowSelection();
-  const [selectedYear, setSelectedYear] = useState(() => dayjs().year());
+  // The overview filters by the order's ISO year, which the days around New
+  // Year don't share with the calendar.
+  const [selectedYear, setSelectedYear] = useState(() => dayjs().isoWeekYear());
   const { t } = useTranslation();
   const tenantT = useTenantLanguageT();
   const { getSetting, tenant, logoUrl, bioLogoUrl } = useTenant();
@@ -231,12 +233,16 @@ export default function Invoices() {
   ).size;
 
   // Invoice ids of the selected rows that carry a finalized invoice — the
-  // only ones that can have an e-PDF to bundle into the bulk ZIP.
+  // only ones that can have an e-PDF to bundle into the bulk ZIP. A summary
+  // invoice spans several rows and goes in once.
   const selectedFinalizedInvoiceIds = useMemo(
-    () =>
-      selectedRows.flatMap((item) =>
-        item.has_finalized_invoice && item.invoice_id ? [item.invoice_id] : [],
+    () => [
+      ...new Set(
+        selectedRows.flatMap((item) =>
+          item.has_finalized_invoice && item.invoice_id ? [item.invoice_id] : [],
+        ),
       ),
+    ],
     [selectedRows],
   );
 

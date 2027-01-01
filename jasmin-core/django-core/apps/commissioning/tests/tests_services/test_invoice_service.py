@@ -6,16 +6,22 @@ import hashlib
 import json
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
 
-from apps.commissioning.errors import DeliveryNoteNothingToInvoice
+from apps.commissioning.errors import (
+    DeliveryNoteNothingToInvoice,
+    InvoicePriceMissing,
+)
 from apps.commissioning.models import (
     CrateContentInvoiceReseller,
     CrateDeliveryNoteContent,
     DeliveryNoteReseller,
     InvoiceReseller,
+    InvoiceResellerContent,
+    ShareArticle,
 )
 from apps.commissioning.services.invoice_hash import (
     build_hash_payload,
@@ -28,11 +34,12 @@ from apps.commissioning.tests.factories import (
     DeliveryNoteContentFactory,
     InvoiceResellerFactory,
     JasminUserFactory,
+    OfferFactory,
     OrderFactory,
     ResellerFactory,
     ShareArticleFactory,
 )
-from apps.shared.tenants.models import TenantSettings
+from apps.shared.tenants.models import RateLimitedAction, TenantSettings
 from core.errors import JasminError
 
 
@@ -182,7 +189,6 @@ class TestFinalizeInvoice:
         """The invoice-finalization quota gates finalize_invoice, and a refused
         call burns no sequential number (guard runs before assign_final_number)."""
         from apps.shared.tenants.errors import ActionRateLimitExceeded
-        from apps.shared.tenants.models import RateLimitedAction
 
         user = JasminUserFactory()
         # Platform-owned override; connection.tenant is this fixture object, so
@@ -208,6 +214,108 @@ class TestFinalizeInvoice:
         # The refused finalize rolled back — no number burned, still a draft.
         invoice2.refresh_from_db()
         assert invoice2.is_finalized is False
+
+
+@pytest.mark.django_db
+class TestFinalizeAnInvoiceWithoutAPrice:
+    """An article line without a price would be billed at 0, so its invoice
+    stays a draft until the price is entered."""
+
+    def _draft(self, tenant, *, price=None):
+        invoice = InvoiceService.create_from_delivery_note(
+            _finalized_delivery_note(tenant)
+        )
+        invoice.items.update(price_per_unit=price)
+        return invoice
+
+    def _refusal(self, invoice) -> InvoicePriceMissing:
+        with pytest.raises(InvoicePriceMissing) as raised:
+            InvoiceService.finalize_invoice(invoice)
+        return raised.value
+
+    def test_names_the_articles_and_takes_no_quota(self, tenant):
+        tenant.action_rate_limit_overrides = {
+            str(RateLimitedAction.INVOICE_FINALIZATION): {
+                "weekly": 1,
+                "per_minute": 100,
+            }
+        }
+        invoice = self._draft(tenant)
+        article = invoice.items.get().share_article
+
+        error = self._refusal(invoice)
+
+        assert error.code == "invoice.price_missing"
+        assert error.details == {"context": "named", "articles": article.name}
+        assert article.name in error.message
+        stored = InvoiceReseller.objects.get(pk=invoice.pk)
+        assert stored.is_finalized is False
+        assert not stored.document_hash
+        assert stored.recipient_snapshot is None
+
+        # The one finalization the week allows is still free.
+        stored.items.update(price_per_unit=Decimal("2.50"))
+        assert InvoiceService.finalize_invoice(stored) is True
+
+    def test_names_the_article_of_an_offer(self, tenant):
+        invoice = InvoiceResellerFactory()
+        InvoiceResellerContent.objects.create(
+            invoice=invoice,
+            offer=OfferFactory(share_article=ShareArticleFactory(name="Black kale")),
+            amount=Decimal("1.000"),
+            unit="KG",
+            size="M",
+            tax_rate=Decimal("7.00"),
+        )
+
+        assert self._refusal(invoice).details["articles"] == "Black kale"
+
+    def test_names_only_the_articles_without_a_price_each_once(self, tenant):
+        invoice = self._draft(tenant, price=Decimal("2.50"))
+        for name, size in [("Leek", "M"), ("Beetroot", "M"), ("Leek", "L")]:
+            article = ShareArticle.objects.filter(name=name).first()
+            InvoiceResellerContent.objects.create(
+                invoice=invoice,
+                share_article=article or ShareArticleFactory(name=name),
+                amount=Decimal("1.000"),
+                unit="KG",
+                size=size,
+                tax_rate=Decimal("7.00"),
+            )
+
+        assert self._refusal(invoice).details["articles"] == "Beetroot, Leek"
+
+    def test_a_price_of_zero_is_allowed(self, tenant):
+        invoice = self._draft(tenant, price=Decimal("0.00"))
+
+        assert InvoiceService.finalize_invoice(invoice) is True
+
+    def test_a_crate_line_needs_no_price(self, tenant):
+        invoice = InvoiceResellerFactory()
+        CrateContentInvoiceReseller.objects.create(
+            invoice=invoice,
+            crate_type=CrateFactory(),
+            amount=2,
+            tax_rate=Decimal("19.00"),
+        )
+        invoice.crate_items.update(price_per_unit=None)
+
+        assert InvoiceService.finalize_invoice(invoice) is True
+
+    def test_an_issued_invoice_without_a_price_can_be_cancelled(self, tenant):
+        """The storno mirrors its lines, the one without a price included."""
+        invoice = self._draft(tenant)
+        with patch(
+            "apps.commissioning.services.invoice_service"
+            ".refuse_article_lines_without_price"
+        ):
+            InvoiceService.finalize_invoice(invoice)
+
+        storno = InvoiceService.create_storno(invoice, reason="Wrong price")
+
+        storno.refresh_from_db()
+        assert storno.is_finalized is True
+        assert storno.items.get().price_per_unit is None
 
 
 # ---------------------------------------------------------------------------

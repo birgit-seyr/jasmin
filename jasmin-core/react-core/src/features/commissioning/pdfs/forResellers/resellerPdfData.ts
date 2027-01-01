@@ -137,6 +137,7 @@ export function buildInvoicePdfData(
       invoice_number: invoiceData.number ?? undefined,
       invoice_date: invoiceData.date ?? undefined,
       reseller_name: invoiceData.reseller_name,
+      reseller_name2: invoiceData.reseller_name2,
       reseller_address: invoiceData.reseller_address,
       reseller_zip: invoiceData.reseller_zip,
       reseller_city: invoiceData.reseller_city,
@@ -144,6 +145,8 @@ export function buildInvoicePdfData(
       reseller_uid: invoiceData.reseller_uid,
       corresponding_delivery_notes:
         invoiceData.corresponding_delivery_notes || "-",
+      first_delivery_date: invoiceData.first_delivery_date,
+      last_delivery_date: invoiceData.last_delivery_date,
       is_finalized: invoiceData.is_finalized,
       finalized_at: invoiceData.finalized_at,
       company_name: bankDetails.beneficiary,

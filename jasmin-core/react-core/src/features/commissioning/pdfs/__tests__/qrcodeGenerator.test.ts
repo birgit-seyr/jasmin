@@ -34,15 +34,28 @@ describe("generatePaymentQRCode", () => {
         "002",
         "1",
         "SCT",
+        "BYLADEM1001",
         "Green Farm",
         "DE02120300000000202051",
         "EUR11.90",
         "",
-        "RE-7",
+        "",
         "commissioning.invoice RE-7",
         "",
       ].join("\n"),
     );
+  });
+
+  it("keeps the BIC's line when the farm has none", async () => {
+    await generatePaymentQRCode(invoice, { ...bank, bic: undefined }, t);
+
+    const lines = (toDataURL.mock.calls[0]![0] as string).split("\n");
+    expect(lines.slice(3, 7)).toEqual([
+      "SCT",
+      "",
+      "Green Farm",
+      "DE02120300000000202051",
+    ]);
   });
 
   it.each([

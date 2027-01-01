@@ -206,6 +206,35 @@ class TestBulkFinalizeView:
         empty.refresh_from_db()
         assert empty.is_finalized is False
 
+    def test_an_invoice_without_a_price_is_reported_and_stays_a_draft(
+        self, api_client, tenant
+    ):
+        priced = _finalizable_invoice(tenant)
+        unpriced = _finalizable_invoice(tenant)
+        unpriced.items.update(price_per_unit=None)
+        article = unpriced.items.get().share_article
+
+        resp = api_client.post(
+            URL_FINALIZE,
+            {
+                "model": "InvoiceReseller",
+                "ids": [str(priced.id), str(unpriced.id)],
+            },
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_207_MULTI_STATUS, resp.data
+        assert resp.data["finalized_count"] == 1
+        [error] = resp.data["errors"]
+        assert error["id"] == str(unpriced.id)
+        assert error["code"] == "invoice.price_missing"
+        assert article.name in error["error"]
+        assert error["details"] == {"context": "named", "articles": article.name}
+        priced.refresh_from_db()
+        unpriced.refresh_from_db()
+        assert priced.is_finalized is True
+        assert unpriced.is_finalized is False
+
     def test_all_succeed_returns_200_with_no_errors(self, api_client, tenant):
         """The lower boundary of the 207 contract: a fully-successful batch
         stays HTTP 200 with an empty errors[]."""

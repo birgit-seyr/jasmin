@@ -1,0 +1,12 @@
+Cancellation invoice {{ invoice.number }}
+
+Hi {{ reseller.name }},
+
+Please find cancellation invoice {{ invoice.number }} attached.
+
+Canceled invoice: {{ invoice.cancelled_number }}
+Total: {{ invoice.total }}
+
+No payment is due for the cancellation invoice.
+
+— The {{ tenant_name }} team

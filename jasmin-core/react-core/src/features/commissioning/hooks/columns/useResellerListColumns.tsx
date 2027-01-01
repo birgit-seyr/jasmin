@@ -109,6 +109,7 @@ export function useResellerListColumns(
       contactColumns.address,
       contactColumns.zipCode,
       contactColumns.city,
+      contactColumns.country,
       contactColumns.email,
       contactColumns.phone,
       contactColumns.phone2,

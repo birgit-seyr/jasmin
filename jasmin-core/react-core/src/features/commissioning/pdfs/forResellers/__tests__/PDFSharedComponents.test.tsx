@@ -105,6 +105,30 @@ describe("PDFResellerInfo", () => {
     ]);
   });
 
+  it("prints the recipient's second line below the name", () => {
+    const { container } = render(
+      <PDFResellerInfo
+        tenantSettings={tenantSettings}
+        resellerInfo={{
+          reseller_name: "Corner Shop",
+          reseller_name2: "c/o Bookkeeping",
+          reseller_address: "Main Street 5",
+          reseller_zip: "8010",
+          reseller_city: "Graz",
+        }}
+      />,
+    );
+    const lines = Array.from(
+      container.querySelectorAll("[data-pdf='text']"),
+    ).map((line) => line.textContent);
+    expect(lines.slice(1)).toEqual([
+      "Corner Shop",
+      "c/o Bookkeeping",
+      "Main Street 5",
+      "8010 Graz",
+    ]);
+  });
+
   it("leaves out the street and the UID line when the reseller has none", () => {
     const { container } = render(
       <PDFResellerInfo

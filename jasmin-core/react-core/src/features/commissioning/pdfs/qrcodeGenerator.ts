@@ -6,19 +6,21 @@ interface EPCQRCodeParams {
   bic?: string;
   beneficiary: string;
   amount: number;
-  reference: string;
-  remittanceInfo?: string;
+  remittanceInfo: string;
 }
 
 /**
- * Generate EPC QR Code for SEPA payments (European Payment Standard)
+ * Generate EPC QR Code for SEPA payments (European Payment Standard).
+ *
+ * A banking app reads the payload by line number, so an empty value keeps its
+ * line.
  */
 async function generateEPCQRCode({
   iban,
+  bic = "",
   beneficiary,
   amount,
-  reference,
-  remittanceInfo = "",
+  remittanceInfo,
 }: EPCQRCodeParams): Promise<string> {
   // EPC QR Code format (Version 002)
   const epcData = [
@@ -26,11 +28,12 @@ async function generateEPCQRCode({
     "002", // Version
     "1", // Character set (1 = UTF-8)
     "SCT", // Identification (SEPA Credit Transfer)
+    bic.replace(/\s/g, ""), // BIC (optional in version 002)
     beneficiary.substring(0, 70), // Beneficiary name (max 70 chars)
     iban.replace(/\s/g, ""), // IBAN (remove spaces)
     `EUR${amount.toFixed(2)}`, // Amount with currency
     "", // Purpose (optional)
-    reference.substring(0, 35), // Structured reference (max 35 chars)
+    "", // Structured reference: only one of the two references may be set
     remittanceInfo.substring(0, 140), // Unstructured remittance (max 140 chars)
     "", // Beneficiary to originator info
   ].join("\n");
@@ -84,7 +87,6 @@ export async function generatePaymentQRCode(
     bic: bankDetails.bic,
     beneficiary: bankDetails.beneficiary,
     amount,
-    reference,
     remittanceInfo: `${t("commissioning.invoice")} ${reference}`,
   });
 }

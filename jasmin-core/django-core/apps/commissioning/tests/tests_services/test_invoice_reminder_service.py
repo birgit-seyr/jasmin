@@ -291,6 +291,37 @@ class TestBulkSendInvoiceReminders:
         for inv in (invoice_a, invoice_b, invoice_c):
             assert inv.full_number in invoices_table
 
+    def test_an_invoice_over_several_orders_is_listed_once(self, tenant):
+        reseller = ResellerFactory(invoice_email="reseller@example.org")
+        orders = [OrderFactory(reseller=reseller, day_number=day) for day in range(3)]
+        for order in orders:
+            DeliveryNoteResellerFactory(order=order)
+        invoice = _sent_invoice(reseller)
+
+        with (
+            mock.patch(
+                "apps.commissioning.services.invoice_service."
+                "InvoiceService.get_invoices_for_delivery_notes",
+                side_effect=lambda dn_ids: {dn_id: invoice for dn_id in dn_ids},
+            ),
+            mock.patch(
+                "apps.shared.tenants.email_service.EmailService.send_email",
+                autospec=True,
+                return_value=True,
+            ) as send_email,
+        ):
+            result = bulk_send_invoice_reminders(
+                order_ids=[str(order.id) for order in orders], email_ctx=CTX
+            )
+
+        context = send_email.call_args.kwargs["context"]
+        assert context["invoices_table"].count("<tr>") == 1
+        assert len(context["invoices_text"].strip().splitlines()) == 1
+        # Every ticked order is still reported.
+        assert {row["order_id"] for row in result["results"]} == {
+            str(order.id) for order in orders
+        }
+
     def test_progress_callback_receives_one_snapshot_per_reseller_bucket(self, tenant):
         """The Huey wrapper relies on ``progress_cb`` firing once per
         per-reseller iteration so the polling drawer's progress bar
