@@ -39,7 +39,7 @@ function combinationWidth(
     : noBaseLabel;
   const badges = column.add_ons.map(
     ({ share_type_short_name, size, size_name }) =>
-      textWidth(`${share_type_short_name}·${size_name || size}`) * BADGE_FONT_SIZE +
+      textWidth(`${share_type_short_name} ${size_name || size}`) * BADGE_FONT_SIZE +
       BADGE_SPACING,
   );
   return columnWidthFor(

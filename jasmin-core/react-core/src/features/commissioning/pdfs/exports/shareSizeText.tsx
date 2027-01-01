@@ -67,10 +67,9 @@ export function estimatedTextWidth(text: string, fontSize: number): number {
   );
 }
 
-/** What stays together on a line: a word, also up to its own hyphen or the
- *  dot between an add-on and its size. */
+/** What stays together on a line: a word, also up to its own hyphen. */
 const unbrokenParts = (text: string): string[] =>
-  text.match(/[^\s·-]*[·-]+|[^\s·-]+|\s+/g) ?? [];
+  text.match(/[^\s-]*-+|[^\s-]+|\s+/g) ?? [];
 
 /** The width of the text's longest word: the least room it needs. */
 export const longestWordWidth = (text: string, fontSize: number): number =>

@@ -6,10 +6,11 @@ from decimal import Decimal
 from typing import Any, Literal, TypedDict
 
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import F, Q, QuerySet
 from isoweek import Week
 
 from ..constants import PURCHASE_DAY
+from ..errors import DocumentedAmountDiffers, StorageNotFound
 from ..models import (
     AdditionalTheoreticalCleanAmount,
     AdditionalTheoreticalHarvest,
@@ -31,6 +32,7 @@ from ..models import (
 )
 from ..models.choices import MovementTypeOptions
 from ..services.additional_amounts import additional_writes, refuse_past_day_change
+from ..services.available_stock import without_the_goods_still_to_pack
 from ..services.documentation_service import (
     SLOT_FIELDS,
     GenericDocumentationService,
@@ -55,6 +57,7 @@ ModelType = Literal["harvest", "purchase", "washamount", "cleanamount"]
 GroupingKey = tuple[
     str, str, str | None, int | None, str
 ]  # (share_article_id, unit, size, day_number, storage_id)
+Amount = Decimal | int  # The sum of no entries is the int 0.
 
 
 class ModelManagers(TypedDict):
@@ -250,37 +253,23 @@ class DocumentationSummaryService:
             ):
                 pass
 
-        if model == "purchase":
-            # Stock from the day_number before purchases land
-            year, stock_week, stock_day = previous_day_stock_coordinates(
-                Week(year, delivery_week).day(PURCHASE_DAY)
-            )
-        elif day_number is not None:
-            # Stock from the day_number before harvesting/washing
-            day_number = int(day_number)
-            year, stock_week, stock_day = previous_day_stock_coordinates(
-                Week(year, delivery_week).day(day_number)
-            )
-        else:
-            # No ``day_number`` means the caller asked for the WHOLE delivery
-            # week (``_build_base_filter`` only adds ``Q(day_number=...)`` when
-            # one was given), so the baseline is the close of the day before the
-            # week begins — the same "stock is read from the prior day" rule the
-            # two branches above use, applied to Monday instead of a single day.
-            #
-            # ``day_number`` is always None on this branch and
-            # ``StockService.get_theoretical_current_stock`` does ``int(day_number)``,
-            # so the stock day must come from the previous-day coordinates below.
-            year, stock_week, stock_day = previous_day_stock_coordinates(
-                Week(year, delivery_week).day(0)
-            )
-
-        return StockService.get_theoretical_current_stock(
-            year=year,
-            delivery_week=stock_week,
-            day_number=stock_day,
+        # The stock is read at the close of the day before. No ``day_number``
+        # asks for the whole delivery week, which begins on its Monday.
+        first_day = Week(year, delivery_week).day(
+            PURCHASE_DAY if model == "purchase" else int(day_number or 0)
+        )
+        day_before = previous_day_stock_coordinates(first_day)
+        stock_map = StockService.get_theoretical_current_stock(
+            year=day_before.year,
+            delivery_week=day_before.week,
+            day_number=day_before.day_index,
             entity_filter=entity_filter,
         )
+        if model == "purchase":
+            # An article is bought once a week, so the goods of the purchase
+            # before are packed by now and what is in stock is left over.
+            return stock_map
+        return without_the_goods_still_to_pack(stock_map, first_day)
 
     @staticmethod
     def _group_entries(
@@ -288,7 +277,7 @@ class DocumentationSummaryService:
         additional_data: QuerySet,
         actual_data: QuerySet,
     ) -> dict[GroupingKey, GroupedData]:
-        """Group entries by share_article_id, unit, and size."""
+        """Group entries by share article, unit, size, day and storage."""
         grouped_data: dict[GroupingKey, GroupedData] = defaultdict(
             lambda: {
                 "share_article_id": None,
@@ -335,7 +324,9 @@ class DocumentationSummaryService:
         theoretical_entries: list[Any],
         additional_entries: list[Any],
         model: ModelType,
-    ) -> tuple[float, float, float | None, float | None, float | None, float | None]:
+    ) -> tuple[
+        Amount, Amount, Amount | None, Amount | None, Amount | None, Amount | None
+    ]:
         """Calculate various sum totals for entries."""
         theoretical_sum = sum(entry.amount or 0 for entry in theoretical_entries)
         additional_sum = sum(entry.amount or 0 for entry in additional_entries)
@@ -394,13 +385,13 @@ class DocumentationSummaryService:
         share_article_id: str,
         unit: str,
         size: str | None,
-        theoretical_sum: float,
-        additional_sum: float,
+        theoretical_sum: Amount,
+        additional_sum: Amount,
         theoretical_id: str | None,
         additional_id: str | None,
         forecast_info: tuple[str | None, str | None, str | None],
         theoretical_current_stock: Decimal | None,
-        harvest_sums: tuple[float, float, float, float] | None = None,
+        harvest_sums: tuple[Amount, Amount, Amount, Amount] | None = None,
         theoretical_current_stock_share_content: Decimal | None = None,
         theoretical_current_stock_order_content: Decimal | None = None,
         theoretical_note: str = "",
@@ -491,7 +482,7 @@ class DocumentationSummaryService:
         is_preparation_lists: bool = False,
     ) -> list[dict[str, Any]]:
         """
-        Get harvest or purchase summaries grouped by share_article_id, unit, and size.
+        Get the summaries grouped by share article, unit, size, day and storage.
 
         Args:
             year: Delivery year
@@ -598,10 +589,10 @@ class DocumentationSummaryService:
                 harvest_sums = None
                 if model == "harvest":
                     harvest_sums = (
-                        theoretical_sum_share,
-                        theoretical_sum_order,
-                        additional_sum_share,
-                        additional_sum_order,
+                        theoretical_sum_share or 0,
+                        theoretical_sum_order or 0,
+                        additional_sum_share or 0,
+                        additional_sum_order or 0,
                     )
 
                 result_entry = DocumentationSummaryService._build_result_entry(
@@ -644,16 +635,13 @@ class DocumentationSummaryService:
         size_key: str,
         slot_fn: Callable[[dict[str, Any]], dict[str, Any]],
     ) -> None:
-        """Shared core of the bulk "set as expected" actions: upsert the actual
-        Harvest/Purchase row per item and (re)create its movement.
+        """Shared core of the bulk "set as expected" actions: fill the actual
+        Harvest/Purchase row per item and (re)create its movement. A row that
+        has another amount by now, 0 aside, refuses the whole request.
 
-        The theoretical objects are deliberately NOT touched. They are
-        short-term-locked (``RequiresShortTermStorageMixin`` rejects any other
-        storage) and the office's storage picker is UI-restricted to that one
-        storage — so there is nothing to relocate. Relocating would be either a
-        no-op or, if a non-short-term storage reached the service, an illegal
-        write of a non-short-term theoretical (bypassing ``full_clean`` via a raw
-        ``.update()``).
+        The theoretical objects are deliberately NOT touched: they are
+        short-term-locked (``RequiresShortTermStorageMixin``) and the office's
+        storage picker offers that storage only, so nothing needs relocating.
 
         ``slot_fn`` resolves the rest of the row's key: harvests carry their own
         ``day_number``; purchases are always on ``PURCHASE_DAY`` (matching the
@@ -662,15 +650,10 @@ class DocumentationSummaryService:
         if not items:
             return
 
-        # Process items in a canonical (sorted) entity order so the
-        # per-item advisory locks — theoretical_sum (via _sum_theoretical) and
-        # current_balance (via the movement cascade), both transaction-scoped and
-        # held to the outer commit — are acquired in the same order as every
-        # other writer. In request order two concurrent set-actual calls over an
-        # overlapping entity set could take them in opposite orders and deadlock
-        # (AB/BA). The result is order-independent (each item is an isolated
-        # upsert). Sort key mirrors CurrentBalanceService's None-coerced lock
-        # ordering so it stays consistent with the other lock sites.
+        # Two overlapping calls take the rows in one sorted order, or they could
+        # deadlock. The stock locks of all rows follow after the last row and
+        # before the first movement, because a single edit and the planner's
+        # placeholders also take the row before its stock locks.
         items = sorted(
             items,
             key=lambda item: (
@@ -684,22 +667,39 @@ class DocumentationSummaryService:
         # Batch-fetch all referenced storages to avoid N+1.
         storage_ids = {item["storage"] for item in items if item.get("storage")}
         storages_by_id = {s.id: s for s in Storage.objects.filter(id__in=storage_ids)}
+        if storage_ids - storages_by_id.keys():
+            raise StorageNotFound("Storage not found.")
 
+        instances: list[Any] = []
         for item in items:
-            instance, _created = model.objects.update_or_create(
-                year=item.get("year"),
-                delivery_week=item.get("delivery_week"),
+            amount = item.get(amount_key)
+            slot = {
+                "year": item.get("year"),
+                "delivery_week": item.get("delivery_week"),
                 **slot_fn(item),
-                share_article_id=item.get("id"),
-                unit=item.get(unit_key),
-                size=item.get(size_key),
-                storage=storages_by_id[item["storage"]],
-                defaults={"amount": item.get(amount_key)},
-            )
-            # Upsert (delete-then-recreate) the movement: update_or_create can
-            # return an existing row (office re-runs, or the composite key
-            # already existed), and a plain create would append a second
-            # movement with no uniqueness guard, double-counting stock.
+                "share_article_id": item.get("id"),
+                "unit": item.get(unit_key),
+                "size": item.get(size_key),
+                "storage": storages_by_id[item["storage"]],
+            }
+            rows = model.objects.select_for_update()
+            # An empty row first: without a seller sent, the slot can hold several.
+            emptiest_first = (F("amount").asc(nulls_first=True), "pk")
+            instance = rows.filter(**slot).order_by(*emptiest_first).first()
+            if instance is None:
+                instance, _ = rows.get_or_create(**slot, defaults={"amount": amount})
+            if instance.amount != amount:
+                # A row sent twice in one request counts with its last amount.
+                if (instance.amount or 0) > 0 and instance not in instances:
+                    raise DocumentedAmountDiffers(article=instance.share_article.name)
+                instance.amount = amount
+                instance.save(update_fields=["amount"])
+            instances.append(instance)
+
+        GenericDocumentationService.lock_stock(instances)
+        for instance in instances:
+            # Delete-then-recreate: a row that already has its movement would
+            # count twice in the stock with a second one.
             GenericDocumentationService._upsert_movement(instance)
 
     @staticmethod
@@ -720,20 +720,19 @@ class DocumentationSummaryService:
     def bulk_set_purchase_as_expected(data: dict[str, Any]) -> None:
         """Record theoretical/expected PURCHASE as actual purchase for the
         selected items (upsert + movement), on ``PURCHASE_DAY`` (matching the
-        ``TheoreticalPurchase``) and on the selected row's seller where the
-        client sends it. No-op when ``selectedData`` is empty."""
+        ``TheoreticalPurchase``) and on the selected row's seller; where the
+        client sends none, on the slot's emptiest row. No-op when
+        ``selectedData`` is empty."""
         DocumentationSummaryService._bulk_set_actual(
             data.get("selectedData", []),
             model=Purchase,
             amount_key="theoretical_purchase_amount",
             unit_key="theoretical_purchase_unit",
             size_key="theoretical_purchase_size",
-            slot_fn=lambda item: (
-                {"day_number": PURCHASE_DAY, "seller": item["seller"]}
-                if "seller" in item
-                # A client that sends no seller can only take over an empty row.
-                else {"day_number": PURCHASE_DAY, "amount__isnull": True}
-            ),
+            slot_fn=lambda item: {
+                "day_number": PURCHASE_DAY,
+                **({"seller": item["seller"]} if "seller" in item else {}),
+            },
         )
 
     @staticmethod

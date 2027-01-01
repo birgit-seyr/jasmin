@@ -215,7 +215,7 @@ describe("PackingListBoxes backups", () => {
     expect(figuresOn(card)).toEqual([
       ["Veg commissioning.S", `0,20 ${KILOS}`],
       ["Veg commissioning.M", `0,30 ${KILOS}`],
-      ["Veg commissioning.MHoney·commissioning.S", `0,30 ${KILOS}`],
+      ["Veg commissioning.MHoney commissioning.S", `0,30 ${KILOS}`],
       ["Veg commissioning.S", `0,015 ${KILOS}`],
       ["Veg commissioning.M", VARIES],
     ]);

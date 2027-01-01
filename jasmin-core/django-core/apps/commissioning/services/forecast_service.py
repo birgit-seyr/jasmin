@@ -382,10 +382,12 @@ class ForecastService:
         return set(content_forecast_ids) == {instance.pk}
 
     @transaction.atomic
-    def bulk_copy_forecast_to_next_week(
-        self, instance: Forecast, validated_data: dict[str, Any] | None = None
-    ) -> Forecast | None:
-        """Copy *instance* to the next ISO week, creating all related objects."""
+    def copy_forecast_to_next_week(self, instance: Forecast) -> Forecast | None:
+        """Copy *instance* to the next ISO week, creating all related objects.
+
+        Returns None when that week already plans the same article, unit and
+        size. A caller copying several forecasts prefetches their links, with
+        each link's share size."""
         next_week_obj = Week(instance.year, instance.delivery_week) + 1
         next_week = next_week_obj.week
         next_year = next_week_obj.year
@@ -420,9 +422,7 @@ class ForecastService:
         # Each share size carries over as the size of its share type and size
         # valid in the new week: itself, or its successor when it ended before.
         copy_date = saturday_of_iso_week(next_year, next_week)
-        for link in instance.forecastsharetypevariation_set.select_related(
-            "share_type_variation"
-        ):
+        for link in instance.forecastsharetypevariation_set.all():
             variation = resolve_variation_for_term(
                 link.share_type_variation, copy_date, copy_date
             )

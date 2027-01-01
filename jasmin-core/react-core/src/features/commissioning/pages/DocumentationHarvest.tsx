@@ -43,7 +43,6 @@ import {
   useExpectedActualColumns,
   useFinalColumn,
   useShareArticleColumn,
-  useShareArticles,
   useStorageDocumentationPage,
 } from "@features/commissioning/hooks";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
@@ -96,9 +95,6 @@ export default function DocumentationHarvest() {
     actualTitleKey: "commissioning.actual_harvest",
     actualAmount: recordedHarvest,
   });
-
-  const { refetch: refetchShareArticles } =
-    useShareArticles(shareArticleFilters);
 
   const {
     selectedRowKeys: tickedRowKeys,
@@ -319,6 +315,8 @@ export default function DocumentationHarvest() {
                 })
               }
               onSuccess={invalidateData}
+              // A refusal means the list on screen is out of date.
+              onError={invalidateData}
             />
           )}
         </div>
@@ -366,10 +364,7 @@ export default function DocumentationHarvest() {
         open={csvExportVisible}
         onClose={() => setCsvExportVisible(false)}
       />
-      <AddShareArticleEntry
-        disabled={isPast}
-        onSuccess={() => refetchShareArticles()}
-      />{" "}
+      <AddShareArticleEntry disabled={isPast} />{" "}
       {!isMobile && (
         <div>
           <Button

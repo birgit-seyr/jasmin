@@ -15,7 +15,7 @@ interface BoxCombinationLabelProps {
 
 /**
  * Renders a box combination as its base size with one superscript badge per
- * add-on (`short_name·size`), e.g. **M** with superscripts `HONIG·M` `BROT·L`.
+ * add-on (`short_name size`), e.g. **M** with superscripts `HONIG M` `BROT L`.
  * Sizes are labelled via `useShareTypeVariationSizeOptions`: a size's name
  * where it has one, otherwise its translated code (S/M/L, HALF/FULL,
  * ONE_SIZE, …).
@@ -41,8 +41,7 @@ export default function BoxCombinationLabel({
           {/* Where a phone's card breaks the label. */}
           <wbr />
           <sup className="box-combo__addon">
-            {addOn.share_type_short_name}
-            <span className="box-combo__addon-sep">·</span>
+            {addOn.share_type_short_name}{" "}
             {getShareTypeVariationSizeLabel(addOn.size, addOn.size_name)}
           </sup>
         </Fragment>

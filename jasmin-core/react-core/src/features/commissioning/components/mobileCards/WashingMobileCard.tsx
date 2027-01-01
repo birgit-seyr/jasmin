@@ -23,7 +23,10 @@ export function WashingMobileCard({
   const { getVegetableSizeLabel } = useVegetableSizeOptions();
   const articleName = recordText(record, "share_article_name");
   const sizeLabel = getSizeLabelOrEmpty(record.size as string, getVegetableSizeLabel);
-  const washAmountText = recordText(record, "computed_total_wash_amount_text");
+  const washAmountText = recordText(
+    record,
+    "computed_total_amount_with_unit_text",
+  );
   const noteText = recordText(record, "note");
 
   return (

@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 import pytest
 import time_machine
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils.timezone import make_aware
 
 from apps.commissioning.models import (
@@ -76,32 +78,19 @@ class TestCalculateCurrentStockForAllocation:
         s1 = StorageFactory(is_short_term_harvest_storage=True)
         s2 = StorageFactory()
 
-        # Simulate StockService returning two storages with stock
-        mock_stock_map = {
+        # Two storages with stock, as StockService returns them
+        stock_map = {
             (str(article.pk), "KG", "M", str(s1.pk)): {
                 "current_stock_amount": Decimal("20"),
                 "theoretical_current_stock": Decimal("20"),
-                "is_finalized": False,
             },
             (str(article.pk), "KG", "M", str(s2.pk)): {
                 "current_stock_amount": Decimal("5"),
                 "theoretical_current_stock": Decimal("5"),
-                "is_finalized": False,
             },
         }
 
-        with patch(
-            "apps.commissioning.services.stock_service.StockService.get_current_stock_without_projection",
-            return_value=mock_stock_map,
-        ):
-            stocks = calculate_current_stock_for_allocation(
-                article,
-                "KG",
-                "M",
-                2026,
-                15,
-                1,
-            )
+        stocks = calculate_current_stock_for_allocation(article, "KG", "M", stock_map)
 
         # Smallest first
         assert len(stocks) == 2
@@ -112,26 +101,14 @@ class TestCalculateCurrentStockForAllocation:
         article = ShareArticleFactory()
         s1 = StorageFactory()
 
-        mock_stock_map = {
+        stock_map = {
             (str(article.pk), "KG", "M", str(s1.pk)): {
                 "current_stock_amount": Decimal("0"),
                 "theoretical_current_stock": Decimal("0"),
-                "is_finalized": False,
             },
         }
 
-        with patch(
-            "apps.commissioning.services.stock_service.StockService.get_current_stock_without_projection",
-            return_value=mock_stock_map,
-        ):
-            stocks = calculate_current_stock_for_allocation(
-                article,
-                "KG",
-                "M",
-                2026,
-                15,
-                1,
-            )
+        stocks = calculate_current_stock_for_allocation(article, "KG", "M", stock_map)
 
         assert stocks == []
 
@@ -177,6 +154,25 @@ class TestCreateMovements:
         assert movements[0].amount == Decimal("-10")
         assert movements[0].storage == short
 
+    def test_the_article_lock_leaves_counts_and_harvests_free(self, tenant):
+        """A plain ``FOR UPDATE`` would make a count or harvest of the article
+        wait at its foreign key, while this allocation waits for its stock lock."""
+        StorageFactory(is_short_term_harvest_storage=True)
+        article = ShareArticleFactory()
+        sc = ShareContentFactory(share_article=article)
+
+        with CaptureQueriesContext(connection) as captured:
+            create_movements([self._make_source(article, sc)])
+
+        locks = [
+            query["sql"]
+            for query in captured.captured_queries
+            if 'FROM "commissioning_sharearticle"' in query["sql"]
+            and " FOR " in query["sql"]
+        ]
+        assert len(locks) == 1
+        assert locks[0].endswith("FOR NO KEY UPDATE")
+
     def test_allocates_across_storages(self, tenant):
         s1 = StorageFactory(is_short_term_harvest_storage=True)
         s2 = StorageFactory()
@@ -184,8 +180,8 @@ class TestCreateMovements:
         sc = ShareContentFactory(share_article=article)
 
         stocks = [
-            {"storage_id": s1.pk, "amount": Decimal("3"), "is_finalized": False},
-            {"storage_id": s2.pk, "amount": Decimal("20"), "is_finalized": False},
+            {"storage_id": s1.pk, "amount": Decimal("3")},
+            {"storage_id": s2.pk, "amount": Decimal("20")},
         ]
 
         with (
@@ -217,7 +213,7 @@ class TestCreateMovements:
         sc = ShareContentFactory(share_article=article)
 
         stocks = [
-            {"storage_id": s2.pk, "amount": Decimal("3"), "is_finalized": False},
+            {"storage_id": s2.pk, "amount": Decimal("3")},
         ]
 
         with (
@@ -258,7 +254,7 @@ class TestCreateMovements:
         article = ShareArticleFactory()
         sc = ShareContentFactory(share_article=article)
 
-        stocks = [{"storage_id": x.pk, "amount": Decimal("10"), "is_finalized": False}]
+        stocks = [{"storage_id": x.pk, "amount": Decimal("10")}]
 
         with (
             patch(
@@ -291,7 +287,7 @@ class TestCreateMovements:
         article = ShareArticleFactory()
         sc = ShareContentFactory(share_article=article)
 
-        stocks = [{"storage_id": x.pk, "amount": Decimal("10"), "is_finalized": False}]
+        stocks = [{"storage_id": x.pk, "amount": Decimal("10")}]
 
         with (
             patch(

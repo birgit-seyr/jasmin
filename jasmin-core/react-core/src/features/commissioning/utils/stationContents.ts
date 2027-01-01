@@ -55,7 +55,7 @@ export interface StationContentsPage {
 interface CardLabels {
   /** Whether the farm is certified to mark articles organic. */
   marksOrganic: boolean;
-  /** Whether members see who sold a bought-in article. */
+  /** Whether the notices name who sold a bought-in article. */
   showsSellers: boolean;
   /** The article's name as members read it. */
   articleName: (name: string) => string;

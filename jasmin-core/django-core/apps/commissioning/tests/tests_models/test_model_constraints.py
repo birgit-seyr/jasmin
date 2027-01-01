@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import datetime
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -150,8 +152,6 @@ class TestOnOffJokerMutualExclusion:
     def _enable_optin() -> None:
         # The variation-side guard sits behind the tenant on-off gate, so the
         # tenant must have the feature enabled to reach the joker check.
-        import datetime
-
         from django.db import connection
         from django.utils import timezone
 
@@ -196,6 +196,47 @@ class TestOnOffJokerMutualExclusion:
         variation = ShareTypeVariationFactory(requires_optin=True)
         # 0 jokers (factory default) → joker guard not triggered.
         variation.clean()
+
+    @pytest.mark.parametrize(
+        ("valid_from", "valid_until"),
+        [
+            pytest.param(
+                datetime.date(2026, 1, 5), datetime.date(2026, 4, 12), id="running"
+            ),
+            pytest.param(datetime.date(2026, 5, 4), None, id="future"),
+        ],
+    )
+    def test_a_running_or_future_optin_size_refuses_jokers(
+        self, tenant, valid_from, valid_until
+    ):
+        self._enable_optin()
+        share_type = ShareTypeVariationFactory(
+            requires_optin=True, valid_from=valid_from, valid_until=valid_until
+        ).share_type
+        share_type.amount_of_jokers = 2
+
+        with pytest.raises(ValidationError) as exc:
+            share_type.clean()
+        assert "amount_of_jokers" in exc.value.message_dict
+
+    def test_an_ended_optin_size_lets_jokers_in(self, tenant):
+        """The ended size stays savable afterwards, yet can't run again beside
+        the jokers."""
+        self._enable_optin()
+        variation = ShareTypeVariationFactory(
+            requires_optin=True, valid_until=datetime.date(2026, 3, 29)
+        )
+        share_type = variation.share_type
+        share_type.amount_of_jokers = 2
+        share_type.save()
+
+        variation.sort_order = 3
+        variation.save()
+
+        variation.valid_until = datetime.date(2026, 6, 28)
+        with pytest.raises(ValidationError) as exc:
+            variation.clean()
+        assert "requires_optin" in exc.value.message_dict
 
 
 # ───────────── Washing × cleaning mutual exclusion (O-1 / O-2) ─────────────

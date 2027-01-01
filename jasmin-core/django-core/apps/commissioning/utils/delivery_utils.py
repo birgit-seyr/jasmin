@@ -134,7 +134,7 @@ def get_active_share_type_variations(
     Example:
         >>> variations = get_active_share_type_variations(2024, 10, shares_delivery_day, delivery_station_days)
         >>> for var in variations:
-        ...     print(f"{var.share_type.name} - {var.size}")
+        ...     print(f"{var.share_type.name} {var.size}")
     """
     station_day_ids = list(delivery_station_days.values_list("id", flat=True))
     # Local import: utils is loaded before services, so importing

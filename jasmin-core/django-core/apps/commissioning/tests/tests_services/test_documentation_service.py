@@ -7,12 +7,19 @@ from decimal import Decimal
 import pytest
 
 from apps.commissioning.constants import PURCHASE_DAY
-from apps.commissioning.models import Harvest, MovementShareArticle, Purchase, Waste
+from apps.commissioning.models import (
+    CurrentStockBalance,
+    Harvest,
+    MovementShareArticle,
+    Purchase,
+    Waste,
+)
 from apps.commissioning.services.documentation_service import (
     GenericDocumentationService,
 )
 from apps.commissioning.tests.factories import (
     HarvestFactory,
+    MovementShareArticleFactory,
     OrderContentFactory,
     PurchaseFactory,
     ShareArticleFactory,
@@ -20,6 +27,7 @@ from apps.commissioning.tests.factories import (
     TheoreticalHarvestFactory,
     TheoreticalPurchaseFactory,
 )
+from apps.commissioning.utils.iso_week_utils import make_noon_datetime
 
 
 def _harvest_data(*, article=None, storage=None, amount=None, **overrides):
@@ -181,6 +189,73 @@ class TestUpdateWithRelatedObjects:
 
         movement = MovementShareArticle.objects.get(waste=instance)
         assert movement.amount == Decimal("-8")
+
+
+@pytest.mark.django_db
+class TestStorageChange:
+    """A documented row that moves to another storage takes its stock along."""
+
+    @staticmethod
+    def _balances(article):
+        return dict(
+            CurrentStockBalance.objects.filter(share_article=article).values_list(
+                "storage_id", "balance"
+            )
+        )
+
+    def test_the_old_storage_falls_back_to_its_plan(self, tenant):
+        article = ShareArticleFactory()
+        old = StorageFactory(is_short_term_harvest_storage=True)
+        new = StorageFactory()
+        MovementShareArticleFactory(
+            theoretical_harvest=TheoreticalHarvestFactory(
+                share_article=article, share_content=None, storage=old
+            ),
+            date=make_noon_datetime(2026, 15, 1),
+            share_article=article,
+            amount=Decimal("30"),
+            is_theoretical=True,
+            storage=old,
+        )
+        harvest = GenericDocumentationService.create_with_related_objects(
+            Harvest, _harvest_data(article=article, storage=old, amount=Decimal("50"))
+        )
+        assert self._balances(article) == {old.pk: Decimal("50")}
+
+        GenericDocumentationService.update_with_related_objects(
+            harvest, {f"storage_{new.pk}": True}
+        )
+
+        assert self._balances(article) == {
+            old.pk: Decimal("30"),
+            new.pk: Decimal("50"),
+        }
+
+    def test_a_placeholder_without_an_amount_moves_no_stock(self, tenant):
+        article = ShareArticleFactory()
+        long_term = StorageFactory(is_long_term_harvest_storage=True)
+        placeholder = HarvestFactory(share_article=article, amount=None)
+
+        GenericDocumentationService.update_with_related_objects(
+            placeholder, {f"storage_{long_term.pk}": True}
+        )
+
+        placeholder.refresh_from_db()
+        assert placeholder.storage_id == long_term.pk
+        assert not MovementShareArticle.objects.filter(share_article=article).exists()
+
+    def test_waste_leaves_the_old_storage_without_a_balance(self, tenant):
+        article = ShareArticleFactory()
+        new = StorageFactory()
+        waste = GenericDocumentationService.create_with_related_objects(
+            Waste, _waste_data(article=article, amount=Decimal("5"))
+        )
+
+        GenericDocumentationService.update_with_related_objects(
+            waste, {f"storage_{new.pk}": True}
+        )
+
+        assert self._balances(article) == {new.pk: Decimal("-5")}
 
 
 # ---------------------------------------------------------------------------

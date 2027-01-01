@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { FormInstance } from "antd";
 
 import type {
   EditableTableProps,
@@ -119,18 +120,9 @@ vi.mock("@hooks/configuration/useTenant", async () => {
 // useTenant in production, so stubbing them here keeps the mount tenant-free.
 vi.mock("@features/commissioning/hooks", () => ({
   useSellers: () => ({ sellers: [] }),
-  useSellerColumn: () => ({
-    title: "seller",
-    dataIndex: "seller_name",
-    key: "seller_name",
-  }),
-  useShareArticles: () => ({ refetch: vi.fn() }),
+  useSellerColumn: () => ({ title: "seller", dataIndex: "seller_name", key: "seller_name" }),
   useShareArticleColumn: () => ({
-    shareArticleColumn: {
-      title: "share_article",
-      dataIndex: "share_article_name",
-      key: "share_article_name",
-    },
+    shareArticleColumn: { title: "share_article", dataIndex: "share_article_name", key: "share_article_name" },
     handleUnitChange: vi.fn(),
   }),
   useAmountUnitSizeColumns: () => ({ amountUnitSizeColumns: [] }),
@@ -719,25 +711,30 @@ describe("PurchaseList with an article from two suppliers", () => {
     ]);
   });
 
+  // In binary, 2.1 / 0.3 is 7.000000000000001.
+  const amounts = { theoretical_purchase_amount: 2.1, additional_theoretical_purchase_amount: 2.1 };
+  const NOISY = settled([
+    summaryRow({ id: "cur-noisy", share_article: "art-n", ...amounts, amount_per_pu: 0.3 }),
+    summaryRow({ id: "cur-loose", share_article: "art-l", ...amounts, amount_per_pu: null }),
+  ]);
+
   it("counts full packaging units without the rounding noise of the division", async () => {
-    // In binary, 2.1 / 0.3 is 7.000000000000001.
-    const NOISY = settled([
-      summaryRow({
-        id: "cur-noisy",
-        share_article: "art-n",
-        theoretical_purchase_amount: 2.1,
-        theoretical_current_stock: 0,
-        amount_per_pu: 0.3,
-      }),
-    ]);
-    api.summaryRetrieve.mockImplementation(
-      (_params: unknown, options?: { query?: { enabled?: boolean } }) =>
-        options === undefined ? NOISY : IDLE,
-    );
+    api.summaryRetrieve.mockReturnValue(NOISY);
     renderPage();
     await screen.findByText("commissioning.purchase_list");
 
-    expect(rowsOf("art-n")[0]?.computed_theoretical_purchase_in_pu).toBe(7);
+    expect(rowOf("art-n").computed_theoretical_purchase_in_pu).toBe(7);
+  });
+
+  it("opens a row's extra PUs without that noise, and blank without an amount per PU", () => {
+    api.summaryRetrieve.mockReturnValue(NOISY);
+    renderPage();
+    const form = { setFieldsValue: vi.fn() } as unknown as FormInstance;
+    const extraPus = (shareArticle: string) =>
+      (grid().customEdit!(rowOf(shareArticle), form) as TableRecord).additional_theoretical_purchase;
+
+    expect(extraPus("art-n")).toBe(7);
+    expect(extraPus("art-l")).toBe("");
   });
 
   it("shows the picked supplier's rows with their part of the stock", async () => {

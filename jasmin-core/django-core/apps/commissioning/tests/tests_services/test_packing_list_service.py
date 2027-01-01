@@ -645,7 +645,7 @@ class TestGetPackingListBulk:
         short_named.save()
         contact_named = station_day_contact.delivery_station
         contact_named.short_name = ""
-        contact_named.contact = ContactEntityFactory(company_name="Almhof")
+        contact_named.contact = ContactEntityFactory(company_name="Ökohof")
         contact_named.save()
         unnamed = station_day_unnamed.delivery_station
         unnamed.short_name = None
@@ -689,7 +689,7 @@ class TestGetPackingListBulk:
 
         assert [row["delivery_station_name"] for row in result] == [
             "",
-            "Almhof",
+            "Ökohof",
             "Zentrum",
         ]
 

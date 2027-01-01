@@ -278,7 +278,7 @@ describe("groupFirstKeys / comboEdge", () => {
 
 describe("combination labels", () => {
   it("names an add-on by its share type and size, and by its share type alone in one size", () => {
-    expect(comboAddOnLabel(addOn("FRU", "S"), t)).toBe("FRU·small");
+    expect(comboAddOnLabel(addOn("FRU", "S"), t)).toBe("FRU small");
     expect(comboAddOnLabel(addOn("EGG", "ONE_SIZE"), t)).toBe("EGG");
   });
 
@@ -289,8 +289,8 @@ describe("combination labels", () => {
   });
 
   it("names a size by its name where it has one, a named add-on in one size too", () => {
-    expect(comboAddOnLabel(addOn("FRU", "S", "Bowl"), t)).toBe("FRU·Bowl");
-    expect(comboAddOnLabel(addOn("EGG", "ONE_SIZE", "Dozen"), t)).toBe("EGG·Dozen");
+    expect(comboAddOnLabel(addOn("FRU", "S", "Bowl"), t)).toBe("FRU Bowl");
+    expect(comboAddOnLabel(addOn("EGG", "ONE_SIZE", "Dozen"), t)).toBe("EGG Dozen");
     expect(
       comboBaseLabel(column({ base_size: "L", base_size_name: "Family box" }), t),
     ).toBe("Family box");

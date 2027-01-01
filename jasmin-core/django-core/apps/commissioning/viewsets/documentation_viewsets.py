@@ -520,12 +520,15 @@ class ForecastViewSet(BaseArchivableViewSet):
         selected_ids = parse_bulk_ids(request)
 
         # Prefetch the variation / offer-group relations the per-forecast copy
-        # walks (bulk_copy_forecast_to_next_week reads
+        # walks (copy_forecast_to_next_week reads
         # forecastsharetypevariation_set / forecastoffergroup_set .all()), so a
         # multi-forecast copy doesn't fan out into per-instance relation queries.
         forecast_instances = Forecast.objects.filter(
             id__in=selected_ids
-        ).prefetch_related("forecastsharetypevariation_set", "forecastoffergroup_set")
+        ).prefetch_related(
+            "forecastsharetypevariation_set__share_type_variation",
+            "forecastoffergroup_set",
+        )
 
         found_ids = set()
         already_planned_ids = set()
@@ -541,10 +544,7 @@ class ForecastViewSet(BaseArchivableViewSet):
             # The service returns ``None`` instead of a copy when the next week
             # already holds a twin (same article / unit / size), so the return
             # value is what says whether a row was actually written.
-            copied = self.forecast_service.bulk_copy_forecast_to_next_week(
-                instance=instance,
-                validated_data={},
-            )
+            copied = self.forecast_service.copy_forecast_to_next_week(instance)
             if copied is None:
                 already_planned_ids.add(str(instance.id))
 

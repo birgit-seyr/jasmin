@@ -22,13 +22,18 @@ from ..utils.packing_backups import (
     BackupArticle,
     PackingBackups,
     backup_article,
+    backup_order,
 )
 from ..utils.packing_divergence import record_amount
 from ..utils.packing_queries import packing_share_contents
 from ..utils.share_type_variation_amounts import (
     batch_get_physical_variation_totals_for_week,
 )
-from ..utils.sort_order import share_type_ranks, size_order_annotation
+from ..utils.sort_order import (
+    alphabetical_key,
+    share_type_ranks,
+    size_order_annotation,
+)
 from ..utils.weight import quantize_weight
 
 _UNSET = object()  # sentinel: "not hoisted" vs a legitimately None delivery_day
@@ -543,12 +548,16 @@ class PackingListService:
             row["total_amount"] = float(row["total_amount"])
             row["backups"] = [
                 {**backup._asdict(), "total_amount": float(amount)}
-                for backup, amount in sorted(row["backups"].items())
+                for backup, amount in sorted(
+                    row["backups"].items(), key=lambda entry: backup_order(entry[0])
+                )
             ]
             grouped[(row["delivery_station_name"], row["delivery_station"])].append(row)
 
         sorted_rows: list[dict[str, Any]] = []
-        for station_key in sorted(grouped):
+        for station_key in sorted(
+            grouped, key=lambda key: (alphabetical_key(key[0]), key[1])
+        ):
             sorted_rows.extend(sort_share_articles(grouped[station_key]))
 
         return sorted_rows

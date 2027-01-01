@@ -22,7 +22,6 @@ export default function WashingList() {
       additionalColumnTitleKey="commissioning.additional_theoretical_wash"
       additionalTooltipKey="tooltip.additional_theoretical_wash_amount"
       amountColumnTitleKey="commissioning.amount_washing_list"
-      totalAmountTextField="computed_total_wash_amount_text"
       renderPdf={(data, documentProps) => (
         <WashingListPDFGenerator
           {...documentProps}

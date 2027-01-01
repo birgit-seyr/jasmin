@@ -47,7 +47,6 @@ import {
   useSellerColumn,
   useSellers,
   useShareArticleColumn,
-  useShareArticles,
   useStorageDocumentationPage,
 } from "@features/commissioning/hooks";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
@@ -188,9 +187,6 @@ export default function DocumentationPurchase() {
 
   const { t } = useTranslation();
   const organicStatusColumn = useOrganicStatusColumn();
-
-  const { refetch: refetchShareArticles } =
-    useShareArticles(shareArticleFilters);
 
   const sellerColumn = useSellerColumn({
     overrides: { align: "left", sortable: true, required: true },
@@ -345,6 +341,8 @@ export default function DocumentationPurchase() {
               )
             }
             onSuccess={invalidateData}
+            // A refusal means the list on screen is out of date.
+            onError={invalidateData}
           />
         </div>
       )}
@@ -378,7 +376,6 @@ export default function DocumentationPurchase() {
       <AddShareArticleEntry
         disabled={isPast}
         defaultValues={{ is_purchased: true }}
-        onSuccess={() => refetchShareArticles()}
       />
       <div className="button-row-spaced">
         <Button

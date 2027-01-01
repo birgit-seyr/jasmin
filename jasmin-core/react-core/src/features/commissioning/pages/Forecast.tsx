@@ -131,8 +131,7 @@ export default function Forecast() {
   const has_markets = getSetting("has_markets", true);
   const sells_to_resellers = getSetting("sells_to_resellers", true);
 
-  const { shareArticles, refetch: refetchShareArticles } =
-    useShareArticles(shareArticleFilters);
+  const { shareArticles } = useShareArticles(shareArticleFilters);
   const { plots, countPlots, loading: plotsLoading } = usePlots();
   const {
     offerGroups,
@@ -540,10 +539,7 @@ export default function Forecast() {
           />
         )}
       />
-      <AddShareArticleEntry
-        disabled={isPast}
-        onSuccess={() => refetchShareArticles()}
-      />
+      <AddShareArticleEntry disabled={isPast} />
 
       {!isMobile && (
         <ExplainerText>

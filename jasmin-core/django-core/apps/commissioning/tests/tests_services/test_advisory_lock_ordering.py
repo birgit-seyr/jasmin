@@ -4,17 +4,20 @@ one canonical (sorted) order.
 The ``current_balance:*`` lock is transaction-scoped and held to the outer
 commit, so two concurrent operations over an overlapping entity set deadlock
 (AB/BA) unless every acquirer takes the shared locks in the same order. These
-tests pin that ordering at the two chokepoints:
+tests pin that ordering at the chokepoints:
 
 * ``CurrentBalanceService.acquire_locks_for_entities`` — the up-front pre-acquire
   used by the bulk stock views.
 * ``SnapshotService.cascade_for_movements`` — the backstop for every list-cascade
   caller (recompute, documentation, ...).
+* ``GenericDocumentationService.lock_stock`` — the up-front locks of documented
+  harvests and purchases, the ``theoretical_sum:*`` ones first.
 """
 
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -22,7 +25,14 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from apps.commissioning.models import Harvest
 from apps.commissioning.services.current_balance_service import CurrentBalanceService
+from apps.commissioning.services.documentation_service import (
+    GenericDocumentationService,
+)
+from apps.commissioning.services.documentation_summary_service import (
+    DocumentationSummaryService,
+)
 from apps.commissioning.services.inventory_counts import get_or_create_inventory
 from apps.commissioning.services.snapshot_service import SnapshotService
 from apps.commissioning.services.theoretical_objects import (
@@ -181,3 +191,87 @@ def test_a_stock_count_takes_the_stock_lock_before_reading_the_days_count(tenant
         )
 
     assert notes[0] == (f"current_balance:{share_article.id}:KG:M:{storage.id}", 0)
+
+
+def _first_takes(mock_lock) -> list[str]:
+    """The locks in the order they were first taken: a held one is taken again
+    without waiting."""
+    return list(dict.fromkeys(call.args[0] for call in mock_lock.call_args_list))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("set_as_expected", "kind"),
+    [
+        (DocumentationSummaryService.bulk_set_as_expected, "harvest"),
+        (DocumentationSummaryService.bulk_set_purchase_as_expected, "purchase"),
+    ],
+    ids=["harvest", "purchase"],
+)
+def test_set_as_expected_takes_all_sums_before_the_first_balance(
+    tenant, set_as_expected, kind
+):
+    """Taken row by row, the second row's sum would be waited for with the
+    first row's balance held, which a plan save takes the other way round."""
+    storage = StorageFactory(is_short_term_harvest_storage=True)
+    article_ids = sorted(
+        ShareArticleFactory(is_purchased=kind == "purchase").pk for _ in range(2)
+    )
+    items = [
+        {
+            "year": 2026,
+            "delivery_week": 15,
+            "day_number": 1,
+            "id": article_id,
+            f"theoretical_{kind}_amount": Decimal("12"),
+            f"theoretical_{kind}_unit": "KG",
+            f"theoretical_{kind}_size": "M",
+            "storage": storage.pk,
+            "seller": None,
+        }
+        for article_id in reversed(article_ids)
+    ]
+
+    with patch("core.db_locks.acquire_advisory_xact_lock") as mock_lock:
+        set_as_expected({"selectedData": items})
+
+    entities = [f"{article_id}:KG:M:{storage.pk}" for article_id in article_ids]
+    assert _first_takes(mock_lock) == [
+        *(f"theoretical_sum:{entity}:{kind.upper()}" for entity in entities),
+        *(f"current_balance:{entity}" for entity in entities),
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "to_the_lower_id", [False, True], ids=["to-the-higher-id", "to-the-lower-id"]
+)
+def test_a_changed_storage_takes_both_balances_sorted(tenant, to_the_lower_id):
+    storages = sorted([StorageFactory(), StorageFactory()], key=lambda s: s.pk)
+    old, new = reversed(storages) if to_the_lower_id else storages
+    share_article = ShareArticleFactory()
+    harvest = GenericDocumentationService.create_with_related_objects(
+        Harvest,
+        {
+            "year": 2026,
+            "delivery_week": 15,
+            "day_number": 1,
+            "share_article": share_article,
+            "unit": "KG",
+            "size": "M",
+            "storage": old,
+            "amount": Decimal("5"),
+        },
+    )
+
+    with patch("core.db_locks.acquire_advisory_xact_lock") as mock_lock:
+        GenericDocumentationService.update_with_related_objects(
+            harvest, {"storage": new}
+        )
+
+    balances = [
+        key for key in _first_takes(mock_lock) if key.startswith("current_balance:")
+    ]
+    assert balances == [
+        f"current_balance:{share_article.pk}:KG:M:{storage.pk}" for storage in storages
+    ]

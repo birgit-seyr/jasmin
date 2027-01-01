@@ -197,7 +197,7 @@ describe("box-combination sheet layout", () => {
     expect(texts).toContainEqual({ lines: ["Familienkiste"], overflows: false });
     expect(texts).toContainEqual({ lines: ["Kleiner", "Anteil", "ohne", "Kartoffeln"], overflows: false });
     expect(texts).toContainEqual({ lines: ["mittelmit", "telmittel"], overflows: false });
-    expect(texts).toContainEqual({ lines: ["Bread·", "klein"], overflows: false });
+    expect(texts).toContainEqual({ lines: ["Bread", "klein"], overflows: false });
   }, 30_000);
 
   it("prints the tour list's size names whole, its columns being wider", async () => {

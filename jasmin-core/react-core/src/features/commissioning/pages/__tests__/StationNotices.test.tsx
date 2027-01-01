@@ -401,6 +401,33 @@ describe("StationNotices", () => {
     ]);
   });
 
+  it.each([
+    { onNotices: true, onMemberPages: false, printedName: "Obsthof Huber" },
+    { onNotices: false, onMemberPages: true, printedName: "" },
+  ])(
+    "names the seller of a bought-in article by the notices' own setting ($onNotices), whatever the member pages show",
+    async ({ onNotices, onMemberPages, printedName }) => {
+      tenantSettings.values = {
+        show_seller_name_on_station_notices: onNotices,
+        show_seller_name_of_share_article_in_share_for_member_on_page:
+          onMemberPages,
+      };
+      renderPage();
+      await waitFor(() => expect(download(STATION_NOTICE)).toBeEnabled());
+
+      await userEvent.click(download(STATION_NOTICE));
+
+      await waitFor(() => expect(printed.documents).toHaveLength(1));
+      const [page] = printed.documents[0]!.props.pages as {
+        cards: { key: string; lines: { sellerName: string }[] }[];
+      }[];
+      const fruit = page!.cards.find((card) => card.key === "var-fruit");
+      expect(fruit!.lines.map((line) => line.sellerName)).toEqual([
+        printedName,
+      ]);
+    },
+  );
+
   it("prints the notices of every station of the day where shares are collected", async () => {
     farm.stationsByDeliveryDay["day-tue"] = [FARM_SHOP, MARKET, CHURCH_HALL];
     renderPage();

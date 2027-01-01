@@ -3,8 +3,9 @@ finished list: a rebuild of the plan neither changes nor removes it, builds no
 new one for its source, and builds none for a day before today. Purchases sit on
 a fixed day of the delivery week rather than a planned one and always follow the
 plan. What a past day's list shows as still in stock, and with it what is left
-to harvest, wash or clean, follows the stock as it is recorded, which later
-corrections of earlier days still change."""
+to harvest, wash or clean, is the recorded stock less what is still to be packed
+of it for other shares and orders. Later corrections of earlier days still
+change the first, later changes of the packing plan the second."""
 
 from __future__ import annotations
 

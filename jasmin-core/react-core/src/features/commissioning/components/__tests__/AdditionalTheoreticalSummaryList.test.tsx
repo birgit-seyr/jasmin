@@ -73,10 +73,7 @@ const api = vi.hoisted(() => ({
 
 vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
   const { useQuery } = await import("@tanstack/react-query");
-  const queryKey = (path: string, params?: unknown) => [
-    `/api/commissioning/${path}/`,
-    ...(params ? [params] : []),
-  ];
+  const queryKey = (path: string, params?: unknown) => [`/api/commissioning/${path}/`, ...(params ? [params] : [])];
   const queryHook = (path: string, request: (params: unknown) => unknown) =>
     function useGeneratedQuery(params?: unknown, options?: { query?: { enabled?: boolean } }) {
       return useQuery({
@@ -126,9 +123,7 @@ vi.mock("@react-pdf/renderer", async (importOriginal) => ({
   }),
 }));
 vi.mock("@shared/utils/downloadBlob", () => ({
-  downloadBlob: (_blob: Blob, filename: string) => {
-    printed.files.push(filename);
-  },
+  downloadBlob: (_blob: Blob, filename: string) => void printed.files.push(filename),
 }));
 
 import CleaningList from "@features/commissioning/pages/CleaningList";
@@ -556,6 +551,9 @@ describe.each(PAGES)("$name loading and rows", (page) => {
       // 0.1 + 0.3 is 0.4000000000000001 in floating point.
       entry(page.model, KALE, { theoretical: 0.1, additional: 0.3 }),
       entry(page.model, APPLES, { theoretical: 2.5 }),
+      // 4.4 - 1.4 - 3 is a hair above 0 in floating point.
+      entry(page.model, KOHLRABI, { unit: "KG", theoretical: 4.4, stock: 1.4, additional: -3 }),
+      entry(page.model, HONEY, { unit: "KG", theoretical: 4.4, stock: 1.4, additional: -2.99 }),
     );
     renderPage(page.Page);
     await loaded("Pumpkins");
@@ -570,6 +568,8 @@ describe.each(PAGES)("$name loading and rows", (page) => {
     // A total under one unit is not rounded away, nor 2.5 up to 3.
     expect(cellsByHeader(rowOf("Kale"))[page.amountHeader]).toBe(kg(kaleTotal!));
     expect(cellsByHeader(rowOf("Apples"))[page.amountHeader]).toBe(kg(applesTotal!));
+    expect(cellsByHeader(rowOf("Kohlrabi"))[page.amountHeader]).toBe("");
+    expect(cellsByHeader(rowOf("Honey"))[page.amountHeader]).toMatch(/^0[.,]01 /);
   });
 
   it("says there is nothing to do when the day needs nothing, and keeps the download off", async () => {

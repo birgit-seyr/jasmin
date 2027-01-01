@@ -91,6 +91,7 @@ const baseArgs = (): Args => ({
   hasPurchases: true,
   formatCurrency: (amount) => `€ ${Number(amount).toFixed(2)}`,
   getUnitLabel: (unit) => `[${unit}]`,
+  canEditBackup: true,
   ...setters,
 });
 
@@ -468,6 +469,9 @@ describe("usePlanningHarvestSharesColumns cells", () => {
 });
 
 describe("usePlanningHarvestSharesColumns backup button", () => {
+  const amountCell = "day_day-tue_variation_v-s";
+  const fridayCell = "day_day-fri_variation_v-s";
+
   const renderBackup = (record: TableRecord, onRowClick = vi.fn()) => {
     const col = column("backup");
     const cell = col.render?.(undefined, record, 0) as ReactNode;
@@ -501,11 +505,52 @@ describe("usePlanningHarvestSharesColumns backup button", () => {
   });
 
   it("leaves a row without a backup unmarked", () => {
-    renderBackup(stockRow);
+    renderBackup({ ...plainRow, [amountCell]: "0.5" });
 
     const button = screen.getByRole("button");
     expect(button.style.backgroundColor).toBe("");
     expect(button.style.color).toBe("");
     expect(button).toHaveAccessibleName("commissioning.backup_button.absent");
+  });
+
+  it.each([amountCell, `${amountCell}_tour_1`, `${amountCell}_station_s1`])(
+    "offers a backup on a row with an amount in %s",
+    (cell) => {
+      renderBackup({ ...plainRow, [cell]: "0.5" });
+
+      expect(screen.getByRole("button")).toBeInTheDocument();
+    },
+  );
+
+  it.each<[string, TableRecord]>([
+    ["a row still being added", { ...plainRow, key: -1, [amountCell]: "0.5" }],
+    ["a row that only shows stock", { ...stockRow, is_stock_only: true, [amountCell]: "0.5" }],
+    ["a row whose amounts are empty or 0", { ...plainRow, [amountCell]: "0", [fridayCell]: null }],
+  ])("offers none on %s, nor its hint", (_row, record) => {
+    expect(renderCell(column("backup"), undefined, record)).toBeEmptyDOMElement();
+  });
+
+  it("offers none where no backup can be entered", () => {
+    const col = column("backup", { canEditBackup: false });
+
+    expect(
+      renderCell(col, undefined, { ...plainRow, [amountCell]: "0.5" }),
+    ).toBeEmptyDOMElement();
+  });
+
+  it("keeps a stored backup reachable without an amount and where none can be entered", () => {
+    renderCell(column("backup", { canEditBackup: false }), undefined, forecastRow);
+
+    expect(
+      screen.getByRole("button", { name: "commissioning.backup_button.present" }),
+    ).toBeInTheDocument();
+  });
+
+  it("marks a row whose backup shows only in its amounts", () => {
+    renderBackup({ ...plainRow, [`backup_${amountCell}`]: "0.5" });
+
+    expect(screen.getByRole("button")).toHaveAccessibleName(
+      "commissioning.backup_button.present",
+    );
   });
 });

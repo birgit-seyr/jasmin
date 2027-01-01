@@ -26,7 +26,6 @@ import {
   commissioningDefaultShareContentsBulkDeleteDestroy,
   commissioningDefaultShareContentsBulkUpdatePartialUpdate,
   getCommissioningDefaultShareContentsBulkListListQueryKey,
-  getCommissioningShareArticlesListQueryKey,
   useCommissioningDefaultShareContentsBulkListList,
   useCommissioningDefaultShareContentsSubscriberCountsRetrieve,
   useCommissioningShareTypeVariationTargetWeightsList,
@@ -356,14 +355,6 @@ export default function PlanningShareContentLongTermBase({
     invalidateData();
   };
 
-  // The article column reads its own list, filtered by share option, so every
-  // share-article list is refreshed for a new article to be offered there.
-  const invalidateShareArticles = useCallback(() => {
-    void queryClient.invalidateQueries({
-      queryKey: getCommissioningShareArticlesListQueryKey(),
-    });
-  }, [queryClient]);
-
   const customSave = useCallback(
     (transformedData: Record<string, unknown>) => {
       // ``_target_total`` is a UI-only field driving the total-amount mode's
@@ -683,10 +674,10 @@ export default function PlanningShareContentLongTermBase({
       },
 
       {
-        // In "total" mode this shows the LIVE result of the suggestion
-        // (``_actual_total``, updated as the office types the target total) —
-        // always ≤ the target because the split floors. For a saved row / the
-        // classic view it shows the backend-computed ``needed_amount``.
+        // While a row is edited in "total" mode, ``render`` computes what the
+        // per-share amounts add up to. The suggestion alone never exceeds the
+        // target, because the split floors. For a saved row / the classic view
+        // it shows the backend-computed ``needed_amount``.
         title: (
           <>
             {t(
@@ -846,7 +837,6 @@ export default function PlanningShareContentLongTermBase({
       <AddShareArticleEntry
         disabled={isPast}
         defaultValues={{ is_purchased: true }}
-        onSuccess={invalidateShareArticles}
       />
 
       <ExplainerText>{t(explainerKey)}</ExplainerText>

@@ -1,22 +1,23 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "antd";
 import { useState } from "react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import { ShareArticleModal } from '@features/commissioning/modals';
+import { getCommissioningShareArticlesListQueryKey } from "@shared/api/generated/commissioning/commissioning";
 import { AddIcon } from "@shared/icons";
 
 interface AddShareArticleEntryProps {
   disabled?: boolean;
   defaultValues?: Record<string, unknown>;
-  onSuccess?: (savedData: Record<string, unknown>) => void;
 }
 
 const AddShareArticleEntry: FC<AddShareArticleEntryProps> = ({
   disabled = false,
   defaultValues,
-  onSuccess,
 }) => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -24,9 +25,12 @@ const AddShareArticleEntry: FC<AddShareArticleEntryProps> = ({
       <ShareArticleModal
         open={isOpen}
         onClose={() => setIsOpen(false)}
-        onSuccess={(data) => {
+        onSuccess={() => {
           setIsOpen(false);
-          onSuccess?.(data);
+          // Every loaded article list: the pages load them with different filters.
+          void queryClient.invalidateQueries({
+            queryKey: getCommissioningShareArticlesListQueryKey(),
+          });
         }}
         defaultValues={defaultValues}
       />

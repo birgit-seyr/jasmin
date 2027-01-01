@@ -258,7 +258,7 @@ class DeliveryStationsToursOverviewView(APIViewRolePermissionsMixin, APIView):
                 "share_type_name": variation.share_type.name,
                 "size": variation.size,
                 "size_name": variation.size_name,
-                "display_name": f"{variation.share_type.name} - {variation.size_label}",
+                "display_name": f"{variation.share_type.name} {variation.size_label}",
                 "key": f"variation_{variation.id}",
             }
             for variation in share_type_variations

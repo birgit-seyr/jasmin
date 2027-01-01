@@ -217,8 +217,8 @@ class TestModeSwitch:
 
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert sorted(resp.data["details"]["sizes"].split(", ")) == [
-            f"{share_type.name} - Familienkiste",
-            f"{share_type.name} - S",
+            f"{share_type.name} Familienkiste",
+            f"{share_type.name} S",
         ]
 
     @pytest.mark.parametrize("current", ["BOXES", "BULK"])

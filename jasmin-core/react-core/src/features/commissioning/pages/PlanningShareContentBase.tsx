@@ -64,6 +64,7 @@ import {
   articleWeightField,
   defaultAmountsForRow,
   forecastAmountInRowUnit,
+  hasShareAmount,
 } from "@features/commissioning/utils/planningRow";
 import { useRoles } from "@shared/auth";
 import { PlanningModeSelector, WeekSelector } from "@shared/selectors";
@@ -239,9 +240,6 @@ export default function PlanningShareContentBase({
     active_at_date: activeAtDate,
     enabled: shareTypeVariations.length > 0,
   });
-
-  const { refetch: refetchShareArticles } =
-    useShareArticles(shareArticleFilters);
 
   // Article list used ONLY to source the kg/price autofill defaults. Pinned to
   // the PLANNING WEEK's price (``price_date`` = that week's Tuesday, matching
@@ -768,17 +766,7 @@ export default function PlanningShareContentBase({
         return dataToFilter;
       }
 
-      return dataToFilter.filter((item) => {
-        // Any of OUR (unprefixed) day×variation cells has a value > 0. A
-        // `backup_…` field is skipped (its prefix isn't empty).
-        return Object.keys(item).some((key) => {
-          if (parseDayVariationKey(key)?.prefix === "") {
-            const value = parseFloat(String(item[key])) || 0;
-            return value > 0;
-          }
-          return false;
-        });
-      });
+      return dataToFilter.filter((item) => hasShareAmount(item));
     },
     [showOnlyPlanned],
   );
@@ -916,6 +904,7 @@ export default function PlanningShareContentBase({
     hasPurchases,
     formatCurrency,
     getUnitLabel,
+    canEditBackup: isOffice && !isPast,
     setIsBackupModalOpen,
     setSelectedBackupData,
   });
@@ -1166,16 +1155,12 @@ export default function PlanningShareContentBase({
         shareOption={shareOption}
         showDaysTogether={showDaysTogether}
         planningMode={planningMode}
+        readOnly={isPast}
         onSave={() => {
           invalidateData(); // Refresh the main table
         }}
       />
-      {showGrid && (
-        <AddShareArticleEntry
-          disabled={isPast}
-          onSuccess={() => refetchShareArticles()}
-        />
-      )}
+      {showGrid && <AddShareArticleEntry disabled={isPast} />}
       <ExplainerText>{t(explainerKey)}</ExplainerText>
     </div>
   );

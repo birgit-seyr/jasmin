@@ -382,8 +382,8 @@ describe("PackingListBoxes matrix", () => {
       [
         "commissioning.S",
         "commissioning.M",
-        "commissioning.MHoney·commissioning.S",
-        `${NO_BASE}Honey·commissioning.S`,
+        "commissioning.MHoney commissioning.S",
+        `${NO_BASE}Honey commissioning.S`,
       ],
     ]);
     expect(bodyRows()).toHaveLength(3);
@@ -922,12 +922,12 @@ describe("PackingListBoxes on a phone", () => {
     expect(figuresOn(cardOf("Carrots"))).toEqual([
       ["Veg commissioning.S", `1,0 ${BUNCH}`],
       ["Veg commissioning.M", `2,0 ${BUNCH}`],
-      ["Veg commissioning.MHoney·commissioning.S", `2,0 ${BUNCH}`],
+      ["Veg commissioning.MHoney commissioning.S", `2,0 ${BUNCH}`],
     ]);
     // A box without a base share is named by its combination alone.
     expect(figuresOn(cardOf("Forest honey"))).toEqual([
-      ["Veg commissioning.MHoney·commissioning.S", `1,0 ${PIECES}`],
-      [`${NO_BASE}Honey·commissioning.S`, `1,0 ${PIECES}`],
+      ["Veg commissioning.MHoney commissioning.S", `1,0 ${PIECES}`],
+      [`${NO_BASE}Honey commissioning.S`, `1,0 ${PIECES}`],
     ]);
     expect(within(cardOf("Lettuce")).getByText(WASH)).toBeInTheDocument();
   });
@@ -939,8 +939,8 @@ describe("PackingListBoxes on a phone", () => {
     expect(figuresOn(cardOf("commissioning.box_count"))).toEqual([
       ["Veg commissioning.S", "12"],
       ["Veg commissioning.M", "30"],
-      ["Veg commissioning.MHoney·commissioning.S", "5"],
-      [`${NO_BASE}Honey·commissioning.S`, "2"],
+      ["Veg commissioning.MHoney commissioning.S", "5"],
+      [`${NO_BASE}Honey commissioning.S`, "2"],
     ]);
   });
 

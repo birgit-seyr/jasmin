@@ -95,43 +95,22 @@ def calculate_current_stock_for_allocation(
     share_article: ShareArticle,
     unit: str,
     size: str,
-    year: int,
-    delivery_week: int,
-    day_number: int,
-    stock_map: dict | None = None,
+    stock_map: dict,
 ) -> list[dict[str, Any]]:
     """Return available stock per storage location, sorted smallest-first.
 
-    ``stock_map``: pass a precomputed
-    ``StockService.get_current_stock_without_projection(year, week, day)``
-    result when calling this in a loop — for a given snapshot the map
-    covers every (unit, size, storage) of whichever articles it was
-    fetched for (batch callers scope it to the batch's source articles
-    via ``entity_filter``), so they must not rebuild it per article.
-    This function only reads entries whose ``share_article_id`` matches
-    ``share_article``.
+    ``stock_map`` is the day's
+    ``StockService.get_current_stock_without_projection`` result. It may hold
+    other articles, units and sizes too: only the entries of this one are read,
+    so a batch builds one map per day rather than one per article.
     """
-    from .stock_service import StockService
-
-    if stock_map is None:
-        stock_map = StockService.get_current_stock_without_projection(
-            year,
-            delivery_week,
-            day_number,
-            entity_filter={"share_article_id": share_article.id},
-        )
-
     available_stocks: list[dict[str, Any]] = []
     for (share_article_id, s_unit, s_size, storage_id), stock_data in stock_map.items():
         if share_article_id == share_article.id and s_unit == unit and s_size == size:
             current_amount = allocatable_amount(stock_data)
             if current_amount is not None:
                 available_stocks.append(
-                    {
-                        "storage_id": storage_id,
-                        "amount": current_amount,
-                        "is_finalized": stock_data.get("is_finalized", False),
-                    }
+                    {"storage_id": storage_id, "amount": current_amount}
                 )
 
     available_stocks.sort(key=lambda x: x["amount"])
@@ -189,11 +168,13 @@ def create_movements(
     # the row locks in the SAME order — without it the lock order is
     # plan-dependent, the classic AB/BA deadlock the sibling services
     # (share_content_service / order_content_service) already guard against.
+    # ``no_key``, as a count or harvest of the article saved meanwhile only checks
+    # its foreign key at commit and must not wait for this lock.
     article_ids = sorted({src.share_article.id for src in sources})
     if article_ids:
         list(
             ShareArticle.objects.filter(id__in=article_ids)
-            .select_for_update()
+            .select_for_update(no_key=True)
             .order_by("id")
         )
 
@@ -246,9 +227,6 @@ def create_movements(
             share_article=src.share_article,
             unit=src.unit,
             size=src.size,
-            year=rolled_year,
-            delivery_week=rolled_week,
-            day_number=src.packing_day,
             stock_map=stock_map,
         )
         stock_cache[id(src)] = stocks

@@ -43,9 +43,9 @@ def calculate_theoretical_stock(
         is_share = entry.get("for_shares")
         is_order = entry.get("for_resellers")
 
-        if is_share and is_order:
-            # Both flags: assign up to theoretical_sum_share to share,
-            # remainder to order
+        if is_share is None or (is_share and is_order):
+            # Marked for both, or left over without a count that marks it:
+            # assign up to theoretical_sum_share to share, remainder to order
             to_share = min(
                 stock, max(theoretical_sum_share - share_stock, Decimal("0"))
             )

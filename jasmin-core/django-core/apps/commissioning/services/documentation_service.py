@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any, TypeVar
 
@@ -22,6 +23,7 @@ from ..utils import (
     extract_selected_storage_id,
 )
 from ..utils.iso_week_utils import make_noon_datetime
+from .current_balance_service import CurrentBalanceService
 from .snapshot_service import SnapshotService
 
 logger = logging.getLogger(__name__)
@@ -353,6 +355,45 @@ class GenericDocumentationService:
         return movement
 
     @staticmethod
+    def lock_stock(
+        instances: Sequence[DocumentationModel],
+        old_movements: Sequence[MovementShareArticle] = (),
+    ) -> None:
+        """Take the stock locks that saving these rows needs, before the first
+        movement is touched: every ``theoretical_sum`` lock, then every
+        ``current_balance`` one, each kind in its canonical order. Taken row by
+        row, or the new storage before the old one, two overlapping writes
+        could deadlock. Must be called inside the caller's transaction."""
+        from .theoretical_objects import correction_dimension, lock_theoretical_sums
+
+        dimensions = {
+            correction_dimension(movement)
+            for movement in old_movements
+            if movement.counted_amount is not None
+        }
+        for instance in instances:
+            fk_field = _MODEL_REGISTRY[type(instance)]
+            if fk_field in GenericDocumentationService._CORRECTION_TYPES:
+                dimensions.add(
+                    (
+                        str(instance.share_article_id),
+                        instance.unit,
+                        instance.size,
+                        str(instance.storage_id) if instance.storage_id else None,
+                        _MOVEMENT_TYPE_BY_FK[fk_field],
+                    )
+                )
+        lock_theoretical_sums(dimensions)
+
+        rows: list[DocumentationModel | MovementShareArticle] = [
+            *instances,
+            *old_movements,
+        ]
+        CurrentBalanceService.acquire_locks_for_entities(
+            (row.share_article_id, row.unit, row.size, row.storage_id) for row in rows
+        )
+
+    @staticmethod
     @transaction.atomic
     def _upsert_movement(instance: DocumentationModel) -> MovementShareArticle | None:
         """Delete the existing movement (if any) and recreate it from current data.
@@ -362,11 +403,7 @@ class GenericDocumentationService:
         movements of its additional planned amounts re-synced, so they stay on
         its day.
         """
-        from .theoretical_objects import (
-            correction_dimension,
-            lock_theoretical_sums,
-            recalculate_actual_corrections,
-        )
+        from .theoretical_objects import recalculate_actual_corrections
 
         fk_field = _MODEL_REGISTRY.get(type(instance))
         if fk_field is None:
@@ -378,18 +415,7 @@ class GenericDocumentationService:
             MovementShareArticle.objects.filter(**{fk_field: instance})
         )
         old_corrections = [m for m in old_movements if m.counted_amount is not None]
-        dimensions = {correction_dimension(m) for m in old_corrections}
-        if fk_field in GenericDocumentationService._CORRECTION_TYPES:
-            dimensions.add(
-                (
-                    str(instance.share_article_id),
-                    instance.unit,
-                    instance.size,
-                    str(instance.storage_id) if instance.storage_id else None,
-                    _MOVEMENT_TYPE_BY_FK[fk_field],
-                )
-            )
-        lock_theoretical_sums(dimensions)
+        GenericDocumentationService.lock_stock([instance], old_movements)
 
         MovementShareArticle.objects.filter(**{fk_field: instance}).delete()
 

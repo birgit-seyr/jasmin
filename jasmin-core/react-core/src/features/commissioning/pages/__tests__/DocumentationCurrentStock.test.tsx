@@ -71,8 +71,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
   const { useQuery } = await import("@tanstack/react-query");
   const queryKey = (path: string, params?: unknown) => [
-    `/api/commissioning/${path}/`,
-    ...(params ? [params] : []),
+    `/api/commissioning/${path}/`, ...(params ? [params] : []),
   ];
   const queryHook = (path: string, request: (params: unknown) => unknown) =>
     function useGeneratedQuery(params?: unknown) {
@@ -81,6 +80,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
   return {
     useCommissioningStoragesList: queryHook("storages", api.storages),
     useCommissioningShareArticlesList: queryHook("share_articles", api.shareArticles),
+    getCommissioningShareArticlesListQueryKey: (params?: unknown) => queryKey("share_articles", params),
     useCommissioningCurrentStockComparisonList: queryHook("current_stock_comparison", api.counts),
     getCommissioningCurrentStockComparisonListQueryKey: (params?: unknown) =>
       queryKey("current_stock_comparison", params),

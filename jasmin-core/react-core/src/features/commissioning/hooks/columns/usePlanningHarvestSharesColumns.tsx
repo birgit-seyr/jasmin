@@ -3,6 +3,7 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { EditIcon } from "@shared/icons";
+import { isNewRow } from "@shared/tables";
 import type {
   EditableColumnConfig,
   TableRecord,
@@ -17,6 +18,7 @@ import { planningRowEmphasisClass } from "@shared/styles/planningRowEmphasis";
 import { useNumberFormat } from "@hooks/useNumberFormat";
 import {
   forecastIsSufficient,
+  hasShareAmount,
   planningRowForecastUnit,
   planningRowUnit,
 } from "../../utils/planningRow";
@@ -44,6 +46,8 @@ interface UsePlanningHarvestSharesColumnsArgs {
   hasPurchases: boolean;
   formatCurrency: (amount: number | null | undefined) => string;
   getUnitLabel: (unit: string) => string;
+  /** Whether a backup can be entered: an office user, in a week that is not past. */
+  canEditBackup: boolean;
   setIsBackupModalOpen: Dispatch<SetStateAction<boolean>>;
   setSelectedBackupData: Dispatch<SetStateAction<TableRecord | null>>;
 }
@@ -66,6 +70,7 @@ export function usePlanningHarvestSharesColumns(
     hasPurchases,
     formatCurrency,
     getUnitLabel,
+    canEditBackup,
     setIsBackupModalOpen,
     setSelectedBackupData,
   } = args;
@@ -353,7 +358,18 @@ export function usePlanningHarvestSharesColumns(
             return "";
           }
 
-          const hasBackup = Boolean(record.backup_share_article);
+          const hasBackup =
+            Boolean(record.backup_share_article) || hasShareAmount(record, "backup_");
+          // A backup is stored on the row's planned shares, which a new row and
+          // a row that only shows stock don't have yet.
+          const canEnterBackup =
+            canEditBackup &&
+            !isNewRow(record) &&
+            record.is_stock_only !== true &&
+            hasShareAmount(record);
+          if (!hasBackup && !canEnterBackup) {
+            return "";
+          }
 
           return (
             <>
@@ -410,6 +426,7 @@ export function usePlanningHarvestSharesColumns(
     hasPurchases,
     formatCurrency,
     getUnitLabel,
+    canEditBackup,
     setIsBackupModalOpen,
     setSelectedBackupData,
     format,

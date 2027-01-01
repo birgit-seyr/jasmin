@@ -24,6 +24,9 @@ the Monday is there to plan from on the Monday.
 In every week, past or not, the planning's stock puts back the week's own
 packing dated in the week before and, for a row with the forecast, leaves out
 the week's own planned harvest there: the planning counts both in the week.
+
+The harvest, washing and cleaning lists take off only the stock that isn't still
+to be packed for a share or order whose goods came in before the list's day.
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from isoweek import Week
 
@@ -535,6 +539,88 @@ def other_demand_of_the_week(
             continue
         total[(str(article_id), unit, size)] -= amount
     return dict(total)
+
+
+def without_the_goods_still_to_pack(
+    stock_data: dict[tuple, dict], day: date
+) -> dict[tuple, dict]:
+    """``stock_data``, the stock at the close of the day before ``day``, less
+    what is spoken for: storage by storage, what each share or order line is
+    packed from there on ``day`` or in the six days after it, less what the
+    same line is still harvested, bought, washed or cleaned into that storage
+    in those days. What is left is free for the lists of ``day`` to take off.
+
+    So a line on a list of ``day`` or of a later day reserves nothing, as it
+    brings its own goods; one harvested before, or planned from stock without a
+    harvest, reserves all it packs. Each line is netted on its own, as one
+    line's harvest doesn't serve another's packing.
+
+    Six days are enough: a line's goods come in at most six days before its
+    delivery, and its packing is never after it. Shares of the next week planned
+    from stock and packed within those days reserve it too, so the lists then
+    rather ask for too much than too little."""
+    article_ids = sorted(
+        {
+            key[0]
+            for key, values in stock_data.items()
+            if allocatable_amount(values) is not None
+        }
+    )
+    if not article_ids:
+        return stock_data
+    change_by_line: defaultdict[tuple, Decimal] = defaultdict(Decimal)
+    for (
+        article_id,
+        unit,
+        size,
+        storage_id,
+        amount,
+        share_line,
+        order_line,
+    ) in (
+        MovementShareArticle.objects.filter(
+            share_article_id__in=article_ids,
+            date__gte=timezone.make_aware(datetime.combine(day, time.min)),
+            date__lt=timezone.make_aware(
+                datetime.combine(day + timedelta(days=7), time.min)
+            ),
+        )
+        .annotate(
+            share_line=_line_id("share_content_id"),
+            order_line=_line_id("order_content_id"),
+        )
+        # Entered harvests, counts, waste and manual corrections belong to no line.
+        .filter(Q(share_line__isnull=False) | Q(order_line__isnull=False))
+        .values_list(
+            "share_article_id",
+            "unit",
+            "size",
+            "storage_id",
+            "amount",
+            "share_line",
+            "order_line",
+        )
+    ):
+        storage_key = _storage_key(article_id, unit, size, storage_id)
+        change_by_line[(storage_key, share_line, order_line)] += amount
+
+    free = dict(stock_data)
+    for (storage_key, _share_line, _order_line), change in change_by_line.items():
+        if change < 0 and storage_key in free:
+            free[storage_key] = _with_movement(free[storage_key], change)
+    return free
+
+
+def _line_id(line_field: str) -> Coalesce:
+    """The id of the share or order line (``line_field``) a movement packs, or
+    a plan brings in, goods for."""
+    return Coalesce(
+        line_field,
+        f"theoretical_harvest__{line_field}",
+        f"theoretical_purchase__{line_field}",
+        f"theoretical_wash_amount__{line_field}",
+        f"theoretical_clean_amount__{line_field}",
+    )
 
 
 # The field naming the entry an entered movement of each type comes from.

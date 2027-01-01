@@ -50,7 +50,6 @@ import {
   useSellerColumn,
   useSellers,
   useShareArticleColumn,
-  useShareArticles,
 } from "@features/commissioning/hooks";
 import type { DocumentationSummaryRecord } from "@features/commissioning/hooks/useDocumentationSummaryPage";
 import {
@@ -60,7 +59,11 @@ import {
   isWeekInPast,
   nextIsoWeek,
 } from "@shared/utils";
-import { amountCellText, formatAmountForUnit } from "@shared/utils/amountFormat";
+import {
+  amountCellText,
+  formatAmountForUnit,
+  withoutFloatNoise,
+} from "@shared/utils/amountFormat";
 import { buildPurchaseSheetRows } from "@features/commissioning/utils/purchaseSheet";
 import {
   isNextWeekOnlyRowKey,
@@ -118,8 +121,10 @@ function customEdit(record: TableRecord, form: FormInstance) {
   const updatedRecord = {
     ...record,
     additional_theoretical_purchase: record.amount_per_pu
-      ? Number(record.additional_theoretical_purchase_amount) /
-        Number(record.amount_per_pu)
+      ? withoutFloatNoise(
+          Number(record.additional_theoretical_purchase_amount) /
+            Number(record.amount_per_pu),
+        )
       : "",
   };
 
@@ -165,9 +170,6 @@ export default function PurchaseList() {
     sellers,
   });
   const sellerColumn = useSellerColumn();
-
-  const { refetch: refetchShareArticles } =
-    useShareArticles(shareArticleFilters);
 
   const { amountUnitSizeColumns } = useAmountUnitSizeColumns({
     showAmount: false,
@@ -650,7 +652,6 @@ export default function PurchaseList() {
       <AddShareArticleEntry
         disabled={isPast}
         defaultValues={{ is_purchased: true }}
-        onSuccess={() => refetchShareArticles()}
       />
 
       <ExplainerText>

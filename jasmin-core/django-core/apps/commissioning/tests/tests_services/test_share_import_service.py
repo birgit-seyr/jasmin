@@ -711,14 +711,14 @@ class TestShareImportPipeline:
         # Each row names its variation and station day, also as stored.
         variation = import_world["variation"]
         assert diff.updated[0]["variation_label"] == (
-            f"{variation.share_type.name} - {variation.size}"
+            f"{variation.share_type.name} {variation.size}"
         )
         station = import_world["station"]
         day_number = import_world["day"].day_number
         assert diff.updated[0]["station_name"] == (station.short_name or str(station))
         assert diff.updated[0]["delivery_day_number"] == day_number
         assert diff.removed[0]["variation_label"] == (
-            f"{variation2.share_type.name} - Familienkiste"
+            f"{variation2.share_type.name} Familienkiste"
         )
         assert diff.removed[0]["station_name"] == (station2.short_name or str(station2))
         assert diff.removed[0]["delivery_day_number"] == day_number

@@ -17,8 +17,13 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from apps.commissioning.constants import PURCHASE_DAY
-from apps.commissioning.models import AdditionalTheoreticalPurchase, Purchase
+from apps.commissioning.models import (
+    AdditionalTheoreticalHarvest,
+    AdditionalTheoreticalPurchase,
+    Purchase,
+)
 from apps.commissioning.tests.factories import (
+    AdditionalTheoreticalHarvestFactory,
     AdditionalTheoreticalPurchaseFactory,
     PurchaseFactory,
     ResellerFactory,
@@ -208,6 +213,70 @@ class TestAdditionalPurchaseNoSellerUniqueConstraint:
             AdditionalTheoreticalPurchase.objects.filter(share_article=article).count()
             == 3
         )
+
+
+@pytest.mark.django_db
+class TestAdditionalAmountUniquePerStorage:
+    """An additional planned purchase of one supplier is one row per weekly slot
+    and storage, an additional planned harvest one per day, storage and
+    destination (shares or orders). The database's own refusal is reached
+    through ``bulk_create``, as ``save()`` validates the constraint itself."""
+
+    KEY = {
+        "year": 2026,
+        "delivery_week": 15,
+        "day_number": PURCHASE_DAY,
+        "unit": "KG",
+        "size": "M",
+    }
+
+    @staticmethod
+    def _storages():
+        return (
+            StorageFactory(is_short_term_harvest_storage=True),
+            StorageFactory(is_long_term_harvest_storage=True),
+        )
+
+    def test_a_suppliers_purchase_keeps_one_row_per_storage(self, tenant):
+        short_term, long_term = self._storages()
+        slot = {
+            **self.KEY,
+            "share_article": ShareArticleFactory(is_purchased=True),
+            "seller": ResellerFactory(),
+        }
+
+        AdditionalTheoreticalPurchaseFactory(**slot, storage=short_term)
+        AdditionalTheoreticalPurchaseFactory(**slot, storage=long_term)
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            AdditionalTheoreticalPurchase.objects.bulk_create(
+                [AdditionalTheoreticalPurchase(**slot, storage=short_term, amount=3)]
+            )
+        assert AdditionalTheoreticalPurchase.objects.filter(**slot).count() == 2
+
+    def test_a_harvest_keeps_one_row_per_storage_and_destination(self, tenant):
+        short_term, long_term = self._storages()
+        slot = {**self.KEY, "share_article": ShareArticleFactory()}
+
+        AdditionalTheoreticalHarvestFactory(
+            **slot, storage=short_term, for_share_content=True
+        )
+        AdditionalTheoreticalHarvestFactory(
+            **slot, storage=long_term, for_share_content=True
+        )
+        AdditionalTheoreticalHarvestFactory(
+            **slot, storage=short_term, for_order_content=True
+        )
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            AdditionalTheoreticalHarvest.objects.bulk_create(
+                [
+                    AdditionalTheoreticalHarvest(
+                        **slot, storage=short_term, for_share_content=True, amount=3
+                    )
+                ]
+            )
+        assert AdditionalTheoreticalHarvest.objects.filter(**slot).count() == 3
 
 
 @pytest.mark.django_db

@@ -61,6 +61,8 @@ interface BackupModalProps {
   /** The planning page's mode; the backup is edited in it, or in a finer one
    *  where its amounts already differ below it (`backupPlanningMode`). */
   planningMode?: string;
+  /** A past week's backup can be looked at, not changed. */
+  readOnly?: boolean;
 }
 
 export default function BackupModal({
@@ -73,6 +75,7 @@ export default function BackupModal({
   onSave,
   showDaysTogether = false,
   planningMode = "basic",
+  readOnly = false,
 }: BackupModalProps) {
   const [backupData, setBackupData] = useState<BackupDataRecord[] | null>(null);
   const { t } = useTranslation();
@@ -129,8 +132,10 @@ export default function BackupModal({
   // Read-only until the days and sizes are in, as the amounts belong to them.
   const permissions = useMemo(
     () =>
-      gatedByPermissionOnlyEdit(isOffice && !daysLoading && !variationsLoading),
-    [isOffice, daysLoading, variationsLoading],
+      gatedByPermissionOnlyEdit(
+        isOffice && !readOnly && !daysLoading && !variationsLoading,
+      ),
+    [isOffice, readOnly, daysLoading, variationsLoading],
   );
 
   // Build the editable row ONCE per open (keyed on the backup's id), not on

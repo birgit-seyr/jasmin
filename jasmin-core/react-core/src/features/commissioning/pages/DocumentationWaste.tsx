@@ -32,7 +32,6 @@ import { useNoteColumn } from "@hooks/index";
 import {
   useAmountUnitSizeColumns,
   useShareArticleColumn,
-  useShareArticles,
   useStorageDocumentationPage,
 } from "@features/commissioning/hooks";
 import type { DocumentationListQuery } from "@features/commissioning/hooks/useDocumentationListPage";
@@ -104,9 +103,6 @@ export default function DocumentationWaste() {
     overrides: columnOverrides,
   });
 
-  const { refetch: refetchShareArticles } =
-    useShareArticles(shareArticleFilters);
-
   const columns = useMemo<EditableColumnConfig<TableRecord>[]>(
     () => [
       { ...shareArticleColumn, disabled: editableOnlyOnCreate },
@@ -175,10 +171,7 @@ export default function DocumentationWaste() {
         )}
         keyboardAddShortcut={true}
       />
-      <AddShareArticleEntry
-        disabled={isPast}
-        onSuccess={() => refetchShareArticles()}
-      />
+      <AddShareArticleEntry disabled={isPast} />
       <ExplainerText>
         {t("explainers.waste")}
       </ExplainerText>

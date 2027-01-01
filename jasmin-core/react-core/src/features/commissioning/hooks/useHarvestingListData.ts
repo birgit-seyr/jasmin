@@ -62,14 +62,15 @@ function parseNumber(value: unknown): number {
   return isNaN(num) ? 0 : num;
 }
 
-// Variants of the same calculation: total / share_content / order_content.
+// Variants of the same calculation: share_content / order_content / total.
 // Each variant has its own set of fields on the API record (suffixed) and
 // its own set of computed fields. Looping over them keeps the math defined
-// once instead of 3× copy/paste.
+// once instead of 3× copy/paste. The total comes last, as it adds up the
+// other two.
 const AMOUNT_VARIANTS = [
-  { suffix: "", computedSuffix: "" },
   { suffix: "_share_content", computedSuffix: "_share_content" },
   { suffix: "_order_content", computedSuffix: "_order_content" },
+  { suffix: "", computedSuffix: "" },
 ] as const;
 
 export interface CrateSummaryEntry {
@@ -297,6 +298,9 @@ export function useHarvestingListData({
       const puLabel = t("commissioning.pu");
       const amountPerPu = parseNumber(record.amount_per_pu);
       const computed: Record<string, unknown> = {};
+      // What the stock of one side leaves over doesn't serve the other, so the
+      // total adds up both sides instead of taking off the whole stock.
+      const bothSides = { toHarvest: 0, additional: 0, total: 0 };
 
       for (const { suffix, computedSuffix } of AMOUNT_VARIANTS) {
         const theoretical = parseNumber(
@@ -310,8 +314,21 @@ export function useHarvestingListData({
         );
 
         const stillInStock = Math.max(inStock, 0);
-        const toHarvest = Math.max(theoretical - stillInStock, 0);
-        const total = Math.max(toHarvest + additional, 0);
+        const isTotal = suffix === "";
+        const toHarvest = isTotal
+          ? withoutFloatNoise(bothSides.toHarvest)
+          : Math.max(withoutFloatNoise(theoretical - stillInStock), 0);
+        // A correction that belongs to neither side counts in the total only.
+        const beforeCorrection = isTotal
+          ? bothSides.total - bothSides.additional
+          : toHarvest;
+        const total = Math.max(
+          withoutFloatNoise(beforeCorrection + additional),
+          0,
+        );
+        bothSides.toHarvest += toHarvest;
+        bothSides.additional += additional;
+        bothSides.total += total;
 
         const amountPu =
           amountPerPu > 0 && total > 0
@@ -369,10 +386,15 @@ export function useHarvestingListData({
       const unitLabel = record.computed_unit_label as string;
       const unit = record.unit as string;
       const updates: Record<string, unknown> = {};
-      for (const suffix of ["", "_share_content", "_order_content"] as const) {
+      // The boxes and the shops fill their last crate separately, so the total
+      // takes at least both sides' crates.
+      let sidesPu = 0;
+      for (const suffix of ["_share_content", "_order_content", ""] as const) {
         const total = record[`computed_total_amount${suffix}`] as number;
-        if (!(total > 0)) continue;
-        const roundedPu = fullPuCount(total, amountPerPu);
+        const fullPu = total > 0 ? fullPuCount(total, amountPerPu) : 0;
+        const roundedPu = suffix === "" ? Math.max(fullPu, sidesPu) : fullPu;
+        if (roundedPu === 0) continue;
+        if (suffix !== "") sidesPu += fullPu;
         const roundedTotal = withoutFloatNoise(roundedPu * amountPerPu);
         const totalText = `${formatAmountForUnit(roundedTotal, unit, format)} ${unitLabel}`;
         const puText = `${format(roundedPu, 0)} ${puLabel}`;

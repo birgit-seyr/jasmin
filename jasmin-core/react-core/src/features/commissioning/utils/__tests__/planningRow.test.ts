@@ -8,6 +8,7 @@ import {
   articleWeightField,
   defaultAmountsForRow,
   forecastAmountInRowUnit,
+  hasShareAmount,
   kgPerRowUnit,
   pricePerRowUnit,
   planningRowForecastUnit,
@@ -77,6 +78,31 @@ describe("forecastAmountInRowUnit", () => {
         forecast_available_amount: null,
       }),
     ).toBe(0);
+  });
+});
+
+describe("hasShareAmount", () => {
+  const ownCell = "day_d1_variation_v1";
+  const backupCell = "backup_day_d1_variation_v1";
+
+  it("finds an amount in the row's own cells", () => {
+    expect(hasShareAmount({ key: "r", [ownCell]: "0.500" })).toBe(true);
+    expect(hasShareAmount({ key: "r", [`${ownCell}_tour_1`]: 2 })).toBe(true);
+    expect(hasShareAmount({ key: "r", [`${ownCell}_station_s1`]: "1" })).toBe(true);
+  });
+
+  it("tells the backup's amounts from the row's own", () => {
+    expect(hasShareAmount({ key: "r", [backupCell]: "0.500" })).toBe(false);
+    expect(hasShareAmount({ key: "r", [backupCell]: "0.500" }, "backup_")).toBe(true);
+    expect(hasShareAmount({ key: "r", [ownCell]: "0.500" }, "backup_")).toBe(false);
+  });
+
+  it.each(["0", 0, "0.000", "", null, undefined])("counts %o as no amount", (value) => {
+    expect(hasShareAmount({ key: "r", [ownCell]: value })).toBe(false);
+  });
+
+  it("leaves out the day's planned total, which is no amount per share", () => {
+    expect(hasShareAmount({ key: "r", day_d1_planned_amount: 12 })).toBe(false);
   });
 });
 

@@ -64,6 +64,7 @@ import {
   getDayName,
   isDayInPast,
 } from "@shared/utils";
+import { withoutFloatNoise } from "@shared/utils/amountFormat";
 
 const shareArticleFilters = {
   is_harvest_share_article: true,
@@ -88,12 +89,6 @@ export interface AdditionalTheoreticalSummaryListConfig {
   additionalColumnTitleKey: string;
   additionalTooltipKey: string;
   amountColumnTitleKey: string;
-  /**
-   * dataIndex for the computed total-amount text column. The page-specific
-   * PDF reads this exact key (``computed_total_wash_amount_text`` /
-   * ``computed_total_clean_amount_text``), so it stays configurable.
-   */
-  totalAmountTextField: string;
   /** Render the page-specific PDF download button. */
   renderPdf: (
     data: TableRecord[] | null,
@@ -132,7 +127,6 @@ export default function AdditionalTheoreticalSummaryList(
     additionalColumnTitleKey,
     additionalTooltipKey,
     amountColumnTitleKey,
-    totalAmountTextField,
     renderPdf,
     renderMobileCard,
   } = config;
@@ -217,13 +211,19 @@ export default function AdditionalTheoreticalSummaryList(
       const additional = parseNumber(record[additionalField]);
 
       const stillInStockAmount = Math.max(inStock, 0);
-      const toProcessAmount = Math.max(theoretical - stillInStockAmount, 0);
-      const totalAmount = Math.max(toProcessAmount + additional, 0);
+      // Without float noise, or an amount covered by the stock would leave a
+      // line of 0.
+      const toProcessAmount = Math.max(
+        withoutFloatNoise(theoretical - stillInStockAmount),
+        0,
+      );
+      const totalAmount = Math.max(
+        withoutFloatNoise(toProcessAmount + additional),
+        0,
+      );
 
       const unit = record.unit as string;
       const unitLabel = getUnitLabel(unit);
-      // Formatting at the unit's precision also drops float noise such as
-      // 0.1 + 0.3 = 0.4000000000000001.
       const totalAmountFigures = totalAmount
         ? formatAmountForUnit(totalAmount, unit, format)
         : "";
@@ -244,7 +244,7 @@ export default function AdditionalTheoreticalSummaryList(
         computed_still_in_stock: stillInStockAmount,
         computed_to_process: toProcessAmount,
         computed_article_with_size: articleWithSize,
-        [totalAmountTextField]: totalAmountText,
+        computed_total_amount_with_unit_text: totalAmountText,
         // The total without its unit, which the printed list sets apart.
         computed_total_amount_text: totalAmountFigures,
         computed_unit_label: getUnitLabelPure(unit, tenantT),
@@ -254,7 +254,6 @@ export default function AdditionalTheoreticalSummaryList(
     data,
     theoreticalField,
     additionalField,
-    totalAmountTextField,
     getUnitLabel,
     tenantT,
     format,
@@ -359,8 +358,8 @@ export default function AdditionalTheoreticalSummaryList(
       },
       {
         title: <>{t(amountColumnTitleKey)}</>,
-        dataIndex: totalAmountTextField,
-        key: totalAmountTextField,
+        dataIndex: "computed_total_amount_with_unit_text",
+        key: "computed_total_amount_with_unit_text",
         inputType: "text",
         required: false,
         width: "8em",
@@ -379,7 +378,6 @@ export default function AdditionalTheoreticalSummaryList(
       t,
       theoreticalField,
       additionalField,
-      totalAmountTextField,
       theoreticalColumnTitleKey,
       toProcessColumnTitleKey,
       additionalColumnTitleKey,

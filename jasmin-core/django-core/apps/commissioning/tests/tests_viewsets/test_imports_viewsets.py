@@ -430,7 +430,7 @@ class TestShareImportBatchViewSet:
         (added,) = resp.data["diff_report"]["added"]
         variation = world["variation"]
         assert added["variation_label"] == (
-            f"{variation.share_type.name} - {variation.size}"
+            f"{variation.share_type.name} {variation.size}"
         )
         assert added["station_name"] == (
             world["station"].short_name or str(world["station"])

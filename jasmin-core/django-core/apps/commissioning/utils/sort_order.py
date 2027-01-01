@@ -30,7 +30,7 @@ def share_type_ranks(
             share_type.is_additional_share_type,
             sort_order,
             size_order,
-            share_type.name or "",
+            alphabetical_key(share_type.name or ""),
             str(share_type.id),
         )
         existing = rank_keys.get(share_type.id)

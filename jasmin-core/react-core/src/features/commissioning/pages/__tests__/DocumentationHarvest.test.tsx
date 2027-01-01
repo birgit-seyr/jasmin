@@ -91,6 +91,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
       queryKey(summaryPath, params),
     useCommissioningStoragesList: queryHook("storages", api.storages),
     useCommissioningShareArticlesList: queryHook("share_articles", api.shareArticles),
+    getCommissioningShareArticlesListQueryKey: (params?: unknown) => queryKey("share_articles", params),
     commissioningHarvestCreate: api.create,
     commissioningHarvestPartialUpdate: api.update,
     commissioningHarvestDestroy: api.destroy,
@@ -800,6 +801,17 @@ describe("DocumentationHarvest bulk actions", () => {
     await select("Lettuce");
     await select("Radishes");
     expect(setAsExpected).toBeDisabled();
+  });
+
+  it("says why setting as expected is refused and shows the amount entered meanwhile", async () => {
+    api.setAsExpected.mockRejectedValueOnce(refusal("Another amount was entered."));
+    renderPage();
+    await screen.findByText("Lettuce");
+    await select("Lettuce");
+    replaceHarvest(LETTUCE_ROW.id, { harvest_amount: "12.00" });
+    await userEvent.click(screen.getByRole("button", { name: SET_AS_EXPECTED }));
+    expect(await screen.findByText("Another amount was entered.")).toBeInTheDocument();
+    await waitFor(() => expect(cellOf("Lettuce", ACTUAL)).toHaveTextContent(amountText(12)));
   });
 
   it("says why when finalizing is refused", async () => {

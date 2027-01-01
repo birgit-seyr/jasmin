@@ -174,7 +174,7 @@ describe("PackingBoxesMatrixPDF", () => {
         "commissioning.size",
         "commissioning.S",
         "commissioning.M",
-        "Bread·commissioning.S",
+        "Bread commissioning.S",
         "Honey",
         "commissioning.note",
         "commissioning.done",
@@ -190,7 +190,7 @@ describe("PackingBoxesMatrixPDF", () => {
     const { container: coded, unmount } = renderPackingList();
     const codedLabels = columnLabels(coded);
     expect(codedLabels.fontSizeOf("commissioning.M")).toBe(13.5);
-    expect(codedLabels.fontSizeOf("Bread·commissioning.S")).toBe(7.5);
+    expect(codedLabels.fontSizeOf("Bread commissioning.S")).toBe(7.5);
     unmount();
 
     const { container: named } = renderPackingList({
@@ -201,7 +201,7 @@ describe("PackingBoxesMatrixPDF", () => {
     expect(namedLabels.fontSizeOf("Familienkiste")).toBeLessThanOrEqual(10);
     expect(namedLabels.fontSizeOf("Familienkiste")).toBeGreaterThanOrEqual(6);
     // The add-on's size stands on a line of its own.
-    expect(namedLabels.fontSizeOf("Bread· klein")).toBe(7.5);
+    expect(namedLabels.fontSizeOf("Bread klein")).toBe(7.5);
     expect(namedLabels.widths).toEqual(codedLabels.widths);
   });
 
@@ -329,7 +329,7 @@ describe("DeliveryStationsOverviewPDF", () => {
     const [groupRow, labels] = fixedRows(firstTour);
     expect(groupRow!.textContent).toBe("Veg");
     expect(labels!.textContent).toBe(
-      "commissioning.delivery_stationcommissioning.Scommissioning.MBread·commissioning.SHoney",
+      "commissioning.delivery_stationcommissioning.Scommissioning.MBread commissioning.SHoney",
     );
   });
 

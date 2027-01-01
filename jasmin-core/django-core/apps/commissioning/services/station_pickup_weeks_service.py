@@ -17,6 +17,7 @@ from django.db.models import Q
 
 from ..models import ShareDelivery, ShareTypeVariation
 from ..utils.share_type_variation_amounts import VirtualComponents
+from ..utils.sort_order import alphabetical_key
 from .packing_list_boxes_matrix_service import PackingListBoxesMatrixService
 from .target_weights import TargetWeights, target_weights_for
 
@@ -92,7 +93,8 @@ class StationPickupWeeksService(PackingListBoxesMatrixService):
                 "weeks": [entry or _NO_BOXES for entry in member_weeks[member_id]],
             }
             for member_id in sorted(
-                member_names, key=lambda member_id: member_names[member_id].lower()
+                member_names,
+                key=lambda member_id: alphabetical_key(member_names[member_id]),
             )
         ]
         return {

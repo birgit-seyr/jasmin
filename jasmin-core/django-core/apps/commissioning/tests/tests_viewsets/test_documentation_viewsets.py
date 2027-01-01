@@ -1224,6 +1224,74 @@ class TestBulkSetAsExpected:
         resp = api_client.post(URL_PURCHASE_BULK_SET_EXPECTED, bad, format="json")
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
 
+    @staticmethod
+    def _item(kind, article_id, storage_id, **extra):
+        return {
+            "id": article_id,
+            "year": 2026,
+            "delivery_week": 15,
+            f"theoretical_{kind}_amount": "10",
+            f"theoretical_{kind}_unit": "KG",
+            f"theoretical_{kind}_size": "M",
+            "storage": storage_id,
+            **({"day_number": 1} if kind == "harvest" else {}),
+            **extra,
+        }
+
+    @pytest.mark.parametrize(
+        ("kind", "url", "model"),
+        [
+            ("harvest", URL_HARVEST_BULK_SET_EXPECTED, Harvest),
+            ("purchase", URL_PURCHASE_BULK_SET_EXPECTED, Purchase),
+        ],
+    )
+    def test_an_unknown_storage_refuses_every_row(
+        self, api_client, tenant, kind, url, model
+    ):
+        article = ShareArticleFactory()
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+
+        resp = api_client.post(
+            url,
+            {
+                "selectedData": [
+                    self._item(kind, article.id, storage.id),
+                    self._item(kind, ShareArticleFactory().id, "unknown"),
+                ]
+            },
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_404_NOT_FOUND, resp.data
+        assert resp.data["code"] == "storage.not_found"
+        assert not model.objects.filter(share_article=article).exists()
+
+    def test_a_harvest_entered_meanwhile_is_named_and_kept(self, api_client, tenant):
+        harvest = HarvestFactory(amount=Decimal("12"))
+        item = self._item("harvest", harvest.share_article_id, harvest.storage_id)
+
+        resp = api_client.post(
+            URL_HARVEST_BULK_SET_EXPECTED, {"selectedData": [item]}, format="json"
+        )
+
+        assert resp.status_code == status.HTTP_409_CONFLICT, resp.data
+        assert resp.data["code"] == "documentation.amount_differs"
+        assert resp.data["details"] == {"article": harvest.share_article.name}
+        harvest.refresh_from_db()
+        assert harvest.amount == Decimal("12")
+
+    @pytest.mark.parametrize("day_number", [-1, 7])
+    def test_a_day_outside_the_week_is_refused(self, api_client, tenant, day_number):
+        article = ShareArticleFactory()
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        item = self._item("harvest", article.id, storage.id, day_number=day_number)
+
+        resp = api_client.post(
+            URL_HARVEST_BULK_SET_EXPECTED, {"selectedData": [item]}, format="json"
+        )
+
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST, resp.data
+
 
 # ---------------------------------------------------------------------------
 # DocumentationSummaryViewSet — summary / add_additional / update_additional

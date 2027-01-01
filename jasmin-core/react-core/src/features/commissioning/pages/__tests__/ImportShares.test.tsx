@@ -437,7 +437,7 @@ describe("ImportShares batch on screen", () => {
           {
             variation_id: "VaRiAtIoN001",
             delivery_station_day_id: "StAtIoNdAy01",
-            variation_label: "Gemüse - M",
+            variation_label: "Gemüse M",
             station_name: "Hofladen",
             delivery_day_number: 2,
             quantity: 4,
@@ -459,7 +459,7 @@ describe("ImportShares batch on screen", () => {
 
     await user.click(screen.getByText("import_shares.preview_btn"));
 
-    expect(await screen.findByText("size of Gemüse - M")).toBeInTheDocument();
+    expect(await screen.findByText("size of Gemüse M")).toBeInTheDocument();
     // The weekday in the reader's language, from the stored day number.
     expect(screen.getByText("delivery.mi - Hofladen")).toBeInTheDocument();
     expect(screen.queryByText("VaRiAtIoN001")).not.toBeInTheDocument();

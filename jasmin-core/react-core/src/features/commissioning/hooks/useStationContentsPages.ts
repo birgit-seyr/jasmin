@@ -42,7 +42,7 @@ export function useStationContentsPages(
   const { enabled: marksOrganic, controlNumber } = useOrganicGate();
   const packingMode = getSetting("packing_mode", "BOXES") as PackingModeEnum;
   const showsSellers = Boolean(
-    getSetting("show_seller_name_of_share_article_in_share_for_member_on_page"),
+    getSetting("show_seller_name_on_station_notices"),
   );
   const isPast = isWeekInPast(year, week);
 

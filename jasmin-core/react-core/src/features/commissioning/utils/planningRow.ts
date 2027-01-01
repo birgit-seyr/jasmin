@@ -7,6 +7,7 @@
 import type { ShareArticle } from "@shared/api/generated/models";
 import { UnitEnum, VegetableSizeEnum } from "@shared/api/generated/models";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
+import { parseDayVariationKey } from "../hooks/columns/columnKeys";
 
 /** The row's unit (`KG`, `PCS`, `BUNCH`, …), or undefined on a row without one. */
 export function planningRowUnit(record: TableRecord): string | undefined {
@@ -43,6 +44,18 @@ export function forecastIsSufficient(record: TableRecord): boolean {
     (record.forecast_available_amount === null ||
       record.forecast_available_amount === undefined ||
       record.forecast_available_amount === "")
+  );
+}
+
+/**
+ * Whether one of the row's amounts per share is above 0; with the prefix
+ * `backup_`, one of its backup's.
+ */
+export function hasShareAmount(record: TableRecord, prefix = ""): boolean {
+  return Object.entries(record).some(
+    ([key, value]) =>
+      parseDayVariationKey(key)?.prefix === prefix &&
+      (parseFloat(String(value)) || 0) > 0,
   );
 }
 

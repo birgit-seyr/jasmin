@@ -209,7 +209,7 @@ function usePackingStationChoice(usesExternalDemand: boolean) {
  * Columns are the distinct box COMBINATIONS that actually occur — a base box
  * (non-additional share) plus the add-ons ("Zusatz") packed into it — derived
  * server-side from the week's subscriptions. Each combination header shows the
- * base size with a superscript badge per add-on (short_name·size). Rows are
+ * base size with a superscript badge per add-on (short_name size). Rows are
  * share_articles; each cell is the per-box quantity of that article in that
  * combination. The pinned first row is the box count per combination.
  *

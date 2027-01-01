@@ -416,6 +416,33 @@ class TestSetAsExpected:
         placeholder.refresh_from_db()
         assert placeholder.amount is None
 
+    @pytest.mark.usefixtures("tenant")
+    @pytest.mark.parametrize("seller_sent", ["its own", "null", "none"])
+    @pytest.mark.parametrize("stored", [Decimal("5"), Decimal("8")])
+    def test_a_purchase_entered_meanwhile_keeps_its_amount(
+        self, api_client, article, storage, seller_sent, stored
+    ):
+        """Another amount than the expected one is refused, the same one is not."""
+        seller = None if seller_sent == "null" else ResellerFactory()
+        bought = _row(article, storage, seller, stored)
+        sent = {} if seller_sent == "none" else {"seller": seller and str(seller.id)}
+
+        resp = api_client.post(
+            BULK_URL,
+            {"selectedData": [self._item(article, storage, **sent)]},
+            format="json",
+        )
+
+        if stored == Decimal("8"):
+            assert resp.status_code == status.HTTP_204_NO_CONTENT, resp.data
+        else:
+            assert resp.status_code == status.HTTP_409_CONFLICT, resp.data
+            assert resp.data["code"] == "documentation.amount_differs"
+            assert resp.data["details"] == {"article": article.name}
+        bought.refresh_from_db()
+        assert bought.amount == stored
+        assert _slot(article).count() == 1
+
 
 def _planned(article, storage, seller, amount, note=""):
     return TheoreticalPurchaseFactory(

@@ -86,10 +86,10 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
   const summaryPath = "documentation_summary/summary";
   return {
     useCommissioningDocumentationSummarySummaryRetrieve: queryHook(summaryPath, api.summary),
-    getCommissioningDocumentationSummarySummaryRetrieveQueryKey: (params?: unknown) =>
-      queryKey(summaryPath, params),
+    getCommissioningDocumentationSummarySummaryRetrieveQueryKey: (params?: unknown) => queryKey(summaryPath, params),
     useCommissioningStoragesList: queryHook("storages", api.storages),
     useCommissioningShareArticlesList: queryHook("share_articles", api.shareArticles),
+    getCommissioningShareArticlesListQueryKey: (params?: unknown) => queryKey("share_articles", params),
     useCommissioningResellersList: queryHook("resellers", api.sellers),
     useCommissioningResellersRetrieve: queryHook("resellers/detail", api.seller),
     commissioningResellersPartialUpdate: (id: string, seller: unknown) => api.updateSeller(id, seller),
@@ -913,16 +913,16 @@ describe("DocumentationPurchase taking over expected purchases", () => {
     expect(takeOverButton()).toBeDisabled();
   });
 
-  it("tells the office why taking over the expected purchases failed", async () => {
-    silenceConsoleErrors();
-    const message = "The storage takes no purchases.";
-    api.setAsExpected.mockRejectedValue(httpError(400, { code: "validation_error", message }));
+  it("says why taking over the expected purchases failed and shows the amount entered meanwhile", async () => {
+    const message = "Another amount was entered.";
+    api.setAsExpected.mockRejectedValue(httpError(409, { code: "validation_error", message }));
     renderPage();
     await listed();
     await tick("Onions");
+    changeRows(41, (row) => (row.id === ONIONS_EXPECTED.id ? { ...row, purchase_amount: "12.00" } : undefined));
     await userEvent.click(takeOverButton());
     expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(cellOf(rowOf("Onions"), ACTUAL).textContent).toBe("");
+    await waitFor(() => expect(cellOf(rowOf("Onions"), ACTUAL)).toHaveTextContent("12,00"));
   });
 });
 

@@ -140,7 +140,7 @@ describe("useBoxCombinationColumns layout", () => {
     expect(layout(groups)).toEqual([
       [
         "GEM",
-        ["commissioning.M", "commissioning.MHONIG·commissioning.M", "commissioning.MHONIG·commissioning.MBROT·commissioning.L"],
+        ["commissioning.M", "commissioning.MHONIG commissioning.M", "commissioning.MHONIG commissioning.MBROT commissioning.L"],
       ],
     ]);
   });
@@ -152,7 +152,7 @@ describe("useBoxCombinationColumns layout", () => {
     ]);
 
     expect(layout(groups)).toEqual([
-      ["GEM", ["commissioning.SBROT·commissioning.L", "Family boxHONIG·Jar"]],
+      ["GEM", ["commissioning.SBROT commissioning.L", "Family boxHONIG Jar"]],
     ]);
   });
 
@@ -166,7 +166,7 @@ describe("useBoxCombinationColumns layout", () => {
     expect(layout(groups)).toEqual([
       ["GEM", ["commissioning.M"]],
       ["OBST", ["commissioning.M"]],
-      [NO_BASE, [`${NO_BASE}HONIG·commissioning.M`]],
+      [NO_BASE, [`${NO_BASE}HONIG commissioning.M`]],
     ]);
     expect(groups[2]!.key).toBe("group___none__");
   });
@@ -189,7 +189,7 @@ describe("useBoxCombinationColumns layout", () => {
     expect(codes!.width).toBe("5em");
     expect(parseFloat(String(namedBase!.width))).toBeGreaterThan(textWidth(longName));
     expect(parseFloat(String(namedAddOn!.width))).toBeGreaterThan(
-      textWidth("L") + 0.7 * textWidth(`HONIG·${longName}`),
+      textWidth("L") + 0.7 * textWidth(`HONIG ${longName}`),
     );
   });
 

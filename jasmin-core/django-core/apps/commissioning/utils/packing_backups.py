@@ -7,6 +7,8 @@ from collections.abc import Hashable, Mapping
 from decimal import Decimal
 from typing import Any, NamedTuple
 
+from .sort_order import create_share_article_sorter
+
 # What a ``ShareContent.values()`` needs for its backup, besides ``unit``.
 BACKUP_COLUMNS = (
     "backup_share_article_id",
@@ -19,14 +21,22 @@ BACKUP_COLUMNS = (
 # variation_id -> the amount of each content row that plans the backup
 _AmountsByVariation = dict[str, list[Decimal]]
 
+_article_order = create_share_article_sorter()
+
 
 class BackupArticle(NamedTuple):
-    """Sorts by name; ``_asdict()`` gives the fields of the response."""
+    """``_asdict()`` gives the fields of the response."""
 
     share_article_name: str
     unit: str
     size: str
     share_article_id: str
+
+
+def backup_order(backup: BackupArticle) -> tuple[Any, ...]:
+    """The backup's place among the backups of its row: where its article
+    stands on the other lists, two articles of one name by id."""
+    return (_article_order(backup._asdict()), backup.share_article_id)
 
 
 def backup_article(content: Mapping[str, Any]) -> BackupArticle | None:
@@ -74,7 +84,7 @@ class PackingBackups:
         its key and the variations packed into it."""
         backups = self._amounts.get(row_key, {})
         rows = []
-        for backup in sorted(backups):
+        for backup in sorted(backups, key=backup_order):
             by_variation = backups[backup]
             amounts = {
                 column_key: self._column_amount(row_key, by_variation, variation_ids)

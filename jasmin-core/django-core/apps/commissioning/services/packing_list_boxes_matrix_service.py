@@ -57,6 +57,7 @@ from ..utils.packing_backups import BACKUP_COLUMNS, PackingBackups
 from ..utils.packing_divergence import record_amount
 from ..utils.packing_queries import packing_share_contents
 from ..utils.share_type_variation_amounts import VirtualComponents
+from ..utils.sort_order import alphabetical_key, create_share_article_sorter
 from .target_weights import TargetWeights, target_weights_in_week
 
 # (article_id, unit, size, variation_id) -> per-box amount
@@ -185,7 +186,7 @@ class PackingListBoxesMatrixService:
         columns = cls._build_columns(combinations, variation_by_id)
         rows: list[dict[str, Any]] = []
         for member_id in sorted(
-            member_names, key=lambda mid: member_names[mid].lower()
+            member_names, key=lambda mid: alphabetical_key(member_names[mid])
         ):
             row: dict[str, Any] = {"id": member_id, "name": member_names[member_id]}
             for signature, count in member_signature_counts[member_id].items():
@@ -347,7 +348,10 @@ class PackingListBoxesMatrixService:
             if mode == "stations":
                 for key in sorted(
                     day_station_keys,
-                    key=lambda k: (station_meta[k][2] or 0, station_meta[k][1] or ""),
+                    key=lambda k: (
+                        station_meta[k][2] or 0,
+                        alphabetical_key(station_meta[k][1] or ""),
+                    ),
                 ):
                     _tour, station_name, _order = station_meta[key]
                     rows.append(
@@ -892,7 +896,11 @@ class PackingListBoxesMatrixService:
             )
         ranked = sorted(
             share_types.values(),
-            key=lambda st: (min_sort[st.id], st.name or "", str(st.id)),
+            key=lambda st: (
+                min_sort[st.id],
+                alphabetical_key(st.name or ""),
+                str(st.id),
+            ),
         )
         return {st.id: index for index, st in enumerate(ranked)}
 
@@ -907,7 +915,7 @@ class PackingListBoxesMatrixService:
                 share_types[share_type.id] = share_type
         ranked = sorted(
             share_types.values(),
-            key=lambda st: (st.name or "", str(st.id)),
+            key=lambda st: (alphabetical_key(st.name or ""), str(st.id)),
         )
         return {st.id: index for index, st in enumerate(ranked)}
 
@@ -945,17 +953,12 @@ class PackingListBoxesMatrixService:
                 variation_ids.append(column["base_variation_id"])
             column_variations.append((column["key"], variation_ids))
 
-        # Row order: base articles first (alphabetical by name), then the
-        # Zusatz-only articles (alphabetical). ``_has_base`` is set in
-        # ``_collect_amounts``; unit/size are stable tie-breakers.
+        # Row order: base articles first, then the Zusatz-only ones, each by
+        # name, unit and size. ``_has_base`` is set in ``_collect_amounts``.
+        article_order = create_share_article_sorter()
         ordered_meta = sorted(
             article_meta.items(),
-            key=lambda item: (
-                not item[1]["_has_base"],
-                item[1]["share_article_name"].lower(),
-                item[1]["unit"],
-                item[1]["size"],
-            ),
+            key=lambda item: (not item[1]["_has_base"], article_order(item[1])),
         )
 
         rows: list[dict[str, Any]] = []

@@ -79,8 +79,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
   const { useQuery } = await import("@tanstack/react-query");
   const queryKey = (path: string, params?: unknown) => [
-    `/api/commissioning/${path}/`,
-    ...(params ? [params] : []),
+    `/api/commissioning/${path}/`, ...(params ? [params] : []),
   ];
   const queryHook = (path: string, request: (params: unknown) => unknown) =>
     function useGeneratedQuery(params?: unknown, options?: { query?: { enabled?: boolean } }) {
@@ -92,6 +91,7 @@ vi.mock("@shared/api/generated/commissioning/commissioning", async () => {
     getCommissioningWasteListQueryKey: (params?: unknown) => queryKey("waste", params),
     useCommissioningStoragesList: queryHook("storages", api.storages),
     useCommissioningShareArticlesList: queryHook("share_articles", api.shareArticles),
+    getCommissioningShareArticlesListQueryKey: (params?: unknown) => queryKey("share_articles", params),
     commissioningWasteCreate: (waste: unknown) => api.create(waste),
     commissioningWastePartialUpdate: (id: string, waste: unknown) => api.update(id, waste),
     commissioningWasteDestroy: (id: string) => api.destroy(id),

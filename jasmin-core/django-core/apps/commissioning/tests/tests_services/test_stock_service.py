@@ -3,10 +3,12 @@ StockService.get_current_stock_without_projection."""
 
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils.timezone import make_aware
 from isoweek import Week
 
@@ -445,3 +447,211 @@ class TestGetCurrentStockWithoutProjection:
 
         # The snapshots are scoped as well as the movements.
         assert {key[0] for key in result} == {str(wanted.pk)}
+
+
+def _moved(article, storage, amount, date):
+    """A movement that is no count: an inventory row without a counted amount
+    needs no source."""
+    MovementShareArticleFactory(
+        share_article=article,
+        storage=storage,
+        amount=Decimal(amount),
+        movement_type="INVENTORY",
+        date=date,
+    )
+
+
+def _snapshot(article, storage, balance, date):
+    StockSnapshotFactory(
+        share_article=article,
+        storage=storage,
+        balance=Decimal(balance),
+        snapshot_date=date,
+    )
+
+
+def _count(article, storage, balance, date):
+    """A count whose own correction of 999 would show if it were added again."""
+    MovementShareArticleFactory(
+        share_article=article,
+        storage=storage,
+        amount=Decimal("999"),
+        counted_amount=Decimal(balance),
+        movement_type="INVENTORY",
+        date=date,
+    )
+
+
+def _stock_by_storage(result):
+    return {
+        storage_id: row["theoretical_current_stock"]
+        for (_, _, _, storage_id), row in result.items()
+    }
+
+
+@pytest.mark.django_db
+class TestMovementsAfterTheKnownBalance:
+    """The running balance is the latest snapshot or count plus the movements
+    after it. The days read here have no count of their own."""
+
+    @pytest.mark.parametrize("known_balance", [_snapshot, _count])
+    def test_a_missing_storage_is_an_entity_of_its_own(self, tenant, known_balance):
+        article = ShareArticleFactory()
+        known_later, never_known = StorageFactory(), StorageFactory()
+
+        known_balance(article, None, "50", _dt(2026, 15, 0, hour=8))
+        _moved(article, None, "100", _dt(2026, 15, 0, hour=10))
+        known_balance(article, None, "10", _dt(2026, 15, 0, hour=12))
+        _moved(article, None, "4", _dt(2026, 15, 1, hour=12))
+
+        _moved(article, known_later, "7", _dt(2026, 15, 0, hour=8))
+        known_balance(article, known_later, "20", _dt(2026, 15, 1, hour=18))
+
+        _moved(article, never_known, "3", _dt(2026, 15, 0, hour=8))
+
+        result = StockService.get_theoretical_current_stock(2026, 15, 2)
+
+        assert _stock_by_storage(result) == {
+            None: 14.0,
+            str(known_later.pk): 20.0,
+            str(never_known.pk): 3.0,
+        }
+
+    @pytest.mark.parametrize("other", [{"unit": "PCS"}, {"size": "L"}])
+    def test_a_balance_covers_only_its_own_unit_and_size(self, tenant, other):
+        article, storage = ShareArticleFactory(), StorageFactory()
+        MovementShareArticleFactory(
+            share_article=article,
+            storage=storage,
+            amount=Decimal("7"),
+            movement_type="INVENTORY",
+            date=_dt(2026, 15, 0, hour=8),
+            **other,
+        )
+        _snapshot(article, storage, "50", _dt(2026, 15, 0))
+        _count(article, storage, "80", _dt(2026, 15, 1))
+
+        result = StockService.get_theoretical_current_stock(2026, 15, 2)
+
+        other_key = (
+            str(article.pk),
+            other.get("unit", "KG"),
+            other.get("size", "M"),
+            str(storage.pk),
+        )
+        assert {
+            key: row["theoretical_current_stock"] for key, row in result.items()
+        } == {
+            (str(article.pk), "KG", "M", str(storage.pk)): 80.0,
+            other_key: 7.0,
+        }
+
+    def test_a_movement_at_the_snapshots_moment_is_in_it(self, tenant):
+        article, storage = ShareArticleFactory(), StorageFactory()
+        moment = _dt(2026, 15, 0)
+        _moved(article, storage, "30", moment)
+        _snapshot(article, storage, "50", moment)
+        _moved(article, storage, "1", moment + timedelta(seconds=1))
+
+        result = StockService.get_theoretical_current_stock(2026, 15, 2)
+
+        assert _stock_by_storage(result) == {str(storage.pk): 51.0}
+
+    @pytest.mark.parametrize(
+        ("snapshot_day", "count_day", "expected"),
+        [(0, 2, 81.0), (2, 0, 51.0), (2, 2, 51.0)],
+        ids=["count later", "snapshot later", "same moment: the snapshot"],
+    )
+    def test_the_later_of_snapshot_and_count_holds(
+        self, tenant, snapshot_day, count_day, expected
+    ):
+        article, storage = ShareArticleFactory(), StorageFactory()
+        _snapshot(article, storage, "50", _dt(2026, 15, snapshot_day))
+        _count(article, storage, "80", _dt(2026, 15, count_day))
+        _moved(article, storage, "5", _dt(2026, 15, 1))
+        _moved(article, storage, "1", _dt(2026, 15, 2, hour=18))
+
+        result = StockService.get_theoretical_current_stock(2026, 15, 3)
+
+        assert _stock_by_storage(result) == {str(storage.pk): expected}
+
+    def test_a_balance_known_after_the_day_covers_nothing(self, tenant):
+        article, storage = ShareArticleFactory(), StorageFactory()
+        _moved(article, storage, "5", _dt(2026, 15, 1))
+        _snapshot(article, storage, "50", _dt(2026, 15, 3))
+        _count(article, storage, "80", _dt(2026, 15, 4))
+
+        result = StockService.get_theoretical_current_stock(2026, 15, 2)
+
+        assert _stock_by_storage(result) == {str(storage.pk): 5.0}
+
+    def test_entities_without_a_movement_to_add_stay_in_the_result(self, tenant):
+        article = ShareArticleFactory()
+        only_zero, only_before, no_movement = (StorageFactory() for _ in range(3))
+        _moved(article, only_zero, "0", _dt(2026, 15, 1))
+        _moved(article, only_before, "30", _dt(2026, 15, 0, hour=8))
+        _snapshot(article, only_before, "0", _dt(2026, 15, 1))
+        _snapshot(article, no_movement, "6", _dt(2026, 15, 1))
+
+        result = StockService.get_theoretical_current_stock(2026, 15, 2)
+
+        assert _stock_by_storage(result) == {
+            str(only_zero.pk): 0.0,
+            str(only_before.pk): 0.0,
+            str(no_movement.pk): 6.0,
+        }
+
+    def test_amounts_add_up_exactly(self, tenant):
+        """As floats, three times 0.1 is 0.30000000000000004."""
+        article, storage = ShareArticleFactory(), StorageFactory()
+        for hour in (8, 9, 10):
+            _moved(article, storage, "0.1", _dt(2026, 15, 1, hour=hour))
+
+        result = StockService.get_theoretical_current_stock(2026, 15, 2)
+
+        assert _stock_by_storage(result) == {str(storage.pk): 0.3}
+
+    def test_the_scope_takes_several_articles_and_one_storage(self, tenant):
+        tomatoes, carrots, onions = (ShareArticleFactory() for _ in range(3))
+        storage, other_storage = StorageFactory(), StorageFactory()
+        for article in (tomatoes, carrots, onions):
+            for place in (storage, other_storage):
+                _moved(article, place, "30", _dt(2026, 15, 0, hour=8))
+                _moved(article, place, "2", _dt(2026, 15, 1))
+        _snapshot(tomatoes, storage, "10", _dt(2026, 15, 0))
+        _count(carrots, storage, "20", _dt(2026, 15, 0))
+
+        result = StockService.get_theoretical_current_stock(
+            2026,
+            15,
+            2,
+            storage=str(storage.pk),
+            entity_filter={"share_article_id": [tomatoes.pk, carrots.pk]},
+        )
+
+        assert {
+            key: row["theoretical_current_stock"] for key, row in result.items()
+        } == {
+            (str(tomatoes.pk), "KG", "M", str(storage.pk)): 12.0,
+            (str(carrots.pk), "KG", "M", str(storage.pk)): 22.0,
+        }
+
+    def test_the_queries_do_not_grow_with_the_movements(self, tenant):
+        article, storage = ShareArticleFactory(), StorageFactory()
+
+        def add_a_day(day):
+            _moved(article, storage, "1", _dt(2026, 14, day, hour=8))
+            _snapshot(article, storage, "10", _dt(2026, 14, day, hour=10))
+            _count(article, storage, "20", _dt(2026, 14, day, hour=12))
+            _moved(article, storage, "1", _dt(2026, 14, day, hour=14))
+
+        add_a_day(0)
+        with CaptureQueriesContext(connection) as few:
+            StockService.get_theoretical_current_stock(2026, 15, 2)
+        for day in range(1, 7):
+            add_a_day(day)
+        with CaptureQueriesContext(connection) as many:
+            result = StockService.get_theoretical_current_stock(2026, 15, 2)
+
+        assert len(many) == len(few)
+        assert _stock_by_storage(result) == {str(storage.pk): 21.0}

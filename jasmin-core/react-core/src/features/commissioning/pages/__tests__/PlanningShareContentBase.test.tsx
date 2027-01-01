@@ -130,8 +130,8 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
 }));
 
 vi.mock("@features/commissioning/modals", () => ({
-  BackupModal: ({ open }: { open: boolean }) =>
-    open ? <div data-testid="backup-modal" /> : null,
+  BackupModal: ({ open, readOnly }: { open: boolean; readOnly?: boolean }) =>
+    open ? <div data-testid="backup-modal" data-read-only={String(readOnly)} /> : null,
 }));
 
 vi.mock("@features/commissioning/components/AddShareArticleEntry", () => ({
@@ -387,6 +387,39 @@ describe("PlanningShareContentBase", () => {
     expect(
       screen.queryByRole("button", { name: "commissioning.finalize" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("lets a backup be entered this week, and a past week's stored one only be read", async () => {
+    renderPage();
+    const openBackupOf = async (fields: Record<string, unknown>) => {
+      const column = grid().columns.find(({ key }) => key === "backup");
+      const row = { ...PLANNING_ROWS[0], key: "row-carrot", ...fields };
+      const cell = render(<>{column!.render!(undefined, row, 0)}</>);
+      const button = cell.container.querySelector("button");
+      if (button) await userEvent.click(button);
+      cell.unmount();
+      return button !== null;
+    };
+
+    expect(await openBackupOf({})).toBe(true);
+    expect(screen.getByTestId("backup-modal")).toHaveAttribute("data-read-only", "false");
+
+    await userEvent.click(screen.getByRole("button", { name: "previous year" }));
+    expect(await openBackupOf({})).toBe(false);
+    expect(await openBackupOf({ backup_share_article: "art-apple" })).toBe(true);
+    expect(screen.getByTestId("backup-modal")).toHaveAttribute("data-read-only", "true");
+  });
+
+  it("shows only the rows with an amount of their own once asked for the planned ones", async () => {
+    const unplanned = { id: "row-empty", share_article: "art-apple", unit: "KG", size: "M" };
+    const backupOnly = { ...unplanned, id: "row-backup", "backup_day_dtue_variation_vsmall": 0.5 };
+    api.planningList.mockReturnValue(settled([PLANNING_ROWS[0], unplanned, backupOnly]));
+    renderPage();
+    expect(grid().initialData).toHaveLength(3);
+
+    await userEvent.click(screen.getByRole("switch", { name: "commissioning.show_only_planned" }));
+
+    expect(grid().initialData?.map((row) => row.id)).toEqual(["row-carrot"]);
   });
 
   it("offers finalizing where members see the planned contents", () => {

@@ -27,7 +27,7 @@ function washRow(overrides: Partial<TableRecord> = {}): TableRecord {
     id: "w-leeks",
     share_article_name: "Leeks",
     size: "M",
-    computed_total_wash_amount_text: "12,50 kg",
+    computed_total_amount_with_unit_text: "12,50 kg",
     note: "Trim the roots",
     ...overrides,
   };
@@ -60,7 +60,9 @@ describe("WashingMobileCard contents", () => {
   });
 
   it("leaves out the wash amount and the note where the row has none", () => {
-    renderCard(washRow({ computed_total_wash_amount_text: "", note: null }));
+    renderCard(
+      washRow({ computed_total_amount_with_unit_text: "", note: null }),
+    );
 
     const lines = Array.from(
       card().querySelector(".mobile-card-content")!.children,

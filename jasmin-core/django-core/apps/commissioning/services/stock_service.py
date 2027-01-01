@@ -4,7 +4,8 @@ from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal
 
-from django.db.models import Q
+from django.db.models import DateTimeField, Exists, OuterRef, Q, QuerySet, Sum, Value
+from django.db.models.lookups import IsNull
 from django.utils import timezone
 
 from ..models import CurrentStockBalance, MovementShareArticle, StockSnapshot
@@ -14,6 +15,9 @@ from ..utils.iso_week_utils import week_day_window
 # A stock query's scope: per entity field, one value or several (the
 # collections ``_build_base_filter`` expands into an ``__in``).
 type EntityFilter = Mapping[str, str | list[str] | set[str] | tuple[str, ...]]
+
+# The fields that make up a stock entity, in ``_entity_key``'s order.
+_ENTITY_FIELDS = ("share_article_id", "unit", "size", "storage_id")
 
 
 def _build_base_filter(
@@ -139,47 +143,93 @@ def _build_result_row(
     }
 
 
-def _known_balances(
+def _snapshots_and_counts(
     target_dt_end: datetime, base_filter: Q
-) -> dict[tuple, tuple[Decimal, datetime]]:
-    """Each entity's latest known balance up to ``target_dt_end``, with its
-    moment: its latest snapshot or its latest count, whichever is later.
+) -> tuple[QuerySet[StockSnapshot], QuerySet[MovementShareArticle]]:
+    """The rows that tell an entity's balance at their moment, up to
+    ``target_dt_end``: its snapshots and its counts. A snapshot carries the
+    entity fields under the movement's names, so the scope applies to both.
 
     A count's ``counted_amount`` is the balance at the count, which no change
     of the movements before it moves (the cascade re-derives the count's
     delta to keep it). It serves where the count has no snapshot of its own, as
     after an entry, which makes none and drops those of its day.
     """
-    balances: dict[tuple, tuple[Decimal, datetime]] = {}
-    snapshots = (
-        StockSnapshot.objects.filter(Q(snapshot_date__lte=target_dt_end) & base_filter)
-        .order_by("-snapshot_date")
-        .values_list(
-            "share_article_id", "unit", "size", "storage_id", "balance", "snapshot_date"
-        )
-    )
-    counts = (
+    return (
+        StockSnapshot.objects.filter(base_filter, snapshot_date__lte=target_dt_end),
         MovementShareArticle.objects.filter(
-            Q(date__lte=target_dt_end) & base_filter,
+            base_filter,
+            date__lte=target_dt_end,
             movement_type=MovementTypeOptions.INVENTORY,
             counted_amount__isnull=False,
-        )
-        .order_by("-date")
-        .values_list(
-            "share_article_id", "unit", "size", "storage_id", "counted_amount", "date"
-        )
+        ),
     )
-    # Latest first within each source, so only a later moment of the other
-    # source replaces an entity's first entry.
-    for rows in (snapshots, counts):
-        for share_article_id, unit, size, storage_id, balance, moment in rows:
-            # ``counted_amount`` may be NULL in the model; the count query
-            # leaves those rows out, and the check says so to the type checker.
-            if balance is None:
-                continue
-            key = _entity_key(share_article_id, unit, size, storage_id)
-            if key not in balances or moment > balances[key][1]:
-                balances[key] = (balance, moment)
+
+
+def _running_balances(target_dt_end: datetime, base_filter: Q) -> dict[tuple, Decimal]:
+    """Each entity's balance at ``target_dt_end``: its latest known balance,
+    plus the movements after it, added up by the database.
+
+    The known balance is the latest snapshot or the latest count, whichever is
+    later; the snapshot where both have the same moment. A movement at that
+    very moment is covered by it.
+
+    All of it is one statement: a count saved between two would be in the sums
+    but not in the balances.
+    """
+    snapshots, counts = _snapshots_and_counts(target_dt_end, base_filter)
+    same_entity = Q(
+        # NULL equals nothing in SQL, so a missing storage needs its own match.
+        Q(storage=OuterRef("storage"))
+        | Q(IsNull(OuterRef("storage"), True), storage__isnull=True),
+        share_article=OuterRef("share_article"),
+        unit=OuterRef("unit"),
+        size=OuterRef("size"),
+    )
+    latest_snapshots = (
+        snapshots.order_by(*_ENTITY_FIELDS, "-snapshot_date")
+        .distinct(*_ENTITY_FIELDS)
+        .annotate(is_snapshot=Value(True))
+        .values_list(*_ENTITY_FIELDS, "balance", "snapshot_date", "is_snapshot")
+    )
+    latest_counts = (
+        counts.order_by(*_ENTITY_FIELDS, "-date")
+        .distinct(*_ENTITY_FIELDS)
+        .annotate(is_snapshot=Value(False))
+        .values_list(*_ENTITY_FIELDS, "counted_amount", "date", "is_snapshot")
+    )
+    # A sum has no moment of its own.
+    sums_after = (
+        MovementShareArticle.objects.filter(
+            base_filter,
+            ~Exists(snapshots.filter(same_entity, snapshot_date__gte=OuterRef("date"))),
+            ~Exists(counts.filter(same_entity, date__gte=OuterRef("date"))),
+            date__lte=target_dt_end,
+        )
+        .order_by()
+        .values(*_ENTITY_FIELDS)
+        .annotate(
+            total=Sum("amount"),
+            moment=Value(None, output_field=DateTimeField()),
+            is_snapshot=Value(False),
+        )
+        .values_list(*_ENTITY_FIELDS, "total", "moment", "is_snapshot")
+    )
+
+    known: dict[tuple, tuple[datetime, bool, Decimal]] = {}
+    sums: dict[tuple, Decimal] = {}
+    for *entity, amount, moment, is_snapshot in latest_snapshots.union(
+        latest_counts, sums_after, all=True
+    ):
+        key = _entity_key(*entity)
+        if moment is None:
+            sums[key] = amount
+        elif key not in known or (moment, is_snapshot) > known[key][:2]:
+            known[key] = (moment, is_snapshot, amount)
+
+    balances = {key: balance for key, (_, _, balance) in known.items()}
+    for key, total in sums.items():
+        balances[key] = balances.get(key, Decimal("0")) + total
     return balances
 
 
@@ -201,7 +251,7 @@ class StockService:
         For target_date == today, reads from the maintained ``CurrentStockBalance``
         projection (O(N) lookup). For historical or future-dated queries, falls
         back to each entity's latest snapshot or count and the movements after
-        it (``_known_balances``).
+        it (``_running_balances``).
 
         Inventory count = the most recent INVENTORY movement for each entity
         on the target day_number.
@@ -254,67 +304,22 @@ class StockService:
         storage: str | None,
         entity_filter: EntityFilter | None,
     ) -> dict[tuple, dict]:
-        """Each entity's running balance at the end of the day: its latest
-        known balance up to then (``_known_balances``), plus the movements
-        after it."""
+        """Each entity's running balance at the end of the day
+        (``_running_balances``)."""
         base_filter = _build_base_filter(storage, entity_filter)
 
         # ── Step 1: today's INVENTORY movements ─
         inventory_map = _days_inventory_map(target_dt_start, target_dt_end, base_filter)
 
         # ── Step 2: compute running balance per entity ─────────────
-        # Known balances (snapshots and counts) as baselines where available; a
-        # snapshot carries the entity fields under the movement's names, so the
-        # scope applies to it.
-        baselines = _known_balances(target_dt_end, base_filter)
-
-        # Query movements, respecting per-entity snapshot cutoffs
-        all_movements = list(
-            MovementShareArticle.objects.filter(
-                Q(date__lte=target_dt_end) & base_filter
-            ).values_list(
-                "share_article_id", "unit", "size", "storage_id", "date", "amount"
-            )
-        )
-
-        # Collect all entity keys
-        all_entity_keys: set[tuple] = set(inventory_map) | set(baselines)
-        for share_article_id, unit, size, storage_id, _, _ in all_movements:
-            all_entity_keys.add(_entity_key(share_article_id, unit, size, storage_id))
-
-        # Sum movements per entity
-        movement_sums: dict[tuple, Decimal] = {}
-        for (
-            share_article_id,
-            unit,
-            size,
-            storage_id,
-            movement_date,
-            movement_amount,
-        ) in all_movements:
-            if movement_amount == 0:
-                continue
-
-            key = _entity_key(share_article_id, unit, size, storage_id)
-
-            # Skip movements that predate this entity's known balance
-            if key in baselines:
-                _, baseline_moment = baselines[key]
-                if movement_date <= baseline_moment:
-                    continue
-
-            movement_sums[key] = movement_sums.get(key, Decimal("0")) + movement_amount
+        balances = _running_balances(target_dt_end, base_filter)
 
         # ── Step 3: calculate final results ────────────────────────
         result: dict[tuple, dict] = {}
 
-        for key in all_entity_keys:
-            baseline = baselines.get(key, (Decimal("0"), None))[0]
-            movements = movement_sums.get(key, Decimal("0"))
-            running_balance = baseline + movements  # Decimal
-
+        for key in set(inventory_map) | set(balances):
             result[key] = _build_result_row(
-                running_balance,
+                balances.get(key, Decimal("0")),
                 inventory_map.get(key, {}),
                 has_inventory=key in inventory_map,
             )

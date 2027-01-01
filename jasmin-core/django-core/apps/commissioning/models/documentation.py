@@ -291,11 +291,12 @@ class AdditionalTheoreticalHarvest(
                     "share_article",
                     "unit",
                     "size",
+                    "storage",
                     "for_share_content",
                     "for_order_content",
                 ],
                 condition=models.Q(day_number__isnull=False),
-                name="addtheoreticalharvest_unique_full",
+                name="addtheoreticalharvest_unique_per_storage",
             ),
         ]
         indexes = documentation_year_week_indexes()
@@ -398,9 +399,10 @@ class AdditionalTheoreticalPurchase(
                     "unit",
                     "size",
                     "seller",
+                    "storage",
                 ],
                 condition=models.Q(day_number__isnull=False, seller__isnull=False),
-                name="addtheoreticalpurchase_unique_full",
+                name="addtheoreticalpurchase_unique_per_seller_and_storage",
             ),
             # The upsert of an additional amount without a supplier looks its
             # row up on exactly these fields, and two at once would otherwise

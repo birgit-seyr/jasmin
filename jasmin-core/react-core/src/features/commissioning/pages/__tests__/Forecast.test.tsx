@@ -134,7 +134,7 @@ vi.mock("@hooks/index", async () => {
 // ``loading``: while any of them loads, the forecast rows wait.
 vi.mock("@features/commissioning/hooks", () => ({
   variationColumnKey: (id: string) => `variation_${id}`,
-  useShareArticles: () => ({ shareArticles: [], refetch: vi.fn() }),
+  useShareArticles: () => ({ shareArticles: [] }),
   usePlots: () => ({ plots: [], countPlots: 0, loading: false }),
   useOfferGroups: () => ({
     offerGroups: [],

@@ -92,7 +92,7 @@ def refuse_packing_mode_switch(current_mode: str, new_mode: str) -> None:
         raise PackingModeSwitchChangesPacking(
             new_mode=new_mode,
             sizes=", ".join(
-                f"{variation.share_type.name} - {variation.size_label}"
+                f"{variation.share_type.name} {variation.size_label}"
                 for variation in changing
             ),
         )

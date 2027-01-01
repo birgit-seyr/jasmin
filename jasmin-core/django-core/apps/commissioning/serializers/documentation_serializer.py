@@ -359,7 +359,7 @@ class PurchaseBulkSetAsExpectedItemSerializer(IsoWeekBodyMixin):
     theoretical_purchase_size = serializers.CharField()
     storage = serializers.CharField()
     # The selected row's seller (null for a row without one). Left out, the
-    # slot's empty row is taken.
+    # slot's emptiest row is taken, whoever its seller is.
     seller = serializers.PrimaryKeyRelatedField(
         queryset=Reseller.objects.all(), required=False, allow_null=True
     )
@@ -380,7 +380,7 @@ class HarvestBulkSetAsExpectedItemSerializer(IsoWeekBodyMixin):
     # read-only rule, which needs a real ISO week.
     year = serializers.IntegerField(min_value=1900, max_value=2100)
     delivery_week = serializers.IntegerField(min_value=1, max_value=53)
-    day_number = serializers.IntegerField()
+    day_number = serializers.IntegerField(min_value=0, max_value=6)
     # The amount lands on a 2dp ``DecimalField``; taking it as a Decimal keeps
     # the stored value off the binary-float path.
     theoretical_harvest_amount = serializers.DecimalField(

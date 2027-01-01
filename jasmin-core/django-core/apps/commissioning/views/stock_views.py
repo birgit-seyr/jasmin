@@ -43,6 +43,7 @@ from ..services.inventory_counts import (
 )
 from ..utils import (
     build_composite_id,
+    sort_share_articles,
 )
 from ..utils.lookup import get_or_404
 from ..utils.query_params import validate_query_params
@@ -162,8 +163,7 @@ class CurrentStockComparisonView(APIViewRolePermissionsMixin, APIView):
                 }
             )
 
-        results.sort(key=lambda x: x["share_article_name"])
-        return Response(results)
+        return Response(sort_share_articles(results))
 
     @extend_schema(
         summary="Update or create inventory count",

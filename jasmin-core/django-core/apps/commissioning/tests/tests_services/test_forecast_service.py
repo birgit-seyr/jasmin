@@ -6,6 +6,9 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from isoweek import Week
 
 from apps.commissioning.errors import ShareTypeVariationNotFound
@@ -250,10 +253,10 @@ class TestUpdateForecastWithRelatedObjects:
 
 
 # ---------------------------------------------------------------------------
-# bulk_copy_forecast_to_next_week
+# copy_forecast_to_next_week
 # ---------------------------------------------------------------------------
 @pytest.mark.django_db
-class TestBulkCopyForecastToNextWeek:
+class TestCopyForecastToNextWeek:
     def test_copies_to_next_week(self, tenant):
         article = ShareArticleFactory()
         storage = StorageFactory(is_short_term_harvest_storage=True)
@@ -268,7 +271,7 @@ class TestBulkCopyForecastToNextWeek:
         )
 
         svc = ForecastService()
-        new_forecast = svc.bulk_copy_forecast_to_next_week(forecast)
+        new_forecast = svc.copy_forecast_to_next_week(forecast)
 
         assert new_forecast is not None
         assert new_forecast.delivery_week == 16
@@ -297,7 +300,7 @@ class TestBulkCopyForecastToNextWeek:
         )
 
         svc = ForecastService()
-        result = svc.bulk_copy_forecast_to_next_week(forecast)
+        result = svc.copy_forecast_to_next_week(forecast)
         assert result is None
 
     def test_year_boundary(self, tenant):
@@ -314,7 +317,7 @@ class TestBulkCopyForecastToNextWeek:
         )
 
         svc = ForecastService()
-        new_forecast = svc.bulk_copy_forecast_to_next_week(forecast)
+        new_forecast = svc.copy_forecast_to_next_week(forecast)
 
         assert new_forecast is not None
         assert new_forecast.year == 2027
@@ -345,7 +348,7 @@ class TestBulkCopyForecastToNextWeek:
             forecast=forecast, share_type_variation=ending
         )
 
-        new_forecast = ForecastService().bulk_copy_forecast_to_next_week(forecast)
+        new_forecast = ForecastService().copy_forecast_to_next_week(forecast)
 
         assert new_forecast is not None
         assert set(
@@ -353,3 +356,36 @@ class TestBulkCopyForecastToNextWeek:
                 "share_type_variation_id", flat=True
             )
         ) == {successor.pk}
+
+    def test_several_copies_read_their_links_in_one_query(self, api_client, tenant):
+        variation = ShareTypeVariationFactory()
+        forecasts = [
+            ForecastFactory(year=2026, delivery_week=15, for_all_harvest_shares=False)
+            for _ in range(2)
+        ]
+        for forecast in forecasts:
+            ForecastShareTypeVariationFactory(
+                forecast=forecast, share_type_variation=variation
+            )
+
+        with CaptureQueriesContext(connection) as captured:
+            response = api_client.post(
+                reverse("forecast-bulk-copy-to-next-week"),
+                {"ids": [forecast.pk for forecast in forecasts]},
+                format="json",
+            )
+
+        assert response.data == {"success": True, "errors": []}
+        assert (
+            ForecastShareTypeVariation.objects.filter(
+                forecast__delivery_week=16, share_type_variation=variation
+            ).count()
+            == 2
+        )
+        reads = [
+            query["sql"]
+            for query in captured.captured_queries
+            if 'FROM "commissioning_forecastsharetypevariation"' in query["sql"]
+            and any(forecast.pk in query["sql"] for forecast in forecasts)
+        ]
+        assert len(reads) == 1

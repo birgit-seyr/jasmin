@@ -71,14 +71,14 @@ export function formatComboCount(value: unknown): string {
 }
 
 /** An add-on as a combination's header names it: its share type's short name
- *  and, where it comes in sizes, its size ("Brot·M"). */
+ *  and, where it comes in sizes, its size ("Brot M"). */
 export function comboAddOnLabel(
   addOn: PackingBoxesMatrixColumn["add_ons"][number],
   t: TFunction,
 ): string {
   const size = getShareSizeLabelOrEmptyPure(addOn.size, t, addOn.size_name);
   return size
-    ? `${addOn.share_type_short_name}·${size}`
+    ? `${addOn.share_type_short_name} ${size}`
     : addOn.share_type_short_name;
 }
 

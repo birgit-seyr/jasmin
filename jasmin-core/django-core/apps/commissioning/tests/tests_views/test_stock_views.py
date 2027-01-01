@@ -115,6 +115,37 @@ class TestCurrentStockComparisonGet:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data == []
 
+    def test_rows_go_by_article_name_and_size(self, api_client, tenant):
+        storage = StorageFactory()
+        onions = ShareArticleFactory(name="Zwiebeln")
+        apples = ShareArticleFactory(name="Äpfel")
+        for article, size in (
+            (onions, "M"),
+            (apples, "L"),
+            (apples, "M"),
+            (apples, "S"),
+        ):
+            MovementShareArticleFactory(
+                share_article=article,
+                storage=storage,
+                harvest=HarvestFactory(
+                    share_article=article, storage=storage, size=size
+                ),
+                size=size,
+                date=datetime.datetime(2026, 1, 5, 12, tzinfo=datetime.UTC),
+            )
+
+        resp = api_client.get(
+            URL_STOCK, {"year": 2026, "delivery_week": 15, "day_number": 1}
+        )
+
+        assert [(row["share_article_name"], row["size"]) for row in resp.data] == [
+            ("Äpfel", "S"),
+            ("Äpfel", "M"),
+            ("Äpfel", "L"),
+            ("Zwiebeln", "M"),
+        ]
+
     def test_missing_params_returns_400(self, api_client, tenant):
         resp = api_client.get(URL_STOCK, {"year": 2026})
         assert resp.status_code == status.HTTP_400_BAD_REQUEST

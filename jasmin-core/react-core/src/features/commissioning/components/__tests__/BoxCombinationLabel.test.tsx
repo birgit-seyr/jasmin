@@ -40,7 +40,7 @@ describe("BoxCombinationLabel", () => {
 
     expect(parts(container)).toEqual({
       base: "commissioning.M",
-      addOns: ["HONEY·commissioning.ONE_SIZE", "BREAD·commissioning.L"],
+      addOns: ["HONEY commissioning.ONE_SIZE", "BREAD commissioning.L"],
     });
   });
 
@@ -58,7 +58,7 @@ describe("BoxCombinationLabel", () => {
 
     expect(parts(container)).toEqual({
       base: "Family box",
-      addOns: ["HONEY·Jar", "BREAD·commissioning.L"],
+      addOns: ["HONEY Jar", "BREAD commissioning.L"],
     });
   });
 
@@ -74,8 +74,8 @@ describe("BoxCombinationLabel", () => {
     );
 
     expect(parts(container).addOns).toEqual([
-      "EGGS·commissioning.HALF",
-      "EGGS·commissioning.HALF",
+      "EGGS commissioning.HALF",
+      "EGGS commissioning.HALF",
     ]);
   });
 
@@ -89,6 +89,6 @@ describe("BoxCombinationLabel", () => {
     labelled.unmount();
 
     const { container } = render(<BoxCombinationLabel baseSize={null} addOns={addOns} />);
-    expect(parts(container)).toEqual({ base: "—", addOns: ["BREAD·commissioning.M"] });
+    expect(parts(container)).toEqual({ base: "—", addOns: ["BREAD commissioning.M"] });
   });
 });

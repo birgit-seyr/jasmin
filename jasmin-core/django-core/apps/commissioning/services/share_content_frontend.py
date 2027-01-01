@@ -761,13 +761,13 @@ class ShareContentFrontendData(ShareContentStock):
         share_content: ShareContent,
         year: int,
         delivery_week: int,
-        pricing_cache: dict[tuple, object] | None = None,
+        pricing_cache: dict[tuple, object],
     ) -> Decimal | None:
         """Return price_per_unit from share_content or fall back to active pricing."""
         if share_content.price_per_unit is not None:
             return share_content.price_per_unit
         cache_key = (share_content.share_article_id, year, delivery_week)
-        if pricing_cache is not None and cache_key in pricing_cache:
+        if cache_key in pricing_cache:
             pricing = pricing_cache[cache_key]
         else:
             tuesday = Week(year, delivery_week).tuesday()

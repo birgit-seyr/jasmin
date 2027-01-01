@@ -867,7 +867,7 @@ class ShareContentPlanning(ShareContentStock):
         specifics, AND a tour entry expands to all stations on that
         tour and collides with any explicit station entry — the
         downstream ``(share, station)`` dedupe in
-        ``create_share_contents`` then raises "Duplicate planning
+        ``process_share_planning_data`` then raises "Duplicate planning
         entry …".
 
         Resolution: per ``(day, variation)`` group, pick the MOST

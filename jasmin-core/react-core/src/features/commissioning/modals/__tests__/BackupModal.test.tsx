@@ -258,7 +258,7 @@ let serverRows: Record<string, PlanningRow> = {};
  * Mounts the modal closed, as the planning page does, with the ways the page
  * opens it on a row and closes it again.
  */
-function renderModal({ showDaysTogether = false } = {}) {
+function renderModal({ showDaysTogether = false, readOnly = false } = {}) {
   const onClose = vi.fn();
   const onSave = vi.fn();
   const profiler = profileRenders();
@@ -279,6 +279,7 @@ function renderModal({ showDaysTogether = false } = {}) {
           delivery_week={WEEK}
           shareOption={HARVEST}
           showDaysTogether={showDaysTogether}
+          readOnly={readOnly}
           onSave={onSave}
         />,
       )}
@@ -318,7 +319,7 @@ function renderModal({ showDaysTogether = false } = {}) {
 
 async function renderOpen(
   row: PlanningRow = CARROTS,
-  options: { showDaysTogether?: boolean } = {},
+  options: { showDaysTogether?: boolean; readOnly?: boolean } = {},
 ) {
   const modal = renderModal(options);
   await modal.open(row);
@@ -929,14 +930,18 @@ describe("BackupModal closing", () => {
   });
 });
 
-// ── Other roles ─────────────────────────────────────────────────────────────
+// ── Read-only ───────────────────────────────────────────────────────────────
 
-describe("BackupModal for roles other than the office", () => {
-  it.each([{ roles: ["staff"] }, { roles: ["gardener"] }])(
-    "shows the backup read-only to $roles",
-    async ({ roles }) => {
+describe("BackupModal read-only", () => {
+  it.each([
+    { who: "staff", roles: ["staff"], readOnly: false },
+    { who: "gardeners", roles: ["gardener"], readOnly: false },
+    { who: "the office in a past week", roles: ["office"], readOnly: true },
+  ])(
+    "shows the backup without editing to $who",
+    async ({ roles, readOnly }) => {
       auth.roles = roles;
-      await renderOpen();
+      await renderOpen(CARROTS, { readOnly });
 
       expect(shownAmounts()).toEqual(CARROT_BACKUP);
       expect(cellUnder(VEGETABLE)).toHaveTextContent("Beetroot");

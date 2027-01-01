@@ -7,6 +7,8 @@ from unittest.mock import patch
 
 import pytest
 
+from apps.commissioning.errors import DocumentedAmountDiffers
+from apps.commissioning.models import Harvest
 from apps.commissioning.services.documentation_stock import (
     calculate_theoretical_stock,
 )
@@ -457,9 +459,9 @@ class TestBulkSetAsExpectedNoOpPaths:
 @pytest.mark.django_db
 class TestBulkSetPurchaseAsExpectedIdempotent:
     """Re-running bulk_set_purchase_as_expected for the same slot must not
-    append a second PURCHASE movement (update_or_create returns the existing
-    Purchase; there is no DB uniqueness guard on the movement, so a plain
-    create would double-count stock). Mirrors the harvest twin's upsert."""
+    append a second PURCHASE movement (the existing Purchase is found again;
+    there is no DB uniqueness guard on the movement, so a plain create would
+    double-count stock). Mirrors the harvest twin's upsert."""
 
     def _item(self, share_article, storage) -> dict:
         return {
@@ -552,6 +554,148 @@ class TestBulkSetAsExpectedNoRelocation:
         movement.refresh_from_db()
         assert th.storage_id == short_term.id  # NOT relocated
         assert movement.storage_id == short_term.id  # movement untouched
+
+
+@pytest.mark.django_db
+class TestBulkSetAsExpectedStock:
+    """Each row set as expected brings its article's stock to the amount set,
+    whether or not a plan already counts there."""
+
+    @staticmethod
+    def _item(article, storage, amount):
+        return {
+            "year": 2026,
+            "delivery_week": 15,
+            "day_number": 1,
+            "id": article.pk,
+            "theoretical_harvest_amount": amount,
+            "theoretical_harvest_unit": "KG",
+            "theoretical_harvest_size": "M",
+            "storage": storage.pk,
+        }
+
+    @staticmethod
+    def _movement_amounts_and_balance(article):
+        from apps.commissioning.models import CurrentStockBalance, MovementShareArticle
+
+        amounts = MovementShareArticle.objects.filter(
+            share_article=article, is_theoretical=False
+        ).values_list("amount", flat=True)
+        stock = CurrentStockBalance.objects.get(share_article=article)
+        return list(amounts), stock.balance
+
+    def test_rows_with_and_without_a_plan(self, tenant):
+        from apps.commissioning.tests.factories import MovementShareArticleFactory
+        from apps.commissioning.utils.iso_week_utils import make_noon_datetime
+
+        planned, unplanned = ShareArticleFactory(), ShareArticleFactory()
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        MovementShareArticleFactory(
+            theoretical_harvest=TheoreticalHarvestFactory(
+                share_article=planned, share_content=None, storage=storage
+            ),
+            date=make_noon_datetime(2026, 15, 1),
+            share_article=planned,
+            amount=Decimal("30"),
+            is_theoretical=True,
+            storage=storage,
+        )
+
+        DocumentationSummaryService.bulk_set_as_expected(
+            {
+                "selectedData": [
+                    self._item(planned, storage, Decimal("12")),
+                    self._item(unplanned, storage, Decimal("7")),
+                ]
+            }
+        )
+
+        assert self._movement_amounts_and_balance(planned) == (
+            [Decimal("-18")],
+            Decimal("12"),
+        )
+        assert self._movement_amounts_and_balance(unplanned) == (
+            [Decimal("7")],
+            Decimal("7"),
+        )
+
+    def test_a_row_sent_twice_counts_once_with_its_last_amount(self, tenant):
+        article = ShareArticleFactory()
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+
+        DocumentationSummaryService.bulk_set_as_expected(
+            {
+                "selectedData": [
+                    self._item(article, storage, Decimal("12")),
+                    self._item(article, storage, Decimal("7")),
+                ]
+            }
+        )
+
+        assert self._movement_amounts_and_balance(article) == (
+            [Decimal("7")],
+            Decimal("7"),
+        )
+
+    def test_another_amount_entered_meanwhile_refuses_every_row(self, tenant):
+        # The free row sorts first, so it is written before the refusal.
+        free, harvested = sorted(
+            (ShareArticleFactory(), ShareArticleFactory()), key=lambda row: row.pk
+        )
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+        DocumentationSummaryService.bulk_set_as_expected(
+            {"selectedData": [self._item(harvested, storage, Decimal("12"))]}
+        )
+
+        with pytest.raises(DocumentedAmountDiffers) as refusal:
+            DocumentationSummaryService.bulk_set_as_expected(
+                {
+                    "selectedData": [
+                        self._item(free, storage, Decimal("7")),
+                        self._item(harvested, storage, Decimal("10")),
+                    ]
+                }
+            )
+
+        assert refusal.value.details == {"article": harvested.name}
+        assert not Harvest.objects.filter(share_article=free).exists()
+        assert Harvest.objects.get(share_article=harvested).amount == Decimal("12")
+        assert self._movement_amounts_and_balance(harvested) == (
+            [Decimal("12")],
+            Decimal("12"),
+        )
+
+    def test_an_amount_entered_between_the_look_and_the_insert_is_kept(self, tenant):
+        harvest = HarvestFactory(amount=Decimal("12"))
+        item = self._item(harvest.share_article, harvest.storage, Decimal("10"))
+
+        with (
+            patch("django.db.models.query.QuerySet.first", return_value=None),
+            pytest.raises(DocumentedAmountDiffers),
+        ):
+            DocumentationSummaryService.bulk_set_as_expected({"selectedData": [item]})
+
+        harvest.refresh_from_db()
+        assert harvest.amount == Decimal("12")
+
+    @pytest.mark.parametrize("stored", [None, Decimal("0"), Decimal("12")])
+    def test_a_row_without_another_amount_is_set(self, tenant, stored):
+        harvest = HarvestFactory(amount=stored)
+
+        DocumentationSummaryService.bulk_set_as_expected(
+            {
+                "selectedData": [
+                    self._item(harvest.share_article, harvest.storage, Decimal("12"))
+                ]
+            }
+        )
+
+        harvest.refresh_from_db()
+        assert harvest.amount == Decimal("12")
+        assert self._movement_amounts_and_balance(harvest.share_article) == (
+            [Decimal("12")],
+            Decimal("12"),
+        )
 
 
 @pytest.mark.django_db
@@ -806,6 +950,87 @@ class TestUpdateAdditionalPurchaseSellerScoping:
         assert add_b.amount == Decimal("2.00")
 
 
+@pytest.mark.django_db
+class TestAdditionalAmountPerStorage:
+    """An additional amount is kept per storage: once another storage is the
+    short-term harvest storage, a new amount goes there and the one in the old
+    storage stays."""
+
+    @staticmethod
+    def _add(article, model, amount, seller=None):
+        DocumentationSummaryService.add_additional_theoretical_amount(
+            {
+                "year": 2026,
+                "delivery_week": 15,
+                "day_number": 1,
+                "share_article": article.pk,
+                "unit": "KG",
+                "size": "M",
+                "seller": seller.pk if seller else None,
+                "amount_share_content" if model == "harvest" else "amount": amount,
+            },
+            model,
+        )
+
+    @staticmethod
+    def _make_another_storage_short_term(storage):
+        storage.is_short_term_harvest_storage = False
+        storage.save()
+        return StorageFactory(is_short_term_harvest_storage=True)
+
+    @staticmethod
+    def _rows_and_movements(article, model):
+        from apps.commissioning.models import MovementShareArticle
+
+        rows = DocumentationSummaryService.MODEL_MAPPING[model]["additional"]
+        return tuple(
+            sorted(
+                entries.filter(share_article=article).values_list(
+                    "storage_id", "amount"
+                )
+            )
+            for entries in (rows.objects, MovementShareArticle.objects)
+        )
+
+    def test_a_harvest_amount_after_the_storage_changed(self, tenant):
+        article = ShareArticleFactory()
+        old = StorageFactory(is_short_term_harvest_storage=True)
+        self._add(article, "harvest", 3)
+        new = self._make_another_storage_short_term(old)
+
+        self._add(article, "harvest", 5)
+
+        rows, movements = self._rows_and_movements(article, "harvest")
+        # Every add writes the amount for the shares and the one for orders.
+        assert rows == sorted([(old.pk, 0), (old.pk, 3), (new.pk, 0), (new.pk, 5)])
+        assert movements == sorted([(old.pk, 3), (new.pk, 5)])
+
+    @pytest.mark.parametrize("has_seller", [True, False], ids=["seller", "no-seller"])
+    def test_a_purchase_amount_after_the_storage_changed(self, tenant, has_seller):
+        article = ShareArticleFactory(is_purchased=True)
+        seller = ResellerFactory() if has_seller else None
+        old = StorageFactory(is_short_term_harvest_storage=True)
+        self._add(article, "purchase", 3, seller)
+        new = self._make_another_storage_short_term(old)
+
+        self._add(article, "purchase", 5, seller)
+
+        expected = sorted([(old.pk, 3), (new.pk, 5)])
+        assert self._rows_and_movements(article, "purchase") == (expected, expected)
+
+    def test_a_second_amount_in_one_storage_replaces_the_first(self, tenant):
+        article = ShareArticleFactory()
+        storage = StorageFactory(is_short_term_harvest_storage=True)
+
+        self._add(article, "harvest", 3)
+        self._add(article, "harvest", 5)
+
+        assert self._rows_and_movements(article, "harvest") == (
+            [(storage.pk, 0), (storage.pk, 5)],
+            [(storage.pk, 5)],
+        )
+
+
 # ---------------------------------------------------------------------------
 # The note a list save sends
 # ---------------------------------------------------------------------------
@@ -914,9 +1139,9 @@ class TestTheoreticalStockMapWithoutDayNumber:
     """``day_number`` is optional — omitting it asks for the WHOLE delivery week
     (``_build_base_filter`` only constrains the day when one is given).
 
-    That branch must not set ``stock_day = day_number`` (None):
-    ``StockService.get_theoretical_current_stock`` immediately calls
-    ``int(day_number)``, so the request would die with a TypeError (HTTP 500).
+    The missing day must not reach ``StockService.get_theoretical_current_stock``:
+    it immediately calls ``int(day_number)``, so the request would die with a
+    TypeError (HTTP 500).
 
     NB every other test in this file MOCKS ``_get_theoretical_stock_map``; these
     call the real thing.
@@ -943,9 +1168,9 @@ class TestTheoreticalStockMapWithoutDayNumber:
         assert isinstance(result, dict)
 
     def test_baseline_is_the_close_of_the_day_before_the_week(self, tenant):
-        """The two working branches read stock from the PRIOR day; the no-day
-        branch applies the same rule to Monday, so the baseline is the Sunday
-        before the delivery week — not None, and not inside the week."""
+        """A day's list reads the stock of the day before; the whole week's reads
+        it before the Monday, so the baseline is the Sunday before the delivery
+        week — not None, and not inside the week."""
         from apps.commissioning.models import Harvest
 
         with patch.object(

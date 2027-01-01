@@ -1,7 +1,7 @@
 /* Box-combination header labels for the packing boxes matrix
    (PackingListBoxes2) and the delivery-station member matrix. A combination is
    the base box size with one raised badge per add-on ("Zusatz"), e.g. M with
-   superscripts HONIG·M BROT·L. */
+   superscripts HONIG M and BROT L. */
 
 .box-combo {
   white-space: nowrap;
@@ -31,9 +31,4 @@
 
 .box-combo__addon:first-of-type {
   margin-left: 0.4em;
-}
-
-.box-combo__addon-sep {
-  opacity: 0.55;
-  margin: 0 0.08em;
 }

@@ -56,7 +56,6 @@ import {
   useExpectedActualColumns,
   useFinalColumn,
   useShareArticleColumn,
-  useShareArticles,
 } from "@features/commissioning/hooks";
 
 const shareArticleFilters = {
@@ -114,9 +113,6 @@ export default function DocumentationCurrentStock() {
     actualAmount: countedStock,
     wholeNumbers: true,
   });
-
-  const { refetch: refetchShareArticles } =
-    useShareArticles(shareArticleFilters);
 
   const {
     selectedRowKeys,
@@ -413,10 +409,7 @@ export default function DocumentationCurrentStock() {
           />
         )}
       />
-      <AddShareArticleEntry
-        disabled={isPast}
-        onSuccess={() => refetchShareArticles()}
-      />
+      <AddShareArticleEntry disabled={isPast} />
 
       {!isMobile && (
         <ExplainerText>

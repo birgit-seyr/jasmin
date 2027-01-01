@@ -544,14 +544,14 @@ class ShareImportService:
     @staticmethod
     def _label_diff_rows(rows: list[dict[str, Any]]) -> None:
         """Name each diff row's variation as the rest of the app does —
-        "<share type> - <size>" — and give it its station day's station name and
+        "<share type> <size>" — and give it its station day's station name and
         weekday number, which the page turns into "<day> - <station>" in the
         reader's language. One query per kind for the whole diff."""
         variations = ShareTypeVariation.objects.filter(
             pk__in={row["variation_id"] for row in rows}
         ).select_related("share_type")
         variation_labels = {
-            variation.pk: f"{variation.share_type.name} - {variation.size_label}"
+            variation.pk: f"{variation.share_type.name} {variation.size_label}"
             for variation in variations
         }
         station_days = DeliveryStationDay.objects.filter(

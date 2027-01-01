@@ -32,23 +32,31 @@ from django.utils import timezone
 
 from apps.commissioning.models import (
     CleanAmount,
+    Forecast,
     Harvest,
     MovementShareArticle,
+    SharesDeliveryDay,
     Storage,
     TheoreticalCleanAmount,
     TheoreticalHarvest,
     TheoreticalWashAmount,
     WashAmount,
 )
+from apps.commissioning.services.documentation_service import (
+    GenericDocumentationService,
+)
 from apps.commissioning.services.documentation_summary_service import (
     DocumentationSummaryService,
 )
+from apps.commissioning.services.order_content_service import OrderContentService
 from apps.commissioning.services.share_content_service import ShareContentService
 from apps.commissioning.tests.factories import (
     DeliveryStationDayFactory,
     DeliveryStationFactory,
     ForecastFactory,
     MemberFactory,
+    OrderContentFactory,
+    OrderFactory,
     PaymentCycleFactory,
     ShareArticleFactory,
     ShareContentFactory,
@@ -674,6 +682,403 @@ class TestWashingAndCleaningTakeFromTheLongTermStore:
 
         assert row["theoretical_cleanamount_amount"] == Decimal("10")
         assert row["theoretical_current_stock"] == Decimal("4")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# The lists leave alone what is still to be packed
+# ─────────────────────────────────────────────────────────────────────────────
+
+WEDNESDAY, THURSDAY, FRIDAY = 2, 3, 4
+
+
+def _forecast(article, week):
+    """The article's forecast of the week, which all its lines share."""
+    slot = {"share_article": article, "year": YEAR, "delivery_week": week, "size": "M"}
+    forecast = Forecast.objects.filter(**slot).first()
+    return forecast or ForecastFactory(**slot)
+
+
+def _delivery_day(day_number):
+    """The one delivery day of that weekday."""
+    day = SharesDeliveryDay.objects.filter(day_number=day_number).first()
+    return day or SharesDeliveryDayFactory(day_number=day_number)
+
+
+def _plan_share_line(
+    article, amount, *, packed_on, harvested_on=None, delivered=None, **line_fields
+):
+    """A share line of ``amount`` KG with its plans and its packing: harvested
+    on ``harvested_on``, or without a forecast when that is None, washed or
+    cleaned on Tuesday where ``line_fields`` say so, and delivered in the (week,
+    day) ``delivered``, else on its packing day in week 15."""
+    week, delivery_day_number = delivered or (WEEK, packed_on)
+    content = ShareContentFactory(
+        share=ShareFactory(
+            year=YEAR,
+            delivery_week=week,
+            delivery_day=_delivery_day(delivery_day_number),
+            share_type_variation=ShareTypeVariationFactory(),
+            harvesting_day=harvested_on,
+            packing_day=packed_on,
+            washing_day=TUESDAY,
+            cleaning_day=TUESDAY,
+        ),
+        share_article=article,
+        amount=Decimal(amount),
+        unit="KG",
+        size="M",
+        forecast=None if harvested_on is None else _forecast(article, week),
+        **line_fields,
+    )
+    with _patch_totals(_make_totals([content], quantity=1)):
+        ShareContentService().create_all_theoretical_objects([content])
+        ShareContentService().create_movements([content])
+
+
+def _plan_order_line(article, amount, *, harvested_on, packed_on, **line_fields):
+    """An order line of ``amount`` KG with its plans and its packing, washed or
+    cleaned on Wednesday where ``line_fields`` say so, delivered on its packing
+    day."""
+    _forecast(article, WEEK)
+    line = OrderContentFactory(
+        order=OrderFactory(
+            year=YEAR,
+            delivery_week=WEEK,
+            day_number=packed_on,
+            harvesting_day=harvested_on,
+            packing_day=packed_on,
+            washing_day=WEDNESDAY,
+            cleaning_day=WEDNESDAY,
+        ),
+        share_article=article,
+        amount=Decimal(amount),
+        unit="KG",
+        size="M",
+        **line_fields,
+    )
+    OrderContentService.create_all_theoretical_objects([line])
+    OrderContentService.create_movements([line])
+
+
+def _plan_two_processing_days(article, processing):
+    """60 KG for shares washed or cleaned on Tuesday and packed on Thursday,
+    and 20 KG for an order on Wednesday and Friday, all harvested on Monday."""
+    line = {processing: True}
+    _plan_share_line(article, "60", harvested_on=MONDAY, packed_on=THURSDAY, **line)
+    _plan_order_line(article, "20", harvested_on=MONDAY, packed_on=FRIDAY, **line)
+
+
+def _left_over_on_sunday(article, storage, amount):
+    """``amount`` KG counted in ``storage`` on the evening before week 15."""
+    MovementShareArticle.objects.create(
+        movement_type="INVENTORY",
+        share_article=article,
+        unit="KG",
+        size="M",
+        storage=storage,
+        date=timezone.make_aware(datetime.datetime(2026, 4, 5, 23, 0)),
+        amount=Decimal(amount),
+        counted_amount=Decimal(amount),
+    )
+
+
+def _listed(model, day_number):
+    """The one row of the day's list."""
+    (row,) = DocumentationSummaryService.get_summary(
+        year=YEAR, delivery_week=WEEK, model=model, day_number=day_number
+    )
+    return row
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("clock_before_the_planned_weeks")
+class TestTheListsLeaveAloneWhatIsStillToBePacked:
+    """The stock a harvest, washing or cleaning list takes off is what no other
+    share or order is still packed from. The harvest row's total goes into the
+    crates and the phone's suggestion, its share and order part into the
+    columns of the page and the printed list."""
+
+    def test_an_order_harvested_between_the_shares_harvest_and_packing(
+        self, short_term_storage
+    ):
+        """The 60 KG harvested on Monday are packed on Tuesday, so the order
+        harvested on Tuesday finds nothing in stock."""
+        article = ShareArticleFactory()
+        _plan_share_line(article, "60", harvested_on=MONDAY, packed_on=TUESDAY)
+        _plan_order_line(article, "20", harvested_on=TUESDAY, packed_on=WEDNESDAY)
+
+        row = _listed("harvest", TUESDAY)
+
+        assert row["theoretical_harvest_amount"] == Decimal("20")
+        assert row["theoretical_current_stock"] == Decimal("0")
+        assert row["theoretical_current_stock_share_content"] == Decimal("0")
+        assert row["theoretical_current_stock_order_content"] == Decimal("0")
+
+    def test_a_count_marked_for_resellers_frees_nothing_for_the_order(
+        self, short_term_storage
+    ):
+        article = ShareArticleFactory()
+        _plan_share_line(article, "60", harvested_on=MONDAY, packed_on=TUESDAY)
+        _plan_order_line(article, "20", harvested_on=TUESDAY, packed_on=WEDNESDAY)
+        # Monday evening's count finds what the harvest brought in.
+        MovementShareArticle.objects.create(
+            movement_type="INVENTORY",
+            share_article=article,
+            unit="KG",
+            size="M",
+            storage=short_term_storage,
+            date=timezone.make_aware(datetime.datetime(2026, 4, 6, 23, 0)),
+            amount=Decimal("0"),
+            counted_amount=Decimal("60"),
+            for_shares=True,
+            for_resellers=True,
+        )
+
+        row = _listed("harvest", TUESDAY)
+
+        assert row["theoretical_current_stock"] == Decimal("0")
+        assert row["theoretical_current_stock_order_content"] == Decimal("0")
+
+    def test_one_harvest_packed_on_two_days(self, short_term_storage):
+        """Of Monday's harvest 40 KG are left on Tuesday evening, all of them
+        for Thursday's packing."""
+        article = ShareArticleFactory()
+        _plan_share_line(article, "60", harvested_on=MONDAY, packed_on=TUESDAY)
+        _plan_share_line(article, "40", harvested_on=MONDAY, packed_on=THURSDAY)
+        _plan_order_line(article, "20", harvested_on=WEDNESDAY, packed_on=FRIDAY)
+
+        row = _listed("harvest", WEDNESDAY)
+
+        assert row["theoretical_harvest_amount"] == Decimal("20")
+        assert row["theoretical_current_stock"] == Decimal("0")
+
+    def test_two_share_deliveries_with_a_harvest_each(self, short_term_storage):
+        article = ShareArticleFactory()
+        _plan_share_line(article, "60", harvested_on=MONDAY, packed_on=WEDNESDAY)
+        _plan_share_line(article, "50", harvested_on=TUESDAY, packed_on=THURSDAY)
+
+        row = _listed("harvest", TUESDAY)
+
+        assert row["theoretical_harvest_amount_share_content"] == Decimal("50")
+        assert row["theoretical_current_stock_share_content"] == Decimal("0")
+
+    def test_what_is_left_over_from_last_week_is_taken_off(self, short_term_storage):
+        """The shares and the order of the day's own list bring their goods
+        themselves: taking off all later packing would leave nothing of the
+        10 KG."""
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, short_term_storage, "10")
+        _plan_share_line(article, "60", harvested_on=MONDAY, packed_on=TUESDAY)
+        _plan_order_line(article, "20", harvested_on=MONDAY, packed_on=WEDNESDAY)
+
+        row = _listed("harvest", MONDAY)
+
+        assert row["theoretical_harvest_amount"] == Decimal("80")
+        assert row["theoretical_current_stock"] == Decimal("10")
+
+    def test_what_is_left_over_beside_goods_still_to_pack(self, short_term_storage):
+        """Of the 70 KG in stock on Monday evening 60 are packed on Tuesday."""
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, short_term_storage, "10")
+        _plan_share_line(article, "60", harvested_on=MONDAY, packed_on=TUESDAY)
+        _plan_order_line(article, "20", harvested_on=TUESDAY, packed_on=WEDNESDAY)
+
+        row = _listed("harvest", TUESDAY)
+
+        assert row["theoretical_current_stock"] == Decimal("10")
+
+    def test_what_was_harvested_beyond_the_plan_is_free(self, short_term_storage):
+        article = ShareArticleFactory()
+        _plan_share_line(article, "60", harvested_on=MONDAY, packed_on=TUESDAY)
+        _plan_order_line(article, "20", harvested_on=TUESDAY, packed_on=WEDNESDAY)
+        harvest = Harvest.objects.get(share_article=article, day_number=MONDAY)
+        harvest.amount = Decimal("70")
+        harvest.save()
+        GenericDocumentationService._upsert_movement(harvest)
+
+        row = _listed("harvest", TUESDAY)
+
+        assert row["theoretical_current_stock"] == Decimal("10")
+
+    @pytest.mark.parametrize(
+        ("for_shares", "left_for_shares", "left_for_orders"),
+        [(None, "0", "25"), ("10", "10", "15"), ("40", "25", "0")],
+    )
+    def test_an_uncounted_leftover_covers_the_shares_then_the_orders(
+        self, short_term_storage, for_shares, left_for_shares, left_for_orders
+    ):
+        """Sunday's count marks the stock of Monday's list only; on Tuesday the
+        25 KG left over are uncounted."""
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, short_term_storage, "25")
+        if for_shares:
+            _plan_share_line(
+                article, for_shares, harvested_on=TUESDAY, packed_on=WEDNESDAY
+            )
+        _plan_order_line(article, "20", harvested_on=TUESDAY, packed_on=THURSDAY)
+
+        row = _listed("harvest", TUESDAY)
+
+        assert row["theoretical_current_stock"] == Decimal("25")
+        assert row["theoretical_current_stock_share_content"] == Decimal(
+            left_for_shares
+        )
+        assert row["theoretical_current_stock_order_content"] == Decimal(
+            left_for_orders
+        )
+
+    def test_a_count_for_the_shares_alone_stays_with_them(self, short_term_storage):
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, short_term_storage, "25")
+        _plan_order_line(article, "20", harvested_on=MONDAY, packed_on=WEDNESDAY)
+
+        row = _listed("harvest", MONDAY)
+
+        assert row["theoretical_current_stock_share_content"] == Decimal("25")
+        assert row["theoretical_current_stock_order_content"] == Decimal("0")
+
+    def test_each_storage_keeps_what_is_packed_from_it(self, short_term_storage):
+        """The packing takes 15 KG from the cold room and 45 from the
+        short-term storage, where 15 of the harvested 60 stay free."""
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, StorageFactory(), "15")
+        _plan_share_line(article, "60", harvested_on=MONDAY, packed_on=TUESDAY)
+        _plan_order_line(article, "20", harvested_on=TUESDAY, packed_on=WEDNESDAY)
+
+        row = _listed("harvest", TUESDAY)
+
+        assert row["theoretical_current_stock"] == Decimal("15")
+
+    def test_shares_planned_from_stock_keep_it(self, short_term_storage):
+        """Friday's shares have no forecast and take the 10 KG left over, so
+        Tuesday's harvest for other shares can't count on them."""
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, short_term_storage, "10")
+        _plan_share_line(article, "60", harvested_on=TUESDAY, packed_on=THURSDAY)
+        _plan_share_line(article, "10", packed_on=FRIDAY)
+
+        row = _listed("harvest", TUESDAY)
+
+        assert row["theoretical_harvest_amount"] == Decimal("60")
+        assert row["theoretical_current_stock"] == Decimal("0")
+
+    def test_next_weeks_packing_on_the_same_weekday_keeps_nothing(
+        self, short_term_storage
+    ):
+        """Shares without a forecast packed seven days after the list's day are
+        the next list's: one day more would leave nothing of the 10 KG."""
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, short_term_storage, "10")
+        _plan_share_line(article, "60", harvested_on=TUESDAY, packed_on=THURSDAY)
+        _plan_share_line(
+            article, "10", packed_on=TUESDAY, delivered=(WEEK + 1, TUESDAY)
+        )
+
+        row = _listed("harvest", TUESDAY)
+
+        assert row["theoretical_current_stock"] == Decimal("10")
+
+    @pytest.mark.parametrize(
+        ("processing", "model"),
+        [("washing", "washamount"), ("cleaning", "cleanamount")],
+    )
+    def test_a_second_washing_or_cleaning_day(
+        self, short_term_storage, long_term_storage, processing, model
+    ):
+        """Washed on Tuesday for Thursday's packing, 60 KG wait in the
+        short-term storage, and Wednesday's list for an order leaves them alone.
+
+        The 100 KG unwashed in the long-term storage are more than was washed:
+        the packing draws on the storage holding least first, so a smaller rest
+        would be booked out before the washed goods."""
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, long_term_storage, "100")
+        _plan_two_processing_days(article, processing)
+
+        row = _listed(model, WEDNESDAY)
+
+        assert row[f"theoretical_{model}_amount"] == Decimal("20")
+        assert row["theoretical_current_stock"] == Decimal("0")
+
+    @pytest.mark.parametrize(
+        ("processing", "model"),
+        [("washing", "washamount"), ("cleaning", "cleanamount")],
+    )
+    def test_washed_or_cleaned_goods_left_over_are_taken_off(
+        self, short_term_storage, long_term_storage, processing, model
+    ):
+        """10 KG washed last week lie beside the 60 KG for Thursday's packing;
+        nothing unwashed is left in the long-term storage."""
+        article = ShareArticleFactory()
+        _left_over_on_sunday(article, short_term_storage, "10")
+        _plan_two_processing_days(article, processing)
+
+        row = _listed(model, WEDNESDAY)
+
+        assert row["theoretical_current_stock"] == Decimal("10")
+
+    def test_without_a_long_term_storage_the_days_goods_are_still_to_wash(
+        self, short_term_storage
+    ):
+        """Monday's harvest lies unwashed in the short-term storage until it is
+        washed on Tuesday, and doesn't count as washed."""
+        Storage.objects.filter(is_long_term_harvest_storage=True).update(
+            is_long_term_harvest_storage=False
+        )
+        _plan_share_line(
+            ShareArticleFactory(),
+            "10",
+            harvested_on=MONDAY,
+            packed_on=WEDNESDAY,
+            washing=True,
+        )
+
+        row = _listed("washamount", TUESDAY)
+
+        assert row["theoretical_washamount_amount"] == Decimal("10")
+        assert row["theoretical_current_stock"] == Decimal("0")
+
+    def test_the_purchase_list_takes_off_the_whole_stock(self, short_term_storage):
+        """Next Tuesday's shares, packed this Friday, are bought only next week
+        and would keep the 10 KG on any other list."""
+        article = ShareArticleFactory(is_purchased=True)
+        _left_over_on_sunday(article, short_term_storage, "10")
+        _plan_share_line(article, "60", packed_on=THURSDAY)
+        _plan_share_line(article, "10", packed_on=FRIDAY, delivered=(WEEK + 1, TUESDAY))
+        assert MovementShareArticle.objects.filter(
+            movement_type="SHARECONTENT", date__date=datetime.date(2026, 4, 10)
+        ).exists()
+
+        row = _listed("purchase", TUESDAY)
+
+        assert row["theoretical_purchase_amount"] == Decimal("60")
+        assert row["theoretical_current_stock"] == Decimal("10")
+
+    def test_the_queries_dont_grow_with_the_articles(self, short_term_storage):
+        """Every article has 10 KG in stock that are all packed on Thursday."""
+
+        def plan_from_stock():
+            article = ShareArticleFactory()
+            _left_over_on_sunday(article, short_term_storage, "10")
+            _plan_share_line(article, "10", packed_on=THURSDAY)
+            return article
+
+        def read():
+            with CaptureQueriesContext(connection) as queries:
+                stock_map = DocumentationSummaryService._get_theoretical_stock_map(
+                    "harvest", YEAR, WEEK, TUESDAY, None, Harvest.objects
+                )
+            return len(queries), stock_map
+
+        articles = [plan_from_stock()]
+        queries_for_one, _ = read()
+        articles += [plan_from_stock() for _ in range(4)]
+        queries_for_five, stock_map = read()
+
+        for article in articles:
+            stock = stock_map[(article.pk, "KG", "M", short_term_storage.pk)]
+            assert stock["theoretical_current_stock"] == Decimal("0")
+        assert queries_for_five == queries_for_one
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.db.models import IntegerField
 
+from apps.commissioning.models import ShareType
 from apps.commissioning.models.choices import (
     ShareTypeVariationSizeOptions,
     UnitOptions,
@@ -11,9 +12,23 @@ from apps.commissioning.models.choices import (
 )
 from apps.commissioning.utils.sort_order import (
     create_share_article_sorter,
+    share_type_ranks,
     size_order_annotation,
     sort_share_articles,
 )
+
+
+# ---------------------------------------------------------------------------
+# share_type_ranks
+# ---------------------------------------------------------------------------
+class TestShareTypeRanks:
+    def test_equal_share_types_stand_by_the_letters_of_their_names(self):
+        onions = ShareType(name="Zwiebeln", is_additional_share_type=False)
+        apples = ShareType(name="Äpfel", is_additional_share_type=False)
+
+        ranks = share_type_ranks([(onions, 0, 0), (apples, 0, 0)])
+
+        assert ranks == {apples.id: 0, onions.id: 1}
 
 
 # ---------------------------------------------------------------------------

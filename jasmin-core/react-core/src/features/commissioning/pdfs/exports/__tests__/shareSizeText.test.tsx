@@ -91,8 +91,8 @@ describe("the estimated width", () => {
     expect(estimatedTextWidth("Größe", 10)).toBe(estimatedTextWidth("Große", 10));
   });
 
-  it("takes a hyphen or an add-on's dot as the end of a word", () => {
-    expect(longestWordWidth("Brot·Familienkiste", 10)).toBe(
+  it("takes a hyphen or a space as the end of a word", () => {
+    expect(longestWordWidth("Brot-Familienkiste", 10)).toBe(
       estimatedTextWidth("Familienkiste", 10),
     );
     expect(longestWordWidth("Kleiner Anteil", 10)).toBe(

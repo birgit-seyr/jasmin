@@ -84,7 +84,18 @@ function summaryRow(
   };
 }
 
-function renderRows(rows: unknown[], roundUpToFullPU: boolean) {
+/** Carrots at 10 kg a PU, planned for the shares and the resellers' orders. */
+const carrotsFor = (shares: string, orders: string, total: string) => ({
+  ...summaryRow("carrots", "KG", total, "10"),
+  theoretical_harvest_amount_share_content: shares,
+  theoretical_harvest_amount_order_content: orders,
+});
+
+function renderRows(
+  rows: unknown[],
+  roundUpToFullPU: boolean,
+  isGardenerView = false,
+) {
   summaryRows.current = rows;
   const queryClient = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -97,7 +108,7 @@ function renderRows(rows: unknown[], roundUpToFullPU: boolean) {
         selectedWeek: 41,
         selectedDay: 2,
         isPast: false,
-        isGardenerView: false,
+        isGardenerView,
         roundUpToFullPU,
       }),
     { wrapper },
@@ -167,6 +178,158 @@ describe("useHarvestingListData — the Total cell", () => {
     expect(crateSummary).toEqual([
       { key: "E2", crate_name: "E2", quantity: 10 },
     ]);
+  });
+});
+
+describe("useHarvestingListData — the total beside the shares and the resellers", () => {
+  const crates = (quantity: number) => [
+    { key: "E2", crate_name: "E2", quantity },
+  ];
+
+  it("takes both sides' full PUs into the rounded-up total and the crates", () => {
+    const { filteredData, crateSummary } = renderRows(
+      [carrotsFor("15", "15", "30")],
+      true,
+    );
+
+    for (const side of ["_share_content", "_order_content"]) {
+      expect(totalOf(filteredData, "carrots", side)).toBe(
+        `20,00 ${KG} - 2 ${PU}`,
+      );
+    }
+    expect(totalOf(filteredData, "carrots")).toBe(`40,00 ${KG} - 4 ${PU}`);
+    expect(crateSummary).toEqual(crates(4));
+  });
+
+  it("keeps the exact total without rounding up", () => {
+    const { filteredData, crateSummary } = renderRows(
+      [carrotsFor("15", "15", "30")],
+      false,
+    );
+
+    expect(totalOf(filteredData, "carrots")).toBe(`30,00 ${KG} - 3,0 ${PU}`);
+    expect(crateSummary).toEqual(crates(3));
+  });
+
+  it("rounds like the shares when there are no orders", () => {
+    const { filteredData, crateSummary } = renderRows(
+      [carrotsFor("15", "0", "15")],
+      true,
+    );
+
+    expect(totalOf(filteredData, "carrots")).toBe(`20,00 ${KG} - 2 ${PU}`);
+    expect(totalOf(filteredData, "carrots", "_order_content")).toBe("");
+    expect(crateSummary).toEqual(crates(2));
+  });
+
+  it("keeps a total that needs more PUs than both sides together", () => {
+    const { filteredData, crateSummary } = renderRows(
+      // 15 KG more, entered for neither the shares nor the orders.
+      [
+        {
+          ...carrotsFor("15", "15", "30"),
+          additional_theoretical_harvest_amount: "15",
+        },
+      ],
+      true,
+    );
+
+    expect(totalOf(filteredData, "carrots")).toBe(`50,00 ${KG} - 5 ${PU}`);
+    expect(crateSummary).toEqual(crates(5));
+  });
+
+  it("counts the orders' crates when the stock covers the plan as a whole", () => {
+    const { filteredData, crateSummary } = renderRows(
+      [
+        {
+          ...carrotsFor("10", "30", "40"),
+          theoretical_current_stock: "45",
+          theoretical_current_stock_share_content: "45",
+        },
+      ],
+      true,
+    );
+
+    expect(totalOf(filteredData, "carrots", "_share_content")).toBe("");
+    expect(totalOf(filteredData, "carrots")).toBe(`30,00 ${KG} - 3 ${PU}`);
+    expect(crateSummary).toEqual(crates(3));
+  });
+
+  it("keeps the orders' amount in the total when only the shares have stock", () => {
+    const { filteredData, crateSummary } = renderRows(
+      [
+        {
+          ...carrotsFor("10", "20", "30"),
+          theoretical_current_stock: "25",
+          theoretical_current_stock_share_content: "25",
+        },
+      ],
+      false,
+    );
+
+    expect(totalOf(filteredData, "carrots", "_share_content")).toBe("");
+    expect(totalOf(filteredData, "carrots", "_order_content")).toBe(
+      `20,00 ${KG} - 2,0 ${PU}`,
+    );
+    expect(totalOf(filteredData, "carrots")).toBe(`20,00 ${KG} - 2,0 ${PU}`);
+    expect(crateSummary).toEqual(crates(2));
+  });
+
+  it("leaves an amount out of the total that one side's correction takes back", () => {
+    const { filteredData } = renderRows(
+      [
+        {
+          ...carrotsFor("10", "20", "30"),
+          additional_theoretical_harvest_amount: "-15",
+          additional_theoretical_harvest_amount_share_content: "-15",
+        },
+      ],
+      false,
+    );
+
+    expect(totalOf(filteredData, "carrots", "_share_content")).toBe("");
+    expect(totalOf(filteredData, "carrots")).toBe(`20,00 ${KG} - 2,0 ${PU}`);
+  });
+
+  it("leaves an article without an amount per PU as it is", () => {
+    const { filteredData, crateSummary } = renderRows(
+      [{ ...carrotsFor("15", "15", "30"), amount_per_pu: null }],
+      true,
+    );
+
+    expect(totalOf(filteredData, "carrots")).toBe(`30,00 ${KG}`);
+    expect(crateSummary).toEqual([]);
+  });
+});
+
+describe("useHarvestingListData — an amount the stock covers", () => {
+  // 4.4 - 1.4 is 3.0000000000000004 in binary floating point.
+  const lessAdditional = (additional: string) => ({
+    ...summaryRow("carrots", "KG", "4.4", "10"),
+    theoretical_current_stock: "1.4",
+    theoretical_current_stock_share_content: "1.4",
+    additional_theoretical_harvest_amount: additional,
+    additional_theoretical_harvest_amount_share_content: additional,
+  });
+
+  it("writes no amount, and the team view and the printed sheet leave the row out", () => {
+    const office = renderRows([lessAdditional("-3")], false);
+
+    expect(office.filteredData).toHaveLength(1);
+    expect(totalOf(office.filteredData, "carrots")).toBe("");
+    expect(office.sheetRows).toEqual([]);
+    expect(renderRows([lessAdditional("-3")], false, true).filteredData).toEqual([]);
+  });
+
+  it("keeps a real remainder", () => {
+    const { filteredData, sheetRows } = renderRows(
+      [{ ...lessAdditional("-2.99"), amount_per_pu: null }],
+      false,
+      true,
+    );
+
+    expect(totalOf(filteredData, "carrots")).toBe(`0,01 ${KG}`);
+    expect(sheetRows.map((row) => row.key)).toEqual(["carrots"]);
   });
 });
 

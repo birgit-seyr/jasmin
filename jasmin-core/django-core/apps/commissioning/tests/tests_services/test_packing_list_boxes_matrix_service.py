@@ -565,6 +565,58 @@ class TestGetBoxesMatrix:
         assert at_station_two["columns"] == everything["columns"]
         assert at_station_two["columns"][0]["count"] == 2
 
+    def test_rows_go_by_name_and_size_with_the_add_ons_articles_last(self, tenant):
+        delivery_day = SharesDeliveryDayFactory(day_number=_DAY)
+        station_day = DeliveryStationDayFactory(delivery_day=delivery_day)
+        member = MemberFactory()
+        apples = ShareArticleFactory(name="Äpfel")
+        for variation, contents in (
+            (
+                _base_variation("M"),
+                [
+                    (ShareArticleFactory(name="Zwiebeln"), "M"),
+                    (apples, "L"),
+                    (apples, "M"),
+                    (apples, "S"),
+                ],
+            ),
+            (
+                _addon_variation("HONEY_SHARE", "HONIG"),
+                [(ShareArticleFactory(name="Ahornsirup"), "M")],
+            ),
+        ):
+            share = _share(variation, delivery_day)
+            sub = SubscriptionFactory(
+                member=member,
+                share_type_variation=variation,
+                quantity=1,
+                default_delivery_station_day=station_day,
+            )
+            ShareDeliveryFactory(
+                share=share, delivery_station_day=station_day, subscription=sub
+            )
+            for article, size in contents:
+                ShareContentFactory(
+                    share=share,
+                    share_article=article,
+                    delivery_station=station_day.delivery_station,
+                    amount=Decimal("1"),
+                    unit="KG",
+                    size=size,
+                )
+
+        result = PackingListBoxesMatrixService.get_boxes_matrix(
+            year=_YEAR, delivery_week=_WEEK, day_number=_DAY
+        )
+
+        assert [(row["share_article_name"], row["size"]) for row in result["rows"]] == [
+            ("Äpfel", "S"),
+            ("Äpfel", "M"),
+            ("Äpfel", "L"),
+            ("Zwiebeln", "M"),
+            ("Ahornsirup", "M"),
+        ]
+
     def test_columns_tell_whether_the_base_and_each_add_on_lie_loose(self, tenant):
         delivery_day = SharesDeliveryDayFactory(day_number=_DAY)
         station_day = DeliveryStationDayFactory(delivery_day=delivery_day)
@@ -868,6 +920,27 @@ class TestBoxesMatrixBackups:
             for backup in row["backups"]
         ] == [("Grünkohl", {column_key: 0.1}), ("Mangold", {column_key: 0.3})]
 
+    def test_backups_go_by_name_and_size_one_without_a_size_last(
+        self, station_day, spinach
+    ):
+        apples = ShareArticleFactory(name="Äpfel")
+        member = MemberFactory()
+        for variation, backup, backup_size in (
+            (_base_variation("M"), ShareArticleFactory(name="Zwiebeln"), "M"),
+            (_addon_variation("HONEY_SHARE", "HONIG"), apples, ""),
+            (_addon_variation("CHICKEN_SHARE", "HUHN"), apples, "L"),
+        ):
+            share = self._delivered_share(variation, [station_day], member)
+            self._plan(
+                share, station_day, spinach, backup, "0.1", backup_size=backup_size
+            )
+
+        (row,) = self._rows()
+
+        assert [
+            (backup["share_article_name"], backup["size"]) for backup in row["backups"]
+        ] == [("Äpfel", "L"), ("Äpfel", ""), ("Zwiebeln", "M")]
+
     @pytest.mark.parametrize(
         ("other_amount", "expected"), [("0.2", 0.2), ("0.3", None), ("0", None)]
     )
@@ -961,8 +1034,8 @@ class TestGetStationMemberMatrix:
         base_var = _base_variation("M")
         base_share = _share(base_var, delivery_day)
 
-        for _ in range(2):
-            member = MemberFactory()
+        for first_name in ("Zora", "Änne"):
+            member = MemberFactory(first_name=first_name, last_name="Müller")
             sub = SubscriptionFactory(
                 member=member,
                 share_type_variation=base_var,
@@ -980,7 +1053,7 @@ class TestGetStationMemberMatrix:
             delivery_station=station_day.delivery_station_id,
         )
         assert len(result["columns"]) == 1  # both members share the M column
-        assert len(result["rows"]) == 2
+        assert [row["name"] for row in result["rows"]] == ["Änne Müller", "Zora Müller"]
         key = result["columns"][0]["key"]
         assert all(row[key] == 1 for row in result["rows"])
 
@@ -1164,8 +1237,12 @@ class TestGetWeeklyCombinationMatrix:
 
     def test_stations_mode_splits_rows_per_station(self, tenant):
         day = SharesDeliveryDayFactory(day_number=0)
-        station_a = DeliveryStationDayFactory(delivery_day=day)
-        station_b = DeliveryStationDayFactory(delivery_day=day)
+        station_a = DeliveryStationDayFactory(
+            delivery_day=day, delivery_station__short_name="Zentrum"
+        )
+        station_b = DeliveryStationDayFactory(
+            delivery_day=day, delivery_station__short_name="Ökohof"
+        )
 
         base_var = _base_variation("M")
         share = _share(base_var, day)
@@ -1190,6 +1267,11 @@ class TestGetWeeklyCombinationMatrix:
         )
 
         column_key = result["columns"][0]["key"]
+        # Without a stop number the stations stand by name.
+        assert [row["delivery_station_name"] for row in result["rows"]] == [
+            "Ökohof",
+            "Zentrum",
+        ]
         rows_by_station = {row["delivery_station_id"]: row for row in result["rows"]}
         assert rows_by_station[station_a.delivery_station_id][column_key] == 2
         assert rows_by_station[station_b.delivery_station_id][column_key] == 1

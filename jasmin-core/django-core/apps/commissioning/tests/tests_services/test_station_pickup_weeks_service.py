@@ -197,7 +197,7 @@ class TestGetStationMemberWeeks:
         other_station_day = DeliveryStationDayFactory(
             delivery_day=station_day.delivery_day
         )
-        for name in ("Zora Zwiebel", "Anton Apfel"):
+        for name in ("Zora Zwiebel", "Änne Apfel"):
             _deliver(_subscribe(name, variation, station_day), station_day, 15)
         _deliver(
             _subscribe("Otto Other", variation, other_station_day),
@@ -208,7 +208,7 @@ class TestGetStationMemberWeeks:
         result = self._weeks(station_day)
 
         assert [row["name"] for row in result["rows"]] == [
-            "Anton Apfel",
+            "Änne Apfel",
             "Zora Zwiebel",
         ]
         assert result["weeks"] == [

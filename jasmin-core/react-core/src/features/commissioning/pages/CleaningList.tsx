@@ -21,7 +21,6 @@ export default function CleaningList() {
       additionalColumnTitleKey="commissioning.additional_theoretical_clean"
       additionalTooltipKey="tooltip.additional_theoretical_clean_amount"
       amountColumnTitleKey="commissioning.amount_cleaning_list"
-      totalAmountTextField="computed_total_clean_amount_text"
       renderPdf={(data, documentProps) => (
         <CleaningListPDFGenerator
           {...documentProps}
