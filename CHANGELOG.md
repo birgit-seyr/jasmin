@@ -7,6 +7,8 @@ refactors, tests and tooling stay in the commit log.
 
 ## Unreleased
 
+## v2027.01.01
+
 ### Before or after deploying
 
 - Where jasmin runs inside a host application, `HOST-CHANGES.md` lists what the

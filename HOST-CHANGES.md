@@ -10,6 +10,8 @@ notice is in `CHANGELOG.md`.
 
 ## Unreleased
 
+## v2027.01.01
+
 - Migration `commissioning.0067` stops if a delivery station day still has a tour
   number below 1, which only one saved before October 2026 can have. Set such
   days to 1 in a shell, per tenant
